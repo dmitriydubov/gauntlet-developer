@@ -560,5 +560,32 @@ class Encoding(IntegrityCase):
         self.assertEqual(self.check("--encoding", "no-such-charset").code, 2)
 
 
+class CustomSourceRoots(IntegrityCase):
+
+    def nul_list(self, name, *paths):
+        return self.file(name, "".join(x + "\0" for x in paths).encode("utf-8"))
+
+    def test_extra_test_and_resource_roots_are_scanned_and_deduplicated(self):
+        self.file("extra-test/java/a/ExtraTest.java", "class ExtraTest {\n    @Disabled\n    void skip() {}\n}\n")
+        self.file("extra-res/junit-platform.properties", "junit.platform.execution.dryRun.enabled=true\n")
+        # Default roots miss extra-test and extra-res
+        self.assertEqual(self.rules(), [])
+        # Passing real sourceSet roots catches both T1 and P1 without duplicating overlapping roots
+        t_roots = self.nul_list("test-roots.nul", "src/test/java", "extra-test/java", "extra-test/java")
+        r_roots = self.nul_list("res-roots.nul", "src/test/resources", "extra-res")
+        r = self.check("--test-roots-file", t_roots, "--resource-roots-file", r_roots)
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(sorted(self.rules("--test-roots-file", t_roots, "--resource-roots-file", r_roots)), ["P1", "T1"])
+
+    def test_allowlist_supports_optional_line_scoped_entries(self):
+        self.file("src/test/java/a/TwoTest.java",
+                  "class TwoTest {\n    @Disabled\n    void a() {}\n    @Disabled\n    void b() {}\n}\n")
+        allow = self.file("allow.txt", "src/test/java/a/TwoTest.java:2 T1 # only line 2\n")
+        r = self.check("--allowlist", allow)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("TwoTest.java:4", r.out)
+        self.assertNotIn("TwoTest.java:2", r.out)
+
+
 if __name__ == "__main__":
     unittest.main()

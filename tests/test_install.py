@@ -382,11 +382,21 @@ class SymbolicLinks(InstallCase):
     and `echo > .claude/settings.json` were allowed), and the installer wrote the hooks through the link."""
 
     def test_refused_and_never_written_through(self):
-        for link, directory in ((".claude/settings.json", False), (".claude", True), (".claude/agents", True)):
+        cases = (
+            (".claude/settings.json", False),
+            (".claude", True),
+            (".claude/agents", True),
+            (".claude/agents/reviewer.md", False),
+            (".github", True),
+            (".github/workflows", True),
+            (".github/workflows/gauntlet.yml", False),
+            ("CLAUDE.md", False),
+        )
+        for link, directory in cases:
             for inside in (False, True):
                 with self.subTest(link=link, inside=inside), tempfile.TemporaryDirectory() as tmp:
                     p = Project(tmp)
-                    target = p.path("config/claude") if inside else os.path.join(tmp, "shared")
+                    target = p.path("config/linked") if inside else os.path.join(tmp, "shared")
                     if directory:
                         os.makedirs(target)
                     else:
@@ -399,8 +409,43 @@ class SymbolicLinks(InstallCase):
                     self.assertIn(f"{link} is a symbolic link (to {target})", r.out)
                     self.assertEqual(snapshot(target), before)
                     self.assertTrue(os.path.isdir(p.path("gauntlet/claude")))
-                    self.assertFalse(os.path.exists(p.path(".github")))
-                    self.assertFalse(os.path.exists(p.path("CLAUDE.md")))
+
+    def test_missing_managed_sources_are_refused_before_any_change(self):
+        for missing in ("gauntlet/ci/gauntlet.yml", "gauntlet/ci/gauntlet-kit.yml",
+                        "gauntlet/claude/settings.json", "gauntlet/claude/agents/reviewer.md"):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
+                p = Project(tmp)
+                os.remove(p.path(missing))
+                r = p.install()
+                self.assert_refused_before_any_change(p, r, f"{missing} is missing")
+
+    def test_upgrade_updates_unmodified_managed_files_via_manifest_and_keeps_user_edits(self):
+        p = self.project()
+        self.assertEqual(p.install().code, 0)
+        self.assertTrue(os.path.isfile(p.path(".claude/.gauntlet-manifest.json")))
+
+        # User customizes reviewer.md, while hardener.md and gauntlet.yml remain untouched v1 copies
+        kit.write(p.path(".claude/agents/reviewer.md"), "my custom reviewer\n")
+
+        # Simulate upgrading to a new kit release (v2)
+        p.restore_sources()
+        kit.write(p.path("gauntlet/ci/gauntlet.yml"), "name: gauntlet-v2\n")
+        kit.write(p.path("gauntlet/claude/agents/hardener.md"), "# hardener v2\n")
+        kit.write(p.path("gauntlet/claude/agents/reviewer.md"), "# reviewer v2\n")
+        r = p.install()
+        self.assertEqual(r.code, 0, r)
+
+        # Unmodified managed files are refreshed in place with no .gauntlet.new leftover
+        self.assertEqual(kit.read(p.path(".github/workflows/gauntlet.yml")), "name: gauntlet-v2\n")
+        self.assertFalse(os.path.exists(p.path(".github/workflows/gauntlet.yml.gauntlet.new")))
+        self.assertEqual(kit.read(p.path(".claude/agents/hardener.md")), "# hardener v2\n")
+        self.assertFalse(os.path.exists(p.path(".claude/agents/hardener.md.gauntlet.new")))
+        self.assertIn("  updated .github/workflows/gauntlet.yml\n", r.out)
+        self.assertIn("  updated .claude/agents/hardener.md\n", r.out)
+
+        # User-edited reviewer.md is preserved and v2 lands alongside it as .gauntlet.new
+        self.assertEqual(kit.read(p.path(".claude/agents/reviewer.md")), "my custom reviewer\n")
+        self.assertEqual(kit.read(p.path(".claude/agents/reviewer.md.gauntlet.new")), "# reviewer v2\n")
 
 
 if __name__ == "__main__":

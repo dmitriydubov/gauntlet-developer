@@ -2380,5 +2380,140 @@ class GateRan(GradleCase):
         self.assertEqual(r.code, 0, r)
 
 
+class PairedEquivalenceAndGaps(GradleCase):
+    """Paired verdict equivalence across fast/cached/sharded paths vs full/fresh/single-JVM baselines."""
+
+    def test_weakened_unit_test_without_main_diff_is_caught_in_scope_changed_identically_to_scope_all(self):
+        self.project()
+        # Weaken OrdersTest on the feature branch without touching Orders.java in src/main
+        self.file(DOMAIN_TEST + "OrdersTest.java",
+                  ORDERS_TEST.replace("assertEquals(9900, new Orders().total(10000, 100));",
+                                      "org.junit.jupiter.api.Assertions.assertTrue(new Orders().total(10000, 100) > 0);"))
+        r_changed = self.gradle("mutationGate", "-Pgauntlet.scope=changed")
+        r_all = self.gradle("mutationGate", "-Pgauntlet.scope=all")
+        self.assert_build(r_changed, False)
+        self.assert_build(r_all, False)
+        self.assertIn("unit test files or test.inputs changed - running PIT across com.example.service.*", r_changed.out)
+        self.assertIn("SURVIVED", r_changed.out)
+        self.assertIn("SURVIVED", r_all.out)
+
+    def test_mutant_cache_invalidates_on_system_property_env_and_acceptance_inputs_matching_fresh_run(self):
+        self.project(build_extra=(
+            "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
+            "    systemProperty 'check.strict', (findProperty('strictProp') ?: 'true').toString()\n"
+            "}\n"
+        ))
+        kit.set_property(self.lab, "acceptance.inputs", "docs/rules.txt")
+        self.file("docs/rules.txt", "STRICT\n")
+        self.file(GLUE + "DiscountSteps.java", (
+            "package com.example.service.acceptance;\n"
+            "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
+            "import com.example.service.domain.Orders;\n"
+            "import io.cucumber.java.ru.*;\n"
+            "import java.nio.file.*;\n"
+            "public class DiscountSteps {\n"
+            "    private int discount;\n"
+            "    private int total;\n"
+            "    @Дано(\"клиент со скидкой {int} руб.\") public void client(int v) { discount = v; }\n"
+            "    @Когда(\"клиент оформляет заказ на сумму {int} руб.\") public void order(int s) { total = new Orders().total(s, discount); }\n"
+            "    @Тогда(\"итог заказа составляет {int} руб.\") public void result(int expected) throws Exception {\n"
+            "        String doc = Files.readString(Path.of(\"docs/rules.txt\")).trim();\n"
+            "        boolean strict = \"true\".equals(System.getProperty(\"check.strict\", \"true\"))\n"
+            "                && !\"off\".equals(System.getenv(\"TEST_STRICT_MODE\"))\n"
+            "                && \"STRICT\".equals(doc);\n"
+            "        if (strict) { assertEquals(expected, total); }\n"
+            "    }\n}\n"
+        ))
+        self.commit("configurable strictness")
+
+        # 1. Green baseline populates verified cache
+        ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(ok, True)
+
+        # 2. System property change invalidates cache and catches survivor identically to --rerun-tasks
+        bad_prop_cached = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PstrictProp=false")
+        bad_prop_fresh = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PstrictProp=false", "--rerun-tasks")
+        self.assert_build(bad_prop_cached, False)
+        self.assert_build(bad_prop_fresh, False)
+        self.assertIn("MUTANT SURVIVED", bad_prop_cached.out)
+        self.assertIn("MUTANT SURVIVED", bad_prop_fresh.out)
+
+        # 3. acceptance.inputs file change invalidates cache and catches survivor
+        ok_again = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(ok_again, True)
+        self.file("docs/rules.txt", "LAX\n")
+        bad_doc = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(bad_doc, False)
+        self.assertIn("MUTANT SURVIVED", bad_doc.out)
+
+    def test_shards_with_test_retry_falls_back_to_single_shard_and_matches_shards_1_verdict(self):
+        self.project(example=False, build_extra=RETRY % "    systemProperty 'ledger.first', 'CONTROL c1'\n")
+        build = os.path.join(self.lab, "build.gradle")
+        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n    id 'org.gradle.test-retry' version '1.6.2'\n"))
+        self.file(GLUE + "LedgerSteps.java", LEDGER_STEPS)
+        self.file(FEATURES + "deposits_a.feature", LEDGER)
+        self.file(FEATURES + "deposits_b.feature", LEDGER.replace("Deposits", "Deposits B"))
+        self.commit("two features with flaky control under test-retry")
+
+        r1 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PmergeReruns=true", "-Pgauntlet.gherkinShards=1")
+        shutil.rmtree(os.path.join(self.lab, "build", "attempts"), ignore_errors=True)
+        r2 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PmergeReruns=true", "-Pgauntlet.gherkinShards=2")
+        self.assert_build(r1, False)
+        self.assert_build(r2, False)
+        self.assertIn("falling back to 1 Gherkin mutant shard (test-retry maxRetries=1 is active)", r2.out)
+        self.assertRegex(r1.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
+        self.assertRegex(r2.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
+
+    def test_sharded_env_removal_info_logging_custom_cucumber_json_and_extra_test_sourceset(self):
+        self.project(build_extra=(
+            "sourceSets { test { java.srcDir 'extra-test/java' } }\n"
+            "tasks.matching { it.name in ['acceptanceTest', 'gherkinMutantsRun'] }.configureEach {\n"
+            "    environment.remove('GAUNTLET_INHERITED_SECRET')\n"
+            "}\n"
+            "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
+            "    if (project.hasProperty('withJsonPlugin')) {\n"
+            "        systemProperty 'cucumber.plugin', 'json:build/custom-cucumber.json'\n"
+            "    }\n"
+            "}\n"
+        ))
+        self.file(FEATURES + "second.feature",
+                  "# language: ru\nФункционал: Второй заказ\n  Структура сценария: Скидка 2\n"
+                  "    Дано клиент со скидкой <скидка> руб.\n"
+                  "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
+                  "    Тогда итог заказа составляет <итог> руб.\n"
+                  "    Примеры:\n      | скидка | сумма | итог |\n      | 50 | 500 | 450 |\n")
+        self.file(GLUE + "DiscountSteps.java", DISCOUNT_STEPS % (
+            "org.junit.jupiter.api.Assertions.assertNull(System.getenv(\"GAUNTLET_INHERITED_SECRET\")); assertEquals(expected, total)"
+        ))
+        self.commit("two features + env removal check")
+
+        # 1. With GAUNTLET_INHERITED_SECRET in daemon/client env, shards=2 clears ProcessBuilder env so it stays null,
+        #    and --info does not spam AssertionFailedError stack traces on expected mutant kills
+        r_sharded = self.gradle("--no-daemon", "gherkinMutation", "-Pgauntlet.scope=all",
+                                "-Pgauntlet.gherkinShards=2", "--info",
+                                env={"GAUNTLET_INHERITED_SECRET": "leaked"})
+        self.assert_build(r_sharded, True)
+        self.assertIn("running 2 Gherkin mutant shards in parallel (s1, s2)", r_sharded.out)
+        self.assertNotIn("org.opentest4j.AssertionFailedError", r_sharded.out)
+
+        # 2. Custom file-writing cucumber.plugin falls back to 1 shard and keeps 100% of scenarios in JSON output
+        r_json = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
+                             "-PwithJsonPlugin=true", "--rerun-tasks")
+        self.assert_build(r_json, True)
+        self.assertIn("falling back to 1 Gherkin mutant shard (file-writing cucumber.plugin (json:build/custom-cucumber.json) is configured)", r_json.out)
+        report = json.loads(kit.read(os.path.join(self.lab, "build/custom-cucumber.json")))
+        total_elements = sum(len(feat.get("elements", [])) for feat in report)
+        # orders.feature (9 mutants + 6 controls = 15) + second.feature (3 mutants + 2 controls = 5) = 20 scenarios
+        self.assertEqual(20, total_elements)
+
+        # 3. @Disabled test in extra-test/java sourceSet is caught by integrityCheck
+        self.file("extra-test/java/com/example/service/domain/HiddenDisabledTest.java",
+                  "package com.example.service.domain;\nimport org.junit.jupiter.api.*;\n"
+                  "class HiddenDisabledTest { @Disabled @Test void hidden() {} }\n")
+        r_int = self.gradle("integrityCheck")
+        self.assert_build(r_int, False)
+        self.assertIn("INTEGRITY T1 extra-test/java/com/example/service/domain/HiddenDisabledTest.java", r_int.out)
+
+
 if __name__ == "__main__":
     unittest.main()

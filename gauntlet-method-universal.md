@@ -77,23 +77,39 @@ workflow, если он есть в сессии и владелец разре�
 не ловят — мутации закаляют тесты против спецификации, а не против ненаписанных правил. Синхронизировано с
 бандлом ревизии 4.2.
 
-**Ревизия 4.8.0** (2026-11-28, шардирование `gherkinMutantsRun` по целым фичам, топ самых медленных сценариев/шагов, тихий вывод ожидаемых падений мутантов и матричный CI `gauntlet.yml`):
+**Ревизия 4.8.0** (2026-11-28, шардирование `gherkinMutantsRun` по целым фичам, потоковый разбор NDJSON и кэшируемая компиляция Java-инструментов, правило `F3`, закрытие пробелов `scope=changed`/кэша/`install.sh`/`integrityCheck` и матричный CI `gauntlet.yml`):
 - отчёт о самых медленных сценариях, мутантах и шагах (`GherkinMutator` `--slow-top`, `gherkin.slowTop=10`, `0` — выкл.):
-  `acceptanceCheck` и `gherkinMutation` читают длительности сценариев и шагов прямо из NDJSON-потока Cucumber и печатают
-  топ самых медленных сценариев/мутантов (вместе с самым медленным шагом каждого сценария) и топ самых медленных шагов
-  прогона без влияния на вердикт;
-- подавление ожидаемых стектрейсов падений мутантов в `gherkinMutantsRun` (`silenceMutantTestLogging`: `events = []`,
-  `showExceptions = false`, `showCauses = false`, `showStackTraces = false`, `showStandardStreams = false`), устойчивое к
-  проектному `tasks.withType(Test).configureEach { testLogging { … } }` и сохраняющее полные стектрейсы у `acceptanceTest`;
+  `acceptanceCheck` и `gherkinMutation` потоково читают длительности сценариев и шагов прямо из NDJSON-потока Cucumber и
+  печатают топ самых медленных сценариев/мутантов (вместе с самым медленным шагом каждого сценария, переведённым обратно в
+  точные номера строк исходного `.feature` через `sourceLineMap`) и топ самых медленных шагов прогона без влияния на вердикт;
+- подавление ожидаемых стектрейсов падений мутантов в `gherkinMutantsRun` (`silenceMutantTestLogging` по всем уровням
+  `LogLevel` Gradle, включая `--info` и `--debug`), устойчивое к проектному `tasks.withType(Test).configureEach { testLogging { … } }`
+  и сохраняющее полные стектрейсы у `acceptanceTest`;
 - параллельный запуск шардов по целым `.feature` в `gherkinMutantsRun` (`gherkin.shards`, `-Pgauntlet.gherkinShards=K`):
   жадное LPT-разбиение целых фич вместе с их `cN`, мутантами и `zN` на `mutants/s1..sK` (`shards.txt`) и параллельный
-  запуск каждого шарда в собственной изолированной JVM через JUnit Platform `LauncherSession` (`TEST-gherkin-shard-s<i>.xml`,
-  `messages/s<i>-jvm-1.ndjson`) с сохранением строгой по-JVM проверки `overlaps`/`bracket` в `verdict` (`1` по умолчанию
-  локально и на 2-vCPU VM, `-Pgauntlet.gherkinShards=2` по умолчанию в CI);
+  запуск каждого шарда в собственной изолированной JVM через JUnit Platform `LauncherSession` (`pb.environment().clear()` +
+  `task.environment`, `TEST-gherkin-shard-s<i>.xml`, `messages/s<i>-jvm-1.ndjson`) с безусловной проверкой изоляции шардов,
+  `overlaps`/`bracket` в `verdict` и автоматическим откатом к `1` шарду при активном `org.gradle.test-retry` (`maxRetries > 0`)
+  или файловом `cucumber.plugin` (`1` по умолчанию локально и на 2-vCPU раннерах, `-Pgauntlet.gherkinShards=2` в CI при
+  `nproc >= 4`);
+- однократная кэшируемая компиляция шести single-file Java-инструментов `gauntlet/tools/*.java` в
+  `${GRADLE_USER_HOME}/caches/gauntlet-tools/<stamp>` (по SHA-256 `javac` гейта и исходников, с откатом к source-launch при
+  отсутствии `javac`) и потоковый построчный разбор NDJSON (`BufferedReader` + компактные записи `PickleDef`/`StartedRun`
+  вместо `Files.readAllLines`) в `GherkinMutator`;
+- правило `F3` в `gauntlet/config/integrity-allowlist.txt` (`<path-glob>[:<line>] F3`) для человеческих исключений
+  `GHERKIN VACUOUS` на непараметризуемых операционных пробах и smoke-сценариях;
+- закрытие пробелов точности ускоренного прогона: учёт платформенных и библиотечных супертипов (через синтетические
+  bridge-методы дженериков, например `BiConsumer`) в `GherkinMutator.GlueImpact`; расширенный `computeMutantEnvStamp` и
+  объявление входов Gradle (`acceptance.inputs`, `test.inputs`, `acceptance.env`, `gradle/`, `buildSrc/`, `-P`/`-D`,
+  `systemProperties`, `jvmArgs`, `environment`) для инвалидации кэша верифицированных фич; запуск PIT по `${basePackage}.*` в
+  `scope=changed` при правке или удалении unit-тестов и `test.inputs`; передача реальных `sourceSets` Gradle в
+  `integrityCheck` и добавление `test.inputs`/`acceptance.inputs` в `stop_gate.py`; preflight-проверка исходников, защита от
+  симлинков и SHA-256 манифест `.claude/.gauntlet-manifest.json` для бесшовного обновления управляемых ролей и workflow в
+  `gauntlet/install.sh`;
 - параллельная матрица модулей и агрегирующий статус-чек в `.github/workflows/gauntlet.yml`: три задания `plan` → `build`
-  (`strategy.matrix`, `fail-fast: false`, на PR без правок общих путей набора, конфигурации агентов и кода/сборки вне
-  каталогов модулей вроде `shared-lib/` запускаются только затронутые модули) → `gauntlet` (`if: always()`, единый
-  обязательный статус-чек для защиты ветки).
+  (`strategy.matrix`, `fail-fast: false`, фильтрация незатронутых модулей только на `pull_request` через
+  `git -c core.quotePath=false diff --no-renames --name-only`, полный матричный прогон всех модулей на `push` и
+  `workflow_dispatch`) → `gauntlet` (`if: always()`, единый обязательный статус-чек для защиты ветки).
   Синхронизировано с бандлом ревизии 4.8.0.
 
 **Ревизия 4.7.2** (2026-11-26, пофайловый кэш верифицированных фич в `gherkinMutation`, зеркало Maven Central в CI и операционная устойчивость):

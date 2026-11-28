@@ -514,9 +514,15 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         for cmd in (["git", "-C", ws.root, "add", "."],
                     ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c1"]):
             self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main")
+        r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
         self.assertEqual(r.code, 0, r)
         self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["adapter"])
+
+        # 1b. Manual workflow_dispatch on the same commit still plans ALL guarded builds
+        os.remove(ws.output)
+        r_dispatch = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="workflow_dispatch")
+        self.assertEqual(r_dispatch.code, 0, r_dispatch)
+        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
 
         # 2. Touching shared-lib/ outside guarded module dirs expands matrix to all guarded builds
         os.remove(ws.output)
@@ -524,7 +530,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         for cmd in (["git", "-C", ws.root, "add", "."],
                     ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "lib"]):
             self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_lib = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main")
+        r_lib = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
         self.assertEqual(r_lib.code, 0, r_lib)
         self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
 
@@ -534,29 +540,57 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         for cmd in (["git", "-C", ws.root, "add", "."],
                     ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "kit"]):
             self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r2 = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main")
+        r2 = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
         self.assertEqual(r2.code, 0, r2)
         self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
 
-    def test_build_passes_ci_default_gherkin_shards_unless_configured_in_properties(self):
+    def test_pr_rename_across_modules_plans_both_source_and_destination_modules(self):
         ws = Workspace(self.tmp.name, "core,adapter")
-        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
-                    GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                    GAUNTLET_MATRIX_SHARDS="", GAUNTLET_CI_DEFAULT_SHARDS="2")
+        origin = os.path.join(self.tmp.name, "origin.git")
+        kit.write(os.path.join(ws.root, "core/src/Moved.java"), "class Moved { int v = 1; }\n")
+        for cmd in (["git", "init", "-q", "-b", "main", ws.root],
+                    ["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
+                    ["git", "clone", "-q", "--bare", ws.root, origin],
+                    ["git", "-C", ws.root, "remote", "add", "origin", origin],
+                    ["git", "-C", ws.root, "fetch", "-q", "origin", "main"],
+                    ["git", "-C", ws.root, " checkout" if False else "mv", "core/src/Moved.java", "adapter/Moved.java"],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "move"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+        r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
         self.assertEqual(r.code, 0, r)
-        calls = ws.called()
-        self.assertEqual(len(calls), 3, calls)
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2|", calls[2])
+        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
 
-        # Explicit gherkin.shards in properties/overlay suppresses the CI default override
-        os.remove(ws.calls)
-        r2 = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="adapter",
+    def test_build_passes_ci_default_gherkin_shards_only_on_4_plus_vcpu_runners_unless_configured(self):
+        ws = Workspace(self.tmp.name, "core,adapter")
+        # 4-vCPU runner enables -Pgauntlet.gherkinShards=2 when gherkin.shards is unset
+        r4 = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
                      GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                     GAUNTLET_MATRIX_SHARDS="1", GAUNTLET_CI_DEFAULT_SHARDS="2")
-        self.assertEqual(r2.code, 0, r2)
-        calls2 = ws.called()
-        self.assertEqual(len(calls2), 3, calls2)
-        self.assertNotIn("gherkinShards", calls2[2])
+                     GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="4")
+        self.assertEqual(r4.code, 0, r4)
+        calls4 = ws.called()
+        self.assertEqual(len(calls4), 3, calls4)
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2|", calls4[2])
+
+        # 2-vCPU private runner keeps single-shard execution by default
+        os.remove(ws.calls)
+        r2cpu = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                        GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                        GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="2")
+        self.assertEqual(r2cpu.code, 0, r2cpu)
+        calls2cpu = ws.called()
+        self.assertEqual(len(calls2cpu), 3, calls2cpu)
+        self.assertNotIn("gherkinShards", calls2cpu[2])
+
+        # Explicit gherkin.shards in properties/overlay suppresses the CI default override even on 4-vCPU runners
+        os.remove(ws.calls)
+        r_explicit = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="adapter",
+                             GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                             GAUNTLET_MATRIX_SHARDS="1", GAUNTLET_RUNNER_CPUS="4")
+        self.assertEqual(r_explicit.code, 0, r_explicit)
+        calls_exp = ws.called()
+        self.assertEqual(len(calls_exp), 3, calls_exp)
+        self.assertNotIn("gherkinShards", calls_exp[2])
 
     def test_aggregator_gauntlet_job_requires_both_plan_and_build_to_succeed(self):
         ws = Workspace(self.tmp.name)

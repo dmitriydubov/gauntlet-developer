@@ -827,11 +827,11 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `.claude/agents/specifier.md` (5738 байт)
 - `.claude/settings.json` (2543 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (18595 байт)
+- `.github/workflows/gauntlet.yml` (15521 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (80640 байт)
+- `gauntlet/CLAUDE.md` (81129 байт)
 - `gauntlet/INSTALL.md` (24524 байт)
-- `gauntlet/README.md` (159344 байт)
+- `gauntlet/README.md` (159719 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
@@ -840,7 +840,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (139995 байт)
+- `gauntlet/gauntlet.gradle` (133018 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (141909 байт)
 - `gauntlet/hooks/selftest.py` (191585 байт)
@@ -852,7 +852,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
-- `gauntlet/tools/GherkinMutator.java` (255657 байт)
+- `gauntlet/tools/GherkinMutator.java` (260584 байт)
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
@@ -1481,8 +1481,8 @@ jobs:
 ===== END FILE .github/workflows/gauntlet-kit.yml =====
 
 ===== BEGIN FILE .github/workflows/gauntlet.yml =====
-# Gauntlet gate for pull requests. Installed to .github/workflows/gauntlet.yml by gauntlet/install.sh.
-# start records project.* and gate.java.*; CI runs every affected guarded build in parallel via strategy.matrix on
+# Gauntlet gate for pull requests and a nightly full run. Installed to .github/workflows/gauntlet.yml by gauntlet/install.sh.
+# start records project.* and gate.java.*; CI runs every guarded build in parallel via strategy.matrix on
 # ITS project Java and the tools on ITS gate Java (gauntlet/config/<module>/gauntlet.properties overlays the common
 # file, as in Gradle), then aggregates their verdicts into a single required status check named `gauntlet`.
 # The agent's hooks run only inside Claude Code; this workflow is the check nobody can skip.
@@ -1491,9 +1491,13 @@ name: gauntlet
 on:
   pull_request:
   workflow_dispatch:
+  # Nightly safety net on the default branch: the whole of every guarded build (-Pgauntlet.scope=all), so a change the
+  # scope=changed narrowing of a pull request missed is found within a day. Times are UTC; move them as you like.
+  schedule:
+    - cron: '17 1 * * *'
 
 concurrency:
-  group: gauntlet-${{ github.ref }}
+  group: gauntlet-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -1527,7 +1531,6 @@ jobs:
         id: plan
         env:
           GAUNTLET_BASE_REF: ${{ steps.base.outputs.ref }}
-          GAUNTLET_EVENT_NAME: ${{ github.event_name }}
         run: |
           props=gauntlet/config/gauntlet.properties
           # Where a key ends for java.util.Properties, which reads these files in gauntlet.gradle: `=`, `:` or blanks.
@@ -1593,83 +1596,10 @@ jobs:
             printf '%s\t%s\t%s\n' "$dir" "$project" "$spec" >> "$plan"
             printf '%s\t%s\n' "$dir" "$shards" >> "$shards_map"
           done
-          # On a pull request in a multi-module repo, run only the modules the diff touches; a change to the shared kit,
-          # workflow, agent configuration or any non-doc path outside the guarded module directories (such as a shared
-          # composite-build library) runs every guarded build. Manual workflow_dispatch runs always check every module.
-          if [ "${GAUNTLET_EVENT_NAME:-}" = "pull_request" ] && [ -n "${GAUNTLET_BASE_REF:-}" ] && git rev-parse --verify -q "$GAUNTLET_BASE_REF" >/dev/null 2>&1; then
-            changed_nul=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-changed.XXXXXX")
-            git -c core.quotePath=false diff -z --no-renames --name-only "$GAUNTLET_BASE_REF...HEAD" > "$changed_nul" || true
-            if [ -s "$changed_nul" ]; then
-              shared_changed=0
-              has_root_build=0
-              for bdir in "${builds[@]}"; do
-                [ "$bdir" = . ] && has_root_build=1
-              done
-              touched_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-touched.XXXXXX")
-              : > "$touched_file"
-              while IFS= read -r -d '' cpath; do
-                [ -n "$cpath" ] || continue
-                case "$cpath" in
-                  gauntlet/config/*)
-                    overlay=""
-                    for bdir in "${builds[@]}"; do
-                      [ "$bdir" != . ] || continue
-                      bnorm=${bdir#./}
-                      if [ "${cpath#"gauntlet/config/$bnorm/"}" != "$cpath" ] && [ "${#bnorm}" -gt "${#overlay}" ]; then
-                        overlay=$bnorm
-                      fi
-                    done
-                    if [ -n "$overlay" ]; then
-                      printf '%s\n' "$overlay" >> "$touched_file"
-                    else
-                      shared_changed=1; break
-                    fi
-                    continue ;;
-                  gauntlet/*|.github/*|.claude/*|.agents/*|.codex/*|.gemini/*|.grok/*|.kimi-code/*|.qwen/*|CLAUDE.md|AGENTS.md|AGENTS.override.md|GEMINI.md|QWEN.md|.mcp.json|CODEOWNERS)
-                    shared_changed=1; break ;;
-                esac
-                owner=""
-                for bdir in "${builds[@]}"; do
-                  [ "$bdir" != . ] || continue
-                  bnorm=${bdir#./}
-                  if [ "${cpath#"$bnorm/"}" != "$cpath" ] && [ "${#bnorm}" -gt "${#owner}" ]; then
-                    owner=$bnorm
-                  fi
-                done
-                if [ -n "$owner" ]; then
-                  printf '%s\n' "$owner" >> "$touched_file"
-                  continue
-                fi
-                case "$cpath" in
-                  docs/*|project_files/*|*.md|CHANGELOG*|LICENSE*|.gitignore|.gitattributes|.editorconfig)
-                    ;;
-                  *)
-                    if [ "$has_root_build" -eq 1 ]; then
-                      case "$cpath" in
-                        gradle/*|buildSrc/*|settings.gradle|settings.gradle.kts|gradle.properties)
-                          shared_changed=1; break ;;
-                        *)
-                          printf '.\n' >> "$touched_file" ;;
-                      esac
-                    else
-                      shared_changed=1; break
-                    fi ;;
-                esac
-              done < "$changed_nul"
-              if [ "$shared_changed" -eq 0 ] && [ -s "$touched_file" ]; then
-                filtered=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-plan.XXXXXX")
-                while IFS=$'\t' read -r dir project gate; do
-                  norm=${dir#./}
-                  if grep -Fxq "$norm" "$touched_file"; then
-                    printf '%s\t%s\t%s\n' "$dir" "$project" "$gate" >> "$filtered"
-                  fi
-                done < "$plan"
-                [ -s "$filtered" ] && mv "$filtered" "$plan" || rm -f "$filtered"
-              fi
-              rm -f "$touched_file"
-            fi
-            rm -f "$changed_nul"
-          fi
+          # Every guarded build runs on every event (fail-closed, owner decision 2026-11-28): which builds a diff
+          # reaches is not decidable from paths - a build reads another through includeBuild, a project dependency,
+          # a declared test or acceptance input or a shared file. The builds run in parallel, so the wall time of a
+          # pull request is the slowest build's, not their sum.
           cat "$plan"
           matrix_json=$(python3 -I - "$plan" "$shards_map" <<'PY'
           import json, re, sys
@@ -1776,6 +1706,7 @@ jobs:
           GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
           GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
           GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_EVENT_NAME: ${{ github.event_name }}
         run: |
           # The JDK setup-java installed for a version, JAVA_HOME_<major>_<ARCH>: the plan step left one version per
           # major and each of them begins with its major. Fails when there is none.
@@ -1814,6 +1745,9 @@ jobs:
                 fi
               fi
               extra_args=()
+              if [ "${GAUNTLET_EVENT_NAME:-}" = "schedule" ]; then
+                extra_args+=("-Pgauntlet.scope=all")
+              fi
               if [ -z "${shards:-}" ] && [ -n "$default_shards" ]; then
                 extra_args+=("-Pgauntlet.gherkinShards=$default_shards")
               fi
@@ -2018,7 +1952,9 @@ Gradle-сборки живут в этих каталогах: `./gradlew …` �
   Комментарий ревьюера — не истина и не шум: автор PR (сессия шага — на своём PR, координатор — на своём) проверяет
   каждое замечание по коду и источникам; прав — исправить и запушить; не прав — ответить в том же треде, почему, со
   ссылкой на код или документацию. Молчать нельзя. Замечание, противоречащее утверждённой спецификации или решению
-  владельца, — вопрос владельцу, а не правка. Каждый ответ в GitHub начинается строкой
+  владельца, — вопрос владельцу, а не правка. С третьего раунда замечаний на PR в нём правятся только находки в коде,
+  который добавила или изменила последняя правка; замечание, воспроизводимое на базе PR, — ответ в треде и issue
+  бэклога, а не правка в этом PR (иначе каждый раунд правок приносит новый раунд замечаний). Каждый ответ в GitHub начинается строкой
   «Ответ Claude Code на комментарий <ревьюер>» с номером или датой комментария, чтобы в треде было видно, кто кому
   отвечает. Ревьюер назван так, как подписано замечание: имя бота или, если ревью пришло с аккаунта владельца, имя
   ревьюера из текста ревью. Подписи нет — имя не угадывать, строка ответа тогда
@@ -2626,7 +2562,8 @@ JVM, на которой пошла бы, и падает. На JVM проект
 показывает все красные гейты за прогон. **Режим `scope=changed`** (по умолчанию): CRAP, DRY, Checkstyle, PMD
 и мутации проверяются только для файлов, отличающихся от базовой ветки (при правке или удалении unit-тестов или
 `test.inputs` PIT проверяет весь `basePackage.*`), поэтому набор подключается к
-работающему сервису без разбора старого кода. Для ночного CI есть `-Pgauntlet.scope=all`.
+работающему сервису без разбора старого кода. Ночной прогон CI (`schedule`, раз в сутки) запускает
+`-Pgauntlet.scope=all`: то, что сужение `changed` в PR пропустило, находится не позже чем через сутки.
 
 ## 4. Утверждение спецификации без терминала
 
@@ -2671,9 +2608,8 @@ JVM, на которой пошла бы, и падает. На JVM проект
 
 **CI и защита ветки.** `.github/workflows/gauntlet.yml` состоит из трёх заданий: `plan` разрешает для каждой
 охраняемой сборки `project.java.version` и `gate.java.version` (оверлей `config/<module>/` перекрывает общий файл,
-пустая gate-версия — проектная; на событии `pull_request` через `git diff --no-renames`, когда PR не менял общие пути
-набора, конфигурации агентов и код/сборку вне каталогов модулей вроде `shared-lib/`, в матрицу попадают только
-затронутые модули, а при `workflow_dispatch` планируются все сборки), параллельный `build`
+пустая gate-версия — проектная; в матрицу на любом событии попадают все охраняемые сборки: какие из них задевает
+дифф, по путям не решить — сборка читает другую через `includeBuild`, зависимость проекта или объявленный вход), параллельный `build`
 (`strategy.matrix`, `fail-fast: false`) запускает каждую сборку на отдельном раннере со своими `JAVA_HOME`, `PATH` и
 `GAUNTLET_GATE_JAVA_HOME` (передавая по умолчанию `-Pgauntlet.gherkinShards=2` на раннерах с ≥ 4 vCPU, если
 `gherkin.shards` не задан в конфиге),
@@ -3389,7 +3325,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `GherkinMutator.java`), даже если соседняя фича в том же прогоне упала: повторный запуск после правки только `.feature`
   гоняет лишь изменённые или ещё не подтверждённые фичи, а при полном совпадении входов вместе с `verified.sha256`
   позволяет финальному `gauntlet` пропустить `gherkinMutantsRun` (`gherkinMutants` и `gherkinMutation` исполняются всегда;
-  `--rerun-tasks` сбрасывает кэш). Правку glue в отдельном модуле или в общем source set шагов область
+  `--rerun-tasks` сбрасывает кэш). Кэш — локальный ускоритель: его ключ видит не каждый вход прогона, поэтому в CI
+  (`CI=true` или `GITHUB_ACTIONS=true`) он не используется и все мутанты гоняются заново. Правку glue в отдельном модуле или в общем source set шагов область
   `changed` не видит: `gherkinMutation` проверит пустое множество.
 - Transformer (`@ParameterType` и т. п.) читается из базовой копии класса. В multi-release JAR, где аннотация есть
   только в версионной копии, отвергнутое значение засчитается как kill. Glue набора — каталог классов, и в
@@ -5552,63 +5489,6 @@ tasks.register('dryGate', Exec) {
 
 // ------------------------------------------------------------------------------ mutation testing
 
-def readClassRefs = { File clsFile ->
-    try {
-        clsFile.withDataInputStream { DataInputStream dis ->
-            if (dis.readInt() != (int) 0xCAFEBABEL) {
-                return null
-            }
-            dis.skipBytes(4)
-            int cpCount = dis.readUnsignedShort()
-            String[] utf8 = new String[cpCount]
-            int[] classUtf = new int[cpCount]
-            for (int i = 1; i < cpCount; i++) {
-                int tag = dis.readUnsignedByte()
-                if (tag == 1) {
-                    utf8[i] = dis.readUTF()
-                } else if (tag in [5, 6]) {
-                    dis.skipBytes(8)
-                    i++
-                } else if (tag == 7) {
-                    classUtf[i] = dis.readUnsignedShort()
-                } else if (tag in [3, 4, 9, 10, 11, 12, 17, 18]) {
-                    dis.skipBytes(4)
-                } else if (tag == 15) {
-                    dis.skipBytes(3)
-                } else if (tag in [8, 16, 19, 20]) {
-                    dis.skipBytes(2)
-                } else {
-                    return null
-                }
-            }
-            dis.skipBytes(2)
-            int thisIdx = dis.readUnsignedShort()
-            int superIdx = dis.readUnsignedShort()
-            int itfCount = dis.readUnsignedShort()
-            def supertypes = new LinkedHashSet<String>()
-            if (superIdx > 0 && superIdx < cpCount && classUtf[superIdx] > 0 && utf8[classUtf[superIdx]] != null) {
-                supertypes << utf8[classUtf[superIdx]]
-            }
-            for (int j = 0; j < itfCount; j++) {
-                int idx = dis.readUnsignedShort()
-                if (idx > 0 && idx < cpCount && classUtf[idx] > 0 && utf8[classUtf[idx]] != null) {
-                    supertypes << utf8[classUtf[idx]]
-                }
-            }
-            def pool = new HashSet<String>()
-            for (int i = 1; i < cpCount; i++) {
-                if (utf8[i] != null) {
-                    pool << utf8[i]
-                }
-            }
-            String selfName = (thisIdx > 0 && thisIdx < cpCount && classUtf[thisIdx] > 0) ? utf8[classUtf[thisIdx]] : null
-            selfName ? [name: selfName, pool: pool, supertypes: supertypes] : null
-        }
-    } catch (Exception ignored) {
-        return null
-    }
-}
-
 def hasMainCode = { ->
     sourceSets.main.output.classesDirs.files.any { File dir ->
         dir.isDirectory() && Files.walk(dir.toPath()).withCloseable { s -> s.anyMatch { it.toString().endsWith('.class') } }
@@ -5628,157 +5508,18 @@ def changedTestImpactGlobs = { ->
     if (!touched) {
         return []
     }
-    def testAllRoots = sourceSets.test.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
-    def testJavaRoots = sourceSets.test.java.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def testRoots = sourceSets.test.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
     def inputPaths = testInputs.collect { file(it).toPath().toAbsolutePath().normalize() }
-    def touchedInputs = touched.findAll { String rel ->
+    def testSideTouched = touched.any { String rel ->
         def p = file(rel).toPath().toAbsolutePath().normalize()
-        inputPaths.any { p.startsWith(it) }
+        inputPaths.any { p.startsWith(it) } || testRoots.any { p.startsWith(it) }
     }
-    def touchedTests = touched.findAll { String rel ->
-        def p = file(rel).toPath().toAbsolutePath().normalize()
-        testAllRoots.any { p.startsWith(it) }
-    }
-    if (!touchedInputs && !touchedTests) {
-        return []
-    }
-    def allWildcard = ["${basePackage}.*".toString()]
-    if (touchedInputs || touchedTests.any { String rel ->
-        !rel.endsWith('.java') || !file(rel).isFile() ||
-                !testJavaRoots.any { file(rel).toPath().toAbsolutePath().normalize().startsWith(it) }
-    }) {
-        return allWildcard
-    }
-    def scanDirs = { Collection<File> dirs ->
-        def out = new LinkedHashMap<String, Map>()
-        for (File dir : dirs) {
-            if (!dir.isDirectory()) {
-                continue
-            }
-            def clsFiles = []
-            Files.walk(dir.toPath()).withCloseable { s ->
-                s.filter { Files.isRegularFile(it) && it.toString().endsWith('.class') &&
-                        it.fileName.toString() != 'module-info.class' }.forEach { clsFiles << it.toFile() }
-            }
-            for (File cf : clsFiles) {
-                def parsed = readClassRefs(cf)
-                if (parsed == null) {
-                    return null
-                }
-                out[parsed.name as String] = parsed
-            }
-        }
-        return out
-    }
-    def mainClasses = scanDirs(sourceSets.main.output.classesDirs.files)
-    def testClasses = scanDirs(sourceSets.test.output.classesDirs.files)
-    if (mainClasses == null || testClasses == null || mainClasses.isEmpty()) {
-        return allWildcard
-    }
-    def testEnc = compileEncoding('compileTestJava') ?: sourceEncoding()
-    def readTestText = { File f ->
-        try {
-            return f.getText(testEnc)
-        } catch (Exception ignored) {
-            return null
-        }
-    }
-    def topTypesOf = { File f ->
-        def raw = readTestText(f)
-        if (raw == null) {
-            return null
-        }
-        def top = javaTopLevelSource(raw)
-        def pkg = declaredJavaPackage(top)
-        def prefix = pkg ? pkg.replace('.', '/') + '/' : ''
-        topLevelTypeNames(top).collect { (prefix + it).toString() }
-    }
-    def impactedTests = new LinkedHashSet<String>()
-    def seedSimpleNames = new LinkedHashSet<String>()
-    for (String rel : touchedTests) {
-        def tops = topTypesOf(file(rel))
-        if (!tops) {
-            return allWildcard
-        }
-        tops.each { String topName ->
-            def idx = topName.lastIndexOf('/')
-            seedSimpleNames << (idx >= 0 ? topName.substring(idx + 1) : topName)
-            testClasses.keySet().each { String cand ->
-                if (cand == topName || cand.startsWith(topName + '$')) {
-                    impactedTests << cand
-                }
-            }
-        }
-    }
-    if (impactedTests.isEmpty()) {
-        return allWildcard
-    }
-    // Catch inlined compile-time constants (static final primitives/Strings) referenced across test .java files
-    sourceSets.test.java.files.findAll { it.isFile() && it.name.endsWith('.java') }.each { File tf ->
-        def txt = readTestText(tf)
-        if (txt != null && seedSimpleNames.any { String sn -> txt.contains(sn) }) {
-            (topTypesOf(tf) ?: []).each { String topName ->
-                testClasses.keySet().each { String cand ->
-                    if (cand == topName || cand.startsWith(topName + '$')) {
-                        impactedTests << cand
-                    }
-                }
-            }
-        }
-    }
-    def mentionsInternal = { Set<String> pool, String internalName ->
-        pool.contains(internalName) || pool.any { String s -> s.contains("L${internalName};") }
-    }
-    def outerOf = { String internalName ->
-        int dollar = internalName.indexOf('$')
-        dollar >= 0 ? internalName.substring(0, dollar) : internalName
-    }
-    def queue = new ArrayDeque<String>(impactedTests)
-    while (!queue.isEmpty()) {
-        String cur = queue.removeFirst()
-        String curOuter = outerOf(cur)
-        testClasses.each { String cand, Map info ->
-            if (!impactedTests.contains(cand)) {
-                if (outerOf(cand) == curOuter || mentionsInternal(info.pool as Set<String>, cur)) {
-                    impactedTests << cand
-                    queue.add(cand)
-                }
-            }
-        }
-    }
-    if (impactedTests.any { String t ->
-        (testClasses[t]?.pool as Set<String>)?.any { String s ->
-            s.contains('org/springframework/boot/test/') || s.contains('org/springframework/test/context/')
-        }
-    }) {
-        return allWildcard
-    }
-    def impactedMain = new LinkedHashSet<String>()
-    mainClasses.keySet().each { String m ->
-        if (impactedTests.any { String t -> mentionsInternal(testClasses[t].pool as Set<String>, m) }) {
-            impactedMain << m
-        }
-    }
-    def mQueue = new ArrayDeque<String>(impactedMain)
-    while (!mQueue.isEmpty()) {
-        String cur = mQueue.removeFirst()
-        String curOuter = outerOf(cur)
-        Set<String> curPool = mainClasses[cur].pool as Set<String>
-        mainClasses.each { String cand, Map info ->
-            if (!impactedMain.contains(cand)) {
-                if (outerOf(cand) == curOuter || mentionsInternal(curPool, cand) ||
-                        (info.supertypes as Set<String>).contains(cur)) {
-                    impactedMain << cand
-                    mQueue.add(cand)
-                }
-            }
-        }
-    }
-    if (impactedMain.isEmpty()) {
-        return allWildcard
-    }
-    impactedMain.collect { outerOf(it).replace('/', '.') }.unique().collectMany { [it, it + '$*'] }
-}
+    // Fail-closed (owner decision 2026-11-28): which production classes a changed unit test, test helper or test input
+    // still checks cannot be derived from the current bytecode alone - an assertion removed from the test, a helper the
+    // test calls, an implementation loaded through ServiceLoader or reflection all leave no trace in the changed test's
+    // constant pool. Every class of the base package is mutated.
+    testSideTouched ? ["${basePackage}.*".toString()] : []
+}.memoize()
 
 def pitTargetClassGlobs = { ->
     def mainGlobs = changedClassGlobs() ?: []
@@ -5908,6 +5649,9 @@ def mutantResults = buildDirFile('gherkin-mutation/results')
 def mutantMessages = buildDirFile('gherkin-mutation/messages')
 def verifiedMutantsStamp = buildDirFile('gherkin-mutation/verified.sha256')
 def verifiedFeaturesDir = buildDirFile('gherkin-mutation/verified-features')
+// Owner decision 2026-11-28: the verified cache is a local, best-effort accelerator. Its key (computeMutantEnvStamp)
+// does not see every input a run depends on, so a CI run - the verdict a merge relies on - never reuses it.
+def verifiedCacheInCi = System.getenv('CI') == 'true' || System.getenv('GITHUB_ACTIONS') == 'true'
 
 def updateDigestWithTree = { java.security.MessageDigest md, File root, boolean excludeFeatures = false ->
     if (!root.exists()) {
@@ -6249,8 +5993,12 @@ def computeMutantRunStamp = { Test runTask ->
     return md.digest().encodeHex().toString()
 }
 
+def verifiedCacheOff = { Test runTask ->
+    verifiedCacheInCi || gradle.startParameter.rerunTasks || hasUnreadableMutantJvmInput(runTask)
+}
+
 def verifiedMutantRunMatches = { Test runTask ->
-    if (gradle.startParameter.rerunTasks || !verifiedMutantsStamp.isFile() || hasUnreadableMutantJvmInput(runTask)) {
+    if (verifiedCacheOff(runTask) || !verifiedMutantsStamp.isFile()) {
         return false
     }
     def shardsFile = new File(mutantsDir, 'shards.txt')
@@ -6370,7 +6118,9 @@ tasks.register('gherkinMutants', Exec) {
         args '--shards', shardDecision.shards.toString(),
                 '--root', projectDir.absolutePath,
                 '--allowlist', configFile('integrity-allowlist.txt').absolutePath
-        if (gradle.startParameter.rerunTasks || hasUnreadableMutantJvmInput(runTask)) {
+        if (verifiedCacheInCi) {
+            logger.lifecycle('gauntlet: CI - the verified Gherkin mutant cache is not reused, every mutant runs')
+        } else if (verifiedCacheOff(runTask)) {
             verifiedFeaturesDir.deleteDir()
             verifiedMutantsStamp.delete()
         } else {
@@ -6433,8 +6183,7 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
     if (shards.size() <= 1) {
         return false
     }
-    def lateDecision = effectiveGherkinShards(task)
-    if (lateDecision.shards <= 1) {
+    def mergeIntoOneShard = { String reason ->
         shards.each { String s ->
             def sDir = new File(mutantsDir, s)
             (sDir.listFiles() ?: []).findAll { it.isFile() && it.name.endsWith('.feature') }.each { File f ->
@@ -6443,10 +6192,14 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
             sDir.deleteDir()
         }
         shardsFile.delete()
-        if (lateDecision.reason) {
-            logger.lifecycle("gauntlet: falling back to 1 Gherkin mutant shard (${lateDecision.reason})")
+        if (reason) {
+            logger.lifecycle("gauntlet: falling back to 1 Gherkin mutant shard (${reason})")
         }
         return false
+    }
+    def lateDecision = effectiveGherkinShards(task)
+    if (lateDecision.shards <= 1) {
+        return mergeIntoOneShard(lateDecision.reason)
     }
     if (task.maxParallelForks != 1 || task.forkEvery != 0 || !cucumberInJavaOptions(task).isEmpty()) {
         return true   // doLast reports the exact tampered setting immediately
@@ -6463,7 +6216,11 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
     def launcher = task.javaLauncher.getOrNull()
     def javaExec = launcher != null ? launcher.executablePath.asFile.absolutePath : (task.executable ?: gateJavaBin())
     def runnerClasses = compiledGauntletTools(javaExec)
-    def compiledRunner = runnerClasses != null && new File(runnerClasses, 'GherkinMutator.class').isFile()
+    if (runnerClasses == null || !new File(runnerClasses, 'GherkinMutator.class').isFile()) {
+        // A shard launched from GherkinMutator.java would read the UTF-8 source in the file.encoding of the task's
+        // JVM arguments (defaultCharacterEncoding): one Gradle Test run reads features the way the project does.
+        return mergeIntoOneShard('the compiled GherkinMutator runner is unavailable')
+    }
     def hasLauncher = task.classpath.files.any { File entry ->
         if (entry.isDirectory()) {
             return new File(entry, 'org/junit/platform/launcher/core/LauncherFactory.class').isFile()
@@ -6488,7 +6245,7 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
             }
         }
     }
-    def cpPaths = ((compiledRunner ? [runnerClasses] : []) + (task.classpath.files as List) + extraPlatformJars)
+    def cpPaths = ([runnerClasses] + (task.classpath.files as List) + extraPlatformJars)
             .collect { it.absolutePath }
     def defaultFeaturesVal = mutantsDir.absolutePath.contains(',') ? relativeTo(projectDir, mutantsDir) : mutantsDir.absolutePath
     def defaultPluginArg = cucumberPlugins(task, defaultStream)
@@ -6515,9 +6272,7 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
                     }
                     return arg
                 }
-                def fallbackUtf8 = (!compiledRunner && !shardJvmArgs.any { it.startsWith('-Dfile.encoding=') }) ? [sourceUtf8] : []
-                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + fallbackUtf8 + shardJvmArgs +
-                        (compiledRunner ? ['GherkinMutator'] : ["${tools}/GherkinMutator.java".toString()]) +
+                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + shardJvmArgs + ['GherkinMutator'] +
                         ['run-shard', '--shard', shard, '--xml', shardXml.absolutePath]
                 def pb = new ProcessBuilder(cmd.collect { it.toString() })
                         .directory(shardWorkDir)
@@ -6656,15 +6411,14 @@ tasks.register('gherkinMutation', Exec) {
         verifiedMutantsStamp.delete()
         args '--slow-top', resolveGherkinSlowTop().toString()
         args '--glue-file', pathList('glue-classpath', glueClasspath.files*.absolutePath)
-        if (!gradle.startParameter.rerunTasks && !hasUnreadableMutantJvmInput(runTask)) {
+        if (!verifiedCacheOff(runTask)) {
             def envStamp = computeMutantEnvStamp(runTask)
             args '--verified-cache', new File(verifiedFeaturesDir, "${envStamp}.tsv").absolutePath
         }
     }
     doLast { task ->
         def runTask = tasks.getByName('gherkinMutantsRun') as Test
-        if (task.executionResult.getOrNull()?.exitValue == 0 &&
-                !gradle.startParameter.rerunTasks && !hasUnreadableMutantJvmInput(runTask) &&
+        if (task.executionResult.getOrNull()?.exitValue == 0 && !verifiedCacheOff(runTask) &&
                 (hasFeatures(mutantsDir) || new File(mutantsDir, 'all-cached.tsv').isFile())) {
             verifiedMutantsStamp.parentFile.mkdirs()
             verifiedMutantsStamp.setText(computeMutantRunStamp(runTask) + '\n', 'UTF-8')
@@ -18694,6 +18448,8 @@ public class GherkinMutator {
                 "Lio/cucumber/java/AfterStep;");
         static final String PARAMETER_TYPE = "Lio/cucumber/java/ParameterType;";
         static final String DATA_TABLE_TYPE = "Lio/cucumber/java/DataTableType;";
+        static final Set<String> OBJECT_VIRTUALS = Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I",
+                "toString()Ljava/lang/String;", "clone()Ljava/lang/Object;", "finalize()V");
         static final int RELEVANT_METHOD_FLAGS = 0x0008 | 0x0020 | 0x0100 | 0x0400 | 0x0800;
         static final int RELEVANT_FIELD_FLAGS = 0x0008 | 0x0010 | 0x0040;
 
@@ -18977,7 +18733,50 @@ public class GherkinMutator {
                     }
                 }
             }
+            return changedExternalOverride(base, head);
+        }
+
+        /**
+         * Fail-closed rule (owner decision 2026-11-28): code outside the glue - {@code Objects.hashCode}, a
+         * {@code HashMap}, a library callback, {@code ServiceLoader} - calls a glue method that overrides a method of a
+         * type outside the glue without any call site in the glue bytecode. A changed, added or removed instance method
+         * of an existing glue class that may override such a method therefore mutates every feature.
+         */
+        static String changedExternalOverride(GlueGraph base, GlueGraph head) {
+            for (Map.Entry<String, ClassInfo> ce : new TreeMap<>(base.classes).entrySet()) {
+                ClassInfo b = ce.getValue();
+                ClassInfo h = head.classes.get(ce.getKey());
+                if (h == null) {
+                    continue;
+                }
+                Set<String> keys = new TreeSet<>(b.methods.keySet());
+                keys.addAll(h.methods.keySet());
+                for (String key : keys) {
+                    MethodInfo bm = b.methods.get(key);
+                    MethodInfo hm = h.methods.get(key);
+                    if (bm != null && hm != null && bm.ownHash().equals(hm.ownHash())) {
+                        continue;
+                    }
+                    if ((bm != null && base.mayOverrideExternal(b, bm)) || (hm != null && head.mayOverrideExternal(h, hm))) {
+                        return "changed override of a method outside the glue " + ce.getKey() + "#"
+                                + (bm != null ? bm.name() : hm.name());
+                    }
+                }
+            }
             return null;
+        }
+
+        static int parameterCount(String desc) {
+            int count = 0;
+            int i = 1;
+            while (i < desc.length() && desc.charAt(i) != ')') {
+                while (desc.charAt(i) == '[') {
+                    i++;
+                }
+                i = desc.charAt(i) == 'L' ? desc.indexOf(';', i) + 1 : i + 1;
+                count++;
+            }
+            return count;
         }
 
         static void collectAnnotatedMethods(GlueGraph g, Set<String> targets, Set<MethodKey> out) {
@@ -19223,6 +19022,61 @@ public class GherkinMutator {
             static boolean isPlatformType(String internalName) {
                 return internalName.startsWith("java/") || internalName.startsWith("javax/")
                         || internalName.startsWith("jdk/");
+            }
+
+            boolean mayOverrideExternal(ClassInfo c, MethodInfo m) {
+                if (m.isStatic() || (m.flags() & 0x0002) != 0 || m.name().startsWith("<")) {
+                    return false;
+                }
+                if (OBJECT_VIRTUALS.contains(m.name() + m.desc())) {
+                    return true;
+                }
+                return externalSupertypeDeclares(c, m.name(), parameterCount(m.desc()), new HashSet<>());
+            }
+
+            boolean externalSupertypeDeclares(ClassInfo c, String name, int arity, Set<String> seen) {
+                List<String> supertypes = new ArrayList<>(c.interfaces);
+                if (c.superName != null) {
+                    supertypes.add(c.superName);
+                }
+                for (String t : supertypes) {
+                    if ("java/lang/Object".equals(t) || !seen.add(t)) {
+                        continue;
+                    }
+                    ClassInfo inner = classes.get(t);
+                    if (inner != null ? externalSupertypeDeclares(inner, name, arity, seen)
+                            : externalTypeDeclares(t, name, arity)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static boolean externalTypeDeclares(String internalName, String name, int arity) {
+                if (!isPlatformType(internalName)) {
+                    return true;
+                }
+                try {
+                    Class<?> cls = Class.forName(internalName.replace('/', '.'), false,
+                            ClassLoader.getPlatformClassLoader());
+                    for (Class<?> k = cls; k != null; k = k.getSuperclass()) {
+                        for (java.lang.reflect.Method rm : k.getDeclaredMethods()) {
+                            if (rm.getName().equals(name) && rm.getParameterCount() == arity
+                                    && !java.lang.reflect.Modifier.isPrivate(rm.getModifiers())
+                                    && !java.lang.reflect.Modifier.isStatic(rm.getModifiers())) {
+                                return true;
+                            }
+                        }
+                    }
+                    for (java.lang.reflect.Method rm : cls.getMethods()) {
+                        if (rm.getName().equals(name) && rm.getParameterCount() == arity) {
+                            return true;
+                        }
+                    }
+                    return false;
+                } catch (ClassNotFoundException | SecurityException | LinkageError e) {
+                    return true;
+                }
             }
 
             boolean hasNonPlatformExternalSupertype(ClassInfo c) {

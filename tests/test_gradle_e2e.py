@@ -430,6 +430,10 @@ class GradleCase(unittest.TestCase):
 
     def gradle(self, *args, env=None):
         environment = kit.java_env()
+        # The verified Gherkin mutant cache is off in CI (CI / GITHUB_ACTIONS): a scenario about the cache would test
+        # nothing on the kit-tests runner. Only a scenario about CI passes them, explicitly.
+        for name in ("CI", "GITHUB_ACTIONS"):
+            environment.pop(name, None)
         environment.update(env or {})
         # A scenario proves what the gates do when they run. A build cache the machine enables (org.gradle.caching=true
         # in ~/.gradle/gradle.properties) hands a task the outputs of an earlier run of the same scenario instead:
@@ -973,6 +977,12 @@ class GherkinScope(GradleCase):
         self.assertIn("gauntlet: :gherkinMutantsRun skipped by the kit - inputs unchanged since green gherkinMutation", r2.out)
         self.assertIn("Gherkin mutation: OK", r2.out)
         self.assertEqual(kit.stop_gate().not_run("gauntlet", r2.out), [])
+        # 2b. In CI the verified cache is never reused: the same unchanged inputs run every mutant again
+        ci = self.gradle("gherkinMutation", env={"GITHUB_ACTIONS": "true"})
+        self.assert_build(ci, True)
+        self.assertIn("gauntlet: CI - the verified Gherkin mutant cache is not reused, every mutant runs", ci.out)
+        self.assertNotIn("skipped by the kit - inputs unchanged since green gherkinMutation", ci.out)
+        self.assertIn("Gherkin mutation: 3 mutant(s) - 3 killed, 0 survived, 0 error(s); 2 control(s) - 2 passed", ci.out)
         # 3. Non-gauntlet tasks (dependencies, compileJava) stay configuration-cache compatible
         deps = self.gradle("dependencies", "--configuration", "testRuntimeClasspath", "--configuration-cache")
         self.assert_build(deps, True)
@@ -2250,7 +2260,10 @@ class HardenerStop(GradleCase):
         self.assert_build(self.gradle("mutationGate", "--continue"), True)      # 3 killed
         self.prices(boundary=-1)                        # the boundary test no longer sits on the boundary
         r = self.gradle("mutationGate", "--continue")
-        self.assertIn("{KILLED=2, SURVIVED=1}", r.out)  # was {KILLED=3}: "Incremental analysis reduced ... by 3"
+        # a changed unit test mutates the whole base package (fail-closed): the count of killed mutants depends on the
+        # other classes of the example project, the one survivor and its identity do not
+        self.assertRegex(r.out, r"PIT summary: \d+ mutant\(s\) \{KILLED=\d+, SURVIVED=1\}")
+        self.assertIn("SURVIVED    com.example.service.domain.Prices:5 fee() - changed conditional boundary", r.out)
         r = self.hardener_stops()
         self.assertEqual(r.code, 2, r)
         self.assertIn("changed conditional boundary", r.out)
@@ -2262,7 +2275,8 @@ class HardenerStop(GradleCase):
         self.assert_build(self.gradle("mutationGate", "--continue"), False)     # the boundary mutant survives
         self.prices(boundary=0)
         r = self.gradle("mutationGate", "--continue")
-        self.assertIn("PIT summary: 3 mutant(s) {KILLED=3}", r.out)             # was the old survivor
+        self.assertRegex(r.out, r"PIT summary: \d+ mutant\(s\) \{KILLED=\d+\}\n")  # was the old survivor
+        self.assertNotIn("SURVIVED    com.example.service.domain.Prices", r.out)
         r = self.hardener_stops()
         self.assertEqual(r.code, 0, r)
 
@@ -2393,7 +2407,7 @@ class PairedEquivalenceAndGaps(GradleCase):
         r_all = self.gradle("mutationGate", "-Pgauntlet.scope=all")
         self.assert_build(r_changed, False)
         self.assert_build(r_all, False)
-        self.assertIn("unit test files or test.inputs changed - running PIT on com.example.service.domain.Orders", r_changed.out)
+        self.assertIn("unit test files or test.inputs changed - running PIT on com.example.service.*", r_changed.out)
         self.assertIn("SURVIVED", r_changed.out)
         self.assertIn("SURVIVED", r_all.out)
 
@@ -2427,6 +2441,30 @@ class PairedEquivalenceAndGaps(GradleCase):
         self.assert_build(r_lax, False)
         self.assertNotIn("> Task :pitest UP-TO-DATE", r_lax.out)
         self.assertIn("SURVIVED", r_lax.out)
+
+    def test_an_assertion_removed_from_a_changed_unit_test_is_caught_in_scope_changed_as_in_scope_all(self):
+        # review of ddcaee3 (#4727665017): the changed test no longer names Fees, so its current bytecode cannot say
+        # that Fees lost its check; FeesSmokeTest still covers Fees without asserting, and its mutants survive
+        self.project()
+        self.file(DOMAIN + "Fees.java", (
+            "package com.example.service.domain;\n\npublic class Fees {\n"
+            "    public int fee(int amount) {\n        return amount > 100 ? 5 : 0;\n    }\n}\n"))
+        self.file(DOMAIN_TEST + "FeesSmokeTest.java", (
+            "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;\n\nclass FeesSmokeTest {\n"
+            "    @Test\n    void runs() {\n        new Fees().fee(101);\n        new Fees().fee(100);\n    }\n}\n"))
+        both = ORDERS_TEST.replace("        assertEquals(9900, new Orders().total(10000, 100));\n",
+                                   "        assertEquals(9900, new Orders().total(10000, 100));\n"
+                                   "        assertEquals(5, new Fees().fee(101));\n"
+                                   "        assertEquals(0, new Fees().fee(100));\n")
+        self.file(DOMAIN_TEST + "OrdersTest.java", both)
+        self.commit("fees checked by OrdersTest")
+        self.file(DOMAIN_TEST + "OrdersTest.java", ORDERS_TEST)
+        r_changed = self.gradle("mutationGate", "--continue", "-Pgauntlet.scope=changed")
+        r_all = self.gradle("mutationGate", "--continue", "-Pgauntlet.scope=all")
+        self.assert_build(r_changed, False)
+        self.assert_build(r_all, False)
+        for r in (r_changed, r_all):
+            self.assertIn("SURVIVED    com.example.service.domain.Fees:", r.out)
 
     def test_mutant_cache_and_scope_changed_cover_acceptance_inputs_env_assertions_and_argfiles(self):
         self.project(build_extra=(
@@ -2524,6 +2562,25 @@ class PairedEquivalenceAndGaps(GradleCase):
         self.assertRegex(r1.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
         self.assertRegex(r2.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
 
+    def block_tool_caches(self):
+        """A plain file where each cache of compiled gauntlet tools would be a directory; returns the undo."""
+        user_home = os.environ.get("GRADLE_USER_HOME") or os.path.join(os.path.expanduser("~"), ".gradle")
+        shared = os.path.join(user_home, "caches", "gauntlet-tools")
+        aside = f"{shared}.aside-{os.getpid()}"
+        if os.path.exists(shared):
+            os.rename(shared, aside)
+        kit.write(shared, "blocked by a kit test\n")
+        local = os.path.join(self.lab, "build", "gauntlet", "tool-classes")
+        shutil.rmtree(local, ignore_errors=True)
+        kit.write(local, "blocked by a kit test\n")
+
+        def restore():
+            os.remove(shared)
+            if os.path.exists(aside):
+                os.rename(aside, shared)
+            os.remove(local)
+        return restore
+
     def test_sharded_env_removal_plugins_character_encoding_and_extra_test_sourceset(self):
         self.project(build_extra=(
             "sourceSets { test { java.srcDir 'extra-test/java' } }\n"
@@ -2534,6 +2591,7 @@ class PairedEquivalenceAndGaps(GradleCase):
             "    }\n"
             "}\n"
             "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
+
             "    if (project.hasProperty('withJsonPlugin')) {\n"
             "        systemProperty 'cucumber.plugin', 'json:build/custom-cucumber.json'\n"
             "    }\n"
@@ -2619,6 +2677,20 @@ class PairedEquivalenceAndGaps(GradleCase):
         self.assert_build(r_cls, True)
         self.assertIn("falling back to 1 Gherkin mutant shard (non-console cucumber.plugin (com.example.service.acceptance.ScenarioCountPlugin) is configured)", r_cls.out)
         self.assertEqual("20", kit.read(os.path.join(self.lab, "build/plugin-count.txt")).strip())
+
+        # 2c. Neither tool cache can be written: there is no compiled GherkinMutator runner, and a shard launched from
+        #     the UTF-8 source read it in the task's ISO-8859-1 defaultCharacterEncoding. One Gradle Test run instead.
+        restore_tool_caches = self.block_tool_caches()
+        try:
+            r_nocache = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
+                                    "-Platin1Encoding=true", "--rerun-tasks")
+        finally:
+            restore_tool_caches()
+        self.assert_build(r_nocache, True)
+        self.assertIn("falling back to 1 Gherkin mutant shard (the compiled GherkinMutator runner is unavailable)",
+                      r_nocache.out)
+        self.assertNotIn("Gherkin mutant shards in parallel", r_nocache.out)
+        self.assertIn("Gherkin mutation: OK", r_nocache.out)
 
         # 3. @Disabled test in extra-test/java sourceSet is caught by integrityCheck
         self.file("extra-test/java/com/example/service/domain/HiddenDisabledTest.java",

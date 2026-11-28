@@ -72,13 +72,14 @@
   загрузки файла целиком в память; топ самых медленных сценариев/мутантов и шагов с обратным маппингом строк исходного `.feature`
   (`sourceLineMap`, `gherkin.slowTop`); подавление ожидаемых стектрейсов убитых мутантов на всех уровнях `LogLevel`
   (`--info`/`--debug`); правило `F3` в `integrity-allowlist.txt` (`<path-glob>[:<line>] F3`) для исключений `GHERKIN VACUOUS`;
-  закрытие пробелов `GlueImpact` на внешних интерфейсах/bridge-методах и проектных переопределениях `java.lang.Object`,
-  включения всех фич в `scope=changed` при правке `acceptance.inputs`, входов `acceptance.env` на `acceptanceTest` и
-  `test.inputs` на `pitest`, инвалидации кэша верифицированных фич (`JavaForkOptions`, `@argfile`, `-P`/`-D`, `environment`),
-  узкого расчёта целей PIT по константному пулу классов при правке Java unit-тестов в `scope=changed`, чтения путей в
-  `stop_gate.py` через `-z`, реальных `sourceSets` в `integrityCheck`, миграции штатных SHA-256 с `4.7.2` в `install.sh` и
-  параллельной матрицы модулей в `.github/workflows/gauntlet.yml` (`diff -z --no-renames`, приоритет общих путей набора при
-  `module=.,adapter`, фильтрация только на `pull_request` → `build` `strategy.matrix` → сводный статус-чек `gauntlet`).
+  закрытие пробелов `GlueImpact` на внешних интерфейсах/bridge-методах и проектных переопределениях `java.lang.Object`
+  (изменённое переопределение метода вне glue мутирует все фичи), включения всех фич в `scope=changed` при правке
+  `acceptance.inputs`, входов `acceptance.env` на `acceptanceTest` и `test.inputs` на `pitest`, инвалидации кэша
+  верифицированных фич (`JavaForkOptions`, `@argfile`, `-P`/`-D`, `environment`; в CI кэш не используется), PIT по всему
+  `basePackage.*` при правке unit-тестов в `scope=changed`, чтения путей в `stop_gate.py` через `-z`, реальных `sourceSets`
+  в `integrityCheck`, миграции штатных SHA-256 с `4.7.2` в `install.sh` и параллельной матрицы всех охраняемых сборок в
+  `.github/workflows/gauntlet.yml` (`plan` → `build` `strategy.matrix` → сводный статус-чек `gauntlet`, ночной
+  `schedule` с `-Pgauntlet.scope=all`); контракт fail-closed для сужений проверки (метод, п. 28 раздела 1.1).
 - **4.7.2 (2026-11-26)** — пофайловый кэш верифицированных фич в `gherkinMutation`
   (`build/gherkin-mutation/verified-features/<envStamp>.tsv` в `GherkinMutator --verified-cache` и `gauntlet.gradle`,
   исключающий повторный прогон уже подтверждённых `.feature` при правке соседней `.feature` на том же рантайме), явная

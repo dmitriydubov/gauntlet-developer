@@ -423,10 +423,13 @@ class SymbolicLinks(InstallCase):
 
     def test_clean_upgrade_from_released_4_7_2_updates_workflows_and_roles_in_place(self):
         import subprocess
-        r_git = subprocess.run(["git", "-C", kit.REPO, "show", "origin/main:gauntlet-kit-bundle.md"],
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        if r_git.returncode != 0 or not r_git.stdout:
-            self.skipTest("origin/main bundle not available in git history")
+        released_4_7_2 = "5c066ec3e4362135de8378c19f4885603405b81b"
+        r_git = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_4_7_2}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_git.returncode, "the released 4.7.2 bundle is read from git history (kit-tests checks "
+                         "out with fetch-depth: 0; locally: git fetch --unshallow): "
+                         + r_git.stderr.decode("utf-8", "replace"))
+        self.assertTrue(r_git.stdout.startswith("# Бандл эталонного набора gauntlet (ревизия 4.7.2 ".encode("utf-8")))
         old_bundle = os.path.join(self.tmp.name, "bundle-472.md")
         with open(old_bundle, "wb") as f:
             f.write(r_git.stdout)

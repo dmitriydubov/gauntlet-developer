@@ -1988,6 +1988,70 @@ class GlueImpactScope(Sandbox):
         ]
         code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
         self.assertEqual(0, code, out)
+        self.assertIn(
+            "glue impact affects global glue (changed override of a method outside the glue p/LenientCheck#accept)"
+            " - every feature is mutated", out)
+        self.assertEqual(3, len(self.mutated_features()))
+
+    def three_feature_cases(self):
+        step_defs = [
+            ("sdA", "p.Steps", "stepA", ["int"]),
+            ("sdB", "p.Steps", "stepB", ["int"]),
+            ("sdC", "p.Steps", "stepC", ["int"]),
+            ("sdR", "p.Steps", "result", ["int"]),
+        ]
+        cases = [
+            ("features/f_a.feature", ["sdA", "sdR"], [], ["int"]),
+            ("features/f_b.feature", ["sdB", "sdR"], [], ["int"]),
+            ("features/f_c.feature", ["sdC", "sdR"], [], ["int"]),
+        ]
+        return step_defs, cases
+
+    def test_inherited_object_override_reached_only_from_platform_code_mutates_every_feature(self):
+        steps = (
+            "package p;\nimport io.cucumber.java.en.*;\nimport java.util.Objects;\npublic class Steps {\n"
+            "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+            "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+            "        if (Objects.hashCode(new Child()) != x) throw new AssertionError();\n"
+            "    }\n"
+            "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+            "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+        )
+        base = {
+            "p/Parent.java": "package p;\npublic class Parent {\n    @Override public int hashCode() { return 10; }\n}\n",
+            "p/Child.java": "package p;\npublic class Child extends Parent {}\n",
+            "p/Steps.java": steps,
+        }
+        head = {**base, "p/Parent.java": "package p;\npublic class Parent {\n    @Override public int hashCode() { return 0; }\n}\n"}
+        step_defs, cases = self.three_feature_cases()
+        code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn("changed override of a method outside the glue p/Parent#hashCode", out)
+        self.assertEqual(3, len(self.mutated_features()))
+
+    def test_changed_helper_that_overrides_nothing_outside_the_glue_still_narrows(self):
+        def check(body):
+            return (
+                "package p;\nimport java.util.function.IntPredicate;\n"
+                "public class Check implements IntPredicate {\n"
+                "    @Override public boolean test(int v) { return v > 0; }\n"
+                "    public boolean exact(int v) { return " + body + "; }\n}\n"
+            )
+        steps = (
+            "package p;\nimport io.cucumber.java.en.*;\npublic class Steps {\n"
+            "    private final Check check = new Check();\n"
+            "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+            "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+            "        if (!check.exact(x)) throw new AssertionError();\n"
+            "    }\n"
+            "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+            "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+        )
+        base = {"p/Check.java": check("v == 10"), "p/Steps.java": steps}
+        head = {**base, "p/Check.java": check("true")}
+        step_defs, cases = self.three_feature_cases()
+        code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
         self.assertIn("glue impact narrowed scope to 1 of 3 feature file(s)", out)
         self.assertEqual(["features/f_b.feature"], self.mutated_features())
 
@@ -2408,8 +2472,10 @@ public class XmlDriver {{
         ]
         code, out = gs.run_impact(base, head, [], step_defs, [], [], cases)
         self.assertEqual(0, code, out)
-        self.assertIn("glue impact narrowed scope to 1 of 3 feature file(s)", out)
-        self.assertEqual(["features/f_b.feature"], gs.mutated_features())
+        self.assertIn(
+            "glue impact affects global glue (changed override of a method outside the glue p/ValueCheck#equals)"
+            " - every feature is mutated", out)
+        self.assertEqual(3, len(gs.mutated_features()))
 
     def test_per_shard_stream_limit_rejects_worker_split_in_s1_even_when_s2_had_retries(self):
         # Two features in s1 (2 rows in f1) and 1 feature in s2: s1 has 1 attempt per scenario split across 2 JVMs,

@@ -129,6 +129,12 @@ class WorkflowText(unittest.TestCase):
     def test_full_history_is_fetched(self):
         self.assertIn("fetch-depth: 0", workflow())
 
+    def test_a_nightly_schedule_runs_and_never_cancels_a_pull_request_run(self):
+        text = workflow()
+        self.assertRegex(text, r"(?m)^  schedule:\n(    #.*\n)*    - cron: '[0-9]+ [0-9]+ \* \* \*'$")
+        self.assertIn("group: gauntlet-${{ github.event_name }}-${{ github.ref }}", text)
+        self.assertNotIn("diff -z --no-renames --name-only", step_script(PLAN))
+
     def test_maven_central_gcs_mirror_init_script_is_installed_safely(self):
         mirror = "Configure Maven Central GCS mirror"
         script = step_script(mirror)
@@ -497,8 +503,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
              "shards": "1", "artifact": "2-adapter"},
         ])
 
-    def test_pr_diff_filters_to_touched_module_and_keeps_all_when_shared_lib_or_kit_changes(self):
-        ws = Workspace(self.tmp.name, "core,adapter")
+    def git_repo(self, ws):
         origin = os.path.join(self.tmp.name, "origin.git")
         for cmd in (["git", "init", "-q", "-b", "main", ws.root],
                     ["git", "-C", ws.root, "add", "."],
@@ -508,58 +513,48 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                     ["git", "-C", ws.root, "fetch", "-q", "origin", "main"]):
             self.assertEqual(kit.run(cmd).code, 0, cmd)
 
-        # 1. Single-module PR touching only adapter (+ docs outside kit) plans only adapter
-        kit.write(os.path.join(ws.root, "adapter/src/App.java"), "class App {}\n")
-        kit.write(os.path.join(ws.root, "docs/notes.md"), "note\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "c1"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+    def test_every_guarded_build_is_planned_whatever_the_diff_and_the_event(self):
+        # Fail-closed (owner decision 2026-11-28): a path filter missed builds reached through includeBuild, a
+        # project dependency or a declared input. Each diff below once planned fewer builds than the repository has.
+        ws = Workspace(self.tmp.name, ".,core,adapter")
+        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root {}\n")
+        kit.write(os.path.join(ws.root, "core/src/Core.java"), "class Core {}\n")
+        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A {}\n")
+        self.git_repo(ws)
+        diffs = (("adapter only", "adapter/src/A.java"), ("root sources only", "src/Root.java"),
+                 ("core only", "core/src/Core.java"), ("module overlay", "gauntlet/config/adapter/gauntlet.properties"),
+                 ("docs input", "docs/stand.md"), ("shared library", "shared-lib/src/Lib.java"))
+        for n, (label, path) in enumerate(diffs):
+            kit.write(os.path.join(ws.root, path), f"// change {n}\n")
+            for cmd in (["git", "-C", ws.root, "add", "."],
+                        ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q",
+                         "-m", label]):
+                self.assertEqual(kit.run(cmd).code, 0, cmd)
+            for event in ("pull_request", "workflow_dispatch", "schedule"):
+                with self.subTest(diff=label, event=event):
+                    if os.path.exists(ws.output):
+                        os.remove(ws.output)
+                    r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME=event)
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "core", "adapter"])
+            self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+
+    def run_with_event(self, event):
+        ws = Workspace(os.path.join(self.tmp.name, event or "none"), "core")
+        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                    GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                    GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME=event)
         self.assertEqual(r.code, 0, r)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["adapter"])
+        calls = ws.called()
+        self.assertEqual(len(calls), 3, calls)
+        return calls[2]
 
-        # 1b. Manual workflow_dispatch on the same commit still plans ALL guarded builds
-        os.remove(ws.output)
-        r_dispatch = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="workflow_dispatch")
-        self.assertEqual(r_dispatch.code, 0, r_dispatch)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
-
-        # 2. Touching shared-lib/ outside guarded module dirs expands matrix to all guarded builds
-        os.remove(ws.output)
-        kit.write(os.path.join(ws.root, "shared-lib/src/Lib.java"), "class Lib {}\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "lib"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_lib = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r_lib.code, 0, r_lib)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
-
-        # 3. Touching gauntlet/ also expands matrix to all guarded builds
-        os.remove(ws.output)
-        kit.write(os.path.join(ws.root, "gauntlet/README.md"), "updated kit\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "kit"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r2 = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r2.code, 0, r2)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
-
-    def test_pr_rename_across_modules_plans_both_source_and_destination_modules(self):
-        ws = Workspace(self.tmp.name, "core,adapter")
-        origin = os.path.join(self.tmp.name, "origin.git")
-        kit.write(os.path.join(ws.root, "core/src/Moved.java"), "class Moved { int v = 1; }\n")
-        for cmd in (["git", "init", "-q", "-b", "main", ws.root],
-                    ["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
-                    ["git", "clone", "-q", "--bare", ws.root, origin],
-                    ["git", "-C", ws.root, "remote", "add", "origin", origin],
-                    ["git", "-C", ws.root, "fetch", "-q", "origin", "main"],
-                    ["git", "-C", ws.root, " checkout" if False else "mv", "core/src/Moved.java", "adapter/Moved.java"],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "move"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r.code, 0, r)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["core", "adapter"])
+    def test_nightly_schedule_runs_scope_all_and_other_events_keep_the_configured_scope(self):
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all|",
+                      self.run_with_event("schedule"))
+        for event in ("pull_request", "workflow_dispatch", ""):
+            with self.subTest(event=event):
+                self.assertNotIn("gauntlet.scope", self.run_with_event(event))
 
     def test_build_passes_ci_default_gherkin_shards_only_on_4_plus_vcpu_runners_unless_configured(self):
         ws = Workspace(self.tmp.name, "core,adapter")
@@ -610,50 +605,6 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 self.assertIn("-Pgauntlet.gherkinShards=2|", ws.called()[2])
             else:
                 self.assertNotIn("gherkinShards", ws.called()[2])
-
-    def test_root_and_nested_module_shared_config_runs_both_while_module_edits_narrow_cleanly(self):
-        ws = Workspace(self.tmp.name, ".,adapter")
-        origin = os.path.join(self.tmp.name, "origin-root-mod.git")
-        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root {}\n")
-        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A {}\n")
-        for cmd in (["git", "init", "-q", "-b", "main", ws.root],
-                    ["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
-                    ["git", "clone", "-q", "--bare", ws.root, origin],
-                    ["git", "-C", ws.root, "remote", "add", "origin", origin],
-                    ["git", "-C", ws.root, "fetch", "-q", "origin", "main"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-
-        # 1. Shared gauntlet/config/ edit must run BOTH '.' and 'adapter'
-        kit.write(os.path.join(ws.root, "gauntlet/config/pmd-ruleset.xml"), "<ruleset/>\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "shared"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_shared = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r_shared.code, 0, r_shared)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "adapter"])
-
-        # 2. Reset to origin/main and touch only adapter/ -> runs only 'adapter'
-        os.remove(ws.output)
-        self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
-        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A { int x = 1; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "adapter-only"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_adapter = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r_adapter.code, 0, r_adapter)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["adapter"])
-
-        # 3. Reset to origin/main and touch only root src/ -> runs only '.'
-        os.remove(ws.output)
-        self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
-        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root { int y = 2; }\n")
-        for cmd in (["git", "-C", ws.root, "add", "."],
-                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "root-only"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_root = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r_root.code, 0, r_root)
-        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["."])
 
     def test_aggregator_gauntlet_job_requires_both_plan_and_build_to_succeed(self):
         ws = Workspace(self.tmp.name)

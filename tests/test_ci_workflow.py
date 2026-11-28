@@ -3,6 +3,7 @@
 GitHub Actions itself is not available here, so everything the steps take from the runner is stubbed: RUNNER_TEMP,
 GITHUB_OUTPUT, the JAVA_HOME_<major>_<ARCH> variables setup-java exports, and ./gradlew.
 """
+import json
 import os
 import re
 import shutil
@@ -14,7 +15,9 @@ import kit
 
 PLAN = "Resolve the guarded builds and their Java versions"
 BASE = "Resolve the base branch"
+FETCH_BASE = "Fetch the base branch"
 RUN = "Run the gauntlet in every guarded build"
+AGGREGATE = "Verify all guarded builds passed"
 
 
 # a wrapper that records how it was called and, like Gradle, reads whatever stdin offers. `gauntlet` prints a
@@ -83,7 +86,7 @@ class Workspace:
 
     def env(self, jdks=(17, 21), **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith("JAVA_HOME")}
-        env.update(RUNNER_TEMP=self.temp, GITHUB_OUTPUT=self.output, CALLS=self.calls)
+        env.update(RUNNER_TEMP=self.temp, GITHUB_OUTPUT=self.output, CALLS=self.calls, GAUNTLET_RUNNER_CPUS="2")
         for major in jdks:
             env[f"JAVA_HOME_{major}_X64"] = self.jdk(major)
         env.update(extra)
@@ -107,13 +110,15 @@ class WorkflowText(unittest.TestCase):
 
     def test_scripts_take_runner_values_from_the_environment(self):
         # an expression inside a script is pasted into the shell text; env: keeps the value data
-        for name in (PLAN, BASE, RUN):
+        for name in (PLAN, BASE, FETCH_BASE, RUN, AGGREGATE):
             self.assertNotIn("${{", step_script(name), name)
 
     def test_one_setup_java_step_installs_every_planned_version(self):
         text = workflow()
         self.assertEqual(text.count("actions/setup-java@"), 1)
-        self.assertIn("java-version: ${{ steps.plan.outputs.java }}", text)
+        self.assertIn("java-version: ${{ matrix.java }}", text)
+        self.assertIn("matrix: ${{ fromJson(needs.plan.outputs.matrix) }}", text)
+        self.assertRegex(text, r"(?m)^  gauntlet:\n    name: gauntlet\n    needs: \[plan, build\]\n    if: always\(\)$")
 
     def test_setup_java_is_not_a_deprecated_major(self):
         # v1-v4 are deprecated upstream: v4 warns "setup-java v4 is deprecated ..." on every run
@@ -123,6 +128,12 @@ class WorkflowText(unittest.TestCase):
 
     def test_full_history_is_fetched(self):
         self.assertIn("fetch-depth: 0", workflow())
+
+    def test_a_nightly_schedule_runs_and_never_cancels_a_pull_request_run(self):
+        text = workflow()
+        self.assertRegex(text, r"(?m)^  schedule:\n(    #.*\n)*    - cron: '[0-9]+ [0-9]+ \* \* \*'$")
+        self.assertIn("group: gauntlet-${{ github.event_name }}-${{ github.ref }}", text)
+        self.assertNotIn("diff -z --no-renames --name-only", step_script(PLAN))
 
     def test_maven_central_gcs_mirror_init_script_is_installed_safely(self):
         mirror = "Configure Maven Central GCS mirror"
@@ -465,6 +476,145 @@ class PlannedRun(unittest.TestCase):
         ws = Workspace(self.tmp.name, "order service,billing")
         calls = self.run_planned(ws, (17, 21))
         self.assertEqual([c[0] for c in calls], ["order service"] * 3 + ["billing"] * 3)
+
+
+class MatrixAndAggregatorTests(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    @staticmethod
+    def matrix_of(ws):
+        m = re.search(r"(?m)^matrix=(.+)$", ws.outputs())
+        assert m, f"no matrix output in:\n{ws.outputs()}"
+        return json.loads(m.group(1))["include"]
+
+    def test_plan_emits_matrix_json_with_unique_artifacts_and_java_pairs(self):
+        ws = Workspace(self.tmp.name, "core,adapter")
+        ws.properties("project.java.version=21\ngate.java.version=21\ngherkin.shards=1\n", "adapter")
+        r = ws.step(PLAN)
+        self.assertEqual(r.code, 0, r)
+        include = self.matrix_of(ws)
+        self.assertEqual(include, [
+            {"dir": "core", "project": "17", "gate": "21", "java": "17\n21",
+             "shards": "", "artifact": "1-core"},
+            {"dir": "adapter", "project": "21", "gate": "21", "java": "21",
+             "shards": "1", "artifact": "2-adapter"},
+        ])
+
+    def git_repo(self, ws):
+        origin = os.path.join(self.tmp.name, "origin.git")
+        for cmd in (["git", "init", "-q", "-b", "main", ws.root],
+                    ["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
+                    ["git", "clone", "-q", "--bare", ws.root, origin],
+                    ["git", "-C", ws.root, "remote", "add", "origin", origin],
+                    ["git", "-C", ws.root, "fetch", "-q", "origin", "main"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+
+    def test_every_guarded_build_is_planned_whatever_the_diff_and_the_event(self):
+        # Fail-closed (owner decision 2026-11-28): a path filter missed builds reached through includeBuild, a
+        # project dependency or a declared input. Each diff below once planned fewer builds than the repository has.
+        ws = Workspace(self.tmp.name, ".,core,adapter")
+        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root {}\n")
+        kit.write(os.path.join(ws.root, "core/src/Core.java"), "class Core {}\n")
+        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A {}\n")
+        self.git_repo(ws)
+        diffs = (("adapter only", "adapter/src/A.java"), ("root sources only", "src/Root.java"),
+                 ("core only", "core/src/Core.java"), ("module overlay", "gauntlet/config/adapter/gauntlet.properties"),
+                 ("docs input", "docs/stand.md"), ("shared library", "shared-lib/src/Lib.java"))
+        for n, (label, path) in enumerate(diffs):
+            kit.write(os.path.join(ws.root, path), f"// change {n}\n")
+            for cmd in (["git", "-C", ws.root, "add", "."],
+                        ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q",
+                         "-m", label]):
+                self.assertEqual(kit.run(cmd).code, 0, cmd)
+            for event in ("pull_request", "workflow_dispatch", "schedule"):
+                with self.subTest(diff=label, event=event):
+                    if os.path.exists(ws.output):
+                        os.remove(ws.output)
+                    r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME=event)
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "core", "adapter"])
+            self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+
+    def run_with_event(self, event):
+        ws = Workspace(os.path.join(self.tmp.name, event or "none"), "core")
+        r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                    GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                    GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME=event)
+        self.assertEqual(r.code, 0, r)
+        calls = ws.called()
+        self.assertEqual(len(calls), 3, calls)
+        return calls[2]
+
+    def test_nightly_schedule_runs_scope_all_and_other_events_keep_the_configured_scope(self):
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all|",
+                      self.run_with_event("schedule"))
+        for event in ("pull_request", "workflow_dispatch", ""):
+            with self.subTest(event=event):
+                self.assertNotIn("gauntlet.scope", self.run_with_event(event))
+
+    def test_build_passes_ci_default_gherkin_shards_only_on_4_plus_vcpu_runners_unless_configured(self):
+        ws = Workspace(self.tmp.name, "core,adapter")
+        # 4-vCPU runner enables -Pgauntlet.gherkinShards=2 when gherkin.shards is unset
+        r4 = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                     GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                     GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="4")
+        self.assertEqual(r4.code, 0, r4)
+        calls4 = ws.called()
+        self.assertEqual(len(calls4), 3, calls4)
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.gherkinShards=2|", calls4[2])
+
+        # 2-vCPU private runner keeps single-shard execution by default
+        os.remove(ws.calls)
+        r2cpu = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                        GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                        GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="2")
+        self.assertEqual(r2cpu.code, 0, r2cpu)
+        calls2cpu = ws.called()
+        self.assertEqual(len(calls2cpu), 3, calls2cpu)
+        self.assertNotIn("gherkinShards", calls2cpu[2])
+
+        # Explicit gherkin.shards in properties/overlay suppresses the CI default override even on 4-vCPU runners
+        os.remove(ws.calls)
+        r_explicit = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="adapter",
+                             GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                             GAUNTLET_MATRIX_SHARDS="1", GAUNTLET_RUNNER_CPUS="4")
+        self.assertEqual(r_explicit.code, 0, r_explicit)
+        calls_exp = ws.called()
+        self.assertEqual(len(calls_exp), 3, calls_exp)
+        self.assertNotIn("gherkinShards", calls_exp[2])
+
+        # When GAUNTLET_RUNNER_CPUS is unset, nproc on PATH drives the threshold deterministically
+        fake_bin = os.path.join(self.tmp.name, "fake-bin")
+        os.makedirs(fake_bin, exist_ok=True)
+        fake_nproc = os.path.join(fake_bin, "nproc")
+        base_env = ws.env()
+        for cpu_str, expect_flag in (("5", True), ("2", False)):
+            kit.write(fake_nproc, f"#!/bin/sh\necho {cpu_str}\n")
+            os.chmod(fake_nproc, 0o755)
+            os.remove(ws.calls)
+            rn = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                         GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                         GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="",
+                         PATH=fake_bin + ":" + base_env["PATH"])
+            self.assertEqual(rn.code, 0, rn)
+            if expect_flag:
+                self.assertIn("-Pgauntlet.gherkinShards=2|", ws.called()[2])
+            else:
+                self.assertNotIn("gherkinShards", ws.called()[2])
+
+    def test_aggregator_gauntlet_job_requires_both_plan_and_build_to_succeed(self):
+        ws = Workspace(self.tmp.name)
+        ok = ws.step(AGGREGATE, PLAN_RESULT="success", BUILD_RESULT="success")
+        self.assertEqual(ok.code, 0, ok)
+        for plan_res, build_res in (("failure", "skipped"), ("success", "failure"), ("success", "cancelled"), ("success", "skipped")):
+            with self.subTest(plan=plan_res, build=build_res):
+                bad = ws.step(AGGREGATE, PLAN_RESULT=plan_res, BUILD_RESULT=build_res)
+                self.assertEqual(bad.code, 1, bad)
+                self.assertIn("::error::gauntlet failed", bad.out)
 
 
 if __name__ == "__main__":

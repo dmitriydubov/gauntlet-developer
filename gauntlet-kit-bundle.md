@@ -1,4 +1,4 @@
-# Бандл эталонного набора gauntlet (ревизия 4.7.2 от 2026-11-26)
+# Бандл эталонного набора gauntlet (ревизия 4.8.0 от 2026-11-28)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции; ревизия 4 снята с ветки эталона, в которой смержены все правки набора по 2026-10-05): хуки
@@ -769,6 +769,32 @@ Claude Code, роли, настройки, `CLAUDE.md`, CI-workflow, конфи�
   Docker, быстрые условные `@Before`/`@After` и дренирование очередей `basicGet` вместо `queue.purge`, а также формулировка
   шапки отчёта сабагента в IDE без интроспекции модели. Синхронизировано с универсальной инструкцией ревизии 4.7.2.
 
+**Изменения против ревизии 4.7.2 (ревизия 4.8.0, 2026-11-28) — шардирование `gherkinMutantsRun` по целым фичам, диагностика самых медленных сценариев и шагов, подавление ожидаемых стектрейсов мутантов и матричный CI `gauntlet.yml`.**
+- `tools/GherkinMutator.java` (`--slow-top`, по умолчанию `10`, `0` — выкл.), `gauntlet/gauntlet.gradle` и
+  `config/gauntlet.properties` (`gherkin.slowTop`): `acceptanceCheck` (`no-skipped`) и `gherkinMutation` (`verdict`)
+  разбирают тайминги сценариев и Gherkin-шагов прямо из потока сообщений Cucumber (`testCaseStarted`/`testCaseFinished`,
+  `testStepStarted`/`testStepFinished`, `testStepResult.duration`) и выводят топ самых медленных сценариев/мутантов (с
+  самым медленным шагом каждого сценария) и топ самых медленных шагов всего прогона без изменения вердикта.
+- `gauntlet/gauntlet.gradle` (`silenceMutantTestLogging`): в `gherkinMutantsRun` подавлены ожидаемые многострочные
+  стектрейсы падений мутантов (`events = []`, `showExceptions = false`, `showCauses = false`, `showStackTraces = false`,
+  `showStandardStreams = false`), в том числе когда модуль задаёт `tasks.withType(Test).configureEach { testLogging { … } }`
+  позже конфигурации задачи; у `acceptanceTest` полный вывод падений сохранён.
+- `tools/GherkinMutator.java` (`generate --shards K`, `run-shard`), `gauntlet/gauntlet.gradle` (`GherkinMutantsTest`,
+  `runMutantShards`) и `config/gauntlet.properties` (`gherkin.shards`, `-Pgauntlet.gherkinShards=K`): целые `.feature`
+  вместе со всеми их `cN`, мутантами и `zN` жадно (LPT по числу сценариев) раскладываются по каталогам `mutants/s1..sK`
+  (`shards.txt`), и `gherkinMutantsRun` запускает каждый шард в собственном изолированном процессе JVM параллельно через
+  JUnit Platform `LauncherSession` (`cucumber.execution.order=lexical`, `TEST-gherkin-shard-s<i>.xml`,
+  `messages/s<i>-jvm-1.ndjson`), сохраняя строгую по-JVM проверку `overlaps`/`bracket` в `verdict`. Локально и на 2-vCPU
+  облачных VM по умолчанию `gherkin.shards=1`; в GitHub Actions на 4-vCPU раннерах по умолчанию передаётся
+  `-Pgauntlet.gherkinShards=2`, если проект не задал `gherkin.shards` явно.
+- `.github/workflows/gauntlet.yml`: линейный цикл по модулям в одном job заменён тремя заданиями — `plan` (разрешение
+  базовой ветки, модулей и версий Java; на PR без изменений в общих путях набора, конфигурации агентов и коде/сборке вне
+  каталогов модулей вроде `shared-lib/` в матрицу входят только затронутые модули), `build` (`strategy.matrix`,
+  `fail-fast: false`, явный `git fetch` базовой ветки, зеркало Maven Central в GCS, проверка `stop_gate.py --verify-ran
+  gauntlet`, артефакт `gauntlet-reports-${{ matrix.artifact }}`) и сводный статус-чек `gauntlet` (`if: always()`,
+  `needs: [plan, build]`) для защиты ветки. `gauntlet/CLAUDE.md` и `gauntlet/README.md` синхронизированы с универсальной
+  инструкцией ревизии 4.8.0.
+
 ## Как распаковать (Claude выполняет это на шаге 2 протокола `start`)
 
 Каждый файл лежит между строками `===== BEGIN FILE <путь> =====` и `===== END FILE <путь> =====`.
@@ -801,33 +827,33 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `.claude/agents/specifier.md` (5738 байт)
 - `.claude/settings.json` (2543 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (10322 байт)
+- `.github/workflows/gauntlet.yml` (15521 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (79188 байт)
+- `gauntlet/CLAUDE.md` (81129 байт)
 - `gauntlet/INSTALL.md` (24524 байт)
-- `gauntlet/README.md` (157671 байт)
+- `gauntlet/README.md` (159719 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (8765 байт)
-- `gauntlet/config/integrity-allowlist.txt` (872 байт)
+- `gauntlet/config/gauntlet.properties` (9621 байт)
+- `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (102903 байт)
+- `gauntlet/gauntlet.gradle` (133018 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (141909 байт)
-- `gauntlet/hooks/selftest.py` (182551 байт)
+- `gauntlet/hooks/selftest.py` (191585 байт)
 - `gauntlet/hooks/session_start.sh` (4767 байт)
-- `gauntlet/hooks/stop_gate.py` (29668 байт)
-- `gauntlet/install.sh` (17035 байт)
+- `gauntlet/hooks/stop_gate.py` (31621 байт)
+- `gauntlet/install.sh` (22173 байт)
 - `gauntlet/subagents.md` (69716 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
-- `gauntlet/tools/GherkinMutator.java` (201724 байт)
-- `gauntlet/tools/IntegrityCheck.java` (77690 байт)
+- `gauntlet/tools/GherkinMutator.java` (260584 байт)
+- `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
 - `gauntlet/tools/report_check.py` (83799 байт)
@@ -1455,32 +1481,56 @@ jobs:
 ===== END FILE .github/workflows/gauntlet-kit.yml =====
 
 ===== BEGIN FILE .github/workflows/gauntlet.yml =====
-# Gauntlet gate for pull requests. Installed to .github/workflows/gauntlet.yml by gauntlet/install.sh.
-# start records project.* and gate.java.*; CI runs every guarded build's application on ITS project Java and the
-# tools on ITS gate Java (gauntlet/config/<module>/gauntlet.properties overlays the common file, as in Gradle).
-# The agent's hooks run only inside Claude Code; this job is the check nobody can skip.
+# Gauntlet gate for pull requests and a nightly full run. Installed to .github/workflows/gauntlet.yml by gauntlet/install.sh.
+# start records project.* and gate.java.*; CI runs every guarded build in parallel via strategy.matrix on
+# ITS project Java and the tools on ITS gate Java (gauntlet/config/<module>/gauntlet.properties overlays the common
+# file, as in Gradle), then aggregates their verdicts into a single required status check named `gauntlet`.
+# The agent's hooks run only inside Claude Code; this workflow is the check nobody can skip.
 name: gauntlet
 
 on:
   pull_request:
   workflow_dispatch:
+  # Nightly safety net on the default branch: the whole of every guarded build (-Pgauntlet.scope=all), so a change the
+  # scope=changed narrowing of a pull request missed is found within a day. Times are UTC; move them as you like.
+  schedule:
+    - cron: '17 1 * * *'
 
 concurrency:
-  group: gauntlet-${{ github.ref }}
+  group: gauntlet-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  gauntlet:
-    name: gauntlet
+  plan:
+    name: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 360                    # sequential gherkinMutantsRun with cN/zN controls across ~50 features can run 3-4h
+    timeout-minutes: 15
+    outputs:
+      base_ref: ${{ steps.base.outputs.ref }}
+      java: ${{ steps.plan.outputs.java }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0                      # scope=changed needs the merge base with the base branch
 
+      - name: Resolve the base branch
+        id: base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="$BASE_REF"
+          if [ -z "$base" ]; then
+            # the key ends where it ends for java.util.Properties in gauntlet.gradle: at `=`, `:` or blanks
+            base=$(sed -En 's#^[[:space:]]*baseRef([[:space:]]*[=:][[:space:]]*|[[:space:]]+)origin/##p' gauntlet/config/gauntlet.properties | tail -1 | tr -d '\r' | sed 's#[[:space:]]*$##')
+          fi
+          echo "ref=origin/${base:-main}" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags origin "${base:-main}"
+
       - name: Resolve the guarded builds and their Java versions
         id: plan
+        env:
+          GAUNTLET_BASE_REF: ${{ steps.base.outputs.ref }}
         run: |
           props=gauntlet/config/gauntlet.properties
           # Where a key ends for java.util.Properties, which reads these files in gauntlet.gradle: `=`, `:` or blanks.
@@ -1528,10 +1578,13 @@ jobs:
           done < <(value module "$props" | tr ',' '\n' | sed 's#^[[:space:]]*##; s#[[:space:]]*$##; s#^/*##; s#/*$##; /^$/d')
           [ "${#builds[@]}" -gt 0 ] || builds=(.)
           plan="$RUNNER_TEMP/gauntlet-plan"
+          shards_map="$RUNNER_TEMP/gauntlet-shards"
           : > "$plan"
+          : > "$shards_map"
           for dir in "${builds[@]}"; do
             project=$(setting 'project\.java\.version' "$dir")
             gate=$(setting 'gate\.java\.version' "$dir")
+            shards=$(setting 'gherkin\.shards' "$dir")
             if [ -z "$project" ]; then
               echo "::error::Set project.java.version for '$dir' in gauntlet/config/gauntlet.properties (or the module's overlay)"
               exit 1
@@ -1541,20 +1594,74 @@ jobs:
             project=$spec
             need_jdk gate.java.version "$dir" "$gate"
             printf '%s\t%s\t%s\n' "$dir" "$project" "$spec" >> "$plan"
+            printf '%s\t%s\n' "$dir" "$shards" >> "$shards_map"
           done
+          # Every guarded build runs on every event (fail-closed, owner decision 2026-11-28): which builds a diff
+          # reaches is not decidable from paths - a build reads another through includeBuild, a project dependency,
+          # a declared test or acceptance input or a shared file. The builds run in parallel, so the wall time of a
+          # pull request is the slowest build's, not their sum.
           cat "$plan"
+          matrix_json=$(python3 -I - "$plan" "$shards_map" <<'PY'
+          import json, re, sys
+          shards_by_dir = {}
+          with open(sys.argv[2], encoding="utf-8") as sf:
+              for raw in sf:
+                  parts = raw.rstrip("\r\n").split("\t", 1)
+                  if len(parts) == 2:
+                      shards_by_dir[parts[0]] = parts[1]
+          include = []
+          with open(sys.argv[1], encoding="utf-8") as pf:
+              for idx, raw in enumerate(pf, 1):
+                  line = raw.rstrip("\r\n")
+                  if not line:
+                      continue
+                  d, proj, gate = line.split("\t")
+                  java = proj if proj == gate else f"{proj}\n{gate}"
+                  slug = "root" if d == "." else (re.sub(r"[^A-Za-z0-9_.-]+", "-", d).strip("-") or "module")
+                  include.append({
+                      "dir": d,
+                      "project": proj,
+                      "gate": gate,
+                      "java": java,
+                      "shards": shards_by_dir.get(d, ""),
+                      "artifact": f"{idx}-{slug}"[:80],
+                  })
+          print(json.dumps({"include": include}, separators=(",", ":")))
+          PY
+          )
           {
             echo 'java<<GAUNTLET_EOF'
             printf '%s\n' "${jdks[@]}"
             echo 'GAUNTLET_EOF'
+            printf 'matrix=%s\n' "$matrix_json"
           } >> "$GITHUB_OUTPUT"
 
-      # Every JDK any guarded build needs, in one step: setup-java exports JAVA_HOME_<major>_<ARCH> for each of
+  build:
+    name: gauntlet (${{ matrix.dir }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                      # scope=changed needs the merge base with the base branch
+
+      - name: Fetch the base branch
+        env:
+          GAUNTLET_BASE_REF: ${{ needs.plan.outputs.base_ref }}
+        run: |
+          base="${GAUNTLET_BASE_REF#origin/}"
+          git fetch --no-tags origin "${base:-main}"
+
+      # Every JDK this guarded build needs, in one step: setup-java exports JAVA_HOME_<major>_<ARCH> for each of
       # them (and puts the last one first on PATH - the run step below sets JAVA_HOME and PATH per build itself).
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: ${{ steps.plan.outputs.java }}
+          java-version: ${{ matrix.java }}
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -1592,22 +1699,14 @@ jobs:
           }
           EOF
 
-      - name: Resolve the base branch
-        id: base
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          base="$BASE_REF"
-          if [ -z "$base" ]; then
-            # the key ends where it ends for java.util.Properties in gauntlet.gradle: at `=`, `:` or blanks
-            base=$(sed -En 's#^[[:space:]]*baseRef([[:space:]]*[=:][[:space:]]*|[[:space:]]+)origin/##p' gauntlet/config/gauntlet.properties | tail -1 | tr -d '\r' | sed 's#[[:space:]]*$##')
-          fi
-          echo "ref=origin/${base:-main}" >> "$GITHUB_OUTPUT"
-          git fetch --no-tags origin "${base:-main}"
-
       - name: Run the gauntlet in every guarded build
         env:
-          GAUNTLET_BASE_REF: ${{ steps.base.outputs.ref }}
+          GAUNTLET_BASE_REF: ${{ needs.plan.outputs.base_ref }}
+          GAUNTLET_MATRIX_DIR: ${{ matrix.dir }}
+          GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
+          GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
+          GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_EVENT_NAME: ${{ github.event_name }}
         run: |
           # The JDK setup-java installed for a version, JAVA_HOME_<major>_<ARCH>: the plan step left one version per
           # major and each of them begins with its major. Fails when there is none.
@@ -1615,6 +1714,10 @@ jobs:
             var=$(compgen -v "JAVA_HOME_${1%%[!0-9]*}_" | head -1)
             [ -n "$var" ] && [ -x "${!var}/bin/java" ] && printf '%s' "${!var}"
           }
+          plan_file="$RUNNER_TEMP/gauntlet-plan"
+          if [ -n "${GAUNTLET_MATRIX_DIR:-}" ]; then
+            printf '%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
+          fi
           status=0
           ran=0
           # Gradle's exit code alone believes a build that left the gates out of its task graph (a build script that
@@ -1622,7 +1725,7 @@ jobs:
           # must name every gate task of `gauntlet` as run - the Stop hook's judgement, gauntlet/hooks/stop_gate.py.
           verify="$PWD/gauntlet/hooks/stop_gate.py"
           # fd 3: Gradle must not read the plan from stdin and swallow the remaining builds
-          while IFS=$'\t' read -r dir project gate <&3; do
+          while IFS=$'\t' read -r dir project gate shards <&3; do
             ran=$((ran + 1))
             echo "::group::gauntlet in $dir (application Java $project, gate Java $gate)"
             (
@@ -1633,14 +1736,29 @@ jobs:
               export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
               export PATH="$JAVA_HOME/bin:$PATH"   # a task that runs plain `java` gets the application JVM too
               ./gradlew --version </dev/null && ./gradlew gauntletInfo </dev/null || exit 1
+              default_shards="${GAUNTLET_CI_DEFAULT_SHARDS:-}"
+              if [ -z "$default_shards" ]; then
+                runner_cpus="${GAUNTLET_RUNNER_CPUS:-$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+                case "$runner_cpus" in ''|*[!0-9]*) runner_cpus=1 ;; esac
+                if [ "$runner_cpus" -ge 4 ]; then
+                  default_shards=2
+                fi
+              fi
+              extra_args=()
+              if [ "${GAUNTLET_EVENT_NAME:-}" = "schedule" ]; then
+                extra_args+=("-Pgauntlet.scope=all")
+              fi
+              if [ -z "${shards:-}" ] && [ -n "$default_shards" ]; then
+                extra_args+=("-Pgauntlet.gherkinShards=$default_shards")
+              fi
               output=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-output.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" </dev/null | tee "$output"
+              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
               [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
               python3 "$verify" --verify-ran gauntlet --log "$output" ||
                 { echo "::error::gauntlet in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
             ) || status=1
             echo "::endgroup::"
-          done 3< "$RUNNER_TEMP/gauntlet-plan"
+          done 3< "$plan_file"
           if [ "$ran" -eq 0 ]; then
             echo "::error::no guarded build ran"
             status=1
@@ -1650,11 +1768,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gauntlet-reports
+          name: gauntlet-reports-${{ matrix.artifact }}
           path: |
             **/build/reports
             **/build/gauntlet
+            **/build/gherkin-mutation/results
           if-no-files-found: ignore
+
+  # Required branch-protection status check (`gauntlet`): runs even when `plan` or a `build` matrix leg fails or is
+  # cancelled, succeeding if and only if both `plan` and every planned `build` leg succeeded.
+  gauntlet:
+    name: gauntlet
+    needs: [plan, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all guarded builds passed
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          if [ "$PLAN_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
+            echo "::error::gauntlet failed (plan=$PLAN_RESULT, build=$BUILD_RESULT)"
+            exit 1
+          fi
+          echo "All guarded builds passed."
 
 ===== END FILE .github/workflows/gauntlet.yml =====
 
@@ -1688,8 +1827,8 @@ jobs:
 | Команда | Что проверяет |
 |---|---|
 | `./gradlew gauntletFast` | integrity (нет отключённых тестов и подавлений) → Checkstyle (размер, структура, CC ≤ 3) → PMD (антипаттерны) → unit-тесты → архитектура (ArchUnit) → перепись тестов (каждый тестовый класс, который скомпилировали `test` и `archTest`, запущен) → приёмка (Cucumber, ни одного skipped) → CRAP ≤ 8 → дубли |
-| `./gradlew mutationGate` | PIT по изменённым классам: каждый покрытый мутант убит (test strength 100 %), покрытие строк мутируемых классов ≥ 80 %; мутант RUN_ERROR (JVM тестов упала на `redefineClasses`, обычно на record с пользовательскими методами; PIT считает его обнаруженным) убитым не засчитывается — только по строке `gauntlet/config/pit-runerror-allowlist.txt`, которую человек добавил, прочитав тесты |
-| `./gradlew gherkinMutation` | каждое значение из Examples мутируется по очереди; сценарий обязан упасть в шаге (выжил — step игнорирует значение). Контроли — та же строка без изменений до мутантов (`cN`) и после них (`zN`) — обязаны пройти: красный контроль (`MUTANT ERROR cN/zN control …`) значит, что сценарий не исполняется сам по себе (зависит от соседнего сценария, от фикстуры, от своего имени; `zN` — строку нельзя повторить на одном стенде) — чини независимость сценария (`@Before`, сбрасывающий состояние), а не step-определения; если нужна правка самой фичи — это вопрос к человеку. Фичи, все мутанты и контроли которых уже прошли при текущем отпечатке рантайма, запоминаются в `build/gherkin-mutation/verified-features/<envStamp>.tsv` и не гоняются повторно при правке соседней `.feature` |
+| `./gradlew mutationGate` | PIT по изменённым классам (при изменении/удалении файлов `src/test` или `test.inputs` в `scope=changed` — по всему `basePackage.*`): каждый покрытый мутант убит (test strength 100 %), покрытие строк мутируемых классов ≥ 80 %; мутант RUN_ERROR (JVM тестов упала на `redefineClasses`, обычно на record с пользовательскими методами; PIT считает его обнаруженным) убитым не засчитывается — только по строке `gauntlet/config/pit-runerror-allowlist.txt`, которую человек добавил, прочитав тесты |
+| `./gradlew gherkinMutation` | каждое значение из Examples мутируется по очереди; сценарий обязан упасть в шаге (выжил — step игнорирует значение); беспараметровый сценарий без Examples даёт `GHERKIN VACUOUS`, если человек не принял его правилом `<путь>[:<строка>] F3` в `gauntlet/config/integrity-allowlist.txt`. Контроли — та же строка без изменений до мутантов (`cN`) и после них (`zN`) — обязаны пройти: красный контроль (`MUTANT ERROR cN/zN control …`) значит, что сценарий не исполняется сам по себе (зависит от соседнего сценария, от фикстуры, от своего имени; `zN` — строку нельзя повторить на одном стенде) — чини независимость сценария (`@Before`, сбрасывающий состояние), а не step-определения; если нужна правка самой фичи — это вопрос к человеку. Фичи, все мутанты и контроли которых уже прошли при текущем отпечатке рантайма (`acceptance.inputs`, `-D`/`-P`, `jvmArgs`, окружение), запоминаются в `build/gherkin-mutation/verified-features/<envStamp>.tsv` и не гоняются повторно при правке соседней `.feature`. Целые `.feature` со своими `cN`/`zN` можно распараллелить по независимым JVM через `gherkin.shards` или `-Pgauntlet.gherkinShards=K` (по умолчанию `1` локально и на 2-vCPU раннерах, `2` в CI на раннерах с ≥ 4 vCPU; при активном `test-retry` или пользовательском файловом `cucumber.plugin` автоматически откатывается к `1` шарду); ожидаемые стектрейсы падений мутантов в `gherkinMutantsRun` подавлены на всех уровнях логирования (`acceptanceTest` сохраняет полные стектрейсы), а `acceptanceCheck` и `gherkinMutation` печатают топ самых медленных сценариев/мутантов и шагов с точными номерами строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`) |
 | `./gradlew gauntlet` | всё вместе |
 
 Область проверки — diff относительно базовой ветки плюс незакоммиченные файлы (`baseRef` в
@@ -1813,7 +1952,9 @@ Gradle-сборки живут в этих каталогах: `./gradlew …` �
   Комментарий ревьюера — не истина и не шум: автор PR (сессия шага — на своём PR, координатор — на своём) проверяет
   каждое замечание по коду и источникам; прав — исправить и запушить; не прав — ответить в том же треде, почему, со
   ссылкой на код или документацию. Молчать нельзя. Замечание, противоречащее утверждённой спецификации или решению
-  владельца, — вопрос владельцу, а не правка. Каждый ответ в GitHub начинается строкой
+  владельца, — вопрос владельцу, а не правка. С третьего раунда замечаний на PR в нём правятся только находки в коде,
+  который добавила или изменила последняя правка; замечание, воспроизводимое на базе PR, — ответ в треде и issue
+  бэклога, а не правка в этом PR (иначе каждый раунд правок приносит новый раунд замечаний). Каждый ответ в GitHub начинается строкой
   «Ответ Claude Code на комментарий <ревьюер>» с номером или датой комментария, чтобы в треде было видно, кто кому
   отвечает. Ревьюер назван так, как подписано замечание: имя бота или, если ревью пришло с аккаунта владельца, имя
   ревьюера из текста ревью. Подписи нет — имя не угадывать, строка ответа тогда
@@ -2357,7 +2498,7 @@ gauntlet/
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
-                          selftest.py (4907 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (4956 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2389,7 +2530,7 @@ gauntlet/
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свой `PitSummary.java` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %; RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `config/pit-runerror-allowlist.txt` |
-| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти | — |
+| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
 (CRAP > 8 у crap4java, «ни один покрытый мутант не выживает» у mutate4java, DRY 0.82 у dry4java, CC < 4).
@@ -2399,7 +2540,9 @@ gauntlet/
 гейтов отдельно от Java приложения; локальный путь — только `GAUNTLET_GATE_JAVA_HOME` или
 `-Pgauntlet.gateJavaHome`, вне git. Минимум Java 17 проверяется и у них: набор спрашивает версию у `java`
 этого JDK, когда стартует первая задача гейта, и JDK ниже 17 или `java`, которая версию не назвала, — отказ
-каждой задачи гейта и `gauntletInfo`. CI и роли читают эту конфигурацию (`./gradlew gauntletInfo`).
+каждой задачи гейта и `gauntletInfo`. Все шесть single-file Java-инструментов `gauntlet/tools/*.java` компилируются один
+раз на комбинацию `(javac гейта + SHA-256 исходников)` в общий кэш `${GRADLE_USER_HOME}/caches/gauntlet-tools/` (с
+автоматическим откатом к source-launch при отсутствии `javac`). CI и роли читают эту конфигурацию (`./gradlew gauntletInfo`).
 Если плагин или init-скрипт зафиксировал launcher задачи гейта раньше набора, задача при старте называет
 JVM, на которой пошла бы, и падает. На JVM проекта она молча не работает.
 Обновление зависимостей приложения — только отдельным решением
@@ -2409,15 +2552,18 @@ JVM, на которой пошла бы, и падает. На JVM проект
 `gradlew` в подкаталоге), в `config/gauntlet.properties` перечисляются охраняемые:
 `module=core,adapter`. Хуки запускают Gradle в каждом изменённом модуле, CI — во всех;
 `src/` и `build/` — каждого модуля, `gauntlet/` остаётся в корне, прочие модули не трогаются. Общие
-пороги — в `config/`, своё у модуля (`basePackage`, `acceptance.glue`, `exclude.classes`, архитектура) —
-в `config/<module>/` (`gauntlet.properties` дополняет общий, остальные файлы заменяют одноимённые);
+пороги — в `config/`, своё у модуля (`basePackage`, `acceptance.glue`, `acceptance.inputs`, `test.inputs`,
+`exclude.classes`, архитектура) — в `config/<module>/` (`gauntlet.properties` дополняет общий, остальные файлы
+заменяют одноимённые);
 `./gradlew gauntletInfo` в модуле показывает, что подхватилось. Спецификация одна на задачу: коммит
 фич любого модуля замораживает фичи всех. Groovy и Kotlin DSL поддерживаются одинаково.
 
 `./gradlew gauntletFast` — всё, кроме мутаций (минуты); `./gradlew gauntlet` — целиком; `--continue`
 показывает все красные гейты за прогон. **Режим `scope=changed`** (по умолчанию): CRAP, DRY, Checkstyle, PMD
-и мутации проверяются только для файлов, отличающихся от базовой ветки, поэтому набор подключается к
-работающему сервису без разбора старого кода. Для ночного CI есть `-Pgauntlet.scope=all`.
+и мутации проверяются только для файлов, отличающихся от базовой ветки (при правке или удалении unit-тестов или
+`test.inputs` PIT проверяет весь `basePackage.*`), поэтому набор подключается к
+работающему сервису без разбора старого кода. Ночной прогон CI (`schedule`, раз в сутки) запускает
+`-Pgauntlet.scope=all`: то, что сужение `changed` в PR пропустило, находится не позже чем через сутки.
 
 ## 4. Утверждение спецификации без терминала
 
@@ -2453,27 +2599,28 @@ JVM, на которой пошла бы, и падает. На JVM проект
 | Изменить пороги, allowlist'ы, архитектуру, роли, CLAUDE.md, файлы других агентных инструментов (`AGENTS.md`, `.mcp.json` и др., ниже), замороженную спеку | (а) отредактировать файл на GitHub в ветке; (б) **админ-окружение**: на claude.ai/code создайте второе cloud environment «gauntlet-admin» с переменной `GAUNTLET_GUARD=off` (и при желании `GAUNTLET_STOP_HOOK=off`); сессия, запущенная в нём, работает без guard-хука — просите Claude менять что угодно, изменения всё равно пройдут через PR и CI |
 | Принять изменение самого набора или файлов других агентных инструментов: обновление набора, порог, allowlist, роль, `CLAUDE.md`, `AGENTS.md`, `.mcp.json` и т. п., изменённые в ветке PR | CI-проверка `gauntlet kit unchanged` на таком PR красная намеренно и перечисляет файлы в логе и в сводке job. Изменение ваше — мержите всё равно (с защитой ветки — админ-обходом). Не ваше — агент поменял свои ограничения: не мержите. Метки или комментария, выключающих проверку, нет: их мог бы поставить агент, действующий с вашими учётными данными GitHub |
 | Решить, кто исполняет карточки сабагентов только для чтения (карты кода, сверка фреймворка, критик, опровергатель, ревьюер) | ответить на вопрос о маршруте: при `subagents.route=ask` в `config/gauntlet.properties` (по умолчанию) он приходит один раз на задачу пунктом списка решений вместе с задачей для Jira, с рекомендацией и тем, что уйдёт наружу; пред-проверка ждёт ответа, и он действует и для ревьюера сессии. Постоянный ответ — `subagents.route=own` (только свои сабагенты) или имя CLI вендора (`codex`, `agy`, `grok`, `kimi`, `qwen`; `agy` — только с адаптером Antigravity, которого в наборе пока нет), одним из способов выше. Пишущие роли всегда свои. Ключ записывает решение, а код внутри держит окружение: без ключа вендора и его адреса в сети внешний маршрут не работает (`gauntlet/subagents.md`, раздел 5) |
-| Исключения: эквивалентный мутант, большой `switch`, легитимный `@Generated`, RUN_ERROR-мутант, который тесты убили бы | агент остановится и опишет (для RUN_ERROR — назовёт тест и ассерт, который упал бы на мутанте); вы проверяете и добавляете строку в `config/*-allowlist.txt` одним из способов выше |
+| Исключения: эквивалентный мутант, большой `switch`, легитимный `@Generated`, RUN_ERROR-мутант, который тесты убили бы, беспараметровый приёмочный сценарий (F3) | агент остановится и опишет (для RUN_ERROR — назовёт тест и ассерт, который упал бы на мутанте); вы проверяете и добавляете строку в `config/*-allowlist.txt` одним из способов выше |
 
 Переменные окружения cloud environment попадают в процессы сессии, хуки их читают при запуске.
 Обычные фичи делайте в охраняемом окружении — там, где переменная `GAUNTLET_GUARD` не задана. Проверка —
 строка статуса SessionStart в начале сессии: `guard: on; stop hook: on`. Имя окружения ничего не гарантирует:
 переменную видно только в его настройках.
 
-**CI и защита ветки.** `.github/workflows/gauntlet.yml` для каждой охраняемой сборки берёт её
-`project.java.version` и `gate.java.version` (оверлей `config/<module>/` перекрывает общий файл, пустая
-gate-версия — проектная), ставит все нужные JDK одним шагом и запускает wrapper сборки с её `JAVA_HOME` и
-`PATH`, а gate JDK передаёт инструментам через `GAUNTLET_GATE_JAVA_HOME`. Поэтому байткод приложения остаётся
-на его Java, и модули монорепо могут жить на разных версиях. Каталог из `module`, которого нет, — красный
-прогон, а не прогон корневой сборки под чужим именем. CI печатает
-`./gradlew --version` и `gauntletInfo`, затем гоняет `./gradlew gauntlet` на каждый PR с
-полной историей (`fetch-depth: 0`) — это проверка, которую агент не может обойти (хуки работают только
-внутри Claude Code). Если репозиторий приватный на бесплатном плане GitHub, правила защиты веток
-недоступны; тогда гейт — это ваше правило не мержить красный PR. Агент мержить не может в любом случае.
-Зелёный код выхода CI, как и Stop-хук, проверяет по выводу Gradle: строка `> Task …` должна быть у каждой
-задачи гейта, иначе прогон красный. Иначе одна строка в `build.gradle`,
-`gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все гейты, а Gradle печатал
-`BUILD SUCCESSFUL`.
+**CI и защита ветки.** `.github/workflows/gauntlet.yml` состоит из трёх заданий: `plan` разрешает для каждой
+охраняемой сборки `project.java.version` и `gate.java.version` (оверлей `config/<module>/` перекрывает общий файл,
+пустая gate-версия — проектная; в матрицу на любом событии попадают все охраняемые сборки: какие из них задевает
+дифф, по путям не решить — сборка читает другую через `includeBuild`, зависимость проекта или объявленный вход), параллельный `build`
+(`strategy.matrix`, `fail-fast: false`) запускает каждую сборку на отдельном раннере со своими `JAVA_HOME`, `PATH` и
+`GAUNTLET_GATE_JAVA_HOME` (передавая по умолчанию `-Pgauntlet.gherkinShards=2` на раннерах с ≥ 4 vCPU, если
+`gherkin.shards` не задан в конфиге),
+а итоговое задание `gauntlet` (`if: always()`, `needs: [plan, build]`) сводит матрицу в один стабильный статус-чек
+`gauntlet` для защиты ветки. Каталог из `module`, которого нет, — красный прогон, а не прогон корневой сборки под чужим
+именем. CI печатает `./gradlew --version` и `gauntletInfo`, затем гоняет `./gradlew gauntlet` с полной историей
+(`fetch-depth: 0`) — это проверка, которую агент не может обойти (хуки работают только внутри Claude Code). Если
+репозиторий приватный на бесплатном плане GitHub, правила защиты веток недоступны; тогда гейт — это ваше правило не
+мержить красный PR. Агент мержить не может в любом случае. Зелёный код выхода CI, как и Stop-хук, проверяет по выводу
+Gradle: строка `> Task …` должна быть у каждой задачи гейта, иначе прогон красный. Иначе одна строка в `build.gradle`,
+`gradle.startParameter.excludedTaskNames << 'gauntlet'`, выключала все гейты, а Gradle печатал `BUILD SUCCESSFUL`.
 
 Второй workflow, `.github/workflows/gauntlet-kit.yml`, сравнивает каждый PR с его merge base в базовой ветке.
 Он красный, когда PR меняет путь, который guard охраняет как человеческий. Это файлы набора — `gauntlet/`,
@@ -2553,7 +2700,7 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 | сценарий «skipped», а сборка зелёная | `acceptanceCheck` |
 | отфильтровать сценарии приёмки: `includeTags`/`excludeTags` тестовой платформы, более узкий `cucumber.features`, фильтр задачи | `acceptanceCheck` сверяет сценарии, которые определяют фичи (каждый Scenario, каждая строка Examples, и в Rule тоже), с потоком сообщений Cucumber этого прогона; неисполненные — находка F2 с файлом и строкой; поток пропал или не читается — ошибка, которую allowlist не принимает; `acceptanceTest` вне графа — отказ |
 | фичи есть, а не исполнено ни одного сценария; устаревшие результаты прошлого прогона | `acceptanceCheck` (результаты стираются перед прогоном) |
-| фича без значений «Примеров» проходит `gherkinMutation` вхолостую | `gherkinMutants`: «GHERKIN VACUOUS» по каждому сценарию со своими шагами, но без значений «Примеров»; сценарий без собственных шагов освобождён — Cucumber компилирует для него пустой pickle (Gherkin `compilePickleSteps` не подмешивает Background при пустом списке шагов), исполнять и мутировать нечего |
+| фича без значений «Примеров» проходит `gherkinMutation` вхолостую | `gherkinMutants`: «GHERKIN VACUOUS» по каждому сценарию со своими шагами, но без значений «Примеров» (кроме принятых человеком в `config/integrity-allowlist.txt` по правилу `<путь>[:<строка>] F3`); сценарий без собственных шагов освобождён — Cucumber компилирует для него пустой pickle (Gherkin `compilePickleSteps` не подмешивает Background при пустом списке шагов), исполнять и мутировать нечего |
 | два прогона Gradle в одном `build/` (фоновый прогон, Stop-хук, сабагент) | блокировка `.gradle/gauntlet-build.lock`: второй ждёт до 1500 с (`-Pgauntlet.lockWaitSeconds`) |
 | hardener заканчивает с выжившими мутантами | SubagentStop-хук в `.claude/settings.json` (matcher `^hardener$`) гоняет `mutationGate`; без истории PIT: историю, которую задаёт проект, гейт отклоняет |
 | hardener «временно» правит продакшен-файлы ради ручных мутантов (PIT нечего мутировать) | правило роли: мутанты предлагает списком, применяет, гоняет тесты и откатывает кодер, перед коммитом `src/main` проверяется на чистоту; guard по `agent_type` — растяжка, обход через скрипт виден в diff |
@@ -2618,7 +2765,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 4907); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 4956); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2653,7 +2800,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 4907 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 4956 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3178,7 +3325,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `GherkinMutator.java`), даже если соседняя фича в том же прогоне упала: повторный запуск после правки только `.feature`
   гоняет лишь изменённые или ещё не подтверждённые фичи, а при полном совпадении входов вместе с `verified.sha256`
   позволяет финальному `gauntlet` пропустить `gherkinMutantsRun` (`gherkinMutants` и `gherkinMutation` исполняются всегда;
-  `--rerun-tasks` сбрасывает кэш). Правку glue в отдельном модуле или в общем source set шагов область
+  `--rerun-tasks` сбрасывает кэш). Кэш — локальный ускоритель: его ключ видит не каждый вход прогона, поэтому в CI
+  (`CI=true` или `GITHUB_ACTIONS=true`) он не используется и все мутанты гоняются заново. Правку glue в отдельном модуле или в общем source set шагов область
   `changed` не видит: `gherkinMutation` проверит пустое множество.
 - Transformer (`@ParameterType` и т. п.) читается из базовой копии класса. В multi-release JAR, где аннотация есть
   только в версионной копии, отвергнутое значение засчитается как kill. Glue набора — каталог классов, и в
@@ -3702,14 +3850,26 @@ pit.excludedGroups=no-mutate
 # swarm-forge: a file with >100 mutation sites probably mixes jobs (warning only).
 pit.maxMutationsPerFile=100
 
-# --- Acceptance (Cucumber) ----------------------------------------------------------
+# --- Acceptance (Cucumber) & external test inputs ---------------------------------
 acceptance.features=src/acceptanceTest/resources/features
 # Package(s) with step definitions and the @CucumberContextConfiguration class.
 acceptance.glue=com.example.service.acceptance
 # Adds io.cucumber:cucumber-spring (Spring Boot projects).
 acceptance.spring=true
-# Worker heap for gherkinMutantsRun (forkEvery=0 runs all mutants and cN/zN controls in one JVM; default when unset: 2g).
+# Files outside the source sets read by acceptance or unit tests (relative to the module, comma-separated):
+# a change or deletion triggers the Stop hook, invalidates caches, and runs PIT across basePackage.* when test.inputs changes.
+acceptance.inputs=
+test.inputs=
+# Extra environment variable names read by acceptance tests, hashed into gherkinMutation's verified-feature cache key.
+acceptance.env=
+# Worker heap for gherkinMutantsRun (forkEvery=0 runs all mutants and cN/zN controls of a shard in one JVM; default when unset: 2g).
 # gherkin.maxHeapSize=2g
+# Parallel feature-level shards for gherkinMutantsRun: whole .feature files with all their cN/m*/zN stay in one shard JVM
+# (default when unset: 1 locally, 2 in CI on runners with >= 4 vCPUs; automatically falls back to 1 when test-retry or a
+# file-writing cucumber.plugin is active).
+# gherkin.shards=1
+# Top-N slowest scenarios, steps and mutants printed from Cucumber's message stream (0 = off; default when unset: 10).
+# gherkin.slowTop=10
 
 # --- Tool versions (pit.version = the default of gradle-pitest-plugin 1.19.0; newer PIT usually works) ----
 # Cucumber must match the JUnit Platform your Spring Boot manages:
@@ -3744,16 +3904,19 @@ gate.java.version=21
 ===== END FILE gauntlet/config/gauntlet.properties =====
 
 ===== BEGIN FILE gauntlet/config/integrity-allowlist.txt =====
-# Human-approved integrity exceptions:   <path glob from project root>  <RULE-ID>   # reason
+# Human-approved integrity exceptions:   <path glob from project root>[:<line>]  <RULE-ID>   # reason
 # Rule IDs are printed by the integrity check (T1..T5 tests, M1..M3 main code, F1 features,
 # B1..B5 build scripts, P1 test properties), by the test census (T6: a test class that test or
-# archTest compiled but did not run; the path is its source file) and by acceptanceCheck (F2: a scenario
-# a feature file defines did not run; the path is the feature file). Agents cannot edit this file.
+# archTest compiled but did not run; the path is its source file), by acceptanceCheck (F2: a scenario
+# a feature file defines did not run; the path is the feature file), and by gherkinMutants (F3: a
+# parameterless scenario has no Examples value to mutate; optional :<line> scopes the exemption to that
+# scenario only). Agents cannot edit this file.
 #
 # src/main/java/**/entity/*.java          M1   # Hibernate @Generated on DB-generated columns
 # build.gradle.kts                        B2   # excludeTags("slow") reviewed by a human
 # src/test/java/**/*SlowTest.java         T6   # the same slow tests: they run in the nightly build
 # src/acceptanceTest/resources/features/reports.feature  F2   # its @slow scenarios: nightly, as above
+# src/acceptanceTest/resources/features/health.feature:18  F3   # parameterless smoke check reviewed by a human
 
 ===== END FILE gauntlet/config/integrity-allowlist.txt =====
 
@@ -4016,12 +4179,51 @@ def baseRef = (findProperty('gauntlet.baseRef') ?: setting('baseRef', 'origin/ma
 def featuresPath = setting('acceptance.features', 'src/acceptanceTest/resources/features')
 def featuresDir = file(featuresPath)
 def glue = setting('acceptance.glue', '')
+// files outside the source sets that tests read (acceptance.inputs, test.inputs): the Stop hook and CI look for them
+// under the module, so an entry must stay inside it
+def moduleFiles = { String key ->
+    def entries = listSetting(key, '')
+    entries.each { path ->
+        if (path.startsWith('/') || path.split('/').contains('..')) {
+            throw new GradleException("gauntlet: ${key} entry '${path}' must be a file inside the module " +
+                    '(a relative path without ..)')
+        }
+    }
+    entries
+}
+def acceptanceInputs = moduleFiles('acceptance.inputs')
+def testInputs = moduleFiles('test.inputs')
+def acceptanceEnvKeys = listSetting('acceptance.env', '')
+// a change to one of these files must rerun the tests, and a missing one fails the build - a renamed or deleted file
+// must not switch this protection off without a word
+def declareInputs = { Task task, List<String> files, String property ->
+    files.eachWithIndex { path, i ->
+        task.inputs.file(path).withPropertyName("${property}.${i}").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+}
+def declareEnvInputs = { Test task, List<String> envKeys, String property ->
+    task.inputs.property(property, providers.provider {
+        if (!envKeys) {
+            return 'none'
+        }
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        envKeys.toSorted().unique().each { String k ->
+            def present = task.environment.containsKey(k)
+            md.update("ENV:${k}:${present ? '1' : '0'}:".getBytes('UTF-8'))
+            if (present && task.environment[k] != null) {
+                md.update(task.environment[k].toString().getBytes('UTF-8'))
+            }
+            md.update("\n".getBytes('UTF-8'))
+        }
+        md.digest().encodeHex().toString()
+    })
+}
+def freshMutantRunNonce = UUID.randomUUID().toString()
 def basePackage = setting('basePackage', '')
 def excludedClassGlobs = listSetting('exclude.classes', '*Application,*MapperImpl')  // not 'excludedClasses': a local of that name would shadow pitest.excludedClasses
 def tools = gauntletFile('tools').absolutePath
-// The tools run as source files, and Java 17 reads a source file in the platform's charset: under a POSIX locale (the
-// cloud session's) GherkinMutator.java, whose Russian keywords are not ASCII, did not compile. From Java 18 on UTF-8
-// is the default; this makes 17 read the sources - and default to - the same.
+// The tools are compiled once per (gate javac + SHA-256 of tools/*.java) into a shared cache directory, falling back
+// to single-file source launch when javac is unavailable. UTF-8 is passed explicitly for Java 17 under POSIX locales.
 def sourceUtf8 = '-Dfile.encoding=UTF-8'
 // A gate the kit skips itself says why, in the build's output: the Stop hook and CI count a SKIPPED gate as run only
 // with this line. A project's enabled = false, or an onlyIf of its own, skips the task without one.
@@ -4030,6 +4232,81 @@ def skippedByTheKit = { Task task, String reason ->
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
+
+def compiledGauntletTools = { String javaExecPath ->
+    def binDir = new File(javaExecPath).parentFile
+    if (binDir == null) {
+        return null
+    }
+    def isWin = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+    def javacFile = new File(binDir, isWin ? 'javac.exe' : 'javac')
+    if (!javacFile.isFile()) {
+        return null
+    }
+    def toolSources = (gauntletFile('tools').listFiles() ?: [])
+            .findAll { it.isFile() && it.name.endsWith('.java') }
+            .sort { it.name }
+    if (!toolSources) {
+        return null
+    }
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    md.update("JAVAC:${javacFile.canonicalPath}:${javacFile.length()}:${javacFile.lastModified()}\n".getBytes('UTF-8'))
+    toolSources.each { File src ->
+        md.update("SRC:${src.name}:".getBytes('UTF-8'))
+        md.update(src.bytes)
+        md.update("\n".getBytes('UTF-8'))
+    }
+    def stamp = md.digest().encodeHex().toString().take(32)
+    def cacheRoots = []
+    if (gradle.gradleUserHomeDir != null) {
+        cacheRoots << new File(gradle.gradleUserHomeDir, 'caches/gauntlet-tools')
+    }
+    cacheRoots << buildDirFile('gauntlet/tool-classes')
+    for (File cacheRoot : cacheRoots) {
+        def targetDir = new File(cacheRoot, stamp)
+        def ready = new File(targetDir, '.ready')
+        if (ready.isFile()) {
+            return targetDir
+        }
+        try {
+            cacheRoot.mkdirs()
+            def tmpDir = Files.createTempDirectory(cacheRoot.toPath(), "${stamp}-tmp-").toFile()
+            try {
+                def cmd = [javacFile.absolutePath, '-encoding', 'UTF-8', '-nowarn', '-d', tmpDir.absolutePath] +
+                        toolSources.collect { it.absolutePath }
+                def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
+                proc.outputStream.close()
+                proc.inputStream.getText('UTF-8')
+                if (proc.waitFor() != 0) {
+                    tmpDir.deleteDir()
+                    continue
+                }
+                new File(tmpDir, '.ready').setText(stamp + '\n', 'UTF-8')
+                try {
+                    Files.move(tmpDir.toPath(), targetDir.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } catch (java.nio.file.AtomicMoveNotSupportedException | java.nio.file.FileAlreadyExistsException |
+                         java.nio.file.DirectoryNotEmptyException race) {
+                    if (!ready.isFile()) {
+                        targetDir.deleteDir()
+                        Files.move(tmpDir.toPath(), targetDir.toPath())
+                    } else {
+                        tmpDir.deleteDir()
+                    }
+                }
+                if (ready.isFile()) {
+                    return targetDir
+                }
+            } finally {
+                if (tmpDir.exists()) {
+                    tmpDir.deleteDir()
+                }
+            }
+        } catch (Exception ignored) {
+            // try next cache root or fall back to source launch
+        }
+    }
+    return null
+}.memoize()
 
 // ------------------------------------------------------------------------------ changed files
 
@@ -4526,7 +4803,19 @@ def gateJvmOf = { task ->
 }
 def gateJava = { task ->
     if (task instanceof Exec && !(task instanceof JavaExec)) {
-        task.doFirst { task.executable = gateJavaBin() }
+        task.doFirst {
+            def gateBin = gateJavaBin()
+            task.executable = gateBin
+            def currentArgs = new ArrayList<String>(task.args.collect { it.toString() })
+            if (currentArgs.size() >= 2 && currentArgs[0] == sourceUtf8 &&
+                    currentArgs[1].startsWith(tools) && currentArgs[1].endsWith('.java')) {
+                def classesDir = compiledGauntletTools(gateBin)
+                if (classesDir != null) {
+                    def mainCls = new File(currentArgs[1]).name.replaceFirst(/\.java$/, '')
+                    task.setArgs([sourceUtf8, '-cp', classesDir.absolutePath, mainCls] + currentArgs.drop(2))
+                }
+            }
+        }
         return
     }
     if ((task instanceof JavaExec || task instanceof Test) && (gateJavaHome || gateJavaVersion)) {
@@ -4624,6 +4913,8 @@ tasks.register('gauntletInfo') {
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
             "features     : ${featuresPath}",
+            "acc. inputs  : ${acceptanceInputs ? acceptanceInputs.join(', ') : '(none)'}",
+            "test inputs  : ${testInputs ? testInputs.join(', ') : '(none)'}",
             "tools        : PIT ${setting('pit.version', '1.22.1')}, ArchUnit ${setting('archunit.version', '1.5.1')}, " +
                     "Checkstyle ${setting('checkstyle.version', '12.3.1')}, PMD ${setting('pmd.version', '7.27.0')}, " +
                     "JaCoCo ${setting('jacoco.version', '0.8.15')}",
@@ -4667,6 +4958,15 @@ tasks.register('gauntletScope') {
     }
 }
 
+def integrityScanRoots = { Collection<File> dirs ->
+    def buildRoot = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+    def kitRoot = gauntletDir.toPath().toAbsolutePath().normalize()
+    dirs.findAll { File d ->
+        def p = d.toPath().toAbsolutePath().normalize()
+        !p.startsWith(buildRoot) && !p.startsWith(kitRoot)
+    }.collect { it.absolutePath }.unique()
+}
+
 tasks.register('integrityCheck', Exec) {
     group = 'gauntlet'
     description = 'Finds disabled tests, coverage/mutation evasion, inline suppressions and gate tampering.'
@@ -4675,8 +4975,19 @@ tasks.register('integrityCheck', Exec) {
             '--allowlist', configFile('integrity-allowlist.txt').absolutePath
     doFirst {
         // every source tree with the charset of the task that compiles it: a UTF-16 test tree read as UTF-8
-        // would hide @Disabled
-        args '--encoding', sourceEncoding(),
+        // would hide @Disabled; pass the build's real sourceSets so extra source or resource roots are scanned too
+        def mainDirs = integrityScanRoots(sourceSets.main.java.srcDirs)
+        def testDirs = integrityScanRoots((sourceSets.test.java.srcDirs as List) + (sourceSets.archTest.java.srcDirs as List))
+        def accDirs = integrityScanRoots(sourceSets.acceptanceTest.java.srcDirs)
+        def resDirs = integrityScanRoots((sourceSets.main.resources.srcDirs as List) +
+                (sourceSets.test.resources.srcDirs as List) +
+                (sourceSets.acceptanceTest.resources.srcDirs as List) +
+                (sourceSets.archTest.resources.srcDirs as List))
+        args '--main-roots-file', pathList('integrity-main-roots', mainDirs),
+                '--test-roots-file', pathList('integrity-test-roots', testDirs),
+                '--acceptance-roots-file', pathList('integrity-acceptance-roots', accDirs),
+                '--resource-roots-file', pathList('integrity-resource-roots', resDirs),
+                '--encoding', sourceEncoding(),
                 '--test-encoding', compileEncoding('compileTestJava') ?: sourceEncoding(),
                 '--acceptance-encoding', compileEncoding('compileAcceptanceTestJava') ?: sourceEncoding()
     }
@@ -4816,6 +5127,7 @@ tasks.register('pmdGate', JavaExec) {
 
 tasks.named('test') {
     mustRunAfter 'checkstyleGate', 'pmdGate'
+    declareInputs(it, testInputs, 'testInputs')
 }
 
 tasks.register('archTest', Test) {
@@ -5019,6 +5331,8 @@ tasks.register('acceptanceTest', Test) {
     inputs.dir(featuresDir).optional().withPathSensitivity(PathSensitivity.RELATIVE)
     testLogging { events 'failed'; exceptionFormat = 'full' }
     onlyIf { task -> hasFeatures(featuresDir) || skippedByTheKit(task, 'no feature file') }
+    declareInputs(it, acceptanceInputs, 'acceptanceInputs')
+    declareEnvInputs(it, acceptanceEnvKeys, 'acceptanceEnv')
     mustRunAfter 'archTest'
     finalizedBy 'acceptanceCheck'
     // acceptanceCheck must judge this run only, never results a previous run left behind
@@ -5058,6 +5372,11 @@ tasks.register('acceptanceCheck', Exec) {
             '--features', featuresDir.absolutePath, '--messages', acceptanceMessages.absolutePath,
             '--root', projectDir.absolutePath, '--allowlist', configFile('integrity-allowlist.txt').absolutePath
     doFirst {
+        def slowRaw = (findProperty('gauntlet.gherkinSlowTop')?.toString()?.trim()) ?: setting('gherkin.slowTop', '10')
+        if (!(slowRaw ==~ /\d+/)) {
+            throw new GradleException("gauntlet: gherkin.slowTop '${slowRaw}' must be a non-negative integer (>= 0)")
+        }
+        args '--slow-top', slowRaw
         // The results and the stream on disk are this build's only when acceptanceTest is part of it and ran (or is
         // UP-TO-DATE on these very inputs): left out with -x, they are an earlier run's; skipped (a project's onlyIf,
         // enabled = false), they are gone - then no scenario ran.
@@ -5170,6 +5489,44 @@ tasks.register('dryGate', Exec) {
 
 // ------------------------------------------------------------------------------ mutation testing
 
+def hasMainCode = { ->
+    sourceSets.main.output.classesDirs.files.any { File dir ->
+        dir.isDirectory() && Files.walk(dir.toPath()).withCloseable { s -> s.anyMatch { it.toString().endsWith('.class') } }
+    } || mainSourceRoots().any { File dir ->
+        dir.isDirectory() && Files.walk(dir.toPath()).withCloseable { s ->
+            s.anyMatch { Files.isRegularFile(it) && it.toString().endsWith('.java') && it.fileName.toString() != 'module-info.java' }
+        }
+    }
+}.memoize()
+
+def changedTestImpactGlobs = { ->
+    if (scope == 'all' || scopeProblem() || !hasMainCode() || !basePackage) {
+        return []
+    }
+    def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) +
+            (changedFiles() ?: [])).unique()
+    if (!touched) {
+        return []
+    }
+    def testRoots = sourceSets.test.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def inputPaths = testInputs.collect { file(it).toPath().toAbsolutePath().normalize() }
+    def testSideTouched = touched.any { String rel ->
+        def p = file(rel).toPath().toAbsolutePath().normalize()
+        inputPaths.any { p.startsWith(it) } || testRoots.any { p.startsWith(it) }
+    }
+    // Fail-closed (owner decision 2026-11-28): which production classes a changed unit test, test helper or test input
+    // still checks cannot be derived from the current bytecode alone - an assertion removed from the test, a helper the
+    // test calls, an implementation loaded through ServiceLoader or reflection all leave no trace in the changed test's
+    // constant pool. Every class of the base package is mutated.
+    testSideTouched ? ["${basePackage}.*".toString()] : []
+}.memoize()
+
+def pitTargetClassGlobs = { ->
+    def mainGlobs = changedClassGlobs() ?: []
+    def testGlobs = changedTestImpactGlobs() ?: []
+    (mainGlobs + testGlobs).unique()
+}
+
 def pit = [applied: false]
 plugins.withId('info.solidsoft.pitest') {
     pit.applied = true
@@ -5211,6 +5568,7 @@ plugins.withId('info.solidsoft.pitest') {
         dependsOn 'gauntletScope'
         mustRunAfter 'crapGate', 'dryGate', 'acceptanceTest'
         finalizedBy 'pitSummary'
+        declareInputs(it, testInputs, 'testInputs')
         def staleReport = buildDirFile('reports/pitest/mutations.xml')
         def pkg = basePackage
         doFirst {
@@ -5243,11 +5601,17 @@ plugins.withId('info.solidsoft.pitest') {
         }
         if (scope != 'all') {
             // the changed types are known when the task is about to run (gauntletScope and the compiler ran)
-            targetClasses.set(providers.provider { changedClassGlobs() as Set })
+            targetClasses.set(providers.provider { pitTargetClassGlobs() as Set })
             onlyIf { task ->
-                changedClassGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class')
+                pitTargetClassGlobs() || changedClassProblems() || skippedByTheKit(task, 'no changed main class')
             }
-            doFirst { requireChangedClasses() }   // a wrongly derived target would make PIT find "no mutations" and pass
+            doFirst {
+                requireChangedClasses()   // a wrongly derived target would make PIT find "no mutations" and pass
+                def testGlobs = changedTestImpactGlobs()
+                if (testGlobs && !changedClassGlobs()) {
+                    logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
+                }
+            }
         }
     }
 }
@@ -5256,7 +5620,7 @@ tasks.register('pitSummary', Exec) {
     group = 'gauntlet'
     description = 'Lists surviving, uncovered and unverified (RUN_ERROR) mutants and oversized files from the PIT ' +
             'report; fails on a RUN_ERROR mutant outside config/pit-runerror-allowlist.txt.'
-    onlyIf { task -> scope == 'all' || changedClassGlobs() || skippedByTheKit(task, 'no changed main class') }
+    onlyIf { task -> scope == 'all' || pitTargetClassGlobs() || skippedByTheKit(task, 'no changed main class') }
     executable javaBin
     args sourceUtf8, "${tools}/PitSummary.java", '--report', buildDirFile('reports/pitest/mutations.xml').absolutePath,
             '--max-per-file', setting('pit.maxMutationsPerFile', '100'),
@@ -5285,6 +5649,9 @@ def mutantResults = buildDirFile('gherkin-mutation/results')
 def mutantMessages = buildDirFile('gherkin-mutation/messages')
 def verifiedMutantsStamp = buildDirFile('gherkin-mutation/verified.sha256')
 def verifiedFeaturesDir = buildDirFile('gherkin-mutation/verified-features')
+// Owner decision 2026-11-28: the verified cache is a local, best-effort accelerator. Its key (computeMutantEnvStamp)
+// does not see every input a run depends on, so a CI run - the verdict a merge relies on - never reuses it.
+def verifiedCacheInCi = System.getenv('CI') == 'true' || System.getenv('GITHUB_ACTIONS') == 'true'
 
 def updateDigestWithTree = { java.security.MessageDigest md, File root, boolean excludeFeatures = false ->
     if (!root.exists()) {
@@ -5313,6 +5680,193 @@ def updateDigestWithTree = { java.security.MessageDigest md, File root, boolean 
     }
 }
 
+def resolveGherkinShards = { ->
+    def raw = (findProperty('gauntlet.gherkinShards')?.toString()?.trim()) ?: setting('gherkin.shards', '1')
+    if (!(raw ==~ /[1-9]\d*/)) {
+        throw new GradleException("gauntlet: gherkin.shards '${raw}' must be a positive integer (>= 1)")
+    }
+    return raw as int
+}
+
+def resolveGherkinSlowTop = { ->
+    def raw = (findProperty('gauntlet.gherkinSlowTop')?.toString()?.trim()) ?: setting('gherkin.slowTop', '10')
+    if (!(raw ==~ /\d+/)) {
+        throw new GradleException("gauntlet: gherkin.slowTop '${raw}' must be a non-negative integer (>= 0)")
+    }
+    return raw as int
+}
+
+def quietTestLogging = { org.gradle.api.tasks.testing.logging.TestLogging tl ->
+    tl.events = [] as Set
+    tl.showExceptions = false
+    tl.showCauses = false
+    tl.showStackTraces = false
+    tl.showStandardStreams = false
+}
+
+def silenceMutantTestLogging = { Test task ->
+    quietTestLogging(task.testLogging)
+    org.gradle.api.logging.LogLevel.values().each { level ->
+        quietTestLogging(task.testLogging.get(level))
+    }
+}
+
+class GauntletInternalJvmArgs implements CommandLineArgumentProvider {
+    private final Closure<Iterable<String>> supplier
+
+    GauntletInternalJvmArgs(Closure<Iterable<String>> supplier) {
+        this.supplier = supplier
+    }
+
+    @Override
+    Iterable<String> asArguments() {
+        return supplier.call()
+    }
+}
+
+def maxRetriesOf = { Test task ->
+    def ext = task.extensions.findByName('retry')
+    if (ext == null || !ext.hasProperty('maxRetries')) {
+        return 0
+    }
+    def prop = ext.maxRetries
+    def val = prop instanceof Provider ? prop.getOrElse(0) : prop
+    return (val instanceof Number) ? val.intValue() : 0
+}
+
+def userCucumberPluginsOf = { Test task ->
+    def own = task.systemProperties['cucumber.plugin']?.toString()
+    if (own == null) {
+        def extraArgs = []
+        extraArgs.addAll((task.jvmArgs ?: []).collect { it.toString() })
+        task.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }.each { provider ->
+            try {
+                extraArgs.addAll(provider.asArguments().collect { it.toString() })
+            } catch (Exception ignored) {
+            }
+        }
+        def fromArgs = extraArgs.findAll { it.startsWith('-Dcucumber.plugin=') }
+        if (fromArgs) {
+            own = fromArgs[-1].substring('-Dcucumber.plugin='.length())
+        }
+    }
+    if (own == null) {
+        own = task.classpath.files.findResult { platformProperties(it) }?.getProperty('cucumber.plugin')
+    }
+    return (own ?: '').split(',').collect { it.trim() }.findAll { it }
+}
+
+def safeShardedCucumberPlugins = ['pretty', 'progress', 'summary', 'default_summary', 'null_summary', 'usage', 'unused'] as Set
+
+def effectiveGherkinShards = { Test task ->
+    int requested = resolveGherkinShards()
+    if (requested <= 1) {
+        return [shards: 1, reason: null]
+    }
+    int retries = maxRetriesOf(task)
+    if (retries > 0) {
+        return [shards: 1, reason: "test-retry maxRetries=${retries} is active"]
+    }
+    def unsafePlugins = userCucumberPluginsOf(task).findAll { !(it in safeShardedCucumberPlugins) }
+    if (unsafePlugins) {
+        return [shards: 1, reason: "non-console cucumber.plugin (${unsafePlugins.join(', ')}) is configured"]
+    }
+    return [shards: requested, reason: null]
+}
+
+abstract class GherkinMutantsTest extends Test {
+    private Closure preExecuteHook
+    private Closure shardRunner
+
+    void configureMutantHooks(Closure pre, Closure runner) {
+        this.preExecuteHook = pre
+        this.shardRunner = runner
+    }
+
+    @Override
+    void executeTests() {
+        if (preExecuteHook != null) {
+            preExecuteHook.call(this)
+        }
+        if (shardRunner != null && shardRunner.call(this)) {
+            return
+        }
+        super.executeTests()
+    }
+}
+
+def resolveJvmArgFile = { File workDir, String rawArg ->
+    if (rawArg == null || !rawArg.startsWith('@') || rawArg.startsWith('@@') || rawArg.length() <= 1) {
+        return null
+    }
+    def pathPart = rawArg.substring(1).trim()
+    if (pathPart.length() >= 2 && ((pathPart.startsWith('"') && pathPart.endsWith('"')) ||
+            (pathPart.startsWith("'") && pathPart.endsWith("'")))) {
+        pathPart = pathPart.substring(1, pathPart.length() - 1)
+    }
+    if (!pathPart) {
+        return null
+    }
+    def f = new File(pathPart)
+    f.isAbsolute() ? f : new File(workDir, pathPart)
+}
+
+def hashJvmArgFileTree
+hashJvmArgFileTree = { java.security.MessageDigest md, File workDir, String rawArg, Set<String> visited ->
+    def af = resolveJvmArgFile(workDir, rawArg)
+    if (af == null) {
+        return true
+    }
+    try {
+        if (!af.isFile() || !af.canRead()) {
+            return false
+        }
+        def canon = af.canonicalPath
+        if (!visited.add(canon)) {
+            return true
+        }
+        def bytes = af.bytes
+        if (md != null) {
+            md.update("ARGFILE:${canon}:".getBytes('UTF-8'))
+            md.update(bytes)
+            md.update("\n".getBytes('UTF-8'))
+        }
+        for (String line : new String(bytes, 'UTF-8').readLines()) {
+            def trimmed = line.trim()
+            if (trimmed.startsWith('@') && !trimmed.startsWith('@@')) {
+                if (!hashJvmArgFileTree(md, workDir, trimmed, visited)) {
+                    return false
+                }
+            }
+        }
+        return true
+    } catch (Exception ignored) {
+        return false
+    }
+}
+
+def hasUnreadableMutantJvmInput = { Test runTask ->
+    def workDir = runTask.workingDir
+    def visited = new HashSet<String>()
+    for (Object raw : (runTask.jvmArgs ?: [])) {
+        if (!hashJvmArgFileTree(null, workDir, raw.toString(), visited)) {
+            return true
+        }
+    }
+    for (CommandLineArgumentProvider provider : runTask.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }) {
+        try {
+            for (String s : provider.asArguments()) {
+                if (!hashJvmArgFileTree(null, workDir, s.toString(), visited)) {
+                    return true
+                }
+            }
+        } catch (Exception ignored) {
+            return true
+        }
+    }
+    return false
+}
+
 def computeMutantEnvStamp = { Test runTask ->
     def md = java.security.MessageDigest.getInstance('SHA-256')
     md.update("TOOL\n".getBytes('UTF-8'))
@@ -5328,18 +5882,105 @@ def computeMutantEnvStamp = { Test runTask ->
     }
     md.update("CONFIG\n".getBytes('UTF-8'))
     updateDigestWithTree(md, gauntletFile('config'))
+    acceptanceInputs.each { String path ->
+        md.update("ACC_INPUT:${path}\n".getBytes('UTF-8'))
+        updateDigestWithTree(md, file(path))
+    }
     ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle.properties'].each { name ->
         def f = new File(projectDir, name)
         if (f.isFile()) {
             updateDigestWithTree(md, f)
         }
     }
-    md.update("JVM:${gateJavaBin()}|heap:${setting('gherkin.maxHeapSize', '')}\n".getBytes('UTF-8'))
+    ['gradle', 'buildSrc'].each { String dirName ->
+        def d = new File(projectDir, dirName)
+        if (d.isDirectory()) {
+            def dPath = d.toPath().toAbsolutePath().normalize()
+            def scripts = []
+            Files.walk(dPath).withCloseable { s ->
+                s.filter { Files.isRegularFile(it) && !it.toString().replace('\\', '/').contains('/build/') &&
+                        it.fileName.toString() ==~ /.*\.(gradle|gradle\.kts|kt|groovy|java|properties)$/ }
+                        .forEach { scripts << it }
+            }
+            scripts.sort { a, b -> dPath.relativize(a).toString() <=> dPath.relativize(b).toString() }
+            scripts.each { p ->
+                md.update("BUILD_LOGIC:${dirName}/${dPath.relativize(p).toString().replace('\\', '/')}:".getBytes('UTF-8'))
+                md.update(Files.readAllBytes(p))
+                md.update("\n".getBytes('UTF-8'))
+            }
+        }
+    }
+    def launcher = runTask.javaLauncher.getOrNull()
+    def javaExec = launcher != null ? launcher.executablePath.asFile.absolutePath : (runTask.executable ?: gateJavaBin())
+    def effectiveMaxHeap = setting('gherkin.maxHeapSize', '') ?: (runTask.maxHeapSize ?: '2g')
+    def effectiveMinHeap = runTask.minHeapSize ?: ''
+    def shardEff = effectiveGherkinShards(runTask).shards
+    def workDir = runTask.workingDir
+    md.update(("JVM:${javaExec}|minHeap:${effectiveMinHeap}|heap:${effectiveMaxHeap}|shards:${shardEff}" +
+            "|ea:${runTask.enableAssertions}|debug:${runTask.debug}|enc:${runTask.defaultCharacterEncoding ?: ''}" +
+            "|wd:${workDir.canonicalPath}|retries:${maxRetriesOf(runTask)}\n").getBytes('UTF-8'))
+    runTask.bootstrapClasspath.files.each { File entry ->
+        if (entry.isDirectory()) {
+            md.update("BOOT_DIR:${entry.canonicalPath}\n".getBytes('UTF-8'))
+            updateDigestWithTree(md, entry, false)
+        } else if (entry.isFile()) {
+            md.update("BOOT_JAR:${entry.canonicalPath}:${entry.length()}:${entry.lastModified()}\n".getBytes('UTF-8'))
+        } else {
+            md.update("BOOT_MISSING:${entry.path}\n".getBytes('UTF-8'))
+        }
+    }
     gradle.startParameter.projectProperties.sort { it.key }.each { k, v ->
         md.update("P:${k}=${v}\n".getBytes('UTF-8'))
     }
-    ['_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS'].each { envKey ->
-        md.update("ENV:${envKey}=${runTask.environment[envKey] ?: ''}\n".getBytes('UTF-8'))
+    gradle.startParameter.systemPropertiesArgs.sort { it.key }.each { k, v ->
+        md.update("CLI_D:${k}=${v}\n".getBytes('UTF-8'))
+    }
+    runTask.systemProperties.sort { it.key.toString() }.each { k, v ->
+        md.update("TASK_D:${k}=${v}\n".getBytes('UTF-8'))
+    }
+    def visitedArgFiles = new HashSet<String>()
+    boolean unreadableInput = false
+    (runTask.jvmArgs ?: []).each { raw ->
+        def s = raw.toString()
+        md.update("JVM_ARG:${s}\n".getBytes('UTF-8'))
+        if (!hashJvmArgFileTree(md, workDir, s, visitedArgFiles)) {
+            unreadableInput = true
+        }
+    }
+    runTask.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }.each { provider ->
+        try {
+            provider.asArguments().each { raw ->
+                def s = raw.toString()
+                md.update("JVM_PROV:${s}\n".getBytes('UTF-8'))
+                if (!hashJvmArgFileTree(md, workDir, s, visitedArgFiles)) {
+                    unreadableInput = true
+                }
+            }
+        } catch (Exception ignored) {
+            md.update("JVM_PROV_UNRESOLVED:${provider.class.name}\n".getBytes('UTF-8'))
+            unreadableInput = true
+        }
+    }
+    if (unreadableInput) {
+        md.update("UNREADABLE_JVM_INPUT:${freshMutantRunNonce}\n".getBytes('UTF-8'))
+    }
+    def trackedEnv = new TreeSet<String>(['_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS'] + acceptanceEnvKeys)
+    def hostEnv = System.getenv()
+    runTask.environment.keySet().each { rawKey ->
+        def k = rawKey?.toString()
+        if (k != null && (k ==~ /^(TEST_|SPRING_|TESTCONTAINERS_|GAUNTLET_|CUCUMBER_|JUNIT_).*/ ||
+                Objects.toString(runTask.environment[rawKey], null) != hostEnv.get(k))) {
+            trackedEnv.add(k)
+        }
+    }
+    hostEnv.keySet().each { String k ->
+        if (!runTask.environment.containsKey(k)) {
+            trackedEnv.add(k)
+        }
+    }
+    trackedEnv.each { String envKey ->
+        def present = runTask.environment.containsKey(envKey)
+        md.update("ENV:${envKey}:${present ? 'SET=' + (runTask.environment[envKey] ?: '') : 'UNSET'}\n".getBytes('UTF-8'))
     }
     return md.digest().encodeHex().toString()
 }
@@ -5352,18 +5993,36 @@ def computeMutantRunStamp = { Test runTask ->
     return md.digest().encodeHex().toString()
 }
 
+def verifiedCacheOff = { Test runTask ->
+    verifiedCacheInCi || gradle.startParameter.rerunTasks || hasUnreadableMutantJvmInput(runTask)
+}
+
 def verifiedMutantRunMatches = { Test runTask ->
-    if (gradle.startParameter.rerunTasks || !verifiedMutantsStamp.isFile()) {
+    if (verifiedCacheOff(runTask) || !verifiedMutantsStamp.isFile()) {
         return false
     }
-    def hasXml = mutantResults.isDirectory() && (mutantResults.listFiles()?.any {
-        it.isFile() && it.name.startsWith('TEST-') && it.name.endsWith('.xml')
-    } ?: false)
-    def hasNdjson = mutantMessages.isDirectory() && (mutantMessages.listFiles()?.any {
-        it.isFile() && it.name.endsWith('.ndjson')
-    } ?: false)
-    if (!hasXml || !hasNdjson) {
-        return false
+    def shardsFile = new File(mutantsDir, 'shards.txt')
+    if (shardsFile.isFile()) {
+        def shards = shardsFile.getText('UTF-8').readLines().collect { it.trim() }.findAll { it }
+        if (!shards || !mutantResults.isDirectory() || !mutantMessages.isDirectory()) {
+            return false
+        }
+        if (!shards.every { s ->
+            new File(mutantResults, "TEST-gherkin-shard-${s}.xml").isFile() &&
+                    new File(mutantMessages, "${s}-jvm-1.ndjson").isFile()
+        }) {
+            return false
+        }
+    } else {
+        def hasXml = mutantResults.isDirectory() && (mutantResults.listFiles()?.any {
+            it.isFile() && it.name.startsWith('TEST-') && it.name.endsWith('.xml')
+        } ?: false)
+        def hasNdjson = mutantMessages.isDirectory() && (mutantMessages.listFiles()?.any {
+            it.isFile() && it.name.endsWith('.ndjson')
+        } ?: false)
+        if (!hasXml || !hasNdjson) {
+            return false
+        }
     }
     return verifiedMutantsStamp.getText('UTF-8').trim() == computeMutantRunStamp(runTask)
 }
@@ -5451,27 +6110,46 @@ tasks.register('gherkinMutants', Exec) {
     executable javaBin
     args sourceUtf8, "${tools}/GherkinMutator.java", 'generate', '--features', featuresPath, '--out', mutantsDir.absolutePath
     doFirst {
-        if (gradle.startParameter.rerunTasks) {
+        def runTask = tasks.getByName('gherkinMutantsRun') as Test
+        def shardDecision = effectiveGherkinShards(runTask)
+        if (shardDecision.reason) {
+            logger.lifecycle("gauntlet: falling back to 1 Gherkin mutant shard (${shardDecision.reason})")
+        }
+        args '--shards', shardDecision.shards.toString(),
+                '--root', projectDir.absolutePath,
+                '--allowlist', configFile('integrity-allowlist.txt').absolutePath
+        if (verifiedCacheInCi) {
+            logger.lifecycle('gauntlet: CI - the verified Gherkin mutant cache is not reused, every mutant runs')
+        } else if (verifiedCacheOff(runTask)) {
             verifiedFeaturesDir.deleteDir()
             verifiedMutantsStamp.delete()
         } else {
-            def envStamp = computeMutantEnvStamp(tasks.getByName('gherkinMutantsRun') as Test)
+            def envStamp = computeMutantEnvStamp(runTask)
             verifiedFeaturesDir.listFiles()?.findAll { it.name != "${envStamp}.tsv" }?.each { it.delete() }
             args '--verified-cache', new File(verifiedFeaturesDir, "${envStamp}.tsv").absolutePath
         }
         def changed = changedFiles()
         if (changed != null) {
-            // The step definitions are what this gate checks: a changed glue file or acceptance resource can hollow
-            // a step of a feature that did not change. Deleted glue files, non-Java glue or acceptance resources fall
-            // back to mutating every feature; modified/added Java glue is narrowed to impacted features via compiled
+            // The step definitions and declared external inputs are what this gate checks: a changed glue file,
+            // acceptance resource, or acceptance.inputs file can hollow a step of a feature that did not change.
+            // Deleted glue files, non-Java glue, acceptance resources, or changed acceptance.inputs files fall back to
+            // mutating every feature; modified/added Java glue is narrowed to impacted features via compiled
             // base-vs-head method bytecode and acceptanceTest's Cucumber message stream.
-            def touched = (gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) + changed
+            def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) + changed).unique()
+            def accInputPaths = acceptanceInputs.collect { file(it).toPath().toAbsolutePath().normalize() }
+            def changedAccInputs = touched.findAll { String path ->
+                def p = file(path).toPath().toAbsolutePath().normalize()
+                accInputPaths.any { p.startsWith(it) }
+            }
             def roots = sourceSets.acceptanceTest.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
             def javaRoots = sourceSets.acceptanceTest.java.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
-            def changedGlue = touched.unique().findAll { path ->
+            def changedGlue = touched.findAll { path ->
                 !path.endsWith('.feature') && roots.any { file(path).toPath().toAbsolutePath().normalize().startsWith(it) }
             }
-            if (changedGlue) {
+            if (changedAccInputs) {
+                logger.lifecycle("gauntlet: ${changedAccInputs.size()} acceptance.inputs file(s) changed (" +
+                        "${changedAccInputs.take(3).join(', ')}${changedAccInputs.size() > 3 ? ', ...' : ''}) - every feature is mutated")
+            } else if (changedGlue) {
                 def baseSrcDir = buildDirFile('gherkin-mutation/base-glue-src')
                 def baseClassesDir = buildDirFile('gherkin-mutation/base-glue-classes')
                 def javaOnly = hasFeatures(featuresDir) && acceptanceMessages.isDirectory() && changedGlue.every { path ->
@@ -5496,12 +6174,149 @@ tasks.register('gherkinMutants', Exec) {
     }
 }
 
-tasks.register('gherkinMutantsRun', Test) {
+def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
+    def shardsFile = new File(mutantsDir, 'shards.txt')
+    if (!shardsFile.isFile()) {
+        return false
+    }
+    def shards = shardsFile.getText('UTF-8').readLines().collect { it.trim() }.findAll { it }
+    if (shards.size() <= 1) {
+        return false
+    }
+    def mergeIntoOneShard = { String reason ->
+        shards.each { String s ->
+            def sDir = new File(mutantsDir, s)
+            (sDir.listFiles() ?: []).findAll { it.isFile() && it.name.endsWith('.feature') }.each { File f ->
+                Files.move(f.toPath(), new File(mutantsDir, f.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+            sDir.deleteDir()
+        }
+        shardsFile.delete()
+        if (reason) {
+            logger.lifecycle("gauntlet: falling back to 1 Gherkin mutant shard (${reason})")
+        }
+        return false
+    }
+    def lateDecision = effectiveGherkinShards(task)
+    if (lateDecision.shards <= 1) {
+        return mergeIntoOneShard(lateDecision.reason)
+    }
+    if (task.maxParallelForks != 1 || task.forkEvery != 0 || !cucumberInJavaOptions(task).isEmpty()) {
+        return true   // doLast reports the exact tampered setting immediately
+    }
+    def launchArgs = task.allJvmArgs.collect { it.toString() }
+    def lastInLaunch = { String key ->
+        def found = launchArgs.findAll { it.startsWith("-D${key}=") }
+        found ? found[-1].substring(key.length() + 3) : 'unset'
+    }
+    def expectedProps = ['cucumber.execution.parallel.enabled': 'false', 'cucumber.execution.order': 'lexical'] + cucumberRun
+    if (expectedProps.any { key, val -> lastInLaunch(key) != val }) {
+        return true   // a visible argument provider changed the required settings: doLast reports it
+    }
+    def launcher = task.javaLauncher.getOrNull()
+    def javaExec = launcher != null ? launcher.executablePath.asFile.absolutePath : (task.executable ?: gateJavaBin())
+    def runnerClasses = compiledGauntletTools(javaExec)
+    if (runnerClasses == null || !new File(runnerClasses, 'GherkinMutator.class').isFile()) {
+        // A shard launched from GherkinMutator.java would read the UTF-8 source in the file.encoding of the task's
+        // JVM arguments (defaultCharacterEncoding): one Gradle Test run reads features the way the project does.
+        return mergeIntoOneShard('the compiled GherkinMutator runner is unavailable')
+    }
+    def hasLauncher = task.classpath.files.any { File entry ->
+        if (entry.isDirectory()) {
+            return new File(entry, 'org/junit/platform/launcher/core/LauncherFactory.class').isFile()
+        }
+        if (entry.isFile() && entry.name.endsWith('.jar')) {
+            try {
+                return new java.util.zip.ZipFile(entry).withCloseable { zf ->
+                    zf.getEntry('org/junit/platform/launcher/core/LauncherFactory.class') != null
+                }
+            } catch (Exception ignored) {
+                return false
+            }
+        }
+        return false
+    }
+    def extraPlatformJars = []
+    if (!hasLauncher && gradle.gradleHomeDir != null) {
+        def pluginsDir = new File(gradle.gradleHomeDir, 'lib/plugins')
+        if (pluginsDir.isDirectory()) {
+            extraPlatformJars = (pluginsDir.listFiles() ?: []).findAll { File f ->
+                f.isFile() && f.name ==~ /junit-platform-(launcher|engine|commons)-.*\.jar/
+            }
+        }
+    }
+    def cpPaths = ([runnerClasses] + (task.classpath.files as List) + extraPlatformJars)
+            .collect { it.absolutePath }
+    def defaultFeaturesVal = mutantsDir.absolutePath.contains(',') ? relativeTo(projectDir, mutantsDir) : mutantsDir.absolutePath
+    def defaultPluginArg = cucumberPlugins(task, defaultStream)
+    logger.lifecycle("gauntlet: running ${shards.size()} Gherkin mutant shards in parallel (${shards.join(', ')})")
+    def pool = java.util.concurrent.Executors.newFixedThreadPool(shards.size())
+    try {
+        def futures = shards.collect { String shard ->
+            pool.submit({ ->
+                long t0 = System.nanoTime()
+                def shardFeaturesDir = new File(mutantsDir, shard)
+                def shardWorkDir = shardFeaturesDir.absolutePath.contains(',') ? projectDir : task.workingDir
+                def shardFeaturesVal = shardFeaturesDir.absolutePath.contains(',')
+                        ? relativeTo(projectDir, shardFeaturesDir)
+                        : shardFeaturesDir.absolutePath
+                def shardStream = new File(mutantMessages, "${shard}-jvm-1.ndjson")
+                def shardXml = new File(mutantResults, "TEST-gherkin-shard-${shard}.xml")
+                def shardPluginArg = cucumberPlugins(task, shardStream)
+                def shardJvmArgs = launchArgs.collect { String arg ->
+                    if (arg == "-Dcucumber.features=${defaultFeaturesVal}") {
+                        return "-Dcucumber.features=${shardFeaturesVal}".toString()
+                    }
+                    if (arg == defaultPluginArg) {
+                        return shardPluginArg.toString()
+                    }
+                    return arg
+                }
+                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + shardJvmArgs + ['GherkinMutator'] +
+                        ['run-shard', '--shard', shard, '--xml', shardXml.absolutePath]
+                def pb = new ProcessBuilder(cmd.collect { it.toString() })
+                        .directory(shardWorkDir)
+                        .redirectErrorStream(true)
+                pb.environment().clear()
+                task.environment.each { k, v ->
+                    if (k != null && v != null) {
+                        pb.environment().put(k.toString(), v.toString())
+                    }
+                }
+                def proc = pb.start()
+                proc.outputStream.close()
+                def output = proc.inputStream.getText('UTF-8')
+                int exit = proc.waitFor()
+                double secs = (System.nanoTime() - t0) / 1e9d
+                return [shard: shard, exit: exit, output: output, xml: shardXml, secs: secs]
+            } as java.util.concurrent.Callable)
+        }
+        def results = futures.collect { it.get() }
+        results.each { res ->
+            logger.lifecycle(String.format(Locale.ROOT,
+                    "gauntlet: gherkinMutantsRun shard %s finished in %.1f s (exit %d)",
+                    res.shard, res.secs, res.exit))
+        }
+        def failedShard = results.find { it.exit != 0 || !it.xml.isFile() }
+        if (failedShard != null) {
+            if (failedShard.output?.trim()) {
+                System.err.println(failedShard.output.trim())
+            }
+            throw new GradleException("gauntlet: gherkinMutantsRun shard ${failedShard.shard} failed with exit code ${failedShard.exit}")
+        }
+    } finally {
+        pool.shutdownNow()
+    }
+    return true
+}
+
+tasks.register('gherkinMutantsRun', GherkinMutantsTest) {
     group = 'gauntlet'
     description = 'Runs the generated mutant scenarios; failures are the expected outcome.'
     dependsOn 'gherkinMutants'
     configureCucumber(it, mutantsDir)
     systemProperty 'cucumber.junit-platform.naming-strategy', 'long'
+    silenceMutantTestLogging(it)
     ignoreFailures = true
     reports.junitXml.outputLocation.set(mutantResults)
     reports.html.required = false
@@ -5515,8 +6330,12 @@ tasks.register('gherkinMutantsRun', Test) {
                         skippedByTheKit(task, 'inputs unchanged since green gherkinMutation'))
     }
     def stream = cucumberMessages(it, mutantMessages)
+    configureMutantHooks(
+            { GherkinMutantsTest task -> silenceMutantTestLogging(task) },
+            { GherkinMutantsTest task -> runMutantShards(task, stream) })
     doFirst { Test task ->
         verifiedMutantsStamp.delete()
+        silenceMutantTestLogging(task)
         // failing scenarios are what this run is for: a project-wide failFast would stop it after the first kill
         failFast = false
         // The controls of a row run before its mutants and after them (GherkinMutator generate): one JVM, one scenario
@@ -5525,7 +6344,7 @@ tasks.register('gherkinMutantsRun', Test) {
         // controls ran first, and a stand that wears out (a quota) failed the mutant instead: a kill.
         maxParallelForks = 1
         forkEvery = 0
-        // Every mutant and control runs in this single worker JVM (forkEvery = 0): Gradle's 512m default heap OOMs on
+        // Every mutant and control of a shard runs in one worker JVM (forkEvery = 0): Gradle's 512m default heap OOMs on
         // a module with thousands of scenarios. gherkin.maxHeapSize overrides when set; else keep a project heap or 2g.
         def configuredHeap = setting('gherkin.maxHeapSize', '')
         if (configuredHeap) {
@@ -5536,9 +6355,11 @@ tasks.register('gherkinMutantsRun', Test) {
         // an argument provider added at execution: the test JVM gets one -D per key, and a provider's beats the
         // project's jvmArgs and systemProperty, even ones its own doFirst sets after this one. The message stream
         // records what the run did with them (gherkinMutation judges the order by it).
-        jvmArgumentProviders.add({ ['-Dcucumber.execution.parallel.enabled=false', '-Dcucumber.execution.order=lexical'] +
-                cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } +
-                [cucumberPlugins(task, stream)] } as CommandLineArgumentProvider)
+        jvmArgumentProviders.add(new GauntletInternalJvmArgs({
+            ['-Dcucumber.execution.parallel.enabled=false', '-Dcucumber.execution.order=lexical'] +
+                    cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } +
+                    [cucumberPlugins(task, stream)]
+        }))
         // Gradle 8.14 lists the report directory without creating it: recreate it after the wipe
         mutantResults.deleteDir()
         mutantResults.mkdirs()
@@ -5586,18 +6407,21 @@ tasks.register('gherkinMutation', Exec) {
     // a list file (see pathList): a classpath can be long, and a path can hold any separator.
     def glueClasspath = sourceSets.acceptanceTest.runtimeClasspath
     doFirst {
+        def runTask = tasks.getByName('gherkinMutantsRun') as Test
         verifiedMutantsStamp.delete()
+        args '--slow-top', resolveGherkinSlowTop().toString()
         args '--glue-file', pathList('glue-classpath', glueClasspath.files*.absolutePath)
-        if (!gradle.startParameter.rerunTasks) {
-            def envStamp = computeMutantEnvStamp(tasks.getByName('gherkinMutantsRun') as Test)
+        if (!verifiedCacheOff(runTask)) {
+            def envStamp = computeMutantEnvStamp(runTask)
             args '--verified-cache', new File(verifiedFeaturesDir, "${envStamp}.tsv").absolutePath
         }
     }
     doLast { task ->
-        if (task.executionResult.getOrNull()?.exitValue == 0 &&
+        def runTask = tasks.getByName('gherkinMutantsRun') as Test
+        if (task.executionResult.getOrNull()?.exitValue == 0 && !verifiedCacheOff(runTask) &&
                 (hasFeatures(mutantsDir) || new File(mutantsDir, 'all-cached.tsv').isFile())) {
             verifiedMutantsStamp.parentFile.mkdirs()
-            verifiedMutantsStamp.setText(computeMutantRunStamp(tasks.getByName('gherkinMutantsRun') as Test) + '\n', 'UTF-8')
+            verifiedMutantsStamp.setText(computeMutantRunStamp(runTask) + '\n', 'UTF-8')
         } else {
             verifiedMutantsStamp.delete()
         }
@@ -5750,7 +6574,12 @@ def gateJvmOfTasks = { ->
     }
 }
 gateJvmOfTasks()
-afterEvaluate { afterEvaluate { gateJvmOfTasks() } }
+afterEvaluate {
+    afterEvaluate {
+        gateJvmOfTasks()
+        tasks.named('gherkinMutantsRun') { silenceMutantTestLogging(it as Test) }
+    }
+}
 gradle.projectsEvaluated {
     gateTasks.each { tasks.named(it) { gateJava(it) } }
     plugins.withId('info.solidsoft.pitest') {
@@ -8804,8 +9633,10 @@ runs guard.py / stop_gate.py against it the way Claude Code does (JSON on stdin,
 Gradle is stubbed with a fake ./gradlew that exits with the code found in a marker file, so the
 Stop-gate logic is exercised without a JVM.
 """
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -11167,11 +11998,13 @@ def gate_scope_tests(repo):
 
     orig_bytes = sg.git_bytes
     try:
-        sg.git_bytes = lambda *a, **k: b"R  core/src/main/java/X.java -> adapter/src/main/java/X.java\n"
+        sg.git_bytes = lambda *a, **k: b"R  adapter/src/main/java/X.java\0core/src/main/java/X.java\0"
         check("V7-2: rename yields both ends", sg.uncommitted_paths() == {"core/src/main/java/X.java", "adapter/src/main/java/X.java"},
               str(sg.uncommitted_paths()))
-        sg.git_bytes = lambda *a, **k: b' M "core/src/main/java/My File.java"\nR  core/a.java -> adapter/a.java\n'
-        check("V7-2: quoted path and rename parsed", sg.uncommitted_paths() == {"core/src/main/java/My File.java", "core/a.java", "adapter/a.java"},
+        quoted = 'docs/Контракт "A".md'.encode("utf-8")
+        sg.git_bytes = lambda *a, **k: b" M " + quoted + b"\0R  adapter/a.java\0core/a.java\0"
+        check("V7-2: quoted path and rename parsed",
+              sg.uncommitted_paths() == {'docs/Контракт "A".md', "core/a.java", "adapter/a.java"},
               str(sg.uncommitted_paths()))
     finally:
         sg.git_bytes = orig_bytes
@@ -11188,24 +12021,21 @@ def gate_scope_tests(repo):
               am({"gauntlet/config/core/adapter/gauntlet.properties"}) == ["core/adapter"])
     sg.MODULES = []
 
-    # F6: a COMMITTED rename across modules yields both ends (--name-status -M), so the source build runs too
-    orig_git, orig_uncommitted = sg.git, sg.uncommitted_paths
+    # F6: a COMMITTED rename across modules yields both ends (--name-status -M -z), so the source build runs too
+    orig_git, orig_bytes, orig_uncommitted = sg.git, sg.git_bytes, sg.uncommitted_paths
     try:
         sg.uncommitted_paths = lambda: set()
-
-        def fake_git(*a):
-            if a[:2] == ("rev-parse", "HEAD"):
-                return "newhead"
-            if a and a[0] == "diff":
-                return "R100\tcore/src/main/java/X.java\tadapter/src/main/java/X.java\nM\tcore/build.gradle\n"
-            return ""
-        sg.git = fake_git
+        sg.git = lambda *a: "newhead" if a[:2] == ("rev-parse", "HEAD") else ""
+        sg.git_bytes = lambda *a: (
+            b'R100\0core/src/main/java/X.java\0adapter/src/main/java/X.java\0M\0docs/\xd0\x9a\xd0\xbe\xd0\xbd\xd1\x82\xd1\x80\xd0\xb0\xd0\xba\xd1\x82 "A".md\0'
+            if a and a[0] == "diff" else b""
+        )
         cp = sg.changed_paths("oldhead")
-        check("F6: committed rename yields both ends + the modified file",
-              cp == {"core/src/main/java/X.java", "adapter/src/main/java/X.java", "core/build.gradle"}, str(cp))
+        check("F6: committed rename yields both ends + the modified quoted file",
+              cp == {"core/src/main/java/X.java", "adapter/src/main/java/X.java", 'docs/Контракт "A".md'}, str(cp))
         check("F6: committed rename includes the SOURCE module path", "core/src/main/java/X.java" in cp, str(cp))
     finally:
-        sg.git, sg.uncommitted_paths = orig_git, orig_uncommitted
+        sg.git, sg.git_bytes, sg.uncommitted_paths = orig_git, orig_bytes, orig_uncommitted
 
     # F13a: report dirs are per module, so one module's cache is never judged against another's reports
     check("F13a: root module report dirs", sg.module_report_dirs(".") == ["build/test-results", "build/reports"])
@@ -11240,6 +12070,148 @@ def gate_scope_tests(repo):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_inputs_stop_tests(repo, settings, session):
+    """Files the tests read outside their source sets (acceptance.inputs, test.inputs; settings = (key, document) pairs,
+    one or both keys for the same build) are code for the gate; any other document is not. The settings are per module
+    (gauntlet/config/<module>/gauntlet.properties) or, for a build at the root, in the common file."""
+    def stop():
+        event = {"session_id": session, "cwd": repo, "hook_event_name": "Stop", "stop_hook_active": False}
+        return run_hook(repo, "stop_gate.py", event, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+
+    def log_of(prefix):
+        try:
+            with open(os.path.join(repo, prefix + "build/gauntlet/gauntletFast-hook.log")) as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def fresh_logs():
+        for prefix in [M] + others:
+            shutil.rmtree(os.path.join(repo, prefix + "build"), ignore_errors=True)
+
+    keys = "+".join(key for key, _ in settings)
+    others = [m + "/" for m in MODULES[1:]]
+    sh(repo, "git", "stash", "-u", "-q")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "checkout", "-q", "-b", "claude/feature-docs-" + session)
+    lines = "".join(f"{key}={document}\n" for key, document in settings)
+    if MODULES:
+        write(repo, "gauntlet/config/" + MODULES[0] + "/gauntlet.properties", lines)
+    else:
+        with open(os.path.join(repo, "gauntlet/config/gauntlet.properties"), "a") as f:
+            f.write(lines)
+    for prefix in [M] + others:
+        for _, document in settings:
+            write(repo, prefix + document, "# Document the tests read\n")
+    write(repo, M + "docs/design.md", "# Design\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "documents and test inputs")
+    fresh_logs()
+    run_hook(repo, "stop_gate.py", {"session_id": session, "cwd": repo, "hook_event_name": "SessionStart"},
+             args=("--record-start",))
+    write(repo, M + "docs/design.md", "# Design\nchanged\n")
+    r = stop()
+    check(f"{keys}: another document changed -> no run", r.returncode == 0 and "fake gradle" not in log_of(M),
+          r.stderr + log_of(M))
+    for key, document in settings:
+        fresh_logs()
+        write(repo, M + document, "# Document the tests read\nchanged\n")
+        r = stop()
+        check(f"{keys}: {document} ({key}) changed -> gradle runs", r.returncode == 0 and "fake gradle" in log_of(M),
+              r.stderr + log_of(M))
+    for key, document in settings:
+        fresh_logs()
+        os.remove(os.path.join(repo, M + document))
+        r = stop()
+        check(f"{keys}: {document} ({key}) deleted -> gradle runs", r.returncode == 0 and "fake gradle" in log_of(M),
+              r.stderr + log_of(M))
+    for prefix in others:
+        fresh_logs()
+        for _, document in settings:
+            write(repo, prefix + document, "# Document the tests read\nchanged\n")
+        r = stop()
+        check(f"{keys}: the same files in a module without the settings -> no run there",
+              r.returncode == 0 and "fake gradle" not in log_of(prefix), r.stderr + log_of(prefix))
+
+    # Pre-existing dirty test.inputs path with quotes + UTF-8: untouched = no run, edited further in session = runs
+    quoted_doc = 'docs/Контракт "A".md'
+    if any(d == quoted_doc for _, d in settings) or len(settings) == 1:
+        qkey = settings[0][0]
+        qsession = session + "-quoted-dirty"
+        qline = f"{qkey}={quoted_doc}\n"
+        if MODULES:
+            write(repo, "gauntlet/config/" + MODULES[0] + "/gauntlet.properties", qline)
+        else:
+            with open(os.path.join(repo, "gauntlet/config/gauntlet.properties"), "a") as f:
+                f.write(qline)
+        write(repo, M + quoted_doc, "# v1 committed\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "add quoted input")
+        write(repo, M + quoted_doc, "# v2 pre-existing dirty\n")
+        fresh_logs()
+        run_hook(repo, "stop_gate.py", {"session_id": qsession, "cwd": repo, "hook_event_name": "SessionStart"},
+                 args=("--record-start",))
+        ev_q = {"session_id": qsession, "cwd": repo, "hook_event_name": "Stop", "stop_hook_active": False}
+        r = run_hook(repo, "stop_gate.py", ev_q, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+        check(f"{keys}: pre-existing dirty quoted input untouched -> no run",
+              r.returncode == 0 and "fake gradle" not in log_of(M), r.stderr + log_of(M))
+        write(repo, M + quoted_doc, "# v3 modified during session\n")
+        r = run_hook(repo, "stop_gate.py", ev_q, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+        check(f"{keys}: pre-existing dirty quoted input edited again -> gradle runs",
+              r.returncode == 0 and "fake gradle" in log_of(M), r.stderr + log_of(M))
+
+
+def hook_inputs(root):
+    """The test inputs the Stop hook watches in the repository at root (paths from the root), computed by the hook's own
+    code - the same parser and the same overlay of the common settings as the hook uses."""
+    spec = importlib.util.spec_from_file_location("stop_gate_under_test", os.path.join(HOOKS, "stop_gate.py"))
+    hook = importlib.util.module_from_spec(spec)
+    writes_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    cwd = os.getcwd()
+    try:
+        spec.loader.exec_module(hook)
+        os.chdir(root)
+        hook.configure_module()
+        return list(hook.INPUTS)
+    finally:
+        os.chdir(cwd)
+        sys.dont_write_bytecode = writes_bytecode
+
+
+def workflow_paths_tests():
+    """When the installed CI workflow uses a `paths:` filter: every file the tests read outside the source sets
+    (acceptance.inputs, test.inputs - the list the Stop hook watches) is listed after the '!' patterns."""
+    root = os.path.dirname(KIT)
+    workflow = os.path.join(root, ".github", "workflows", "gauntlet.yml")
+    if not os.path.isfile(workflow):
+        return
+    with open(workflow, encoding="utf-8") as f:
+        text = f.read()
+    if "paths:" not in text:
+        return
+    block = text.split("paths:", 1)[-1].split("workflow_dispatch", 1)[0]
+    patterns = [m.group(2) for m in re.finditer(r"^\s+-\s+(['\"])(.+?)\1", block, re.M)]
+    check("CI paths: every item is a quoted pattern", len(re.findall(r"^\s+-\s+\S", block, re.M)) == len(patterns),
+          block)
+    negatives = [i for i, p in enumerate(patterns) if p.startswith("!")]
+    tail = patterns[(negatives[-1] + 1) if negatives else 0:]
+    for path in hook_inputs(root):
+        check(f"CI paths list {path} after the '!' patterns", path in tail, str(patterns))
+
+
+def properties_format_tests():
+    """gauntlet.gradle reads the settings with java.util.Properties, the hooks only one-line key=value: every setting
+    line of the kit's gauntlet.properties files has that form, so Gradle and the hooks read the same values."""
+    for folder, _, files in sorted(os.walk(os.path.join(KIT, "config"))):
+        if "gauntlet.properties" not in files:
+            continue
+        path = os.path.join(folder, "gauntlet.properties")
+        with open(path, encoding="utf-8") as f:
+            settings = [line.strip() for line in f if line.strip() and not line.lstrip().startswith(("#", "!"))]
+        odd = [line for line in settings if not re.match(r"^[^=:\s]+=", line) or line.endswith("\\")]
+        check(f"{os.path.relpath(path, KIT)}: every setting is one key=value line", not odd, str(odd))
+
+
 def session_start_tests(repo):
     r = subprocess.run(["bash", os.path.join(repo, "gauntlet/hooks/session_start.sh")], cwd=repo, input="{}",
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -11270,30 +12242,62 @@ def session_start_tests(repo):
     check("session_start fetches the base in a shallow clone", "[gauntlet] active" in r.stdout, r.stdout + r.stderr)
 
 
-def main():
+def run_single_layout(mods):
     global M, MODULES, FEATURES
-    for MODULES in ([], ["core"], ["core", "adapter"]):
-        M = MODULES[0] + "/" if MODULES else ""
-        FEATURES = M + FEATURES_REL
-        print("layout: " + ("build at the repository root" if not MODULES else "builds in modules " + ", ".join(MODULES)))
-        repo = make_repo()
-        try:
-            guard_tests(repo)
-            vendor_tests(repo)
-            text_match_tests(repo)
-            switch_tests(repo)
-            git(repo, "push", "-q", "origin", "claude/feature-x")
-            session_start_tests(repo)
-            stop_tests(repo)
-            baseline_revert_tests(repo)
-            build_logic_tests(repo)
-            continuation_window_tests(repo)
-            gate_scope_tests(repo)
-            if len(MODULES) > 1:
-                multi_module_stop_tests(repo)
-                cache_isolation_tests(repo)
-        finally:
-            shutil.rmtree(os.path.dirname(repo), ignore_errors=True)
+    MODULES = mods
+    M = MODULES[0] + "/" if MODULES else ""
+    FEATURES = M + FEATURES_REL
+    label = "layout: " + ("build at the repository root" if not MODULES else "builds in modules " + ", ".join(MODULES))
+    repo = make_repo()
+    try:
+        guard_tests(repo)
+        vendor_tests(repo)
+        text_match_tests(repo)
+        switch_tests(repo)
+        git(repo, "push", "-q", "origin", "claude/feature-x")
+        session_start_tests(repo)
+        stop_tests(repo)
+        baseline_revert_tests(repo)
+        build_logic_tests(repo)
+        continuation_window_tests(repo)
+        gate_scope_tests(repo)
+        if len(MODULES) > 1:
+            multi_module_stop_tests(repo)
+            cache_isolation_tests(repo)
+        test_inputs_stop_tests(repo, [("acceptance.inputs", "docs/operations.md")], "s5")
+        test_inputs_stop_tests(repo, [("test.inputs", "docs/openapi.yaml")], "s6")
+        test_inputs_stop_tests(repo, [("acceptance.inputs", "docs/operations.md"),
+                                      ("test.inputs", "docs/openapi.yaml")], "s7")
+    finally:
+        shutil.rmtree(os.path.dirname(repo), ignore_errors=True)
+    return label
+
+
+def main():
+    global passed
+    if len(sys.argv) == 3 and sys.argv[1] == "--layout-worker":
+        mods = [m for m in sys.argv[2].split(",") if m]
+        label = run_single_layout(mods)
+        print(json.dumps({"label": label, "passed": passed, "failures": failures}))
+        return 0
+    specs = ["", "core", "core,adapter"]
+    script = os.path.abspath(__file__)
+    procs = [
+        subprocess.Popen([sys.executable, "-I", "-B", script, "--layout-worker", spec],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for spec in specs
+    ]
+    workflow_paths_tests()
+    properties_format_tests()
+    for spec, p in zip(specs, procs):
+        out, err = p.communicate()
+        if p.returncode != 0:
+            failures.append(f"layout worker '{spec}' exited {p.returncode}: {err or out}")
+            continue
+        payload = json.loads(out.strip().splitlines()[-1])
+        print(payload["label"])
+        passed += payload["passed"]
+        failures.extend(payload["failures"])
     for f in failures:
         print("FAIL", f)
     print(f"{passed} passed, {len(failures)} failed")
@@ -11302,6 +12306,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 ===== END FILE gauntlet/hooks/selftest.py =====
 
@@ -11438,6 +12443,9 @@ SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
 # relative to the repository root.
 MODULES = []
 WATCHED = list(BUILD_FILES) + ["gauntlet"]
+INPUT_KEYS = ["acceptance.inputs", "test.inputs"]   # files the tests read outside the source sets
+INPUTS = []          # those files, relative to the repository root: watched even when missing
+LOCK_WAIT_S = 1500
 REPORT_DIRS = ["build/test-results", "build/reports"]   # newer files here = the agent ran Gradle itself
 INTERESTING = re.compile(
     r"^(CRAP FAIL|DUPLICATE|DRY gate: FAILED|INTEGRITY|"
@@ -11609,13 +12617,18 @@ def gate(opts, event, state, session):
 
 def uncommitted_paths():
     paths = set()
-    status = git_bytes("status", "--porcelain", "--untracked-files=all", "--", *existing(WATCHED)).decode("utf-8", "replace")
-    for line in status.splitlines():  # "XY path", relative to the repository root - do not strip: X may be a space
-        path = line[3:].strip()
-        if " -> " in path:            # a rename "R  old -> new": both ends changed, either may sit in a guarded build
-            paths.update(part.strip().strip('"') for part in path.split(" -> "))
-        else:
-            paths.add(path.strip('"'))
+    entries = git_bytes("status", "--porcelain", "-z", "--untracked-files=all", "--", *watched()).split(b"\0")
+    i = 0
+    while i < len(entries):
+        raw = entries[i]
+        i += 1
+        if len(raw) < 4:
+            continue
+        xy = raw[:2].decode("ascii", "replace")
+        paths.add(raw[3:].decode("utf-8", "replace"))
+        if ("R" in xy or "C" in xy) and i < len(entries) and entries[i]:
+            paths.add(entries[i].decode("utf-8", "replace"))
+            i += 1
     return {p for p in paths if p}
 
 
@@ -11639,12 +12652,22 @@ def changed_paths(start_head):
     """Paths changed in this session: uncommitted changes plus commits made since the session started."""
     paths = uncommitted_paths()
     if start_head and git("rev-parse", "HEAD") != start_head:
-        # --name-status -M reports a rename/copy as "R100\told\tnew": a committed move across modules
+        # --name-status -M -z reports a rename/copy as "R100\0old\0new\0": a committed move across modules
         # touches BOTH ends, so the source module's build must run too, not only the destination's.
-        # Pass WATCHED unfiltered - a committed deletion is gone from disk/index/HEAD, and dropping it
+        # Pass WATCHED + INPUTS unfiltered - a committed deletion is gone from disk/index/HEAD, and dropping it
         # from the pathspec would hide the deletion and skip the module's build.
-        for line in git("diff", "--name-status", "-M", start_head, "HEAD", "--", *WATCHED).splitlines():
-            paths.update(f.strip('"') for f in line.split("\t")[1:] if f.strip())
+        tokens = git_bytes("diff", "--name-status", "-M", "-z", start_head, "HEAD", "--", *(WATCHED + INPUTS)).split(b"\0")
+        i = 0
+        while i < len(tokens):
+            status = tokens[i].decode("ascii", "replace")
+            i += 1
+            if not status:
+                continue
+            count = 2 if status[0] in ("R", "C") else 1
+            for _ in range(count):
+                if i < len(tokens) and tokens[i]:
+                    paths.add(tokens[i].decode("utf-8", "replace"))
+                i += 1
     return {p for p in paths if p}
 
 
@@ -11688,7 +12711,8 @@ def run_all(modules, task, excluded, timeout):
 
 def run_gradle(task, excluded, timeout, module="."):
     gradle = "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
-    cmd = [gradle, task, "--continue", "--console=plain"]
+    lock_wait = max(1, min(LOCK_WAIT_S, timeout // 2))
+    cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
     cmd += os.environ.get("GAUNTLET_GRADLE_ARGS", "").split()
@@ -11791,7 +12815,7 @@ def verify_ran(task, log):
 def tree_fingerprint(exclude=()):
     """Content of every tracked or untracked (not ignored) file under the watched paths - not HEAD."""
     h = hashlib.sha256()
-    pathspec = existing(WATCHED) + [f":(exclude){e}" for e in exclude]
+    pathspec = watched() + [f":(exclude){e}" for e in exclude]
     files = git_bytes("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspec)
     for path in sorted(set(p for p in files.decode("utf-8", "replace").split("\0") if p)):
         h.update(path.encode() + b"\0")
@@ -11807,15 +12831,34 @@ def tree_fingerprint(exclude=()):
 PROPERTY = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
 
 
-def properties():
-    """The settings of gauntlet.properties with the separators java.util.Properties reads (gauntlet.gradle loads
-    the same file with it): `key=value`, `key: value` and `key value`; `#` and `!` start a comment line."""
+def parse_properties(text):
     props = {}
-    for line in read(PROPERTIES).splitlines():
+    for line in text.splitlines():
         m = PROPERTY.match(line.strip())
         if m and line.strip()[0] not in "#!":
             props[m.group(1)] = m.group(2).strip()
     return props
+
+
+def properties():
+    """The settings of gauntlet.properties with the separators java.util.Properties reads (gauntlet.gradle loads
+    the same file with it): `key=value`, `key: value` and `key value`; `#` and `!` start a comment line."""
+    return parse_properties(read(PROPERTIES))
+
+
+def module_properties(module):
+    """The common settings with the module's overlay on top; module keys win, as in gauntlet.gradle."""
+    props = properties()
+    if module != ".":
+        props.update(parse_properties(read(os.path.join("gauntlet", "config", module, "gauntlet.properties"))))
+    return props
+
+
+def test_inputs(props):
+    """Files outside the source sets that the tests read (INPUT_KEYS), relative to the build: a change to one - or its
+    removal - is a code change. An absolute path or one with '..' is no input here; gauntlet.gradle rejects it."""
+    entries = [p.strip() for key in INPUT_KEYS for p in props.get(key, "").split(",") if p.strip()]
+    return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
 
 
 def module_dirs(value):
@@ -11837,11 +12880,20 @@ def under(module, rel):
 
 def configure_module():
     """Point every path at the modules' build directories when the build is not at the repository root."""
-    global MODULES, WATCHED, REPORT_DIRS
+    global MODULES, WATCHED, REPORT_DIRS, INPUTS
     MODULES = module_dirs(properties().get("module", ""))
     if MODULES:
         WATCHED = [under(m, p) for m in MODULES for p in BUILD_FILES] + ["gauntlet"]
         REPORT_DIRS = [under(m, p) for m in MODULES for p in REPORT_DIRS]
+        INPUTS = [under(m, p) for m in MODULES for p in test_inputs(module_properties(m))]
+    else:
+        INPUTS = test_inputs(properties())
+
+
+def watched():
+    """Pathspecs of what the gate checks: build paths that do not exist are left out, test inputs never are -
+    deleting one must count as a change."""
+    return existing(WATCHED) + INPUTS
 
 
 def affected_modules(changed):
@@ -11942,8 +12994,9 @@ def existing(paths):
     kept = [p for p in paths if os.path.exists(p)]
     absent = [p for p in paths if not os.path.exists(p)]
     if absent:
-        known = set(git("ls-files", "--", *absent).splitlines())
-        known.update(git("ls-tree", "-r", "--name-only", "HEAD", "--", *absent).splitlines())
+        known = {p for p in git_bytes("ls-files", "-z", "--", *absent).decode("utf-8", "replace").split("\0") if p}
+        known.update(p for p in git_bytes("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *absent)
+                     .decode("utf-8", "replace").split("\0") if p)
         kept += [p for p in absent if p in known or any(k.startswith(p + "/") for k in known)]
     return kept or ["."]
 
@@ -12008,6 +13061,11 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 [ -f build.gradle.kts ] || [ -f build.gradle ] || [ -n "$modules" ] ||
   { echo "not a Gradle project root (and no module= in gauntlet/config/gauntlet.properties): $ROOT" >&2; exit 1; }
 [ -d gauntlet/claude ] || { echo "gauntlet/claude/ is missing - already installed?" >&2; exit 1; }
+for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
+                gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
+                gauntlet/ci/gauntlet-kit.yml; do
+  [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
+done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
 # A listed build that is not there is refused, not warned about: the hooks would watch a directory where nothing
 # changes and let every stop pass without Gradle, while CI fails the same commit.
@@ -12032,7 +13090,12 @@ fi
 # --- preflight: refuse before touching anything if the existing settings cannot be merged
 # The guard judges a file by its real path: behind a link, the hooks and roles would live in a file it does not
 # protect (and the link may point out of the project). So a link is replaced by hand, never written through.
-for path in .claude .claude/settings.json .claude/agents; do
+link_targets=(.claude .claude/settings.json .claude/.gauntlet-manifest.json .claude/agents
+              .github .github/workflows .github/workflows/gauntlet.yml .github/workflows/gauntlet-kit.yml CLAUDE.md)
+for role in gauntlet/claude/agents/*.md; do
+  [ -f "$role" ] && link_targets+=(".claude/agents/$(basename "$role")")
+done
+for path in "${link_targets[@]}"; do
   if [ -L "$path" ]; then
     echo "$path is a symbolic link (to $(readlink "$path")): the guard would not protect what it points to, and the" >&2
     echo "installer writes only inside the project. Replace the link with the real file or directory, then run the" >&2
@@ -12272,35 +13335,121 @@ if [ "$existed" = 1 ]; then
 else
   echo "  added  .claude/settings.json"
 fi
-for role in gauntlet/claude/agents/*.md; do
-  dst=".claude/agents/$(basename "$role")"
-  if [ -e "$dst" ]; then
-    if cmp -s "$role" "$dst"; then
-      echo "  kept   $dst (already current)"
-    else
-      cp "$role" "$dst.gauntlet.new"
-      echo "  review $dst.gauntlet.new (merge the managed update into $dst; the existing file is untouched)"
-    fi
-  else
-    cp "$role" "$dst"; echo "  added  $dst"
-  fi
-done
-for workflow in gauntlet.yml gauntlet-kit.yml; do
-  src="gauntlet/ci/$workflow"
-  dst=".github/workflows/$workflow"
-  [ -f "$src" ] || continue
-  if [ -e "$dst" ]; then
-    if cmp -s "$src" "$dst"; then
-      echo "  kept   $dst (already current)"
-    else
-      cp "$src" "$dst.gauntlet.new"
-      echo "  review $dst.gauntlet.new (merge the managed update; the existing workflow is untouched)"
-    fi
-  else
-    mkdir -p .github/workflows
-    cp "$src" "$dst"; echo "  added  $dst"
-  fi
-done
+python3 - <<'PY'
+import glob, hashlib, json, os
+
+# Stock SHA-256 digests shipped in releases prior to .gauntlet-manifest.json (through 4.7.2), so a clean upgrade
+# from any unmodified prior release refreshes managed roles and workflows in place while keeping user edits untouched.
+STOCK_SHA256 = {
+    ".claude/agents/specifier.md": {
+        "2c5605b83bc1d11d3c6f47a1ae0f0d1fc37b7955648770f3a4d179b77a8ef325",
+        "37f2da22f1581d90d8e6e5663cda4f96963ff65d7b7ec64d72f9ca894bfe7b11",
+        "a47c896305eca16a9ac04debe0caff4f1dd31405f495f260f50fcbccac76053e",
+        "cd07a0c48be9d2fbc4fcf6b701118f8d3cce3698c759126c4605022d606bb217",
+        "ceccb0c3796caa2310977ad5f3c0ae71dca6ba8c8b981007d2160b0baa8e909b",
+    },
+    ".claude/agents/hardener.md": {
+        "5e5a05a56c18ab3201164c0b713bc17465f2c2e482bed4e89685d59ac06669b7",
+        "7153d8ba35cde3ed9d2c4129e9df30c3f6d75db59ae922dea2cd5ab5475f1aca",
+        "9904b3304d6b79b0c32a657855b801aed8d9949f9785e2f2eb117e1fe569fc91",
+        "e07a5389bea2ad246ed5d95f09381eccb331670a7438d99196639c686a675572",
+        "fd047c3d7c401b57410a613f8a75dee119c03187782f1a69206e8be2e69932cc",
+    },
+    ".claude/agents/reviewer.md": {
+        "166618ea062a8d8ca89827ad16fce4ee3bf6768cf7c4b4c04f1d27eb331aee30",
+        "3d5a2680db4da0e46e0aca15add23ae9a868f22ac0c887f7a443b825df903bb2",
+        "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
+        "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
+        "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
+    },
+    ".claude/agents/checker.md": {
+        "03bccc6392b7155ec9b74b7753b8a10cc624d7017bb9d1200c958a5795733394",
+        "3b9ee241675e697b42ffa81c6d32204be893ed0e37b332dc5341f0aced8f4347",
+    },
+    ".github/workflows/gauntlet.yml": {
+        "05a244486685ffe1a2be90b54ada1eb8a13453d7e66012853a923b73b6ededc8",
+        "18db359fa7407f01f902cedafdc9d2df282419254716e0110d49f6477a4e5935",
+        "363fcce5ff83deb8ab3024b05051d5ba42f254147724c85433c057fe96682c1e",
+        "4352a6afe48441478a7154ead3cb14e258f7129f534806c27b5820da00c0a151",
+        "4e6c33df66fae581dfe48757fe584cc6b51762a554db67e455a59f1a4bd108be",
+        "56deee84a1e1e4e6e2fa156d0f57575765c61f046d86af0c8eca86fa5036875b",
+        "5ae4aa0607a1be784c6860e12b71af95d3f938b3d483d3e6ac4f6953f5459944",
+        "83512b0a472fc5a0ea1b1dee82a1702299ed6de0b14a13b3b80538d9c604bc03",
+        "afb9ac649051b979c7923f9277133b2dc2e5cda02b965581cee2bc7eb8d713c2",
+        "ed78a5fe8e22dfa34ba78e91bf198e37ce9c6d993910b35ec94703d151ef4c08",
+    },
+    ".github/workflows/gauntlet-kit.yml": {
+        "5f3c1a305f0b8593f34a7c58be93b83b1c07d2450baaf34e5858b114d31faaeb",
+        "a67704445704afab727ecaf859fc67072987057076b31a8371132653cabda44b",
+        "cd47ac2c32cbc9a8a6a514c5ab6d9af482b8fbdd8262a3983c1a125efb26e4d3",
+    },
+}
+
+manifest_path = ".claude/.gauntlet-manifest.json"
+prior_files = {}
+if os.path.isfile(manifest_path):
+    try:
+        with open(manifest_path, encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict) and isinstance(loaded.get("files"), dict):
+            prior_files = loaded["files"]
+    except (OSError, ValueError):
+        prior_files = {}
+
+items = []
+for src in sorted(glob.glob("gauntlet/claude/agents/*.md")):
+    items.append((src, ".claude/agents/" + os.path.basename(src), "role"))
+for wf in ("gauntlet.yml", "gauntlet-kit.yml"):
+    src = "gauntlet/ci/" + wf
+    if os.path.isfile(src):
+        items.append((src, ".github/workflows/" + wf, "workflow"))
+
+new_files = {}
+for key, val in prior_files.items():
+    if isinstance(val, list):
+        new_files[key] = [x for x in val if isinstance(x, str)]
+    elif isinstance(val, str):
+        new_files[key] = [val]
+
+for src, dst, kind in items:
+    with open(src, "rb") as f:
+        src_bytes = f.read()
+    src_sha = hashlib.sha256(src_bytes).hexdigest()
+    known = list(new_files.get(dst, []))
+    if os.path.exists(dst):
+        with open(dst, "rb") as f:
+            dst_bytes = f.read()
+        dst_sha = hashlib.sha256(dst_bytes).hexdigest()
+        if dst_bytes == src_bytes:
+            print(f"  kept   {dst} (already current)")
+        elif dst_sha in known or dst_sha in STOCK_SHA256.get(dst, ()):
+            with open(dst, "wb") as f:
+                f.write(src_bytes)
+            if os.path.isfile(dst + ".gauntlet.new"):
+                os.remove(dst + ".gauntlet.new")
+            if dst_sha not in known:
+                known.append(dst_sha)
+            print(f"  updated {dst}")
+        else:
+            with open(dst + ".gauntlet.new", "wb") as f:
+                f.write(src_bytes)
+            if kind == "role":
+                print(f"  review {dst}.gauntlet.new (merge the managed update into {dst}; the existing file is untouched)")
+            else:
+                print(f"  review {dst}.gauntlet.new (merge the managed update; the existing workflow is untouched)")
+    else:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(src_bytes)
+        print(f"  added  {dst}")
+    if src_sha not in known:
+        known.append(src_sha)
+    new_files[dst] = known
+
+with open(manifest_path, "w", encoding="utf-8") as f:
+    json.dump({"files": new_files}, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PY
 if [ -f CLAUDE.md ]; then
   if grep -q "^@gauntlet/CLAUDE.md" CLAUDE.md; then
     echo "  kept   CLAUDE.md (already imports gauntlet/CLAUDE.md)"
@@ -13814,13 +14963,22 @@ public class DryGate {
 ===== END FILE gauntlet/tools/DryGate.java =====
 
 ===== BEGIN FILE gauntlet/tools/GherkinMutator.java =====
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.reflect.Array;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.URI;
@@ -13839,19 +14997,23 @@ import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -13877,13 +15039,14 @@ import org.w3c.dom.NodeList;
  *
  * <pre>
  * java GherkinMutator.java generate --features src/acceptanceTest/resources/features \
- *      --out build/gherkin-mutation/mutants [--only-file changed-features] [--glue-impact glue-impact]
+ *      --out build/gherkin-mutation/mutants [--only-file changed-features] [--glue-impact glue-impact] [--shards K]
  * java GherkinMutator.java verdict --mutants build/gherkin-mutation/mutants \
  *      --results build/gherkin-mutation/results [--glue build/classes/java/acceptanceTest --glue lib.jar ...]
- *      [--glue-file glue-classpath] [--messages build/gherkin-mutation/messages]
+ *      [--glue-file glue-classpath] [--messages build/gherkin-mutation/messages] [--slow-top N]
  * java GherkinMutator.java no-skipped --results build/test-results/acceptanceTest \
  *      --features src/acceptanceTest/resources/features [--messages build/cucumber-messages/acceptanceTest \
- *      --root . --allowlist gauntlet/config/integrity-allowlist.txt]
+ *      --root . --allowlist gauntlet/config/integrity-allowlist.txt] [--slow-top N]
+ * java GherkinMutator.java run-shard --shard s1 --xml build/gherkin-mutation/results/TEST-gherkin-shard-s1.xml
  * </pre>
  * {@code --only-file} limits {@code generate} to the feature files it lists: each path ended by a NUL character, the
  * form {@code git diff --name-only -z} and {@code find -print0} write - a comma, a quote or a line break stays part
@@ -13983,6 +15146,7 @@ public class GherkinMutator {
         final List<String> tags;
         final String header;
         final List<String> background = new ArrayList<>();
+        final List<Integer> backgroundLines = new ArrayList<>();
 
         Rule(List<String> tags, String header) {
             this.tags = tags;
@@ -13996,6 +15160,7 @@ public class GherkinMutator {
         final int line;
         final Rule rule;
         final List<String> body = new ArrayList<>();
+        final List<Integer> bodyLines = new ArrayList<>();
         final List<Examples> examples = new ArrayList<>();
 
         Scenario(List<String> tags, String name, int line, Rule rule) {
@@ -14014,6 +15179,7 @@ public class GherkinMutator {
         String header;
         String name = "";
         final List<String> background = new ArrayList<>();
+        final List<Integer> backgroundLines = new ArrayList<>();
         final List<Scenario> scenarios = new ArrayList<>();
     }
 
@@ -14073,14 +15239,19 @@ public class GherkinMutator {
                 case "generate" -> generate(Path.of(opts.getOrDefault("--features", "src/acceptanceTest/resources/features")),
                         Path.of(opts.getOrDefault("--out", "build/gherkin-mutation/mutants")),
                         opts.containsKey("--only-file") ? pathList(Path.of(opts.get("--only-file"))) : null,
-                        optionalPath(opts, "--glue-impact"), optionalPath(opts, "--verified-cache"), out);
+                        optionalPath(opts, "--glue-impact"), optionalPath(opts, "--verified-cache"),
+                        parseOptionInt(opts, "--shards", 1, 1),
+                        Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist"), out);
                 case "verdict" -> verdict(Path.of(opts.getOrDefault("--mutants", "build/gherkin-mutation/mutants")),
                         Path.of(opts.getOrDefault("--results", "build/gherkin-mutation/results")),
                         glue(glue, opts.get("--glue-file")), optionalPath(opts, "--messages"),
-                        optionalPath(opts, "--verified-cache"), out);
+                        optionalPath(opts, "--verified-cache"), parseOptionInt(opts, "--slow-top", 10, 0), out);
                 case "no-skipped" -> noSkipped(Path.of(opts.getOrDefault("--results", "build/test-results/acceptanceTest")),
                         optionalPath(opts, "--features"), new Census(optionalPath(opts, "--messages"),
-                                Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist")), out);
+                                Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist")),
+                        parseOptionInt(opts, "--slow-top", 10, 0), out);
+                case "run-shard" -> runShard(opts.getOrDefault("--shard", "s1"),
+                        Path.of(Objects.requireNonNull(opts.get("--xml"), "--xml is required for run-shard")));
                 default -> {
                     err.println("GherkinMutator: unknown command " + args[0]);
                     yield 2;
@@ -14096,6 +15267,23 @@ public class GherkinMutator {
         return opts.containsKey(option) ? Path.of(opts.get(option)) : null;
     }
 
+    static int parseOptionInt(Map<String, String> opts, String option, int defaultValue, int minValue) {
+        String raw = opts.get(option);
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        int parsed;
+        try {
+            parsed = Integer.parseInt(raw.trim());
+        } catch (NumberFormatException bad) {
+            throw new IllegalArgumentException(option + " '" + raw + "' must be an integer >= " + minValue, bad);
+        }
+        if (parsed < minValue) {
+            throw new IllegalArgumentException(option + " '" + raw + "' must be >= " + minValue);
+        }
+        return parsed;
+    }
+
     // ---------------------------------------------------------------- generate
 
     record CachedFeature(String sha256, int mutants, int controls) {
@@ -14105,16 +15293,29 @@ public class GherkinMutator {
     }
 
     static int generate(Path featuresDir, Path outDir, List<String> only, PrintStream out) throws IOException {
-        return generate(featuresDir, outDir, only, null, null, out);
+        return generate(featuresDir, outDir, only, null, null, 1, Path.of("."), null, out);
     }
 
     static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, PrintStream out)
             throws IOException {
-        return generate(featuresDir, outDir, only, glueImpactFile, null, out);
+        return generate(featuresDir, outDir, only, glueImpactFile, null, 1, Path.of("."), null, out);
     }
 
     static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, Path verifiedCacheFile,
                         PrintStream out) throws IOException {
+        return generate(featuresDir, outDir, only, glueImpactFile, verifiedCacheFile, 1, Path.of("."), null, out);
+    }
+
+    static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, Path verifiedCacheFile,
+                        int shards, PrintStream out) throws IOException {
+        return generate(featuresDir, outDir, only, glueImpactFile, verifiedCacheFile, shards, Path.of("."), null, out);
+    }
+
+    static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, Path verifiedCacheFile,
+                        int shards, Path root, Path allowlistFile, PrintStream out) throws IOException {
+        if (shards < 1) {
+            throw new IllegalArgumentException("--shards must be >= 1, got " + shards);
+        }
         deleteRecursively(outDir);
         Files.createDirectories(outDir);
         if (!Files.isDirectory(featuresDir)) {
@@ -14122,6 +15323,10 @@ public class GherkinMutator {
                     + " misconfigured (the install creates it empty with a .gitkeep); gherkinMutation cannot run");
             return 1;
         }
+        Path normRoot = (root == null ? Path.of(".") : root).toAbsolutePath().normalize();
+        Path resolvedAllow = allowlistFile == null ? null
+                : (allowlistFile.isAbsolute() ? allowlistFile : normRoot.resolve(allowlistFile));
+        List<Allow> allows = readAllowlist(resolvedAllow);
         List<Path> files = new ArrayList<>();
         try (Stream<Path> s = Files.walk(featuresDir)) {
             files = s.filter(p -> p.toString().endsWith(".feature")).sorted().toList();
@@ -14151,6 +15356,7 @@ public class GherkinMutator {
         int inScope = 0;
         int unreadable = 0;
         int vacuous = 0;
+        int vacuousAllowed = 0;
         for (Path file : files) {
             if (only != null && !matchesAny(file, only)) {
                 continue;
@@ -14175,6 +15381,7 @@ public class GherkinMutator {
             List<Control> probeControls = new ArrayList<>();
             collectMutants(doc, probeMutants, probeControls);
             Keywords kw = LANGUAGES.get(doc.language);
+            String relFeature = relative(normRoot, file);
             for (Scenario sc : doc.scenarios) {
                 if (stepCount(sc, kw) == 0) {
                     continue;                              // no steps of its own (empty or description-only): Cucumber
@@ -14190,9 +15397,13 @@ public class GherkinMutator {
                     }
                 }
                 if (!checked) {
-                    vacuous++;
-                    out.println("GHERKIN VACUOUS " + file + ":" + sc.line + " scenario \"" + sc.name + "\" has no Examples"
-                            + " value to mutate - gherkinMutation cannot check its step definitions");
+                    if (allowed(relFeature, sc.line, "F3", allows)) {
+                        vacuousAllowed++;
+                    } else {
+                        vacuous++;
+                        out.println("GHERKIN VACUOUS " + file + ":" + sc.line + " scenario \"" + sc.name + "\" has no Examples"
+                                + " value to mutate - gherkinMutation cannot check its step definitions");
+                    }
                 }
             }
             if (!probeMutants.isEmpty()) {
@@ -14222,7 +15433,8 @@ public class GherkinMutator {
                     List.of("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses"), StandardCharsets.UTF_8);
             out.println("Gherkin mutation: verified cache matched all " + cachedPlans.size()
                     + " feature file(s) in scope (" + cachedMutants + " mutant(s) + " + cachedControls
-                    + " control(s) already verified on current runtime) - 0 remaining");
+                    + " control(s) already verified on current runtime) - 0 remaining"
+                    + (vacuousAllowed > 0 ? "; " + vacuousAllowed + " vacuous scenario(s) accepted by F3" : ""));
             return 0;
         }
         if (!cachedPlans.isEmpty()) {
@@ -14232,6 +15444,37 @@ public class GherkinMutator {
                     + mutatablePlans.size() + " feature file(s) in scope (" + cachedMutants + " mutant(s) + "
                     + cachedControls + " control(s) already verified on current runtime) - mutating "
                     + emitPlans.size() + " remaining");
+        }
+        int effectiveShards = emitPlans.isEmpty() ? 1 : Math.min(shards, emitPlans.size());
+        Map<FeatureDoc, Path> shardDirOfDoc = new IdentityHashMap<>();
+        int[] shardLoads = new int[effectiveShards];
+        if (effectiveShards > 1) {
+            List<FeaturePlan> byWeight = new ArrayList<>(emitPlans);
+            byWeight.sort((a, b) -> {
+                int cmp = Integer.compare(b.mutants() + b.controls(), a.mutants() + a.controls());
+                return cmp != 0 ? cmp : a.key().compareTo(b.key());
+            });
+            List<String> shardNames = new ArrayList<>();
+            for (int i = 0; i < effectiveShards; i++) {
+                String shardName = "s" + (i + 1);
+                shardNames.add(shardName);
+                Files.createDirectories(outDir.resolve(shardName));
+            }
+            for (FeaturePlan plan : byWeight) {
+                int lightest = 0;
+                for (int i = 1; i < effectiveShards; i++) {
+                    if (shardLoads[i] < shardLoads[lightest]) {
+                        lightest = i;
+                    }
+                }
+                shardLoads[lightest] += plan.mutants() + plan.controls();
+                shardDirOfDoc.put(plan.doc(), outDir.resolve("s" + (lightest + 1)));
+            }
+            Files.write(outDir.resolve("shards.txt"), shardNames, StandardCharsets.UTF_8);
+        } else {
+            for (FeaturePlan plan : emitPlans) {
+                shardDirOfDoc.put(plan.doc(), outDir);
+            }
         }
         List<Mutant> mutants = new ArrayList<>();
         List<Control> controls = new ArrayList<>();
@@ -14245,13 +15488,15 @@ public class GherkinMutator {
         manifest.add("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses");
         for (Mutant m : mutants) {
             List<String> text = render(m);
-            Files.write(outDir.resolve(m.id() + ".feature"), text, StandardCharsets.UTF_8);
+            Files.write(shardDirOfDoc.getOrDefault(m.feature(), outDir).resolve(m.id() + ".feature"),
+                    text, StandardCharsets.UTF_8);
             manifest.add(String.join("\t", m.id(), tsv(m.feature().path), String.valueOf(m.examples().rowLines.get(m.row())),
                     tsv(m.scenario().name), tsv(m.key()), tsv(m.original()), tsv(m.mutated()),
                     String.valueOf(firstUse(m, text))));
         }
         for (Control c : controls) {
-            Files.write(outDir.resolve(c.id() + ".feature"), render(c), StandardCharsets.UTF_8);
+            Files.write(shardDirOfDoc.getOrDefault(c.feature(), outDir).resolve(c.id() + ".feature"),
+                    render(c), StandardCharsets.UTF_8);
             manifest.add(String.join("\t", c.id(), tsv(c.feature().path), String.valueOf(c.examples().rowLines.get(c.row())),
                     tsv(c.scenario().name), CONTROL_KEY, "", "", ""));
         }
@@ -14267,12 +15512,22 @@ public class GherkinMutator {
                 Files.write(pending, featureDigests, StandardCharsets.UTF_8);
             }
         }
+        String shardNote = "";
+        if (effectiveShards > 1) {
+            List<String> parts = new ArrayList<>();
+            for (int i = 0; i < effectiveShards; i++) {
+                parts.add("s" + (i + 1) + "=" + shardLoads[i]);
+            }
+            shardNote = " (" + effectiveShards + " shards: " + String.join(", ", parts) + ")";
+        }
         out.println("Gherkin mutation: " + mutants.size() + " mutant(s) + " + controls.size() + " control(s) from "
-                + (cachedPlans.isEmpty() ? inScope : emitPlans.size()) + " feature file(s) in scope -> " + outDir);
+                + (cachedPlans.isEmpty() ? inScope : emitPlans.size()) + " feature file(s) in scope -> " + outDir + shardNote
+                + (vacuousAllowed > 0 ? "; " + vacuousAllowed + " vacuous scenario(s) accepted by F3" : ""));
         if (vacuous > 0) {
             out.println("  Every value a scenario depends on must be an Examples parameter (Scenario Outline), so that");
             out.println("  a hollow step definition shows up as a surviving mutant. The specifier rewrites the feature;");
-            out.println("  the human approves it.");
+            out.println("  the human approves it (or accepts a parameterless scenario in gauntlet/config/integrity-allowlist.txt");
+            out.println("  with <feature path glob>[:<line>] F3).");
         }
         return unreadable == 0 && vacuous == 0 ? 0 : 1;
     }
@@ -14312,7 +15567,14 @@ public class GherkinMutator {
         }
     }
 
+    record RenderedFeature(List<String> lines, String lineMapSpec) {
+    }
+
     static List<String> render(Mutant m) {
+        return renderWithLineMap(m).lines();
+    }
+
+    static RenderedFeature renderWithLineMap(Mutant m) {
         // the mutant's own column, not the first header with the same text: with a repeated header Cucumber
         // feeds the FIRST column to the steps, and mutating that one would "kill" a mutant of the dead column
         return render(m.feature(), m.scenario(), m.examples(), m.row(), "mutant " + m.id(), "MUTANT " + m.id(),
@@ -14321,6 +15583,10 @@ public class GherkinMutator {
 
     /** The control of a mutated row: exactly what a mutant of that row looks like, with no cell changed. */
     static List<String> render(Control c) {
+        return renderWithLineMap(c).lines();
+    }
+
+    static RenderedFeature renderWithLineMap(Control c) {
         return render(c.feature(), c.scenario(), c.examples(), c.row(),
                 "control " + c.id() + (c.after() ? " (runs after the mutants)" : ""), "CONTROL " + c.id(), "", -1, null);
     }
@@ -14333,6 +15599,7 @@ public class GherkinMutator {
     static int firstUse(Mutant m, List<String> lines) {
         Keywords kw = LANGUAGES.get(m.feature().language);
         String outline = "  " + kw.outline().get(0) + ": MUTANT " + m.id() + " | ";
+        String examplesHeader = kw.examples().get(0) + ":";
         String placeholder = "<" + m.key() + ">";
         int start = 0;
         while (start < lines.size() && !lines.get(start).startsWith(outline)) {
@@ -14340,7 +15607,7 @@ public class GherkinMutator {
         }
         int step = 0;
         String docString = null;
-        for (int i = start + 1; i < lines.size() - 3; i++) {      // the last three lines are the Examples
+        for (int i = start + 1; i < lines.size(); i++) {
             String t = gherkinStrip(lines.get(i));
             if (docString != null) {
                 if (t.startsWith(docString)) {
@@ -14348,6 +15615,8 @@ public class GherkinMutator {
                 }
             } else if (t.startsWith("\"\"\"") || t.startsWith("```")) {
                 docString = t.substring(0, 3);
+            } else if (t.startsWith(examplesHeader)) {
+                break;
             } else if (isStepLine(t, kw)) {
                 step = i + 1;
             }
@@ -14363,10 +15632,11 @@ public class GherkinMutator {
      * comment, {@code label} starts the feature and scenario titles (verdict finds the id there), {@code change}
      * is appended to the scenario title; {@code keyIndex < 0} leaves every cell of the row as written.
      */
-    static List<String> render(FeatureDoc doc, Scenario scenario, Examples ex, int rowIndex, String what, String label,
-                               String change, int keyIndex, String mutated) {
+    static RenderedFeature render(FeatureDoc doc, Scenario scenario, Examples ex, int rowIndex, String what, String label,
+                                  String change, int keyIndex, String mutated) {
         Keywords kw = LANGUAGES.get(doc.language);
         List<String> lines = new ArrayList<>();
+        List<String> lineMapPairs = new ArrayList<>();
         if (doc.languageLine != null) {
             lines.add(doc.languageLine);
         }
@@ -14374,12 +15644,12 @@ public class GherkinMutator {
         lines.add("# Gherkin " + what + " of " + tsv(doc.path) + " - generated, do not edit");
         lines.addAll(doc.tags);
         lines.add(featureKeyword(doc) + ": " + label + " | " + doc.name);
-        lines.addAll(doc.background);
+        appendMappedLines(lines, doc.background, doc.backgroundLines, lineMapPairs);
         Rule rule = scenario.rule;
         if (rule != null) {
             lines.addAll(rule.tags);
             lines.add(rule.header);
-            lines.addAll(rule.background);
+            appendMappedLines(lines, rule.background, rule.backgroundLines, lineMapPairs);
         }
         List<String> tags = new ArrayList<>(scenario.tags);
         tags.addAll(ex.tags);
@@ -14390,15 +15660,28 @@ public class GherkinMutator {
         // literal \n in step text, failing an unrelated check and falsely "killing" this mutant). Only the
         // single target cell of the single target row changes; all other cells stay byte-for-byte as written.
         lines.add("  " + kw.outline().get(0) + ": " + label + " | " + scenario.name + change);
-        lines.addAll(scenario.body);
+        lineMapPairs.add(lines.size() + ":" + scenario.line);
+        appendMappedLines(lines, scenario.body, scenario.bodyLines, lineMapPairs);
         lines.add("    " + kw.examples().get(0) + ":");
+        lineMapPairs.add(lines.size() + ":" + ex.line);
         lines.add("      | " + String.join(" | ", ex.headerRaw) + " |");
         List<String> row = new ArrayList<>(ex.rowsRaw.get(rowIndex));
         if (keyIndex >= 0 && keyIndex < row.size()) {
             row.set(keyIndex, escapeCell(mutated));
         }
         lines.add("      | " + String.join(" | ", row) + " |");
-        return lines;
+        lineMapPairs.add(lines.size() + ":" + ex.rowLines.get(rowIndex));
+        return new RenderedFeature(lines, String.join(",", lineMapPairs));
+    }
+
+    static void appendMappedLines(List<String> out, List<String> srcLines, List<Integer> origLineNumbers,
+                                  List<String> lineMapPairs) {
+        for (int i = 0; i < srcLines.size(); i++) {
+            out.add(srcLines.get(i));
+            if (i < origLineNumbers.size()) {
+                lineMapPairs.add(out.size() + ":" + origLineNumbers.get(i));
+            }
+        }
     }
 
     static String featureKeyword(FeatureDoc doc) {
@@ -14431,6 +15714,7 @@ public class GherkinMutator {
         }
         List<String> pendingTags = new ArrayList<>();
         List<String> block = null;
+        List<Integer> blockLines = null;
         Scenario scenario = null;
         Examples examples = null;
         Rule rule = null;
@@ -14441,6 +15725,7 @@ public class GherkinMutator {
             if (docStringFence != null) {
                 if (block != null) {
                     block.add(line);
+                    blockLines.add(i + 1);
                 }
                 if (t.startsWith(docStringFence)) {
                     docStringFence = null;
@@ -14454,6 +15739,7 @@ public class GherkinMutator {
                 docStringFence = t.startsWith("```") ? "```" : "\"\"\"";
                 if (block != null) {
                     block.add(line);
+                    blockLines.add(i + 1);
                 }
                 continue;
             }
@@ -14470,19 +15756,24 @@ public class GherkinMutator {
                         doc.header = line;
                         doc.name = name;
                         block = null;
+                        blockLines = null;
                     }
                     case BACKGROUND -> {
                         block = rule != null ? rule.background : doc.background;
+                        blockLines = rule != null ? rule.backgroundLines : doc.backgroundLines;
                         block.add(line);
+                        blockLines.add(i + 1);
                     }
                     case RULE -> {
                         rule = new Rule(pendingTags, line);
                         block = null;
+                        blockLines = null;
                     }
                     case SCENARIO -> {
                         scenario = new Scenario(pendingTags, name, i + 1, rule);
                         doc.scenarios.add(scenario);
                         block = scenario.body;
+                        blockLines = scenario.bodyLines;
                     }
                     case EXAMPLES -> {
                         if (scenario != null) {
@@ -14490,6 +15781,7 @@ public class GherkinMutator {
                             scenario.examples.add(examples);
                         }
                         block = null;
+                        blockLines = null;
                     }
                     default -> throw new IllegalStateException();
                 }
@@ -14509,6 +15801,7 @@ public class GherkinMutator {
             }
             if (block != null) {
                 block.add(line);
+                blockLines.add(i + 1);
             }
         }
         return doc;
@@ -14793,11 +16086,16 @@ public class GherkinMutator {
     // ---------------------------------------------------------------- verdict
 
     static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, PrintStream out) throws IOException {
-        return verdict(mutantsDir, resultsDir, glue, messages, null, out);
+        return verdict(mutantsDir, resultsDir, glue, messages, null, 10, out);
     }
 
     static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
                        PrintStream out) throws IOException {
+        return verdict(mutantsDir, resultsDir, glue, messages, verifiedCacheFile, 10, out);
+    }
+
+    static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
+                       int slowTop, PrintStream out) throws IOException {
         Path manifestFile = mutantsDir.resolve("manifest.tsv");
         if (!Files.isRegularFile(manifestFile)) {
             out.println("Gherkin mutation: no manifest at " + manifestFile + " - nothing to judge.");
@@ -14895,7 +16193,7 @@ public class GherkinMutator {
             }
         }
         if (messages != null) {
-            order.addAll(runOrder(streams, manifest, controls, attempts));
+            order.addAll(runOrder(streams, manifest, controls, attempts, readShardPlan(mutantsDir, manifest, controls)));
         }
         if (verifiedCacheFile != null && order.isEmpty()) {
             updateVerifiedCache(verifiedCacheFile, Path.of(verifiedCacheFile + ".pending"), failedFeatures);
@@ -14905,6 +16203,7 @@ public class GherkinMutator {
                 + (byOtherException > 0 ? " (" + byOtherException + " by a non-assertion exception thrown in a step)" : "")
                 + ", " + survived.size() + " survived, " + errors.size() + " error(s)"
                 + (controls.isEmpty() ? "" : "; " + controls.size() + " control(s) - " + controlsPassed + " passed"));
+        formatSlowMutants(streams, manifest, controls, mutantsDir, slowTop).forEach(out::println);
         survived.forEach(out::println);
         errors.forEach(out::println);
         brokenControls.forEach(out::println);
@@ -14943,6 +16242,51 @@ public class GherkinMutator {
             out.println("  file, a JVM argument provider, a doFirst or doLast of the project. Keep them off gherkinMutantsRun.");
         }
         return 1;
+    }
+
+    record ShardPlan(List<String> shards, Map<String, String> shardById) {
+    }
+
+    static ShardPlan readShardPlan(Path mutantsDir, Map<String, String[]> mutants, Map<String, String[]> controls)
+            throws IOException {
+        if (mutantsDir == null) {
+            return new ShardPlan(List.of(), Map.of());
+        }
+        Path shardsFile = mutantsDir.resolve("shards.txt");
+        if (!Files.isRegularFile(shardsFile)) {
+            return new ShardPlan(List.of(), Map.of());
+        }
+        List<String> declared = new ArrayList<>();
+        for (String line : Files.readAllLines(shardsFile, StandardCharsets.UTF_8)) {
+            String t = line.trim();
+            if (!t.isEmpty()) {
+                declared.add(t);
+            }
+        }
+        Map<String, String> shardById = new HashMap<>();
+        List<String> active = new ArrayList<>();
+        for (String shard : declared) {
+            Path dir = mutantsDir.resolve(shard);
+            boolean hasAny = false;
+            if (Files.isDirectory(dir)) {
+                try (Stream<Path> s = Files.list(dir)) {
+                    for (Path f : s.toList()) {
+                        String name = f.getFileName().toString();
+                        if (name.endsWith(".feature")) {
+                            String id = name.substring(0, name.length() - ".feature".length());
+                            if (mutants.containsKey(id) || controls.containsKey(id)) {
+                                shardById.put(id, shard);
+                                hasAny = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if (hasAny) {
+                active.add(shard);
+            }
+        }
+        return new ShardPlan(active.isEmpty() ? declared : active, shardById);
     }
 
     static String sha256Hex(byte[] bytes) {
@@ -15016,10 +16360,31 @@ public class GherkinMutator {
      */
     static List<String> runOrder(List<MessageStream> streams, Map<String, String[]> mutants, Map<String, String[]> controls,
                                  Map<String, List<Outcome>> attempts) {
+        return runOrder(streams, mutants, controls, attempts, new ShardPlan(List.of(), Map.of()));
+    }
+
+    static List<String> runOrder(List<MessageStream> streams, Map<String, String[]> mutants, Map<String, String[]> controls,
+                                 Map<String, List<Outcome>> attempts, int expectedShards) {
+        List<String> dummy = new ArrayList<>();
+        if (expectedShards > 1) {
+            for (int i = 1; i <= expectedShards; i++) {
+                dummy.add("s" + i);
+            }
+        }
+        return runOrder(streams, mutants, controls, attempts, new ShardPlan(dummy, Map.of()));
+    }
+
+    static List<String> runOrder(List<MessageStream> streams, Map<String, String[]> mutants, Map<String, String[]> controls,
+                                 Map<String, List<Outcome>> attempts, ShardPlan shardPlan) {
         List<String> errors = new ArrayList<>();
         Map<String, Integer> records = new HashMap<>();
+        Set<String> seenShards = new TreeSet<>();
+        Map<String, List<String>> streamsByShard = new LinkedHashMap<>();
+        Map<String, Set<String>> streamsByScenario = new HashMap<>();
+        List<String> unassignedStreams = new ArrayList<>();
         for (MessageStream stream : streams) {
             Map<String, List<CaseRun>> byId = new LinkedHashMap<>();
+            Set<String> streamShards = new TreeSet<>();
             for (CaseRun run : stream.runs) {
                 String id = generatedId(run.uri());
                 if (run.finished() < 0) {
@@ -15029,13 +16394,43 @@ public class GherkinMutator {
                 if (id != null && (mutants.containsKey(id) || controls.containsKey(id))) {
                     byId.computeIfAbsent(id, k -> new ArrayList<>()).add(run);
                     records.merge(id, 1, Integer::sum);
+                    streamsByScenario.computeIfAbsent(id, k -> new HashSet<>()).add(stream.name);
+                    String assignedShard = shardPlan.shardById().get(id);
+                    if (assignedShard != null) {
+                        streamShards.add(assignedShard);
+                        seenShards.add(assignedShard);
+                    }
                 }
+            }
+            if (streamShards.size() > 1) {
+                errors.add("MUTANT ERROR    run order: Cucumber message stream " + stream.name
+                        + " mixed scenarios from multiple shards (" + String.join(", ", streamShards)
+                        + ") - each shard must run in its own isolated JVM stream");
+            } else if (streamShards.size() == 1) {
+                streamsByShard.computeIfAbsent(streamShards.iterator().next(), k -> new ArrayList<>()).add(stream.name);
+            } else if (!shardPlan.shardById().isEmpty()) {
+                unassignedStreams.add(stream.name);
             }
             overlaps(stream, errors);
             for (Map.Entry<String, String[]> c : controls.entrySet()) {
                 String after = "z" + c.getKey().substring(1);        // generate writes the pair: cN before, zN after
                 if (c.getKey().startsWith("c") && controls.containsKey(after)) {
                     bracket(stream, byId, c.getKey(), after, c.getValue(), mutants, errors);
+                }
+            }
+        }
+        if (shardPlan.shards().size() > 1 && !streams.isEmpty()) {
+            if (streams.size() < shardPlan.shards().size()) {
+                errors.add("MUTANT ERROR    run order: shards.txt declares " + shardPlan.shards().size()
+                        + " shards (" + String.join(", ", shardPlan.shards()) + "), but only " + streams.size()
+                        + " Cucumber message stream(s) were recorded");
+            }
+            if (!shardPlan.shardById().isEmpty()) {
+                for (String shard : shardPlan.shards()) {
+                    if (!seenShards.contains(shard)) {
+                        errors.add("MUTANT ERROR    run order: expected a dedicated Cucumber message stream for shard "
+                                + shard + " (from shards.txt), but none was recorded");
+                    }
                 }
             }
         }
@@ -15052,11 +16447,41 @@ public class GherkinMutator {
                         ? "the order of an attempt is unknown" : "the stream is not of the run the XML reports"));
             }
         }
-        if (streams.size() > 1 && !errors.isEmpty()) {
-            List<String> streamNames = streams.stream().map(s -> s.name).toList();
-            errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split scenarios across "
-                    + streams.size() + " Cucumber message streams (" + String.join(", ", streamNames)
-                    + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+        if (shardPlan.shards().size() > 1 && !shardPlan.shardById().isEmpty()) {
+            for (int si = shardPlan.shards().size() - 1; si >= 0; si--) {
+                String shard = shardPlan.shards().get(si);
+                int shardMaxAttempts = 1;
+                int maxDistinctStreams = 1;
+                for (Map.Entry<String, String> entry : shardPlan.shardById().entrySet()) {
+                    if (shard.equals(entry.getValue())) {
+                        String id = entry.getKey();
+                        shardMaxAttempts = Math.max(shardMaxAttempts, attempts.getOrDefault(id, List.of()).size());
+                        maxDistinctStreams = Math.max(maxDistinctStreams,
+                                streamsByScenario.getOrDefault(id, Set.of()).size());
+                    }
+                }
+                int allowed = Math.min(shardMaxAttempts, maxDistinctStreams);
+                List<String> shardStreams = streamsByShard.getOrDefault(shard, List.of());
+                if (shardStreams.size() > allowed) {
+                    errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split shard " + shard + " across "
+                            + shardStreams.size() + " Cucumber message streams (" + String.join(", ", shardStreams)
+                            + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+                }
+            }
+            if (!unassignedStreams.isEmpty()) {
+                errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or wrote unexpected Cucumber message stream(s) ("
+                        + String.join(", ", unassignedStreams)
+                        + ") outside the planned shards - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+            }
+        } else {
+            int expectedShards = Math.max(1, shardPlan.shards().size());
+            int maxAttempts = Math.max(1, attempts.values().stream().mapToInt(List::size).max().orElse(1));
+            if (streams.size() > expectedShards * maxAttempts) {
+                List<String> streamNames = streams.stream().map(s -> s.name).toList();
+                errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split scenarios across "
+                        + streams.size() + " Cucumber message streams (" + String.join(", ", streamNames)
+                        + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+            }
         }
         return errors;
     }
@@ -15147,16 +16572,35 @@ public class GherkinMutator {
         return String.format(Locale.ROOT, "%.3f", nanos / 1e6);
     }
 
+    static String slowMillis(long nanos) {
+        return String.format(Locale.ROOT, "%.1f", nanos / 1e6);
+    }
+
     /** What Cucumber's message stream recorded for a failed testCaseStarted: either a hook failed ({@code inHook}),
      *  or a Gherkin step ({@code pickleStepId}) failed at {@code line} with {@code trace}. */
     record StepFailure(int line, boolean inHook, String trace) {
     }
 
+    /** One executed Gherkin step recorded in Cucumber's message stream, with its AST line, interpolated text,
+     *  status and duration in nanoseconds. */
+    record StepRun(int line, String text, String status, long durationNanos) {
+    }
+
     /** One test case a stream records: the pickle (scenario) it ran - the uri of its feature file, the line of the
      *  scenario or of its Examples row (-1 when the stream does not say), its name -, when it started and finished,
-     *  in nanoseconds since the epoch (finished = -1: the stream holds no TestCaseFinished for it), and any step
-     *  failure recorded by testStepFinished. */
-    record CaseRun(String uri, int line, String name, long started, long finished, StepFailure stepFailure) {
+     *  in nanoseconds since the epoch (finished = -1: the stream holds no TestCaseFinished for it), any step
+     *  failure recorded by testStepFinished, and timed Gherkin step executions. */
+    record CaseRun(String uri, int line, String name, long started, long finished, StepFailure stepFailure,
+                   List<StepRun> steps) {
+        CaseRun(String uri, int line, String name, long started, long finished, StepFailure stepFailure) {
+            this(uri, line, name, started, finished, stepFailure, List.of());
+        }
+    }
+
+    record PickleDef(String uri, String name, String lastAstNodeId) {
+    }
+
+    record StartedRun(String testCaseId, long startedNanos) {
     }
 
     /** One message stream: one Cucumber run, in one test JVM. */
@@ -15171,12 +16615,12 @@ public class GherkinMutator {
         }
     }
 
-    /** The streams under {@code messages}: the file itself, or every *.ndjson in the directory. A missing or unreadable
-     *  stream is a problem ({@code prefix} + what is wrong): what is not in a stream cannot be judged. */
+    /** The streams under {@code messages}: the file itself, or every *.ndjson under the directory. A missing or
+     *  unreadable stream is a problem ({@code prefix} + what is wrong): what is not in a stream cannot be judged. */
     static List<MessageStream> readStreams(Path messages, String prefix, List<String> problems) throws IOException {
         List<Path> files = new ArrayList<>();
         if (Files.isDirectory(messages)) {
-            try (Stream<Path> s = Files.list(messages)) {
+            try (Stream<Path> s = Files.walk(messages)) {
                 files.addAll(s.filter(p -> p.toString().endsWith(".ndjson") && Files.isRegularFile(p)).sorted().toList());
             }
         } else if (Files.isRegularFile(messages)) {
@@ -15189,8 +16633,11 @@ public class GherkinMutator {
         }
         List<MessageStream> streams = new ArrayList<>();
         for (Path file : files) {
+            String streamName = Files.isDirectory(messages)
+                    ? messages.relativize(file).toString().replace('\\', '/')
+                    : file.getFileName().toString();
             try {
-                streams.add(readStream(file));
+                streams.add(readStream(file, streamName));
             } catch (IOException | IllegalArgumentException | IllegalStateException | ArithmeticException e) {
                 problems.add(prefix + "cannot read the message stream " + file + ": " + e.getMessage());
             }
@@ -15198,95 +16645,150 @@ public class GherkinMutator {
         return streams;
     }
 
+    static MessageStream readStream(Path file) throws IOException {
+        return readStream(file, file.getFileName().toString());
+    }
+
     /**
      * One NDJSON stream of Cucumber messages (cucumber.plugin message:FILE). The envelopes this reads are those of the
      * protocol Cucumber 7 and 8 write: gherkinDocument (the AST: every node's id and line), pickle (id, uri, name,
      * steps, astNodeIds - the scenario, then the Examples row), testCase (id, pickleId, testSteps), testCaseStarted
-     * (id, testCaseId, timestamp), testStepFinished (testCaseStartedId, testStepId, testStepResult), testCaseFinished
-     * (testCaseStartedId, timestamp). Anything malformed or a reference to nothing throws: a stream that does not hold
-     * together is no evidence of an order.
+     * (id, testCaseId, timestamp), testStepStarted (testCaseStartedId, testStepId, timestamp), testStepFinished
+     * (testCaseStartedId, testStepId, testStepResult), testCaseFinished (testCaseStartedId, timestamp). Anything
+     * malformed or a reference to nothing throws: a stream that does not hold together is no evidence of an order.
      */
-    static MessageStream readStream(Path file) throws IOException {
-        MessageStream stream = new MessageStream(file.getFileName().toString());
+    static MessageStream readStream(Path file, String streamName) throws IOException {
+        MessageStream stream = new MessageStream(streamName);
         Map<String, Integer> lines = new HashMap<>();                    // AST node id -> line, of every document
-        Map<String, Map<String, Object>> pickles = new HashMap<>();
-        Map<String, Object> pickleStepAstIds = new HashMap<>();          // pickleStepId -> astNodeIds
+        Map<String, PickleDef> pickles = new LinkedHashMap<>();
+        Map<String, String> pickleStepFirstAstId = new HashMap<>();      // pickleStepId -> first astNodeId
+        Map<String, String> pickleStepText = new HashMap<>();            // pickleStepId -> step text
         Map<String, String> testCases = new HashMap<>();                 // test case id -> pickle id
         Map<String, String> testStepToPickleStep = new HashMap<>();      // testStepId -> pickleStepId (null for a hook)
-        Map<String, Map<String, Object>> started = new LinkedHashMap<>();
+        Map<String, StartedRun> started = new LinkedHashMap<>();
+        Map<String, Long> stepStarted = new HashMap<>();                 // runId + "\0" + stepId -> started nanos
+        Map<String, List<StepRun>> stepRuns = new HashMap<>();           // runId -> timed Gherkin steps
         Map<String, String> firstFailedPickleStep = new HashMap<>();
         Map<String, String> firstFailedTrace = new HashMap<>();
         Set<String> hookFailed = new HashSet<>();
         Map<String, Long> finished = new HashMap<>();
+        Set<String> activeCases = new HashSet<>();
+        Map<String, Integer> startSeqIfIdle = new HashMap<>();
+        Set<String> isolatedCases = new HashSet<>();
+        int totalStarts = 0;
         int number = 0;
         int envelopes = 0;
-        for (String text : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-            number++;
-            if (text.isBlank()) {
-                continue;
-            }
-            Map<String, Object> envelope;
-            try {
-                envelope = Json.object(Json.parse(text), "envelope");
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("line " + number + ": " + e.getMessage() + " (two test JVMs that write"
-                        + " one stream at once - forks in parallel - leave it like this)", e);
-            }
-            envelopes++;
-            for (Map.Entry<String, Object> e : envelope.entrySet()) {
-                switch (e.getKey()) {
-                    case "gherkinDocument" -> astLines(e.getValue(), lines);
-                    case "pickle" -> {
-                        Map<String, Object> pickle = Json.object(e.getValue(), "pickle");
-                        pickles.put(Json.text(pickle, "id"), pickle);
-                        if (pickle.get("steps") instanceof List<?> steps) {
-                            for (Object stepObj : steps) {
-                                Map<String, Object> ps = Json.object(stepObj, "pickle.steps");
-                                if (ps.get("id") instanceof String psId) {
-                                    pickleStepAstIds.put(psId, ps.get("astNodeIds"));
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String text;
+            while ((text = reader.readLine()) != null) {
+                number++;
+                if (text.isBlank()) {
+                    continue;
+                }
+                Map<String, Object> envelope;
+                try {
+                    envelope = Json.object(Json.parse(text), "envelope");
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("line " + number + ": " + e.getMessage() + " (two test JVMs that write"
+                            + " one stream at once - forks in parallel - leave it like this)", e);
+                }
+                envelopes++;
+                for (Map.Entry<String, Object> e : envelope.entrySet()) {
+                    switch (e.getKey()) {
+                        case "gherkinDocument" -> astLines(e.getValue(), lines);
+                        case "pickle" -> {
+                            Map<String, Object> pickle = Json.object(e.getValue(), "pickle");
+                            List<Object> astIds = Json.list(pickle.get("astNodeIds"), "astNodeIds");
+                            String lastAst = astIds.isEmpty() ? null : Json.string(astIds.get(astIds.size() - 1), "astNodeIds");
+                            pickles.put(Json.text(pickle, "id"),
+                                    new PickleDef(Json.text(pickle, "uri"), Json.text(pickle, "name"), lastAst));
+                            if (pickle.get("steps") instanceof List<?> steps) {
+                                for (Object stepObj : steps) {
+                                    Map<String, Object> ps = Json.object(stepObj, "pickle.steps");
+                                    if (ps.get("id") instanceof String psId) {
+                                        if (ps.get("astNodeIds") instanceof List<?> sIds && !sIds.isEmpty()) {
+                                            pickleStepFirstAstId.put(psId, Json.string(sIds.get(0), "astNodeIds"));
+                                        }
+                                        pickleStepText.put(psId, ps.get("text") instanceof String st ? st : "");
+                                    }
                                 }
                             }
                         }
-                    }
-                    case "testCase" -> {
-                        Map<String, Object> testCase = Json.object(e.getValue(), "testCase");
-                        testCases.put(Json.text(testCase, "id"), Json.text(testCase, "pickleId"));
-                        if (testCase.get("testSteps") instanceof List<?> steps) {
-                            for (Object stepObj : steps) {
-                                Map<String, Object> ts = Json.object(stepObj, "testCase.testSteps");
-                                if (ts.get("id") instanceof String tsId) {
-                                    testStepToPickleStep.put(tsId, ts.get("pickleStepId") instanceof String psId ? psId : null);
+                        case "testCase" -> {
+                            Map<String, Object> testCase = Json.object(e.getValue(), "testCase");
+                            testCases.put(Json.text(testCase, "id"), Json.text(testCase, "pickleId"));
+                            if (testCase.get("testSteps") instanceof List<?> steps) {
+                                for (Object stepObj : steps) {
+                                    Map<String, Object> ts = Json.object(stepObj, "testCase.testSteps");
+                                    if (ts.get("id") instanceof String tsId) {
+                                        testStepToPickleStep.put(tsId, ts.get("pickleStepId") instanceof String psId ? psId : null);
+                                    }
                                 }
                             }
                         }
-                    }
-                    case "testCaseStarted" -> {
-                        Map<String, Object> start = Json.object(e.getValue(), "testCaseStarted");
-                        started.put(Json.text(start, "id"), start);
-                    }
-                    case "testStepFinished" -> {
-                        Map<String, Object> sf = Json.object(e.getValue(), "testStepFinished");
-                        String runId = Json.text(sf, "testCaseStartedId");
-                        String stepId = Json.text(sf, "testStepId");
-                        Map<String, Object> res = Json.object(sf.get("testStepResult"), "testStepResult");
-                        if ("FAILED".equals(res.get("status"))) {
+                        case "testCaseStarted" -> {
+                            Map<String, Object> start = Json.object(e.getValue(), "testCaseStarted");
+                            String runId = Json.text(start, "id");
+                            String tcId = Json.text(start, "testCaseId");
+                            long stNanos = Json.nanos(start, "timestamp");
+                            if (activeCases.isEmpty()) {
+                                startSeqIfIdle.put(runId, totalStarts);
+                            }
+                            totalStarts++;
+                            activeCases.add(runId);
+                            started.put(runId, new StartedRun(tcId, stNanos));
+                        }
+                        case "testStepStarted" -> {
+                            Map<String, Object> ss = Json.object(e.getValue(), "testStepStarted");
+                            if (ss.get("testCaseStartedId") instanceof String rId && ss.get("testStepId") instanceof String sId
+                                    && ss.get("timestamp") instanceof Map<?, ?>) {
+                                stepStarted.put(rId + "\0" + sId, Json.nanos(ss, "timestamp"));
+                            }
+                        }
+                        case "testStepFinished" -> {
+                            Map<String, Object> sf = Json.object(e.getValue(), "testStepFinished");
+                            String runId = Json.text(sf, "testCaseStartedId");
+                            String stepId = Json.text(sf, "testStepId");
+                            Long stepStartNanos = stepStarted.remove(runId + "\0" + stepId);
+                            Map<String, Object> res = Json.object(sf.get("testStepResult"), "testStepResult");
                             String psId = testStepToPickleStep.get(stepId);
-                            if (psId == null) {
-                                hookFailed.add(runId);
-                            } else if (!hookFailed.contains(runId) && !firstFailedPickleStep.containsKey(runId)) {
-                                firstFailedPickleStep.put(runId, psId);
-                                String msg = res.get("message") instanceof String m ? m : "";
-                                String excTrace = res.get("exception") instanceof Map<?, ?> exc
-                                        && exc.get("stackTrace") instanceof String st ? st : "";
-                                firstFailedTrace.put(runId, msg + (excTrace.isEmpty() ? "" : "\n" + excTrace));
+                            long stepDur = -1L;
+                            if (res.get("duration") instanceof Map<?, ?>) {
+                                stepDur = Math.max(0L, Json.nanos(res, "duration"));
+                            } else if (sf.get("timestamp") instanceof Map<?, ?> && stepStartNanos != null) {
+                                stepDur = Math.max(0L, Json.nanos(sf, "timestamp") - stepStartNanos);
+                            }
+                            if (psId != null && stepDur >= 0) {
+                                String astId = pickleStepFirstAstId.get(psId);
+                                stepRuns.computeIfAbsent(runId, k -> new ArrayList<>()).add(new StepRun(
+                                        astId == null ? -1 : lines.getOrDefault(astId, -1),
+                                        pickleStepText.getOrDefault(psId, ""),
+                                        res.get("status") instanceof String st ? st : "",
+                                        stepDur));
+                            }
+                            if ("FAILED".equals(res.get("status"))) {
+                                if (psId == null) {
+                                    hookFailed.add(runId);
+                                } else if (!hookFailed.contains(runId) && !firstFailedPickleStep.containsKey(runId)) {
+                                    firstFailedPickleStep.put(runId, psId);
+                                    String msg = res.get("message") instanceof String m ? m : "";
+                                    String excTrace = res.get("exception") instanceof Map<?, ?> exc
+                                            && exc.get("stackTrace") instanceof String st ? st : "";
+                                    firstFailedTrace.put(runId, msg + (excTrace.isEmpty() ? "" : "\n" + excTrace));
+                                }
                             }
                         }
-                    }
-                    case "testCaseFinished" -> {
-                        Map<String, Object> finish = Json.object(e.getValue(), "testCaseFinished");
-                        finished.put(Json.text(finish, "testCaseStartedId"), Json.nanos(finish, "timestamp"));
-                    }
-                    default -> {
+                        case "testCaseFinished" -> {
+                            Map<String, Object> finish = Json.object(e.getValue(), "testCaseFinished");
+                            String runId = Json.text(finish, "testCaseStartedId");
+                            activeCases.remove(runId);
+                            if (activeCases.isEmpty() && startSeqIfIdle.getOrDefault(runId, -1) == totalStarts - 1) {
+                                isolatedCases.add(runId);
+                            }
+                            finished.put(runId, Json.nanos(finish, "timestamp"));
+                        }
+                        default -> {
+                        }
                     }
                 }
             }
@@ -15297,25 +16799,53 @@ public class GherkinMutator {
                     + " stream only with Jackson on the acceptanceTest runtime classpath: tools.jackson.core:jackson-databind,"
                     + " or com.fasterxml.jackson.core:jackson-databind with com.fasterxml.jackson.datatype:jackson-datatype-jdk8)");
         }
-        for (Map<String, Object> pickle : pickles.values()) {
-            stream.pickles.computeIfAbsent(Json.text(pickle, "uri"), k -> new TreeMap<>())
-                    .put(pickleLine(pickle, lines), Json.text(pickle, "name"));
+        for (PickleDef pickle : pickles.values()) {
+            int pLine = pickle.lastAstNodeId() == null ? -1 : lines.getOrDefault(pickle.lastAstNodeId(), -1);
+            stream.pickles.computeIfAbsent(pickle.uri(), k -> new TreeMap<>()).put(pLine, pickle.name());
         }
-        for (Map.Entry<String, Map<String, Object>> e : started.entrySet()) {
+        boolean absorbWallClockSteps = !testStepToPickleStep.isEmpty();
+        long clockFloor = Long.MIN_VALUE;
+        long clockShift = 0L;
+        for (Map.Entry<String, StartedRun> e : started.entrySet()) {
             String runId = e.getKey();
-            String pickleId = testCases.get(Json.text(e.getValue(), "testCaseId"));
-            Map<String, Object> pickle = pickleId == null ? null : pickles.get(pickleId);
+            String pickleId = testCases.get(e.getValue().testCaseId());
+            PickleDef pickle = pickleId == null ? null : pickles.get(pickleId);
             if (pickle == null) {
                 throw new IllegalStateException("test case " + runId + " started for a test case or pickle the"
                         + " stream does not define");
             }
+            String failedAstId = firstFailedPickleStep.containsKey(runId)
+                    ? pickleStepFirstAstId.get(firstFailedPickleStep.get(runId))
+                    : null;
             StepFailure sf = hookFailed.contains(runId) ? new StepFailure(-1, true, "")
                     : firstFailedPickleStep.containsKey(runId)
-                    ? new StepFailure(stepAstLine(pickleStepAstIds.get(firstFailedPickleStep.get(runId)), lines),
+                    ? new StepFailure(failedAstId == null ? -1 : lines.getOrDefault(failedAstId, -1),
                             false, firstFailedTrace.getOrDefault(runId, ""))
                     : null;
-            stream.runs.add(new CaseRun(Json.text(pickle, "uri"), pickleLine(pickle, lines), Json.text(pickle, "name"),
-                    Json.nanos(e.getValue(), "timestamp"), finished.getOrDefault(runId, -1L), sf));
+            long st = e.getValue().startedNanos();
+            long fin = finished.getOrDefault(runId, -1L);
+            if (absorbWallClockSteps) {
+                st = Math.addExact(st, clockShift);
+                if (isolatedCases.contains(runId) && st < clockFloor) {
+                    long delta = Math.subtractExact(clockFloor, st);
+                    clockShift = Math.addExact(clockShift, delta);
+                    st = clockFloor;
+                }
+                if (fin >= 0) {
+                    fin = Math.addExact(fin, clockShift);
+                    if (isolatedCases.contains(runId) && fin < st) {
+                        long delta = Math.subtractExact(st, fin);
+                        clockShift = Math.addExact(clockShift, delta);
+                        fin = st;
+                    }
+                    if (isolatedCases.contains(runId) && fin > clockFloor) {
+                        clockFloor = fin;
+                    }
+                }
+            }
+            int pLine = pickle.lastAstNodeId() == null ? -1 : lines.getOrDefault(pickle.lastAstNodeId(), -1);
+            stream.runs.add(new CaseRun(pickle.uri(), pLine, pickle.name(),
+                    st, fin, sf, List.copyOf(stepRuns.getOrDefault(runId, List.of()))));
         }
         return stream;
     }
@@ -15553,6 +17083,10 @@ public class GherkinMutator {
 
     /** Cucumber reports undefined steps as aborted, which Gradle shows as skipped - not as failed. */
     static int noSkipped(Path resultsDir, Path featuresDir, Census census, PrintStream out) throws IOException {
+        return noSkipped(resultsDir, featuresDir, census, 10, out);
+    }
+
+    static int noSkipped(Path resultsDir, Path featuresDir, Census census, int slowTop, PrintStream out) throws IOException {
         if (featuresDir != null) {
             if (!Files.isDirectory(featuresDir)) {
                 out.println("Acceptance: FAILED - features directory " + featuresDir + " does not exist - acceptance.features"
@@ -15580,12 +17114,20 @@ public class GherkinMutator {
             return 1;
         }
         List<String> notRun = new ArrayList<>();
-        String counted = census.messages() == null || featuresDir == null ? null : census(featuresDir, census, notRun);
+        List<MessageStream> streams = new ArrayList<>();
+        String counted = census.messages() == null || featuresDir == null
+                ? null
+                : census(featuresDir, census, notRun, streams);
+        if (counted == null && slowTop > 0 && census.messages() != null && Files.exists(census.messages()) && notRun.isEmpty()) {
+            List<String> ignored = new ArrayList<>();
+            streams.addAll(readStreams(census.messages(), "", ignored));
+        }
         skipped.forEach(out::println);
         notRun.forEach(out::println);
         if (counted != null) {
             out.println(counted);
         }
+        formatSlowAcceptance(streams, census.root(), slowTop).forEach(out::println);
         if (skipped.isEmpty() && notRun.isEmpty()) {
             out.println("Acceptance: " + total + " scenario(s), none skipped - OK");
             return 0;
@@ -15614,6 +17156,10 @@ public class GherkinMutator {
     record Census(Path messages, Path root, Path allowlist) {
     }
 
+    static String census(Path featuresDir, Census census, List<String> notRun) throws IOException {
+        return census(featuresDir, census, notRun, new ArrayList<>());
+    }
+
     /**
      * The census of an acceptance run: every scenario the feature files define must have run. Defined is what Cucumber
      * compiles a feature file into - a Scenario is one, a Scenario Outline one per Examples row (none without rows), in
@@ -15624,13 +17170,14 @@ public class GherkinMutator {
      * finding F2 of its feature file, unless the allowlist accepts that file for F2. Adds the findings - or, when a
      * stream is missing or cannot be read, that problem - to {@code notRun}; returns the census line (null without one).
      */
-    static String census(Path featuresDir, Census census, List<String> notRun) throws IOException {
+    static String census(Path featuresDir, Census census, List<String> notRun, List<MessageStream> streamsOut) throws IOException {
         List<String> problems = new ArrayList<>();
         List<MessageStream> streams = readStreams(census.messages(), "ACCEPTANCE ERROR ", problems);
         if (!problems.isEmpty()) {
             notRun.addAll(problems);
             return null;
         }
+        streamsOut.addAll(streams);
         Map<Path, Map<Integer, String>> compiled = new HashMap<>();      // feature file -> line -> name, by Cucumber
         Map<Path, Set<Integer>> ran = new HashMap<>();
         for (MessageStream stream : streams) {
@@ -15697,6 +17244,472 @@ public class GherkinMutator {
                 + (accepted > 0 ? "; " + accepted + " did not run, accepted by the integrity allowlist (F2)" : "");
     }
 
+    // ---------------------------------------------------------------- slowest top-N from Cucumber NDJSON
+
+    record TimedStepEntry(String feature, int stepLine, String status, String text, String context, long durationNanos) {
+    }
+
+    static String displayUri(Path root, String uri) {
+        Path file = featureFile(uri);
+        if (file != null && root != null) {
+            return relative(root, file);
+        }
+        return uri == null ? "" : tsv(uri);
+    }
+
+    static long caseDurationNanos(CaseRun run) {
+        long wall = Math.max(0L, run.finished() - run.started());
+        long stepSum = 0L;
+        for (StepRun st : run.steps()) {
+            stepSum += Math.max(0L, st.durationNanos());
+        }
+        return Math.max(wall, stepSum);
+    }
+
+    static List<String> formatSlowAcceptance(List<MessageStream> streams, Path root, int slowTop) {
+        if (slowTop <= 0 || streams.isEmpty()) {
+            return List.of();
+        }
+        List<CaseRun> completed = new ArrayList<>();
+        List<TimedStepEntry> steps = new ArrayList<>();
+        for (MessageStream stream : streams) {
+            for (CaseRun run : stream.runs) {
+                if (run.finished() >= 0 && run.started() >= 0) {
+                    completed.add(run);
+                    String feat = displayUri(root, run.uri());
+                    String ctx = "\"" + tsv(run.name()) + "\"" + (run.line() > 0 ? ":" + run.line() : "");
+                    for (StepRun st : run.steps()) {
+                        steps.add(new TimedStepEntry(feat, st.line(), st.status(), st.text(), ctx, st.durationNanos()));
+                    }
+                }
+            }
+        }
+        if (completed.isEmpty()) {
+            return List.of();
+        }
+        completed.sort((a, b) -> {
+            int cmp = Long.compare(caseDurationNanos(b), caseDurationNanos(a));
+            return cmp != 0 ? cmp : Integer.compare(a.line(), b.line());
+        });
+        List<String> out = new ArrayList<>();
+        int scLimit = Math.min(slowTop, completed.size());
+        out.add("Acceptance slowest scenario(s) (top " + scLimit + " of " + completed.size() + "):");
+        for (int i = 0; i < scLimit; i++) {
+            CaseRun run = completed.get(i);
+            String feat = displayUri(root, run.uri());
+            String loc = feat + (run.line() > 0 ? ":" + run.line() : "");
+            StepRun slowest = slowestStepOf(run.steps());
+            String stepSuffix = slowest == null ? ""
+                    : " | step" + (slowest.line() > 0 ? " :" + slowest.line() : "")
+                    + " [" + slowest.status() + " " + slowMillis(slowest.durationNanos()) + " ms] " + tsv(slowest.text());
+            out.add("  " + slowMillis(caseDurationNanos(run)) + " ms  " + loc + " \"" + tsv(run.name()) + "\"" + stepSuffix);
+        }
+        if (!steps.isEmpty()) {
+            steps.sort((a, b) -> Long.compare(b.durationNanos(), a.durationNanos()));
+            int stLimit = Math.min(slowTop, steps.size());
+            out.add("Acceptance slowest step(s) (top " + stLimit + " of " + steps.size() + "):");
+            for (int i = 0; i < stLimit; i++) {
+                TimedStepEntry s = steps.get(i);
+                String loc = s.feature() + (s.stepLine() > 0 ? ":" + s.stepLine() : "");
+                out.add("  " + slowMillis(s.durationNanos()) + " ms  " + loc + " [" + s.status() + "] "
+                        + tsv(s.text()) + " (" + s.context() + ")");
+            }
+        }
+        return out;
+    }
+
+    static List<String> formatSlowMutants(List<MessageStream> streams, Map<String, String[]> manifest,
+                                          Map<String, String[]> controls, int slowTop) {
+        return formatSlowMutants(streams, manifest, controls, null, slowTop);
+    }
+
+    static List<String> formatSlowMutants(List<MessageStream> streams, Map<String, String[]> manifest,
+                                          Map<String, String[]> controls, Path mutantsDir, int slowTop) {
+        if (slowTop <= 0 || streams.isEmpty()) {
+            return List.of();
+        }
+        Map<String, FeatureDoc> parsedDocs = new HashMap<>();
+        Map<String, Map<Integer, Integer>> rowMaps = new HashMap<>();
+        List<CaseRun> completed = new ArrayList<>();
+        List<TimedStepEntry> steps = new ArrayList<>();
+        for (MessageStream stream : streams) {
+            for (CaseRun run : stream.runs) {
+                String id = generatedId(run.uri());
+                if (id == null || run.finished() < 0 || run.started() < 0) {
+                    continue;
+                }
+                String[] row = manifest.getOrDefault(id, controls.get(id));
+                if (row == null) {
+                    continue;
+                }
+                completed.add(run);
+                Map<Integer, Integer> lineMap = sourceLineMap(row, parsedDocs, rowMaps);
+                String mutInfo = manifest.containsKey(id)
+                        ? id + " " + row[4] + ": " + row[5] + " -> " + row[6]
+                        : id + " (control)";
+                for (StepRun st : run.steps()) {
+                    int origLine = st.line() > 0 ? lineMap.getOrDefault(st.line(), st.line()) : st.line();
+                    steps.add(new TimedStepEntry(row[1], origLine, st.status(), st.text(),
+                            "\"" + row[3] + "\":" + row[2] + " | " + mutInfo, st.durationNanos()));
+                }
+            }
+        }
+        if (completed.isEmpty()) {
+            return List.of();
+        }
+        completed.sort((a, b) -> Long.compare(caseDurationNanos(b), caseDurationNanos(a)));
+        List<String> out = new ArrayList<>();
+        int scLimit = Math.min(slowTop, completed.size());
+        out.add("Gherkin mutation slowest scenario(s) (top " + scLimit + " of " + completed.size() + "):");
+        for (int i = 0; i < scLimit; i++) {
+            CaseRun run = completed.get(i);
+            String id = generatedId(run.uri());
+            String[] row = manifest.getOrDefault(id, controls.get(id));
+            Map<Integer, Integer> lineMap = sourceLineMap(row, parsedDocs, rowMaps);
+            String desc = manifest.containsKey(id)
+                    ? row[1] + ":" + row[2] + " \"" + row[3] + "\" " + row[4] + ": " + row[5] + " -> " + row[6]
+                    : row[1] + ":" + row[2] + " \"" + row[3] + "\" (control)";
+            StepRun slowest = slowestStepOf(run.steps());
+            int slowestOrigLine = slowest != null && slowest.line() > 0
+                    ? lineMap.getOrDefault(slowest.line(), slowest.line())
+                    : (slowest != null ? slowest.line() : -1);
+            int failOrigLine = run.stepFailure() != null && run.stepFailure().line() > 0
+                    ? lineMap.getOrDefault(run.stepFailure().line(), run.stepFailure().line())
+                    : -1;
+            String stepSuffix = slowest != null
+                    ? " | step" + (slowestOrigLine > 0 ? " :" + slowestOrigLine : "")
+                    + " [" + slowest.status() + " " + slowMillis(slowest.durationNanos()) + " ms] " + tsv(slowest.text())
+                    : failOrigLine > 0
+                    ? " | failed at line " + failOrigLine
+                    : "";
+            out.add("  " + slowMillis(caseDurationNanos(run)) + " ms  " + id + "  " + desc + stepSuffix);
+        }
+        if (!steps.isEmpty()) {
+            steps.sort((a, b) -> Long.compare(b.durationNanos(), a.durationNanos()));
+            int stLimit = Math.min(slowTop, steps.size());
+            out.add("Gherkin mutation slowest step(s) (top " + stLimit + " of " + steps.size() + "):");
+            for (int i = 0; i < stLimit; i++) {
+                TimedStepEntry s = steps.get(i);
+                String loc = s.feature() + (s.stepLine() > 0 ? ":" + s.stepLine() : "");
+                out.add("  " + slowMillis(s.durationNanos()) + " ms  " + loc + " [" + s.status() + "] "
+                        + tsv(s.text()) + " (" + s.context() + ")");
+            }
+        }
+        return out;
+    }
+
+    static Map<Integer, Integer> sourceLineMap(String[] row, Map<String, FeatureDoc> parsedDocs,
+                                               Map<String, Map<Integer, Integer>> rowMaps) {
+        if (row == null || row.length < 3) {
+            return Map.of();
+        }
+        String cacheKey = row[1] + ":" + row[2];
+        Map<Integer, Integer> cached = rowMaps.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        Map<Integer, Integer> map = new HashMap<>();
+        try {
+            int rowLine = Integer.parseInt(row[2]);
+            FeatureDoc doc = parsedDocs.get(row[1]);
+            if (doc == null && !parsedDocs.containsKey(row[1])) {
+                Path src = Path.of(row[1]);
+                if (Files.isRegularFile(src)) {
+                    List<String> lines = new ArrayList<>(Files.readAllLines(src, StandardCharsets.UTF_8));
+                    if (!lines.isEmpty() && lines.get(0).startsWith("\uFEFF")) {
+                        lines.set(0, lines.get(0).substring(1));
+                    }
+                    doc = parse(src, lines);
+                }
+                parsedDocs.put(row[1], doc);
+            }
+            if (doc != null && doc.header != null && LANGUAGES.containsKey(doc.language)) {
+                outer:
+                for (Scenario sc : doc.scenarios) {
+                    for (Examples ex : sc.examples) {
+                        for (int r = 0; r < ex.rowLines.size(); r++) {
+                            if (ex.rowLines.get(r) == rowLine) {
+                                RenderedFeature rf = render(doc, sc, ex, r, "control c1", "CONTROL c1", "", -1, null);
+                                for (String pair : rf.lineMapSpec().split(",")) {
+                                    int colon = pair.indexOf(':');
+                                    if (colon > 0 && colon + 1 < pair.length()) {
+                                        map.put(Integer.parseInt(pair.substring(0, colon)),
+                                                Integer.parseInt(pair.substring(colon + 1)));
+                                    }
+                                }
+                                break outer;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // fallback to identity line numbers
+        }
+        rowMaps.put(cacheKey, map);
+        return map;
+    }
+
+    static StepRun slowestStepOf(List<StepRun> steps) {
+        StepRun best = null;
+        for (StepRun st : steps) {
+            if (best == null || st.durationNanos() > best.durationNanos()) {
+                best = st;
+            }
+        }
+        return best;
+    }
+
+    // ---------------------------------------------------------------- JUnit Platform shard runner
+
+    record XmlCase(String name, String className, long durationNanos, String kind, String failureType,
+                   String failureMessage, String stackTrace) {
+    }
+
+    static final class BoundedBufferStream extends OutputStream {
+        private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        private final int maxBytes;
+
+        BoundedBufferStream(int maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        @Override
+        public synchronized void write(int b) {
+            if (buffer.size() < maxBytes) {
+                buffer.write(b);
+            }
+        }
+
+        @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            int room = maxBytes - buffer.size();
+            if (room > 0) {
+                buffer.write(b, off, Math.min(len, room));
+            }
+        }
+
+        synchronized String text() {
+            return buffer.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * Executes one Gherkin mutant shard via JUnit Platform's {@code LauncherFactory} on the current JVM's classpath
+     * (Cucumber engine, sequential execution in lexical order) and writes a Gradle-compatible JUnit XML report without
+     * printing expected mutant failure stack traces to the build console.
+     */
+    static int runShard(String shardName, Path xmlFile) throws IOException {
+        ClassLoader cl = Thread.currentThread().getContextClassLoader();
+        if (cl == null) {
+            cl = GherkinMutator.class.getClassLoader();
+        }
+        PrintStream origOut = System.out;
+        PrintStream origErr = System.err;
+        BoundedBufferStream capturedOut = new BoundedBufferStream(2 * 1024 * 1024);
+        BoundedBufferStream capturedErr = new BoundedBufferStream(2 * 1024 * 1024);
+        List<XmlCase> cases = Collections.synchronizedList(new ArrayList<>());
+        long suiteStart = System.nanoTime();
+        try {
+            Class<?> launcherFactoryCls = Class.forName("org.junit.platform.launcher.core.LauncherFactory", true, cl);
+            Class<?> launcherSessionCls = Class.forName("org.junit.platform.launcher.LauncherSession", true, cl);
+            Class<?> launcherCls = Class.forName("org.junit.platform.launcher.Launcher", true, cl);
+            Class<?> reqBuilderCls = Class.forName("org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder", true, cl);
+            Class<?> reqCls = Class.forName("org.junit.platform.launcher.LauncherDiscoveryRequest", true, cl);
+            Class<?> engineFilterCls = Class.forName("org.junit.platform.launcher.EngineFilter", true, cl);
+            Class<?> filterCls = Class.forName("org.junit.platform.engine.Filter", true, cl);
+            Class<?> listenerCls = Class.forName("org.junit.platform.launcher.TestExecutionListener", true, cl);
+            Class<?> planCls = Class.forName("org.junit.platform.launcher.TestPlan", true, cl);
+            Class<?> idCls = Class.forName("org.junit.platform.launcher.TestIdentifier", true, cl);
+            Class<?> resCls = Class.forName("org.junit.platform.engine.TestExecutionResult", true, cl);
+
+            Method getParent = planCls.getMethod("getParent", idCls);
+            Method getUniqueId = idCls.getMethod("getUniqueId");
+            Method getDisplayName = idCls.getMethod("getDisplayName");
+            Method isTest = idCls.getMethod("isTest");
+            Method getStatus = resCls.getMethod("getStatus");
+            Method getThrowable = resCls.getMethod("getThrowable");
+
+            AtomicReference<Object> planRef = new AtomicReference<>();
+            Map<String, Long> startedAt = Collections.synchronizedMap(new HashMap<>());
+
+            Object listener = Proxy.newProxyInstance(cl, new Class<?>[]{listenerCls}, (proxy, method, mArgs) -> {
+                String mName = method.getName();
+                return switch (mName) {
+                    case "equals" -> proxy == mArgs[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "toString" -> "GherkinShardListener(" + shardName + ")";
+                    case "testPlanExecutionStarted" -> {
+                        planRef.set(mArgs[0]);
+                        yield null;
+                    }
+                    case "executionStarted" -> {
+                        startedAt.put((String) getUniqueId.invoke(mArgs[0]), System.nanoTime());
+                        yield null;
+                    }
+                    case "executionSkipped" -> {
+                        Object id = mArgs[0];
+                        if (Boolean.TRUE.equals(isTest.invoke(id))) {
+                            cases.add(new XmlCase((String) getDisplayName.invoke(id),
+                                    suiteDisplayName(planRef.get(), id, getParent, getDisplayName),
+                                    0L, "skipped", "", "", ""));
+                        }
+                        yield null;
+                    }
+                    case "executionFinished" -> {
+                        Object id = mArgs[0];
+                        Object res = mArgs[1];
+                        String uid = (String) getUniqueId.invoke(id);
+                        long started = startedAt.getOrDefault(uid, System.nanoTime());
+                        long elapsed = Math.max(0L, System.nanoTime() - started);
+                        String status = ((Enum<?>) getStatus.invoke(res)).name();
+                        boolean leaf = Boolean.TRUE.equals(isTest.invoke(id));
+                        String display = (String) getDisplayName.invoke(id);
+                        String clsName = suiteDisplayName(planRef.get(), id, getParent, getDisplayName);
+                        if ("ABORTED".equals(status) && leaf) {
+                            cases.add(new XmlCase(display, clsName, elapsed, "skipped", "", "", ""));
+                        } else if ("FAILED".equals(status)) {
+                            Optional<?> opt = (Optional<?>) getThrowable.invoke(res);
+                            Throwable t = opt.isPresent() && opt.get() instanceof Throwable th
+                                    ? th
+                                    : new AssertionError("test failed without reporting an exception");
+                            StringWriter sw = new StringWriter();
+                            t.printStackTrace(new PrintWriter(sw));
+                            cases.add(new XmlCase(display, clsName, elapsed, "failed",
+                                    t.getClass().getName(), t.getMessage() == null ? "" : t.getMessage(), sw.toString()));
+                        } else if (leaf) {
+                            cases.add(new XmlCase(display, clsName, elapsed, "passed", "", "", ""));
+                        }
+                        yield null;
+                    }
+                    default -> null;
+                };
+            });
+
+            Object builder = reqBuilderCls.getMethod("request").invoke(null);
+            Object cucumberFilter = engineFilterCls.getMethod("includeEngines", List.class)
+                    .invoke(null, List.of("cucumber"));
+            Object filterArr = Array.newInstance(filterCls, 1);
+            Array.set(filterArr, 0, cucumberFilter);
+            reqBuilderCls.getMethod("filters", filterArr.getClass()).invoke(builder, filterArr);
+            Object discoveryReq = reqBuilderCls.getMethod("build").invoke(builder);
+
+            Object listenerArr = Array.newInstance(listenerCls, 1);
+            Array.set(listenerArr, 0, listener);
+
+            System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
+            System.setErr(new PrintStream(capturedErr, true, StandardCharsets.UTF_8));
+            try (AutoCloseable session = (AutoCloseable) launcherFactoryCls.getMethod("openSession").invoke(null)) {
+                Object launcher = launcherSessionCls.getMethod("getLauncher").invoke(session);
+                launcherCls.getMethod("execute", reqCls, listenerArr.getClass()).invoke(launcher, discoveryReq, listenerArr);
+            }
+        } catch (InvocationTargetException wrapped) {
+            Throwable cause = wrapped.getCause() != null ? wrapped.getCause() : wrapped;
+            throw new IOException("shard " + shardName + " failed: " + cause, cause);
+        } catch (ReflectiveOperationException | IOException e) {
+            throw new IOException("shard " + shardName + " could not launch JUnit Platform: " + e, e);
+        } catch (Exception sessionClose) {
+            throw new IOException("shard " + shardName + " failed on close: " + sessionClose, sessionClose);
+        } finally {
+            System.setOut(origOut);
+            System.setErr(origErr);
+        }
+        long suiteElapsed = Math.max(0L, System.nanoTime() - suiteStart);
+        writeShardXml(xmlFile, shardName, cases, suiteElapsed, capturedOut.text(), capturedErr.text());
+        return 0;
+    }
+
+    static String suiteDisplayName(Object plan, Object id, Method getParent, Method getDisplayName)
+            throws ReflectiveOperationException {
+        if (plan == null) {
+            return (String) getDisplayName.invoke(id);
+        }
+        Object cur = id;
+        while (true) {
+            Optional<?> parent = (Optional<?>) getParent.invoke(plan, cur);
+            if (parent.isEmpty()) {
+                return (String) getDisplayName.invoke(cur);
+            }
+            Optional<?> grandParent = (Optional<?>) getParent.invoke(plan, parent.get());
+            if (grandParent.isEmpty()) {
+                return (String) getDisplayName.invoke(cur);
+            }
+            cur = parent.get();
+        }
+    }
+
+    static void writeShardXml(Path xmlFile, String shardName, List<XmlCase> cases, long suiteElapsedNanos,
+                              String sysOut, String sysErr) throws IOException {
+        if (xmlFile.getParent() != null) {
+            Files.createDirectories(xmlFile.getParent());
+        }
+        int skipped = 0;
+        int failures = 0;
+        for (XmlCase c : cases) {
+            if ("skipped".equals(c.kind())) {
+                skipped++;
+            } else if ("failed".equals(c.kind())) {
+                failures++;
+            }
+        }
+        StringBuilder sb = new StringBuilder(Math.max(1024, cases.size() * 256));
+        sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        sb.append("<testsuite name=\"gherkin-shard-").append(xmlAttr(shardName))
+                .append("\" tests=\"").append(cases.size())
+                .append("\" skipped=\"").append(skipped)
+                .append("\" failures=\"").append(failures)
+                .append("\" errors=\"0\" time=\"").append(String.format(Locale.ROOT, "%.3f", suiteElapsedNanos / 1e9))
+                .append("\">\n");
+        for (XmlCase c : cases) {
+            sb.append("  <testcase name=\"").append(xmlAttr(c.name()))
+                    .append("\" classname=\"").append(xmlAttr(c.className()))
+                    .append("\" time=\"").append(String.format(Locale.ROOT, "%.3f", c.durationNanos() / 1e9))
+                    .append("\"");
+            if ("skipped".equals(c.kind())) {
+                sb.append("><skipped/></testcase>\n");
+            } else if ("failed".equals(c.kind())) {
+                sb.append(">\n    <failure message=\"").append(xmlAttr(c.failureMessage()))
+                        .append("\" type=\"").append(xmlAttr(c.failureType()))
+                        .append("\">").append(xmlText(c.stackTrace()))
+                        .append("</failure>\n  </testcase>\n");
+            } else {
+                sb.append("/>\n");
+            }
+        }
+        sb.append("  <system-out>").append(xmlText(sysOut)).append("</system-out>\n");
+        sb.append("  <system-err>").append(xmlText(sysErr)).append("</system-err>\n");
+        sb.append("</testsuite>\n");
+        Files.writeString(xmlFile, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    static String xmlClean(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == '\t' || cp == '\n' || cp == '\r'
+                    || (cp >= 0x20 && cp <= 0xD7FF)
+                    || (cp >= 0xE000 && cp <= 0xFFFD)
+                    || (cp >= 0x10000 && cp <= 0x10FFFF)) {
+                out.appendCodePoint(cp);
+            }
+        }
+        return out.toString();
+    }
+
+    static String xmlText(String raw) {
+        String s = xmlClean(raw);
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    static String xmlAttr(String raw) {
+        return xmlText(raw).replace("\"", "&quot;").replace("'", "&apos;")
+                .replace("\n", "&#10;").replace("\r", "&#13;").replace("\t", "&#9;");
+    }
+
     /** The scenarios a feature file defines, by this tool's reading: the line of each Scenario, or of each Examples row
      *  of one with Examples, and its name. null when the tool cannot read the file (a language it has no keywords of). */
     static Map<Integer, String> scenarios(Path file) {
@@ -15755,11 +17768,13 @@ public class GherkinMutator {
         }
     }
 
-    /** One line of the integrity allowlist: a path glob relative to the project and a rule id. */
-    record Allow(PathMatcher matcher, String ruleId) {
+    /** One line of the integrity allowlist: a path glob relative to the project, an optional 1-based line, and a rule id. */
+    record Allow(PathMatcher matcher, int line, String ruleId) {
     }
 
-    /** The integrity allowlist, read as IntegrityCheck reads it: "path-glob RULE-ID", a # starts a comment. */
+    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+
+    /** The integrity allowlist, read as IntegrityCheck reads it: "path-glob[:line] RULE-ID", a # starts a comment. */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
@@ -15770,15 +17785,26 @@ public class GherkinMutator {
             String line = raw.replaceAll("#.*$", "").trim();
             String[] parts = line.split("\\s+");
             if (!line.isEmpty() && parts.length >= 2) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + parts[0]), parts[1]));
+                String glob = parts[0];
+                int allowLine = -1;
+                Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
+                if (lm.matches()) {
+                    glob = lm.group(1);
+                    allowLine = Integer.parseInt(lm.group(2));
+                }
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
             }
         }
         return list;
     }
 
     static boolean allowed(String path, String ruleId, List<Allow> allows) {
+        return allowed(path, -1, ruleId, allows);
+    }
+
+    static boolean allowed(String path, int line, String ruleId, List<Allow> allows) {
         for (Allow a : allows) {
-            if (a.ruleId().equals(ruleId) && a.matcher().matches(Path.of(path))) {
+            if (a.ruleId().equals(ruleId) && (a.line() < 0 || a.line() == line) && a.matcher().matches(Path.of(path))) {
                 return true;
             }
         }
@@ -16422,6 +18448,8 @@ public class GherkinMutator {
                 "Lio/cucumber/java/AfterStep;");
         static final String PARAMETER_TYPE = "Lio/cucumber/java/ParameterType;";
         static final String DATA_TABLE_TYPE = "Lio/cucumber/java/DataTableType;";
+        static final Set<String> OBJECT_VIRTUALS = Set.of("equals(Ljava/lang/Object;)Z", "hashCode()I",
+                "toString()Ljava/lang/String;", "clone()Ljava/lang/Object;", "finalize()V");
         static final int RELEVANT_METHOD_FLAGS = 0x0008 | 0x0020 | 0x0100 | 0x0400 | 0x0800;
         static final int RELEVANT_FIELD_FLAGS = 0x0008 | 0x0010 | 0x0040;
 
@@ -16705,7 +18733,50 @@ public class GherkinMutator {
                     }
                 }
             }
+            return changedExternalOverride(base, head);
+        }
+
+        /**
+         * Fail-closed rule (owner decision 2026-11-28): code outside the glue - {@code Objects.hashCode}, a
+         * {@code HashMap}, a library callback, {@code ServiceLoader} - calls a glue method that overrides a method of a
+         * type outside the glue without any call site in the glue bytecode. A changed, added or removed instance method
+         * of an existing glue class that may override such a method therefore mutates every feature.
+         */
+        static String changedExternalOverride(GlueGraph base, GlueGraph head) {
+            for (Map.Entry<String, ClassInfo> ce : new TreeMap<>(base.classes).entrySet()) {
+                ClassInfo b = ce.getValue();
+                ClassInfo h = head.classes.get(ce.getKey());
+                if (h == null) {
+                    continue;
+                }
+                Set<String> keys = new TreeSet<>(b.methods.keySet());
+                keys.addAll(h.methods.keySet());
+                for (String key : keys) {
+                    MethodInfo bm = b.methods.get(key);
+                    MethodInfo hm = h.methods.get(key);
+                    if (bm != null && hm != null && bm.ownHash().equals(hm.ownHash())) {
+                        continue;
+                    }
+                    if ((bm != null && base.mayOverrideExternal(b, bm)) || (hm != null && head.mayOverrideExternal(h, hm))) {
+                        return "changed override of a method outside the glue " + ce.getKey() + "#"
+                                + (bm != null ? bm.name() : hm.name());
+                    }
+                }
+            }
             return null;
+        }
+
+        static int parameterCount(String desc) {
+            int count = 0;
+            int i = 1;
+            while (i < desc.length() && desc.charAt(i) != ')') {
+                while (desc.charAt(i) == '[') {
+                    i++;
+                }
+                i = desc.charAt(i) == 'L' ? desc.indexOf(';', i) + 1 : i + 1;
+                count++;
+            }
+            return count;
         }
 
         static void collectAnnotatedMethods(GlueGraph g, Set<String> targets, Set<MethodKey> out) {
@@ -16812,40 +18883,43 @@ public class GherkinMutator {
                                          Set<Path> compiledFiles, List<Map<String, Object>> testCases)
                 throws IOException {
             int envelopes = 0;
-            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                if (line.isBlank()) {
-                    continue;
-                }
-                Map<String, Object> envelope = Json.object(Json.parse(line), "envelope");
-                envelopes++;
-                for (Map.Entry<String, Object> e : envelope.entrySet()) {
-                    switch (e.getKey()) {
-                        case "stepDefinition" -> {
-                            Map<String, Object> sd = Json.object(e.getValue(), "stepDefinition");
-                            stepDefs.put(Json.text(sd, "id"), parseSourceRef(sd.get("sourceReference")));
-                        }
-                        case "hook" -> {
-                            Map<String, Object> hook = Json.object(e.getValue(), "hook");
-                            hooks.put(Json.text(hook, "id"), parseSourceRef(hook.get("sourceReference")));
-                        }
-                        case "parameterType" -> {
-                            Map<String, Object> pt = Json.object(e.getValue(), "parameterType");
-                            paramTypes.put(Json.text(pt, "name"), parseSourceRef(pt.get("sourceReference")));
-                        }
-                        case "testRunHookStarted" -> {
-                            Map<String, Object> trh = Json.object(e.getValue(), "testRunHookStarted");
-                            runHookIds.add(Json.text(trh, "hookId"));
-                        }
-                        case "pickle" -> {
-                            Map<String, Object> pickle = Json.object(e.getValue(), "pickle");
-                            Path f = featureFile(Json.text(pickle, "uri"));
-                            if (f != null) {
-                                pickleFiles.put(Json.text(pickle, "id"), f);
-                                compiledFiles.add(f);
+            try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.isBlank()) {
+                        continue;
+                    }
+                    Map<String, Object> envelope = Json.object(Json.parse(line), "envelope");
+                    envelopes++;
+                    for (Map.Entry<String, Object> e : envelope.entrySet()) {
+                        switch (e.getKey()) {
+                            case "stepDefinition" -> {
+                                Map<String, Object> sd = Json.object(e.getValue(), "stepDefinition");
+                                stepDefs.put(Json.text(sd, "id"), parseSourceRef(sd.get("sourceReference")));
                             }
-                        }
-                        case "testCase" -> testCases.add(Json.object(e.getValue(), "testCase"));
-                        default -> {
+                            case "hook" -> {
+                                Map<String, Object> hook = Json.object(e.getValue(), "hook");
+                                hooks.put(Json.text(hook, "id"), parseSourceRef(hook.get("sourceReference")));
+                            }
+                            case "parameterType" -> {
+                                Map<String, Object> pt = Json.object(e.getValue(), "parameterType");
+                                paramTypes.put(Json.text(pt, "name"), parseSourceRef(pt.get("sourceReference")));
+                            }
+                            case "testRunHookStarted" -> {
+                                Map<String, Object> trh = Json.object(e.getValue(), "testRunHookStarted");
+                                runHookIds.add(Json.text(trh, "hookId"));
+                            }
+                            case "pickle" -> {
+                                Map<String, Object> pickle = Json.object(e.getValue(), "pickle");
+                                Path f = featureFile(Json.text(pickle, "uri"));
+                                if (f != null) {
+                                    pickleFiles.put(Json.text(pickle, "id"), f);
+                                    compiledFiles.add(f);
+                                }
+                            }
+                            case "testCase" -> testCases.add(Json.object(e.getValue(), "testCase"));
+                            default -> {
+                            }
                         }
                     }
                 }
@@ -16908,14 +18982,114 @@ public class GherkinMutator {
 
             GlueGraph(Map<String, ClassInfo> classes) {
                 this.classes = classes;
+                Set<String> indexedPlatform = new HashSet<>();
                 for (ClassInfo c : classes.values()) {
                     if (c.superName != null) {
                         directSubtypes.computeIfAbsent(c.superName, k -> new TreeSet<>()).add(c.name);
+                        indexPlatformSupertypes(c.superName, indexedPlatform);
                     }
                     for (String itf : c.interfaces) {
                         directSubtypes.computeIfAbsent(itf, k -> new TreeSet<>()).add(c.name);
+                        indexPlatformSupertypes(itf, indexedPlatform);
                     }
                 }
+            }
+
+            void indexPlatformSupertypes(String internalName, Set<String> seen) {
+                if (internalName == null || "java/lang/Object".equals(internalName) || classes.containsKey(internalName)
+                        || !isPlatformType(internalName) || !seen.add(internalName)) {
+                    return;
+                }
+                try {
+                    Class<?> cls = Class.forName(internalName.replace('/', '.'), false,
+                            ClassLoader.getPlatformClassLoader());
+                    Class<?> sup = cls.getSuperclass();
+                    if (sup != null) {
+                        String supName = sup.getName().replace('.', '/');
+                        directSubtypes.computeIfAbsent(supName, k -> new TreeSet<>()).add(internalName);
+                        indexPlatformSupertypes(supName, seen);
+                    }
+                    for (Class<?> itf : cls.getInterfaces()) {
+                        String itfName = itf.getName().replace('.', '/');
+                        directSubtypes.computeIfAbsent(itfName, k -> new TreeSet<>()).add(internalName);
+                        indexPlatformSupertypes(itfName, seen);
+                    }
+                } catch (ClassNotFoundException | SecurityException | LinkageError ignored) {
+                    // non-platform type
+                }
+            }
+
+            static boolean isPlatformType(String internalName) {
+                return internalName.startsWith("java/") || internalName.startsWith("javax/")
+                        || internalName.startsWith("jdk/");
+            }
+
+            boolean mayOverrideExternal(ClassInfo c, MethodInfo m) {
+                if (m.isStatic() || (m.flags() & 0x0002) != 0 || m.name().startsWith("<")) {
+                    return false;
+                }
+                if (OBJECT_VIRTUALS.contains(m.name() + m.desc())) {
+                    return true;
+                }
+                return externalSupertypeDeclares(c, m.name(), parameterCount(m.desc()), new HashSet<>());
+            }
+
+            boolean externalSupertypeDeclares(ClassInfo c, String name, int arity, Set<String> seen) {
+                List<String> supertypes = new ArrayList<>(c.interfaces);
+                if (c.superName != null) {
+                    supertypes.add(c.superName);
+                }
+                for (String t : supertypes) {
+                    if ("java/lang/Object".equals(t) || !seen.add(t)) {
+                        continue;
+                    }
+                    ClassInfo inner = classes.get(t);
+                    if (inner != null ? externalSupertypeDeclares(inner, name, arity, seen)
+                            : externalTypeDeclares(t, name, arity)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static boolean externalTypeDeclares(String internalName, String name, int arity) {
+                if (!isPlatformType(internalName)) {
+                    return true;
+                }
+                try {
+                    Class<?> cls = Class.forName(internalName.replace('/', '.'), false,
+                            ClassLoader.getPlatformClassLoader());
+                    for (Class<?> k = cls; k != null; k = k.getSuperclass()) {
+                        for (java.lang.reflect.Method rm : k.getDeclaredMethods()) {
+                            if (rm.getName().equals(name) && rm.getParameterCount() == arity
+                                    && !java.lang.reflect.Modifier.isPrivate(rm.getModifiers())
+                                    && !java.lang.reflect.Modifier.isStatic(rm.getModifiers())) {
+                                return true;
+                            }
+                        }
+                    }
+                    for (java.lang.reflect.Method rm : cls.getMethods()) {
+                        if (rm.getName().equals(name) && rm.getParameterCount() == arity) {
+                            return true;
+                        }
+                    }
+                    return false;
+                } catch (ClassNotFoundException | SecurityException | LinkageError e) {
+                    return true;
+                }
+            }
+
+            boolean hasNonPlatformExternalSupertype(ClassInfo c) {
+                if (c.superName != null && !"java/lang/Object".equals(c.superName)
+                        && !classes.containsKey(c.superName) && !isPlatformType(c.superName)) {
+                    return true;
+                }
+                for (String itf : c.interfaces) {
+                    if (!classes.containsKey(itf) && !isPlatformType(itf)) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             static GlueGraph load(List<Path> dirs) throws IOException {
@@ -16970,10 +19144,7 @@ public class GherkinMutator {
                 Set<String> visitedTypes = new TreeSet<>();
                 Deque<String> typeQueue = new ArrayDeque<>();
                 MethodInfo rm = c.methods.get(root.name + root.desc);
-                typeQueue.addAll(rm.types);
-                for (MethodKey call : rm.calls) {
-                    typeQueue.add(call.owner);
-                }
+                enqueueReachableTypes(rm, typeQueue);
                 while (!typeQueue.isEmpty()) {
                     String t = typeQueue.removeFirst();
                     if (!classes.containsKey(t) || !visitedTypes.add(t)) {
@@ -16985,16 +19156,30 @@ public class GherkinMutator {
                     }
                     typeQueue.addAll(tc.interfaces);
                     for (MethodInfo m : tc.methods.values()) {
-                        typeQueue.addAll(m.types);
-                        for (MethodKey call : m.calls) {
-                            typeQueue.add(call.owner);
-                        }
+                        enqueueReachableTypes(m, typeQueue);
                     }
                 }
                 for (String t : visitedTypes) {
                     update(md, t + "=" + classes.get(t).wholeClassHash + ";");
                 }
                 return hex(md);
+            }
+
+            void enqueueReachableTypes(MethodInfo m, Deque<String> typeQueue) {
+                for (String t : m.types) {
+                    typeQueue.add(t);
+                    if (!"java/lang/Object".equals(t) && !classes.containsKey(t)) {
+                        Set<String> subs = new TreeSet<>();
+                        collectSubtypes(t, subs);
+                        typeQueue.addAll(subs);
+                    }
+                }
+                for (MethodKey call : m.calls) {
+                    typeQueue.add(call.owner);
+                    for (MethodKey resolved : resolveMethods(call)) {
+                        typeQueue.add(resolved.owner);
+                    }
+                }
             }
 
             String methodSignature(MethodKey root) {
@@ -17012,6 +19197,8 @@ public class GherkinMutator {
                 Set<String> seenTypes = new TreeSet<>();
                 Deque<MethodKey> mQueue = new ArrayDeque<>();
                 Deque<FieldKey> fQueue = new ArrayDeque<>();
+                Set<String> objectHooksChecked = new HashSet<>();
+                boolean hasExternalCall = false;
                 int lambdaSeq = 0;
                 mQueue.add(root);
                 while (!mQueue.isEmpty() || !fQueue.isEmpty()) {
@@ -17040,6 +19227,12 @@ public class GherkinMutator {
                             if (ci.hasSharedClinit && ci.methods.containsKey("<clinit>()V")) {
                                 mQueue.add(new MethodKey(ci.name, "<clinit>", "()V"));
                             }
+                            for (MethodKey call : mi.calls) {
+                                if (!classes.containsKey(call.owner)
+                                        && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
+                                    hasExternalCall = true;
+                                }
+                            }
                             mQueue.addAll(mi.calls);
                             fQueue.addAll(mi.fields);
                             for (String t : mi.types) {
@@ -17064,12 +19257,43 @@ public class GherkinMutator {
                         if (ci.hasSharedClinit && ci.methods.containsKey("<clinit>()V")) {
                             mQueue.add(new MethodKey(ci.name, "<clinit>", "()V"));
                         }
+                        for (MethodKey call : fi.calls) {
+                            if (!classes.containsKey(call.owner)
+                                    && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
+                                hasExternalCall = true;
+                            }
+                        }
                         mQueue.addAll(fi.calls);
                         fQueue.addAll(fi.fields);
                         for (String t : fi.types) {
                             if (classes.containsKey(t)) {
                                 seenTypes.add(t);
                                 addSupertypes(t, seenTypes);
+                            }
+                        }
+                    }
+                    if (hasExternalCall) {
+                        for (String t : new ArrayList<>(seenTypes)) {
+                            if (!objectHooksChecked.add(t)) {
+                                continue;
+                            }
+                            Set<String> family = new TreeSet<>();
+                            family.add(t);
+                            collectSubtypes(t, family);
+                            for (String member : family) {
+                                ClassInfo mc = classes.get(member);
+                                if (mc == null) {
+                                    continue;
+                                }
+                                for (String[] hook : new String[][]{
+                                        {"equals", "(Ljava/lang/Object;)Z"},
+                                        {"hashCode", "()I"},
+                                        {"toString", "()Ljava/lang/String;"}}) {
+                                    MethodInfo hm = mc.methods.get(hook[0] + hook[1]);
+                                    if (hm != null && !hm.isStatic() && (hm.flags & 0x0002) == 0) {
+                                        mQueue.add(new MethodKey(member, hook[0], hook[1]));
+                                    }
+                                }
                             }
                         }
                     }
@@ -17099,7 +19323,43 @@ public class GherkinMutator {
 
             List<MethodKey> resolveMethods(MethodKey ref) {
                 List<MethodKey> found = new ArrayList<>();
-                if (!classes.containsKey(ref.owner)) {
+                boolean internalOwner = classes.containsKey(ref.owner);
+                if (!internalOwner) {
+                    if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)) {
+                        return found;
+                    }
+                    if ("java/lang/Object".equals(ref.owner)) {
+                        if ("getClass".equals(ref.name) || "notify".equals(ref.name)
+                                || "notifyAll".equals(ref.name) || "wait".equals(ref.name)) {
+                            return found;
+                        }
+                        String sig = ref.name + ref.desc;
+                        for (String clsName : new TreeSet<>(classes.keySet())) {
+                            ClassInfo sc = classes.get(clsName);
+                            MethodInfo sm = sc == null ? null : sc.methods.get(sig);
+                            if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
+                                found.add(new MethodKey(clsName, ref.name, ref.desc));
+                            }
+                        }
+                        return found;
+                    }
+                    Set<String> candidates = new TreeSet<>();
+                    collectSubtypes(ref.owner, candidates);
+                    if (!isPlatformType(ref.owner)) {
+                        for (ClassInfo c : classes.values()) {
+                            if (hasNonPlatformExternalSupertype(c)) {
+                                candidates.add(c.name);
+                            }
+                        }
+                    }
+                    String sig = ref.name + ref.desc;
+                    for (String sub : candidates) {
+                        ClassInfo sc = classes.get(sub);
+                        MethodInfo sm = sc == null ? null : sc.methods.get(sig);
+                        if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
+                            found.add(new MethodKey(sub, ref.name, ref.desc));
+                        }
+                    }
                     return found;
                 }
                 MethodKey decl = findSuperMethod(ref.owner, ref.name, ref.desc, new HashSet<>());
@@ -17857,7 +20117,7 @@ public class IntegrityCheck {
     record Finding(String path, int line, Rule rule, String text) {
     }
 
-    record Allow(PathMatcher matcher, String ruleId) {
+    record Allow(PathMatcher matcher, int line, String ruleId) {
     }
 
     /**
@@ -17871,6 +20131,7 @@ public class IntegrityCheck {
     static final String HARMLESS_NAMES = "(jar|bootJar|bootRun|javadoc\\w*|sourcesJar|distZip|distTar|startScripts"
             + "|bootDist\\w*|bootStartScripts|bootBuildImage|publish\\w*|generate\\w*|openApi\\w*|Jar|Javadoc|Zip|Tar)";
     static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
+    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
     static final Pattern DISABLED = Pattern.compile("\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false");
     /**
      * The end of a call chain that names tasks: {@code named("x")}, {@code getByName<T>("x")},
@@ -18035,6 +20296,10 @@ public class IntegrityCheck {
         Path root = Path.of(".");
         Path features = null;
         Path allowlist = null;
+        Path mainRootsFile = null;
+        Path testRootsFile = null;
+        Path acceptanceRootsFile = null;
+        Path resourceRootsFile = null;
         Charset mainEncoding = StandardCharsets.UTF_8;
         Charset testEncoding = null;
         Charset acceptanceEncoding = null;
@@ -18044,6 +20309,10 @@ public class IntegrityCheck {
                     case "--root" -> root = Path.of(args[i + 1]);
                     case "--features" -> features = Path.of(args[i + 1]);
                     case "--allowlist" -> allowlist = Path.of(args[i + 1]);
+                    case "--main-roots-file" -> mainRootsFile = Path.of(args[i + 1]);
+                    case "--test-roots-file" -> testRootsFile = Path.of(args[i + 1]);
+                    case "--acceptance-roots-file" -> acceptanceRootsFile = Path.of(args[i + 1]);
+                    case "--resource-roots-file" -> resourceRootsFile = Path.of(args[i + 1]);
                     case "--encoding" -> mainEncoding = Charset.forName(args[i + 1]);
                     case "--test-encoding" -> testEncoding = Charset.forName(args[i + 1]);
                     case "--acceptance-encoding" -> acceptanceEncoding = Charset.forName(args[i + 1]);
@@ -18063,25 +20332,39 @@ public class IntegrityCheck {
         try {
             List<Allow> allows = readAllowlist(allowlist == null ? null : root.resolve(allowlist));
             List<Finding> findings = new ArrayList<>();
-            scanTree(root, root.resolve("src/test/java"), Kind.TEST, testEncoding == null ? mainEncoding : testEncoding,
-                    findings);
-            scanTree(root, root.resolve("src/acceptanceTest/java"), Kind.TEST,
-                    acceptanceEncoding == null ? mainEncoding : acceptanceEncoding, findings);
-            scanTree(root, root.resolve("src/main/java"), Kind.MAIN, mainEncoding, findings);
-            scanTree(root, features, Kind.FEATURE, StandardCharsets.UTF_8, findings);
+            Set<Path> scanned = new HashSet<>();
+            List<Path> testRoots = testRootsFile != null ? readRootList(testRootsFile, root)
+                    : List.of(root.resolve("src/test/java"));
+            List<Path> acceptanceRoots = acceptanceRootsFile != null ? readRootList(acceptanceRootsFile, root)
+                    : List.of(root.resolve("src/acceptanceTest/java"));
+            List<Path> mainRoots = mainRootsFile != null ? readRootList(mainRootsFile, root)
+                    : List.of(root.resolve("src/main/java"));
+            List<Path> resourceRoots = resourceRootsFile != null ? readRootList(resourceRootsFile, root)
+                    : List.of(root.resolve("src/main/resources"), root.resolve("src/test/resources"),
+                            root.resolve("src/acceptanceTest/resources"));
+            for (Path dir : testRoots) {
+                scanTree(root, dir, Kind.TEST, testEncoding == null ? mainEncoding : testEncoding, scanned, findings);
+            }
+            for (Path dir : acceptanceRoots) {
+                scanTree(root, dir, Kind.TEST, acceptanceEncoding == null ? mainEncoding : acceptanceEncoding, scanned, findings);
+            }
+            for (Path dir : mainRoots) {
+                scanTree(root, dir, Kind.MAIN, mainEncoding, scanned, findings);
+            }
+            scanTree(root, features, Kind.FEATURE, StandardCharsets.UTF_8, scanned, findings);
             for (String f : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                     "gradle.properties")) {
-                scanFile(root, root.resolve(f), Kind.BUILD, findings);
+                scanFile(root, root.resolve(f), Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
             }
             for (Path script : buildLogic(root)) {
-                scanFile(root, script, Kind.BUILD, findings);
+                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
             }
             for (Path script : includedBuilds(root)) {
-                scanFile(root, script, Kind.BUILD, findings);
+                scanFile(root, script, Kind.BUILD, StandardCharsets.UTF_8, scanned, findings);
             }
-            for (String dir : List.of("src/main/resources", "src/test/resources", "src/acceptanceTest/resources")) {
+            for (Path dir : resourceRoots) {
                 for (String f : List.of("junit-platform.properties", "cucumber.properties")) {
-                    scanFile(root, root.resolve(dir).resolve(f), Kind.PROPS, findings);
+                    scanFile(root, dir.resolve(f), Kind.PROPS, StandardCharsets.UTF_8, scanned, findings);
                 }
             }
             List<Finding> reported = findings.stream().filter(f -> !allowed(f, allows)).toList();
@@ -18091,6 +20374,18 @@ public class IntegrityCheck {
             err.println("IntegrityCheck: " + e.getMessage());
             return 2;
         }
+    }
+
+    static List<Path> readRootList(Path listFile, Path root) throws IOException {
+        List<Path> paths = new ArrayList<>();
+        String content = new String(bytes(listFile), StandardCharsets.UTF_8);
+        for (String entry : content.split("\0")) {
+            if (!entry.isEmpty()) {
+                Path p = Path.of(entry);
+                paths.add((p.isAbsolute() ? p : root.resolve(p)).normalize());
+            }
+        }
+        return paths;
     }
 
     /** Other places build logic can hide: extra script plugins under gradle/ and buildSrc/. */
@@ -18165,13 +20460,14 @@ public class IntegrityCheck {
         return 1;
     }
 
-    static void scanTree(Path root, Path dir, Kind kind, Charset encoding, List<Finding> findings) throws IOException {
+    static void scanTree(Path root, Path dir, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
+            throws IOException {
         if (!Files.isDirectory(dir)) {
             return;
         }
         String ext = kind == Kind.FEATURE ? ".feature" : ".java";
         for (Path p : files(dir, p -> p.toString().endsWith(ext))) {
-            scanFile(root, p, kind, encoding, findings);
+            scanFile(root, p, kind, encoding, scanned, findings);
         }
     }
 
@@ -18183,15 +20479,16 @@ public class IntegrityCheck {
         }
     }
 
-    static void scanFile(Path root, Path file, Kind kind, List<Finding> findings) throws IOException {
-        scanFile(root, file, kind, StandardCharsets.UTF_8, findings);
-    }
-
-    static void scanFile(Path root, Path file, Kind kind, Charset encoding, List<Finding> findings) throws IOException {
+    static void scanFile(Path root, Path file, Kind kind, Charset encoding, Set<Path> scanned, List<Finding> findings)
+            throws IOException {
         if (!Files.isRegularFile(file)) {
             return;
         }
-        String rel = root.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+        Path norm = file.toAbsolutePath().normalize();
+        if (!scanned.add(norm)) {
+            return;
+        }
+        String rel = root.relativize(norm).toString().replace('\\', '/');
         byte[] bytes = bytes(file);
         // Lenient on purpose: a byte that is not valid in the charset becomes U+FFFD and the scan goes on.
         String content = new String(bytes, encoding);
@@ -19242,7 +21539,8 @@ public class IntegrityCheck {
 
     static boolean allowed(Finding f, List<Allow> allows) {
         for (Allow a : allows) {
-            if (a.ruleId().equals(f.rule().id()) && a.matcher().matches(Path.of(f.path()))) {
+            if (a.ruleId().equals(f.rule().id()) && (a.line() < 0 || a.line() == f.line())
+                    && a.matcher().matches(Path.of(f.path()))) {
                 return true;
             }
         }
@@ -19261,7 +21559,14 @@ public class IntegrityCheck {
             }
             String[] parts = line.split("\\s+");
             if (parts.length >= 2) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + parts[0]), parts[1]));
+                String glob = parts[0];
+                int allowLine = -1;
+                Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
+                if (lm.matches()) {
+                    glob = lm.group(1);
+                    allowLine = Integer.parseInt(lm.group(2));
+                }
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
             }
         }
         return list;

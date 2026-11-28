@@ -3,6 +3,114 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.8.0 — 2026-11-28
+
+Шардирование `gherkinMutantsRun` по целым `.feature`-файлам в независимых параллельных JVM без ослабления проверок порядка и
+контролей, однократная кэшируемая компиляция Java-инструментов набора и потоковый построчный разбор NDJSON без загрузки
+потока целиком в память, встроенный отчёт о самых медленных сценариях/мутантах и шагах с точным обратным маппингом строк
+исходного `.feature`, подавление ожидаемых стектрейсов падений мутантов на всех уровнях `LogLevel`, правило `F3` в
+`integrity-allowlist.txt`, закрытие базовых пробелов эквивалентности ускоренного прогона (`GlueImpact`, инвалидация кэша
+мутантов, PIT при правке unit-тестов в `scope=changed`, реальные `sourceSets` в `integrityCheck`, обновления `install.sh`) и
+параллельная матрица модулей в `.github/workflows/gauntlet.yml` со сводным обязательным статус-чеком `gauntlet`.
+
+### Что было до правок (база, ревизия 4.7.2)
+
+- При правке общего класса шагов или трансформеров `gherkinMutantsRun` запускал все сгенерированные сценарии последовательно
+  в одной JVM (`maxParallelForks = 1`), недогружая 4-vCPU раннер GitHub Actions (45–160 минут на крупном модуле).
+- Все восемь вызовов single-file Java-инструментов набора компилировали исходники заново при каждом запуске задачи, а
+  `GherkinMutator` читал `messages/*.ndjson` целиком в память через `Files.readAllLines`.
+- В `TEST-*.xml` фиксируется только общее время сценария: медленный шаг, умножаемый на сотни мутантов, не был виден в выводе
+  `acceptanceCheck` и `gherkinMutation`, а проектный `testLogging` или запуск с `--info`/`--debug` печатал в лог тысячи
+  ожидаемых стектрейсов убитых мутантов.
+- Непараметризуемые операционные пробы и smoke-сценарии не имели отдельного правила в `integrity-allowlist.txt` для
+  `GHERKIN VACUOUS`.
+- В `scope=changed` и ускоренном режиме оставались пять базовых пробелов: `GlueImpact` терял полиморфные вызовы через
+  интерфейсы JDK/библиотек с дженериками (bridge-методы); `computeMutantEnvStamp` не учитывал `gradle/`, `buildSrc/`,
+  `acceptance.inputs`, `-P`/`-D`, `systemProperties`, `jvmArgs` и переменные окружения; ослабление или удаление unit-теста без
+  правки `src/main` пропускало PIT (`no production classes changed`); `integrityCheck` смотрел только фиксированные
+  `src/{main,test,acceptanceTest}`; `install.sh` не делал preflight исходников до записи и при обновлении оставлял
+  неизменённые управляемые роли и workflow старыми (`*.gauntlet.new`).
+- `.github/workflows/gauntlet.yml` исполнял все охраняемые модули последовательно в одном job и гонял незатронутый второй
+  модуль даже на PR, меняющем только один каталог сервиса.
+
+### Что изменилось
+
+- **Топ самых медленных сценариев, мутантов и шагов и точный маппинг строк (`gauntlet/tools/GherkinMutator.java`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/config/gauntlet.properties`):** добавлен параметр `--slow-top N` (`gherkin.slowTop`,
+  по умолчанию `10`, `0` — выкл.). `acceptanceCheck` (`no-skipped`) и `gherkinMutation` (`verdict`) потоково читают
+  `testStepResult.duration` и `pickle.steps` из потока сообщений Cucumber (Cucumber 7 и 8), переводят строки сгенерированных
+  шагов обратно в точные номера строк исходного `.feature` через `sourceLineMap` по исходному `.feature` и печатают топ самых
+  медленных сценариев/мутантов и шагов; `xmlClean` итерирует по кодовым точкам Unicode (`U+10000..U+10FFFF` сохраняются).
+- **Тихий лог `gherkinMutantsRun` на всех уровнях `LogLevel` (`gauntlet/gauntlet.gradle`):** `silenceMutantTestLogging`
+  применяет `quietTestLogging` к `task.testLogging` и всем уровням `org.gradle.api.logging.LogLevel.values()` (`--info`,
+  `--debug` и т. д.), подавляя ожидаемые стектрейсы убитых мутантов при сохранении полного вывода падений на `acceptanceTest`.
+- **Пошардовый параллелизм `gherkinMutantsRun` по целым фичам (`gauntlet/tools/GherkinMutator.java`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/config/gauntlet.properties`):** `GherkinMutator generate --shards K` раскладывает
+  целые исходные `.feature` со всеми их `cN`, мутантами и `zN` по каталогам `mutants/s1..sK` жадным алгоритмом LPT и пишет
+  `mutants/shards.txt`. Подкласс `GherkinMutantsTest` запускает шарды параллельно в отдельных дочерних JVM с чистым
+  `task.environment` (`pb.environment().clear()`), сохраняя `Test.defaultCharacterEncoding` задачи, через `GherkinMutator
+  run-shard` (`LauncherFactory.openSession()`), а при активном `org.gradle.test-retry` (`maxRetries > 0`) или неконсольном
+  `cucumber.plugin` (включая пользовательские классы без `:path`), а также без скомпилированного `GherkinMutator` (рядом с JVM
+  задачи нет `javac`: шард из исходника читал бы его в `defaultCharacterEncoding` задачи) автоматически откатывается к `1`
+  шарду. В `verdict`
+  `readShardPlan` безусловно проверяет изоляцию, полноту и пошардовый лимит потоков против `shards.txt` вместе с `overlaps` и
+  `bracket`. По умолчанию `gherkin.shards=1` локально и на 2-vCPU раннерах; в CI `-Pgauntlet.gherkinShards=2` включается
+  автоматически при `nproc >= 4`, если проект не задал `gherkin.shards` явно.
+- **Однократная компиляция Java-инструментов и потоковый разбор NDJSON (`gauntlet/gauntlet.gradle`,
+  `gauntlet/tools/GherkinMutator.java`):** `compiledGauntletTools` один раз компилирует все шесть `gauntlet/tools/*.java` в
+  `${gradleUserHomeDir}/caches/gauntlet-tools/<stamp>` (с резервом в `build/gauntlet/tool-classes` и откатом к source-launch
+  при отсутствии `javac`), устраняя повторную компиляцию на каждом вызове задачи; `readStream` и `readAcceptanceStream`
+  читают NDJSON построчно через `BufferedReader` в компактные записи `PickleDef`/`StartedRun`.
+- **Правило `F3` в `integrity-allowlist.txt` (`gauntlet/tools/GherkinMutator.java`, `gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/config/integrity-allowlist.txt`):** запись `<path-glob> F3` или `<path-glob>:<line> F3`
+  позволяет человеку точечно освободить непараметризуемый сценарий от `GHERKIN VACUOUS`.
+- **Закрытие базовых пробелов эквивалентности (`gauntlet/tools/GherkinMutator.java`, `gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/hooks/stop_gate.py`, `gauntlet/install.sh`):** `GlueImpact` связывает вызовы внешних
+  платформенных и библиотечных интерфейсов с их реализациями в glue через синтетические bridge-методы и сохраняет виртуальную
+  диспетчеризацию проектных переопределений методов `java.lang.Object` (`equals`, `hashCode`, `toString`), а изменённый,
+  добавленный или удалённый метод существующего класса glue, который может переопределять метод типа вне glue (методы
+  `Object`, интерфейсы и суперклассы JDK и библиотек — их зовёт код вне glue: `Objects.hashCode`, `HashMap`, колбэк
+  библиотеки), мутирует все фичи; правка
+  `acceptance.inputs` в `scope=changed` включает все фичи модуля, `acceptance.env` объявлен хешируемым входом `acceptanceTest`,
+  `test.inputs` объявлены входами `pitest`, а `computeMutantEnvStamp` хеширует эффективные параметры `JavaForkOptions`
+  (`enableAssertions`, `debug`, `defaultCharacterEncoding`, `minHeapSize`, `maxHeapSize`, `bootstrapClasspath`) и содержимое
+  `@argfile` относительно `workingDir` (при нечитаемом входе выполняется свежий прогон без кэша); при правке или удалении
+  файлов `src/test` или `test.inputs` в `scope=changed` PIT мутирует весь `${basePackage}.*`; `stop_gate.py` читает пути из Git через `-z` NUL-разделители; `integrityCheck`
+  получает реальные `sourceSets` сборки; `install.sh` проверяет комплектность всех четырёх ролей (`checker.md` включён), отсекает
+  симлинки, ведёт `.claude/.gauntlet-manifest.json` и распознаёт штатные SHA-256 предыдущих релизов (включая `4.7.2`) для
+  обновления неизменённых файлов на месте.
+- **Матричный прогон модулей и сводный статус-чек в CI (`.github/workflows/gauntlet.yml`, `gauntlet/CLAUDE.md`,
+  `gauntlet/README.md`):** workflow разделён на `plan` (все охраняемые сборки на любом событии) → `build`
+  (`strategy.matrix`, `fail-fast: false`, автовыбор `gherkinShards=2` при `nproc >= 4`, зеркало Maven Central в GCS,
+  `stop_gate.py --verify-ran gauntlet`) → агрегатор `gauntlet` (`if: always()`), сохраняющий имя обязательного статус-чека для
+  branch protection.
+- **Контракт fail-closed для сужений, ночной прогон и локальный кэш (решения владельца 2026-11-28; `gauntlet/gauntlet.gradle`,
+  `gauntlet/tools/GherkinMutator.java`, `.github/workflows/gauntlet.yml`, `gauntlet/README.md`, `docs/decisions.md`,
+  `gauntlet-method-universal.md`):** сужение области проверки допустимо, только когда анализ доказал, что остальное не
+  задето; где не уверен — полная область. Поэтому убраны сужение целей PIT по константному пулу, фильтр матрицы CI по путям
+  диффа (сборку задевает чужая через `includeBuild`, зависимость проекта, объявленный вход) и узкий `GlueImpact` для
+  переопределений внешних методов. Ночной `schedule` (`cron: '17 1 * * *'`) гоняет все сборки с `-Pgauntlet.scope=all`, а
+  группа `concurrency` включает `github.event_name`, чтобы ночной прогон и PR не отменяли друг друга. Кэш верифицированных
+  мутантов (`verified.sha256`, `verified-features/`) — локальный ускоритель: при `CI=true` или `GITHUB_ACTIONS=true` он не
+  читается и не пишется. Правило 10 метода: с третьего раунда внешнего ревью принимаются только находки в коде последней
+  правки; воспроизводимое на базе уходит в issue.
+
+### Размеры изменившихся файлов манифеста бандла (байты, 4.7.2 → 4.8.0)
+
+| Путь в бандле | 4.7.2 | 4.8.0 |
+|---|---|---|
+| `.github/workflows/gauntlet.yml` | 10322 | 15521 |
+| `gauntlet/CLAUDE.md` | 79188 | 81129 |
+| `gauntlet/README.md` | 157671 | 159719 |
+| `gauntlet/config/gauntlet.properties` | 8765 | 9621 |
+| `gauntlet/config/integrity-allowlist.txt` | 872 | 1141 |
+| `gauntlet/gauntlet.gradle` | 102903 | 133018 |
+| `gauntlet/hooks/selftest.py` | 182551 | 191585 |
+| `gauntlet/hooks/stop_gate.py` | 29668 | 31621 |
+| `gauntlet/install.sh` | 17035 | 22173 |
+| `gauntlet/tools/GherkinMutator.java` | 201724 | 260584 |
+| `gauntlet/tools/IntegrityCheck.java` | 77690 | 80065 |
+
 ## Ревизия 4.7.2 — 2026-11-26
 
 Пофайловый кэш верифицированных `.feature`-файлов в `gherkinMutation` без ослабления проверок, зеркало Maven Central в
@@ -64,7 +172,7 @@ Google Cloud Storage для холодных раннеров GitHub Actions, я
 ## Ревизия 4.7.1 — 2026-11-26
 
 Точечное исправление разбора шагов-хуков (`HookTestStep`) в `GherkinMutator.GlueImpact.testCaseImpacted`, обнаруженное на
-живом прогоне `contract-service` (`521` сценарий, `47` фич, Cucumber-JVM 8.0.1).
+живом прогоне эталонного сервиса (`521` сценарий, `47` фич, Cucumber-JVM 8.0.1).
 
 ### Что было до правок (база, ревизия 4.7)
 

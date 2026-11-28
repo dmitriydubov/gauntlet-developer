@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.7.2: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.8.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят и тестами не запускаются. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, single-file инструменты, установщик, shell-шаги CI и механическую сверку отчётов сабагентов. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.7.2 (2026-11-26)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.8.0 (2026-11-28)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,23 @@
 
 ## Ревизии
 
+- **4.8.0 (2026-11-28)** — шардирование `gherkinMutantsRun` по целым `.feature`-файлам в независимых параллельных JVM
+  (`gherkin.shards`, `-Pgauntlet.gherkinShards=K`, по умолчанию `1` локально и на 2-vCPU раннерах, `2` в CI при `nproc >= 4`,
+  с автоматическим откатом к `1` при `org.gradle.test-retry` или неконсольном `cucumber.plugin`) через JUnit Platform
+  `LauncherSession` с чистым окружением `task.environment`, сохранением `Test.defaultCharacterEncoding` и безусловной
+  пошардовой проверкой изоляции и лимита потоков (`shards.txt`), `overlaps`/`bracket` в `verdict`; однократная кэшируемая
+  компиляция `gauntlet/tools/*.java` в `${GRADLE_USER_HOME}/caches/gauntlet-tools/` и потоковый построчный разбор NDJSON без
+  загрузки файла целиком в память; топ самых медленных сценариев/мутантов и шагов с обратным маппингом строк исходного `.feature`
+  (`sourceLineMap`, `gherkin.slowTop`); подавление ожидаемых стектрейсов убитых мутантов на всех уровнях `LogLevel`
+  (`--info`/`--debug`); правило `F3` в `integrity-allowlist.txt` (`<path-glob>[:<line>] F3`) для исключений `GHERKIN VACUOUS`;
+  закрытие пробелов `GlueImpact` на внешних интерфейсах/bridge-методах и проектных переопределениях `java.lang.Object`
+  (изменённое переопределение метода вне glue мутирует все фичи), включения всех фич в `scope=changed` при правке
+  `acceptance.inputs`, входов `acceptance.env` на `acceptanceTest` и `test.inputs` на `pitest`, инвалидации кэша
+  верифицированных фич (`JavaForkOptions`, `@argfile`, `-P`/`-D`, `environment`; в CI кэш не используется), PIT по всему
+  `basePackage.*` при правке unit-тестов в `scope=changed`, чтения путей в `stop_gate.py` через `-z`, реальных `sourceSets`
+  в `integrityCheck`, миграции штатных SHA-256 с `4.7.2` в `install.sh` и параллельной матрицы всех охраняемых сборок в
+  `.github/workflows/gauntlet.yml` (`plan` → `build` `strategy.matrix` → сводный статус-чек `gauntlet`, ночной
+  `schedule` с `-Pgauntlet.scope=all`); контракт fail-closed для сужений проверки (метод, п. 28 раздела 1.1).
 - **4.7.2 (2026-11-26)** — пофайловый кэш верифицированных фич в `gherkinMutation`
   (`build/gherkin-mutation/verified-features/<envStamp>.tsv` в `GherkinMutator --verified-cache` и `gauntlet.gradle`,
   исключающий повторный прогон уже подтверждённых `.feature` при правке соседней `.feature` на том же рантайме), явная

@@ -24,7 +24,10 @@ jobs:
     env:
       LC_ALL: C.UTF-8         # the scenarios compile classes and files with non-ASCII names
     steps:
+      # full history: the upgrade scenario installs over the released 4.7.2 bundle read from its commit
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'

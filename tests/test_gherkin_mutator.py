@@ -108,9 +108,9 @@ def enum_rejected(*glue_frames):
                   frames=("java.base/java.lang.Enum.valueOf(Enum.java:293)",) + glue_frames + (STEP_FRAME,))
 
 
-def step_frame(line):
+def step_frame(line, scenario_id="m1"):
     """The step frame of a step on another line of the generated feature."""
-    return STEP_FRAME.replace(".feature:5)", f".feature:{line})")
+    return STEP_FRAME.replace("/m1.feature:5)", f"/{scenario_id}.feature:{line})")
 
 
 def merged(exc_type=ASSERTION, message="expected: <10> but was: <18>", frames=(GLUE_FRAME, STEP_FRAME),
@@ -145,7 +145,7 @@ def attempts(name, runs, merge):
     return cases
 
 
-def write_results(directory, cases):
+def write_results(directory, cases, file_name=f"TEST-{ENGINE}.xml"):
     """cases: [(testcase name, body)], body = '' for a passed scenario."""
     failures = sum(1 for _, body in cases if "<failure" in body or "<error" in body)
     skipped = sum(1 for _, body in cases if "<skipped" in body)
@@ -156,7 +156,7 @@ def write_results(directory, cases):
         head = f'  <testcase name={quoteattr(name)} classname="{ENGINE}" time="0.004"'
         xml.append(head + "/>\n" if not body else head + ">\n" + body + "  </testcase>\n")
     xml += ["  <system-out><![CDATA[]]></system-out>\n", "  <system-err><![CDATA[]]></system-err>\n", "</testsuite>\n"]
-    write(os.path.join(directory, f"TEST-{ENGINE}.xml"), "".join(xml))
+    write(os.path.join(directory, file_name), "".join(xml))
 
 
 def write_manifest(directory, mutants, controls):
@@ -1948,6 +1948,113 @@ class GlueImpactScope(Sandbox):
         self.assertIn("removed or re-scoped hook p/Steps#reset", out)
         self.assertEqual(3, len(self.mutated_features()))
 
+    def test_external_functional_interface_implementation_is_tracked_across_bridge_methods(self):
+        base = {
+            "p/LenientCheck.java": (
+                "package p;\nimport java.util.function.BiConsumer;\n"
+                "public class LenientCheck implements BiConsumer<Integer, Integer> {\n"
+                "    @Override public void accept(Integer a, Integer b) {\n"
+                "        if (!a.equals(b)) throw new AssertionError();\n"
+                "    }\n}\n"
+            ),
+            "p/Steps.java": (
+                "package p;\nimport io.cucumber.java.en.*;\nimport java.util.function.BiConsumer;\n"
+                "public class Steps {\n"
+                "    private final BiConsumer<Integer, Integer> check = new LenientCheck();\n"
+                "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+                "    @When(\"step B gets {int}\") public void stepB(int x) { check.accept(x, x); }\n"
+                "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+                "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+            ),
+        }
+        head = {
+            **base,
+            "p/LenientCheck.java": (
+                "package p;\nimport java.util.function.BiConsumer;\n"
+                "public class LenientCheck implements BiConsumer<Integer, Integer> {\n"
+                "    @Override public void accept(Integer a, Integer b) {}\n}\n"
+            ),
+        }
+        step_defs = [
+            ("sdA", "p.Steps", "stepA", ["int"]),
+            ("sdB", "p.Steps", "stepB", ["int"]),
+            ("sdC", "p.Steps", "stepC", ["int"]),
+            ("sdR", "p.Steps", "result", ["int"]),
+        ]
+        cases = [
+            ("features/f_a.feature", ["sdA", "sdR"], [], ["int"]),
+            ("features/f_b.feature", ["sdB", "sdR"], [], ["int"]),
+            ("features/f_c.feature", ["sdC", "sdR"], [], ["int"]),
+        ]
+        code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn(
+            "glue impact affects global glue (changed override of a method outside the glue p/LenientCheck#accept)"
+            " - every feature is mutated", out)
+        self.assertEqual(3, len(self.mutated_features()))
+
+    def three_feature_cases(self):
+        step_defs = [
+            ("sdA", "p.Steps", "stepA", ["int"]),
+            ("sdB", "p.Steps", "stepB", ["int"]),
+            ("sdC", "p.Steps", "stepC", ["int"]),
+            ("sdR", "p.Steps", "result", ["int"]),
+        ]
+        cases = [
+            ("features/f_a.feature", ["sdA", "sdR"], [], ["int"]),
+            ("features/f_b.feature", ["sdB", "sdR"], [], ["int"]),
+            ("features/f_c.feature", ["sdC", "sdR"], [], ["int"]),
+        ]
+        return step_defs, cases
+
+    def test_inherited_object_override_reached_only_from_platform_code_mutates_every_feature(self):
+        steps = (
+            "package p;\nimport io.cucumber.java.en.*;\nimport java.util.Objects;\npublic class Steps {\n"
+            "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+            "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+            "        if (Objects.hashCode(new Child()) != x) throw new AssertionError();\n"
+            "    }\n"
+            "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+            "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+        )
+        base = {
+            "p/Parent.java": "package p;\npublic class Parent {\n    @Override public int hashCode() { return 10; }\n}\n",
+            "p/Child.java": "package p;\npublic class Child extends Parent {}\n",
+            "p/Steps.java": steps,
+        }
+        head = {**base, "p/Parent.java": "package p;\npublic class Parent {\n    @Override public int hashCode() { return 0; }\n}\n"}
+        step_defs, cases = self.three_feature_cases()
+        code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn("changed override of a method outside the glue p/Parent#hashCode", out)
+        self.assertEqual(3, len(self.mutated_features()))
+
+    def test_changed_helper_that_overrides_nothing_outside_the_glue_still_narrows(self):
+        def check(body):
+            return (
+                "package p;\nimport java.util.function.IntPredicate;\n"
+                "public class Check implements IntPredicate {\n"
+                "    @Override public boolean test(int v) { return v > 0; }\n"
+                "    public boolean exact(int v) { return " + body + "; }\n}\n"
+            )
+        steps = (
+            "package p;\nimport io.cucumber.java.en.*;\npublic class Steps {\n"
+            "    private final Check check = new Check();\n"
+            "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+            "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+            "        if (!check.exact(x)) throw new AssertionError();\n"
+            "    }\n"
+            "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+            "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+        )
+        base = {"p/Check.java": check("v == 10"), "p/Steps.java": steps}
+        head = {**base, "p/Check.java": check("true")}
+        step_defs, cases = self.three_feature_cases()
+        code, out = self.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn("glue impact narrowed scope to 1 of 3 feature file(s)", out)
+        self.assertEqual(["features/f_b.feature"], self.mutated_features())
+
 
 class VerifiedCache(Sandbox):
     """Per-feature verified cache (--verified-cache): saves green features even when another feature fails, skips them
@@ -2025,5 +2132,396 @@ class VerifiedCache(Sandbox):
         self.assertIn("Gherkin mutation: OK", out)
 
 
+class ShardingAndSlowestReportTests(Sandbox):
+
+    def write_sized_feature(self, name, rows):
+        body = "\n".join(f"      | {10 * (i + 1)} | {20 * (i + 1)} |" for i in range(rows))
+        write(self.path("features", name), f"""Feature: {name}
+  Scenario Outline: Calc {name}
+    When input is <a>
+    Then output is <b>
+    Examples:
+      | a | b |
+{body}
+""")
+
+    def test_generate_shards_distributes_whole_features_greedily_and_keeps_controls_with_mutants(self):
+        # heavy.feature: 2 rows -> 4 mutants + 4 controls = 8 scenarios
+        # m1.feature & m2.feature: 1 row each -> 2 mutants + 2 controls = 4 scenarios each
+        # Greedy LPT across 2 shards balances s1=8 (heavy) and s2=8 (mid1 + mid2), keeping each feature's cN/m*/zN together
+        self.write_sized_feature("heavy.feature", 2)
+        self.write_sized_feature("mid1.feature", 1)
+        self.write_sized_feature("mid2.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", "--shards", "2", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        self.assertIn("8 mutant(s) + 8 control(s) from 3 feature file(s) in scope -> mutants (2 shards: s1=8, s2=8)", out)
+        shards = kit.read(self.path("mutants", "shards.txt")).splitlines()
+        self.assertEqual(["s1", "s2"], shards)
+        s1_files = set(os.listdir(self.path("mutants", "s1")))
+        s2_files = set(os.listdir(self.path("mutants", "s2")))
+        self.assertTrue(s1_files.isdisjoint(s2_files))
+        self.assertEqual(8, len(s1_files))
+        self.assertEqual(8, len(s2_files))
+        # Every row's cN, m*, and zN live in the same shard
+        by_feature = {}
+        for r in self.manifest():
+            fname = r[0] + ".feature"
+            shard = "s1" if fname in s1_files else "s2"
+            by_feature.setdefault(r[1], set()).add(shard)
+        for feat, feat_shards in by_feature.items():
+            self.assertEqual(1, len(feat_shards), f"{feat} split across {feat_shards}")
+        self.assertNotEqual(by_feature["features/heavy.feature"], by_feature["features/mid1.feature"])
+
+        # Single feature in scope falls back to flat directory (no empty shards)
+        shutil.rmtree(self.path("features"))
+        self.write_sized_feature("only.feature", 1)
+        code2, out2 = tool("generate", "--features", "features", "--out", "mutants", "--shards", "3", cwd=self.dir)
+        self.assertEqual(0, code2, out2)
+        self.assertFalse(os.path.exists(self.path("mutants", "shards.txt")))
+        self.assertTrue(os.path.isfile(self.path("mutants", "m1.feature")))
+
+    def test_verdict_judges_multi_shard_streams_and_reports_top_slowest_mutants_and_steps(self):
+        self.write_sized_feature("alpha.feature", 1)
+        self.write_sized_feature("beta.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", "--shards", "2", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        s1_ids = [f[:-8] for f in sorted(os.listdir(self.path("mutants", "s1"))) if f.endswith(".feature")]
+        s2_ids = [f[:-8] for f in sorted(os.listdir(self.path("mutants", "s2"))) if f.endswith(".feature")]
+
+        # Write per-shard JUnit XMLs and per-shard NDJSON streams with step durations (simulating concurrent shards at t=0..)
+        def shard_ndjson(path, ids, step_durations_ms):
+            evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+            for idx, cid in enumerate(ids):
+                uri = f"file:///work/mutants/{cid}.feature"
+                evs.append({"gherkinDocument": {"uri": uri, "feature": {"location": {"line": 1, "column": 1}, "children": [
+                    {"scenario": {"id": f"sc-{cid}", "location": {"line": 3, "column": 3}, "steps": [
+                        {"id": f"ast-st-{cid}", "location": {"line": 5, "column": 5}}
+                    ]}}
+                ]}}})
+                evs.append({"pickle": {"id": f"pk-{cid}", "uri": uri, "name": f"{cid.upper()} | Calc",
+                                       "astNodeIds": [f"sc-{cid}"],
+                                       "steps": [{"id": f"ps-{cid}", "text": f"output is checked for {cid}",
+                                                  "astNodeIds": [f"ast-st-{cid}"]}]}})
+                evs.append({"testCase": {"id": f"tc-{cid}", "pickleId": f"pk-{cid}",
+                                         "testSteps": [{"id": f"ts-{cid}", "pickleStepId": f"ps-{cid}"}]}})
+            t = 0
+            for cid in ids:
+                dur = step_durations_ms.get(cid, 12)
+                evs.append({"testCaseStarted": {"id": f"run-{cid}", "testCaseId": f"tc-{cid}", "timestamp": stamp(t)}})
+                status = "PASSED" if cid[0] in ("c", "z") else "FAILED"
+                ns = dur * 1_000_000
+                evs.append({"testStepFinished": {
+                    "testCaseStartedId": f"run-{cid}", "testStepId": f"ts-{cid}",
+                    "testStepResult": {"status": status,
+                                       "duration": {"seconds": ns // 1_000_000_000, "nanos": ns % 1_000_000_000}}
+                }})
+                evs.append({"testCaseFinished": {"testCaseStartedId": f"run-{cid}", "timestamp": stamp(t + dur + 2)}})
+                t += dur + 5
+            write(path, "".join(json.dumps(e) + "\n" for e in evs))
+
+        cases_s1 = [(control_name(cid) if cid[0] in ("c", "z") else mutant_name(int(cid[1:])),
+                     PASSED if cid[0] in ("c", "z") else thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, cid))))
+                    for cid in s1_ids]
+        cases_s2 = [(control_name(cid) if cid[0] in ("c", "z") else mutant_name(int(cid[1:])),
+                     PASSED if cid[0] in ("c", "z") else thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, cid))))
+                    for cid in s2_ids]
+        write_results(self.results, cases_s1, file_name="TEST-gherkin-shard-s1.xml")
+        write_results(self.results, cases_s2, file_name="TEST-gherkin-shard-s2.xml")
+        shard_ndjson(self.path("messages", "s1-jvm-1.ndjson"), s1_ids, {"m1": 45200, "m2": 150})
+        shard_ndjson(self.path("messages", "s2-jvm-1.ndjson"), s2_ids, {"m3": 3200, "m4": 80})
+
+        code_v, out_v = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", "--slow-top", "2", cwd=self.dir)
+        self.assertEqual(0, code_v, out_v)
+        self.assertIn("Gherkin mutation: 4 mutant(s) - 4 killed, 0 survived, 0 error(s); 4 control(s) - 4 passed", out_v)
+        self.assertIn("Gherkin mutation slowest scenario(s) (top 2 of 8):", out_v)
+        self.assertIn("45202.0 ms  m1  features/alpha.feature:7 \"Calc alpha.feature\" a: 10 -> ", out_v)
+        self.assertIn("step :4 [FAILED 45200.0 ms] output is checked for m1", out_v)
+        self.assertIn("Gherkin mutation slowest step(s) (top 2 of 8):", out_v)
+        self.assertIn("Gherkin mutation: OK", out_v)
+
+        # --slow-top 0 suppresses timing tables
+        code_z, out_z = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", "--slow-top", "0", cwd=self.dir)
+        self.assertEqual(0, code_z, out_z)
+        self.assertNotIn("slowest", out_z)
+
+        # Merging 2 shards into 1 message stream while shards.txt lists 2 shards MUST fail runOrder
+        shutil.rmtree(self.path("messages"))
+        shard_ndjson(self.path("messages", "merged-single.ndjson"), s1_ids + s2_ids, {})
+        code_bad, out_bad = tool("verdict", "--mutants", "mutants", "--results", "results",
+                                 "--messages", "messages", cwd=self.dir)
+        self.assertEqual(1, code_bad, out_bad)
+        self.assertIn("shards.txt declares 2 shards (s1, s2), but only 1 Cucumber message stream(s) were recorded", out_bad)
+        self.assertIn("mixed scenarios from multiple shards (s1, s2)", out_bad)
+
+    def test_slowest_steps_map_second_outline_back_to_exact_original_feature_line(self):
+        write(self.path("features", "multi.feature"), """Feature: Multi outline
+  Background:
+    Given stand is ready
+
+  Scenario Outline: First outline
+    When first input is <x>
+    Then first output is <y>
+    Examples:
+      | x | y |
+      | 1 | 2 |
+
+  # Comment block pushing second outline down to original lines 15..20
+  # Second comment line
+  # Third comment line
+  Scenario Outline: Second outline
+    When second input is <a>
+    Then second output is <b>
+    Examples:
+      | a  | b  |
+      | 10 | 20 |
+""")
+        code, out = tool("generate", "--features", "features", "--out", "mutants", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        # m3 & m4 belong to Second outline; in generated m3.feature Background is at line 4, When at 6, Then at 7,
+        # while in original features/multi.feature When is at line 16 and Then is at line 17!
+        ordered_ids = ["c1", "m1", "m2", "z1", "c2", "m3", "m4", "z2"]
+        evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+        cases = []
+        t = 0
+        for cid in ordered_ids:
+            uri = f"file:///work/mutants/{cid}.feature"
+            gen_line = 7
+            evs.append({"gherkinDocument": {"uri": uri, "feature": {"location": {"line": 1, "column": 1}, "children": [
+                {"scenario": {"id": f"sc-{cid}", "location": {"line": 5, "column": 3}, "steps": [
+                    {"id": f"ast-{cid}", "location": {"line": gen_line, "column": 5}}
+                ]}}
+            ]}}})
+            evs.append({"pickle": {"id": f"pk-{cid}", "uri": uri, "name": f"{cid.upper()} | S",
+                                   "astNodeIds": [f"sc-{cid}"],
+                                   "steps": [{"id": f"ps-{cid}", "text": f"second output for {cid}",
+                                              "astNodeIds": [f"ast-{cid}"]}]}})
+            evs.append({"testCase": {"id": f"tc-{cid}", "pickleId": f"pk-{cid}",
+                                     "testSteps": [{"id": f"ts-{cid}", "pickleStepId": f"ps-{cid}"}]}})
+            dur = 9500 if cid == "m3" else 5
+            evs.append({"testCaseStarted": {"id": f"run-{cid}", "testCaseId": f"tc-{cid}", "timestamp": stamp(t)}})
+            ns = dur * 1_000_000
+            evs.append({"testStepFinished": {
+                "testCaseStartedId": f"run-{cid}", "testStepId": f"ts-{cid}",
+                "testStepResult": {"status": "PASSED" if cid[0] in ("c", "z") else "FAILED",
+                                   "duration": {"seconds": ns // 1_000_000_000, "nanos": ns % 1_000_000_000}}
+            }})
+            evs.append({"testCaseFinished": {"testCaseStartedId": f"run-{cid}", "timestamp": stamp(t + dur + 1)}})
+            t += dur + 3
+            if cid[0] in ("c", "z"):
+                cases.append((control_name(cid), PASSED))
+            else:
+                cases.append((mutant_name(int(cid[1:])), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(gen_line, cid)))))
+        write_results(self.results, cases)
+        write(self.path("messages", "jvm-1.ndjson"), "".join(json.dumps(e) + "\n" for e in evs))
+        code_v, out_v = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", "--slow-top", "1", cwd=self.dir)
+        self.assertEqual(0, code_v, out_v)
+        self.assertIn("9500.0 ms  features/multi.feature:17 [FAILED] second output for m3", out_v)
+        self.assertIn("step :17 [FAILED 9500.0 ms] second output for m3", out_v)
+
+    def test_vacuous_scenario_allowlist_f3_by_line_and_by_glob(self):
+        write(self.path("features", "mixed.feature"), """Feature: Mixed
+  Scenario: Operational probe at line 2
+    When health endpoint is called
+    Then status is UP
+
+  Scenario: Unexempted vacuous at line 6
+    When ping is sent
+    Then pong returns
+
+  Scenario Outline: Parameterized
+    When x is <a>
+    Examples:
+      | a  |
+      | 10 |
+""")
+        allow = self.path("gauntlet", "config", "integrity-allowlist.txt")
+        # 1. Line-specific F3 exempts line 2, still catches line 6!
+        write(allow, "features/mixed.feature:2 F3 # operational readiness probe\n")
+        code1, out1 = tool("generate", "--features", "features", "--out", "mutants",
+                           "--root", self.dir, "--allowlist", allow, cwd=self.dir)
+        self.assertEqual(1, code1, out1)
+        self.assertNotIn("mixed.feature:2", out1)
+        self.assertIn("GHERKIN VACUOUS features/mixed.feature:6", out1)
+
+        # 2. Exempting both line 2 and line 6 passes and prints accepted F3 count
+        write(allow, "features/mixed.feature:2 F3\nfeatures/mixed.feature:6 F3\n")
+        code2, out2 = tool("generate", "--features", "features", "--out", "mutants",
+                           "--root", self.dir, "--allowlist", allow, cwd=self.dir)
+        self.assertEqual(0, code2, out2)
+        self.assertIn("2 vacuous scenario(s) accepted by F3", out2)
+
+    def test_xml_clean_preserves_supplementary_unicode_and_strips_invalid_chars(self):
+        self.write_sized_feature("emoji.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        # Exercise GherkinMutator.writeShardXml directly with 🚀 (U+1F680), formfeed 0x0C, and lone surrogate 0xD83D
+        driver = self.path("drv", "XmlDriver.java")
+        write(driver, f"""import java.nio.file.Path;
+import java.util.List;
+public class XmlDriver {{
+    public static void main(String[] args) throws Exception {{
+        String rocket = new String(Character.toChars(0x1F680));
+        String dirty = "boom " + rocket + "\\u000c" + '\\ud83d';
+        GherkinMutator.writeShardXml(
+            Path.of(args[0]), "s1",
+            List.of(
+                new GherkinMutator.XmlCase("{control_name("c1")}", "C", 1_000_000L, "passed", "", "", ""),
+                new GherkinMutator.XmlCase("{control_name("z1")}", "C", 1_000_000L, "passed", "", "", ""),
+                new GherkinMutator.XmlCase("{mutant_name(1)}", "C", 2_000_000L, "failed", "{ASSERTION}", dirty,
+                    dirty + "\\n    at {GLUE_FRAME}\\n    at {step_frame(4, "m1")}"),
+                new GherkinMutator.XmlCase("{mutant_name(2)}", "C", 2_000_000L, "failed", "{ASSERTION}", dirty,
+                    dirty + "\\n    at {GLUE_FRAME}\\n    at {step_frame(5, "m2")}")
+            ),
+            6_000_000L, "out " + dirty, "err " + dirty
+        );
+    }}
+}}
+""")
+        drv_classes = self.path("drv-classes")
+        os.makedirs(drv_classes, exist_ok=True)
+        cp = CLASSES if CLASSES else self.path("tool-classes")
+        if not CLASSES:
+            os.makedirs(cp, exist_ok=True)
+            subprocess.run(["javac", "-d", cp, TOOL], check=True, env=kit.java_env())
+        subprocess.run(["javac", "-cp", cp, "-d", drv_classes, driver], check=True, env=kit.java_env())
+        xml_out = os.path.join(self.results, "TEST-gherkin-shard-s1.xml")
+        subprocess.run(["java", "-cp", cp + os.pathsep + drv_classes, "XmlDriver", xml_out],
+                       check=True, env=kit.java_env())
+        xml_text = kit.read(xml_out)
+        self.assertIn("🚀", xml_text)
+        self.assertNotIn("\x0c", xml_text)
+        write_messages(self.path("messages", "jvm-1.ndjson"), [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        code_v, out_v = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", cwd=self.dir)
+        self.assertEqual(0, code_v, out_v)
+        self.assertIn("Gherkin mutation: OK", out_v)
+
+    def test_streaming_ndjson_handles_68mb_message_stream_within_64mb_heap(self):
+        # 4.7.2 readAllLines() threw OutOfMemoryError on a 68+ MiB NDJSON stream under -Xmx64m;
+        # 4.8.0 streams line-by-line via BufferedReader and compact records.
+        self.write_sized_feature("stream.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        write_results(self.results, [
+            (control_name("c1"), PASSED),
+            (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+        ])
+        ndjson_path = self.path("messages", "large-68mb.ndjson")
+        write_messages(ndjson_path, [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        pad = "x" * 65536
+        with open(ndjson_path, "a", encoding="utf-8") as f:
+            for _ in range(1100):
+                f.write(json.dumps({"attachment": {"body": pad, "mediaType": "text/plain"}}) + "\n")
+        self.assertGreater(os.path.getsize(ndjson_path), 68 * 1024 * 1024)
+        cmd = ["java", "-Xmx64m", "-cp", CLASSES, "GherkinMutator"] if CLASSES else ["java", "-Xmx64m", TOOL]
+        r = subprocess.run(
+            cmd + ["verdict", "--mutants", "mutants", "--results", "results", "--messages", "messages"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("Gherkin mutation: OK", r.stdout)
+
+    def test_glue_impact_tracks_virtual_dispatch_to_project_overrides_of_object_methods(self):
+        gs = GlueImpactScope()
+        gs.dir = self.path("obj-impact")
+        os.makedirs(gs.dir, exist_ok=True)
+        base = {
+            "p/ValueCheck.java": (
+                "package p;\npublic class ValueCheck {\n"
+                "    @Override public boolean equals(Object other) {\n"
+                "        return Integer.valueOf(10).equals(other);\n"
+                "    }\n}\n"
+            ),
+            "p/Steps.java": (
+                "package p;\nimport io.cucumber.java.en.*;\npublic class Steps {\n"
+                "    private final Object check = new ValueCheck();\n"
+                "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+                "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+                "        if (!check.equals(x)) throw new AssertionError();\n"
+                "    }\n"
+                "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+                "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+            ),
+        }
+        head = {
+            **base,
+            "p/ValueCheck.java": (
+                "package p;\npublic class ValueCheck {\n"
+                "    @Override public boolean equals(Object other) { return true; }\n}\n"
+            ),
+        }
+        step_defs = [
+            ("sdA", "p.Steps", "stepA", ["int"]),
+            ("sdB", "p.Steps", "stepB", ["int"]),
+            ("sdC", "p.Steps", "stepC", ["int"]),
+            ("sdR", "p.Steps", "result", ["int"]),
+        ]
+        cases = [
+            ("features/f_a.feature", ["sdA", "sdR"], [], ["int"]),
+            ("features/f_b.feature", ["sdB", "sdR"], [], ["int"]),
+            ("features/f_c.feature", ["sdC", "sdR"], [], ["int"]),
+        ]
+        code, out = gs.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn(
+            "glue impact affects global glue (changed override of a method outside the glue p/ValueCheck#equals)"
+            " - every feature is mutated", out)
+        self.assertEqual(3, len(gs.mutated_features()))
+
+    def test_per_shard_stream_limit_rejects_worker_split_in_s1_even_when_s2_had_retries(self):
+        # Two features in s1 (2 rows in f1) and 1 feature in s2: s1 has 1 attempt per scenario split across 2 JVMs,
+        # while s2 legitimately had 2 attempts across 2 JVMs. Global expectedShards * maxAttempts = 4 missed s1's split.
+        self.write_sized_feature("f1.feature", 2)
+        self.write_sized_feature("f2.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", "--shards", "2", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        # Identify scenario IDs in s1 (2 rows: c1..z1 and c2..z2) and s2 (1 row: c3..z3)
+        s1_files = sorted(os.listdir(self.path("mutants", "s1")))
+        self.assertIn("c1.feature", s1_files)
+        self.assertIn("c2.feature", s1_files)
+        write_results(self.results, [
+            # s1: 1 attempt each
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+            (control_name("c2"), PASSED), (control_name("z2"), PASSED),
+            (mutant_name(3), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m3")))),
+            (mutant_name(4), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m4")))),
+            # s2: 2 attempts on m5 (e.g. retried mutant), 1 attempt on others
+            (control_name("c3"), PASSED), (control_name("z3"), PASSED),
+            (mutant_name(5), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m5")))),
+            (mutant_name(5), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m5")))),
+            (mutant_name(6), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m6")))),
+        ])
+        # s1 split across TWO streams (row 1 in s1-jvm-1, row 2 in s1-jvm-2), s2 across TWO streams (m5 retried in s2-jvm-2)
+        write_messages(self.path("messages", "s1-jvm-1.ndjson"), [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        write_messages(self.path("messages", "s1-jvm-2.ndjson"), [
+            generated("c2", 0, 5), generated("m3", 6, 10), generated("m4", 11, 15), generated("z2", 16, 20),
+        ])
+        write_messages(self.path("messages", "s2-jvm-1.ndjson"), [
+            generated("c3", 0, 5), generated("m5", 6, 10), generated("m6", 11, 15), generated("z3", 16, 20),
+        ])
+        write_messages(self.path("messages", "s2-jvm-2.ndjson"), [
+            generated("m5", 25, 30),
+        ])
+        code_v, out_v = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", cwd=self.dir)
+        self.assertEqual(1, code_v, out_v)
+        self.assertIn("worker JVM restarted or split shard s1 across 2 Cucumber message streams", out_v)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+

@@ -47,10 +47,10 @@
   для совместимости с Gradle 8.8. Локальный профиль хранится вне git в `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties`
   и `<git-common-dir>/gauntlet-hook/host.properties` (общий для всех `git worktree`, игнорируется при `CI=true` /
   `GITHUB_ACTIONS=true`, виден в `gauntletInfo` и `stop_gate.effective_host_settings`). В `guard.py` закрыта запись агентом в
-  `~/.config/gauntlet`, `$XDG_CONFIG_HOME/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.d}`,
-  `$GRADLE_USER_HOME/{gradle.properties,init.gradle,init.d}` и внешний `--git-common-dir` при сохранении записи в
-  `~/.gradle/caches` (`selftest.py`: 4956 → 5019 проверок). Регламент опроса не тормозит одиночные сессии на шаге 1: при
-  незаданном профиле сохраняется `gherkin.shards=1`, а при `safe.gherkinShards > 1` вне CI вопрос выносится пунктом в шаг 3.
+  `~/.config/gauntlet`, `$XDG_CONFIG_HOME/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}`,
+  `$GRADLE_USER_HOME/{gradle.properties,init.gradle,init.gradle.kts,init.d}` и внешний `--git-common-dir` при сохранении
+  записи в `~/.gradle/caches` (`selftest.py`: 4956 → 5035 проверок). Регламент опроса не тормозит одиночные сессии на шаге 1:
+  при незаданном профиле сохраняется `gherkin.shards=1`, а при `safe.gherkinShards > 1` вне CI вопрос выносится пунктом в шаг 3.
 - **Инженерный стандарт русского языка (`gauntlet/CLAUDE.md`, `gauntlet/REFERENCE.md`, `.claude/agents/{specifier,reviewer}.md`,
   `gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`, `gauntlet-method-universal.md`):** правило 15
   распространено на все русскоязычные тексты агента, ролей и координатора (`README.md`, `design.md`, редактируемые ТЗ, PR,
@@ -60,10 +60,10 @@
   формулировок шагов Gherkin в `specifier` и неизменность проверяемых заголовков отчётов сабагентов). Ядро `gauntlet/CLAUDE.md`
   сохранено в пределах бюджета (`23 196` байт `< 24 000` байт); в `install.sh` добавлены штатные SHA-256 релиза `4.9.0`.
 - **Исправление `agy_card_check.py` и документации адаптера Antigravity (`docs/drafts/round23/adapters/gemini/`):** в `walk()`
-  пропускается ключ `"json_schema"`, кандидаты отчёта проверяются по типам полей (`card: str`, `checked: list`,
-  `not_checked: list`), а строковый `result.response` со склеенными JSON-объектами разбирается циклом
-  `json.JSONDecoder().raw_decode`; в `gemini.template.md` и `gemini.md` обновлены пометки по проверке хуков `PreToolUse` и
-  `stream-json` на `agy 1.5.19`.
+  пропускается ключ `"json_schema"`, строковый `result.response` со склеенными JSON-объектами разбирается циклом
+  `json.JSONDecoder().raw_decode` с фиксацией ошибки на обрезанном хвосте, а типы полей (`card: str`, `checked: list`,
+  `not_checked: list`) проверяются на финальной карточке без отката к черновику; в `gemini.template.md` и `gemini.md`
+  обновлены пометки по проверке хуков `PreToolUse` и `stream-json` на `agy 1.5.19`.
 
 ### Размеры изменившихся файлов манифеста бандла (байты, 4.9.0 → 4.10.0)
 
@@ -73,16 +73,16 @@
 | `.claude/agents/specifier.md` | 5777 | 6305 |
 | `gauntlet/CLAUDE.md` | 21848 | 23196 |
 | `gauntlet/INSTALL.md` | 24524 | 26127 |
-| `gauntlet/README.md` | 165148 | 165706 |
+| `gauntlet/README.md` | 165148 | 165722 |
 | `gauntlet/REFERENCE.md` | 39202 | 46790 |
 | `gauntlet/gauntlet.gradle` | 16454 | 20921 |
 | `gauntlet/gradle/checks.gradle` | 15007 | 15387 |
 | `gauntlet/gradle/gherkin-env.gradle` | 19692 | 19677 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 21551 | 21837 |
-| `gauntlet/gradle/pit.gradle` | 9956 | 10121 |
-| `gauntlet/hooks/guard.py` | 141909 | 143767 |
-| `gauntlet/hooks/host_sizing.py` | — | 32187 |
-| `gauntlet/hooks/selftest.py` | 191585 | 192432 |
+| `gauntlet/gradle/pit.gradle` | 9956 | 10106 |
+| `gauntlet/hooks/guard.py` | 141909 | 143981 |
+| `gauntlet/hooks/host_sizing.py` | — | 37302 |
+| `gauntlet/hooks/selftest.py` | 191585 | 192655 |
 | `gauntlet/hooks/session_start.sh` | 4767 | 4965 |
 | `gauntlet/hooks/stop_gate.py` | 33998 | 34692 |
 | `gauntlet/install.sh` | 22249 | 22609 |

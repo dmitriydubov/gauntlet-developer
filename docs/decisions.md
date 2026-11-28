@@ -3437,8 +3437,9 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `commondir` без порождения процесса `git` на этапе конфигурации Gradle). В CI (`CI=true` или `GITHUB_ACTIONS=true`) оба
   файла игнорируются. В `guard.py` закрыты от записи и локальные `host.properties` (включая внешний `--separate-git-dir`,
   где проверка `--git-dir`/`--git-common-dir` поставлена перед `git worktree list`), и пользовательские
-  `~/.gradle/{gradle.properties,init.gradle,init.d}` + `$GRADLE_USER_HOME/{gradle.properties,init.gradle,init.d}`, тогда как
-  `~/.gradle/caches` и `~/.gradle/daemon` остаются открытыми для сборки.
+  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` +
+  `$GRADLE_USER_HOME/{gradle.properties,init.gradle,init.gradle.kts,init.d}` (включая редиректы и запись через `$VAR/...`),
+  тогда как `~/.gradle/caches` и `~/.gradle/daemon` остаются открытыми для сборки.
 - Переопределение `-Pgauntlet.pitThreads=N` валидируется так же строго (`[1-9]\d*`), как `-Pgauntlet.gherkinShards`, и
   исключено (вместе с `gauntlet.lockWaitSeconds` и `gauntlet.gherkinSlowTop`) из хеша `projectProperties` в
   `computeMutantEnvStamp`, поэтому смена потоков PIT не сбрасывает кэш `verified-features/<envStamp>.tsv`.
@@ -3467,9 +3468,10 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 **Проблема.** На живом запуске `agy 1.5.19` стартовое событие потока содержит эхо переданной JSON Schema под ключом
 `"json_schema"`, внутри которого словарь `"properties"` имеет ключи `"card"`, `"checked"` и `"not_checked"` со значениями-схемами,
 а `"checked"` в списке `"required"` — строка. Рекурсивный обход `walk()` заходил внутрь `"json_schema"`, принимал словарь
-`"properties"` за готовый отчёт и падал в `to_markdown()` на `item.get(...)` для строки `"card"`. Дополнительно при выдаче
-нескольких JSON-объектов подряд в строковом поле `result.response` одиночный `json.loads()` не мог их разобрать.
+`"properties"` за готовый отчёт и падал на обращении к полям. Дополнительно при выдаче нескольких JSON-объектов подряд в
+строковом поле `result.response` одиночный `json.loads()` не мог их разобрать.
 
-**Решение.** В `walk()` ключ `"json_schema"` пропускается при обходе словарей, кандидат отчёта принимается только при типах
-`isinstance(card, str)`, `isinstance(checked, list)` и `isinstance(not_checked, list)`, а строковый `response` разбирается
-циклом `json.JSONDecoder().raw_decode` с выбором последнего валидного отчёта.
+**Решение.** В `walk()` ключ `"json_schema"` пропускается при обходе словарей, дескрипторы JSON Schema отсекаются в
+`is_report_candidate`, строковый `response` разбирается циклом `json.JSONDecoder().raw_decode` с фиксацией ошибки на
+неразобранном хвосте `stripped[end:]`, а типы полей (`card: str`, `checked: list`, `not_checked: list`) проверяются на
+последней карточке без возврата к раннему черновику.

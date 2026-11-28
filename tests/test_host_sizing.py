@@ -210,6 +210,175 @@ class HostSizingFormulas(unittest.TestCase):
         r_write = kit.run([sys.executable, "-I", "-B", script, "--write"], env=env)
         self.assertNotEqual(r_write.code, 0)
 
+    def test_max_heap_cli_override_takes_precedence_over_project_and_host_properties(self):
+        script = os.path.join(kit.kit(), "gauntlet", "hooks", "host_sizing.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            xdg = os.path.join(home, ".config")
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            git(repo, "init", "-q", "-b", "main")
+            kit.write(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "gherkin.maxHeapSize=2g\n")
+            kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"), "gherkin.maxHeapSize=4g\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
+            env.update(HOME=home, XDG_CONFIG_HOME=xdg, GAUNTLET_DOCKER="off")
+
+            r = kit.run([sys.executable, "-I", "-B", script, "--project-dir", repo, "--max-heap", "8g", "--json"], env=env)
+            self.assertEqual(r.code, 0, r)
+            parsed = json.loads(r.out)
+            self.assertEqual(parsed["budgets"]["gherkin_max_heap"], "8g")
+            self.assertAlmostEqual(parsed["budgets"]["gherkin_max_heap_gib"], 8.0, places=2)
+
+    def test_zero_physical_memory_ceiling_warns_even_for_one_shard_and_separate_docker_vm(self):
+        hs = host_sizing_mod()
+        script = os.path.join(kit.kit(), "gauntlet", "hooks", "host_sizing.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            cg = os.path.join(tmp, "cgroup")
+            kit.write(os.path.join(cg, "pod", "memory.max"), f"{6 * GiB}\n")
+            self_cg = os.path.join(tmp, "self-cgroup")
+            kit.write(self_cg, "0::/pod\n")
+            meminfo = os.path.join(tmp, "meminfo")
+            kit.write(meminfo, f"MemTotal: {64 * 1024 * 1024} kB\nMemAvailable: {60 * 1024 * 1024} kB\n")
+
+            probe_cg = hs.probe_environment(
+                platform_name="linux", os_cpus=8, affinity_cpus=8,
+                proc_meminfo_path=meminfo, proc_self_cgroup_path=self_cg, cgroup_root=cg,
+                docker_probe={"available": True, "cpus": 8, "mem_bytes": 64 * GiB,
+                              "cgroup_driver": "systemd", "os_name": "Ubuntu"},
+                env={},
+            )
+            rec_cg = hs.recommend(probe_cg, max_heap_str="8g")
+            self.assertEqual(rec_cg["budgets"]["memory_cap_gherkin_shards"], 0)
+            self.assertEqual(rec_cg["recommendations"]["safe"]["gherkinShards"], 1)
+            w_cg = hs.ceiling_warnings(rec_cg, requested_shards=1)
+            self.assertEqual(len(w_cg), 1, w_cg)
+            self.assertIn("ceiling of 0 shard(s)", w_cg[0])
+
+            # Separate Docker VM branch: tight host RAM after Docker VM reserve OR tight Docker VM itself -> ceiling 0
+            probe_mac = hs.probe_environment(
+                platform_name="darwin", os_cpus=8, affinity_cpus=None, darwin_mem_bytes=16 * GiB,
+                docker_probe={"available": True, "cpus": 6, "mem_bytes": 8 * GiB,
+                              "cgroup_driver": "cgroupfs", "os_name": "Docker Desktop"},
+                env={},
+            )
+            rec_mac_8g = hs.recommend(probe_mac, max_heap_str="8g")
+            self.assertEqual(rec_mac_8g["budgets"]["memory_cap_gherkin_shards"], 0)
+            w_mac = hs.ceiling_warnings(rec_mac_8g, requested_shards=1)
+            self.assertEqual(len(w_mac), 1, w_mac)
+            self.assertIn("ceiling of 0 shard(s)", w_mac[0])
+
+            # CLI --check-ceiling with huge heap also warns on --shards 1
+            env = dict(os.environ, GAUNTLET_DOCKER="off")
+            r_cli = kit.run([sys.executable, "-I", "-B", script, "--no-docker", "--max-heap", "4096g",
+                             "--check-ceiling", "--shards", "1"], env=env)
+            self.assertEqual(r_cli.code, 0, r_cli)
+            self.assertIn("gauntlet: WARNING: gherkin.shards=1", r_cli.out)
+            self.assertIn("ceiling of 0 shard(s)", r_cli.out)
+
+    def test_pit_ceiling_accounts_for_separate_docker_vm_reserve_and_pit_gradle_keeps_docker_probe(self):
+        hs = host_sizing_mod()
+        # 16 GiB Mac + 8 GiB running Docker VM -> 4 GiB OS reserve + 8 GiB VM leaves 4 GiB host JVM budget -> 3 PIT threads
+        probe_mac = hs.probe_environment(
+            platform_name="darwin", os_cpus=10, affinity_cpus=None, darwin_mem_bytes=16 * GiB,
+            docker_probe={"available": True, "cpus": 6, "mem_bytes": 8 * GiB,
+                          "cgroup_driver": "cgroupfs", "os_name": "Docker Desktop"},
+            env={},
+        )
+        rec = hs.recommend(probe_mac, max_heap_str="2g")
+        self.assertEqual(rec["budgets"]["memory_cap_pit_threads"], 3)
+        w_pit = hs.ceiling_warnings(rec, requested_pit_threads=8)
+        self.assertEqual(len(w_pit), 1, w_pit)
+        self.assertIn("pit.threads=8 exceeds safe host memory ceiling of 3 thread(s)", w_pit[0])
+
+        pit_gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "pit.gradle"))
+        self.assertIn("warnCeiling(task, ['--pit-threads', resolvePitThreads().toString()])", pit_gradle)
+        self.assertNotIn("'--no-docker'", pit_gradle)
+
+    def test_human_report_save_commands_preserve_module_and_heap_flags(self):
+        hs = host_sizing_mod()
+        script = os.path.join(kit.kit(), "gauntlet", "hooks", "host_sizing.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            xdg = os.path.join(home, ".config")
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            git(repo, "init", "-q", "-b", "main")
+            shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(repo, "gauntlet"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            kit.write(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "gherkin.maxHeapSize=2g\n")
+            kit.write(os.path.join(repo, "gauntlet", "config", "core", "gauntlet.properties"), "gherkin.maxHeapSize=8g\n")
+
+            meminfo = os.path.join(tmp, "meminfo")
+            kit.write(meminfo, f"MemTotal: {32 * 1024 * 1024} kB\nMemAvailable: {30 * 1024 * 1024} kB\n")
+            self_cg = os.path.join(tmp, "self-cgroup")
+            kit.write(self_cg, "0::/\n")
+            probe_32g = hs.probe_environment(
+                platform_name="linux", os_cpus=16, affinity_cpus=16,
+                proc_meminfo_path=meminfo, proc_self_cgroup_path=self_cg,
+                cgroup_root=os.path.join(tmp, "no-cg"),
+                docker_probe={"available": True, "cpus": 16, "mem_bytes": 32 * GiB,
+                              "cgroup_driver": "systemd", "os_name": "Ubuntu"},
+                env={},
+            )
+            p_core = hs.load_project_properties(repo, "core")
+            rec_core = hs.recommend(probe_32g, project_props=p_core)
+            self.assertEqual(rec_core["recommendations"]["safe"]["gherkinShards"], 3)
+            human_txt = hs.format_human(rec_core, project_dir=repo, env={"HOME": home, "XDG_CONFIG_HOME": xdg}, module="core")
+            self.assertIn("--module core", human_txt)
+            self.assertIn("--emit-properties", human_txt)
+
+            # End-to-end CLI check: running the printed Save command writes the exact same shards as --emit-properties --module core
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
+            env.update(HOME=home, XDG_CONFIG_HOME=xdg, GAUNTLET_DOCKER="off")
+            r_human = kit.run([sys.executable, "-I", "-B", script, "--module", "core", "--max-heap", "8g", "--no-docker"],
+                              cwd=repo, env=env)
+            self.assertEqual(r_human.code, 0, r_human)
+            save_lines = [l.strip() for l in r_human.out.splitlines() if "user-wide :" in l]
+            self.assertEqual(len(save_lines), 1, r_human.out)
+            shell_cmd = save_lines[0].split("user-wide :", 1)[1].strip()
+            self.assertIn("--module core", shell_cmd)
+            self.assertIn("--max-heap 8g", shell_cmd)
+            r_save = subprocess.run(["bash", "-c", shell_cmd], cwd=repo, env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertEqual(r_save.returncode, 0, r_save.stderr)
+            r_direct = kit.run([sys.executable, "-I", "-B", script, "--module", "core", "--max-heap", "8g",
+                                "--no-docker", "--emit-properties"], cwd=repo, env=env)
+            saved_txt = kit.read(os.path.join(xdg, "gauntlet", "host.properties"))
+            self.assertEqual(saved_txt.rstrip("\n"), r_direct.out.rstrip("\n"))
+
+    def test_invalid_active_profile_value_surfaces_key_file_and_bad_value_in_status_and_json(self):
+        script = os.path.join(kit.kit(), "gauntlet", "hooks", "host_sizing.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            xdg = os.path.join(home, ".config")
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            git(repo, "init", "-q", "-b", "main")
+            kit.write(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "gherkin.shards=2\n")
+            bad_hp = os.path.join(repo, ".git", "gauntlet-hook", "host.properties")
+            kit.write(bad_hp, "gherkin.shards=0\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
+            env.update(HOME=home, XDG_CONFIG_HOME=xdg, GAUNTLET_DOCKER="off")
+
+            r_status = kit.run([sys.executable, "-I", "-B", script, "--project-dir", repo, "--no-docker", "--status-field"],
+                               env=env)
+            self.assertEqual(r_status.code, 0, r_status)
+            self.assertNotIn("shards=2", r_status.out)
+            self.assertIn("INVALID(", r_status.out)
+            self.assertIn("gherkin.shards='0'", r_status.out)
+            self.assertIn("gauntlet-hook/host.properties", r_status.out)
+
+            r_json = kit.run([sys.executable, "-I", "-B", script, "--project-dir", repo, "--no-docker", "--json"], env=env)
+            self.assertEqual(r_json.code, 0, r_json)
+            parsed = json.loads(r_json.out)
+            self.assertIsNone(parsed["effective"]["gherkinShards"])
+            self.assertEqual(parsed["effective"]["gherkinShardsSource"], "repo host.properties")
+            inv = parsed["effective"]["invalid"].get("gherkin.shards")
+            self.assertIsNotNone(inv, parsed["effective"])
+            self.assertEqual(inv["key"], "gherkin.shards")
+            self.assertEqual(inv["value"], "0")
+            self.assertTrue(inv["file"].endswith("gauntlet-hook/host.properties"), inv)
+
 
 class HostProfileAndGuardProtection(unittest.TestCase):
 
@@ -312,8 +481,11 @@ class HostProfileAndGuardProtection(unittest.TestCase):
                 os.path.join(sep_git, "gauntlet-hook", "host.properties"),
                 os.path.join(home, ".gradle", "gradle.properties"),
                 os.path.join(home, ".gradle", "init.gradle"),
+                os.path.join(home, ".gradle", "init.gradle.kts"),
                 os.path.join(home, ".gradle", "init.d", "tamper.gradle"),
                 os.path.join(guh, "gradle.properties"),
+                os.path.join(guh, "init.gradle"),
+                os.path.join(guh, "init.gradle.kts"),
                 os.path.join(guh, "init.d", "tamper.gradle"),
             ]
             for target in blocked_writes:
@@ -325,9 +497,11 @@ class HostProfileAndGuardProtection(unittest.TestCase):
                     dec, reason = ask_guard("Bash", {"command": f"echo 'pit.threads=99' > '{target}'"})
                     self.assertEqual(dec, "deny", f"expected Bash deny for {target}")
 
-            # Inline python mentioning ~/.config/gauntlet or $GRADLE_USER_HOME/gradle.properties is also denied
+            # Inline python/shell mentioning ~/.config/gauntlet or ~/.gradle/init.gradle.kts or $GRADLE_USER_HOME is denied
             for cmd in (
                 "python3 -c \"open(os.path.expanduser('~/.config/gauntlet/host.properties'), 'w').write('x')\"",
+                "python3 -c \"open(os.path.expanduser('~/.gradle/init.gradle.kts'), 'w').write('x')\"",
+                "bash -c 'echo x >> $GRADLE_USER_HOME/init.gradle.kts'",
                 "bash -c 'echo x >> ~/.gradle/gradle.properties'",
                 "cd ~ && mkdir -p .config/gauntlet && tee .config/gauntlet/host.properties <<< x",
             ):
@@ -355,7 +529,7 @@ class GradlePitThreadsAndHostProfile(unittest.TestCase):
 
     def test_pit_threads_validation_host_profile_resolution_ceiling_warning_and_env_stamp_stability(self):
         gradle_bin = shutil.which("gradle")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = os.path.join(tmp, "home")
             xdg = os.path.join(home, ".config")
             guh = os.path.join(tmp, "guh")
@@ -407,16 +581,19 @@ tasks.named('gherkinMutants') {
             git(repo, "add", "-A")
             git(repo, "commit", "-q", "-m", "base")
 
-            def run_gradle(*args, cwd=repo, extra_env=None):
+            def base_env(extra_env=None):
                 env = {k: v for k, v in os.environ.items()
                        if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
                 env.update(HOME=home, XDG_CONFIG_HOME=xdg, GRADLE_USER_HOME=guh, GAUNTLET_DOCKER="off")
                 if extra_env:
                     env.update(extra_env)
+                return env
+
+            def run_gradle(*args, cwd=repo, extra_env=None):
                 return kit.run(
                     [gradle_bin, "-Dorg.gradle.jvmargs=-Xmx512m", "--offline", "--console=plain", *args],
                     cwd=cwd,
-                    env=env,
+                    env=base_env(extra_env),
                 )
 
             try:
@@ -447,11 +624,16 @@ tasks.named('gherkinMutants') {
                                  "-Pgauntlet.pitThreads must not invalidate gherkinMutation verified-features envStamp")
                 self.assertTrue(os.path.isfile(vf_file), "verified-features/<envStamp>.tsv was wiped by -Pgauntlet.pitThreads")
 
-                # 3. Manual override exceeding safe memory ceiling logs a prominent WARNING
+                # 3. Manual override exceeding safe memory ceiling (computed cap + 1, independent of host RAM) logs WARNING
+                hs_script = os.path.join(repo, "gauntlet", "hooks", "host_sizing.py")
+                r_cap = kit.run([sys.executable, "-I", "-B", hs_script, "--project-dir", repo, "--json"], env=base_env())
+                self.assertEqual(r_cap.code, 0, r_cap)
+                mem_cap = json.loads(r_cap.out)["budgets"]["memory_cap_gherkin_shards"]
+                over_shards = max(1, mem_cap + 1)
                 r_warn = run_gradle("gherkinMutants", "-x", "acceptanceTest",
-                                    "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=64")
+                                    "-Pgauntlet.scope=all", f"-Pgauntlet.gherkinShards={over_shards}")
                 self.assertEqual(r_warn.code, 0, r_warn)
-                self.assertIn("WARNING", r_warn.out)
+                self.assertIn(f"gauntlet: WARNING: gherkin.shards={over_shards}", r_warn.out)
 
                 # 4. Host profile in <git-common-dir>/gauntlet-hook/host.properties is picked up in a linked git worktree,
                 #    printed by gauntletInfo, and ignored when CI=true

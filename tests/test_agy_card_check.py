@@ -99,6 +99,42 @@ class AgyCardCheck(unittest.TestCase):
         self.assertEqual(r.code, 1, r)
         self.assertIn("FLAG checked #1:", r.out)
 
+    def test_draft_followed_by_truncated_final_json_in_response_exits_1(self):
+        draft = valid_report(card="4.1 draft")
+        truncated_final = '{"card": "4.1 final", "checked": ['
+        events = [
+            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(draft, ensure_ascii=False) + "\n" + truncated_final,
+                "json_schema": self.schema,
+            },
+        ]
+        r = self.run_check(events)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("FLAG truncated or trailing content after JSON report", r.out)
+        self.assertNotIn("nothing flagged", r.out)
+
+    def test_draft_followed_by_final_card_with_null_checked_flags_final_card_and_exits_1(self):
+        draft = valid_report(card="4.1 draft")
+        final_bad = dict(valid_report(card="4.1 final"), checked=None)
+        events = [
+            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(draft, ensure_ascii=False) + "\n" + json.dumps(final_bad, ensure_ascii=False),
+                "json_schema": self.schema,
+            },
+        ]
+        r = self.run_check(events)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("report '4.1 final':", r.out)
+        self.assertIn("FLAG report checked is not a list: None", r.out)
+
     def test_rendered_gemini_adapter_matches_template_and_files(self):
         rendered_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         before = kit.read(rendered_path)

@@ -45,39 +45,57 @@ def decode_concatenated(text, start_chars="{["):
     return out, i
 
 
-def objects(path):
+def objects(path, flags):
     text = open(path, encoding="utf-8", errors="replace").read()
+    if not text.strip():
+        return []
     decoded, end = decode_concatenated(text)
     if decoded and not text[end:].strip():
         return decoded
     out = []
-    for line in text.splitlines():
-        items, _ = decode_concatenated(line)
+    for lineno, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s:
+            continue
+        items, l_end = decode_concatenated(s)
+        if not items or s[l_end:].strip():
+            flags.append(f"line {lineno}: truncated or invalid JSON event: {squash(s[l_end:] or s)[:120]!r}")
         out.extend(items)
     return out
 
 
-def walk(node, found):
+def is_schema_descriptor(value):
+    return isinstance(value, dict) and ("type" in value or "$schema" in value or "properties" in value)
+
+
+def is_report_candidate(node):
+    if not isinstance(node, dict) or is_schema_descriptor(node.get("card")):
+        return False
+    if isinstance(node.get("card"), str) and any(k in node for k in REPORT_KEYS if k != "card"):
+        return True
+    return sum(1 for k in REPORT_KEYS if k in node) >= 3 and not all(
+        is_schema_descriptor(node[k]) for k in REPORT_KEYS if k in node
+    )
+
+
+def walk(node, found, flags, parent_key=None):
     if isinstance(node, dict):
         found.append(node)
         for key, value in node.items():
             if key == "json_schema":
                 continue
-            walk(value, found)
+            walk(value, found, flags, parent_key=key)
     elif isinstance(node, list):
         for value in node:
-            walk(value, found)
+            walk(value, found, flags, parent_key=parent_key)
     elif isinstance(node, str) and node.lstrip().startswith("{"):
-        items, _ = decode_concatenated(node, start_chars="{")
+        stripped = node.lstrip()
+        items, end = decode_concatenated(stripped, start_chars="{")
+        tail = stripped[end:].strip()
+        if tail and (parent_key == "response" or any(is_report_candidate(x) for x in items)):
+            flags.append(f"truncated or trailing content after JSON report: {squash(tail)[:120]!r}")
         for parsed in items:
-            walk(parsed, found)
-
-
-def is_report(node):
-    return (isinstance(node, dict)
-            and isinstance(node.get("card"), str)
-            and isinstance(node.get("checked"), list)
-            and isinstance(node.get("not_checked"), list))
+            walk(parsed, found, flags, parent_key=parent_key)
 
 
 def strings(node):
@@ -109,13 +127,17 @@ def quote_near(project, rel, line, quote):
     return squash(quote)[:80] in window
 
 
+def _is_non_bool_int(val):
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 def main(argv):
     run, project = argv[0], (argv[1] if len(argv) > 1 else os.getcwd())
     found = []
-    for obj in objects(run):
-        walk(obj, found)
     flags = []
-    reports = [d for d in found if is_report(d)]
+    for obj in objects(run, flags):
+        walk(obj, found, flags)
+    reports = [d for d in found if is_report_candidate(d)]
     report = reports[-1] if reports else None
     status = [d["status"] for d in found if isinstance(d.get("status"), str)]
     if status and status[-1].upper() == "ERROR":
@@ -131,17 +153,33 @@ def main(argv):
     missing = [k for k in REPORT_KEYS if k not in report]
     if missing:
         flags.append(f"report misses: {', '.join(missing)}")
-    cov = report.get("coverage") or {}
+    if not isinstance(report.get("card"), str) or not report.get("card", "").strip():
+        flags.append(f"report card is not a non-empty string: {report.get('card')!r}")
+    checked_raw = report.get("checked")
+    if not isinstance(checked_raw, list):
+        flags.append(f"report checked is not a list: {checked_raw!r}")
+        checked_items = []
+    else:
+        checked_items = checked_raw
+    not_checked_raw = report.get("not_checked")
+    if not isinstance(not_checked_raw, list):
+        flags.append(f"report not_checked is not a list: {not_checked_raw!r}")
+        not_checked_items = []
+    else:
+        not_checked_items = not_checked_raw
+    if "questions" in report and not isinstance(report.get("questions"), list):
+        flags.append(f"report questions is not a list: {report.get('questions')!r}")
+    cov = report.get("coverage")
     covered, total = (cov.get("covered"), cov.get("total")) if isinstance(cov, dict) else (None, None)
-    if not isinstance(covered, int) or not isinstance(total, int) or covered > total:
+    if not _is_non_bool_int(covered) or not _is_non_bool_int(total) or covered < 0 or total < 0 or covered > total:
         flags.append(f"coverage is not N of M: {cov}")
-    elif covered < total and not report.get("not_checked"):
+    elif covered < total and not not_checked_items:
         flags.append(f"coverage {covered} of {total} but the «not checked» section is empty")
     tools = [squash(s) for d in found for key in ("tool_info", "toolCall", "tool_call") if key in d
              for s in strings(d[key])]
     if not tools:
         flags.append("no tool calls found in the output: run with --output-format stream-json to check command evidence")
-    for i, item in enumerate(report.get("checked") or [], 1):
+    for i, item in enumerate(checked_items, 1):
         if not isinstance(item, dict):
             flags.append(f"checked #{i}: entry is not an object: {item!r}")
             continue
@@ -159,8 +197,11 @@ def main(argv):
                 flags.append(f"checked #{i}: no path:line in the evidence")
             elif said and not quote_near(project, where.group(1), int(where.group(2)), said.group(1) or said.group(2)):
                 flags.append(f"checked #{i}: quote not found near {where.group(1)}:{where.group(2)}")
-    print(f"report {report.get('card')!r}: {len(report.get('checked') or [])} checked, "
-          f"{len(report.get('not_checked') or [])} not checked, coverage {covered} of {total}")
+    for i, item in enumerate(not_checked_items, 1):
+        if not isinstance(item, dict):
+            flags.append(f"not_checked #{i}: entry is not an object: {item!r}")
+    print(f"report {report.get('card')!r}: {len(checked_items)} checked, "
+          f"{len(not_checked_items)} not checked, coverage {covered} of {total}")
     return finish(flags)
 
 

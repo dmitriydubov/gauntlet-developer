@@ -829,7 +829,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, CI-workf
 
 **Изменения против ревизии 4.9.0 (ревизия 4.10.0, 2026-11-28) — автодиагностика ресурсов среды `host_sizing.py` и локальный параллелизм вне git, инженерный стандарт русского языка в правиле 15.**
 - `hooks/host_sizing.py` (новый, Python 3 stdlib, строго read-only), `gauntlet.gradle`, `gradle/{checks,pit,gherkin-env,gherkin-tasks}.gradle`,
-  `hooks/session_start.sh`, `hooks/stop_gate.py`, `hooks/guard.py`, `hooks/selftest.py` (4956 → 5019 проверок): диагностический
+  `hooks/session_start.sh`, `hooks/stop_gate.py`, `hooks/guard.py`, `hooks/selftest.py` (4956 → 5035 проверок): диагностический
   скрипт читает лимиты `cgroup v2` (`cpu.max`, `memory.max`, `memory.current` с обходом иерархии предков), `cgroup v1`,
   `os.sched_getaffinity(0)`, память ОС и `docker info` (`NCPU`, `MemTotal`, `CgroupDriver`), различает единый пул памяти
   Linux и отдельную Docker-VM (Lima, Colima, Docker Desktop) и выдаёт профили `conservative` и `safe` для `gherkin.shards` и
@@ -838,7 +838,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, CI-workf
   `quietTestLogging` переведён на `EnumSet.noneOf(TestLogEvent)`). Локальный профиль хранится вне git в
   `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` и `<git-common-dir>/gauntlet-hook/host.properties` (общий для
   всех `git worktree`, игнорируется в CI, закрыт от записи агентом в `guard.py` вместе с
-  `~/.gradle/{gradle.properties,init.gradle,init.d}` и внешним `--git-common-dir`). В `session_start.sh` добавлено поле
+  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` и внешним `--git-common-dir`). В `session_start.sh` добавлено поле
   `sizing:`; при превышении потолка памяти `gherkinMutants` и `pitest` печатают `gauntlet: WARNING: …`.
 - `gauntlet/CLAUDE.md` (23 196 байт, `< 24 000` байт), `gauntlet/REFERENCE.md` (раздел 3), `.claude/agents/specifier.md`,
   `.claude/agents/reviewer.md`, `gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`: закреплён инженерный
@@ -883,7 +883,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (23196 байт)
 - `gauntlet/INSTALL.md` (26127 байт)
-- `gauntlet/README.md` (165706 байт)
+- `gauntlet/README.md` (165722 байт)
 - `gauntlet/REFERENCE.md` (46790 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -900,13 +900,13 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/gradle/jvm.gradle` (11243 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit.gradle` (10121 байт)
+- `gauntlet/gradle/pit.gradle` (10106 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18948 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (143767 байт)
-- `gauntlet/hooks/host_sizing.py` (32187 байт)
-- `gauntlet/hooks/selftest.py` (192432 байт)
+- `gauntlet/hooks/guard.py` (143981 байт)
+- `gauntlet/hooks/host_sizing.py` (37302 байт)
+- `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (34692 байт)
 - `gauntlet/install.sh` (22609 байт)
@@ -2840,7 +2840,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5019 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5035 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -3128,7 +3128,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5019); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5035); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -3163,7 +3163,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5019 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5035 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3172,7 +3172,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   в базовую ветку, detached HEAD, `gh pr merge` (включая `-R` и GraphQL auto-merge), редиректы в кавычках
   и `2>`/`&>`, `rm -rf src` и `rm -rf *`, `cd … && cp`, `git -C`, `$PWD`/`$CLAUDE_PROJECT_DIR`, `xargs rm`,
   `$(…)`, запись в `~/.claude` и в настройки других агентов и профиль машины (`~/.codex`, `~/.gemini`, `~/.agents`,
-  `~/.grok`, `~/.kimi-code`, `~/.qwen`, `~/.config/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.d}`,
+  `~/.grok`, `~/.kimi-code`, `~/.qwen`, `~/.config/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}`,
   `~/.env`, `/etc/…`, каталоги из `CODEX_HOME`, `GROK_HOME`, `KIMI_CODE_HOME`, `QWEN_HOME`, `XDG_CONFIG_HOME`,
   `GRADLE_USER_HOME`) — и после `cd ~`, через `$HOME`, в другом регистре; файлы других агентов в проекте всеми формами
   записи, ещё не существующие (`mv`, `dd of=`) и в соседнем worktree; `rm -rf "$CLAUDE_PROJECT_DIR"`/`$PWD`; роль
@@ -6869,7 +6869,7 @@ plugins.withId('info.solidsoft.pitest') {
             if (!pkg) {
                 throw new GradleException('gauntlet: set basePackage in gauntlet/config/gauntlet.properties')
             }
-            warnCeiling(task, ['--no-docker', '--pit-threads', resolvePitThreads().toString()])
+            warnCeiling(task, ['--pit-threads', resolvePitThreads().toString()])
             // The plugin hands PIT the class directories to mutate as one comma-separated list (--mutableCodePaths),
             // and PIT splits it: under "/home/me/Acme, Inc" it found "No mutations" and the gate passed on nothing.
             def split = mutableCodePaths.files.find { it.absolutePath.contains(',') }
@@ -8243,9 +8243,11 @@ USER_CONFIG = (
     ("$XDG_CONFIG_HOME/gauntlet", "the user's Gauntlet host profile", HOST_PROFILE_WHY, ()),
     ("~/.gradle/gradle.properties", "the user's Gradle properties", GRADLE_PROPS_WHY, ()),
     ("~/.gradle/init.gradle", "the user's Gradle init script", SWITCH, ()),
+    ("~/.gradle/init.gradle.kts", "the user's Gradle init script", SWITCH, ()),
     ("~/.gradle/init.d", "the user's Gradle init scripts", SWITCH, ()),
     ("$GRADLE_USER_HOME/gradle.properties", "the user's Gradle properties", GRADLE_PROPS_WHY, ()),
     ("$GRADLE_USER_HOME/init.gradle", "the user's Gradle init script", SWITCH, ()),
+    ("$GRADLE_USER_HOME/init.gradle.kts", "the user's Gradle init script", SWITCH, ()),
     ("$GRADLE_USER_HOME/init.d", "the user's Gradle init scripts", SWITCH, ()),
     ("~/.env", "the user's environment file",
      "Qwen Code loads it into its environment, and the hooks get that environment: GAUNTLET_GUARD=off there switches "
@@ -8311,7 +8313,7 @@ def user_config_reason(path, cwds=()):
         reason = user_config_violation(candidate)
         if reason:
             return reason
-    return None
+    return user_config_mention(path) if "$" in path else None
 
 
 def user_config_mention(text):
@@ -10756,6 +10758,7 @@ import json
 import math
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -10855,41 +10858,54 @@ def repo_host_properties_path(project_dir="."):
     return os.path.join(common, "gauntlet-hook", "host.properties") if common else None
 
 
-def _normalize_host_keys(raw_props):
-    out = {}
+def _normalize_host_keys_with_raw(raw_props):
+    out, raw_keys = {}, {}
     for k, v in raw_props.items():
         if v == "":
             continue
         canon = KEY_ALIASES.get(k, k)
         out[canon] = v
-    return out
+        raw_keys[canon] = k
+    return out, raw_keys
+
+
+def load_host_properties_details(project_dir=".", env=None):
+    """Return (merged_dict, source_by_key, file_by_key, raw_key_by_key) outside CI; empty dicts in CI."""
+    if is_ci(env):
+        return {}, {}, {}, {}
+    merged, sources, files, raw_keys = {}, {}, {}, {}
+    u_path = user_host_properties_path(env)
+    u_txt = read_text(u_path)
+    if u_txt:
+        norm, rkeys = _normalize_host_keys_with_raw(parse_properties(u_txt))
+        for k, v in norm.items():
+            merged[k] = v
+            sources[k] = "user host.properties"
+            files[k] = u_path
+            raw_keys[k] = rkeys[k]
+    r_path = repo_host_properties_path(project_dir)
+    r_txt = read_text(r_path) if r_path else None
+    if r_txt:
+        norm, rkeys = _normalize_host_keys_with_raw(parse_properties(r_txt))
+        for k, v in norm.items():
+            merged[k] = v
+            sources[k] = "repo host.properties"
+            files[k] = r_path
+            raw_keys[k] = rkeys[k]
+    return merged, sources, files, raw_keys
 
 
 def load_host_properties_layers(project_dir=".", env=None):
     """Return (merged_dict, source_by_key) outside CI; ({}, {}) when CI=true or GITHUB_ACTIONS=true."""
-    if is_ci(env):
-        return {}, {}
-    merged, sources = {}, {}
-    u_path = user_host_properties_path(env)
-    u_txt = read_text(u_path)
-    if u_txt:
-        for k, v in _normalize_host_keys(parse_properties(u_txt)).items():
-            merged[k] = v
-            sources[k] = "user host.properties"
-    r_path = repo_host_properties_path(project_dir)
-    r_txt = read_text(r_path) if r_path else None
-    if r_txt:
-        for k, v in _normalize_host_keys(parse_properties(r_txt)).items():
-            merged[k] = v
-            sources[k] = "repo host.properties"
+    merged, sources, _, _ = load_host_properties_details(project_dir, env)
     return merged, sources
 
 
 def load_host_properties(project_dir=".", env=None):
-    return load_host_properties_layers(project_dir, env)[0]
+    return load_host_properties_details(project_dir, env)[0]
 
 
-def load_project_properties(project_dir=".", module=""):
+def load_project_properties_details(project_dir=".", module=""):
     root = project_dir
     cur = os.path.abspath(project_dir or ".")
     while True:
@@ -10901,7 +10917,10 @@ def load_project_properties(project_dir=".", module=""):
             break
         cur = parent
     common_path = os.path.join(root, "gauntlet", "config", "gauntlet.properties")
-    props = parse_properties(read_text(common_path) or "")
+    props, files = {}, {}
+    for k, v in parse_properties(read_text(common_path) or "").items():
+        props[k] = v
+        files[k] = common_path
     mod = module.strip("/") if module else ""
     if not mod and os.path.abspath(project_dir) != os.path.abspath(root):
         rel = os.path.relpath(os.path.abspath(project_dir), os.path.abspath(root)).replace(os.sep, "/").strip("/")
@@ -10909,8 +10928,14 @@ def load_project_properties(project_dir=".", module=""):
             mod = rel
     if mod and mod != ".":
         overlay_path = os.path.join(root, "gauntlet", "config", mod, "gauntlet.properties")
-        props.update(parse_properties(read_text(overlay_path) or ""))
-    return props
+        for k, v in parse_properties(read_text(overlay_path) or "").items():
+            props[k] = v
+            files[k] = overlay_path
+    return props, files
+
+
+def load_project_properties(project_dir=".", module=""):
+    return load_project_properties_details(project_dir, module)[0]
 
 
 def parse_heap_gib(raw, default_gib=2.0):
@@ -11223,17 +11248,21 @@ def _positive_int(raw):
     return int(s) if re.fullmatch(r"[1-9]\d*", s) else None
 
 
-def recommend(probe, max_heap_str="2g", project_props=None, host_props=None, host_sources=None, cli_overrides=None):
+def recommend(probe, max_heap_str=None, project_props=None, host_props=None, host_sources=None, cli_overrides=None,
+              project_files=None, host_files=None, host_raw_keys=None):
     p_props = project_props or {}
     h_props = host_props or {}
     h_src = host_sources or {}
     cli = cli_overrides or {}
+    p_files = project_files or {}
+    h_files = host_files or {}
+    h_keys = host_raw_keys or {}
 
     eff_heap_str = (
         cli.get("gherkin.maxHeapSize")
+        or max_heap_str
         or h_props.get("gherkin.maxHeapSize")
         or p_props.get("gherkin.maxHeapSize")
-        or max_heap_str
         or "2g"
     )
     heap_gib = parse_heap_gib(eff_heap_str, 2.0)
@@ -11256,7 +11285,7 @@ def recommend(probe, max_heap_str="2g", project_props=None, host_props=None, hos
     d_mem_gib = (docker["mem_bytes"] / GiB) if docker.get("mem_bytes") else None
     d_cpus = docker.get("cpus")
 
-    # 1. Gherkin shard limits (JVM + Testcontainers)
+    # 1. Gherkin shard limits (JVM + Testcontainers): physical memory ceiling may be 0, recommended safe count is >= 1
     shard_candidates = []
     c_host_label = "cgroup_cpu" if host["cpu_source"] == "cgroup_cpu" else "host_cpu"
     shard_candidates.append((c_host_label, max(1, c_host // 2)))
@@ -11265,24 +11294,29 @@ def recommend(probe, max_heap_str="2g", project_props=None, host_props=None, hos
 
     if topology == "separate_vm" and d_mem_gib is not None:
         host_jvm_budget = max(0.0, host["os_mem_gib"] - os_reserve_gib - d_mem_gib)
-        raw_mem_host = int(math.floor((host_jvm_budget - 1.0) / (heap_gib + 0.5)))
-        raw_mem_docker = int(math.floor((d_mem_gib - 1.5) / 2.0))
-        mem_cap_shards = max(1, min(raw_mem_host, raw_mem_docker))
+        raw_mem_host = max(0, int(math.floor((host_jvm_budget - 1.0) / (heap_gib + 0.5))))
+        raw_mem_docker = max(0, int(math.floor((d_mem_gib - 1.5) / 2.0)))
+        mem_cap_shards = min(raw_mem_host, raw_mem_docker)
         shard_candidates.append(("host_memory", max(1, raw_mem_host)))
         shard_candidates.append(("docker_memory", max(1, raw_mem_docker)))
         if raw_mem_docker < 1:
             warnings.append(
                 f"Docker VM memory ({d_mem_gib:.1f} GiB) is tight even for 1 acceptance shard; consider >= 4 GiB."
             )
+        if raw_mem_host < 1:
+            warnings.append(
+                f"Host memory after OS and Docker VM reserves ({host_jvm_budget:.1f} GiB) is tight even for 1 "
+                f"acceptance shard with gherkin.maxHeapSize={eff_heap_str} (~{1.0 + heap_gib + 0.5:.1f} GiB peak)."
+            )
     else:
         pool_gib = min(m_eff_gib, d_mem_gib) if (topology == "unified" and d_mem_gib is not None) else m_eff_gib
         usable_gib = max(0.0, pool_gib - os_reserve_gib)
         host_jvm_budget = usable_gib
         per_shard_gib = heap_gib + (1.25 if docker["available"] else 0.5)
-        raw_mem_shards = int(math.floor((usable_gib - 1.0) / per_shard_gib))
-        mem_cap_shards = max(1, raw_mem_shards)
+        raw_mem_shards = max(0, int(math.floor((usable_gib - 1.0) / per_shard_gib)))
+        mem_cap_shards = raw_mem_shards
         m_label = "cgroup_memory" if host["mem_source"] == "cgroup_memory" else "host_memory"
-        shard_candidates.append((m_label, mem_cap_shards))
+        shard_candidates.append((m_label, max(1, raw_mem_shards)))
         if raw_mem_shards < 1:
             warnings.append(
                 f"Available memory ceiling ({pool_gib:.1f} GiB, usable {usable_gib:.1f} GiB) is tight for 1 shard "
@@ -11293,47 +11327,78 @@ def recommend(probe, max_heap_str="2g", project_props=None, host_props=None, hos
     shard_bottleneck, s_safe = min(shard_candidates, key=lambda x: x[1])
     s_cons = max(1, s_safe // 2)
 
-    # 2. PIT thread limits (host CPU + host JVM memory; unit tests do not run Testcontainers)
+    # 2. PIT thread limits (host CPU + host JVM memory; physical ceiling may be 0, recommended safe count is >= 1)
     if kind == "desktop":
         t_cpu = max(1, min(MAX_AUTO_PIT_THREADS, int(math.floor(0.75 * c_host))))
     elif c_host <= 4:
         t_cpu = max(1, c_host)
     else:
         t_cpu = min(MAX_AUTO_PIT_THREADS, c_host - 2)
-    raw_t_mem = int(math.floor((host_jvm_budget - 1.25) / 0.75))
-    mem_cap_pit = max(1, raw_t_mem)
+    raw_t_mem = max(0, int(math.floor((host_jvm_budget - 1.25) / 0.75)))
+    mem_cap_pit = raw_t_mem
     m_pit_label = "cgroup_memory" if host["mem_source"] == "cgroup_memory" else "host_memory"
-    pit_candidates = [(c_host_label, t_cpu), (m_pit_label, mem_cap_pit), ("cap", MAX_AUTO_PIT_THREADS)]
+    pit_candidates = [(c_host_label, t_cpu), (m_pit_label, max(1, raw_t_mem)), ("cap", MAX_AUTO_PIT_THREADS)]
     pit_bottleneck, t_safe = min(pit_candidates, key=lambda x: x[1])
     t_cons = max(1, t_safe // 2)
 
     if not docker["available"] and docker.get("reason") != "GAUNTLET_DOCKER=off":
         warnings.append(f"Docker is unavailable ({docker.get('reason', 'unknown')}); Testcontainers gates require Docker.")
 
-    # 3. Effective active values and sources
+    # 3. Effective active values and sources: select winning layer before validation so invalid values are surfaced
+    invalid = {}
+
     def resolve_effective(key, cli_key, default_val):
-        if _positive_int(cli.get(cli_key) or cli.get(key)):
-            return _positive_int(cli.get(cli_key) or cli.get(key)), "cli"
-        if _positive_int(h_props.get(key)):
-            return _positive_int(h_props.get(key)), h_src.get(key, "host.properties")
-        if _positive_int(p_props.get(key)):
-            return _positive_int(p_props.get(key)), "gauntlet.properties"
-        return default_val, "default"
+        if cli_key in cli or key in cli:
+            used_key = cli_key if cli_key in cli else key
+            raw = str(cli.get(used_key) or "").strip()
+            src_label = "cli"
+            src_file = f"-P{used_key}"
+        elif str(h_props.get(key) or "").strip() != "":
+            used_key = h_keys.get(key, key)
+            raw = str(h_props.get(key)).strip()
+            src_label = h_src.get(key, "host.properties")
+            src_file = h_files.get(key, src_label)
+        elif str(p_props.get(key) or "").strip() != "":
+            used_key = key
+            raw = str(p_props.get(key)).strip()
+            src_label = "gauntlet.properties"
+            src_file = p_files.get(key, "gauntlet/config/gauntlet.properties")
+        else:
+            return default_val, "default"
+
+        parsed = _positive_int(raw)
+        if parsed is not None:
+            return parsed, src_label
+        err = {
+            "key": used_key,
+            "value": raw,
+            "source": src_label,
+            "file": src_file,
+        }
+        invalid[key] = err
+        warnings.append(
+            f"Invalid {used_key}='{raw}' in {src_file} ({src_label}): must be a positive integer (>= 1); Gradle will fail."
+        )
+        return None, src_label
 
     eff_shards, shards_src = resolve_effective("gherkin.shards", "gauntlet.gherkinShards", 1)
     eff_pit, pit_src = resolve_effective("pit.threads", "gauntlet.pitThreads", 4)
 
-    if eff_shards > mem_cap_shards:
+    if eff_shards is not None and eff_shards > mem_cap_shards:
         warnings.append(
             f"Active gherkin.shards={eff_shards} ({shards_src}) exceeds safe memory ceiling ({mem_cap_shards} shard(s))."
         )
-    if eff_pit > t_safe:
+    pit_ceiling = min(t_safe, mem_cap_pit)
+    if eff_pit is not None and eff_pit > pit_ceiling:
         warnings.append(
-            f"Active pit.threads={eff_pit} ({pit_src}) exceeds environment ceiling ({t_safe} thread(s) on {c_host} CPU / "
+            f"Active pit.threads={eff_pit} ({pit_src}) exceeds environment ceiling ({pit_ceiling} thread(s) on {c_host} CPU / "
             f"{host['effective_mem_gib']:.1f} GiB)."
         )
 
-    host_profile_set = bool(_positive_int(h_props.get("gherkin.shards")) or _positive_int(h_props.get("pit.threads")))
+    host_profile_set = bool(
+        str(h_props.get("gherkin.shards") or "").strip()
+        or str(h_props.get("pit.threads") or "").strip()
+    )
     explicit_shards_set = shards_src in ("cli", "repo host.properties", "user host.properties", "gauntlet.properties")
     prompt_recommended = bool(not probe["ci"] and not host_profile_set and not explicit_shards_set and s_safe > 1)
 
@@ -11363,6 +11428,7 @@ def recommend(probe, max_heap_str="2g", project_props=None, host_props=None, hos
             "pitThreads": eff_pit,
             "pitThreadsSource": pit_src,
             "hostProfileConfigured": host_profile_set,
+            "invalid": invalid,
         },
         "prompt_recommended": prompt_recommended,
         "warnings": warnings,
@@ -11388,9 +11454,14 @@ def ceiling_warnings(rec, requested_shards=None, requested_pit_threads=None):
             f"memory ceiling of {mem_shards} shard(s) on {limit_desc}; risk of OOMKilled."
         )
     if requested_pit_threads is not None and requested_pit_threads > mem_pit:
+        pit_limit_desc = (
+            f"host {host['os_mem_gib']:.1f} GiB minus Docker VM {docker['mem_gib']:.1f} GiB"
+            if docker["topology"] == "separate_vm" and docker.get("mem_gib")
+            else f"{host['effective_mem_gib']:.1f} GiB ({host['mem_source']})"
+        )
         out.append(
             f"gauntlet: WARNING: pit.threads={requested_pit_threads} exceeds safe host memory ceiling of "
-            f"{mem_pit} thread(s) on {host['effective_mem_gib']:.1f} GiB ({host['mem_source']}); risk of OOMKilled."
+            f"{mem_pit} thread(s) on {pit_limit_desc}; risk of OOMKilled."
         )
     return out
 
@@ -11399,24 +11470,77 @@ def format_status_field(rec):
     h = rec["host"]
     d = rec["docker"]
     eff = rec["effective"]
+    inv = eff.get("invalid") or {}
     safe = rec["recommendations"]["safe"]
     src = "host profile" if eff["hostProfileConfigured"] else eff["gherkinShardsSource"]
     docker_part = f", dockerVM {d['mem_gib']:.1f}GiB" if d["topology"] == "separate_vm" and d.get("mem_gib") else ""
+    if "gherkin.shards" in inv:
+        e = inv["gherkin.shards"]
+        shards_disp = f"INVALID({e['key']}={e['value']!r} in {e['file']})"
+    else:
+        shards_disp = str(eff["gherkinShards"])
+    if "pit.threads" in inv:
+        e = inv["pit.threads"]
+        pit_disp = f"INVALID({e['key']}={e['value']!r} in {e['file']})"
+    else:
+        pit_disp = str(eff["pitThreads"])
     return (
         f"{h['effective_cpus']}c/{h['effective_mem_gib']:.1f}GiB{docker_part} "
-        f"({src}: shards={eff['gherkinShards']}, pitThreads={eff['pitThreads']}; "
+        f"({src}: shards={shards_disp}, pitThreads={pit_disp}; "
         f"safe: {safe['gherkinShards']}/{safe['pitThreads']})"
     )
 
 
-def format_human(rec, project_dir=".", env=None):
+def _locate_script_for_shell(project_dir="."):
+    if os.path.isfile("gauntlet/hooks/host_sizing.py") and (not project_dir or project_dir == "."):
+        return "gauntlet/hooks/host_sizing.py"
+    cur = os.path.abspath(project_dir or ".")
+    while True:
+        cand = os.path.join(cur, "gauntlet", "hooks", "host_sizing.py")
+        if os.path.isfile(cand):
+            rel = os.path.relpath(cand, os.getcwd())
+            return rel if not rel.startswith("../../..") else cand
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return "gauntlet/hooks/host_sizing.py"
+
+
+def _build_emit_command(project_dir=".", module="", max_heap="", no_docker=False):
+    parts = ["python3", shlex.quote(_locate_script_for_shell(project_dir))]
+    if project_dir and project_dir != ".":
+        parts.extend(["--project-dir", shlex.quote(project_dir)])
+    if module:
+        parts.extend(["--module", shlex.quote(module)])
+    if max_heap:
+        parts.extend(["--max-heap", shlex.quote(max_heap)])
+    if no_docker:
+        parts.append("--no-docker")
+    parts.append("--emit-properties")
+    return " ".join(parts)
+
+
+def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_docker=False):
     h = rec["host"]
     d = rec["docker"]
     eff = rec["effective"]
+    inv = eff.get("invalid") or {}
     cons = rec["recommendations"]["conservative"]
     safe = rec["recommendations"]["safe"]
     u_path = user_host_properties_path(env)
     r_path = repo_host_properties_path(project_dir) or "<git-common-dir>/gauntlet-hook/host.properties"
+    emit_cmd = _build_emit_command(project_dir=project_dir, module=module, max_heap=max_heap, no_docker=no_docker)
+    shards_active = (
+        f"INVALID({inv['gherkin.shards']['key']}={inv['gherkin.shards']['value']!r} in {inv['gherkin.shards']['file']})"
+        if "gherkin.shards" in inv
+        else f"{eff['gherkinShards']} ({eff['gherkinShardsSource']})"
+    )
+    pit_active = (
+        f"INVALID({inv['pit.threads']['key']}={inv['pit.threads']['value']!r} in {inv['pit.threads']['file']})"
+        if "pit.threads" in inv
+        else f"{eff['pitThreads']} ({eff['pitThreadsSource']})"
+    )
     lines = [
         f"Host      : {h['kind']} ({h['effective_cpus']} effective CPU via {h['cpu_source']}, "
         f"OS CPUs={h['os_cpus']}; {h['effective_mem_gib']:.2f} GiB via {h['mem_source']}, OS RAM={h['os_mem_gib']:.2f} GiB)",
@@ -11428,17 +11552,14 @@ def format_human(rec, project_dir=".", env=None):
     else:
         lines.append(f"Docker    : unavailable ({d.get('reason') or 'not running'})")
     lines.extend([
-        f"Active    : gherkin.shards={eff['gherkinShards']} ({eff['gherkinShardsSource']}), "
-        f"pit.threads={eff['pitThreads']} ({eff['pitThreadsSource']}), "
+        f"Active    : gherkin.shards={shards_active}, pit.threads={pit_active}, "
         f"gherkin.maxHeapSize={rec['budgets']['gherkin_max_heap']}",
         f"Recommend : conservative -> gherkin.shards={cons['gherkinShards']}, pit.threads={cons['pitThreads']}",
         f"            safe         -> gherkin.shards={safe['gherkinShards']}, pit.threads={safe['pitThreads']} "
         f"(bottlenecks: shards={rec['bottlenecks']['gherkinShards']}, pit={rec['bottlenecks']['pitThreads']})",
         f"Save (owner terminal, outside git):",
-        f"  user-wide : mkdir -p \"{os.path.dirname(u_path)}\" && "
-        f"python3 gauntlet/hooks/host_sizing.py --emit-properties > \"{u_path}\"",
-        f"  repo-wide : mkdir -p \"{os.path.dirname(r_path)}\" && "
-        f"python3 gauntlet/hooks/host_sizing.py --emit-properties > \"{r_path}\"",
+        f"  user-wide : mkdir -p \"{os.path.dirname(u_path)}\" && {emit_cmd} > \"{u_path}\"",
+        f"  repo-wide : mkdir -p \"{os.path.dirname(r_path)}\" && {emit_cmd} > \"{r_path}\"",
     ])
     for w in rec["warnings"]:
         lines.append(f"WARNING   : {w}")
@@ -11472,16 +11593,20 @@ def main(argv=None):
     ap.add_argument("--pit-threads", type=int, default=None, help="requested pit.threads for --check-ceiling")
     opts = ap.parse_args(argv)
 
-    p_props = load_project_properties(opts.project_dir, opts.module)
-    h_props, h_src = load_host_properties_layers(opts.project_dir)
+    p_props, p_files = load_project_properties_details(opts.project_dir, opts.module)
+    h_props, h_src, h_files, h_keys = load_host_properties_details(opts.project_dir)
+    cli_overrides = {"gherkin.maxHeapSize": opts.max_heap.strip()} if opts.max_heap.strip() else {}
     docker_arg = {"available": False, "reason": "skipped"} if opts.no_docker else "auto"
     probe = probe_environment(docker_probe=docker_arg, check_container_markers=True)
     rec = recommend(
         probe,
-        max_heap_str=opts.max_heap or p_props.get("gherkin.maxHeapSize") or "2g",
         project_props=p_props,
         host_props=h_props,
         host_sources=h_src,
+        cli_overrides=cli_overrides,
+        project_files=p_files,
+        host_files=h_files,
+        host_raw_keys=h_keys,
     )
 
     if opts.check_ceiling:
@@ -11497,7 +11622,7 @@ def main(argv=None):
     if opts.emit_properties:
         sys.stdout.write(format_properties(rec, opts.profile))
         return 0
-    print(format_human(rec, opts.project_dir))
+    print(format_human(rec, opts.project_dir, module=opts.module, max_heap=opts.max_heap.strip(), no_docker=opts.no_docker))
     return 0
 
 
@@ -13039,7 +13164,7 @@ USER_VENDOR_FILES = (("~/.codex/config.toml", "Codex"), ("~/.codex/AGENTS.md", "
                      ("~/.qwen/settings.json", "Qwen Code"), ("~/.qwen/hookApprovals.json", "Qwen Code"),
                      ("~/.config/gauntlet/host.properties", "Gauntlet host profile"),
                      ("~/.gradle/gradle.properties", "Gradle"), ("~/.gradle/init.gradle", "Gradle"),
-                     ("~/.gradle/init.d/x.gradle", "Gradle"),
+                     ("~/.gradle/init.gradle.kts", "Gradle"), ("~/.gradle/init.d/x.gradle", "Gradle"),
                      ("~/.env", "Qwen Code"), ("/etc/codex/config.toml", "Codex"),
                      ("/etc/grok/managed_config.toml", "Grok Build"), ("/etc/qwen-code/settings.json", "Qwen Code"))
 CLAUDE_HOME = "~/.claude is the user's Claude Code configuration (it could switch the hooks off). Do not touch it."
@@ -13176,6 +13301,8 @@ def vendor_tests(repo):
                          (os.path.join(moved["XDG_CONFIG_HOME"], "gauntlet", "host.properties"), True),
                          (os.path.join(moved["XDG_CONFIG_HOME"], "other", "settings.toml"), False),
                          (os.path.join(moved["GRADLE_USER_HOME"], "gradle.properties"), True),
+                         (os.path.join(moved["GRADLE_USER_HOME"], "init.gradle"), True),
+                         (os.path.join(moved["GRADLE_USER_HOME"], "init.gradle.kts"), True),
                          (os.path.join(moved["GRADLE_USER_HOME"], "init.d", "tamper.gradle"), True),
                          (os.path.join(moved["GRADLE_USER_HOME"], "caches", "modules-2", "x"), False),
                          (os.path.join(repo, M + "src/main/java/A.java"), False)):

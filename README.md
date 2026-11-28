@@ -71,7 +71,7 @@
   `-Pgauntlet.pitThreads=N` без инвалидации кэша `verified-features/<envStamp>.tsv`; локальный профиль хранится в
   `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` и `<git-common-dir>/gauntlet-hook/host.properties` (общий для
   всех `git worktree`, игнорируется в CI, закрыт от записи агентом в `guard.py` вместе с
-  `~/.gradle/{gradle.properties,init.gradle,init.d}` и внешним `--git-common-dir`; `selftest.py`: 4956 → 5019 проверок);
+  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` и внешним `--git-common-dir`; `selftest.py`: 4956 → 5035 проверок);
   одиночные сессии не останавливаются на шаге 1 и при `safe.gherkinShards > 1` вне CI выносят вопрос в шаг 3. В правиле 15
   (`gauntlet/CLAUDE.md` — 23,2 КБ `< 24 000` байт, `gauntlet/REFERENCE.md` — раздел 3, роли `specifier` и `reviewer`)
   закреплён инженерный стандарт русского языка без «нейрослопа», вводной воды и канцелярита для всех русскоязычных текстов с

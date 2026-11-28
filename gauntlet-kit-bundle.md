@@ -884,7 +884,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/CLAUDE.md` (23196 байт)
 - `gauntlet/INSTALL.md` (26127 байт)
 - `gauntlet/README.md` (165722 байт)
-- `gauntlet/REFERENCE.md` (46790 байт)
+- `gauntlet/REFERENCE.md` (46836 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
@@ -893,7 +893,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (20921 байт)
+- `gauntlet/gauntlet.gradle` (21155 байт)
 - `gauntlet/gradle/checks.gradle` (15387 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (19677 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (21837 байт)
@@ -905,7 +905,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/gradle/tests.gradle` (18948 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (143981 байт)
-- `gauntlet/hooks/host_sizing.py` (37302 байт)
+- `gauntlet/hooks/host_sizing.py` (44101 байт)
 - `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (34692 байт)
@@ -3822,8 +3822,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   профиль `<git-common-dir>/gauntlet-hook/host.properties` (общий для всех `git worktree` репозитория) →
   `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` (общий на машину) → `gauntlet/config/gauntlet.properties` (+
   оверлей модуля) → дефолты (`gherkin.shards=1`, `pit.threads=4`). Файлы `host.properties` и
-  `~/.gradle/{gradle.properties,init.gradle,init.d}` охраняет `guard.py` (на диск пишет только владелец перенаправлением
-  `python3 gauntlet/hooks/host_sizing.py --emit-properties > …`); при ручном превышении потолка памяти `gherkinMutants`
+  `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}` охраняет `guard.py` (на диск пишет только владелец
+  атомарной командой `Save` через `--emit-properties --target-layer user|repo > ….tmp && mv ….tmp …`); при ручном превышении потолка памяти `gherkinMutants`
   и `pitest` печатают в лог `gauntlet: WARNING: …`. В одиночной сессии шага отсутствие `host.properties` не прерывает
   шаг 1: до шага 3 мутационные гейты не запускаются, а при `prompt_recommended: true` (`safe.gherkinShards > 1` вне CI)
   вопрос о параллелизме добавляется отдельным пунктом в список решений шага 3 (в CI и headless-карточках вопросов нет).
@@ -4865,7 +4865,12 @@ def loadHostPropsFile = { File f, String label ->
     if (f != null && f.isFile()) {
         def raw = new Properties()
         f.withReader('UTF-8') { raw.load(it) }
-        raw.stringPropertyNames().each { String k ->
+        def sortedKeys = raw.stringPropertyNames().sort { String a, String b ->
+            int ga = hostAliases.containsKey(a) ? 0 : 1
+            int gb = hostAliases.containsKey(b) ? 0 : 1
+            ga != gb ? (ga <=> gb) : (a <=> b)
+        }
+        sortedKeys.each { String k ->
             def v = (raw.getProperty(k) ?: '').trim()
             if (v) {
                 def canon = hostAliases.getOrDefault(k, k)
@@ -10762,6 +10767,7 @@ import shlex
 import stat
 import subprocess
 import sys
+import urllib.parse
 
 sys.dont_write_bytecode = True
 
@@ -10858,26 +10864,41 @@ def repo_host_properties_path(project_dir="."):
     return os.path.join(common, "gauntlet-hook", "host.properties") if common else None
 
 
-def _normalize_host_keys_with_raw(raw_props):
-    out, raw_keys = {}, {}
-    for k, v in raw_props.items():
+def _normalize_host_keys_with_raw(raw_props, file_label=""):
+    """Normalize aliases deterministically: aliases (`gauntlet.*`) first, canonical keys (`pit.threads`, etc.) second,
+    matching gauntlet.gradle's sorted Properties loading regardless of file line order or JVM hash order."""
+    out, raw_keys, conflicts = {}, {}, []
+    seen = {}
+    sorted_items = sorted(
+        raw_props.items(),
+        key=lambda kv: (0 if (kv[0] in KEY_ALIASES and KEY_ALIASES[kv[0]] != kv[0]) else 1, kv[0]),
+    )
+    for k, v in sorted_items:
         if v == "":
             continue
         canon = KEY_ALIASES.get(k, k)
+        if canon in seen and seen[canon][1] != v:
+            prev_k, prev_v = seen[canon]
+            conflicts.append(
+                f"Conflicting keys {prev_k}='{prev_v}' and {k}='{v}' in {file_label or 'host.properties'}; "
+                f"using canonical {k}='{v}'."
+            )
+        seen[canon] = (k, v)
         out[canon] = v
         raw_keys[canon] = k
-    return out, raw_keys
+    return out, raw_keys, conflicts
 
 
 def load_host_properties_details(project_dir=".", env=None):
-    """Return (merged_dict, source_by_key, file_by_key, raw_key_by_key) outside CI; empty dicts in CI."""
+    """Return (merged_dict, source_by_key, file_by_key, raw_key_by_key, conflicts) outside CI; empty in CI."""
     if is_ci(env):
-        return {}, {}, {}, {}
-    merged, sources, files, raw_keys = {}, {}, {}, {}
+        return {}, {}, {}, {}, []
+    merged, sources, files, raw_keys, conflicts = {}, {}, {}, {}, []
     u_path = user_host_properties_path(env)
     u_txt = read_text(u_path)
     if u_txt:
-        norm, rkeys = _normalize_host_keys_with_raw(parse_properties(u_txt))
+        norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(u_txt), u_path)
+        conflicts.extend(c_list)
         for k, v in norm.items():
             merged[k] = v
             sources[k] = "user host.properties"
@@ -10886,18 +10907,19 @@ def load_host_properties_details(project_dir=".", env=None):
     r_path = repo_host_properties_path(project_dir)
     r_txt = read_text(r_path) if r_path else None
     if r_txt:
-        norm, rkeys = _normalize_host_keys_with_raw(parse_properties(r_txt))
+        norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(r_txt), r_path)
+        conflicts.extend(c_list)
         for k, v in norm.items():
             merged[k] = v
             sources[k] = "repo host.properties"
             files[k] = r_path
             raw_keys[k] = rkeys[k]
-    return merged, sources, files, raw_keys
+    return merged, sources, files, raw_keys, conflicts
 
 
 def load_host_properties_layers(project_dir=".", env=None):
     """Return (merged_dict, source_by_key) outside CI; ({}, {}) when CI=true or GITHUB_ACTIONS=true."""
-    merged, sources, _, _ = load_host_properties_details(project_dir, env)
+    merged, sources, _, _, _ = load_host_properties_details(project_dir, env)
     return merged, sources
 
 
@@ -10923,7 +10945,10 @@ def load_project_properties_details(project_dir=".", module=""):
         files[k] = common_path
     mod = module.strip("/") if module else ""
     if not mod and os.path.abspath(project_dir) != os.path.abspath(root):
-        rel = os.path.relpath(os.path.abspath(project_dir), os.path.abspath(root)).replace(os.sep, "/").strip("/")
+        try:
+            rel = os.path.relpath(os.path.abspath(project_dir), os.path.abspath(root)).replace(os.sep, "/").strip("/")
+        except ValueError:
+            rel = ".."
         if not rel.startswith(".."):
             mod = rel
     if mod and mod != ".":
@@ -11110,6 +11135,40 @@ def _windows_memory():
     return None, None
 
 
+def _is_remote_docker_endpoint(endpoint):
+    ep = (endpoint or "").strip()
+    if not ep:
+        return False
+    low = ep.lower()
+    if low.startswith(("unix:", "npipe:", "fd:", "vsock:", "/", ".")):
+        return False
+    to_parse = ep if "://" in ep else f"tcp://{ep}"
+    try:
+        parsed = urllib.parse.urlparse(to_parse)
+        host = (parsed.hostname or "").lower().strip("[]")
+    except ValueError:
+        return False
+    if not host or host in ("localhost", "::1", "0:0:0:0:0:0:0:1") or host.startswith("127."):
+        return False
+    return True
+
+
+def _active_docker_endpoint(env):
+    explicit = (env.get("DOCKER_HOST") or "").strip()
+    if explicit:
+        return explicit
+    try:
+        r = subprocess.run(
+            ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=2, env=env,
+        )
+        if r.returncode == 0:
+            return r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
 def probe_docker(env=None):
     e = dict(os.environ if env is None else env)
     if e.get("GAUNTLET_DOCKER", "").lower() == "off":
@@ -11136,6 +11195,7 @@ def probe_docker(env=None):
                 "mem_bytes": int(parts[1]),
                 "cgroup_driver": parts[2].strip() if len(parts) > 2 else "",
                 "os_name": parts[3].strip() if len(parts) > 3 else "",
+                "endpoint": _active_docker_endpoint(e),
             }
         return {"available": False, "reason": "unrecognized docker info format"}
     except FileNotFoundError:
@@ -11204,13 +11264,17 @@ def probe_environment(platform_name=None, os_cpus=None, affinity_cpus="auto", pr
         kind = "headless_vm"
 
     d_info = probe_docker(e) if docker_probe == "auto" else dict(docker_probe or {"available": False})
+    endpoint = (d_info.get("endpoint") or e.get("DOCKER_HOST") or "").strip()
     if not d_info.get("available"):
         topology = "unavailable"
+    elif _is_remote_docker_endpoint(endpoint):
+        topology = "remote"
     elif plat in ("darwin", "win32") or (kind != "container" and d_info["mem_bytes"] < eff_mem_bytes * 0.90):
         topology = "separate_vm"
     else:
         topology = "unified"
     d_info["topology"] = topology
+    d_info["endpoint"] = endpoint
 
     return {
         "platform": plat,
@@ -11233,6 +11297,7 @@ def probe_environment(platform_name=None, os_cpus=None, affinity_cpus="auto", pr
         "docker": {
             "available": bool(d_info.get("available")),
             "topology": topology,
+            "endpoint": endpoint,
             "cpus": d_info.get("cpus"),
             "mem_bytes": d_info.get("mem_bytes"),
             "mem_gib": round(d_info["mem_bytes"] / GiB, 2) if d_info.get("mem_bytes") else None,
@@ -11249,7 +11314,7 @@ def _positive_int(raw):
 
 
 def recommend(probe, max_heap_str=None, project_props=None, host_props=None, host_sources=None, cli_overrides=None,
-              project_files=None, host_files=None, host_raw_keys=None):
+              project_files=None, host_files=None, host_raw_keys=None, host_conflicts=None):
     p_props = project_props or {}
     h_props = host_props or {}
     h_src = host_sources or {}
@@ -11280,14 +11345,20 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
     else:
         os_reserve_gib = max(1.5, 0.10 * m_eff_gib)
 
-    warnings = []
+    warnings = list(host_conflicts or [])
     topology = docker["topology"]
     d_mem_gib = (docker["mem_bytes"] / GiB) if docker.get("mem_bytes") else None
     d_cpus = docker.get("cpus")
+    docker_explicitly_off = docker.get("reason") in ("skipped", "GAUNTLET_DOCKER=off")
+    docker_unmeasured = (not docker["available"]) and not docker_explicitly_off
 
     # 1. Gherkin shard limits (JVM + Testcontainers): physical memory ceiling may be 0, recommended safe count is >= 1
     shard_candidates = []
+    if docker_unmeasured:
+        # Hold Gherkin shards at conservative 1 until Docker is running and its VM/daemon budget can be measured.
+        shard_candidates.append(("docker_unavailable", 1))
     c_host_label = "cgroup_cpu" if host["cpu_source"] == "cgroup_cpu" else "host_cpu"
+    m_label = "cgroup_memory" if host["mem_source"] == "cgroup_memory" else "host_memory"
     shard_candidates.append((c_host_label, max(1, c_host // 2)))
     if docker["available"] and d_cpus:
         shard_candidates.append(("docker_cpu", max(1, int(d_cpus) // 2)))
@@ -11308,6 +11379,23 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
                 f"Host memory after OS and Docker VM reserves ({host_jvm_budget:.1f} GiB) is tight even for 1 "
                 f"acceptance shard with gherkin.maxHeapSize={eff_heap_str} (~{1.0 + heap_gib + 0.5:.1f} GiB peak)."
             )
+    elif topology == "remote" and d_mem_gib is not None:
+        # Remote Docker daemon (ssh://, tcp://): client RAM feeds local JVMs only; remote RAM feeds containers separately.
+        host_jvm_budget = max(0.0, m_eff_gib - os_reserve_gib)
+        raw_mem_host = max(0, int(math.floor((host_jvm_budget - 1.0) / (heap_gib + 0.5))))
+        raw_mem_docker = max(0, int(math.floor((d_mem_gib - 1.5) / 2.0)))
+        mem_cap_shards = min(raw_mem_host, raw_mem_docker)
+        shard_candidates.append((m_label, max(1, raw_mem_host)))
+        shard_candidates.append(("docker_memory", max(1, raw_mem_docker)))
+        if raw_mem_docker < 1:
+            warnings.append(
+                f"Remote Docker memory ({d_mem_gib:.1f} GiB) is tight even for 1 acceptance shard; consider >= 4 GiB."
+            )
+        if raw_mem_host < 1:
+            warnings.append(
+                f"Client memory after OS reserve ({host_jvm_budget:.1f} GiB) is tight even for 1 "
+                f"acceptance shard with gherkin.maxHeapSize={eff_heap_str} (~{1.0 + heap_gib + 0.5:.1f} GiB peak)."
+            )
     else:
         pool_gib = min(m_eff_gib, d_mem_gib) if (topology == "unified" and d_mem_gib is not None) else m_eff_gib
         usable_gib = max(0.0, pool_gib - os_reserve_gib)
@@ -11315,7 +11403,6 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
         per_shard_gib = heap_gib + (1.25 if docker["available"] else 0.5)
         raw_mem_shards = max(0, int(math.floor((usable_gib - 1.0) / per_shard_gib)))
         mem_cap_shards = raw_mem_shards
-        m_label = "cgroup_memory" if host["mem_source"] == "cgroup_memory" else "host_memory"
         shard_candidates.append((m_label, max(1, raw_mem_shards)))
         if raw_mem_shards < 1:
             warnings.append(
@@ -11341,8 +11428,11 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
     pit_bottleneck, t_safe = min(pit_candidates, key=lambda x: x[1])
     t_cons = max(1, t_safe // 2)
 
-    if not docker["available"] and docker.get("reason") != "GAUNTLET_DOCKER=off":
-        warnings.append(f"Docker is unavailable ({docker.get('reason', 'unknown')}); Testcontainers gates require Docker.")
+    if docker_unmeasured:
+        warnings.append(
+            f"Docker is unavailable ({docker.get('reason') or 'unknown'}); gherkin.shards recommendation is held at 1 "
+            f"until Docker is running and measured (pass --no-docker for builds without Testcontainers)."
+        )
 
     # 3. Effective active values and sources: select winning layer before validation so invalid values are surfaced
     invalid = {}
@@ -11400,7 +11490,9 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
         or str(h_props.get("pit.threads") or "").strip()
     )
     explicit_shards_set = shards_src in ("cli", "repo host.properties", "user host.properties", "gauntlet.properties")
-    prompt_recommended = bool(not probe["ci"] and not host_profile_set and not explicit_shards_set and s_safe > 1)
+    prompt_recommended = bool(
+        not probe["ci"] and not docker_unmeasured and not host_profile_set and not explicit_shards_set and s_safe > 1
+    )
 
     return {
         "ci": probe["ci"],
@@ -11444,11 +11536,12 @@ def ceiling_warnings(rec, requested_shards=None, requested_pit_threads=None):
     host = rec["host"]
     docker = rec["docker"]
     if requested_shards is not None and requested_shards > mem_shards:
-        limit_desc = (
-            f"Docker VM {docker['mem_gib']:.1f} GiB / host {host['os_mem_gib']:.1f} GiB"
-            if docker["topology"] == "separate_vm" and docker.get("mem_gib")
-            else f"{host['mem_source']} {host['effective_mem_gib']:.1f} GiB"
-        )
+        if docker["topology"] == "separate_vm" and docker.get("mem_gib"):
+            limit_desc = f"Docker VM {docker['mem_gib']:.1f} GiB / host {host['os_mem_gib']:.1f} GiB"
+        elif docker["topology"] == "remote" and docker.get("mem_gib"):
+            limit_desc = f"remote Docker {docker['mem_gib']:.1f} GiB / client {host['effective_mem_gib']:.1f} GiB"
+        else:
+            limit_desc = f"{host['mem_source']} {host['effective_mem_gib']:.1f} GiB"
         out.append(
             f"gauntlet: WARNING: gherkin.shards={requested_shards} (gherkin.maxHeapSize={heap_str}) exceeds safe "
             f"memory ceiling of {mem_shards} shard(s) on {limit_desc}; risk of OOMKilled."
@@ -11473,7 +11566,12 @@ def format_status_field(rec):
     inv = eff.get("invalid") or {}
     safe = rec["recommendations"]["safe"]
     src = "host profile" if eff["hostProfileConfigured"] else eff["gherkinShardsSource"]
-    docker_part = f", dockerVM {d['mem_gib']:.1f}GiB" if d["topology"] == "separate_vm" and d.get("mem_gib") else ""
+    if d["topology"] == "separate_vm" and d.get("mem_gib"):
+        docker_part = f", dockerVM {d['mem_gib']:.1f}GiB"
+    elif d["topology"] == "remote" and d.get("mem_gib"):
+        docker_part = f", remoteDocker {d['mem_gib']:.1f}GiB"
+    else:
+        docker_part = ""
     if "gherkin.shards" in inv:
         e = inv["gherkin.shards"]
         shards_disp = f"INVALID({e['key']}={e['value']!r} in {e['file']})"
@@ -11498,7 +11596,10 @@ def _locate_script_for_shell(project_dir="."):
     while True:
         cand = os.path.join(cur, "gauntlet", "hooks", "host_sizing.py")
         if os.path.isfile(cand):
-            rel = os.path.relpath(cand, os.getcwd())
+            try:
+                rel = os.path.relpath(cand, os.getcwd())
+            except ValueError:
+                return cand
             return rel if not rel.startswith("../../..") else cand
         parent = os.path.dirname(cur)
         if parent == cur:
@@ -11507,7 +11608,7 @@ def _locate_script_for_shell(project_dir="."):
     return "gauntlet/hooks/host_sizing.py"
 
 
-def _build_emit_command(project_dir=".", module="", max_heap="", no_docker=False):
+def _build_emit_command(project_dir=".", module="", max_heap="", no_docker=False, profile="safe"):
     parts = ["python3", shlex.quote(_locate_script_for_shell(project_dir))]
     if project_dir and project_dir != ".":
         parts.extend(["--project-dir", shlex.quote(project_dir)])
@@ -11517,11 +11618,13 @@ def _build_emit_command(project_dir=".", module="", max_heap="", no_docker=False
         parts.extend(["--max-heap", shlex.quote(max_heap)])
     if no_docker:
         parts.append("--no-docker")
+    if profile and profile != "safe":
+        parts.extend(["--profile", shlex.quote(profile)])
     parts.append("--emit-properties")
     return " ".join(parts)
 
 
-def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_docker=False):
+def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_docker=False, profile="safe"):
     h = rec["host"]
     d = rec["docker"]
     eff = rec["effective"]
@@ -11530,7 +11633,8 @@ def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_dock
     safe = rec["recommendations"]["safe"]
     u_path = user_host_properties_path(env)
     r_path = repo_host_properties_path(project_dir) or "<git-common-dir>/gauntlet-hook/host.properties"
-    emit_cmd = _build_emit_command(project_dir=project_dir, module=module, max_heap=max_heap, no_docker=no_docker)
+    emit_cmd = _build_emit_command(project_dir=project_dir, module=module, max_heap=max_heap,
+                                   no_docker=no_docker, profile=profile)
     shards_active = (
         f"INVALID({inv['gherkin.shards']['key']}={inv['gherkin.shards']['value']!r} in {inv['gherkin.shards']['file']})"
         if "gherkin.shards" in inv
@@ -11546,8 +11650,9 @@ def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_dock
         f"OS CPUs={h['os_cpus']}; {h['effective_mem_gib']:.2f} GiB via {h['mem_source']}, OS RAM={h['os_mem_gib']:.2f} GiB)",
     ]
     if d["available"]:
+        ep_part = f", endpoint={d['endpoint']}" if d.get("endpoint") and d["topology"] == "remote" else ""
         lines.append(
-            f"Docker    : up ({d['topology']}, {d['cpus']} CPU, {d['mem_gib']:.2f} GiB, cgroupDriver={d['cgroup_driver']})"
+            f"Docker    : up ({d['topology']}, {d['cpus']} CPU, {d['mem_gib']:.2f} GiB, cgroupDriver={d['cgroup_driver']}{ep_part})"
         )
     else:
         lines.append(f"Docker    : unavailable ({d.get('reason') or 'not running'})")
@@ -11558,22 +11663,54 @@ def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_dock
         f"            safe         -> gherkin.shards={safe['gherkinShards']}, pit.threads={safe['pitThreads']} "
         f"(bottlenecks: shards={rec['bottlenecks']['gherkinShards']}, pit={rec['bottlenecks']['pitThreads']})",
         f"Save (owner terminal, outside git):",
-        f"  user-wide : mkdir -p \"{os.path.dirname(u_path)}\" && {emit_cmd} > \"{u_path}\"",
-        f"  repo-wide : mkdir -p \"{os.path.dirname(r_path)}\" && {emit_cmd} > \"{r_path}\"",
+        f"  user-wide : mkdir -p \"{os.path.dirname(u_path)}\" && {emit_cmd} --target-layer user > \"{u_path}.tmp\" && mv \"{u_path}.tmp\" \"{u_path}\"",
+        f"  repo-wide : mkdir -p \"{os.path.dirname(r_path)}\" && {emit_cmd} --target-layer repo > \"{r_path}.tmp\" && mv \"{r_path}.tmp\" \"{r_path}\"",
     ])
     for w in rec["warnings"]:
         lines.append(f"WARNING   : {w}")
     return "\n".join(lines)
 
 
-def format_properties(rec, profile="safe"):
+def format_properties(rec, profile="safe", existing_text=None):
     chosen = rec["recommendations"][profile]
     h = rec["host"]
-    return (
-        f"# Gauntlet local host profile ({profile}; detected {h['effective_cpus']} CPU / {h['effective_mem_gib']:.1f} GiB)\n"
-        f"gherkin.shards={chosen['gherkinShards']}\n"
-        f"pit.threads={chosen['pitThreads']}\n"
-    )
+    header = f"# Gauntlet local host profile ({profile}; detected {h['effective_cpus']} CPU / {h['effective_mem_gib']:.1f} GiB)"
+    if not existing_text or not existing_text.strip():
+        return f"{header}\ngherkin.shards={chosen['gherkinShards']}\npit.threads={chosen['pitThreads']}\n"
+
+    out_lines = []
+    saw_header = False
+    wrote_shards = False
+    wrote_pit = False
+    for raw_line in existing_text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("# Gauntlet local host profile ("):
+            if not saw_header:
+                out_lines.append(header)
+                saw_header = True
+            continue
+        if stripped and stripped[0] not in "#!":
+            m = PROPERTY_RE.match(stripped)
+            if m:
+                canon = KEY_ALIASES.get(m.group(1), m.group(1))
+                if canon == "gherkin.shards":
+                    if not wrote_shards:
+                        out_lines.append(f"gherkin.shards={chosen['gherkinShards']}")
+                        wrote_shards = True
+                    continue
+                if canon == "pit.threads":
+                    if not wrote_pit:
+                        out_lines.append(f"pit.threads={chosen['pitThreads']}")
+                        wrote_pit = True
+                    continue
+        out_lines.append(raw_line)
+    if not saw_header:
+        out_lines.insert(0, header)
+    if not wrote_shards:
+        out_lines.append(f"gherkin.shards={chosen['gherkinShards']}")
+    if not wrote_pit:
+        out_lines.append(f"pit.threads={chosen['pitThreads']}")
+    return "\n".join(out_lines) + "\n"
 
 
 def main(argv=None):
@@ -11585,6 +11722,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="print full JSON report")
     ap.add_argument("--status-field", action="store_true", help="print compact one-line status field for SessionStart")
     ap.add_argument("--emit-properties", action="store_true", help="print host.properties content to stdout")
+    ap.add_argument("--target-layer", choices=("user", "repo"), default=None,
+                    help="preserve non-parallelism keys from existing user or repo host.properties in --emit-properties")
     ap.add_argument("--profile", choices=("safe", "conservative"), default="safe",
                     help="profile for --emit-properties (default: safe)")
     ap.add_argument("--check-ceiling", action="store_true",
@@ -11594,7 +11733,7 @@ def main(argv=None):
     opts = ap.parse_args(argv)
 
     p_props, p_files = load_project_properties_details(opts.project_dir, opts.module)
-    h_props, h_src, h_files, h_keys = load_host_properties_details(opts.project_dir)
+    h_props, h_src, h_files, h_keys, h_conflicts = load_host_properties_details(opts.project_dir)
     cli_overrides = {"gherkin.maxHeapSize": opts.max_heap.strip()} if opts.max_heap.strip() else {}
     docker_arg = {"available": False, "reason": "skipped"} if opts.no_docker else "auto"
     probe = probe_environment(docker_probe=docker_arg, check_container_markers=True)
@@ -11607,6 +11746,7 @@ def main(argv=None):
         project_files=p_files,
         host_files=h_files,
         host_raw_keys=h_keys,
+        host_conflicts=h_conflicts,
     )
 
     if opts.check_ceiling:
@@ -11620,9 +11760,16 @@ def main(argv=None):
         print(format_status_field(rec))
         return 0
     if opts.emit_properties:
-        sys.stdout.write(format_properties(rec, opts.profile))
+        existing_txt = None
+        if opts.target_layer == "user":
+            existing_txt = read_text(user_host_properties_path())
+        elif opts.target_layer == "repo":
+            r_p = repo_host_properties_path(opts.project_dir)
+            existing_txt = read_text(r_p) if r_p else None
+        sys.stdout.write(format_properties(rec, opts.profile, existing_text=existing_txt))
         return 0
-    print(format_human(rec, opts.project_dir, module=opts.module, max_heap=opts.max_heap.strip(), no_docker=opts.no_docker))
+    print(format_human(rec, opts.project_dir, module=opts.module, max_heap=opts.max_heap.strip(),
+                       no_docker=opts.no_docker, profile=opts.profile))
     return 0
 
 

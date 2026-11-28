@@ -1715,34 +1715,55 @@ def is_schema_descriptor(value):
     return isinstance(value, dict) and ("type" in value or "$schema" in value or "properties" in value)
 
 
-def is_report_candidate(node):
-    if not isinstance(node, dict) or is_schema_descriptor(node.get("card")):
-        return False
-    if isinstance(node.get("card"), str) and any(k in node for k in REPORT_KEYS if k != "card"):
-        return True
-    return sum(1 for k in REPORT_KEYS if k in node) >= 3 and not all(
-        is_schema_descriptor(node[k]) for k in REPORT_KEYS if k in node
-    )
-
-
-def walk(node, found, flags, parent_key=None):
+def collect_meta(node, found):
     if isinstance(node, dict):
         found.append(node)
         for key, value in node.items():
             if key == "json_schema":
                 continue
-            walk(value, found, flags, parent_key=key)
+            collect_meta(value, found)
     elif isinstance(node, list):
         for value in node:
-            walk(value, found, flags, parent_key=parent_key)
-    elif isinstance(node, str) and node.lstrip().startswith("{"):
-        stripped = node.lstrip()
-        items, end = decode_concatenated(stripped, start_chars="{")
-        tail = stripped[end:].strip()
-        if tail and (parent_key == "response" or any(is_report_candidate(x) for x in items)):
-            flags.append(f"truncated or trailing content after JSON report: {squash(tail)[:120]!r}")
-        for parsed in items:
-            walk(parsed, found, flags, parent_key=parent_key)
+            collect_meta(value, found)
+
+
+def extract_response_reports(events, flags):
+    response_events = [
+        ev for ev in events
+        if isinstance(ev, dict)
+        and ev.get("type") not in ("init", "step_update")
+        and not any(k in ev for k in ("tool_info", "toolCall", "tool_call"))
+        and "response" in ev
+    ]
+    if response_events:
+        resp = response_events[-1]["response"]
+        if isinstance(resp, str):
+            stripped = resp.strip()
+            if not stripped or not stripped.startswith("{"):
+                return []
+            items, end = decode_concatenated(stripped, start_chars="{")
+            tail = stripped[end:].strip()
+            if tail:
+                flags.append(f"truncated or trailing content after JSON report: {squash(tail)[:120]!r}")
+            reports = []
+            for item in items:
+                if isinstance(item, dict) and not is_schema_descriptor(item.get("card")):
+                    reports.append(item)
+                else:
+                    flags.append(f"top-level item in response is not a JSON report object: {item!r}")
+            return reports
+        if isinstance(resp, dict):
+            return [] if is_schema_descriptor(resp.get("card")) else [resp]
+        if resp is not None:
+            flags.append(f"result.response is neither a JSON object nor string: {resp!r}")
+        return []
+    return [
+        ev for ev in events
+        if isinstance(ev, dict)
+        and ev.get("type") not in ("init", "step_update", "result")
+        and not any(k in ev for k in ("tool_info", "toolCall", "tool_call"))
+        and not is_schema_descriptor(ev.get("card"))
+    ]
 
 
 def strings(node):
@@ -1782,9 +1803,10 @@ def main(argv):
     run, project = argv[0], (argv[1] if len(argv) > 1 else os.getcwd())
     found = []
     flags = []
-    for obj in objects(run, flags):
-        walk(obj, found, flags)
-    reports = [d for d in found if is_report_candidate(d)]
+    events = objects(run, flags)
+    for obj in events:
+        collect_meta(obj, found)
+    reports = extract_response_reports(events, flags)
     report = reports[-1] if reports else None
     status = [d["status"] for d in found if isinstance(d.get("status"), str)]
     if status and status[-1].upper() == "ERROR":

@@ -74,14 +74,14 @@
 | `gauntlet/CLAUDE.md` | 21848 | 23196 |
 | `gauntlet/INSTALL.md` | 24524 | 26127 |
 | `gauntlet/README.md` | 165148 | 165722 |
-| `gauntlet/REFERENCE.md` | 39202 | 46790 |
-| `gauntlet/gauntlet.gradle` | 16454 | 20921 |
+| `gauntlet/REFERENCE.md` | 39202 | 46836 |
+| `gauntlet/gauntlet.gradle` | 16454 | 21155 |
 | `gauntlet/gradle/checks.gradle` | 15007 | 15387 |
 | `gauntlet/gradle/gherkin-env.gradle` | 19692 | 19677 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 21551 | 21837 |
 | `gauntlet/gradle/pit.gradle` | 9956 | 10106 |
 | `gauntlet/hooks/guard.py` | 141909 | 143981 |
-| `gauntlet/hooks/host_sizing.py` | — | 37302 |
+| `gauntlet/hooks/host_sizing.py` | — | 44101 |
 | `gauntlet/hooks/selftest.py` | 191585 | 192655 |
 | `gauntlet/hooks/session_start.sh` | 4767 | 4965 |
 | `gauntlet/hooks/stop_gate.py` | 33998 | 34692 |

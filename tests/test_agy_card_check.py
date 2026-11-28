@@ -135,6 +135,47 @@ class AgyCardCheck(unittest.TestCase):
         self.assertIn("report '4.1 final':", r.out)
         self.assertIn("FLAG report checked is not a list: None", r.out)
 
+    def test_draft_followed_by_minimal_partial_final_object_in_response_exits_1(self):
+        draft = valid_report(card="4.1 draft")
+        events = [
+            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(draft, ensure_ascii=False) + '\n{"card":"final"}',
+                "json_schema": self.schema,
+            },
+        ]
+        r = self.run_check(events)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("report 'final':", r.out)
+        self.assertIn("FLAG report misses:", r.out)
+        self.assertNotIn("nothing flagged", r.out)
+
+    def test_brace_prefixed_tool_info_response_in_step_update_does_not_reject_valid_report(self):
+        events = [
+            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {
+                "type": "step_update",
+                "tool_info": {
+                    "name": "view_file",
+                    "args": {"AbsolutePath": "src/App.java"},
+                    "response": "{ return x; }",
+                },
+            },
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(valid_report(), ensure_ascii=False),
+                "json_schema": self.schema,
+            },
+        ]
+        r = self.run_check(events)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("card check: nothing flagged", r.out)
+
     def test_rendered_gemini_adapter_matches_template_and_files(self):
         rendered_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         before = kit.read(rendered_path)

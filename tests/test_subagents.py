@@ -194,7 +194,11 @@ class RoleFormats(unittest.TestCase):
         self.assertIn("PIT summary", named)
         # the lines are the ones the gate prints: the main agent compares them with the gate's own output
         tools = os.path.join(kit.kit(), "gauntlet", "tools")
-        printed = "".join(kit.read(os.path.join(tools, f)) for f in sorted(os.listdir(tools)) if f.endswith(".java"))
+        printed = "".join(
+            kit.read(os.path.join(d, f))
+            for d, _, names in sorted(os.walk(tools))
+            for f in sorted(names) if f.endswith(".java")
+        )
         self.assertEqual([line for line in named if f'"{line}: ' not in printed], [])
         self.assert_core_has_card("4.5")
 

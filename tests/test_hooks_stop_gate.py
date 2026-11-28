@@ -341,7 +341,12 @@ class GateTasksOfTheKit(unittest.TestCase):
     (The e2e suite checks the demand against Gradle's real output of the whole gauntlet.)"""
 
     def setUp(self):
-        self.gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gauntlet.gradle"))
+        gradle_root = os.path.join(kit.kit(), "gauntlet")
+        scripts = [os.path.join(gradle_root, "gauntlet.gradle")]
+        parts_dir = os.path.join(gradle_root, "gradle")
+        if os.path.isdir(parts_dir):
+            scripts.extend(os.path.join(parts_dir, f) for f in sorted(os.listdir(parts_dir)) if f.endswith(".gradle"))
+        self.gradle = "\n".join(kit.read(p) for p in scripts)
         self.gate = kit.stop_gate()
 
     def test_every_dependency_of_an_aggregate_is_demanded(self):
@@ -418,6 +423,31 @@ class QuotedDeclaredInputs(HookCase):
                           "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
         self.assertEqual(r_edited.returncode, 2, r_edited.stdout + r_edited.stderr)
         self.assertIn("CRAP FAIL", r_edited.stderr)
+
+
+class ClassifyRunCli(unittest.TestCase):
+    """`stop_gate.py --classify-run` separates executed gate verdicts (`pass` / `fail`) from `infra_error`."""
+
+    def classify(self, exit_code, output):
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = kit.write(os.path.join(tmp, "gradle.log"), output)
+            r = subprocess.run(
+                [sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                 "--classify-run", "gauntlet", "--exit-code", str(exit_code), "--log", log_path],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+            )
+            return r.stdout.strip()
+
+    def test_distinguishes_pass_gate_fail_and_infrastructure_failures(self):
+        all_tasks = "\n".join(f"> Task :{t}" for t in kit.stop_gate().gate_tasks("gauntlet")) + "\nBUILD SUCCESSFUL\n"
+        self.assertEqual(self.classify(0, all_tasks), "pass")
+        self.assertEqual(self.classify(0, "BUILD SUCCESSFUL\n"), "infra_error")
+        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :test FAILED\n"), "fail")
+        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :sub:gherkinMutation FAILED\n"), "fail")
+        self.assertEqual(self.classify(1, "FAILURE: Build failed\n> Could not resolve all files for configuration ':compileClasspath'.\n"), "infra_error")
+        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :checkstyleGate FAILED\n> Could not resolve all files for configuration ':checkstyle'.\n"), "infra_error")
+        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :compileJava FAILED\n"), "infra_error")
+        self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :crapGate FAILED\n> Process 'command 'java'' finished with non-zero exit value 2\n"), "infra_error")
 
 
 if __name__ == "__main__":

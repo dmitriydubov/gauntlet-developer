@@ -13,8 +13,9 @@ It judges the report by its evidence, not by the time or tokens the run spent:
     is the failure seen in google-antigravity/antigravity-cli#1613);
   - every "file_line" evidence points at an existing file whose lines near that number contain the quote.
 Exit 0: nothing flagged. Exit 1: flags, listed. The coordinator still re-checks at least one claim of every report itself.
-The event layout of stream-json beyond these names (init, step_update, result, tool_info, status, finished_reason,
-denied_actions; antigravity-cli CHANGELOG 1.1.8, 1.1.27, 1.4.11, 1.5.13) is not confirmed, so the search is structural.
+The event layout of stream-json (init, step_update, result, tool_info, status, finished_reason, denied_actions) was
+confirmed on live agy 1.5.19: init and result echo the schema under "json_schema" (skipped here so schema.properties is
+never mistaken for a report), and multi-step runs concatenate JSON objects in result.response (decoded via raw_decode).
 """
 import json
 import os
@@ -25,35 +26,58 @@ REPORT_KEYS = ("card", "revision", "model", "summary", "coverage", "checked", "n
 FILE_LINE = re.compile(r"`?([\w./-]+\.[\w]+):(\d+)`?")
 QUOTE = re.compile(r"«([^»]{8,})»|\"([^\"]{8,})\"")
 OUTPUT_KEY = re.compile(r"output|result|stdout|stderr|response|content", re.I)
+DECODER = json.JSONDecoder()
+
+
+def decode_concatenated(text, start_chars="{["):
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        while i < n and text[i].isspace():
+            i += 1
+        if i >= n or text[i] not in start_chars:
+            break
+        try:
+            obj, i = DECODER.raw_decode(text, i)
+        except ValueError:
+            break
+        out.append(obj)
+    return out, i
 
 
 def objects(path):
     text = open(path, encoding="utf-8", errors="replace").read()
-    try:
-        return [json.loads(text)]
-    except ValueError:
-        out = []
-        for line in text.splitlines():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue
-        return out
+    decoded, end = decode_concatenated(text)
+    if decoded and not text[end:].strip():
+        return decoded
+    out = []
+    for line in text.splitlines():
+        items, _ = decode_concatenated(line)
+        out.extend(items)
+    return out
 
 
 def walk(node, found):
     if isinstance(node, dict):
         found.append(node)
-        for value in node.values():
+        for key, value in node.items():
+            if key == "json_schema":
+                continue
             walk(value, found)
     elif isinstance(node, list):
         for value in node:
             walk(value, found)
-    elif isinstance(node, str) and node.strip().startswith("{"):
-        try:
-            walk(json.loads(node), found)       # a structured result may arrive as a JSON string
-        except ValueError:
-            pass
+    elif isinstance(node, str) and node.lstrip().startswith("{"):
+        items, _ = decode_concatenated(node, start_chars="{")
+        for parsed in items:
+            walk(parsed, found)
+
+
+def is_report(node):
+    return (isinstance(node, dict)
+            and isinstance(node.get("card"), str)
+            and isinstance(node.get("checked"), list)
+            and isinstance(node.get("not_checked"), list))
 
 
 def strings(node):
@@ -91,7 +115,7 @@ def main(argv):
     for obj in objects(run):
         walk(obj, found)
     flags = []
-    reports = [d for d in found if all(k in d for k in ("card", "checked", "not_checked"))]
+    reports = [d for d in found if is_report(d)]
     report = reports[-1] if reports else None
     status = [d["status"] for d in found if isinstance(d.get("status"), str)]
     if status and status[-1].upper() == "ERROR":
@@ -108,7 +132,7 @@ def main(argv):
     if missing:
         flags.append(f"report misses: {', '.join(missing)}")
     cov = report.get("coverage") or {}
-    covered, total = cov.get("covered"), cov.get("total")
+    covered, total = (cov.get("covered"), cov.get("total")) if isinstance(cov, dict) else (None, None)
     if not isinstance(covered, int) or not isinstance(total, int) or covered > total:
         flags.append(f"coverage is not N of M: {cov}")
     elif covered < total and not report.get("not_checked"):
@@ -118,6 +142,9 @@ def main(argv):
     if not tools:
         flags.append("no tool calls found in the output: run with --output-format stream-json to check command evidence")
     for i, item in enumerate(report.get("checked") or [], 1):
+        if not isinstance(item, dict):
+            flags.append(f"checked #{i}: entry is not an object: {item!r}")
+            continue
         evidence = str(item.get("evidence") or "")
         if not evidence.strip():
             flags.append(f"checked #{i}: no evidence")

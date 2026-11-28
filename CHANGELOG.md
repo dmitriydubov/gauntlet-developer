@@ -3,6 +3,90 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.10.0 — 2026-11-28
+
+Автодиагностика ресурсов среды (`gauntlet/hooks/host_sizing.py`) и согласование локального параллелизма (`gherkin.shards` и
+`pit.threads` / `-Pgauntlet.pitThreads`) строго вне git, инженерный стандарт русского языка без «нейрослопа» и канцелярита в
+правиле 15, исправление `agy_card_check.py` по итогам живой приёмки на `agy 1.5.19`.
+
+### Что было до правок (база, ревизия 4.9.0)
+
+- В контейнерных и облачных средах `os.cpu_count()` и `/proc/meminfo` часто показывают ресурсы физического узла (например,
+  64 ядра и 256 ГБ RAM) при жёстком лимите контейнера `2 vCPU / 4 GiB` в `cgroup`, а на macOS/Windows контейнеры
+  Testcontainers упираются в память отдельной Docker-VM (Lima, Colima, Docker Desktop), а не хоста. Штатного диагностического
+  инструмента для расчёта безопасного локального параллелизма не было.
+- Для `gherkin.shards` существовало переопределение `-Pgauntlet.gherkinShards`, но `pit.threads` читался только из проектного
+  `gauntlet/config/gauntlet.properties` (`4` по умолчанию), а `computeMutantEnvStamp` включал все `-P`-свойства запуска,
+  из-за чего передача нерелевантных Gherkin-мутациям флагов (`-Pgauntlet.pitThreads`, `-Pgauntlet.lockWaitSeconds`,
+  `-Pgauntlet.gherkinSlowTop`) меняла `<envStamp>` пофайлового кэша `verified-features/<envStamp>.tsv`. В `guard.py` при
+  инициализации репозитория с `--separate-git-dir` проверка `git worktree list` срабатывала раньше `--git-common-dir` и не
+  относила внешний каталог Git к `.git/`.
+- Правило 15 требовало «простого русского языка» только для комментариев и Javadoc в коде и конфигах: для `README.md`,
+  `design.md`, редактируемых ТЗ, описаний PR, задач Jira, сводок координатора и ответов ревьюеру не было прямого запрета на
+  маркетинговые штампы («нейрослоп»), канцелярит и механическую нарезку прозы в списки с жирными заголовками.
+- В справочном адаптере Google Antigravity (`docs/drafts/round23/adapters/gemini/.../agy_card_check.py`) при живом запуске
+  `agy 1.5.19 --output-format stream-json --json-schema` обход дерева JSON-событий заходил внутрь эхо-объекта `json_schema`,
+  принимал его словарь `properties` за отчёт и падал с `AttributeError: 'str' object has no attribute 'get'`, а склеенные
+  переносом строки JSON-ответы в `result.response` не разбирались `json.loads`.
+
+### Что изменилось
+
+- **Автодиагностика среды и локальный параллелизм вне git (`gauntlet/hooks/host_sizing.py`, `gauntlet/gauntlet.gradle`,
+  `gauntlet/gradle/{checks,pit,gherkin-env,gherkin-tasks}.gradle`, `gauntlet/hooks/{session_start.sh,stop_gate.py,guard.py,selftest.py}`):**
+  добавлен read-only скрипт `host_sizing.py` (Python 3 stdlib), который читает `cgroup v2` (`cpu.max`, `memory.max`,
+  `memory.current` с обходом иерархии предков от листа до корня), `cgroup v1` (`cfs_quota_us`/`cfs_period_us`,
+  `memory.limit_in_bytes`), `os.sched_getaffinity(0)`, память ОС (`/proc/meminfo`, `sysctl`, `GlobalMemoryStatusEx`) и
+  `docker info` (`NCPU`, `MemTotal`, `CgroupDriver`, `OperatingSystem`), различая единый пул памяти Linux и отдельную
+  Docker-VM на macOS/Windows и учитывая резерв памяти под ОС/GUI и `gherkin.maxHeapSize` (`2g` по умолчанию). Поддержаны
+  человекочитаемый вывод, `--json`, `--emit-properties [--profile safe|conservative]`, `--status-field` (поле `sizing:` в
+  строке статуса `session_start.sh`) и `--check-ceiling` (`gauntlet: WARNING: …` в `gherkinMutants` и `pitest` при ручном
+  превышении потолка памяти). В `gauntlet.gradle` и `pit.gradle` добавлено fail-closed переопределение
+  `-Pgauntlet.pitThreads=N` (`[1-9]\d*`); из `computeMutantEnvStamp` исключены `gauntlet.pitThreads`,
+  `gauntlet.lockWaitSeconds` и `gauntlet.gherkinSlowTop`, чтобы смена потоков PIT не сбрасывала кэш
+  `verified-features/<envStamp>.tsv`; в `gherkin-env.gradle` `quietTestLogging` переведён на `EnumSet.noneOf(TestLogEvent)`
+  для совместимости с Gradle 8.8. Локальный профиль хранится вне git в `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties`
+  и `<git-common-dir>/gauntlet-hook/host.properties` (общий для всех `git worktree`, игнорируется при `CI=true` /
+  `GITHUB_ACTIONS=true`, виден в `gauntletInfo` и `stop_gate.effective_host_settings`). В `guard.py` закрыта запись агентом в
+  `~/.config/gauntlet`, `$XDG_CONFIG_HOME/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.d}`,
+  `$GRADLE_USER_HOME/{gradle.properties,init.gradle,init.d}` и внешний `--git-common-dir` при сохранении записи в
+  `~/.gradle/caches` (`selftest.py`: 4956 → 5019 проверок). Регламент опроса не тормозит одиночные сессии на шаге 1: при
+  незаданном профиле сохраняется `gherkin.shards=1`, а при `safe.gherkinShards > 1` вне CI вопрос выносится пунктом в шаг 3.
+- **Инженерный стандарт русского языка (`gauntlet/CLAUDE.md`, `gauntlet/REFERENCE.md`, `.claude/agents/{specifier,reviewer}.md`,
+  `gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`, `gauntlet-method-universal.md`):** правило 15
+  распространено на все русскоязычные тексты агента, ролей и координатора (`README.md`, `design.md`, редактируемые ТЗ, PR,
+  Jira, сводки, ответы ревьюеру и комментарии): запрещены маркетинговые штампы и «нейрослоп», вводная вода и пустые резюме,
+  канцелярит, тяжёлый страдательный залог и механическое превращение абзацев в списки с жирным заголовком; в `REFERENCE.md`
+  (раздел 3) добавлен эталонный пример «Плохо / Хорошо» и оговорки совместимости (дословное переиспользование существующих
+  формулировок шагов Gherkin в `specifier` и неизменность проверяемых заголовков отчётов сабагентов). Ядро `gauntlet/CLAUDE.md`
+  сохранено в пределах бюджета (`23 196` байт `< 24 000` байт); в `install.sh` добавлены штатные SHA-256 релиза `4.9.0`.
+- **Исправление `agy_card_check.py` и документации адаптера Antigravity (`docs/drafts/round23/adapters/gemini/`):** в `walk()`
+  пропускается ключ `"json_schema"`, кандидаты отчёта проверяются по типам полей (`card: str`, `checked: list`,
+  `not_checked: list`), а строковый `result.response` со склеенными JSON-объектами разбирается циклом
+  `json.JSONDecoder().raw_decode`; в `gemini.template.md` и `gemini.md` обновлены пометки по проверке хуков `PreToolUse` и
+  `stream-json` на `agy 1.5.19`.
+
+### Размеры изменившихся файлов манифеста бандла (байты, 4.9.0 → 4.10.0)
+
+| Путь в бандле | 4.9.0 | 4.10.0 |
+|---|---|---|
+| `.claude/agents/reviewer.md` | 9189 | 9904 |
+| `.claude/agents/specifier.md` | 5777 | 6305 |
+| `gauntlet/CLAUDE.md` | 21848 | 23196 |
+| `gauntlet/INSTALL.md` | 24524 | 26127 |
+| `gauntlet/README.md` | 165148 | 165706 |
+| `gauntlet/REFERENCE.md` | 39202 | 46790 |
+| `gauntlet/gauntlet.gradle` | 16454 | 20921 |
+| `gauntlet/gradle/checks.gradle` | 15007 | 15387 |
+| `gauntlet/gradle/gherkin-env.gradle` | 19692 | 19677 |
+| `gauntlet/gradle/gherkin-tasks.gradle` | 21551 | 21837 |
+| `gauntlet/gradle/pit.gradle` | 9956 | 10121 |
+| `gauntlet/hooks/guard.py` | 141909 | 143767 |
+| `gauntlet/hooks/host_sizing.py` | — | 32187 |
+| `gauntlet/hooks/selftest.py` | 191585 | 192432 |
+| `gauntlet/hooks/session_start.sh` | 4767 | 4965 |
+| `gauntlet/hooks/stop_gate.py` | 33998 | 34692 |
+| `gauntlet/install.sh` | 22249 | 22609 |
+
 ## Ревизия 4.9.0 — 2026-11-28
 
 Модульное разбиение кода и скриптов набора без изменения поведения (`GherkinMutator.java` → точка входа + 15 модулей

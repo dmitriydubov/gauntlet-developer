@@ -5,10 +5,11 @@
 правило тщательности, приёмка отчётов, формат отчёта, карточки) перенесено без ослаблений; где Antigravity чего-то
 не умеет, это сказано прямо, с запасным путём.
 
-Что проверено в этой работе: прослойка хуков `agy_hooks.py` — локально, на синтетическом репозитории с настоящими
-`guard.py`, `stop_gate.py`, `session_start.sh` набора и на входе в формате документации agy (раздел D.5). Что не
-проверено: ничего не запускалось в живом agy — установщик и сайт antigravity.google из этой сессии недоступны. Поэтому
-каждая строка «частично» в разделе C держится на проверке установки (A.6), а не на этом документе.
+Что проверено в этой работе: прослойка хуков `agy_hooks.py` — локально на синтетическом репозитории с настоящими
+`guard.py`, `stop_gate.py`, `session_start.sh` набора (раздел D.5); на живой приёмке в `agy 1.5.19` подтверждены
+срабатывание ролевых `PreToolUse`-хуков из frontmatter у сабагентов `reviewer` и `hardener` и формат потока
+`--output-format stream-json --json-schema` (эхо схемы в поле `json_schema` у `init`/`result` и склейка промежуточных
+JSON-объектов в `result.response` на многошаговом прогоне). Остальные строки «частично» в разделе C проверяются по A.6.
 
 ---
 
@@ -897,11 +898,12 @@ hooks:
 | роль | во входе нет — запрос `isSubagent` открыт (#922), хуки сабагентов идут от процесса родителя (#1527) [S7, S8] | `agent_type` |
 
 Отсюда два режима guard'а. Хук рабочей области (`--role shared`) роль не знает и может срабатывать и у сабагентов
-(SessionStart, PreInvocation и Stop у них срабатывают — #1527; для PreToolUse «не подтверждено», хотя #922 перечисляет
-PreToolUse среди событий, где сабагента не отличить от главного агента): он закрывает набор, `~/.gemini`, `~/.agents`,
-запрещённые формы git и замороженную спецификацию для всех, а до заморозки не мешает писать фичи — иначе specifier не
-смог бы работать. Ограничение области каждой роли — в её собственном хуке (`--role specifier|hardener|reviewer`).
-Запреты складываются: `deny` любого хука побеждает.
+(SessionStart, PreInvocation и Stop у них срабатывают — #1527; #922 перечисляет PreToolUse среди событий, где сабагента
+не отличить от главного агента): он закрывает набор, `~/.gemini`, `~/.agents`, запрещённые формы git и замороженную
+спецификацию для всех, а до заморозки не мешает писать фичи — иначе specifier не смог бы работать. Ограничение области
+каждой роли — в её собственном хуке (`--role specifier|hardener|reviewer`; срабатывание ролевых `PreToolUse` из
+frontmatter у сабагентов `reviewer` и `hardener` подтверждено на живой приёмке `agy 1.5.19`). Запреты складываются:
+`deny` любого хука побеждает.
 
 ### B.6. Разрешения, схема отчёта, проверка прогона карточки
 
@@ -1107,7 +1109,10 @@ PreToolUse среди событий, где сабагента не отлич�
 статус прогона, `finished_reason`, `denied_actions`, разделы формата, «N из M» и непустое «Не проверено» при N < M,
 команда каждого доказательства среди вызовов инструментов этого прогона (`tool_info` в `stream-json` [S1: 1.1.8]; ищется
 в имени и параметрах вызова, а не в его выводе: команда, процитированная в прочитанном файле, не запуск),
-цитата каждого `файл:строка` рядом с указанной строкой. Выборочную и adversarial-перепроверку он не заменяет.
+цитата каждого `файл:строка` рядом с указанной строкой. На живом прогоне `agy 1.5.19` события `init` и `result`
+дублируют саму схему в поле `json_schema`, а многошаговый ответ склеивает промежуточные JSON-объекты в `result.response`
+(`{...}\n{...}`): скрипт пропускает `json_schema`, проверяет типы полей отчёта и разбирает строку через
+`JSONDecoder.raw_decode`. Выборочную и adversarial-перепроверку он не заменяет.
 
 ---
 
@@ -1120,8 +1125,8 @@ PreToolUse среди событий, где сабагента не отлич�
 |---|---|---|---|---|
 | 1 | `CLAUDE.md` с импортом `@gauntlet/CLAUDE.md` | `GEMINI.md` (всегда в контексте, ≤ 24 000 байт) + обязательное чтение `gauntlet/CLAUDE.md` целиком | частично: чтение — инструкция | доказательство чтения (`wc -l`, заголовки) в первом сообщении; перечитать после сжатия |
 | 2 | Роли `.claude/agents/*.md` | агенты `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` с `TypeName` | полностью (раскладку файлов проверяет A.6, п. 7) | раскладка `.agents/agents/<роль>.md` (D.3, п. 4) |
-| 3 | Область роли по `agent_type` в guard | хук в frontmatter роли (`hooks:`) + `tools` без записи | частично, вживую не проверено | `tools`, текст роли, diff PR, CI |
-| 4 | PreToolUse `guard.py`: набор, `~/.claude`, запрещённые формы git, `gh pr merge` | PreToolUse в `.agents/hooks.json` → `agy_hooks.py` → `guard.py` (+ пути Antigravity) | частично: при сбое — fail-open по документации, отказ по трекеру (B.5); вживую не проверено | deny в разрешениях + CI `gauntlet kit unchanged` + diff |
+| 3 | Область роли по `agent_type` в guard | хук в frontmatter роли (`hooks:`) + `tools` без записи | подтверждено на `agy 1.5.19` для `PreToolUse` у `reviewer` и `hardener` | `tools`, текст роли, diff PR, CI |
+| 4 | PreToolUse `guard.py`: набор, `~/.claude`, запрещённые формы git, `gh pr merge` | PreToolUse в `.agents/hooks.json` → `agy_hooks.py` → `guard.py` (+ пути Antigravity) | частично: при сбое — fail-open по документации, отказ по трекеру (B.5) | deny в разрешениях + CI `gauntlet kit unchanged` + diff |
 | 5 | `permissions.deny` Claude Code | `permissions.deny` agy: `write_file(…)`, `command(…)`; действует во всех режимах | частично: только файловые инструменты и префиксы команд; смысл относительного пути «не подтверждён» | запись через shell ловит guard (п. 4); A.6, пп. 3–4 |
 | 6 | Заморозка спецификации | guard через прослойку: после коммита `spec:` фичи закрыты для всех | частично: до заморозки главный агент технически может писать фичи | человек утверждает фичи в чате; diff PR |
 | 7 | Stop: нельзя закончить с красным `gauntletFast` | Stop-хук `{"decision":"continue"}` → `stop_gate.py` | частично: при сбое — fail-open по документации; предел таймаута хука и число допустимых продолжений подряд (настраиваемое, имя ключа «не подтверждено») | `GEMINI.md`, раздел 3: агент сам гоняет `gauntletFast` и прикладывает строки `> Task`; CI |
@@ -1134,8 +1139,8 @@ PreToolUse среди событий, где сабагента не отлич�
 | 14 | Решения владельца в идущую сессию | вставка владельцем (терминал, Remote Control); `agy -p … --conversation <id>` | частично: рядом с открытой сессией «не подтверждено» | владелец вставляет сам |
 | 15 | Подписка на события PR | — | нет | `gh pr checks`, `gh pr view --comments` по сообщениям владельца |
 | 16 | Многоагентная пред-проверка | headless `agy -p --agent <карточка>` параллельно; или `invoke_subagent` | полностью (headless) — запуск; охрана карточки — строка 3, и только в доверенной папке (A.6, п. 10); рабочие копии `branch`/`share` у сабагентов есть [S1: 1.3.3, 1.5.5], имя параметра `Workspace` — «не подтверждено» | прогоны с Gradle — в отдельных рабочих копиях |
-| 17 | Формат отчёта сабагента | `--json-schema report.schema.json` | частично: форму CLI требует напоминаниями до предела [S1: 1.5.8], ответ без структуры возможен | нет структуры — `agy_card_check.py` отмечает, отчёт возвращается; содержание — приёмка |
-| 18 | Приёмка по доказательствам (ядро, 2) | промпт координатора + `agy_card_check.py` (вызовы из `stream-json`, цитаты) | частично: схема событий `stream-json` не подтверждена, поиск структурный | выборочная перепроверка координатором, опровергатель |
+| 17 | Формат отчёта сабагента | `--json-schema report.schema.json` | частично: формат проверен на `agy 1.5.19`, но CLI требует схему напоминаниями до предела [S1: 1.5.8] | нет структуры — `agy_card_check.py` отмечает, отчёт возвращается; содержание — приёмка |
+| 18 | Приёмка по доказательствам (ядро, 2) | промпт координатора + `agy_card_check.py` (вызовы из `stream-json`, цитаты) | подтверждено на `agy 1.5.19` (`init`/`step_update`/`tool_info`/`result`, эхо `json_schema`, склеенный `result.response`) | выборочная перепроверка координатором, опровергатель |
 | 19 | Модель и уровень (п. 17) | `--model`, `--effort`; у сабагентов `model: inherit` | частично: уровень сабагента при вызове не задаётся (#1237), Orchestrator подменяет модель проверяющих (D.2) | `/agents` показывает модель и уровень; Orchestrator не использовать |
 | 20 | Пауза по лимиту (п. 14) | `/usage`, `/quota` | частично: процент лимита как у Claude «не подтверждён» | сообщение владельца «пауза по лимиту» |
 | 21 | Сжатие контекста | автосжатие, `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью как механизм | перечитать `gauntlet/CLAUDE.md`; решения — в файлах и описании PR |
@@ -1200,10 +1205,11 @@ PreToolUse среди событий, где сабагента не отлич�
 1. Поведение всего, что в разделе C помечено «частично», в живом agy — до проверки A.6.
 2. Каталог, в котором agy запускает команды хуков (сторонний разбор agy 1.2.16 [S28]: каталог `hooks.json`); запуск
    через shell (поэтому команды обёрнуты в `sh -c` и `cd` в корень).
-3. Срабатывают ли хуки из frontmatter агента для его вызовов инструментов и Stop при конце сабагента; наследуют ли
-   сабагенты хуки рабочей области (`inheritCustomizations` Markdown-агентов CLI покрывает навыки, правила, плагины,
-   сабагентов и MCP, хуки в нём не названы [S1: 1.1.14, 1.1.25]); выполняет ли agy хуки одного события
-   параллельно — тогда Stop рабочей области и Stop hardener'а гоняли бы Gradle в одном каталоге одновременно.
+3. Срабатывает ли Stop из frontmatter агента при конце сабагента (ролевые `PreToolUse` из frontmatter у `reviewer` и
+   `hardener` подтверждены на `agy 1.5.19`); наследуют ли сабагенты хуки рабочей области (`inheritCustomizations`
+   Markdown-агентов CLI покрывает навыки, правила, плагины, сабагентов и MCP, хуки в нём не названы [S1: 1.1.14,
+   1.1.25]); выполняет ли agy хуки одного события параллельно — тогда Stop рабочей области и Stop hardener'а гоняли бы
+   Gradle в одном каталоге одновременно.
 4. Умолчание поля `tools` у агента: пустой список или все инструменты — документация противоречит сама себе.
    Раскладка агентов рабочей области: `.agents/agents/<имя>/agent.md` (описание CLI) или `.agents/agents/<имя>.md`
    (пример `code-auditor.md`) — в документации встречаются обе.
@@ -1213,8 +1219,8 @@ PreToolUse среди событий, где сабагента не отлич�
    CLI есть (копия включает незакоммиченные правки) [S1: 1.3.3, 1.5.5].
 8. Семантика относительных путей в `write_file(…)` (от корня рабочей области — по примеру `write_file(.git/)`).
 9. Как выпустить `./gradlew` из песочницы терминала правилом разрешений.
-10. Точная схема событий `stream-json` (кроме имён `init`, `step_update`, `result`, `tool_info`, `status`,
-    `finished_reason`, `denied_actions`); поле с id беседы в выводе.
+10. Поле с id беседы в выводе headless-прогона (события `init`, `step_update`, `tool_info`, `result`, эхо `json_schema` в
+    `init`/`result` и склейка промежуточных JSON в `result.response` подтверждены на `agy 1.5.19`).
 11. Слаг модели `gemini-4-carbon-high` (форум); доступ к Carbon на тарифе Pro (сторонний отчёт).
 12. Читает ли CLI разрешения из `<проект>/.gemini/config.json`; сливает ли `--settings <файл>` свои `permissions` с
     пользовательскими.
@@ -1279,11 +1285,12 @@ discuss.ai.google.dev из этой сессии не открываются (д
   gauntletFast is RED (attempt N/3)…"}`, четвёртая → `{}` и `agy-last-stop.txt`; зелёный прогон со строками
   `> Task` всех задач гейта → `{}`; беседа без изменений → `{}`.
 - SessionStart → `{}`, снимок дерева и `agy-session-status.txt` со строкой статуса набора.
-- `agy_card_check.py` на синтетических выводах: хороший отчёт — без отметок; плохой — 4 отметки (`denied_actions`,
-  пустое «Не проверено» при 2 из 3, команда не среди вызовов, цитата не у строки).
+- `agy_card_check.py` на синтетических выводах и на реальном формате `agy 1.5.19` (`--output-format stream-json --json-schema`):
+  хороший отчёт с эхом `json_schema` в `init`/`result` и склеенными JSON-ответами в `result.response` — без отметок;
+  плохой — 4 отметки (`denied_actions`, пустое «Не проверено» при 2 из 3, команда не среди вызовов, цитата не у строки).
+- На живой приёмке `agy 1.5.19` подтверждены срабатывание ролевых `PreToolUse`-хуков из frontmatter у сабагентов
+  `reviewer` и `hardener` и структура потока `stream-json` + `--json-schema`.
 - JSON всех `hooks.json`, настроек и схемы разбирается; frontmatter агентов читается.
-
-Ничего из этого не запускалось в живом agy.
 
 ---
 
@@ -1653,8 +1660,9 @@ It judges the report by its evidence, not by the time or tokens the run spent:
     is the failure seen in google-antigravity/antigravity-cli#1613);
   - every "file_line" evidence points at an existing file whose lines near that number contain the quote.
 Exit 0: nothing flagged. Exit 1: flags, listed. The coordinator still re-checks at least one claim of every report itself.
-The event layout of stream-json beyond these names (init, step_update, result, tool_info, status, finished_reason,
-denied_actions; antigravity-cli CHANGELOG 1.1.8, 1.1.27, 1.4.11, 1.5.13) is not confirmed, so the search is structural.
+The event layout of stream-json (init, step_update, result, tool_info, status, finished_reason, denied_actions) was
+confirmed on live agy 1.5.19: init and result echo the schema under "json_schema" (skipped here so schema.properties is
+never mistaken for a report), and multi-step runs concatenate JSON objects in result.response (decoded via raw_decode).
 """
 import json
 import os
@@ -1665,35 +1673,58 @@ REPORT_KEYS = ("card", "revision", "model", "summary", "coverage", "checked", "n
 FILE_LINE = re.compile(r"`?([\w./-]+\.[\w]+):(\d+)`?")
 QUOTE = re.compile(r"«([^»]{8,})»|\"([^\"]{8,})\"")
 OUTPUT_KEY = re.compile(r"output|result|stdout|stderr|response|content", re.I)
+DECODER = json.JSONDecoder()
+
+
+def decode_concatenated(text, start_chars="{["):
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        while i < n and text[i].isspace():
+            i += 1
+        if i >= n or text[i] not in start_chars:
+            break
+        try:
+            obj, i = DECODER.raw_decode(text, i)
+        except ValueError:
+            break
+        out.append(obj)
+    return out, i
 
 
 def objects(path):
     text = open(path, encoding="utf-8", errors="replace").read()
-    try:
-        return [json.loads(text)]
-    except ValueError:
-        out = []
-        for line in text.splitlines():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue
-        return out
+    decoded, end = decode_concatenated(text)
+    if decoded and not text[end:].strip():
+        return decoded
+    out = []
+    for line in text.splitlines():
+        items, _ = decode_concatenated(line)
+        out.extend(items)
+    return out
 
 
 def walk(node, found):
     if isinstance(node, dict):
         found.append(node)
-        for value in node.values():
+        for key, value in node.items():
+            if key == "json_schema":
+                continue
             walk(value, found)
     elif isinstance(node, list):
         for value in node:
             walk(value, found)
-    elif isinstance(node, str) and node.strip().startswith("{"):
-        try:
-            walk(json.loads(node), found)       # a structured result may arrive as a JSON string
-        except ValueError:
-            pass
+    elif isinstance(node, str) and node.lstrip().startswith("{"):
+        items, _ = decode_concatenated(node, start_chars="{")
+        for parsed in items:
+            walk(parsed, found)
+
+
+def is_report(node):
+    return (isinstance(node, dict)
+            and isinstance(node.get("card"), str)
+            and isinstance(node.get("checked"), list)
+            and isinstance(node.get("not_checked"), list))
 
 
 def strings(node):
@@ -1731,7 +1762,7 @@ def main(argv):
     for obj in objects(run):
         walk(obj, found)
     flags = []
-    reports = [d for d in found if all(k in d for k in ("card", "checked", "not_checked"))]
+    reports = [d for d in found if is_report(d)]
     report = reports[-1] if reports else None
     status = [d["status"] for d in found if isinstance(d.get("status"), str)]
     if status and status[-1].upper() == "ERROR":
@@ -1748,7 +1779,7 @@ def main(argv):
     if missing:
         flags.append(f"report misses: {', '.join(missing)}")
     cov = report.get("coverage") or {}
-    covered, total = cov.get("covered"), cov.get("total")
+    covered, total = (cov.get("covered"), cov.get("total")) if isinstance(cov, dict) else (None, None)
     if not isinstance(covered, int) or not isinstance(total, int) or covered > total:
         flags.append(f"coverage is not N of M: {cov}")
     elif covered < total and not report.get("not_checked"):
@@ -1758,6 +1789,9 @@ def main(argv):
     if not tools:
         flags.append("no tool calls found in the output: run with --output-format stream-json to check command evidence")
     for i, item in enumerate(report.get("checked") or [], 1):
+        if not isinstance(item, dict):
+            flags.append(f"checked #{i}: entry is not an object: {item!r}")
+            continue
         evidence = str(item.get("evidence") or "")
         if not evidence.strip():
             flags.append(f"checked #{i}: no evidence")
@@ -1799,9 +1833,9 @@ if __name__ == "__main__":
 @google/gemini-cli-core@0.71.1`, `README.md` Gemini CLI с `raw.githubusercontent.com` (ветка main), страницы задач
 GitHub (#922, #1527, #1613, #1193, #1237, #1044, #1245, #1183, #770) через чтение страницы, документация
 antigravity.google — только через поисковую выдачу: antigravity.google, gweb-jetski.appspot.com и
-discuss.ai.google.dev из этой сессии не открываются (ENOTFOUND). Живого agy не было; хуки и проверка карточек
-проверены локально на синтетическом репозитории с настоящими `guard.py`, `stop_gate.py`, `session_start.sh` набора и
-поддельным `gradlew`.
+discuss.ai.google.dev из этой сессии не открываются (ENOTFOUND). Живого agy на дату ревизии 1 не было; позже на живой
+приёмке `agy 1.5.19` подтверждены ролевые `PreToolUse`-хуки сабагентов (`reviewer`, `hardener`) и поток `stream-json` +
+`--json-schema` (с поправкой `agy_card_check.py` на эхо `json_schema` и склеенный `result.response`).
 
 ### Что проверено (99 утверждений)
 
@@ -1872,10 +1906,10 @@ discuss.ai.google.dev из этой сессии не открываются (EN
 
 ### Что осталось не проверенным
 
-- Всё в живом agy: установщик и antigravity.google недоступны; строки «частично» держатся на A.6.
-- Срабатывают ли хуки из frontmatter роли, PreToolUse рабочей области для сабагента, Stop роли при конце сабагента;
-  выполняет ли agy хуки одного события параллельно (тогда два Gradle в одном каталоге) — D.3, п. 3.
-- fail-open или fail-closed у PreToolUse в agy 1.5.16 (A.6, п. 11); верхний предел `timeout` хука.
+- Пункты раздела C со статусом «частично» вне проверенного на `agy 1.5.19` — держатся на проверке A.6.
+- Срабатывает ли Stop роли при конце сабагента; выполняет ли agy хуки одного события параллельно (тогда два Gradle в
+  одном каталоге) — D.3, п. 3.
+- fail-open или fail-closed у PreToolUse при ошибке команды хука (A.6, п. 11); верхний предел `timeout` хука.
 - Грузятся ли хуки в headless-прогоне в недоверенной рабочей копии (A.6, п. 10); пути во входе хуков CLI — URI или
   обычные (прослойка принимает оба).
 - Сообщения форума S14–S20; страницы документации antigravity.google напрямую; «`.agents/settings.json` больше не

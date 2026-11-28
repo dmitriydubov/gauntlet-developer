@@ -3188,8 +3188,9 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 
 **Почему так исправлено.** Workflow разделён на `plan` → `build` (`strategy.matrix`, `fail-fast: false`; фильтрация по
 затронутым модулям выполняется строго при `GAUNTLET_EVENT_NAME=pull_request` через
-`git -c core.quotePath=false diff --no-renames --name-only`, чтобы перенос файла из одного модуля в другой включал оба
-модуля, а на `push` и `workflow_dispatch` запускались все охраняемые модули) → итоговый агрегатор `gauntlet`
+`git -c core.quotePath=false diff -z --no-renames --name-only`, где общие пути набора и конфигурации проверяются раньше
+назначения владельца при смешанной раскладке `module=.,adapter`, перенос файла из одного модуля в другой включает оба модуля,
+а на `push` и `workflow_dispatch` запускаются все охраняемые модули) → итоговый агрегатор `gauntlet`
 (`name: gauntlet`, `needs: [plan, build]`, `if: always()`), сохраняющий точное имя обязательной проверки для защиты ветки.
 
 ### 4. Однократная компиляция Java-инструментов и потоковый разбор NDJSON
@@ -3204,42 +3205,51 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 - `compiledGauntletTools` один раз компилирует все шесть `gauntlet/tools/*.java` через `javac` гейт-JDK в общий кэш
   `${gradleUserHomeDir}/caches/gauntlet-tools/<sha256(javac + sources)>` с атомарным переносом каталога (и резервом в
   `build/gauntlet/tool-classes` либо прозрачным откатом к source-launch при JRE без `javac`), запуская все инструменты как
-  `java -cp <classesDir> <MainClass>`.
+  `java -cp <classesDir> <MainClass>`; при запуске готового `GherkinMutator.class` в шардированном раннере `sourceUtf8` не
+  добавляется после аргументов задачи, сохраняя `Test.defaultCharacterEncoding`.
 - `readStream` и `GlueImpact.readAcceptanceStream` переведены на потоковое чтение через `Files.newBufferedReader` с
   компактными записями `PickleDef` и `StartedRun`: строка `68+ МБ` потока разбирается за доли секунды даже при `-Xmx64m`.
 
 ### 5. Правило `F3` в `integrity-allowlist.txt` и закрытие базовых пробелов эквивалентности вердиктов (аудит 4.7.2 → 4.8.0)
 
-**Что случилось.** Полный аудит дистрибутива выявил пять базовых пробелов 4.7.2 и потребность в явном механизме исключений для
-непараметризуемых операционных сценариев:
+**Что случилось.** Полный аудит дистрибутива и второй раунд ревью выявили базовые пробелы 4.7.2 и краевые случаи ускоренных
+путей:
 1. `GlueImpact` видел полиморфные вызовы внутри glue, но терял ребро при реализации интерфейса JDK/библиотеки с родовыми
-   параметрами (например, `class LenientCheck implements BiConsumer<Integer, Integer>`), так как вызов шёл в
-   `java/util/function/BiConsumer#accept:(Object,Object)V`, а синтетический bridge-метод класса пропускался.
-2. `computeMutantEnvStamp` и входы Gradle не включали `gradle/`, `buildSrc/`, внешние входы тестов (`acceptance.inputs`),
-   пользовательские `-P`/`-D`, `systemProperties`, `jvmArgs` и переменные окружения `acceptance.env`/`TEST_*`/`SPRING_*`.
+   параметрами (например, `class LenientCheck implements BiConsumer<Integer, Integer>`) и при виртуальном вызове переопределённых
+   методов `java.lang.Object` (`equals`, `hashCode`, `toString`) через переменную статического типа `Object`.
+2. `computeMutantEnvStamp`, выбор фич в `scope=changed` и входы задач Gradle не покрывали все внешние и JVM-параметры: правка
+   только `acceptance.inputs` в `scope=changed` оставляла пустой `--only-file`; смена `acceptance.env` оставляла
+   `acceptanceTest UP-TO-DATE`; повторная правка `test.inputs` оставляла `pitest UP-TO-DATE`; смена `Test.enableAssertions` или
+   содержимого `@argfile` в `jvmArgs` не меняла `envStamp`.
 3. В `scope=changed` ослабление или удаление unit-теста без правки `src/main` оставляло область PIT пустой (`no production
-   classes changed — skipping`), пропуская выживших мутантов, которых ловил `scope=all`.
-4. `integrityCheck` сканировал жёстко зашитые `src/{main,test,acceptanceTest}` вместо фактических `sourceSets` Gradle.
-5. `gauntlet/install.sh` не проверял наличие всех исходных шаблонов до записи и при обновлении набора складывал неизменённые
-   управляемые роли и workflow в `*.gauntlet.new`, оставляя активными устаревшие файлы.
+   classes changed — skipping`), тогда как безусловное расширение до `${basePackage}.*` на любой правке Java-теста захватывало
+   несвязанные классы модуля.
+4. `integrityCheck` сканировал жёстко зашитые `src/{main,test,acceptanceTest}` вместо фактических `sourceSets` Gradle, а
+   `stop_gate.py` читал имена изменённых файлов без `-z`, теряя хеширование предсуществующих dirty-путей с кавычками.
+5. `gauntlet/install.sh` не включал `checker.md` в preflight комплектности и при первом обновлении с выпущенной `4.7.2` (где ещё
+   не было `.claude/.gauntlet-manifest.json`) складывал обновлённый `gauntlet.yml` в `*.gauntlet.new`.
 
 **Почему так исправлено.**
 - В `GherkinMutator` и `IntegrityCheck` добавлено человеческое правило `F3` (`<path-glob>[:<line>] F3` в
   `gauntlet/config/integrity-allowlist.txt`) для точечного освобождения непараметризуемых сценариев от `GHERKIN VACUOUS`.
-- `GlueImpact.GlueGraph` индексирует платформенные и библиотечные супертипы (`ClassLoader.getPlatformClassLoader().getResource`
-  и внешние супертипы в байткоде) по имени метода и арности, связывая полиморфный вызов внешнего интерфейса со всеми его
-  реализациями в glue через синтетические bridge-методы.
-- Введены ключи `acceptance.inputs`, `test.inputs` и `acceptance.env` (объявляются входами `test`/`acceptanceTest`,
-  отслеживаются `stop_gate.py` и включаются вместе с `gradle/`, `buildSrc/`, `-P`/`-D`, `systemProperties`, `jvmArgs` и
-  `environment` в `computeMutantEnvStamp`, где внутренний `GauntletInternalJvmArgs` исключён из хеша ради инвариантности до и
-  после `gherkinMutantsRun.doFirst`).
-- При изменении или удалении unit-тестов, тестовых ресурсов или `test.inputs` в `scope=changed` `pitest` и `pitSummary`
-  проверяют `${basePackage}.*`, совпадая по вердикту со `scope=all`.
-- `integrityCheck` получает реальные каталоги `sourceSets.{main,test,acceptanceTest,archTest}` через NUL-разделённые списки
-  `--*-roots-file` с дедупликацией канонических путей.
-- `install.sh` выполняет полный preflight исходников и проверку на симлинки до первой записи и ведёт
-  `.claude/.gauntlet-manifest.json` (SHA-256 установленных файлов), обновляя на месте неизменённые управляемые файлы и создавая
-  `*.gauntlet.new` только при реальных ручных правках пользователя.
+- `GlueImpact.GlueGraph` связывает полиморфные вызовы внешних интерфейсов с их реализациями в glue через синтетические
+  bridge-методы и сохраняет виртуальную диспетчеризацию на проектные переопределения нефинальных методов `java.lang.Object`.
+- Введены и сквозным образом подключены `acceptance.inputs` (входы `acceptanceTest`, `computeMutantEnvStamp` и включение всех
+  фич модуля при правке в `scope=changed`), `acceptance.env` (SHA-256 вход `acceptanceTest` и `computeMutantEnvStamp`) и
+  `test.inputs` (входы `test` и `pitest`). `computeMutantEnvStamp` включает эффективные параметры `JavaForkOptions`
+  (`enableAssertions`, `debug`, `defaultCharacterEncoding`, `minHeapSize`, `maxHeapSize`, `bootstrapClasspath`) и рекурсивно
+  хеширует содержимое `@argfile` относительно `workingDir` (при нечитаемом входе выполняется свежий прогон без записи и чтения
+  кэша). Неконсольные и пользовательские классы `cucumber.plugin` без `:path` переводят `gherkinMutantsRun` на один шард, а
+  `runOrder` считает лимит потоков отдельно для каждого шарда.
+- В `scope=changed` при правке Java unit-тестов `changedTestImpactGlobs` вычисляет затронутые классы `main` по константному пулу
+  скомпилированных `.class` (с обратным замыканием по вспомогательным классам тестов и прямым/супертиповым замыканием в `main`),
+  откатываясь к `${basePackage}.*` при изменении `test.inputs`, тестовых ресурсов, удалении теста или наличии аннотаций Spring
+  Test context.
+- `integrityCheck` получает реальные каталоги `sourceSets.{main,test,acceptanceTest,archTest}` через `--*-roots-file`;
+  `stop_gate.py` разбирает `git status --porcelain -z` и `git diff --name-status -M -z` по NUL-разделителям.
+- `install.sh` проверяет наличие всех четырёх ролей (`specifier`, `hardener`, `reviewer`, `checker`), отсекает симлинки до
+  записи, ведёт `.claude/.gauntlet-manifest.json` и распознаёт таблицу штатных SHA-256 предыдущих релизов (включая `4.7.2`),
+  обновляя неизменённые штатные файлы на месте и создавая `*.gauntlet.new` только при реальных ручных правках пользователя.
 
 
 

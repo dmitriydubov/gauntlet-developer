@@ -65,18 +65,20 @@
 
 - **4.8.0 (2026-11-28)** — шардирование `gherkinMutantsRun` по целым `.feature`-файлам в независимых параллельных JVM
   (`gherkin.shards`, `-Pgauntlet.gherkinShards=K`, по умолчанию `1` локально и на 2-vCPU раннерах, `2` в CI при `nproc >= 4`,
-  с автоматическим откатом к `1` при `org.gradle.test-retry` или файловом `cucumber.plugin`) через JUnit Platform
-  `LauncherSession` с чистым окружением `task.environment` и безусловной проверкой изоляции шардов (`shards.txt`),
-  `overlaps`/`bracket` в `verdict`; однократная кэшируемая компиляция `gauntlet/tools/*.java` в
-  `${GRADLE_USER_HOME}/caches/gauntlet-tools/` и потоковый построчный разбор NDJSON без загрузки файла целиком в память; топ
-  самых медленных сценариев/мутантов и шагов с обратным маппингом строк исходного `.feature` (`sourceLineMap`, `gherkin.slowTop`);
-  подавление ожидаемых стектрейсов убитых мутантов на всех уровнях `LogLevel` (`--info`/`--debug`); правило `F3` в
-  `integrity-allowlist.txt` (`<path-glob>[:<line>] F3`) для исключений `GHERKIN VACUOUS`; закрытие пробелов `GlueImpact` на
-  внешних интерфейсах/bridge-методах, инвалидации кэша верифицированных фич (`acceptance.inputs`, `test.inputs`,
-  `acceptance.env`, `-P`/`-D`, `jvmArgs`, `environment`), запуска PIT по `${basePackage}.*` при правке unit-тестов в
-  `scope=changed`, реальных `sourceSets` в `integrityCheck`, SHA-256 манифеста обновлений `install.sh` и параллельной матрицы
-  модулей в `.github/workflows/gauntlet.yml` (`--no-renames`, фильтрация только на `pull_request` → `build` `strategy.matrix` →
-  сводный статус-чек `gauntlet`).
+  с автоматическим откатом к `1` при `org.gradle.test-retry` или неконсольном `cucumber.plugin`) через JUnit Platform
+  `LauncherSession` с чистым окружением `task.environment`, сохранением `Test.defaultCharacterEncoding` и безусловной
+  пошардовой проверкой изоляции и лимита потоков (`shards.txt`), `overlaps`/`bracket` в `verdict`; однократная кэшируемая
+  компиляция `gauntlet/tools/*.java` в `${GRADLE_USER_HOME}/caches/gauntlet-tools/` и потоковый построчный разбор NDJSON без
+  загрузки файла целиком в память; топ самых медленных сценариев/мутантов и шагов с обратным маппингом строк исходного `.feature`
+  (`sourceLineMap`, `gherkin.slowTop`); подавление ожидаемых стектрейсов убитых мутантов на всех уровнях `LogLevel`
+  (`--info`/`--debug`); правило `F3` в `integrity-allowlist.txt` (`<path-glob>[:<line>] F3`) для исключений `GHERKIN VACUOUS`;
+  закрытие пробелов `GlueImpact` на внешних интерфейсах/bridge-методах и проектных переопределениях `java.lang.Object`,
+  включения всех фич в `scope=changed` при правке `acceptance.inputs`, входов `acceptance.env` на `acceptanceTest` и
+  `test.inputs` на `pitest`, инвалидации кэша верифицированных фич (`JavaForkOptions`, `@argfile`, `-P`/`-D`, `environment`),
+  узкого расчёта целей PIT по константному пулу классов при правке Java unit-тестов в `scope=changed`, чтения путей в
+  `stop_gate.py` через `-z`, реальных `sourceSets` в `integrityCheck`, миграции штатных SHA-256 с `4.7.2` в `install.sh` и
+  параллельной матрицы модулей в `.github/workflows/gauntlet.yml` (`diff -z --no-renames`, приоритет общих путей набора при
+  `module=.,adapter`, фильтрация только на `pull_request` → `build` `strategy.matrix` → сводный статус-чек `gauntlet`).
 - **4.7.2 (2026-11-26)** — пофайловый кэш верифицированных фич в `gherkinMutation`
   (`build/gherkin-mutation/verified-features/<envStamp>.tsv` в `GherkinMutator --verified-cache` и `gauntlet.gradle`,
   исключающий повторный прогон уже подтверждённых `.feature` при правке соседней `.feature` на том же рантайме), явная

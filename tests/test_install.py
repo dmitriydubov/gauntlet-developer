@@ -412,12 +412,58 @@ class SymbolicLinks(InstallCase):
 
     def test_missing_managed_sources_are_refused_before_any_change(self):
         for missing in ("gauntlet/ci/gauntlet.yml", "gauntlet/ci/gauntlet-kit.yml",
-                        "gauntlet/claude/settings.json", "gauntlet/claude/agents/reviewer.md"):
+                        "gauntlet/claude/settings.json", "gauntlet/claude/agents/specifier.md",
+                        "gauntlet/claude/agents/hardener.md", "gauntlet/claude/agents/reviewer.md",
+                        "gauntlet/claude/agents/checker.md"):
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
                 p = Project(tmp)
                 os.remove(p.path(missing))
                 r = p.install()
                 self.assert_refused_before_any_change(p, r, f"{missing} is missing")
+
+    def test_clean_upgrade_from_released_4_7_2_updates_workflows_and_roles_in_place(self):
+        import subprocess
+        r_git = subprocess.run(["git", "-C", kit.REPO, "show", "origin/main:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if r_git.returncode != 0 or not r_git.stdout:
+            self.skipTest("origin/main bundle not available in git history")
+        old_bundle = os.path.join(self.tmp.name, "bundle-472.md")
+        with open(old_bundle, "wb") as f:
+            f.write(r_git.stdout)
+        old_kit = kit.unpack(old_bundle, os.path.join(self.tmp.name, "kit-472"))
+
+        proj = os.path.join(self.tmp.name, "proj-472")
+        shutil.copytree(os.path.join(old_kit, "gauntlet"), os.path.join(proj, "gauntlet"))
+        os.makedirs(os.path.join(proj, "gauntlet", "claude"))
+        shutil.copy(os.path.join(old_kit, ".claude", "settings.json"),
+                    os.path.join(proj, "gauntlet", "claude", "settings.json"))
+        shutil.copytree(os.path.join(old_kit, ".claude", "agents"),
+                        os.path.join(proj, "gauntlet", "claude", "agents"))
+        os.makedirs(os.path.join(proj, "gauntlet", "ci"))
+        for wf in ("gauntlet.yml", "gauntlet-kit.yml"):
+            shutil.copy(os.path.join(old_kit, ".github", "workflows", wf),
+                        os.path.join(proj, "gauntlet", "ci", wf))
+        kit.set_property(proj, "module", "")
+        kit.write(os.path.join(proj, "build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
+
+        r1 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
+        self.assertEqual(r1.code, 0, r1)
+        self.assertFalse(os.path.exists(os.path.join(proj, ".claude", ".gauntlet-manifest.json")))
+
+        # Overlay 4.8.0 kit onto the clean 4.7.2 installation and run install.sh
+        shutil.rmtree(os.path.join(proj, "gauntlet"))
+        staged_480 = kit.copy_kit(os.path.join(self.tmp.name, "staged-480"))
+        shutil.move(os.path.join(staged_480, "gauntlet"), os.path.join(proj, "gauntlet"))
+        kit.set_property(proj, "module", "")
+
+        r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
+        self.assertEqual(r2.code, 0, r2)
+        for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
+                        ".claude/agents/specifier.md", ".claude/agents/hardener.md",
+                        ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+            self.assertEqual(kit.read(os.path.join(proj, managed)), kit.read(os.path.join(kit.kit(), managed)), managed)
+            self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
+        self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", ".gauntlet-manifest.json")))
 
     def test_upgrade_updates_unmodified_managed_files_via_manifest_and_keeps_user_edits(self):
         p = self.project()

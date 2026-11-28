@@ -827,7 +827,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `.claude/agents/specifier.md` (5738 байт)
 - `.claude/settings.json` (2543 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (17189 байт)
+- `.github/workflows/gauntlet.yml` (18595 байт)
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (80640 байт)
 - `gauntlet/INSTALL.md` (24524 байт)
@@ -840,19 +840,19 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (125635 байт)
+- `gauntlet/gauntlet.gradle` (139995 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (141909 байт)
-- `gauntlet/hooks/selftest.py` (189678 байт)
+- `gauntlet/hooks/selftest.py` (191585 байт)
 - `gauntlet/hooks/session_start.sh` (4767 байт)
-- `gauntlet/hooks/stop_gate.py` (31186 байт)
-- `gauntlet/install.sh` (19204 байт)
+- `gauntlet/hooks/stop_gate.py` (31621 байт)
+- `gauntlet/install.sh` (22173 байт)
 - `gauntlet/subagents.md` (69716 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
-- `gauntlet/tools/GherkinMutator.java` (250103 байт)
+- `gauntlet/tools/GherkinMutator.java` (255657 байт)
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
@@ -1597,47 +1597,78 @@ jobs:
           # workflow, agent configuration or any non-doc path outside the guarded module directories (such as a shared
           # composite-build library) runs every guarded build. Manual workflow_dispatch runs always check every module.
           if [ "${GAUNTLET_EVENT_NAME:-}" = "pull_request" ] && [ -n "${GAUNTLET_BASE_REF:-}" ] && git rev-parse --verify -q "$GAUNTLET_BASE_REF" >/dev/null 2>&1; then
-            changed=$(git -c core.quotePath=false diff --no-renames --name-only "$GAUNTLET_BASE_REF...HEAD" || true)
-            if [ -n "$changed" ]; then
+            changed_nul=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-changed.XXXXXX")
+            git -c core.quotePath=false diff -z --no-renames --name-only "$GAUNTLET_BASE_REF...HEAD" > "$changed_nul" || true
+            if [ -s "$changed_nul" ]; then
               shared_changed=0
-              while IFS= read -r cpath; do
+              has_root_build=0
+              for bdir in "${builds[@]}"; do
+                [ "$bdir" = . ] && has_root_build=1
+              done
+              touched_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-touched.XXXXXX")
+              : > "$touched_file"
+              while IFS= read -r -d '' cpath; do
                 [ -n "$cpath" ] || continue
-                in_mod=0
-                for bdir in "${builds[@]}"; do
-                  bnorm=${bdir#./}
-                  if [ "$bdir" = . ] || [ "${cpath#"$bnorm/"}" != "$cpath" ]; then
-                    in_mod=1
-                    break
-                  fi
-                done
-                [ "$in_mod" -eq 1 ] && continue
                 case "$cpath" in
+                  gauntlet/config/*)
+                    overlay=""
+                    for bdir in "${builds[@]}"; do
+                      [ "$bdir" != . ] || continue
+                      bnorm=${bdir#./}
+                      if [ "${cpath#"gauntlet/config/$bnorm/"}" != "$cpath" ] && [ "${#bnorm}" -gt "${#overlay}" ]; then
+                        overlay=$bnorm
+                      fi
+                    done
+                    if [ -n "$overlay" ]; then
+                      printf '%s\n' "$overlay" >> "$touched_file"
+                    else
+                      shared_changed=1; break
+                    fi
+                    continue ;;
                   gauntlet/*|.github/*|.claude/*|.agents/*|.codex/*|.gemini/*|.grok/*|.kimi-code/*|.qwen/*|CLAUDE.md|AGENTS.md|AGENTS.override.md|GEMINI.md|QWEN.md|.mcp.json|CODEOWNERS)
                     shared_changed=1; break ;;
+                esac
+                owner=""
+                for bdir in "${builds[@]}"; do
+                  [ "$bdir" != . ] || continue
+                  bnorm=${bdir#./}
+                  if [ "${cpath#"$bnorm/"}" != "$cpath" ] && [ "${#bnorm}" -gt "${#owner}" ]; then
+                    owner=$bnorm
+                  fi
+                done
+                if [ -n "$owner" ]; then
+                  printf '%s\n' "$owner" >> "$touched_file"
+                  continue
+                fi
+                case "$cpath" in
                   docs/*|project_files/*|*.md|CHANGELOG*|LICENSE*|.gitignore|.gitattributes|.editorconfig)
                     ;;
                   *)
-                    shared_changed=1; break ;;
+                    if [ "$has_root_build" -eq 1 ]; then
+                      case "$cpath" in
+                        gradle/*|buildSrc/*|settings.gradle|settings.gradle.kts|gradle.properties)
+                          shared_changed=1; break ;;
+                        *)
+                          printf '.\n' >> "$touched_file" ;;
+                      esac
+                    else
+                      shared_changed=1; break
+                    fi ;;
                 esac
-              done <<< "$changed"
-              if [ "$shared_changed" -eq 0 ]; then
+              done < "$changed_nul"
+              if [ "$shared_changed" -eq 0 ] && [ -s "$touched_file" ]; then
                 filtered=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-plan.XXXXXX")
                 while IFS=$'\t' read -r dir project gate; do
                   norm=${dir#./}
-                  if [ "$dir" = . ]; then
+                  if grep -Fxq "$norm" "$touched_file"; then
                     printf '%s\t%s\t%s\n' "$dir" "$project" "$gate" >> "$filtered"
-                  else
-                    while IFS= read -r cpath; do
-                      if [ -n "$cpath" ] && [ "${cpath#"$norm/"}" != "$cpath" ]; then
-                        printf '%s\t%s\t%s\n' "$dir" "$project" "$gate" >> "$filtered"
-                        break
-                      fi
-                    done <<< "$changed"
                   fi
                 done < "$plan"
                 [ -s "$filtered" ] && mv "$filtered" "$plan" || rm -f "$filtered"
               fi
+              rm -f "$touched_file"
             fi
+            rm -f "$changed_nul"
           fi
           cat "$plan"
           matrix_json=$(python3 -I - "$plan" "$shards_map" <<'PY'
@@ -2531,7 +2562,7 @@ gauntlet/
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
-                          selftest.py (4944 проверки хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (4956 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2798,7 +2829,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 4944); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 4956); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2833,7 +2864,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 4944 проверки в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 4956 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -4233,6 +4264,24 @@ def declareInputs = { Task task, List<String> files, String property ->
         task.inputs.file(path).withPropertyName("${property}.${i}").withPathSensitivity(PathSensitivity.RELATIVE)
     }
 }
+def declareEnvInputs = { Test task, List<String> envKeys, String property ->
+    task.inputs.property(property, providers.provider {
+        if (!envKeys) {
+            return 'none'
+        }
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        envKeys.toSorted().unique().each { String k ->
+            def present = task.environment.containsKey(k)
+            md.update("ENV:${k}:${present ? '1' : '0'}:".getBytes('UTF-8'))
+            if (present && task.environment[k] != null) {
+                md.update(task.environment[k].toString().getBytes('UTF-8'))
+            }
+            md.update("\n".getBytes('UTF-8'))
+        }
+        md.digest().encodeHex().toString()
+    })
+}
+def freshMutantRunNonce = UUID.randomUUID().toString()
 def basePackage = setting('basePackage', '')
 def excludedClassGlobs = listSetting('exclude.classes', '*Application,*MapperImpl')  // not 'excludedClasses': a local of that name would shadow pitest.excludedClasses
 def tools = gauntletFile('tools').absolutePath
@@ -5346,6 +5395,7 @@ tasks.register('acceptanceTest', Test) {
     testLogging { events 'failed'; exceptionFormat = 'full' }
     onlyIf { task -> hasFeatures(featuresDir) || skippedByTheKit(task, 'no feature file') }
     declareInputs(it, acceptanceInputs, 'acceptanceInputs')
+    declareEnvInputs(it, acceptanceEnvKeys, 'acceptanceEnv')
     mustRunAfter 'archTest'
     finalizedBy 'acceptanceCheck'
     // acceptanceCheck must judge this run only, never results a previous run left behind
@@ -5502,22 +5552,62 @@ tasks.register('dryGate', Exec) {
 
 // ------------------------------------------------------------------------------ mutation testing
 
-def changedUnitTestSide = { ->
-    if (scope == 'all' || scopeProblem()) {
-        return false
+def readClassRefs = { File clsFile ->
+    try {
+        clsFile.withDataInputStream { DataInputStream dis ->
+            if (dis.readInt() != (int) 0xCAFEBABEL) {
+                return null
+            }
+            dis.skipBytes(4)
+            int cpCount = dis.readUnsignedShort()
+            String[] utf8 = new String[cpCount]
+            int[] classUtf = new int[cpCount]
+            for (int i = 1; i < cpCount; i++) {
+                int tag = dis.readUnsignedByte()
+                if (tag == 1) {
+                    utf8[i] = dis.readUTF()
+                } else if (tag in [5, 6]) {
+                    dis.skipBytes(8)
+                    i++
+                } else if (tag == 7) {
+                    classUtf[i] = dis.readUnsignedShort()
+                } else if (tag in [3, 4, 9, 10, 11, 12, 17, 18]) {
+                    dis.skipBytes(4)
+                } else if (tag == 15) {
+                    dis.skipBytes(3)
+                } else if (tag in [8, 16, 19, 20]) {
+                    dis.skipBytes(2)
+                } else {
+                    return null
+                }
+            }
+            dis.skipBytes(2)
+            int thisIdx = dis.readUnsignedShort()
+            int superIdx = dis.readUnsignedShort()
+            int itfCount = dis.readUnsignedShort()
+            def supertypes = new LinkedHashSet<String>()
+            if (superIdx > 0 && superIdx < cpCount && classUtf[superIdx] > 0 && utf8[classUtf[superIdx]] != null) {
+                supertypes << utf8[classUtf[superIdx]]
+            }
+            for (int j = 0; j < itfCount; j++) {
+                int idx = dis.readUnsignedShort()
+                if (idx > 0 && idx < cpCount && classUtf[idx] > 0 && utf8[classUtf[idx]] != null) {
+                    supertypes << utf8[classUtf[idx]]
+                }
+            }
+            def pool = new HashSet<String>()
+            for (int i = 1; i < cpCount; i++) {
+                if (utf8[i] != null) {
+                    pool << utf8[i]
+                }
+            }
+            String selfName = (thisIdx > 0 && thisIdx < cpCount && classUtf[thisIdx] > 0) ? utf8[classUtf[thisIdx]] : null
+            selfName ? [name: selfName, pool: pool, supertypes: supertypes] : null
+        }
+    } catch (Exception ignored) {
+        return null
     }
-    def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) +
-            (changedFiles() ?: [])).unique()
-    if (!touched) {
-        return false
-    }
-    def testRoots = sourceSets.test.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
-    def inputPaths = testInputs.collect { file(it).toPath().toAbsolutePath().normalize() } as Set
-    touched.any { String rel ->
-        def p = file(rel).toPath().toAbsolutePath().normalize()
-        inputPaths.contains(p) || testRoots.any { p.startsWith(it) }
-    }
-}.memoize()
+}
 
 def hasMainCode = { ->
     sourceSets.main.output.classesDirs.files.any { File dir ->
@@ -5529,12 +5619,171 @@ def hasMainCode = { ->
     }
 }.memoize()
 
-def pitTargetClassGlobs = { ->
-    def mainGlobs = changedClassGlobs()
-    if (changedUnitTestSide() && hasMainCode() && basePackage) {
-        return ["${basePackage}.*".toString()]
+def changedTestImpactGlobs = { ->
+    if (scope == 'all' || scopeProblem() || !hasMainCode() || !basePackage) {
+        return []
     }
-    return mainGlobs
+    def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) +
+            (changedFiles() ?: [])).unique()
+    if (!touched) {
+        return []
+    }
+    def testAllRoots = sourceSets.test.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def testJavaRoots = sourceSets.test.java.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def inputPaths = testInputs.collect { file(it).toPath().toAbsolutePath().normalize() }
+    def touchedInputs = touched.findAll { String rel ->
+        def p = file(rel).toPath().toAbsolutePath().normalize()
+        inputPaths.any { p.startsWith(it) }
+    }
+    def touchedTests = touched.findAll { String rel ->
+        def p = file(rel).toPath().toAbsolutePath().normalize()
+        testAllRoots.any { p.startsWith(it) }
+    }
+    if (!touchedInputs && !touchedTests) {
+        return []
+    }
+    def allWildcard = ["${basePackage}.*".toString()]
+    if (touchedInputs || touchedTests.any { String rel ->
+        !rel.endsWith('.java') || !file(rel).isFile() ||
+                !testJavaRoots.any { file(rel).toPath().toAbsolutePath().normalize().startsWith(it) }
+    }) {
+        return allWildcard
+    }
+    def scanDirs = { Collection<File> dirs ->
+        def out = new LinkedHashMap<String, Map>()
+        for (File dir : dirs) {
+            if (!dir.isDirectory()) {
+                continue
+            }
+            def clsFiles = []
+            Files.walk(dir.toPath()).withCloseable { s ->
+                s.filter { Files.isRegularFile(it) && it.toString().endsWith('.class') &&
+                        it.fileName.toString() != 'module-info.class' }.forEach { clsFiles << it.toFile() }
+            }
+            for (File cf : clsFiles) {
+                def parsed = readClassRefs(cf)
+                if (parsed == null) {
+                    return null
+                }
+                out[parsed.name as String] = parsed
+            }
+        }
+        return out
+    }
+    def mainClasses = scanDirs(sourceSets.main.output.classesDirs.files)
+    def testClasses = scanDirs(sourceSets.test.output.classesDirs.files)
+    if (mainClasses == null || testClasses == null || mainClasses.isEmpty()) {
+        return allWildcard
+    }
+    def testEnc = compileEncoding('compileTestJava') ?: sourceEncoding()
+    def readTestText = { File f ->
+        try {
+            return f.getText(testEnc)
+        } catch (Exception ignored) {
+            return null
+        }
+    }
+    def topTypesOf = { File f ->
+        def raw = readTestText(f)
+        if (raw == null) {
+            return null
+        }
+        def top = javaTopLevelSource(raw)
+        def pkg = declaredJavaPackage(top)
+        def prefix = pkg ? pkg.replace('.', '/') + '/' : ''
+        topLevelTypeNames(top).collect { (prefix + it).toString() }
+    }
+    def impactedTests = new LinkedHashSet<String>()
+    def seedSimpleNames = new LinkedHashSet<String>()
+    for (String rel : touchedTests) {
+        def tops = topTypesOf(file(rel))
+        if (!tops) {
+            return allWildcard
+        }
+        tops.each { String topName ->
+            def idx = topName.lastIndexOf('/')
+            seedSimpleNames << (idx >= 0 ? topName.substring(idx + 1) : topName)
+            testClasses.keySet().each { String cand ->
+                if (cand == topName || cand.startsWith(topName + '$')) {
+                    impactedTests << cand
+                }
+            }
+        }
+    }
+    if (impactedTests.isEmpty()) {
+        return allWildcard
+    }
+    // Catch inlined compile-time constants (static final primitives/Strings) referenced across test .java files
+    sourceSets.test.java.files.findAll { it.isFile() && it.name.endsWith('.java') }.each { File tf ->
+        def txt = readTestText(tf)
+        if (txt != null && seedSimpleNames.any { String sn -> txt.contains(sn) }) {
+            (topTypesOf(tf) ?: []).each { String topName ->
+                testClasses.keySet().each { String cand ->
+                    if (cand == topName || cand.startsWith(topName + '$')) {
+                        impactedTests << cand
+                    }
+                }
+            }
+        }
+    }
+    def mentionsInternal = { Set<String> pool, String internalName ->
+        pool.contains(internalName) || pool.any { String s -> s.contains("L${internalName};") }
+    }
+    def outerOf = { String internalName ->
+        int dollar = internalName.indexOf('$')
+        dollar >= 0 ? internalName.substring(0, dollar) : internalName
+    }
+    def queue = new ArrayDeque<String>(impactedTests)
+    while (!queue.isEmpty()) {
+        String cur = queue.removeFirst()
+        String curOuter = outerOf(cur)
+        testClasses.each { String cand, Map info ->
+            if (!impactedTests.contains(cand)) {
+                if (outerOf(cand) == curOuter || mentionsInternal(info.pool as Set<String>, cur)) {
+                    impactedTests << cand
+                    queue.add(cand)
+                }
+            }
+        }
+    }
+    if (impactedTests.any { String t ->
+        (testClasses[t]?.pool as Set<String>)?.any { String s ->
+            s.contains('org/springframework/boot/test/') || s.contains('org/springframework/test/context/')
+        }
+    }) {
+        return allWildcard
+    }
+    def impactedMain = new LinkedHashSet<String>()
+    mainClasses.keySet().each { String m ->
+        if (impactedTests.any { String t -> mentionsInternal(testClasses[t].pool as Set<String>, m) }) {
+            impactedMain << m
+        }
+    }
+    def mQueue = new ArrayDeque<String>(impactedMain)
+    while (!mQueue.isEmpty()) {
+        String cur = mQueue.removeFirst()
+        String curOuter = outerOf(cur)
+        Set<String> curPool = mainClasses[cur].pool as Set<String>
+        mainClasses.each { String cand, Map info ->
+            if (!impactedMain.contains(cand)) {
+                if (outerOf(cand) == curOuter || mentionsInternal(curPool, cand) ||
+                        (info.supertypes as Set<String>).contains(cur)) {
+                    impactedMain << cand
+                    mQueue.add(cand)
+                }
+            }
+        }
+    }
+    if (impactedMain.isEmpty()) {
+        return allWildcard
+    }
+    impactedMain.collect { outerOf(it).replace('/', '.') }.unique().collectMany { [it, it + '$*'] }
+}
+
+def pitTargetClassGlobs = { ->
+    def mainGlobs = changedClassGlobs() ?: []
+    def testGlobs = changedTestImpactGlobs() ?: []
+    (mainGlobs + testGlobs).unique()
 }
 
 def pit = [applied: false]
@@ -5578,6 +5827,7 @@ plugins.withId('info.solidsoft.pitest') {
         dependsOn 'gauntletScope'
         mustRunAfter 'crapGate', 'dryGate', 'acceptanceTest'
         finalizedBy 'pitSummary'
+        declareInputs(it, testInputs, 'testInputs')
         def staleReport = buildDirFile('reports/pitest/mutations.xml')
         def pkg = basePackage
         doFirst {
@@ -5616,8 +5866,9 @@ plugins.withId('info.solidsoft.pitest') {
             }
             doFirst {
                 requireChangedClasses()   // a wrongly derived target would make PIT find "no mutations" and pass
-                if (changedUnitTestSide() && !changedClassGlobs()) {
-                    logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT across ${pkg}.*")
+                def testGlobs = changedTestImpactGlobs()
+                if (testGlobs && !changedClassGlobs()) {
+                    logger.lifecycle("gauntlet: unit test files or test.inputs changed - running PIT on ${testGlobs.join(', ')}")
                 }
             }
         }
@@ -5742,7 +5993,15 @@ def maxRetriesOf = { Test task ->
 def userCucumberPluginsOf = { Test task ->
     def own = task.systemProperties['cucumber.plugin']?.toString()
     if (own == null) {
-        def fromArgs = (task.jvmArgs ?: []).collect { it.toString() }.findAll { it.startsWith('-Dcucumber.plugin=') }
+        def extraArgs = []
+        extraArgs.addAll((task.jvmArgs ?: []).collect { it.toString() })
+        task.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }.each { provider ->
+            try {
+                extraArgs.addAll(provider.asArguments().collect { it.toString() })
+            } catch (Exception ignored) {
+            }
+        }
+        def fromArgs = extraArgs.findAll { it.startsWith('-Dcucumber.plugin=') }
         if (fromArgs) {
             own = fromArgs[-1].substring('-Dcucumber.plugin='.length())
         }
@@ -5753,6 +6012,8 @@ def userCucumberPluginsOf = { Test task ->
     return (own ?: '').split(',').collect { it.trim() }.findAll { it }
 }
 
+def safeShardedCucumberPlugins = ['pretty', 'progress', 'summary', 'default_summary', 'null_summary', 'usage', 'unused'] as Set
+
 def effectiveGherkinShards = { Test task ->
     int requested = resolveGherkinShards()
     if (requested <= 1) {
@@ -5762,9 +6023,9 @@ def effectiveGherkinShards = { Test task ->
     if (retries > 0) {
         return [shards: 1, reason: "test-retry maxRetries=${retries} is active"]
     }
-    def filePlugins = userCucumberPluginsOf(task).findAll { it.contains(':') }
-    if (filePlugins) {
-        return [shards: 1, reason: "file-writing cucumber.plugin (${filePlugins.join(', ')}) is configured"]
+    def unsafePlugins = userCucumberPluginsOf(task).findAll { !(it in safeShardedCucumberPlugins) }
+    if (unsafePlugins) {
+        return [shards: 1, reason: "non-console cucumber.plugin (${unsafePlugins.join(', ')}) is configured"]
     }
     return [shards: requested, reason: null]
 }
@@ -5788,6 +6049,78 @@ abstract class GherkinMutantsTest extends Test {
         }
         super.executeTests()
     }
+}
+
+def resolveJvmArgFile = { File workDir, String rawArg ->
+    if (rawArg == null || !rawArg.startsWith('@') || rawArg.startsWith('@@') || rawArg.length() <= 1) {
+        return null
+    }
+    def pathPart = rawArg.substring(1).trim()
+    if (pathPart.length() >= 2 && ((pathPart.startsWith('"') && pathPart.endsWith('"')) ||
+            (pathPart.startsWith("'") && pathPart.endsWith("'")))) {
+        pathPart = pathPart.substring(1, pathPart.length() - 1)
+    }
+    if (!pathPart) {
+        return null
+    }
+    def f = new File(pathPart)
+    f.isAbsolute() ? f : new File(workDir, pathPart)
+}
+
+def hashJvmArgFileTree
+hashJvmArgFileTree = { java.security.MessageDigest md, File workDir, String rawArg, Set<String> visited ->
+    def af = resolveJvmArgFile(workDir, rawArg)
+    if (af == null) {
+        return true
+    }
+    try {
+        if (!af.isFile() || !af.canRead()) {
+            return false
+        }
+        def canon = af.canonicalPath
+        if (!visited.add(canon)) {
+            return true
+        }
+        def bytes = af.bytes
+        if (md != null) {
+            md.update("ARGFILE:${canon}:".getBytes('UTF-8'))
+            md.update(bytes)
+            md.update("\n".getBytes('UTF-8'))
+        }
+        for (String line : new String(bytes, 'UTF-8').readLines()) {
+            def trimmed = line.trim()
+            if (trimmed.startsWith('@') && !trimmed.startsWith('@@')) {
+                if (!hashJvmArgFileTree(md, workDir, trimmed, visited)) {
+                    return false
+                }
+            }
+        }
+        return true
+    } catch (Exception ignored) {
+        return false
+    }
+}
+
+def hasUnreadableMutantJvmInput = { Test runTask ->
+    def workDir = runTask.workingDir
+    def visited = new HashSet<String>()
+    for (Object raw : (runTask.jvmArgs ?: [])) {
+        if (!hashJvmArgFileTree(null, workDir, raw.toString(), visited)) {
+            return true
+        }
+    }
+    for (CommandLineArgumentProvider provider : runTask.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }) {
+        try {
+            for (String s : provider.asArguments()) {
+                if (!hashJvmArgFileTree(null, workDir, s.toString(), visited)) {
+                    return true
+                }
+            }
+        } catch (Exception ignored) {
+            return true
+        }
+    }
+    return false
 }
 
 def computeMutantEnvStamp = { Test runTask ->
@@ -5833,10 +6166,25 @@ def computeMutantEnvStamp = { Test runTask ->
             }
         }
     }
-    def effectiveHeap = setting('gherkin.maxHeapSize', '') ?: (runTask.maxHeapSize ?: '2g')
+    def launcher = runTask.javaLauncher.getOrNull()
+    def javaExec = launcher != null ? launcher.executablePath.asFile.absolutePath : (runTask.executable ?: gateJavaBin())
+    def effectiveMaxHeap = setting('gherkin.maxHeapSize', '') ?: (runTask.maxHeapSize ?: '2g')
+    def effectiveMinHeap = runTask.minHeapSize ?: ''
     def shardEff = effectiveGherkinShards(runTask).shards
-    md.update(("JVM:${gateJavaBin()}|heap:${effectiveHeap}|shards:${shardEff}" +
-            "|wd:${runTask.workingDir.absolutePath}|retries:${maxRetriesOf(runTask)}\n").getBytes('UTF-8'))
+    def workDir = runTask.workingDir
+    md.update(("JVM:${javaExec}|minHeap:${effectiveMinHeap}|heap:${effectiveMaxHeap}|shards:${shardEff}" +
+            "|ea:${runTask.enableAssertions}|debug:${runTask.debug}|enc:${runTask.defaultCharacterEncoding ?: ''}" +
+            "|wd:${workDir.canonicalPath}|retries:${maxRetriesOf(runTask)}\n").getBytes('UTF-8'))
+    runTask.bootstrapClasspath.files.each { File entry ->
+        if (entry.isDirectory()) {
+            md.update("BOOT_DIR:${entry.canonicalPath}\n".getBytes('UTF-8'))
+            updateDigestWithTree(md, entry, false)
+        } else if (entry.isFile()) {
+            md.update("BOOT_JAR:${entry.canonicalPath}:${entry.length()}:${entry.lastModified()}\n".getBytes('UTF-8'))
+        } else {
+            md.update("BOOT_MISSING:${entry.path}\n".getBytes('UTF-8'))
+        }
+    }
     gradle.startParameter.projectProperties.sort { it.key }.each { k, v ->
         md.update("P:${k}=${v}\n".getBytes('UTF-8'))
     }
@@ -5846,17 +6194,31 @@ def computeMutantEnvStamp = { Test runTask ->
     runTask.systemProperties.sort { it.key.toString() }.each { k, v ->
         md.update("TASK_D:${k}=${v}\n".getBytes('UTF-8'))
     }
-    (runTask.jvmArgs ?: []).each { arg ->
-        md.update("JVM_ARG:${arg}\n".getBytes('UTF-8'))
+    def visitedArgFiles = new HashSet<String>()
+    boolean unreadableInput = false
+    (runTask.jvmArgs ?: []).each { raw ->
+        def s = raw.toString()
+        md.update("JVM_ARG:${s}\n".getBytes('UTF-8'))
+        if (!hashJvmArgFileTree(md, workDir, s, visitedArgFiles)) {
+            unreadableInput = true
+        }
     }
     runTask.jvmArgumentProviders.findAll { !(it instanceof GauntletInternalJvmArgs) }.each { provider ->
         try {
-            provider.asArguments().each { arg ->
-                md.update("JVM_PROV:${arg}\n".getBytes('UTF-8'))
+            provider.asArguments().each { raw ->
+                def s = raw.toString()
+                md.update("JVM_PROV:${s}\n".getBytes('UTF-8'))
+                if (!hashJvmArgFileTree(md, workDir, s, visitedArgFiles)) {
+                    unreadableInput = true
+                }
             }
         } catch (Exception ignored) {
             md.update("JVM_PROV_UNRESOLVED:${provider.class.name}\n".getBytes('UTF-8'))
+            unreadableInput = true
         }
+    }
+    if (unreadableInput) {
+        md.update("UNREADABLE_JVM_INPUT:${freshMutantRunNonce}\n".getBytes('UTF-8'))
     }
     def trackedEnv = new TreeSet<String>(['_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS'] + acceptanceEnvKeys)
     def hostEnv = System.getenv()
@@ -5888,7 +6250,7 @@ def computeMutantRunStamp = { Test runTask ->
 }
 
 def verifiedMutantRunMatches = { Test runTask ->
-    if (gradle.startParameter.rerunTasks || !verifiedMutantsStamp.isFile()) {
+    if (gradle.startParameter.rerunTasks || !verifiedMutantsStamp.isFile() || hasUnreadableMutantJvmInput(runTask)) {
         return false
     }
     def shardsFile = new File(mutantsDir, 'shards.txt')
@@ -6008,7 +6370,7 @@ tasks.register('gherkinMutants', Exec) {
         args '--shards', shardDecision.shards.toString(),
                 '--root', projectDir.absolutePath,
                 '--allowlist', configFile('integrity-allowlist.txt').absolutePath
-        if (gradle.startParameter.rerunTasks) {
+        if (gradle.startParameter.rerunTasks || hasUnreadableMutantJvmInput(runTask)) {
             verifiedFeaturesDir.deleteDir()
             verifiedMutantsStamp.delete()
         } else {
@@ -6018,17 +6380,26 @@ tasks.register('gherkinMutants', Exec) {
         }
         def changed = changedFiles()
         if (changed != null) {
-            // The step definitions are what this gate checks: a changed glue file or acceptance resource can hollow
-            // a step of a feature that did not change. Deleted glue files, non-Java glue or acceptance resources fall
-            // back to mutating every feature; modified/added Java glue is narrowed to impacted features via compiled
+            // The step definitions and declared external inputs are what this gate checks: a changed glue file,
+            // acceptance resource, or acceptance.inputs file can hollow a step of a feature that did not change.
+            // Deleted glue files, non-Java glue, acceptance resources, or changed acceptance.inputs files fall back to
+            // mutating every feature; modified/added Java glue is narrowed to impacted features via compiled
             // base-vs-head method bytecode and acceptanceTest's Cucumber message stream.
-            def touched = (gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) + changed
+            def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) + changed).unique()
+            def accInputPaths = acceptanceInputs.collect { file(it).toPath().toAbsolutePath().normalize() }
+            def changedAccInputs = touched.findAll { String path ->
+                def p = file(path).toPath().toAbsolutePath().normalize()
+                accInputPaths.any { p.startsWith(it) }
+            }
             def roots = sourceSets.acceptanceTest.allSource.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
             def javaRoots = sourceSets.acceptanceTest.java.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
-            def changedGlue = touched.unique().findAll { path ->
+            def changedGlue = touched.findAll { path ->
                 !path.endsWith('.feature') && roots.any { file(path).toPath().toAbsolutePath().normalize().startsWith(it) }
             }
-            if (changedGlue) {
+            if (changedAccInputs) {
+                logger.lifecycle("gauntlet: ${changedAccInputs.size()} acceptance.inputs file(s) changed (" +
+                        "${changedAccInputs.take(3).join(', ')}${changedAccInputs.size() > 3 ? ', ...' : ''}) - every feature is mutated")
+            } else if (changedGlue) {
                 def baseSrcDir = buildDirFile('gherkin-mutation/base-glue-src')
                 def baseClassesDir = buildDirFile('gherkin-mutation/base-glue-classes')
                 def javaOnly = hasFeatures(featuresDir) && acceptanceMessages.isDirectory() && changedGlue.every { path ->
@@ -6144,8 +6515,9 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
                     }
                     return arg
                 }
-                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + shardJvmArgs +
-                        (compiledRunner ? [sourceUtf8, 'GherkinMutator'] : [sourceUtf8, "${tools}/GherkinMutator.java".toString()]) +
+                def fallbackUtf8 = (!compiledRunner && !shardJvmArgs.any { it.startsWith('-Dfile.encoding=') }) ? [sourceUtf8] : []
+                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + fallbackUtf8 + shardJvmArgs +
+                        (compiledRunner ? ['GherkinMutator'] : ["${tools}/GherkinMutator.java".toString()]) +
                         ['run-shard', '--shard', shard, '--xml', shardXml.absolutePath]
                 def pb = new ProcessBuilder(cmd.collect { it.toString() })
                         .directory(shardWorkDir)
@@ -6280,19 +6652,22 @@ tasks.register('gherkinMutation', Exec) {
     // a list file (see pathList): a classpath can be long, and a path can hold any separator.
     def glueClasspath = sourceSets.acceptanceTest.runtimeClasspath
     doFirst {
+        def runTask = tasks.getByName('gherkinMutantsRun') as Test
         verifiedMutantsStamp.delete()
         args '--slow-top', resolveGherkinSlowTop().toString()
         args '--glue-file', pathList('glue-classpath', glueClasspath.files*.absolutePath)
-        if (!gradle.startParameter.rerunTasks) {
-            def envStamp = computeMutantEnvStamp(tasks.getByName('gherkinMutantsRun') as Test)
+        if (!gradle.startParameter.rerunTasks && !hasUnreadableMutantJvmInput(runTask)) {
+            def envStamp = computeMutantEnvStamp(runTask)
             args '--verified-cache', new File(verifiedFeaturesDir, "${envStamp}.tsv").absolutePath
         }
     }
     doLast { task ->
+        def runTask = tasks.getByName('gherkinMutantsRun') as Test
         if (task.executionResult.getOrNull()?.exitValue == 0 &&
+                !gradle.startParameter.rerunTasks && !hasUnreadableMutantJvmInput(runTask) &&
                 (hasFeatures(mutantsDir) || new File(mutantsDir, 'all-cached.tsv').isFile())) {
             verifiedMutantsStamp.parentFile.mkdirs()
-            verifiedMutantsStamp.setText(computeMutantRunStamp(tasks.getByName('gherkinMutantsRun') as Test) + '\n', 'UTF-8')
+            verifiedMutantsStamp.setText(computeMutantRunStamp(runTask) + '\n', 'UTF-8')
         } else {
             verifiedMutantsStamp.delete()
         }
@@ -11869,11 +12244,13 @@ def gate_scope_tests(repo):
 
     orig_bytes = sg.git_bytes
     try:
-        sg.git_bytes = lambda *a, **k: b"R  core/src/main/java/X.java -> adapter/src/main/java/X.java\n"
+        sg.git_bytes = lambda *a, **k: b"R  adapter/src/main/java/X.java\0core/src/main/java/X.java\0"
         check("V7-2: rename yields both ends", sg.uncommitted_paths() == {"core/src/main/java/X.java", "adapter/src/main/java/X.java"},
               str(sg.uncommitted_paths()))
-        sg.git_bytes = lambda *a, **k: b' M "core/src/main/java/My File.java"\nR  core/a.java -> adapter/a.java\n'
-        check("V7-2: quoted path and rename parsed", sg.uncommitted_paths() == {"core/src/main/java/My File.java", "core/a.java", "adapter/a.java"},
+        quoted = 'docs/Контракт "A".md'.encode("utf-8")
+        sg.git_bytes = lambda *a, **k: b" M " + quoted + b"\0R  adapter/a.java\0core/a.java\0"
+        check("V7-2: quoted path and rename parsed",
+              sg.uncommitted_paths() == {'docs/Контракт "A".md', "core/a.java", "adapter/a.java"},
               str(sg.uncommitted_paths()))
     finally:
         sg.git_bytes = orig_bytes
@@ -11890,24 +12267,21 @@ def gate_scope_tests(repo):
               am({"gauntlet/config/core/adapter/gauntlet.properties"}) == ["core/adapter"])
     sg.MODULES = []
 
-    # F6: a COMMITTED rename across modules yields both ends (--name-status -M), so the source build runs too
-    orig_git, orig_uncommitted = sg.git, sg.uncommitted_paths
+    # F6: a COMMITTED rename across modules yields both ends (--name-status -M -z), so the source build runs too
+    orig_git, orig_bytes, orig_uncommitted = sg.git, sg.git_bytes, sg.uncommitted_paths
     try:
         sg.uncommitted_paths = lambda: set()
-
-        def fake_git(*a):
-            if a[:2] == ("rev-parse", "HEAD"):
-                return "newhead"
-            if a and a[0] == "diff":
-                return "R100\tcore/src/main/java/X.java\tadapter/src/main/java/X.java\nM\tcore/build.gradle\n"
-            return ""
-        sg.git = fake_git
+        sg.git = lambda *a: "newhead" if a[:2] == ("rev-parse", "HEAD") else ""
+        sg.git_bytes = lambda *a: (
+            b'R100\0core/src/main/java/X.java\0adapter/src/main/java/X.java\0M\0docs/\xd0\x9a\xd0\xbe\xd0\xbd\xd1\x82\xd1\x80\xd0\xb0\xd0\xba\xd1\x82 "A".md\0'
+            if a and a[0] == "diff" else b""
+        )
         cp = sg.changed_paths("oldhead")
-        check("F6: committed rename yields both ends + the modified file",
-              cp == {"core/src/main/java/X.java", "adapter/src/main/java/X.java", "core/build.gradle"}, str(cp))
+        check("F6: committed rename yields both ends + the modified quoted file",
+              cp == {"core/src/main/java/X.java", "adapter/src/main/java/X.java", 'docs/Контракт "A".md'}, str(cp))
         check("F6: committed rename includes the SOURCE module path", "core/src/main/java/X.java" in cp, str(cp))
     finally:
-        sg.git, sg.uncommitted_paths = orig_git, orig_uncommitted
+        sg.git, sg.git_bytes, sg.uncommitted_paths = orig_git, orig_bytes, orig_uncommitted
 
     # F13a: report dirs are per module, so one module's cache is never judged against another's reports
     check("F13a: root module report dirs", sg.module_report_dirs(".") == ["build/test-results", "build/reports"])
@@ -12004,6 +12378,33 @@ def test_inputs_stop_tests(repo, settings, session):
         r = stop()
         check(f"{keys}: the same files in a module without the settings -> no run there",
               r.returncode == 0 and "fake gradle" not in log_of(prefix), r.stderr + log_of(prefix))
+
+    # Pre-existing dirty test.inputs path with quotes + UTF-8: untouched = no run, edited further in session = runs
+    quoted_doc = 'docs/Контракт "A".md'
+    if any(d == quoted_doc for _, d in settings) or len(settings) == 1:
+        qkey = settings[0][0]
+        qsession = session + "-quoted-dirty"
+        qline = f"{qkey}={quoted_doc}\n"
+        if MODULES:
+            write(repo, "gauntlet/config/" + MODULES[0] + "/gauntlet.properties", qline)
+        else:
+            with open(os.path.join(repo, "gauntlet/config/gauntlet.properties"), "a") as f:
+                f.write(qline)
+        write(repo, M + quoted_doc, "# v1 committed\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "add quoted input")
+        write(repo, M + quoted_doc, "# v2 pre-existing dirty\n")
+        fresh_logs()
+        run_hook(repo, "stop_gate.py", {"session_id": qsession, "cwd": repo, "hook_event_name": "SessionStart"},
+                 args=("--record-start",))
+        ev_q = {"session_id": qsession, "cwd": repo, "hook_event_name": "Stop", "stop_hook_active": False}
+        r = run_hook(repo, "stop_gate.py", ev_q, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+        check(f"{keys}: pre-existing dirty quoted input untouched -> no run",
+              r.returncode == 0 and "fake gradle" not in log_of(M), r.stderr + log_of(M))
+        write(repo, M + quoted_doc, "# v3 modified during session\n")
+        r = run_hook(repo, "stop_gate.py", ev_q, args=("--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"))
+        check(f"{keys}: pre-existing dirty quoted input edited again -> gradle runs",
+              r.returncode == 0 and "fake gradle" in log_of(M), r.stderr + log_of(M))
 
 
 def hook_inputs(root):
@@ -12462,13 +12863,18 @@ def gate(opts, event, state, session):
 
 def uncommitted_paths():
     paths = set()
-    status = git_bytes("status", "--porcelain", "--untracked-files=all", "--", *watched()).decode("utf-8", "replace")
-    for line in status.splitlines():  # "XY path", relative to the repository root - do not strip: X may be a space
-        path = line[3:].strip()
-        if " -> " in path:            # a rename "R  old -> new": both ends changed, either may sit in a guarded build
-            paths.update(part.strip().strip('"') for part in path.split(" -> "))
-        else:
-            paths.add(path.strip('"'))
+    entries = git_bytes("status", "--porcelain", "-z", "--untracked-files=all", "--", *watched()).split(b"\0")
+    i = 0
+    while i < len(entries):
+        raw = entries[i]
+        i += 1
+        if len(raw) < 4:
+            continue
+        xy = raw[:2].decode("ascii", "replace")
+        paths.add(raw[3:].decode("utf-8", "replace"))
+        if ("R" in xy or "C" in xy) and i < len(entries) and entries[i]:
+            paths.add(entries[i].decode("utf-8", "replace"))
+            i += 1
     return {p for p in paths if p}
 
 
@@ -12492,12 +12898,22 @@ def changed_paths(start_head):
     """Paths changed in this session: uncommitted changes plus commits made since the session started."""
     paths = uncommitted_paths()
     if start_head and git("rev-parse", "HEAD") != start_head:
-        # --name-status -M reports a rename/copy as "R100\told\tnew": a committed move across modules
+        # --name-status -M -z reports a rename/copy as "R100\0old\0new\0": a committed move across modules
         # touches BOTH ends, so the source module's build must run too, not only the destination's.
         # Pass WATCHED + INPUTS unfiltered - a committed deletion is gone from disk/index/HEAD, and dropping it
         # from the pathspec would hide the deletion and skip the module's build.
-        for line in git("diff", "--name-status", "-M", start_head, "HEAD", "--", *(WATCHED + INPUTS)).splitlines():
-            paths.update(f.strip('"') for f in line.split("\t")[1:] if f.strip())
+        tokens = git_bytes("diff", "--name-status", "-M", "-z", start_head, "HEAD", "--", *(WATCHED + INPUTS)).split(b"\0")
+        i = 0
+        while i < len(tokens):
+            status = tokens[i].decode("ascii", "replace")
+            i += 1
+            if not status:
+                continue
+            count = 2 if status[0] in ("R", "C") else 1
+            for _ in range(count):
+                if i < len(tokens) and tokens[i]:
+                    paths.add(tokens[i].decode("utf-8", "replace"))
+                i += 1
     return {p for p in paths if p}
 
 
@@ -12824,8 +13240,9 @@ def existing(paths):
     kept = [p for p in paths if os.path.exists(p)]
     absent = [p for p in paths if not os.path.exists(p)]
     if absent:
-        known = set(git("ls-files", "--", *absent).splitlines())
-        known.update(git("ls-tree", "-r", "--name-only", "HEAD", "--", *absent).splitlines())
+        known = {p for p in git_bytes("ls-files", "-z", "--", *absent).decode("utf-8", "replace").split("\0") if p}
+        known.update(p for p in git_bytes("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *absent)
+                     .decode("utf-8", "replace").split("\0") if p)
         kept += [p for p in absent if p in known or any(k.startswith(p + "/") for k in known)]
     return kept or ["."]
 
@@ -12891,7 +13308,8 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
   { echo "not a Gradle project root (and no module= in gauntlet/config/gauntlet.properties): $ROOT" >&2; exit 1; }
 [ -d gauntlet/claude ] || { echo "gauntlet/claude/ is missing - already installed?" >&2; exit 1; }
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
-                gauntlet/claude/agents/reviewer.md gauntlet/ci/gauntlet.yml gauntlet/ci/gauntlet-kit.yml; do
+                gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
+                gauntlet/ci/gauntlet-kit.yml; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -13166,6 +13584,53 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
+# Stock SHA-256 digests shipped in releases prior to .gauntlet-manifest.json (through 4.7.2), so a clean upgrade
+# from any unmodified prior release refreshes managed roles and workflows in place while keeping user edits untouched.
+STOCK_SHA256 = {
+    ".claude/agents/specifier.md": {
+        "2c5605b83bc1d11d3c6f47a1ae0f0d1fc37b7955648770f3a4d179b77a8ef325",
+        "37f2da22f1581d90d8e6e5663cda4f96963ff65d7b7ec64d72f9ca894bfe7b11",
+        "a47c896305eca16a9ac04debe0caff4f1dd31405f495f260f50fcbccac76053e",
+        "cd07a0c48be9d2fbc4fcf6b701118f8d3cce3698c759126c4605022d606bb217",
+        "ceccb0c3796caa2310977ad5f3c0ae71dca6ba8c8b981007d2160b0baa8e909b",
+    },
+    ".claude/agents/hardener.md": {
+        "5e5a05a56c18ab3201164c0b713bc17465f2c2e482bed4e89685d59ac06669b7",
+        "7153d8ba35cde3ed9d2c4129e9df30c3f6d75db59ae922dea2cd5ab5475f1aca",
+        "9904b3304d6b79b0c32a657855b801aed8d9949f9785e2f2eb117e1fe569fc91",
+        "e07a5389bea2ad246ed5d95f09381eccb331670a7438d99196639c686a675572",
+        "fd047c3d7c401b57410a613f8a75dee119c03187782f1a69206e8be2e69932cc",
+    },
+    ".claude/agents/reviewer.md": {
+        "166618ea062a8d8ca89827ad16fce4ee3bf6768cf7c4b4c04f1d27eb331aee30",
+        "3d5a2680db4da0e46e0aca15add23ae9a868f22ac0c887f7a443b825df903bb2",
+        "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
+        "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
+        "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
+    },
+    ".claude/agents/checker.md": {
+        "03bccc6392b7155ec9b74b7753b8a10cc624d7017bb9d1200c958a5795733394",
+        "3b9ee241675e697b42ffa81c6d32204be893ed0e37b332dc5341f0aced8f4347",
+    },
+    ".github/workflows/gauntlet.yml": {
+        "05a244486685ffe1a2be90b54ada1eb8a13453d7e66012853a923b73b6ededc8",
+        "18db359fa7407f01f902cedafdc9d2df282419254716e0110d49f6477a4e5935",
+        "363fcce5ff83deb8ab3024b05051d5ba42f254147724c85433c057fe96682c1e",
+        "4352a6afe48441478a7154ead3cb14e258f7129f534806c27b5820da00c0a151",
+        "4e6c33df66fae581dfe48757fe584cc6b51762a554db67e455a59f1a4bd108be",
+        "56deee84a1e1e4e6e2fa156d0f57575765c61f046d86af0c8eca86fa5036875b",
+        "5ae4aa0607a1be784c6860e12b71af95d3f938b3d483d3e6ac4f6953f5459944",
+        "83512b0a472fc5a0ea1b1dee82a1702299ed6de0b14a13b3b80538d9c604bc03",
+        "afb9ac649051b979c7923f9277133b2dc2e5cda02b965581cee2bc7eb8d713c2",
+        "ed78a5fe8e22dfa34ba78e91bf198e37ce9c6d993910b35ec94703d151ef4c08",
+    },
+    ".github/workflows/gauntlet-kit.yml": {
+        "5f3c1a305f0b8593f34a7c58be93b83b1c07d2450baaf34e5858b114d31faaeb",
+        "a67704445704afab727ecaf859fc67072987057076b31a8371132653cabda44b",
+        "cd47ac2c32cbc9a8a6a514c5ab6d9af482b8fbdd8262a3983c1a125efb26e4d3",
+    },
+}
+
 manifest_path = ".claude/.gauntlet-manifest.json"
 prior_files = {}
 if os.path.isfile(manifest_path):
@@ -13203,11 +13668,13 @@ for src, dst, kind in items:
         dst_sha = hashlib.sha256(dst_bytes).hexdigest()
         if dst_bytes == src_bytes:
             print(f"  kept   {dst} (already current)")
-        elif dst_sha in known:
+        elif dst_sha in known or dst_sha in STOCK_SHA256.get(dst, ()):
             with open(dst, "wb") as f:
                 f.write(src_bytes)
             if os.path.isfile(dst + ".gauntlet.new"):
                 os.remove(dst + ".gauntlet.new")
+            if dst_sha not in known:
+                known.append(dst_sha)
             print(f"  updated {dst}")
         else:
             with open(dst + ".gauntlet.new", "wb") as f:
@@ -16158,6 +16625,9 @@ public class GherkinMutator {
         List<String> errors = new ArrayList<>();
         Map<String, Integer> records = new HashMap<>();
         Set<String> seenShards = new TreeSet<>();
+        Map<String, List<String>> streamsByShard = new LinkedHashMap<>();
+        Map<String, Set<String>> streamsByScenario = new HashMap<>();
+        List<String> unassignedStreams = new ArrayList<>();
         for (MessageStream stream : streams) {
             Map<String, List<CaseRun>> byId = new LinkedHashMap<>();
             Set<String> streamShards = new TreeSet<>();
@@ -16170,6 +16640,7 @@ public class GherkinMutator {
                 if (id != null && (mutants.containsKey(id) || controls.containsKey(id))) {
                     byId.computeIfAbsent(id, k -> new ArrayList<>()).add(run);
                     records.merge(id, 1, Integer::sum);
+                    streamsByScenario.computeIfAbsent(id, k -> new HashSet<>()).add(stream.name);
                     String assignedShard = shardPlan.shardById().get(id);
                     if (assignedShard != null) {
                         streamShards.add(assignedShard);
@@ -16181,6 +16652,10 @@ public class GherkinMutator {
                 errors.add("MUTANT ERROR    run order: Cucumber message stream " + stream.name
                         + " mixed scenarios from multiple shards (" + String.join(", ", streamShards)
                         + ") - each shard must run in its own isolated JVM stream");
+            } else if (streamShards.size() == 1) {
+                streamsByShard.computeIfAbsent(streamShards.iterator().next(), k -> new ArrayList<>()).add(stream.name);
+            } else if (!shardPlan.shardById().isEmpty()) {
+                unassignedStreams.add(stream.name);
             }
             overlaps(stream, errors);
             for (Map.Entry<String, String[]> c : controls.entrySet()) {
@@ -16218,13 +16693,41 @@ public class GherkinMutator {
                         ? "the order of an attempt is unknown" : "the stream is not of the run the XML reports"));
             }
         }
-        int expectedShards = Math.max(1, shardPlan.shards().size());
-        int maxAttempts = Math.max(1, attempts.values().stream().mapToInt(List::size).max().orElse(1));
-        if (streams.size() > expectedShards * maxAttempts) {
-            List<String> streamNames = streams.stream().map(s -> s.name).toList();
-            errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split scenarios across "
-                    + streams.size() + " Cucumber message streams (" + String.join(", ", streamNames)
-                    + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+        if (shardPlan.shards().size() > 1 && !shardPlan.shardById().isEmpty()) {
+            for (int si = shardPlan.shards().size() - 1; si >= 0; si--) {
+                String shard = shardPlan.shards().get(si);
+                int shardMaxAttempts = 1;
+                int maxDistinctStreams = 1;
+                for (Map.Entry<String, String> entry : shardPlan.shardById().entrySet()) {
+                    if (shard.equals(entry.getValue())) {
+                        String id = entry.getKey();
+                        shardMaxAttempts = Math.max(shardMaxAttempts, attempts.getOrDefault(id, List.of()).size());
+                        maxDistinctStreams = Math.max(maxDistinctStreams,
+                                streamsByScenario.getOrDefault(id, Set.of()).size());
+                    }
+                }
+                int allowed = Math.min(shardMaxAttempts, maxDistinctStreams);
+                List<String> shardStreams = streamsByShard.getOrDefault(shard, List.of());
+                if (shardStreams.size() > allowed) {
+                    errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split shard " + shard + " across "
+                            + shardStreams.size() + " Cucumber message streams (" + String.join(", ", shardStreams)
+                            + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+                }
+            }
+            if (!unassignedStreams.isEmpty()) {
+                errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or wrote unexpected Cucumber message stream(s) ("
+                        + String.join(", ", unassignedStreams)
+                        + ") outside the planned shards - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+            }
+        } else {
+            int expectedShards = Math.max(1, shardPlan.shards().size());
+            int maxAttempts = Math.max(1, attempts.values().stream().mapToInt(List::size).max().orElse(1));
+            if (streams.size() > expectedShards * maxAttempts) {
+                List<String> streamNames = streams.stream().map(s -> s.name).toList();
+                errors.add(0, "MUTANT ERROR    run order: worker JVM restarted or split scenarios across "
+                        + streams.size() + " Cucumber message streams (" + String.join(", ", streamNames)
+                        + ") - check OutOfMemoryError / gherkin.maxHeapSize in gauntlet.properties, forkEvery, or maxParallelForks");
+            }
         }
         return errors;
     }
@@ -18840,6 +19343,8 @@ public class GherkinMutator {
                 Set<String> seenTypes = new TreeSet<>();
                 Deque<MethodKey> mQueue = new ArrayDeque<>();
                 Deque<FieldKey> fQueue = new ArrayDeque<>();
+                Set<String> objectHooksChecked = new HashSet<>();
+                boolean hasExternalCall = false;
                 int lambdaSeq = 0;
                 mQueue.add(root);
                 while (!mQueue.isEmpty() || !fQueue.isEmpty()) {
@@ -18868,6 +19373,12 @@ public class GherkinMutator {
                             if (ci.hasSharedClinit && ci.methods.containsKey("<clinit>()V")) {
                                 mQueue.add(new MethodKey(ci.name, "<clinit>", "()V"));
                             }
+                            for (MethodKey call : mi.calls) {
+                                if (!classes.containsKey(call.owner)
+                                        && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
+                                    hasExternalCall = true;
+                                }
+                            }
                             mQueue.addAll(mi.calls);
                             fQueue.addAll(mi.fields);
                             for (String t : mi.types) {
@@ -18892,12 +19403,43 @@ public class GherkinMutator {
                         if (ci.hasSharedClinit && ci.methods.containsKey("<clinit>()V")) {
                             mQueue.add(new MethodKey(ci.name, "<clinit>", "()V"));
                         }
+                        for (MethodKey call : fi.calls) {
+                            if (!classes.containsKey(call.owner)
+                                    && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
+                                hasExternalCall = true;
+                            }
+                        }
                         mQueue.addAll(fi.calls);
                         fQueue.addAll(fi.fields);
                         for (String t : fi.types) {
                             if (classes.containsKey(t)) {
                                 seenTypes.add(t);
                                 addSupertypes(t, seenTypes);
+                            }
+                        }
+                    }
+                    if (hasExternalCall) {
+                        for (String t : new ArrayList<>(seenTypes)) {
+                            if (!objectHooksChecked.add(t)) {
+                                continue;
+                            }
+                            Set<String> family = new TreeSet<>();
+                            family.add(t);
+                            collectSubtypes(t, family);
+                            for (String member : family) {
+                                ClassInfo mc = classes.get(member);
+                                if (mc == null) {
+                                    continue;
+                                }
+                                for (String[] hook : new String[][]{
+                                        {"equals", "(Ljava/lang/Object;)Z"},
+                                        {"hashCode", "()I"},
+                                        {"toString", "()Ljava/lang/String;"}}) {
+                                    MethodInfo hm = mc.methods.get(hook[0] + hook[1]);
+                                    if (hm != null && !hm.isStatic() && (hm.flags & 0x0002) == 0) {
+                                        mQueue.add(new MethodKey(member, hook[0], hook[1]));
+                                    }
+                                }
                             }
                         }
                     }
@@ -18929,8 +19471,22 @@ public class GherkinMutator {
                 List<MethodKey> found = new ArrayList<>();
                 boolean internalOwner = classes.containsKey(ref.owner);
                 if (!internalOwner) {
-                    if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)
-                            || "java/lang/Object".equals(ref.owner)) {
+                    if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)) {
+                        return found;
+                    }
+                    if ("java/lang/Object".equals(ref.owner)) {
+                        if ("getClass".equals(ref.name) || "notify".equals(ref.name)
+                                || "notifyAll".equals(ref.name) || "wait".equals(ref.name)) {
+                            return found;
+                        }
+                        String sig = ref.name + ref.desc;
+                        for (String clsName : new TreeSet<>(classes.keySet())) {
+                            ClassInfo sc = classes.get(clsName);
+                            MethodInfo sm = sc == null ? null : sc.methods.get(sig);
+                            if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
+                                found.add(new MethodKey(clsName, ref.name, ref.desc));
+                            }
+                        }
                         return found;
                     }
                     Set<String> candidates = new TreeSet<>();

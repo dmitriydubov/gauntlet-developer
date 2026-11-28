@@ -391,5 +391,34 @@ class WithoutState(unittest.TestCase):
             self.assertIn("gauntletFast did NOT run", json.loads(r.stdout)["systemMessage"])
 
 
+class QuotedDeclaredInputs(HookCase):
+    """Declared test.inputs / acceptance.inputs with double quotes and UTF-8 must be read via NUL-delimited git output."""
+
+    def test_preexisting_dirty_quoted_test_input_runs_gradle_when_edited_again(self):
+        p = Project(self.tmp.name)
+        doc_rel = 'docs/Контракт "A".md'
+        kit.set_property(p.root, "test.inputs", doc_rel)
+        kit.write(p.path(doc_rel), "v1 committed\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "quoted test.inputs")
+
+        # File already has uncommitted edits before SessionStart
+        kit.write(p.path(doc_rel), "v2 preexisting dirty\n")
+        r_start = p.hook({"session_id": "s-quoted", "hook_event_name": "SessionStart"}, "--record-start")
+        self.assertEqual(r_start.returncode, 0, r_start.stderr)
+
+        # Untouched pre-existing dirty file: Stop hook lets the turn end without Gradle
+        r_untouched = p.hook({"session_id": "s-quoted", "hook_event_name": "Stop", "stop_hook_active": False},
+                             "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r_untouched.returncode, 0, r_untouched.stderr)
+
+        # Further edit during the session: Stop hook must hash the real path and invoke Gradle (returning exit 2 on red)
+        kit.write(p.path(doc_rel), "v3 edited in session\n")
+        r_edited = p.hook({"session_id": "s-quoted", "hook_event_name": "Stop", "stop_hook_active": False},
+                          "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r_edited.returncode, 2, r_edited.stdout + r_edited.stderr)
+        self.assertIn("CRAP FAIL", r_edited.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

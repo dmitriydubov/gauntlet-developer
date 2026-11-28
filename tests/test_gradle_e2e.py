@@ -2383,9 +2383,9 @@ class GateRan(GradleCase):
 class PairedEquivalenceAndGaps(GradleCase):
     """Paired verdict equivalence across fast/cached/sharded paths vs full/fresh/single-JVM baselines."""
 
-    def test_weakened_unit_test_without_main_diff_is_caught_in_scope_changed_identically_to_scope_all(self):
+    def test_weakened_unit_test_and_consecutive_test_inputs_edits_are_caught_in_scope_changed(self):
         self.project()
-        # Weaken OrdersTest on the feature branch without touching Orders.java in src/main
+        # 1. Weaken OrdersTest on the feature branch without touching Orders.java in src/main
         self.file(DOMAIN_TEST + "OrdersTest.java",
                   ORDERS_TEST.replace("assertEquals(9900, new Orders().total(10000, 100));",
                                       "org.junit.jupiter.api.Assertions.assertTrue(new Orders().total(10000, 100) > 0);"))
@@ -2393,18 +2393,57 @@ class PairedEquivalenceAndGaps(GradleCase):
         r_all = self.gradle("mutationGate", "-Pgauntlet.scope=all")
         self.assert_build(r_changed, False)
         self.assert_build(r_all, False)
-        self.assertIn("unit test files or test.inputs changed - running PIT across com.example.service.*", r_changed.out)
+        self.assertIn("unit test files or test.inputs changed - running PIT on com.example.service.domain.Orders", r_changed.out)
         self.assertIn("SURVIVED", r_changed.out)
         self.assertIn("SURVIVED", r_all.out)
 
-    def test_mutant_cache_invalidates_on_system_property_env_and_acceptance_inputs_matching_fresh_run(self):
+        # 2. Two consecutive edits to the same test.inputs file: pitest must NOT stay UP-TO-DATE on the second edit
+        kit.set_property(self.lab, "test.inputs", "docs/unit-policy.txt")
+        self.file("docs/unit-policy.txt", "INIT\n")
+        self.file(DOMAIN_TEST + "OrdersTest.java", (
+            "package com.example.service.domain;\n"
+            "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
+            "import java.nio.file.*;\nimport org.junit.jupiter.api.Test;\n"
+            "class OrdersTest {\n"
+            "    @Test void subtractsTheDiscount() throws Exception {\n"
+            "        int res = new Orders().total(10000, 100);\n"
+            "        if (\"STRICT\".equals(Files.readString(Path.of(\"docs/unit-policy.txt\")).trim())) {\n"
+            "            assertEquals(9900, res);\n"
+            "        }\n"
+            "    }\n"
+            "    @Test void noDiscountAtZero() { assertEquals(500, new Orders().total(500, 0)); }\n"
+            "}\n"
+        ))
+        self.commit("test.inputs baseline")
+
+        # First edit to docs/unit-policy.txt (STRICT): pitest runs and kills all mutants
+        self.file("docs/unit-policy.txt", "STRICT\n")
+        r_strict = self.gradle("mutationGate", "-Pgauntlet.scope=changed")
+        self.assert_build(r_strict, True)
+
+        # Second edit to the SAME docs/unit-policy.txt (LAX): pitest inputs must invalidate and catch SURVIVED
+        self.file("docs/unit-policy.txt", "LAX\n")
+        r_lax = self.gradle("mutationGate", "-Pgauntlet.scope=changed")
+        self.assert_build(r_lax, False)
+        self.assertNotIn("> Task :pitest UP-TO-DATE", r_lax.out)
+        self.assertIn("SURVIVED", r_lax.out)
+
+    def test_mutant_cache_and_scope_changed_cover_acceptance_inputs_env_assertions_and_argfiles(self):
         self.project(build_extra=(
             "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
             "    systemProperty 'check.strict', (findProperty('strictProp') ?: 'true').toString()\n"
+            "    if (project.hasProperty('disableEa')) {\n"
+            "        enableAssertions = false\n"
+            "    }\n"
+            "    if (project.hasProperty('useArgFile')) {\n"
+            "        jvmArgs '@config/mutant-jvm.args'\n"
+            "    }\n"
             "}\n"
         ))
         kit.set_property(self.lab, "acceptance.inputs", "docs/rules.txt")
+        kit.set_property(self.lab, "acceptance.env", "PAYMENT_CURRENCY")
         self.file("docs/rules.txt", "STRICT\n")
+        self.file("config/mutant-jvm.args", "-Dargfile.strict=true\n")
         self.file(GLUE + "DiscountSteps.java", (
             "package com.example.service.acceptance;\n"
             "import static org.junit.jupiter.api.Assertions.assertEquals;\n"
@@ -2417,34 +2456,55 @@ class PairedEquivalenceAndGaps(GradleCase):
             "    @Дано(\"клиент со скидкой {int} руб.\") public void client(int v) { discount = v; }\n"
             "    @Когда(\"клиент оформляет заказ на сумму {int} руб.\") public void order(int s) { total = new Orders().total(s, discount); }\n"
             "    @Тогда(\"итог заказа составляет {int} руб.\") public void result(int expected) throws Exception {\n"
+            "        String cur = System.getenv(\"PAYMENT_CURRENCY\");\n"
+            "        if (cur != null && !cur.isEmpty()) {\n"
+            "            assertEquals(\"SEK\", cur);\n"
+            "        }\n"
             "        String doc = Files.readString(Path.of(\"docs/rules.txt\")).trim();\n"
             "        boolean strict = \"true\".equals(System.getProperty(\"check.strict\", \"true\"))\n"
-            "                && !\"off\".equals(System.getenv(\"TEST_STRICT_MODE\"))\n"
+            "                && \"true\".equals(System.getProperty(\"argfile.strict\", \"true\"))\n"
             "                && \"STRICT\".equals(doc);\n"
-            "        if (strict) { assertEquals(expected, total); }\n"
+            "        if (strict) {\n"
+            "            assert expected == total : \"mismatch\";\n"
+            "        }\n"
             "    }\n}\n"
         ))
-        self.commit("configurable strictness")
+        self.commit("configurable strictness + acceptance.env + assertions + argfile")
 
-        # 1. Green baseline populates verified cache
-        ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        # 1. acceptance.env invalidates acceptanceTest when PAYMENT_CURRENCY changes SEK -> EUR without --rerun-tasks
+        r_sek = self.gradle("acceptanceTest", "acceptanceCheck", env={"PAYMENT_CURRENCY": "SEK"})
+        self.assert_build(r_sek, True)
+        r_eur = self.gradle("acceptanceTest", "acceptanceCheck", env={"PAYMENT_CURRENCY": "EUR"})
+        self.assert_build(r_eur, False)
+        self.assertNotIn("> Task :acceptanceTest UP-TO-DATE", r_eur.out)
+
+        # 2. Green baseline with @argfile populates verified cache
+        ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PuseArgFile=true")
         self.assert_build(ok, True)
 
-        # 2. System property change invalidates cache and catches survivor identically to --rerun-tasks
-        bad_prop_cached = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PstrictProp=false")
-        bad_prop_fresh = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PstrictProp=false", "--rerun-tasks")
-        self.assert_build(bad_prop_cached, False)
-        self.assert_build(bad_prop_fresh, False)
-        self.assertIn("MUTANT SURVIVED", bad_prop_cached.out)
-        self.assertIn("MUTANT SURVIVED", bad_prop_fresh.out)
+        # 3. Editing @config/mutant-jvm.args contents (same path) invalidates cache and catches 9 survivors
+        self.file("config/mutant-jvm.args", "-Dargfile.strict=false\n")
+        bad_argfile = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PuseArgFile=true")
+        self.assert_build(bad_argfile, False)
+        self.assertIn("9 survived", bad_argfile.out)
+        self.file("config/mutant-jvm.args", "-Dargfile.strict=true\n")
 
-        # 3. acceptance.inputs file change invalidates cache and catches survivor
-        ok_again = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(ok_again, True)
+        # 4. Toggling enableAssertions from true to false invalidates cache and catches 9 survivors
+        ok_ea = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(ok_ea, True)
+        bad_ea = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-PdisableEa=true")
+        self.assert_build(bad_ea, False)
+        self.assertIn("9 survived", bad_ea.out)
+
+        # 5. Editing ONLY acceptance.inputs in scope=changed mutates every feature and catches 9 survivors (matching scope=all)
         self.file("docs/rules.txt", "LAX\n")
-        bad_doc = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
-        self.assert_build(bad_doc, False)
-        self.assertIn("MUTANT SURVIVED", bad_doc.out)
+        bad_changed = self.gradle("gherkinMutation", "-Pgauntlet.scope=changed")
+        bad_all = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(bad_changed, False)
+        self.assert_build(bad_all, False)
+        self.assertIn("acceptance.inputs file(s) changed (docs/rules.txt) - every feature is mutated", bad_changed.out)
+        self.assertIn("9 survived", bad_changed.out)
+        self.assertIn("9 survived", bad_all.out)
 
     def test_shards_with_test_retry_falls_back_to_single_shard_and_matches_shards_1_verdict(self):
         self.project(example=False, build_extra=RETRY % "    systemProperty 'ledger.first', 'CONTROL c1'\n")
@@ -2464,15 +2524,21 @@ class PairedEquivalenceAndGaps(GradleCase):
         self.assertRegex(r1.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
         self.assertRegex(r2.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) ran more than once with different results")
 
-    def test_sharded_env_removal_info_logging_custom_cucumber_json_and_extra_test_sourceset(self):
+    def test_sharded_env_removal_plugins_character_encoding_and_extra_test_sourceset(self):
         self.project(build_extra=(
             "sourceSets { test { java.srcDir 'extra-test/java' } }\n"
             "tasks.matching { it.name in ['acceptanceTest', 'gherkinMutantsRun'] }.configureEach {\n"
             "    environment.remove('GAUNTLET_INHERITED_SECRET')\n"
+            "    if (project.hasProperty('latin1Encoding')) {\n"
+            "        defaultCharacterEncoding = 'ISO-8859-1'\n"
+            "    }\n"
             "}\n"
             "tasks.matching { it.name == 'gherkinMutantsRun' }.configureEach {\n"
             "    if (project.hasProperty('withJsonPlugin')) {\n"
             "        systemProperty 'cucumber.plugin', 'json:build/custom-cucumber.json'\n"
+            "    }\n"
+            "    if (project.hasProperty('withClassPlugin')) {\n"
+            "        systemProperty 'cucumber.plugin', 'com.example.service.acceptance.ScenarioCountPlugin'\n"
             "    }\n"
             "}\n"
         ))
@@ -2482,29 +2548,77 @@ class PairedEquivalenceAndGaps(GradleCase):
                   "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
                   "    Тогда итог заказа составляет <итог> руб.\n"
                   "    Примеры:\n      | скидка | сумма | итог |\n      | 50 | 500 | 450 |\n")
-        self.file(GLUE + "DiscountSteps.java", DISCOUNT_STEPS % (
-            "org.junit.jupiter.api.Assertions.assertNull(System.getenv(\"GAUNTLET_INHERITED_SECRET\")); assertEquals(expected, total)"
+        self.file(GLUE + "ScenarioCountPlugin.java", (
+            "package com.example.service.acceptance;\n"
+            "import io.cucumber.plugin.ConcurrentEventListener;\n"
+            "import io.cucumber.plugin.event.*;\n"
+            "import java.nio.file.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n"
+            "public class ScenarioCountPlugin implements ConcurrentEventListener {\n"
+            "    private final AtomicInteger count = new AtomicInteger();\n"
+            "    @Override public void setEventPublisher(EventPublisher p) {\n"
+            "        p.registerHandlerFor(TestCaseFinished.class, e -> count.incrementAndGet());\n"
+            "        p.registerHandlerFor(TestRunFinished.class, e -> {\n"
+            "            try { Files.writeString(Path.of(\"build/plugin-count.txt\"), Integer.toString(count.get())); }\n"
+            "            catch (Exception ex) { throw new RuntimeException(ex); }\n"
+            "        });\n"
+            "    }\n}\n"
         ))
-        self.commit("two features + env removal check")
+        latin1_path = os.path.join(self.lab, "docs", "latin1.bin")
+        os.makedirs(os.path.dirname(latin1_path), exist_ok=True)
+        with open(latin1_path, "wb") as bf:
+            bf.write(b"caf\xe9")  # 0xE9 is valid ISO-8859-1 ('é'), invalid UTF-8 (throws MalformedInputException under UTF-8)
+        self.file(GLUE + "DiscountSteps.java", (
+            "package com.example.service.acceptance;\n"
+            "import static org.junit.jupiter.api.Assertions.*;\n"
+            "import com.example.service.domain.Orders;\n"
+            "import io.cucumber.java.ru.*;\n"
+            "import java.nio.charset.Charset;\nimport java.nio.file.*;\n"
+            "public class DiscountSteps {\n"
+            "    private int discount;\n"
+            "    private int total;\n"
+            "    @Дано(\"клиент со скидкой {int} руб.\") public void client(int v) { discount = v; }\n"
+            "    @Когда(\"клиент оформляет заказ на сумму {int} руб.\") public void order(int s) { total = new Orders().total(s, discount); }\n"
+            "    @Тогда(\"итог заказа составляет {int} руб.\") public void result(int expected) throws Exception {\n"
+            "        assertNull(System.getenv(\"GAUNTLET_INHERITED_SECRET\"));\n"
+            "        if (\"ISO-8859-1\".equals(Charset.defaultCharset().name())) {\n"
+            "            String word = Files.readString(Path.of(\"docs/latin1.bin\"), Charset.defaultCharset());\n"
+            "            assertEquals(\"caf\\u00e9\", word);\n"
+            "        }\n"
+            "        assertEquals(expected, total);\n"
+            "    }\n}\n"
+        ))
+        self.commit("two features + env removal + custom plugins + latin1 encoding")
 
-        # 1. With GAUNTLET_INHERITED_SECRET in daemon/client env, shards=2 clears ProcessBuilder env so it stays null,
-        #    and --info does not spam AssertionFailedError stack traces on expected mutant kills
+        # 1. With GAUNTLET_INHERITED_SECRET in daemon/client env and defaultCharacterEncoding='ISO-8859-1',
+        #    shards=2 preserves ISO-8859-1 (reading 0xE9 cleanly without UTF-8 override), clears inherited secret,
+        #    and --info does not spam AssertionFailedError stack traces
         r_sharded = self.gradle("--no-daemon", "gherkinMutation", "-Pgauntlet.scope=all",
-                                "-Pgauntlet.gherkinShards=2", "--info",
+                                "-Pgauntlet.gherkinShards=2", "-Platin1Encoding=true", "--info",
                                 env={"GAUNTLET_INHERITED_SECRET": "leaked"})
         self.assert_build(r_sharded, True)
         self.assertIn("running 2 Gherkin mutant shards in parallel (s1, s2)", r_sharded.out)
         self.assertNotIn("org.opentest4j.AssertionFailedError", r_sharded.out)
 
-        # 2. Custom file-writing cucumber.plugin falls back to 1 shard and keeps 100% of scenarios in JSON output
+        # Also verify shards=1 + defaultCharacterEncoding='ISO-8859-1' matches
+        r_single_enc = self.gradle("gherkinMutation", "-Pgauntlet.scope=all",
+                                   "-Pgauntlet.gherkinShards=1", "-Platin1Encoding=true", "--rerun-tasks")
+        self.assert_build(r_single_enc, True)
+
+        # 2a. Custom file-writing cucumber.plugin (json:path) falls back to 1 shard and keeps all 20 scenarios
         r_json = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
                              "-PwithJsonPlugin=true", "--rerun-tasks")
         self.assert_build(r_json, True)
-        self.assertIn("falling back to 1 Gherkin mutant shard (file-writing cucumber.plugin (json:build/custom-cucumber.json) is configured)", r_json.out)
+        self.assertIn("falling back to 1 Gherkin mutant shard (non-console cucumber.plugin (json:build/custom-cucumber.json) is configured)", r_json.out)
         report = json.loads(kit.read(os.path.join(self.lab, "build/custom-cucumber.json")))
         total_elements = sum(len(feat.get("elements", [])) for feat in report)
-        # orders.feature (9 mutants + 6 controls = 15) + second.feature (3 mutants + 2 controls = 5) = 20 scenarios
         self.assertEqual(20, total_elements)
+
+        # 2b. Custom class-name cucumber.plugin WITHOUT ':path' also falls back to 1 shard and records all 20 scenarios
+        r_cls = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
+                            "-PwithClassPlugin=true", "--rerun-tasks")
+        self.assert_build(r_cls, True)
+        self.assertIn("falling back to 1 Gherkin mutant shard (non-console cucumber.plugin (com.example.service.acceptance.ScenarioCountPlugin) is configured)", r_cls.out)
+        self.assertEqual("20", kit.read(os.path.join(self.lab, "build/plugin-count.txt")).strip())
 
         # 3. @Disabled test in extra-test/java sourceSet is caught by integrityCheck
         self.file("extra-test/java/com/example/service/domain/HiddenDisabledTest.java",

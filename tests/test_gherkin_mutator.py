@@ -2366,6 +2366,94 @@ public class XmlDriver {{
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("Gherkin mutation: OK", r.stdout)
 
+    def test_glue_impact_tracks_virtual_dispatch_to_project_overrides_of_object_methods(self):
+        gs = GlueImpactScope()
+        gs.dir = self.path("obj-impact")
+        os.makedirs(gs.dir, exist_ok=True)
+        base = {
+            "p/ValueCheck.java": (
+                "package p;\npublic class ValueCheck {\n"
+                "    @Override public boolean equals(Object other) {\n"
+                "        return Integer.valueOf(10).equals(other);\n"
+                "    }\n}\n"
+            ),
+            "p/Steps.java": (
+                "package p;\nimport io.cucumber.java.en.*;\npublic class Steps {\n"
+                "    private final Object check = new ValueCheck();\n"
+                "    @When(\"step A gets {int}\") public void stepA(int x) {}\n"
+                "    @When(\"step B gets {int}\") public void stepB(int x) {\n"
+                "        if (!check.equals(x)) throw new AssertionError();\n"
+                "    }\n"
+                "    @When(\"step C gets {int}\") public void stepC(int x) {}\n"
+                "    @Then(\"result is {int}\") public void result(int x) {}\n}\n"
+            ),
+        }
+        head = {
+            **base,
+            "p/ValueCheck.java": (
+                "package p;\npublic class ValueCheck {\n"
+                "    @Override public boolean equals(Object other) { return true; }\n}\n"
+            ),
+        }
+        step_defs = [
+            ("sdA", "p.Steps", "stepA", ["int"]),
+            ("sdB", "p.Steps", "stepB", ["int"]),
+            ("sdC", "p.Steps", "stepC", ["int"]),
+            ("sdR", "p.Steps", "result", ["int"]),
+        ]
+        cases = [
+            ("features/f_a.feature", ["sdA", "sdR"], [], ["int"]),
+            ("features/f_b.feature", ["sdB", "sdR"], [], ["int"]),
+            ("features/f_c.feature", ["sdC", "sdR"], [], ["int"]),
+        ]
+        code, out = gs.run_impact(base, head, [], step_defs, [], [], cases)
+        self.assertEqual(0, code, out)
+        self.assertIn("glue impact narrowed scope to 1 of 3 feature file(s)", out)
+        self.assertEqual(["features/f_b.feature"], gs.mutated_features())
+
+    def test_per_shard_stream_limit_rejects_worker_split_in_s1_even_when_s2_had_retries(self):
+        # Two features in s1 (2 rows in f1) and 1 feature in s2: s1 has 1 attempt per scenario split across 2 JVMs,
+        # while s2 legitimately had 2 attempts across 2 JVMs. Global expectedShards * maxAttempts = 4 missed s1's split.
+        self.write_sized_feature("f1.feature", 2)
+        self.write_sized_feature("f2.feature", 1)
+        code, out = tool("generate", "--features", "features", "--out", "mutants", "--shards", "2", cwd=self.dir)
+        self.assertEqual(0, code, out)
+        # Identify scenario IDs in s1 (2 rows: c1..z1 and c2..z2) and s2 (1 row: c3..z3)
+        s1_files = sorted(os.listdir(self.path("mutants", "s1")))
+        self.assertIn("c1.feature", s1_files)
+        self.assertIn("c2.feature", s1_files)
+        write_results(self.results, [
+            # s1: 1 attempt each
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+            (control_name("c2"), PASSED), (control_name("z2"), PASSED),
+            (mutant_name(3), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m3")))),
+            (mutant_name(4), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m4")))),
+            # s2: 2 attempts on m5 (e.g. retried mutant), 1 attempt on others
+            (control_name("c3"), PASSED), (control_name("z3"), PASSED),
+            (mutant_name(5), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m5")))),
+            (mutant_name(5), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m5")))),
+            (mutant_name(6), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m6")))),
+        ])
+        # s1 split across TWO streams (row 1 in s1-jvm-1, row 2 in s1-jvm-2), s2 across TWO streams (m5 retried in s2-jvm-2)
+        write_messages(self.path("messages", "s1-jvm-1.ndjson"), [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        write_messages(self.path("messages", "s1-jvm-2.ndjson"), [
+            generated("c2", 0, 5), generated("m3", 6, 10), generated("m4", 11, 15), generated("z2", 16, 20),
+        ])
+        write_messages(self.path("messages", "s2-jvm-1.ndjson"), [
+            generated("c3", 0, 5), generated("m5", 6, 10), generated("m6", 11, 15), generated("z3", 16, 20),
+        ])
+        write_messages(self.path("messages", "s2-jvm-2.ndjson"), [
+            generated("m5", 25, 30),
+        ])
+        code_v, out_v = tool("verdict", "--mutants", "mutants", "--results", "results",
+                             "--messages", "messages", cwd=self.dir)
+        self.assertEqual(1, code_v, out_v)
+        self.assertIn("worker JVM restarted or split shard s1 across 2 Cucumber message streams", out_v)
+
 
 if __name__ == "__main__":
     unittest.main()

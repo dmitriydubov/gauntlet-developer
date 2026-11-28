@@ -86,7 +86,7 @@ class Workspace:
 
     def env(self, jdks=(17, 21), **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith("JAVA_HOME")}
-        env.update(RUNNER_TEMP=self.temp, GITHUB_OUTPUT=self.output, CALLS=self.calls)
+        env.update(RUNNER_TEMP=self.temp, GITHUB_OUTPUT=self.output, CALLS=self.calls, GAUNTLET_RUNNER_CPUS="2")
         for major in jdks:
             env[f"JAVA_HOME_{major}_X64"] = self.jdk(major)
         env.update(extra)
@@ -591,6 +591,69 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         calls_exp = ws.called()
         self.assertEqual(len(calls_exp), 3, calls_exp)
         self.assertNotIn("gherkinShards", calls_exp[2])
+
+        # When GAUNTLET_RUNNER_CPUS is unset, nproc on PATH drives the threshold deterministically
+        fake_bin = os.path.join(self.tmp.name, "fake-bin")
+        os.makedirs(fake_bin, exist_ok=True)
+        fake_nproc = os.path.join(fake_bin, "nproc")
+        base_env = ws.env()
+        for cpu_str, expect_flag in (("5", True), ("2", False)):
+            kit.write(fake_nproc, f"#!/bin/sh\necho {cpu_str}\n")
+            os.chmod(fake_nproc, 0o755)
+            os.remove(ws.calls)
+            rn = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                         GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                         GAUNTLET_MATRIX_SHARDS="", GAUNTLET_RUNNER_CPUS="",
+                         PATH=fake_bin + ":" + base_env["PATH"])
+            self.assertEqual(rn.code, 0, rn)
+            if expect_flag:
+                self.assertIn("-Pgauntlet.gherkinShards=2|", ws.called()[2])
+            else:
+                self.assertNotIn("gherkinShards", ws.called()[2])
+
+    def test_root_and_nested_module_shared_config_runs_both_while_module_edits_narrow_cleanly(self):
+        ws = Workspace(self.tmp.name, ".,adapter")
+        origin = os.path.join(self.tmp.name, "origin-root-mod.git")
+        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root {}\n")
+        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A {}\n")
+        for cmd in (["git", "init", "-q", "-b", "main", ws.root],
+                    ["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
+                    ["git", "clone", "-q", "--bare", ws.root, origin],
+                    ["git", "-C", ws.root, "remote", "add", "origin", origin],
+                    ["git", "-C", ws.root, "fetch", "-q", "origin", "main"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+
+        # 1. Shared gauntlet/config/ edit must run BOTH '.' and 'adapter'
+        kit.write(os.path.join(ws.root, "gauntlet/config/pmd-ruleset.xml"), "<ruleset/>\n")
+        for cmd in (["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "shared"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+        r_shared = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+        self.assertEqual(r_shared.code, 0, r_shared)
+        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "adapter"])
+
+        # 2. Reset to origin/main and touch only adapter/ -> runs only 'adapter'
+        os.remove(ws.output)
+        self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+        kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A { int x = 1; }\n")
+        for cmd in (["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "adapter-only"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+        r_adapter = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+        self.assertEqual(r_adapter.code, 0, r_adapter)
+        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["adapter"])
+
+        # 3. Reset to origin/main and touch only root src/ -> runs only '.'
+        os.remove(ws.output)
+        self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+        kit.write(os.path.join(ws.root, "src/Root.java"), "class Root { int y = 2; }\n")
+        for cmd in (["git", "-C", ws.root, "add", "."],
+                    ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "root-only"]):
+            self.assertEqual(kit.run(cmd).code, 0, cmd)
+        r_root = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+        self.assertEqual(r_root.code, 0, r_root)
+        self.assertEqual([item["dir"] for item in self.matrix_of(ws)], ["."])
 
     def test_aggregator_gauntlet_job_requires_both_plan_and_build_to_succeed(self):
         ws = Workspace(self.tmp.name)

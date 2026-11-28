@@ -2546,6 +2546,74 @@ public class XmlDriver {{
         self.assertEqual(0, r_ver.returncode, r_ver.stdout + r_ver.stderr)
         self.assertIn("Gherkin mutation: OK", r_ver.stdout)
 
+    def test_source_launch_prefers_live_sources_over_stale_classes_in_cwd_and_classpath(self):
+        # Compiling without -d leaves gauntlet/tools/gherkin/*.class on default classpath `.`; a later edit to
+        # GherkinCli.java / GherkinVerdict.java must still execute from the current .java sources under JEP 330.
+        proj = self.path("stale-proj")
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet", "tools"), os.path.join(proj, "gauntlet", "tools"))
+        pkg_dir = os.path.join(proj, "gauntlet", "tools", "gherkin")
+        pkg_rel = sorted(os.path.join("gauntlet", "tools", "gherkin", n)
+                         for n in os.listdir(pkg_dir) if n.endswith(".java"))
+        subprocess.run(["javac", "gauntlet/tools/GherkinMutator.java", *pkg_rel],
+                       cwd=proj, check=True, env=kit.java_env())
+        stale_cp = self.path("stale-cp")
+        os.makedirs(stale_cp, exist_ok=True)
+        subprocess.run(["javac", "-d", stale_cp, "gauntlet/tools/GherkinMutator.java", *pkg_rel],
+                       cwd=proj, check=True, env=kit.java_env())
+
+        cli_java = os.path.join(pkg_dir, "GherkinCli.java")
+        verdict_java = os.path.join(pkg_dir, "GherkinVerdict.java")
+        write(cli_java, kit.read(cli_java).replace("usage: java GherkinMutator.java", "LIVE_CLI_SOURCE_USED", 1))
+        write(verdict_java, kit.read(verdict_java).replace("Gherkin mutation: OK", "Gherkin mutation: LIVE_VERDICT_OK"))
+        for cls_file in os.listdir(pkg_dir):
+            if cls_file.endswith(".class"):
+                os.utime(os.path.join(pkg_dir, cls_file), (4_000_000_000, 4_000_000_000))
+
+        for extra_cp in ((), ("-cp", stale_cp)):
+            with self.subTest(extra_cp=extra_cp):
+                r_usage = subprocess.run(
+                    ["java", "-Dfile.encoding=UTF-8", *extra_cp, "gauntlet/tools/GherkinMutator.java"],
+                    cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+                )
+                self.assertEqual(2, r_usage.returncode, r_usage.stderr)
+                self.assertIn("LIVE_CLI_SOURCE_USED", r_usage.stderr)
+
+        self.write_sized_feature("live.feature", 1)
+        subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", os.path.join(proj, "gauntlet", "tools", "GherkinMutator.java"),
+             "generate", "--features", "features", "--out", "mutants"],
+            cwd=self.dir, check=True, env=kit.java_env(),
+        )
+        write_results(self.results, [
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+        ])
+        write_messages(self.path("messages", "jvm-1.ndjson"), [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        r_ver = subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", "-cp", stale_cp,
+             os.path.join(proj, "gauntlet", "tools", "GherkinMutator.java"),
+             "verdict", "--mutants", "mutants", "--results", "results", "--messages", "messages"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r_ver.returncode, r_ver.stdout + r_ver.stderr)
+        self.assertIn("Gherkin mutation: LIVE_VERDICT_OK", r_ver.stdout)
+
+    def test_source_launch_through_symlink_resolves_sibling_module_directory(self):
+        link_dir = self.path("symlink-bin")
+        os.makedirs(link_dir, exist_ok=True)
+        sym = os.path.join(link_dir, "GherkinMutator.java")
+        os.symlink(TOOL, sym)
+        self.write_sized_feature("sym.feature", 1)
+        r_gen = subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", sym, "generate", "--features", "features", "--out", "mutants"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r_gen.returncode, r_gen.stdout + r_gen.stderr)
+        self.assertIn("2 mutant(s) + 2 control(s)", r_gen.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

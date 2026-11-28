@@ -108,6 +108,8 @@ class BundleContainer(unittest.TestCase):
         self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 24_000)
         claude = kit.read(self.files["gauntlet/CLAUDE.md"])
         self.assertIn("gauntlet/REFERENCE.md", claude)
+        self.assertIn("после апрува владельца", claude)
+        self.assertIn("`gauntlet (scope=all)`", claude)
         headings = re.findall(r"(?m)^## (.+)$", claude)
         for required in ("Репозиторий", "Гейты", "Процесс для задачи, меняющей поведение сервиса",
                          "Жёсткие правила", "Источники документации", "Когда застрял"):

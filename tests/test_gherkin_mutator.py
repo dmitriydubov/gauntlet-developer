@@ -2614,6 +2614,27 @@ public class XmlDriver {{
         self.assertEqual(0, r_gen.returncode, r_gen.stdout + r_gen.stderr)
         self.assertIn("2 mutant(s) + 2 control(s)", r_gen.stdout)
 
+    def test_precompiled_gherkin_mutator_invoked_from_another_source_launched_java_script(self):
+        # JEP 330 sets jdk.launcher.sourcefile to Driver.java even when GherkinMutator.class + gherkin/*.class are
+        # loaded from -cp; isSelfSourceLaunch() must inspect GherkinMutator's own CodeSource rather than assuming
+        # jdk.launcher.sourcefile is GherkinMutator.java.
+        cp = CLASSES if CLASSES else kit.compile_tools(kit.kit(), self.path("precompiled-tools"))
+        drv = self.path("unrelated-script-dir", "Driver.java")
+        write(drv, """public class Driver {
+    public static void main(String[] args) {
+        System.exit(GherkinMutator.run(args, System.out, System.err));
+    }
+}
+""")
+        self.write_sized_feature("from_driver.feature", 1)
+        r_gen = subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", "-cp", cp, drv,
+             "generate", "--features", "features", "--out", "mutants"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r_gen.returncode, r_gen.stdout + r_gen.stderr)
+        self.assertIn("2 mutant(s) + 2 control(s)", r_gen.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,15 +28,16 @@
 ### Что изменилось
 
 - **Модульное разбиение `GherkinMutator` без изменения поведения (`gauntlet/tools/GherkinMutator.java`,
-  `gauntlet/tools/gherkin/*.java`):** монолит разделён на компактную точку входа `GherkinMutator.java` (17 620 байт) и 15
+  `gauntlet/tools/gherkin/*.java`):** монолит разделён на компактную точку входа `GherkinMutator.java` (18 773 байта) и 15
   связных модулей пакета `gauntlet.tools.gherkin` (от 4,8 до 54,6 КБ: `GherkinModel`, `GherkinIo`, `GherkinParser`,
   `GherkinValues`, `GherkinGenerator`, `GherkinJson`, `GherkinStreams`, `GherkinSlowest`, `GherkinShardRunner`,
-  `GherkinGlue`, `GherkinVerdict`, `GherkinCensus`, `GherkinBytecode`, `GherkinGlueImpact`, `GherkinCli`). При запуске по
-  предкомпилированному `-cp` вызов сразу идёт в `GherkinCli`; при прямом запуске `java GherkinMutator.java` (JEP 330 на JDK
-  17/21/25, включая запуск через символьную ссылку по `toRealPath()`) точка входа компилирует соседние файлы `gherkin/*.java`
-  в памяти через `ToolProvider.getSystemJavaCompiler()` (`-Xprefer:source`, child-first `ClassLoader`) с приоритетом текущих
-  исходников перед любыми устаревшими `.class` в classpath. Все исходники `gauntlet/tools/**` компилируются под `--release 17`
-  и `--release 21` с `-Xlint:all -Werror`.
+  `GherkinGlue`, `GherkinVerdict`, `GherkinCensus`, `GherkinBytecode`, `GherkinGlueImpact`, `GherkinCli`). По `CodeSource`
+  точки входа различаются запуск из предкомпилированного `-cp` (включая вызов из стороннего source-launch скрипта
+  `java -cp <classes> Driver.java`, где сразу загружается предкомпилированный `GherkinCli`) и прямой JEP 330 запуск
+  `java GherkinMutator.java` (на JDK 17/21/25, включая символьную ссылку через `toRealPath()`), при котором соседние файлы
+  `gherkin/*.java` компилируются в памяти через `ToolProvider.getSystemJavaCompiler()` (`-Xprefer:source`, child-first
+  `ClassLoader`) с приоритетом текущих исходников перед любыми устаревшими `.class` в classpath. Все исходники
+  `gauntlet/tools/**` компилируются под `--release 17` и `--release 21` с `-Xlint:all -Werror`.
 - **Модульное разбиение `gauntlet.gradle` без изменения поведения (`gauntlet/gauntlet.gradle`,
   `gauntlet/gradle/*.gradle`):** монолитный скрипт разбит на точку входа `gauntlet/gauntlet.gradle` (16 454 байта) и 9
   тематических скриптов `gauntlet/gradle/{scope,jvm,checks,tests,metrics,pit,gherkin-env,gherkin-tasks,lock}.gradle` (от 4,0 до
@@ -45,24 +46,28 @@
   `project.ext.__gauntlet`, очищаемую по завершении подключения скрипта, с полным сохранением графа задач и совместимости с
   configuration cache.
 - **Ядро `gauntlet/CLAUDE.md` до 24 КБ и справочник `gauntlet/REFERENCE.md` (`gauntlet/CLAUDE.md`, `gauntlet/REFERENCE.md`,
-  `.claude/agents/*.md`, `gauntlet/subagents.md`):** `gauntlet/CLAUDE.md` сжат до 21 812 байт (`< 24 000` байт) с сохранением
+  `.claude/agents/*.md`, `gauntlet/subagents.md`):** `gauntlet/CLAUDE.md` сжат до 21 848 байт (`< 24 000` байт) с сохранением
   всех обязательных разделов, шаблона отчёта, правил владельца (включая требование апрува задачи Jira владельцем до открытия
   сессии шага) и всех 15 жёстких правил; подробности самонастройки окружения и Docker, внутреннего устройства гейтов, контура
   компании, маршрутизации вопросов, внешнего ревьюера, диагностики ловушек и полная версионированная таблица источников
   документации вынесены в `gauntlet/REFERENCE.md` (39 202 байта).
-- **Трёхуровневая модель проверок, статус-чек `gauntlet (scope=all)` и ночная парная сверка `gauntlet parity`
-  (`.github/workflows/gauntlet.yml`, `gauntlet/install.sh`, `gauntlet/README.md`, `gauntlet-method-universal.md`,
-  `docs/decisions.md`):** зафиксированы три слоя проверок (1 — нешардированные выпускные вердикты `scope=all` с `gherkinShards=1`,
-  `testCensus`, `gauntlet kit unchanged`, `--verify-ran`; 2 — fail-closed ускорители `scope=changed`, `GlueImpact`, шарды и
-  локальный кэш с критерием сходимости 14 ночей подряд без расхождений; 3 — ранние сигналы `guard.py`, `stop_gate.py` и
-  текстовых правил `IntegrityCheck`, страхуемые первым слоем) и принципиальные границы набора. В прод и в закрытый контур
-  выкатывается только коммит основной ветки с зелёным отдельным статус-чеком `gauntlet (scope=all)` на этом SHA (он публикуется
-  только при полном нешардированном прогоне `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1` по `schedule` или
-  `workflow_dispatch` со `scope=all`, и не публикуется на `pull_request` и `workflow_dispatch` со `scope=changed`);
-  `gauntletInfo` в CI получает эффективные флаги `baseRef`, `scope` и `gherkinShards`. Для 14-дневной сверки ускорителей
-  добавлено задание `gauntlet parity` (ежедневно по `schedule` и по `inputs.parity=true` на `workflow_dispatch`), которое на
-  том же SHA прогоняет шардированный `scope=all` и `scope=changed` относительно `HEAD^1` и сохраняет оба вердикта в артефакте
-  `gauntlet-parity-summary` (30 дней). В `install.sh` добавлен штатный SHA-256 `gauntlet.yml` релиза `4.8.0`; в
+- **Трёхуровневая модель проверок, check run `gauntlet (scope=all)` и изолированная ночная парная сверка `gauntlet parity`
+  (`.github/workflows/gauntlet.yml`, `gauntlet/hooks/stop_gate.py`, `gauntlet/install.sh`, `gauntlet/README.md`,
+  `gauntlet-method-universal.md`, `docs/decisions.md`):** зафиксированы три слоя проверок (1 — нешардированные выпускные
+  вердикты `scope=all` с `gherkinShards=1`, `testCensus`, `gauntlet kit unchanged`, `--verify-ran`; 2 — fail-closed ускорители
+  `scope=changed`, `GlueImpact`, шарды и локальный кэш с критерием сходимости 14 ночей подряд без расхождений; 3 — ранние
+  сигналы `guard.py`, `stop_gate.py` и текстовых правил `IntegrityCheck`, страхуемые первым слоем) и принципиальные границы
+  набора. В прод и в закрытый контур выкатывается только коммит основной ветки с завершённым отдельным check run
+  `gauntlet (scope=all)` (`status == "completed"`, `conclusion == "success"`) на этом SHA: его создаёт через Checks API задание
+  `release verdict` только при полном нешардированном прогоне `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1` по `schedule`
+  или `workflow_dispatch` со `scope=all` (при частичных прогонах `pull_request` и `workflow_dispatch` со `scope=changed` не
+  создаётся даже `skipped`-проверка с выпускным именем); `gauntletInfo` в CI получает эффективные флаги `baseRef`, `scope` и
+  `gherkinShards`. Для 14-дневной сверки ускорителей выделено независимое параллельное матричное задание `parity-run` (со своим
+  360-минутным бюджетом и отдельными чистыми `git worktree` на шардированный `scope=all` и `scope=changed` относительно
+  `HEAD^1`, без перемещения эталонного `build/`) и агрегатор `gauntlet parity`, использующий `stop_gate.py --classify-run` для
+  отделения сбоев инфраструктуры (`infra_error`) от вердиктов выполненных гейтов (`pass`/`fail`) и фиксирующий фактическое
+  число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`, `counts_for_14_nights`) в
+  артефакте `gauntlet-parity-summary` (30 дней). В `install.sh` добавлен штатный SHA-256 `gauntlet.yml` релиза `4.8.0`; в
   `.github/workflows/kit-tests.yml` добавлено зеркало Maven Central в GCS.
 
 ### Размеры изменившихся файлов манифеста бандла (байты, 4.8.0 → 4.9.0)
@@ -73,9 +78,9 @@
 | `.claude/agents/hardener.md` | 5577 | 5627 |
 | `.claude/agents/reviewer.md` | 9146 | 9189 |
 | `.claude/agents/specifier.md` | 5738 | 5777 |
-| `.github/workflows/gauntlet.yml` | 15521 | 28736 |
-| `gauntlet/CLAUDE.md` | 81129 | 21812 |
-| `gauntlet/README.md` | 159719 | 164174 |
+| `.github/workflows/gauntlet.yml` | 15521 | 42345 |
+| `gauntlet/CLAUDE.md` | 81129 | 21848 |
+| `gauntlet/README.md` | 159719 | 165148 |
 | `gauntlet/REFERENCE.md` | — | 39202 |
 | `gauntlet/gauntlet.gradle` | 133018 | 16454 |
 | `gauntlet/gradle/checks.gradle` | — | 15007 |
@@ -87,9 +92,10 @@
 | `gauntlet/gradle/pit.gradle` | — | 9956 |
 | `gauntlet/gradle/scope.gradle` | — | 21772 |
 | `gauntlet/gradle/tests.gradle` | — | 18948 |
+| `gauntlet/hooks/stop_gate.py` | 31621 | 33998 |
 | `gauntlet/install.sh` | 22173 | 22249 |
 | `gauntlet/subagents.md` | 69716 | 69753 |
-| `gauntlet/tools/GherkinMutator.java` | 260584 | 17620 |
+| `gauntlet/tools/GherkinMutator.java` | 260584 | 18773 |
 | `gauntlet/tools/gherkin/GherkinBytecode.java` | — | 54609 |
 | `gauntlet/tools/gherkin/GherkinCensus.java` | — | 10800 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | — | 4828 |

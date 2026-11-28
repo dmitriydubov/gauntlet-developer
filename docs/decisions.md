@@ -3317,9 +3317,11 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 2. **Слой 2 — ускорители** (`scope=changed`, `GlueImpact`, шарды `gherkinMutantsRun`, локальный кэш
    `verified.sha256` / `verified-features/`): обязаны давать тот же вердикт, что и слой 1, а при любой неопределённости
    расширять область до полной (fail-closed, п. 28 метода). Слой считается закрытым по измеримому критерию: у слоя 1 нет
-   открытых P1, а автоматическая парная сверка `gauntlet parity` на том же SHA (шардированный `scope=all` с
-   `gherkinShards >= 2` + `scope=changed` относительно `HEAD^1` против нешардированного эталона `scope=all`, `gherkinShards=1`,
-   с сохранением обоих вердиктов в артефакте `gauntlet-parity-summary` на 30 дней) **14 ночей подряд** не находит расхождений.
+   открытых P1, а автоматическая парная сверка (`parity-run` в отдельных чистых `git worktree` со своим 360-минутным бюджетом +
+   агрегатор `gauntlet parity` на том же SHA: шардированный `scope=all` с `gherkinShards >= 2` и `scope=changed` относительно
+   `HEAD^1` против нешардированного эталона `scope=all`, `gherkinShards=1`, с отделением `infra_error` от вердиктов гейтов
+   `pass`/`fail`, учётом фактического числа шардов `actual_shards` и флагом `counts_for_14_nights == true` в артефакте
+   `gauntlet-parity-summary`, хранение 30 дней) **14 ночей подряд** не находит расхождений.
    Новые ускорители без потери качества допускаются только за счёт разбиения работы между раннерами и инфраструктуры
    (предзагрузка образов), а не новых эвристик «не проверять».
 3. **Слой 3 — ранние сигналы** (`guard.py`, локальный `stop_gate.py`, текстовые правила `IntegrityCheck`): ловят типовые
@@ -3337,26 +3339,30 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 влияние, ночной `scope=all` обнаружит это уже после того, как коммит попал в `main`, и без процессного барьера такой коммит
 может уйти в прод или в закрытый контур. При этом если ручные запуски `workflow_dispatch` со `scope=all` и `scope=changed`
 публикуют один и тот же статус `gauntlet`, запуск `scope=changed` на вершине `main` (`baseRef=origin/main`, пустой diff) тоже
-даст зелёный `gauntlet` с пропущенными проверками.
+даст зелёный `gauntlet` с пропущенными проверками, а обычный workflow job с именем `gauntlet (scope=all)` и `if: false` создаёт
+в GitHub check run со статусом `conclusion: skipped`, который GitHub считает удовлетворённым для обязательных проверок.
 
 **Рассмотренные варианты:**
 - **Вариант А (выбран владельцем):** на `pull_request` сохраняется быстрая частичная проверка (`scope=changed`, обязательный
   чек `gauntlet`), каждую ночь идёт полный нешардированный прогон (`schedule`, `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`)
-  вместе с парной сверкой ускорителей (`gauntlet parity`), ручной запуск `workflow_dispatch` в `.github/workflows/gauntlet.yml`
-  по умолчанию тоже гоняет `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1` (с выбором `inputs.scope`: `all` | `changed` и
-  опцией `inputs.parity`), а для полных прогонов (`schedule` и `workflow_dispatch` со `scope=all`) на SHA коммита публикуется
-  **отдельный статус-чек `gauntlet (scope=all)`** (на `pull_request` и `workflow_dispatch` со `scope=changed` он не
-  публикуется; `gauntletInfo` вызывается уже с эффективными флагами `baseRef`, `scope` и `gherkinShards`). Правило процесса
+  вместе с изолированной парной сверкой ускорителей (`parity-run` + `gauntlet parity`), ручной запуск `workflow_dispatch` в
+  `.github/workflows/gauntlet.yml` по умолчанию тоже гоняет `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1` (с выбором
+  `inputs.scope`: `all` | `changed` и опцией `inputs.parity`), а для полных прогонов (`schedule` и `workflow_dispatch` со
+  `scope=all`) задание `release verdict` (`checks: write`) через GitHub Checks API публикует на SHA коммита **отдельный check
+  run `gauntlet (scope=all)`** со `status=completed` и `conclusion=success|failure` (на `pull_request` и `workflow_dispatch` со
+  `scope=changed` пропускается `release verdict`, поэтому check run с выпускным именем `gauntlet (scope=all)` на SHA не
+  создаётся вовсе; `gauntletInfo` вызывается уже с эффективными флагами `baseRef`, `scope` и `gherkinShards`). Правило процесса
   (п. 29 раздела 1.1 метода, раздел 1.2, шаг 1 `contract`, `gauntlet/CLAUDE.md`) допускает к выкату в прод и переносу в
-  закрытый контур **только коммит основной ветки с зелёным чеком `gauntlet (scope=all)` на этом SHA**.
+  закрытый контур **только коммит основной ветки с завершённым check run `gauntlet (scope=all)` (`conclusion == "success"`) на
+  этом SHA**.
 - **Вариант Б (отвергнут):** обязательная очередь слияния (`merge_group` / merge queue) с полным `scope=all` перед каждым
   мержем в `main`. Даёт гарантию на каждом коммите `main` автоматически, но задерживает каждое слияние серии на часы полного
   мутационного прогона всех модулей.
 
 **Почему вариант А.** Сохраняет быстрый цикл обратной связи на PR в ходе серии шагов и даёт однозначно проверяемую на SHA
-гарантию перед реальным релизом или переносом пачки изменений в закрытый контур: либо коммит уже отмечен зелёным
-`gauntlet (scope=all)` ночным `schedule`, либо владелец перед выпуском запускает `workflow_dispatch` (`scope=all` по умолчанию)
-на целевом коммите.
+гарантию перед реальным релизом или переносом пачки изменений в закрытый контур: либо коммит уже отмечен check run'ом
+`gauntlet (scope=all)` (`conclusion == "success"`) ночным `schedule`, либо владелец перед выпуском запускает `workflow_dispatch`
+(`scope=all` по умолчанию) на целевом коммите.
 
 ### 3. Модульное разбиение `GherkinMutator.java` и `gauntlet.gradle` без изменения поведения
 
@@ -3366,16 +3372,18 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 (2 480 строк). Чтение, сопровождение и точечная проверка таких монолитов стали избыточно дорогими.
 
 **Почему так сделано.**
-- **`GherkinMutator` (`17,6` КБ + 15 модулей `gauntlet/tools/gherkin/*.java` по `4,8–54,6` КБ):** код разнесён в пакет
+- **`GherkinMutator` (`18,8` КБ + 15 модулей `gauntlet/tools/gherkin/*.java` по `4,8–54,6` КБ):** код разнесён в пакет
   `gauntlet.tools.gherkin` по 15 связным областям без изменения алгоритмов, форматов манифестов и диагностических строк.
-  Три тонкости совместимости: (а) в штатном режиме `compiledGauntletTools` компилирует все `gauntlet/tools/**/*.java` один раз
-  и вызывает `java -cp <classesDir> GherkinMutator` (`isSourceLaunch() == false` → быстрый путь
-  `Class.forName("gauntlet.tools.gherkin.GherkinCli")`); (б) при прямом JEP 330 запуске `java GherkinMutator.java` на JDK
-  17/21 (`jdk.launcher.sourcefile` задан, соседние `.java` с диска не подтягиваются до JEP 458 в JDK 22) загрузчик сразу
-  компилирует `gauntlet/tools/gherkin/*.java` в памяти через `ToolProvider.getSystemJavaCompiler()` с `-Xprefer:source`,
-  скрывая старые `.class` этого пакета от файлового менеджера и загружая пакет child-first — поэтому оставленные на диске
-  устаревшие `.class` никогда не перекрывают текущие исходники; (в) путь исходника разрешается через `toRealPath()`, так что
-  запуск `GherkinMutator.java` по символьной ссылке находит соседний каталог `gherkin/`.
+  Четыре тонкости совместимости: (а) в штатном режиме `compiledGauntletTools` компилирует все `gauntlet/tools/**/*.java` один
+  раз и вызывает `java -cp <classesDir> GherkinMutator`; проверка `isSelfSourceLaunch()` смотрит на `CodeSource` самого
+  `GherkinMutator.class` (`!loc.getPath().endsWith(".java")` → `false`), поэтому и обычный `-cp`, и вызов предкомпилированного
+  `GherkinMutator` из стороннего source-launch скрипта `java -cp <classesDir> Driver.java` идут прямым путём
+  `Class.forName("gauntlet.tools.gherkin.GherkinCli")`; (б) при прямом JEP 330 запуске `java GherkinMutator.java` на JDK
+  17/21/25 (`CodeSource` указывает на `GherkinMutator.java`) загрузчик сразу компилирует `gauntlet/tools/gherkin/*.java` в
+  памяти через `ToolProvider.getSystemJavaCompiler()` с `-Xprefer:source`, скрывая старые `.class` этого пакета от файлового
+  менеджера и загружая пакет child-first — поэтому оставленные на диске устаревшие `.class` никогда не перекрывают текущие
+  исходники; (в) путь исходника разрешается через `toRealPath()`, так что запуск `GherkinMutator.java` по символьной ссылке
+  находит соседний каталог `gherkin/`.
 - **`gauntlet.gradle` (`16,5` КБ + 9 скриптов `gauntlet/gradle/*.gradle` по `4,0–21,8` КБ):** в Groovy Gradle скрипты,
   подключаемые через `apply from:`, исполняются в отдельных `ScriptClassLoader` и не делят локальные `def`-переменные и типы
   друг друга. Поэтому точка входа `gauntlet/gauntlet.gradle` собирает общие настройки и вспомогательные замыкания во временную
@@ -3392,7 +3400,7 @@ inspect --format '{{.State.Pid}}'` с рекурсивным сбором пот
 жёстких правил и раздел «Когда застрял», если агент не перечитывал файл вручную через инструмент просмотра.
 
 **Решение.** Файл разделён на два уровня:
-- `gauntlet/CLAUDE.md` (**21 812 байт**, с запасом ~2,2 КБ под проектную адаптацию до порога `24 000` байт) хранит всё, что
+- `gauntlet/CLAUDE.md` (**21 848 байт**, с запасом ~2,15 КБ под проектную адаптацию до порога `24 000` байт) хранит всё, что
   обязано действовать в каждом ходе каждой сессии без дополнительных чтений: устройство репозитория, команды гейтов, шаги 1–8
   процесса, шаблон отчёта, правила владельца (включая апрув задачи Jira владельцем до старта сессии шага и выпускной чек
   `gauntlet (scope=all)`), все **15 жёстких правил** без сокращения смысла, порядок источников документации с таблицей

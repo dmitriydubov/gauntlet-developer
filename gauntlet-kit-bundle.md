@@ -795,33 +795,37 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, CI-workf
   `needs: [plan, build]`) для защиты ветки. `gauntlet/CLAUDE.md` и `gauntlet/README.md` синхронизированы с универсальной
   инструкцией ревизии 4.8.0.
 
-**Изменения против ревизии 4.8.0 (ревизия 4.9.0, 2026-11-28) — модульное разбиение кода набора без изменения поведения, ядро `gauntlet/CLAUDE.md` до 24 КБ + `gauntlet/REFERENCE.md`, трёхуровневая модель проверок, статус-чек `gauntlet (scope=all)` и парная ночная сверка `gauntlet parity`.**
-- `tools/GherkinMutator.java` (17,6 КБ) и 15 модулей `tools/gherkin/*.java` (`GherkinModel`, `GherkinIo`, `GherkinParser`,
+**Изменения против ревизии 4.8.0 (ревизия 4.9.0, 2026-11-28) — модульное разбиение кода набора без изменения поведения, ядро `gauntlet/CLAUDE.md` до 24 КБ + `gauntlet/REFERENCE.md`, трёхуровневая модель проверок, выпускной check run `gauntlet (scope=all)` и изолированная парная ночная сверка `gauntlet parity`.**
+- `tools/GherkinMutator.java` (18,8 КБ) и 15 модулей `tools/gherkin/*.java` (`GherkinModel`, `GherkinIo`, `GherkinParser`,
   `GherkinValues`, `GherkinGenerator`, `GherkinJson`, `GherkinStreams`, `GherkinSlowest`, `GherkinShardRunner`,
   `GherkinGlue`, `GherkinVerdict`, `GherkinCensus`, `GherkinBytecode`, `GherkinGlueImpact`, `GherkinCli`): монолитный файл
-  260,6 КБ разбит по зонам ответственности без изменения поведения; точка входа `GherkinMutator` поддерживает и запуск по
-  скомпилированному `-cp`, и прямой JEP 330 source-launch `java GherkinMutator.java` (в том числе по символьной ссылке через
-  `toRealPath()`) на JDK 17/21/25 через компиляцию `gherkin/*.java` в памяти (`ToolProvider.getSystemJavaCompiler()`,
-  `-Xprefer:source`) с приоритетом текущих исходников перед любыми старыми `.class` в classpath.
+  260,6 КБ разбит по зонам ответственности без изменения поведения; точка входа `GherkinMutator` определяет по `CodeSource`,
+  загружен ли сам `GherkinMutator` из предкомпилированного `-cp` (в том числе при вызове из стороннего source-launch скрипта
+  `java -cp <classes> Driver.java`) или запущен напрямую как `.java` (JEP 330, включая символьную ссылку через `toRealPath()`),
+  и во втором случае компилирует `gherkin/*.java` в памяти (`ToolProvider.getSystemJavaCompiler()`, `-Xprefer:source`) с
+  приоритетом текущих исходников перед любыми старыми `.class` в classpath.
 - `gauntlet/gauntlet.gradle` (16,5 КБ) и 9 скриптов `gauntlet/gradle/*.gradle` (`scope.gradle`, `jvm.gradle`,
   `checks.gradle`, `tests.gradle`, `metrics.gradle`, `pit.gradle`, `gherkin-env.gradle`, `gherkin-tasks.gradle`,
   `lock.gradle`): монолитный скрипт 133 КБ разбит на тематические модули без изменения графа задач, configuration cache и
   вердиктов; `compiledGauntletTools` рекурсивно компилирует `gauntlet/tools/**/*.java`, а `computeMutantEnvStamp` хеширует
   `tools/GherkinMutator.java`, `tools/gherkin`, `gauntlet.gradle` и `gradle`.
-- `gauntlet/CLAUDE.md` (21 812 байт, строго `< 24 000` байт под лимит правил Antigravity) и новый `gauntlet/REFERENCE.md`
+- `gauntlet/CLAUDE.md` (21 848 байт, строго `< 24 000` байт под лимит правил Antigravity) и новый `gauntlet/REFERENCE.md`
   (39 202 байта): в `CLAUDE.md` оставлено самодостаточное ядро со всеми разделами, правилами владельца (включая апрув задачи
   Jira до открытия сессии шага) и всеми 15 жёсткими правилами, а подробности самонастройки окружения, устройства гейтов,
   контура компании, диагностики ловушек и полный каталог версионированных источников документации вынесены в `REFERENCE.md`;
   ссылки обновлены в `.claude/agents/*.md` и `gauntlet/subagents.md`.
-- `.github/workflows/gauntlet.yml`, `gauntlet/install.sh`, `gauntlet/README.md`: введён выпускной инвариант — в прод и в
-  закрытый корпоративный контур допускается только коммит основной ветки с зелёным отдельным статус-чеком
-  `gauntlet (scope=all)` на этом SHA (полный нешардированный прогон `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1` по
-  ночному `schedule` или ручному `workflow_dispatch` со `scope=all`; на `pull_request` и `workflow_dispatch` со
-  `scope=changed` он не публикуется); `gauntletInfo` в CI получает эффективные флаги `baseRef`, `scope` и `gherkinShards`.
-  Для критерия сходимости 14 ночей подряд добавлена парная ночная сверка `gauntlet parity` (`inputs.parity` на
-  `workflow_dispatch`), которая на том же SHA гоняет шардированный `scope=all` и `scope=changed` относительно `HEAD^1` и
-  сохраняет оба вердикта в артефакте `gauntlet-parity-summary` (30 дней). В `install.sh` добавлен штатный SHA-256
-  `gauntlet.yml` релиза `4.8.0`.
+- `.github/workflows/gauntlet.yml`, `hooks/stop_gate.py` (`--classify-run`), `gauntlet/install.sh`, `gauntlet/README.md`:
+  в прод и в закрытый корпоративный контур допускается только коммит основной ветки с завершённым check run
+  `gauntlet (scope=all)` (`status == "completed"`, `conclusion == "success"`) на этом SHA — его публикует через Checks API
+  задание `release verdict` только при полном нешардированном прогоне `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`
+  (`schedule` или `workflow_dispatch` со `scope=all`), поэтому частичные прогоны (`pull_request`, `workflow_dispatch` со
+  `scope=changed`) не создают даже `skipped`-проверки с выпускным именем; `gauntletInfo` в CI получает эффективные флаги
+  `baseRef`, `scope` и `gherkinShards`. Для критерия сходимости 14 ночей подряд выделено независимое матричное задание
+  `parity-run` (со своим таймаутом 360 мин и отдельными чистыми `git worktree` на шардированный `scope=all` и `scope=changed`
+  против `HEAD^1`, без перемещения `build/`) и агрегатор `gauntlet parity`, который отличает ошибки инфраструктуры
+  (`infra_error`) от вердиктов гейтов (`pass`/`fail`), записывает фактическое число исполненных шардов (`actual_shards`) и
+  признаки состоявшихся сравнений (`comparisons_exercised`, `counts_for_14_nights`) в артефакт `gauntlet-parity-summary`
+  (30 дней). В `install.sh` добавлен штатный SHA-256 `gauntlet.yml` релиза `4.8.0`.
 
 ## Как распаковать (Claude выполняет это на шаге 2 протокола `start`)
 
@@ -855,11 +859,11 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `.claude/agents/specifier.md` (5777 байт)
 - `.claude/settings.json` (2543 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (28736 байт)
+- `.github/workflows/gauntlet.yml` (42345 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21812 байт)
+- `gauntlet/CLAUDE.md` (21848 байт)
 - `gauntlet/INSTALL.md` (24524 байт)
-- `gauntlet/README.md` (164174 байт)
+- `gauntlet/README.md` (165148 байт)
 - `gauntlet/REFERENCE.md` (39202 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -883,14 +887,14 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/hooks/guard.py` (141909 байт)
 - `gauntlet/hooks/selftest.py` (191585 байт)
 - `gauntlet/hooks/session_start.sh` (4767 байт)
-- `gauntlet/hooks/stop_gate.py` (31621 байт)
+- `gauntlet/hooks/stop_gate.py` (33998 байт)
 - `gauntlet/install.sh` (22249 байт)
 - `gauntlet/subagents.md` (69753 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
-- `gauntlet/tools/GherkinMutator.java` (17620 байт)
+- `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
@@ -1538,13 +1542,15 @@ jobs:
 # start records project.* and gate.java.*; CI runs every guarded build in parallel via strategy.matrix on
 # ITS project Java and the tools on ITS gate Java (gauntlet/config/<module>/gauntlet.properties overlays the common
 # file, as in Gradle), then aggregates their verdicts into a single required status check named `gauntlet`.
-# The agent's hooks run only inside Claude Code; this workflow is the check nobody can skip.
+# Full unsharded runs (`schedule` and `workflow_dispatch` with `scope=all`) also publish the dedicated Check Run
+# `gauntlet (scope=all)` on the commit SHA, while `parity-run` + `parity` verify accelerated modes in isolated git
+# worktrees without sharing timeouts or build directories with the authoritative run.
 name: gauntlet
 
 on:
   pull_request:
   # Manual pre-release run: defaults to -Pgauntlet.scope=all (-Pgauntlet.gherkinShards=1) so a commit records the
-  # dedicated `gauntlet (scope=all)` release check on its SHA without waiting for the nightly schedule.
+  # dedicated `gauntlet (scope=all)` release check run on its SHA without waiting for the nightly schedule.
   workflow_dispatch:
     inputs:
       scope:
@@ -1775,6 +1781,8 @@ jobs:
           GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
           GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
           GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_MATRIX_ARTIFACT: ${{ matrix.artifact }}
+          GAUNTLET_COMMIT_SHA: ${{ github.sha }}
           GAUNTLET_EVENT_NAME: ${{ github.event_name }}
           GAUNTLET_INPUT_SCOPE: ${{ inputs.scope }}
           GAUNTLET_INPUT_PARITY: ${{ inputs.parity }}
@@ -1789,8 +1797,8 @@ jobs:
           if [ -n "${GAUNTLET_MATRIX_DIR:-}" ]; then
             printf '%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
           fi
-          verdicts_file="$RUNNER_TEMP/gauntlet-full-verdicts.tsv"
-          : > "$verdicts_file"
+          full_dir="$RUNNER_TEMP/gauntlet-full-verdict"
+          mkdir -p "$full_dir"
           status=0
           ran=0
           # Gradle's exit code alone believes a build that left the gates out of its task graph (a build script that
@@ -1800,8 +1808,8 @@ jobs:
           # fd 3: Gradle must not read the plan from stdin and swallow the remaining builds
           while IFS=$'\t' read -r dir project gate shards <&3; do
             ran=$((ran + 1))
-            setup_ok="$RUNNER_TEMP/gauntlet-setup-ok-$ran"
-            rm -f "$setup_ok"
+            verdict_tmp="$RUNNER_TEMP/gauntlet-verdict-$ran"
+            printf 'infra_error' > "$verdict_tmp"
             echo "::group::gauntlet in $dir (application Java $project, gate Java $gate)"
             if (
               # `if ( ... )` switches errexit off inside: every step that must stop the build says so
@@ -1841,21 +1849,34 @@ jobs:
                 extra_args+=("-Pgauntlet.gherkinShards=$default_shards")
               fi
               ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null || exit 1
-              : > "$setup_ok"
               output=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-output.XXXXXX")
               ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" "${extra_args[@]}" </dev/null | tee "$output"
-              [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+              gradle_rc="${PIPESTATUS[0]}"
+              python3 "$verify" --classify-run gauntlet --exit-code "$gradle_rc" --log "$output" > "$verdict_tmp"
+              [ "$gradle_rc" -eq 0 ] || exit 1
               python3 "$verify" --verify-ran gauntlet --log "$output" ||
-                { echo "::error::gauntlet in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
+                { printf 'infra_error' > "$verdict_tmp"; echo "::error::gauntlet in '$dir': Gradle did not run every gate task (the line above names them)"; exit 1; }
             ); then
-              printf '%s\tpass\n' "$dir" >> "$verdicts_file"
-            elif [ -f "$setup_ok" ]; then
-              printf '%s\tfail\n' "$dir" >> "$verdicts_file"
-              status=1
+              full_verdict="pass"
             else
-              printf '%s\terror\n' "$dir" >> "$verdicts_file"
+              full_verdict=$(tr -d '\r\n' < "$verdict_tmp" 2>/dev/null || echo infra_error)
+              [ -n "$full_verdict" ] || full_verdict="infra_error"
               status=1
             fi
+            GAUNTLET_FULL_OUT="$full_dir/${GAUNTLET_MATRIX_ARTIFACT:-build}-$ran.json" \
+            GAUNTLET_FULL_SHA="${GAUNTLET_COMMIT_SHA:-}" \
+            GAUNTLET_FULL_DIR="$dir" \
+            GAUNTLET_FULL_VERDICT="$full_verdict" \
+            python3 -I - <<'PY'
+          import json, os
+          with open(os.environ["GAUNTLET_FULL_OUT"], "w", encoding="utf-8") as f:
+              json.dump({
+                  "sha": os.environ["GAUNTLET_FULL_SHA"],
+                  "dir": os.environ["GAUNTLET_FULL_DIR"],
+                  "full_unsharded": os.environ["GAUNTLET_FULL_VERDICT"],
+              }, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
             echo "::endgroup::"
           done 3< "$plan_file"
           if [ "$ran" -eq 0 ]; then
@@ -1864,114 +1885,11 @@ jobs:
           fi
           exit $status
 
-      - name: Run accelerator parity check
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
-        env:
-          GAUNTLET_BASE_REF: ${{ needs.plan.outputs.base_ref }}
-          GAUNTLET_MATRIX_ARTIFACT: ${{ matrix.artifact }}
-          GAUNTLET_COMMIT_SHA: ${{ github.sha }}
-        run: |
-          jdk() {
-            var=$(compgen -v "JAVA_HOME_${1%%[!0-9]*}_" | head -1)
-            [ -n "$var" ] && [ -x "${!var}/bin/java" ] && printf '%s' "${!var}"
-          }
-          plan_file="$RUNNER_TEMP/gauntlet-plan"
-          verdicts_file="$RUNNER_TEMP/gauntlet-full-verdicts.tsv"
-          parity_dir="$RUNNER_TEMP/gauntlet-parity"
-          mkdir -p "$parity_dir"
-          [ -f "$plan_file" ] && [ -f "$verdicts_file" ] || exit 0
-          verify="$PWD/gauntlet/hooks/stop_gate.py"
-          parent_sha=$(git rev-parse --verify HEAD^1 2>/dev/null || true)
-          idx=0
-          while IFS=$'\t' read -r dir project gate shards <&3; do
-            idx=$((idx + 1))
-            full_verdict=$(awk -F '\t' -v d="$dir" '$1 == d { print $2; exit }' "$verdicts_file")
-            [ "$full_verdict" = "pass" ] || [ "$full_verdict" = "fail" ] || continue
-            case "${shards:-}" in
-              ''|*[!0-9]*) parity_shards=2 ;;
-              *) [ "$shards" -ge 2 ] && parity_shards="$shards" || parity_shards=2 ;;
-            esac
-            echo "::group::gauntlet parity in $dir (shards=$parity_shards, parent=${parent_sha:-none})"
-            res_file="$RUNNER_TEMP/gauntlet-parity-res-$idx"
-            rm -f "$res_file"
-            (
-              cd -- "$dir" || exit 1
-              JAVA_HOME=$(jdk "$project") || exit 1
-              GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
-              export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
-              export PATH="$JAVA_HOME/bin:$PATH"
-              backup="$RUNNER_TEMP/gauntlet-full-build-$idx"
-              rm -rf "$backup"
-              [ -d build ] && mv build "$backup"
-              restore_build() {
-                rm -rf build
-                [ -d "$backup" ] && mv "$backup" build || true
-              }
-              trap restore_build EXIT
-              out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_sharded"
-              sharded_rc="${PIPESTATUS[0]}"
-              if [ "$sharded_rc" -eq 0 ] && python3 "$verify" --verify-ran gauntlet --log "$out_sharded"; then
-                s_res="pass"
-              else
-                s_res="fail"
-              fi
-              rm -rf build
-              c_res="n/a"
-              if [ -n "$parent_sha" ]; then
-                out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
-                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_changed"
-                changed_rc="${PIPESTATUS[0]}"
-                if [ "$changed_rc" -eq 0 ] && python3 "$verify" --verify-ran gauntlet --log "$out_changed"; then
-                  c_res="pass"
-                else
-                  c_res="fail"
-                fi
-              fi
-              printf '%s\t%s\n' "$s_res" "$c_res" > "$res_file"
-            ) || true
-            sharded_verdict="error"
-            changed_verdict="n/a"
-            if [ -f "$res_file" ]; then
-              IFS=$'\t' read -r sharded_verdict changed_verdict < "$res_file"
-            fi
-            GAUNTLET_PARITY_OUT="$parity_dir/${GAUNTLET_MATRIX_ARTIFACT:-build}-$idx.json" \
-            GAUNTLET_PARITY_SHA="${GAUNTLET_COMMIT_SHA:-}" \
-            GAUNTLET_PARITY_DIR="$dir" \
-            GAUNTLET_PARITY_FULL="$full_verdict" \
-            GAUNTLET_PARITY_SHARDS="$parity_shards" \
-            GAUNTLET_PARITY_SHARDED="$sharded_verdict" \
-            GAUNTLET_PARITY_PARENT="$parent_sha" \
-            GAUNTLET_PARITY_CHANGED="$changed_verdict" \
-            python3 - <<'PY'
-          import json, os
-          full_v = os.environ["GAUNTLET_PARITY_FULL"]
-          sharded_v = os.environ["GAUNTLET_PARITY_SHARDED"]
-          changed_v = os.environ["GAUNTLET_PARITY_CHANGED"]
-          sharded_ok = full_v in ("pass", "fail") and sharded_v == full_v
-          changed_ok = changed_v == "n/a" or (full_v in ("pass", "fail") and changed_v == full_v)
-          record = {
-              "sha": os.environ["GAUNTLET_PARITY_SHA"],
-              "dir": os.environ["GAUNTLET_PARITY_DIR"],
-              "full_unsharded": full_v,
-              "parity_shards": int(os.environ["GAUNTLET_PARITY_SHARDS"]),
-              "sharded_all": sharded_v,
-              "parent_sha": os.environ["GAUNTLET_PARITY_PARENT"] or None,
-              "changed_vs_parent": changed_v,
-              "parity_ok": bool(sharded_ok and changed_ok),
-          }
-          with open(os.environ["GAUNTLET_PARITY_OUT"], "w", encoding="utf-8") as f:
-              json.dump(record, f, indent=2, ensure_ascii=False)
-              f.write("\n")
-          PY
-            echo "::endgroup::"
-          done 3< "$plan_file"
-
       - uses: actions/upload-artifact@v4
         if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
         with:
-          name: gauntlet-parity-${{ matrix.artifact }}
-          path: ${{ runner.temp }}/gauntlet-parity/*.json
+          name: gauntlet-full-verdict-${{ matrix.artifact }}
+          path: ${{ runner.temp }}/gauntlet-full-verdict/*.json
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -2004,22 +1922,29 @@ jobs:
           fi
           echo "All guarded builds passed."
 
-  # Dedicated release status check (`gauntlet (scope=all)`): runs ONLY on full unsharded runs (`schedule` or
-  # `workflow_dispatch` with `scope=all`), never on `pull_request` or `workflow_dispatch` with `scope=changed`.
-  gauntlet-full:
-    name: gauntlet (scope=all)
+  # Dedicated release status check (`gauntlet (scope=all)`): published on the commit SHA via the Checks API ONLY on
+  # full unsharded runs (`schedule` or `workflow_dispatch` with `scope=all`). Because the workflow job itself is named
+  # `release verdict`, partial runs (`pull_request`, `workflow_dispatch` with `scope=changed`) skip `release verdict`
+  # without ever creating a `skipped` check run named `gauntlet (scope=all)` on the commit.
+  release-verdict:
+    name: release verdict
     needs: [plan, build]
+    permissions:
+      contents: read
+      checks: write
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.scope == '' || inputs.scope == 'all')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify full scope=all run passed on this commit
+      - name: Publish full scope=all release check run
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope }}
           COMMIT_SHA: ${{ github.sha }}
+          REPORT_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           if [ "$EVENT_NAME" != "schedule" ]; then
             if [ "$EVENT_NAME" != "workflow_dispatch" ] || { [ -n "$INPUT_SCOPE" ] && [ "$INPUT_SCOPE" != "all" ]; }; then
@@ -2027,22 +1952,276 @@ jobs:
               exit 1
             fi
           fi
-          if [ "$PLAN_RESULT" != "success" ] || [ "$BUILD_RESULT" != "success" ]; then
+          summary_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-release-verdict.XXXXXX")
+          if [ "$PLAN_RESULT" = "success" ] && [ "$BUILD_RESULT" = "success" ]; then
+            conclusion="success"
+            title="full unsharded scope=all verification passed"
+            printf 'Full unsharded release verification (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) passed on `%s`.\n' "$COMMIT_SHA" > "$summary_file"
+          else
+            conclusion="failure"
+            title="full unsharded scope=all verification failed (plan=$PLAN_RESULT, build=$BUILD_RESULT)"
+            printf 'Full unsharded release verification (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) failed on `%s` (`plan=%s`, `build=%s`).\n' "$COMMIT_SHA" "$PLAN_RESULT" "$BUILD_RESULT" > "$summary_file"
+          fi
+          if [ -z "${REPORT_TOKEN:-}" ] || ! command -v gh > /dev/null; then
+            echo "::warning title=gauntlet (scope=all)::no token or no gh: the check run was not created on $COMMIT_SHA"
+          else
+            GH_TOKEN="$REPORT_TOKEN" gh api --silent -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+              -f name="gauntlet (scope=all)" -f head_sha="$COMMIT_SHA" -f status=completed -f conclusion="$conclusion" \
+              -f "output[title]=$title" -F "output[summary]=@$summary_file"
+          fi
+          if [ "$conclusion" != "success" ]; then
             echo "::error::gauntlet (scope=all) failed on $COMMIT_SHA (plan=$PLAN_RESULT, build=$BUILD_RESULT)"
             exit 1
           fi
           echo "Full unsharded release verification (scope=all) passed on $COMMIT_SHA."
 
-  # Nightly / on-demand paired comparison (`gauntlet parity`): verifies that accelerated verdicts (`gherkinShards >= 2`
-  # and `scope=changed` against `HEAD^1`) match the unaccelerated Layer-1 verdict (`scope=all`, `gherkinShards=1`) on
-  # the exact same commit SHA, and retains `parity-summary.json` for the 14-night convergence check.
+  # Isolated accelerator parity runner: executes sharded `scope=all` and `scope=changed` against `HEAD^1` in their own
+  # 360-minute matrix job and fresh detached `git worktree` checkouts, so parity never shares the release job's timeout
+  # and never modifies `build/` or sibling project directories of the authoritative checkout.
+  parity-run:
+    name: gauntlet parity (${{ matrix.dir }})
+    needs: plan
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the base branch
+        env:
+          GAUNTLET_BASE_REF: ${{ needs.plan.outputs.base_ref }}
+        run: |
+          base="${GAUNTLET_BASE_REF#origin/}"
+          git fetch --no-tags origin "${base:-main}"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Maven Central GCS mirror
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/gauntlet-maven-central-mirror.init.gradle" <<'EOF'
+          def gcsMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+          def isCentral = { ArtifactRepository repo ->
+              repo instanceof MavenArtifactRepository &&
+                      repo.url.toString().replaceAll('/+$', '') in [
+                              'https://repo.maven.apache.org/maven2',
+                              'https://repo1.maven.org/maven2'
+                      ]
+          }
+          gradle.beforeSettings { Settings settings ->
+              settings.pluginManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              settings.dependencyResolutionManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          gradle.allprojects { Project p ->
+              p.buildscript.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              p.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          EOF
+
+      - name: Run accelerator parity check
+        env:
+          GAUNTLET_BASE_REF: ${{ needs.plan.outputs.base_ref }}
+          GAUNTLET_MATRIX_DIR: ${{ matrix.dir }}
+          GAUNTLET_MATRIX_PROJECT_JAVA: ${{ matrix.project }}
+          GAUNTLET_MATRIX_GATE_JAVA: ${{ matrix.gate }}
+          GAUNTLET_MATRIX_SHARDS: ${{ matrix.shards }}
+          GAUNTLET_MATRIX_ARTIFACT: ${{ matrix.artifact }}
+          GAUNTLET_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          jdk() {
+            var=$(compgen -v "JAVA_HOME_${1%%[!0-9]*}_" | head -1)
+            [ -n "$var" ] && [ -x "${!var}/bin/java" ] && printf '%s' "${!var}"
+          }
+          plan_file="$RUNNER_TEMP/gauntlet-parity-plan"
+          if [ -n "${GAUNTLET_MATRIX_DIR:-}" ]; then
+            printf '%s\t%s\t%s\t%s\n' "$GAUNTLET_MATRIX_DIR" "$GAUNTLET_MATRIX_PROJECT_JAVA" "$GAUNTLET_MATRIX_GATE_JAVA" "${GAUNTLET_MATRIX_SHARDS:-}" > "$plan_file"
+          elif [ -f "$RUNNER_TEMP/gauntlet-plan" ]; then
+            cp "$RUNNER_TEMP/gauntlet-plan" "$plan_file"
+          else
+            echo "::error::no guarded build planned for parity"
+            exit 1
+          fi
+          parity_dir="$RUNNER_TEMP/gauntlet-parity"
+          mkdir -p "$parity_dir"
+          repo_root="$PWD"
+          verify="$repo_root/gauntlet/hooks/stop_gate.py"
+          parent_sha=$(git rev-parse --verify HEAD^1 2>/dev/null || true)
+          idx=0
+          while IFS=$'\t' read -r dir project gate shards <&3; do
+            idx=$((idx + 1))
+            case "${shards:-}" in
+              ''|*[!0-9]*) parity_shards=2 ;;
+              *) [ "$shards" -ge 2 ] && parity_shards="$shards" || parity_shards=2 ;;
+            esac
+            echo "::group::gauntlet parity in $dir (requested_shards=$parity_shards, parent=${parent_sha:-none})"
+            sharded_res_file="$RUNNER_TEMP/gauntlet-parity-sharded-res-$idx"
+            shard_stats_file="$RUNNER_TEMP/gauntlet-parity-shard-stats-$idx"
+            changed_res_file="$RUNNER_TEMP/gauntlet-parity-changed-res-$idx"
+            printf 'infra_error' > "$sharded_res_file"
+            printf '0\t0\t0' > "$shard_stats_file"
+            wt_sharded="$RUNNER_TEMP/gauntlet-wt-sharded-$idx"
+            rm -rf "$wt_sharded"
+            git worktree prune 2>/dev/null || true
+            git worktree add --quiet --detach "$wt_sharded" HEAD
+            (
+              cd -- "$wt_sharded/$dir" || exit 1
+              JAVA_HOME=$(jdk "$project") || exit 1
+              GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
+              export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
+              export PATH="$JAVA_HOME/bin:$PATH"
+              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" </dev/null || exit 1
+              sharded_start_ns=$(python3 -I -c 'import time; print(time.time_ns())')
+              out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
+              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_sharded"
+              sharded_rc="${PIPESTATUS[0]}"
+              python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" > "$sharded_res_file"
+              GAUNTLET_WT="$wt_sharded" GAUNTLET_MOD_DIR="$dir" GAUNTLET_START_NS="$sharded_start_ns" python3 -I - <<'PY' > "$shard_stats_file"
+          import os, subprocess
+          wt = os.path.abspath(os.environ["GAUNTLET_WT"])
+          mod_dir = os.path.normpath(os.path.join(wt, os.environ["GAUNTLET_MOD_DIR"]))
+          start_ns = int(os.environ["GAUNTLET_START_NS"])
+          tracked_raw = subprocess.run(["git", "-C", wt, "ls-files", "-z"], stdout=subprocess.PIPE, check=False).stdout
+          tracked = {os.path.normpath(os.path.join(wt, p.decode("utf-8", "replace"))) for p in tracked_raw.split(b"\0") if p}
+          found = []
+          for root, dirs, files in os.walk(mod_dir):
+              if ".git" in dirs:
+                  dirs.remove(".git")
+              if "manifest.tsv" in files and os.path.basename(root) == "mutants" and os.path.basename(os.path.dirname(root)) == "gherkin-mutation":
+                  mpath = os.path.normpath(os.path.join(root, "manifest.tsv"))
+                  if mpath in tracked and os.stat(mpath).st_mtime_ns < start_ns:
+                      continue
+                  features = set()
+                  with open(mpath, encoding="utf-8", errors="replace") as mf:
+                      for line_no, raw in enumerate(mf):
+                          if line_no == 0:
+                              continue
+                          cols = raw.rstrip("\r\n").split("\t")
+                          if len(cols) >= 5 and cols[0].startswith("m") and cols[4] != "(control)":
+                              features.add(cols[1])
+                  feat_count = len(features)
+                  if feat_count == 0:
+                      found.append((0, 0))
+                      continue
+                  shards_txt = os.path.join(root, "shards.txt")
+                  results_dir = os.path.join(os.path.dirname(root), "results")
+                  sub_shards = 1
+                  if os.path.isfile(shards_txt):
+                      with open(shards_txt, encoding="utf-8", errors="replace") as sf:
+                          declared = [s.strip() for s in sf if s.strip()]
+                      with_xml = [s for s in declared if os.path.isfile(os.path.join(results_dir, f"TEST-gherkin-shard-{s}.xml"))]
+                      if len(declared) >= 2 and len(with_xml) == len(declared):
+                          sub_shards = len(declared)
+                  found.append((feat_count, sub_shards))
+          actual_shards = max((sh for _, sh in found), default=0)
+          mutated_features = max((fc for fc, _ in found), default=0)
+          fell_back = 1 if any(fc >= 2 and sh < 2 for fc, sh in found) else 0
+          print(f"{actual_shards}\t{mutated_features}\t{fell_back}")
+          PY
+            ) || true
+            git worktree remove --force "$wt_sharded" 2>/dev/null || rm -rf "$wt_sharded"
+            sharded_verdict=$(tr -d '\r\n' < "$sharded_res_file" 2>/dev/null || echo infra_error)
+            [ -n "$sharded_verdict" ] || sharded_verdict="infra_error"
+            IFS=$'\t' read -r actual_shards mutated_features multi_fell_back < "$shard_stats_file"
+
+            if [ -n "$parent_sha" ]; then
+              printf 'infra_error' > "$changed_res_file"
+              wt_changed="$RUNNER_TEMP/gauntlet-wt-changed-$idx"
+              rm -rf "$wt_changed"
+              git worktree prune 2>/dev/null || true
+              git worktree add --quiet --detach "$wt_changed" HEAD
+              (
+                cd -- "$wt_changed/$dir" || exit 1
+                JAVA_HOME=$(jdk "$project") || exit 1
+                GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
+                export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
+                export PATH="$JAVA_HOME/bin:$PATH"
+                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" </dev/null || exit 1
+                out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
+                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_changed"
+                changed_rc="${PIPESTATUS[0]}"
+                python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" > "$changed_res_file"
+              ) || true
+              git worktree remove --force "$wt_changed" 2>/dev/null || rm -rf "$wt_changed"
+              changed_verdict=$(tr -d '\r\n' < "$changed_res_file" 2>/dev/null || echo infra_error)
+              [ -n "$changed_verdict" ] || changed_verdict="infra_error"
+            else
+              changed_verdict="not_run"
+            fi
+            git worktree prune 2>/dev/null || true
+
+            GAUNTLET_PARITY_OUT="$parity_dir/${GAUNTLET_MATRIX_ARTIFACT:-build}-$idx.json" \
+            GAUNTLET_PARITY_SHA="${GAUNTLET_COMMIT_SHA:-}" \
+            GAUNTLET_PARITY_DIR="$dir" \
+            GAUNTLET_PARITY_REQ_SHARDS="$parity_shards" \
+            GAUNTLET_PARITY_ACT_SHARDS="${actual_shards:-0}" \
+            GAUNTLET_PARITY_MUT_FEATURES="${mutated_features:-0}" \
+            GAUNTLET_PARITY_FELL_BACK="${multi_fell_back:-0}" \
+            GAUNTLET_PARITY_SHARDED="$sharded_verdict" \
+            GAUNTLET_PARITY_PARENT="$parent_sha" \
+            GAUNTLET_PARITY_CHANGED="$changed_verdict" \
+            python3 -I - <<'PY'
+          import json, os
+          record = {
+              "sha": os.environ["GAUNTLET_PARITY_SHA"],
+              "dir": os.environ["GAUNTLET_PARITY_DIR"],
+              "requested_shards": int(os.environ["GAUNTLET_PARITY_REQ_SHARDS"]),
+              "actual_shards": int(os.environ["GAUNTLET_PARITY_ACT_SHARDS"]),
+              "mutated_features": int(os.environ["GAUNTLET_PARITY_MUT_FEATURES"]),
+              "multi_feature_fell_back": os.environ["GAUNTLET_PARITY_FELL_BACK"] == "1",
+              "sharded_all": os.environ["GAUNTLET_PARITY_SHARDED"],
+              "parent_sha": os.environ["GAUNTLET_PARITY_PARENT"] or None,
+              "changed_vs_parent": os.environ["GAUNTLET_PARITY_CHANGED"],
+          }
+          with open(os.environ["GAUNTLET_PARITY_OUT"], "w", encoding="utf-8") as f:
+              json.dump(record, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+            echo "::endgroup::"
+          done 3< "$plan_file"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gauntlet-parity-${{ matrix.artifact }}
+          path: ${{ runner.temp }}/gauntlet-parity/*.json
+          if-no-files-found: ignore
+
+  # Nightly / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1 verdicts (`scope=all`,
+  # `gherkinShards=1`) with the isolated `parity-run` verdicts on the exact same commit SHA, rejects infrastructure
+  # errors and unexercised `changed` comparisons, records actual executed shard counts and exercised comparisons, and
+  # retains `parity-summary.json` (30 days) with `counts_for_14_nights` for the 14-night convergence criterion.
   parity:
     name: gauntlet parity
-    needs: [plan, build]
+    needs: [plan, build, parity-run]
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gauntlet-full-verdict-*
+          path: full-inputs
+          merge-multiple: true
+
       - uses: actions/download-artifact@v4
         with:
           pattern: gauntlet-parity-*
@@ -2056,7 +2235,7 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import glob, json, os, sys
           plan_res = os.environ.get("PLAN_RESULT", "")
           sha = os.environ.get("COMMIT_SHA", "")
@@ -2066,16 +2245,71 @@ jobs:
               print(f"::error::gauntlet parity cannot verify: plan={plan_res}", flush=True)
               sys.exit(1)
           expected_dirs = [item["dir"] for item in json.loads(matrix_raw).get("include", [])]
-          records_by_dir = {}
+          full_by_dir = {}
+          for path in sorted(glob.glob("full-inputs/*.json")):
+              with open(path, encoding="utf-8") as f:
+                  rec = json.load(f)
+              if rec.get("sha") == sha and "dir" in rec:
+                  full_by_dir[rec["dir"]] = rec
+          parity_by_dir = {}
           for path in sorted(glob.glob("parity-inputs/*.json")):
               with open(path, encoding="utf-8") as f:
                   rec = json.load(f)
               if rec.get("sha") == sha and "dir" in rec:
-                  records_by_dir[rec["dir"]] = rec
-          missing = [d for d in expected_dirs if d not in records_by_dir]
-          modules = [records_by_dir[d] for d in expected_dirs if d in records_by_dir]
-          parity_ok = bool(expected_dirs) and not missing and all(m.get("parity_ok") is True for m in modules)
-          all_full_green = bool(expected_dirs) and not missing and all(m.get("full_unsharded") == "pass" for m in modules)
+                  parity_by_dir[rec["dir"]] = rec
+          missing = [d for d in expected_dirs if d not in full_by_dir or d not in parity_by_dir]
+          modules = []
+          for d in expected_dirs:
+              if d in missing:
+                  continue
+              full_v = full_by_dir[d].get("full_unsharded", "infra_error")
+              p = parity_by_dir[d]
+              sharded_v = p.get("sharded_all", "infra_error")
+              changed_v = p.get("changed_vs_parent", "not_run")
+              req_shards = int(p.get("requested_shards", 2))
+              act_shards = int(p.get("actual_shards", 0))
+              mut_features = int(p.get("mutated_features", 0))
+              fell_back = bool(p.get("multi_feature_fell_back", False))
+              parent_sha = p.get("parent_sha")
+              valid_full = full_v in ("pass", "fail")
+              sharded_exercised = (sharded_v in ("pass", "fail")) and (act_shards >= 2) and (not fell_back)
+              sharded_matched = valid_full and (sharded_v in ("pass", "fail")) and (sharded_v == full_v)
+              changed_exercised = bool(parent_sha) and (changed_v in ("pass", "fail"))
+              changed_matched = valid_full and changed_exercised and (changed_v == full_v)
+              mod_parity_ok = bool(sharded_matched and changed_matched)
+              modules.append({
+                  "sha": sha,
+                  "dir": d,
+                  "full_unsharded": full_v,
+                  "requested_shards": req_shards,
+                  "actual_shards": act_shards,
+                  "mutated_features": mut_features,
+                  "sharded_all": sharded_v,
+                  "parent_sha": parent_sha,
+                  "changed_vs_parent": changed_v,
+                  "comparisons": {
+                      "sharded_all": {
+                          "exercised": sharded_exercised,
+                          "matched": sharded_matched,
+                      },
+                      "changed_vs_parent": {
+                          "exercised": changed_exercised,
+                          "matched": changed_matched,
+                      },
+                  },
+                  "parity_ok": mod_parity_ok,
+              })
+          all_full_green = bool(expected_dirs) and not missing and all(m["full_unsharded"] == "pass" for m in modules)
+          parity_ok = bool(expected_dirs) and not missing and all(m["parity_ok"] is True for m in modules)
+          sharded_comp_exercised = (
+              bool(modules)
+              and any(m["comparisons"]["sharded_all"]["exercised"] for m in modules)
+              and all(m["comparisons"]["sharded_all"]["exercised"] for m in modules if m["mutated_features"] >= 2)
+          )
+          changed_comp_exercised = bool(modules) and all(m["comparisons"]["changed_vs_parent"]["exercised"] for m in modules)
+          counts_for_14_nights = bool(
+              parity_ok and all_full_green and sharded_comp_exercised and changed_comp_exercised
+          )
           summary = {
               "sha": sha,
               "event": event,
@@ -2083,6 +2317,11 @@ jobs:
               "missing_builds": missing,
               "all_full_green": all_full_green,
               "parity_ok": parity_ok,
+              "comparisons_exercised": {
+                  "sharded_all": sharded_comp_exercised,
+                  "changed_vs_parent": changed_comp_exercised,
+              },
+              "counts_for_14_nights": counts_for_14_nights,
               "modules": modules,
           }
           os.makedirs("parity-report", exist_ok=True)
@@ -2092,14 +2331,17 @@ jobs:
           if missing:
               print(f"::error::gauntlet parity missing verdict records for: {', '.join(missing)}", flush=True)
               sys.exit(1)
-          mismatches = [
+          failures = [
               f"{m['dir']} (full={m['full_unsharded']}, sharded={m['sharded_all']}, changed={m['changed_vs_parent']})"
               for m in modules if m.get("parity_ok") is not True
           ]
-          if mismatches:
-              print(f"::error::gauntlet parity mismatch on {sha}: {'; '.join(mismatches)}", flush=True)
+          if failures:
+              print(f"::error::gauntlet parity failed on {sha}: {'; '.join(failures)}", flush=True)
               sys.exit(1)
-          print(f"Accelerator parity verified across {len(modules)} build(s) on {sha}.")
+          print(
+              f"Accelerator parity verified across {len(modules)} build(s) on {sha} "
+              f"(counts_for_14_nights={str(counts_for_14_nights).lower()})."
+          )
           PY
 
       - uses: actions/upload-artifact@v4
@@ -2216,8 +2458,8 @@ merge PR в GitHub. Работа сделана, только когда `./grad
   лимиту, работа не сделана».
 - **Выкат в прод и рабочий контур.** В PR — частичная проверка (`scope=changed`, чек `gauntlet`), ночью — полная без
   шардов (`schedule`, `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) и парная сверка ускорителей (`gauntlet parity`).
-  **В прод и в закрытый контур выкатывается и переносится только коммит основной ветки с зелёным статус-чеком
-  `gauntlet (scope=all)` на этом SHA (ночной `schedule` или ручной `workflow_dispatch` со `scope=all` перед релизом).**
+  **В прод и в закрытый контур выкатывается и переносится только коммит основной ветки с завершённым статус-чеком
+  `gauntlet (scope=all)` (`conclusion == "success"`) на этом SHA (ночной `schedule` или ручной `workflow_dispatch` со `scope=all` перед релизом).**
   Набор, `.claude/`, корневой `CLAUDE.md`, `.github/` и `src/acceptanceTest/` в контур не уходят; переключатель реестров
   в `settings.gradle` не трогать, реестры образов не хардкодить (`gauntlet/REFERENCE.md`, раздел 2).
 
@@ -2642,7 +2884,7 @@ JVM, на которой пошла бы, и падает. На JVM проект
 |---|---|
 | Утвердить спецификацию | ответить «да» в сессии |
 | Принять результат | merge PR в GitHub (в PR идёт ускоренная проверка `scope=changed`, ночью — полная `schedule`) |
-| Выкатить в прод / перенести в рабочий контур | брать только коммит основной ветки с зелёным статус-чеком `gauntlet (scope=all)` на этом SHA (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`): прошедший ночной `schedule` или ручной запуск `workflow_dispatch` (`scope=all` по умолчанию) перед релизом |
+| Выкатить в прод / перенести в рабочий контур | брать только коммит основной ветки с завершённым check run `gauntlet (scope=all)` (`status == "completed"`, `conclusion == "success"`) на этом SHA (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`): прошедший ночной `schedule` или ручной запуск `workflow_dispatch` (`scope=all` по умолчанию) перед релизом; частичные запуски (`pull_request`, `workflow_dispatch` со `scope=changed`) такой check run не создают вовсе |
 | Изменить пороги, allowlist'ы, архитектуру, роли, CLAUDE.md, файлы других агентных инструментов (`AGENTS.md`, `.mcp.json` и др., ниже), замороженную спеку | (а) отредактировать файл на GitHub в ветке; (б) **админ-окружение**: на claude.ai/code создайте второе cloud environment «gauntlet-admin» с переменной `GAUNTLET_GUARD=off` (и при желании `GAUNTLET_STOP_HOOK=off`); сессия, запущенная в нём, работает без guard-хука — просите Claude менять что угодно, изменения всё равно пройдут через PR и CI |
 | Принять изменение самого набора или файлов других агентных инструментов: обновление набора, порог, allowlist, роль, `CLAUDE.md`, `AGENTS.md`, `.mcp.json` и т. п., изменённые в ветке PR | CI-проверка `gauntlet kit unchanged` на таком PR красная намеренно и перечисляет файлы в логе и в сводке job. Изменение ваше — мержите всё равно (с защитой ветки — админ-обходом). Не ваше — агент поменял свои ограничения: не мержите. Метки или комментария, выключающих проверку, нет: их мог бы поставить агент, действующий с вашими учётными данными GitHub |
 | Решить, кто исполняет карточки сабагентов только для чтения (карты кода, сверка фреймворка, критик, опровергатель, ревьюер) | ответить на вопрос о маршруте: при `subagents.route=ask` в `config/gauntlet.properties` (по умолчанию) он приходит один раз на задачу пунктом списка решений вместе с задачей для Jira, с рекомендацией и тем, что уйдёт наружу; пред-проверка ждёт ответа, и он действует и для ревьюера сессии. Постоянный ответ — `subagents.route=own` (только свои сабагенты) или имя CLI вендора (`codex`, `agy`, `grok`, `kimi`, `qwen`; `agy` — только с адаптером Antigravity, которого в наборе пока нет), одним из способов выше. Пишущие роли всегда свои. Ключ записывает решение, а код внутри держит окружение: без ключа вендора и его адреса в сети внешний маршрут не работает (`gauntlet/subagents.md`, раздел 5) |
@@ -2734,13 +2976,18 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 
 Проверки набора делятся на **три слоя с разными правилами**:
 1. **Проверки выката (полный вердикт)** — все задачи гейтов при полном нешардированном прогоне
-   (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`: отдельный статус-чек `gauntlet (scope=all)` на SHA коммита по
-   ночному `schedule` или ручному `workflow_dispatch` со `scope=all`), `stop_gate.py --verify-ran` и `gauntlet kit unchanged`
-   в CI. Они решают, можно ли нести коммит в прод, и обязаны быть корректными (без открытых дефектов P1).
+   (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`: отдельный check run `gauntlet (scope=all)` с `conclusion == "success"`
+   на SHA коммита, публикуемый заданием `release verdict` через Checks API только по ночному `schedule` или ручному
+   `workflow_dispatch` со `scope=all`, без создания `skipped`-чека с выпускным именем на частичных прогонах),
+   `stop_gate.py --verify-ran` и `gauntlet kit unchanged` в CI. Они решают, можно ли нести коммит в прод, и обязаны быть
+   корректными (без открытых дефектов P1).
 2. **Ускорители** — сужение `scope=changed`, байткод-анализ `GlueImpact`, локальный кэш верифицированных мутантов (в CI
    выключен) и параллельные шарды `gherkin.shards`. Обязаны давать тот же вердикт, что полный нешардированный прогон, а при
-   сомнении — проверять всю область (fail-closed); каждую ночь задание `gauntlet parity` запускает ускоренные режимы на том же
-   SHA и сохраняет оба вердикта в артефакте `gauntlet-parity-summary` (30 дней) для сверки за 14 ночей подряд.
+   сомнении — проверять всю область (fail-closed); каждую ночь отдельное параллельное задание `parity-run` (со своим бюджетом
+   времени и чистыми `git worktree` на каждый режим, без трогания эталонного `build/`) и агрегатор `gauntlet parity` сверяют
+   ускоренные режимы на том же SHA, отличают инфраструктурные ошибки (`infra_error`) от вердиктов гейтов (`pass`/`fail`),
+   фиксируют фактическое число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`,
+   `counts_for_14_nights`) в артефакте `gauntlet-parity-summary` (30 дней) для критерия 14 ночей подряд.
 3. **Ранние сигналы (best-effort)** — `guard.py`, `stop_gate.py` в сессии и текстовые правила `IntegrityCheck` (`B1`/`B2`,
    `M1–M3`, `T1–T5`). Возвращают ошибку агенту сразу в ходе работы; их принципиальная статическая неполнота закрыта в CI
    проверками по результату первого слоя (`gauntlet kit unchanged`, `testCensus`, мутационное тестирование), поэтому
@@ -13029,6 +13276,7 @@ An agent may not finish while the gauntlet is red.
   stop_gate.py --record-start                              # SessionStart: remember the working tree
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
+  stop_gate.py --classify-run gauntlet --exit-code <rc> --log <gradle output>  # CI parity: pass|fail|infra_error
 
 The gate runs only when the content of the working tree differs from what it was when the session
 started (the developer's pre-existing uncommitted work does not count, and committing it changes
@@ -13105,6 +13353,21 @@ MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceChec
                 "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
 KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "pitest", "pitSummary", "gherkinMutantsRun"}
+JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
+                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "pitest", "pitSummary",
+                   "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
+INFRA_ERROR_LINE = re.compile(
+    r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
+    r"Could not download [^\s]+|Could not (?:GET|HEAD) 'https?://|"
+    r"Received status code (?:401|403|407|408|429|5\d\d) from server|"
+    r"A problem occurred (?:configuring|evaluating) |"
+    r"Gradle build daemon disappeared unexpectedly|The daemon has terminated unexpectedly|"
+    r"Unable to start the daemon process|Connected to daemon .* was lost|"
+    r"Cannot connect to the Docker daemon|gauntlet: timed out waiting for |"
+    r"java\.lang\.OutOfMemoryError|finished with non-zero exit value (?:[2-9]|\d{2,})|"
+    r"gauntlet: gherkinMutantsRun shard \S+ failed with exit code)",
+    re.M,
+)
 
 
 def main():
@@ -13114,8 +13377,12 @@ def main():
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--timeout", type=int, default=1500)
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
-    ap.add_argument("--log", help="the Gradle output that --verify-ran judges")
+    ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
+    ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
+    ap.add_argument("--log", help="the Gradle output that --verify-ran / --classify-run judges")
     opts = ap.parse_args()
+    if opts.classify_run:
+        return classify_run(opts.classify_run, opts.exit_code, opts.log)
     if opts.verify_ran:
         return verify_ran(opts.verify_ran, opts.log)
     try:
@@ -13432,6 +13699,30 @@ def verify_ran(task, log):
     if missing:
         print(not_run_message(task, missing))
         return 1
+    return 0
+
+
+def classify_run(task, exit_code, log):
+    """CI parity: distinguish 'pass', 'fail' (negative verdict of an executed gate), and 'infra_error'."""
+    try:
+        with open(log, "rb") as f:
+            output = f.read().decode("utf-8", "replace")
+    except (OSError, TypeError):
+        print("infra_error")
+        return 0
+    if exit_code == 0:
+        print("pass" if not not_run(task, output) else "infra_error")
+        return 0
+    if INFRA_ERROR_LINE.search(output):
+        print("infra_error")
+        return 0
+    tasks = TASK_LINE.findall(output)
+    scope_ran = any(name == "gauntletScope" and not outcome for name, outcome in tasks)
+    failed_names = [name for name, outcome in tasks if outcome == "FAILED"]
+    if scope_ran and failed_names and all(name in JUDGEMENT_GATES for name in failed_names):
+        print("fail")
+    else:
+        print("infra_error")
     return 0
 
 
@@ -15753,14 +16044,27 @@ public class GherkinMutator {
         }
     }
 
-    private static boolean isSourceLaunch() {
+    private static boolean isSelfSourceLaunch() {
+        CodeSource cs = GherkinMutator.class.getProtectionDomain().getCodeSource();
+        URL loc = cs != null ? cs.getLocation() : null;
+        if (loc != null) {
+            return loc.getPath().endsWith(".java");
+        }
         String prop = System.getProperty("jdk.launcher.sourcefile");
-        return prop != null && !prop.isBlank();
+        if (prop == null || prop.isBlank()) {
+            return false;
+        }
+        try {
+            Path real = Path.of(prop).toRealPath();
+            return Files.isRegularFile(real) && Files.isDirectory(real.getParent().resolve("gherkin"));
+        } catch (IOException ignored) {
+            return false;
+        }
     }
 
     private static Class<?> loadModule(String binaryName) throws ClassNotFoundException, IOException {
         ClassLoader base = GherkinMutator.class.getClassLoader();
-        if (isSourceLaunch()) {
+        if (isSelfSourceLaunch()) {
             return Class.forName(binaryName, true, inMemoryLoader(base));
         }
         try {
@@ -15877,15 +16181,30 @@ public class GherkinMutator {
     }
 
     private static Path locateSelfSource() throws IOException {
-        String prop = System.getProperty("jdk.launcher.sourcefile");
-        if (prop != null && !prop.isBlank()) {
-            return Path.of(prop).toRealPath();
-        }
         CodeSource cs = GherkinMutator.class.getProtectionDomain().getCodeSource();
         URL loc = cs != null ? cs.getLocation() : null;
-        if (loc != null) {
+        if (loc != null && loc.getPath().endsWith(".java")) {
             try {
                 return Path.of(loc.toURI()).toRealPath();
+            } catch (Exception ignored) {
+            }
+        }
+        String prop = System.getProperty("jdk.launcher.sourcefile");
+        if (prop != null && !prop.isBlank()) {
+            Path real = Path.of(prop).toRealPath();
+            if (Files.isDirectory(real.getParent().resolve("gherkin"))) {
+                return real;
+            }
+        }
+        if (loc != null) {
+            try {
+                Path real = Path.of(loc.toURI()).toRealPath();
+                if (Files.isDirectory(real.resolve("gherkin"))) {
+                    return real.resolve("GherkinMutator.java");
+                }
+                if (real.getParent() != null && Files.isDirectory(real.getParent().resolve("gherkin"))) {
+                    return real;
+                }
             } catch (Exception ignored) {
             }
         }

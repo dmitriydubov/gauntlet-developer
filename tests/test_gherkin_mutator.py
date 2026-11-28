@@ -2520,8 +2520,32 @@ public class XmlDriver {{
         self.assertEqual(1, code_v, out_v)
         self.assertIn("worker JVM restarted or split shard s1 across 2 Cucumber message streams", out_v)
 
+    def test_single_file_source_launch_compiles_modular_sources_in_memory_without_classpath(self):
+        # When precompiled tool caches cannot be written on disk, gauntlet.gradle falls back to JEP 330
+        # `java -Dfile.encoding=UTF-8 GherkinMutator.java ...` without -cp; GherkinMutator compiles sibling
+        # gauntlet/tools/gherkin/*.java sources in memory with zero disk writes.
+        self.write_sized_feature("jep330.feature", 1)
+        r_gen = subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", TOOL, "generate", "--features", "features", "--out", "mutants"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r_gen.returncode, r_gen.stdout + r_gen.stderr)
+        write_results(self.results, [
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+        ])
+        write_messages(self.path("messages", "jvm-1.ndjson"), [
+            generated("c1", 0, 5), generated("m1", 6, 10), generated("m2", 11, 15), generated("z1", 16, 20),
+        ])
+        r_ver = subprocess.run(
+            ["java", "-Dfile.encoding=UTF-8", TOOL, "verdict", "--mutants", "mutants",
+             "--results", "results", "--messages", "messages"],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", env=kit.java_env(),
+        )
+        self.assertEqual(0, r_ver.returncode, r_ver.stdout + r_ver.stderr)
+        self.assertIn("Gherkin mutation: OK", r_ver.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-

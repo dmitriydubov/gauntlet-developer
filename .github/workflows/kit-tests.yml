@@ -42,5 +42,46 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.14.3'
+      - name: Configure Maven Central GCS mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/gauntlet-maven-central-mirror.init.gradle" <<'GRADLE'
+          def gcsMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+          def isCentral = { ArtifactRepository repo ->
+              if (!(repo instanceof MavenArtifactRepository)) return false
+              def raw = repo.url.toString().replaceAll('/+$', '')
+              return raw in [
+                  'https://repo.maven.apache.org/maven2',
+                  'https://repo1.maven.org/maven2',
+              ]
+          }
+          gradle.beforeSettings { Settings settings ->
+              settings.pluginManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              settings.dependencyResolutionManagement.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          gradle.settingsEvaluated { Settings settings ->
+              def pm = settings.pluginManagement.repositories
+              if (pm.isEmpty()) {
+                  pm.maven { url = gcsMirror }
+                  pm.gradlePluginPortal()
+              } else if (!pm.any { ArtifactRepository r -> r instanceof MavenArtifactRepository && r.url == gcsMirror }) {
+                  def m = pm.maven { url = gcsMirror }
+                  pm.remove(m)
+                  pm.addFirst(m)
+              }
+          }
+          gradle.allprojects { Project p ->
+              p.buildscript.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+              p.repositories.all { ArtifactRepository repo ->
+                  if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          GRADLE
       - name: Regression suite of the distribution
         run: python3 tests/run.py --gradle

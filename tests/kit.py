@@ -56,7 +56,11 @@ def compile_tools(kit, classes):
     os.makedirs(classes, exist_ok=True)
     # the tools the kit has: an older kit (a revision a new test is checked against) lacks the newer ones, and their
     # tests fail on the missing class; test_bundle compiles every tool of TOOLS from the bundle itself
-    sources = [s for s in (os.path.join(kit, "gauntlet", "tools", t + ".java") for t in TOOLS) if os.path.isfile(s)]
+    tools_dir = os.path.join(kit, "gauntlet", "tools")
+    sources = [s for s in (os.path.join(tools_dir, t + ".java") for t in TOOLS) if os.path.isfile(s)]
+    for directory, _, names in sorted(os.walk(tools_dir)):
+        if directory != tools_dir:
+            sources.extend(os.path.join(directory, n) for n in sorted(names) if n.endswith(".java"))
     r = subprocess.run(["javac", "-nowarn", "-d", classes, *sources], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, env=java_env())
     assert r.returncode == 0, "javac failed:\n" + r.stdout

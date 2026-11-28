@@ -341,7 +341,12 @@ class GateTasksOfTheKit(unittest.TestCase):
     (The e2e suite checks the demand against Gradle's real output of the whole gauntlet.)"""
 
     def setUp(self):
-        self.gradle = kit.read(os.path.join(kit.kit(), "gauntlet", "gauntlet.gradle"))
+        gradle_root = os.path.join(kit.kit(), "gauntlet")
+        scripts = [os.path.join(gradle_root, "gauntlet.gradle")]
+        parts_dir = os.path.join(gradle_root, "gradle")
+        if os.path.isdir(parts_dir):
+            scripts.extend(os.path.join(parts_dir, f) for f in sorted(os.listdir(parts_dir)) if f.endswith(".gradle"))
+        self.gradle = "\n".join(kit.read(p) for p in scripts)
         self.gate = kit.stop_gate()
 
     def test_every_dependency_of_an_aggregate_is_demanded(self):

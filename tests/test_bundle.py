@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 36)
+        self.assertEqual(len(self.manifest), 61)
 
     def test_manifest_sizes_are_the_sizes_on_disk(self):
         wrong = {p: (size, os.path.getsize(self.files[p])) for p, size in self.manifest.items()
@@ -85,12 +85,43 @@ class BundleContainer(unittest.TestCase):
                 data.decode("utf-8")
 
     def test_java_tools_compile_for_the_oldest_supported_gate_jvm(self):
-        # the tools run as single-file programs on the gate JVM; --release 21 is the reference stack
-        with tempfile.TemporaryDirectory() as tmp:
-            sources = [os.path.join(kit.kit(), "gauntlet", "tools", t + ".java") for t in kit.TOOLS]
-            r = subprocess.run(["javac", "--release", "21", "-Xlint:all", "-Werror", "-d", tmp, *sources],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env())
-            self.assertEqual(r.returncode, 0, r.stdout)
+        # gate JVM requires >= 17 (gauntlet/gradle/jvm.gradle) and 21 is the reference stack
+        tools_root = os.path.join(kit.kit(), "gauntlet", "tools")
+        for t in kit.TOOLS:
+            self.assertTrue(os.path.isfile(os.path.join(tools_root, t + ".java")), t)
+        sources = sorted(
+            os.path.join(d, n)
+            for d, _, names in os.walk(tools_root)
+            for n in names if n.endswith(".java")
+        )
+        for release in ("17", "21"):
+            with self.subTest(release=release), tempfile.TemporaryDirectory() as tmp:
+                r = subprocess.run(["javac", "--release", release, "-Xlint:all", "-Werror", "-d", tmp, *sources],
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env())
+                self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
+        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md must stay under that cap
+        # with every required section and all 15 hard rules intact, while gauntlet/REFERENCE.md holds the manual.
+        self.assertIn("gauntlet/CLAUDE.md", self.manifest)
+        self.assertIn("gauntlet/REFERENCE.md", self.manifest)
+        self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 24_000)
+        claude = kit.read(self.files["gauntlet/CLAUDE.md"])
+        self.assertIn("gauntlet/REFERENCE.md", claude)
+        headings = re.findall(r"(?m)^## (.+)$", claude)
+        for required in ("Репозиторий", "Гейты", "Процесс для задачи, меняющей поведение сервиса",
+                         "Жёсткие правила", "Источники документации", "Когда застрял"):
+            self.assertIn(required, headings)
+        hard_rules = claude.split("## Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", hard_rules)], list(range(1, 16)))
+
+    def test_code_and_gradle_modules_stay_bounded(self):
+        java_oversized = {p: sz for p, sz in self.manifest.items()
+                          if p.startswith("gauntlet/tools/") and p.endswith(".java") and sz >= 85_000}
+        gradle_oversized = {p: sz for p, sz in self.manifest.items()
+                            if p.startswith("gauntlet/") and p.endswith(".gradle") and sz >= 30_000}
+        self.assertEqual(java_oversized, {})
+        self.assertEqual(gradle_oversized, {})
 
 
 class RevisionMarks(unittest.TestCase):

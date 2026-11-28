@@ -539,22 +539,38 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                     self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "core", "adapter"])
             self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
 
-    def run_with_event(self, event):
-        ws = Workspace(os.path.join(self.tmp.name, event or "none"), "core")
+    def run_with_event(self, event, input_scope="", tag=""):
+        ws = Workspace(os.path.join(self.tmp.name, tag or event or "none"), "core")
         r = ws.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
                     GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
-                    GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME=event)
+                    GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME=event,
+                    GAUNTLET_INPUT_SCOPE=input_scope)
         self.assertEqual(r.code, 0, r)
         calls = ws.called()
         self.assertEqual(len(calls), 3, calls)
         return calls[2]
 
-    def test_nightly_schedule_runs_scope_all_and_other_events_keep_the_configured_scope(self):
-        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all|",
-                      self.run_with_event("schedule"))
-        for event in ("pull_request", "workflow_dispatch", ""):
+    def test_nightly_schedule_and_default_workflow_dispatch_run_scope_all_and_pull_request_keeps_configured_scope(self):
+        for event, inp, tag in (("schedule", "", "sched"),
+                                ("workflow_dispatch", "", "wd-default"),
+                                ("workflow_dispatch", "all", "wd-all")):
+            with self.subTest(event=event, input_scope=inp):
+                self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=all|",
+                              self.run_with_event(event, inp, tag))
+        self.assertIn("gauntlet --continue --console=plain -Pgauntlet.baseRef=origin/main -Pgauntlet.scope=changed|",
+                      self.run_with_event("workflow_dispatch", "changed", "wd-changed"))
+        for event in ("pull_request", ""):
             with self.subTest(event=event):
-                self.assertNotIn("gauntlet.scope", self.run_with_event(event))
+                self.assertNotIn("gauntlet.scope", self.run_with_event(event, "", f"pr-{event or 'empty'}"))
+
+        # Unknown GAUNTLET_INPUT_SCOPE on workflow_dispatch fails closed
+        ws_bad = Workspace(os.path.join(self.tmp.name, "wd-invalid"), "core")
+        bad = ws_bad.step(RUN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_MATRIX_DIR="core",
+                          GAUNTLET_MATRIX_PROJECT_JAVA="17", GAUNTLET_MATRIX_GATE_JAVA="21",
+                          GAUNTLET_MATRIX_SHARDS="", GAUNTLET_EVENT_NAME="workflow_dispatch",
+                          GAUNTLET_INPUT_SCOPE="partial")
+        self.assertEqual(bad.code, 1, bad)
+        self.assertIn("::error::invalid workflow_dispatch scope 'partial' (expected all or changed)", bad.out)
 
     def test_build_passes_ci_default_gherkin_shards_only_on_4_plus_vcpu_runners_unless_configured(self):
         ws = Workspace(self.tmp.name, "core,adapter")

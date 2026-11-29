@@ -13,7 +13,8 @@
 ## Старт
 1. Первым сообщением приведи строку статуса хуков (`gauntlet status: [gauntlet] active - …`). Нет строки или нет блока
    «# gauntlet/CLAUDE.md» в контексте — хуки не работают: скажи владельцу первой строкой (проверить доверие в `/hooks`,
-   доверие проекта, `[features] hooks`) и прочитай `gauntlet/CLAUDE.md` и `AGENTS.md` сам целиком.
+   доверие проекта, `[features] hooks`) и прочитай `gauntlet/CLAUDE.md` и `AGENTS.md` (или
+   `gauntlet/adapters/codex/overlay/AGENTS.md`, если корневой `AGENTS.md` не создан) сам целиком.
 2. Прочитай план и последний отчёт. Запиши в план, как запускаются сессии шагов: версия Codex (`codex --version`), профиль
    прав `gauntlet` (или запасной вариант A — раздел A.7 адаптера), хуки доверены, `GAUNTLET_GUARD` не задан,
    `ORG_GRADLE_PROJECT_publicRepositories=true` в окружении запуска.
@@ -94,7 +95,9 @@
 
 ## Правила сессии для Codex (в промпт сессии шага, раздел «Правила сессии», вместо пунктов о Claude Code)
 - Первым сообщением приведи строку статуса хуков (`gauntlet status: [gauntlet] active - …`). Нет её — хуки не работают:
-  сообщи владельцу первой строкой и работай по разделу 3 `AGENTS.md` («Без хуков»); `guard: off` — сообщи и не трогай набор.
+  сообщи владельцу первой строкой, прочитай `gauntlet/CLAUDE.md` и `AGENTS.md` (или
+  `gauntlet/adapters/codex/overlay/AGENTS.md`, если корневой `AGENTS.md` не создан) и работай по его разделу 3
+  («Без хуков»); `guard: off` — сообщи и не трогай набор.
 - Роли — только `spawn_agent` с `agent_type` = `specifier` | `hardener` | `reviewer`, без истории родителя
   (`fork_turns: "none"`; в инструменте v1 — без `fork_context: true`); дождись итога каждой роли (`wait_agent`), не
   закрывай и не подгоняй её, её работу сам не делай. Других субагентов не создавай.

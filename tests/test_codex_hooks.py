@@ -1,0 +1,391 @@
+"""OpenAI Codex reference adapter hooks (codex_hooks.py), config.toml, and rendered codex.md."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+import kit
+
+CODEX_DIR = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "codex")
+CODEX_HOOKS = os.path.join(CODEX_DIR, "codex_hooks.py")
+CONFIG_TOML = os.path.join(CODEX_DIR, "files", ".codex", "config.toml")
+COORDINATOR_PROMPT = os.path.join(CODEX_DIR, "files", "coordinator-prompt.md")
+
+
+def patch_text(target, marker="*** Update File: ", indent=""):
+    return f"*** Begin Patch\n{indent}{marker}{target}\n@@\n-old\n+new\n*** End Patch"
+
+
+def heredoc_patch(target, binary="apply_patch"):
+    return f"{binary} <<'EOF'\n{patch_text(target)}\nEOF"
+
+
+def valid_card_report():
+    return (
+        "## Итог\nТочки входа проверены.\n\n"
+        "## Проверено (покрытие: 2 из 2 по чек-листу)\n"
+        "1. Ревизия — доказательство: `git rev-parse HEAD` -> deadbeef\n"
+        "2. Класс — доказательство: `src/App.java:1` «class App {}»\n\n"
+        "## Не проверено\n\n"
+        "## Вопросы и риски для координатора\n- нет\n"
+    )
+
+
+class CodexHooksTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = os.path.join(self.tmp.name, "proj")
+        unpacked = kit.kit()
+        for rel in (
+            ("gauntlet", "hooks", "guard.py"),
+            ("gauntlet", "CLAUDE.md"),
+            (".claude", "agents", "reviewer.md"),
+            (".claude", "agents", "hardener.md"),
+            (".claude", "agents", "specifier.md"),
+        ):
+            src = os.path.join(unpacked, *rel)
+            dst = os.path.join(self.project, *rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+
+    def hook_env(self, extra=None):
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.project)
+        env.pop("GAUNTLET_GUARD", None)
+        if extra:
+            env.update(extra)
+        return env
+
+    def run_hook(self, mode, event, env_extra=None):
+        proc = subprocess.run(
+            [sys.executable, "-I", CODEX_HOOKS, mode],
+            input=json.dumps(event, ensure_ascii=False),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=self.project,
+            env=self.hook_env(env_extra),
+        )
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def guard_decision(self, tool, tool_input, agent_type=None, cwd=None, env_extra=None):
+        ev = {
+            "hook_event_name": "PreToolUse",
+            "cwd": cwd or self.project,
+            "tool_name": tool,
+            "tool_input": tool_input,
+        }
+        if agent_type:
+            ev["agent_type"] = agent_type
+        code, stdout, stderr = self.run_hook("guard", ev, env_extra=env_extra)
+        self.assertEqual(code, 0, stderr)
+        if not stdout.strip():
+            return "allow", ""
+        payload = json.loads(stdout)["hookSpecificOutput"]
+        return payload["permissionDecision"], payload.get("permissionDecisionReason", "")
+
+    def test_context_session_start_without_root_agents_prefers_overlay_then_fallback(self):
+        kit.write(os.path.join(self.project, "GEMINI.md"), "# Gemini rules\n")
+        kit.write(os.path.join(self.project, "CLAUDE.md"), "@gauntlet/CLAUDE.md\n")
+        overlay = os.path.join(self.project, "gauntlet", "adapters", "codex", "overlay", "AGENTS.md")
+        fallback = os.path.join(self.project, "gauntlet", "adapters", "codex", "AGENTS.md")
+        kit.write(overlay, "OVERLAY_CODEX_INSTRUCTIONS\n")
+        kit.write(fallback, "FALLBACK_CODEX_INSTRUCTIONS\n")
+
+        code, out, err = self.run_hook("context", {"hook_event_name": "SessionStart"})
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.startswith("# "), "SessionStart context must start with '#' so Codex treats it as text")
+        self.assertIn("OVERLAY_CODEX_INSTRUCTIONS", out)
+        self.assertNotIn("FALLBACK_CODEX_INSTRUCTIONS", out)
+        self.assertIn("# gauntlet/CLAUDE.md", out)
+        self.assertLess(out.index("OVERLAY_CODEX_INSTRUCTIONS"), out.index("# gauntlet/CLAUDE.md"))
+
+        os.remove(overlay)
+        code, out_fb, err = self.run_hook("context", {"hook_event_name": "SessionStart"})
+        self.assertEqual(code, 0, err)
+        self.assertIn("FALLBACK_CODEX_INSTRUCTIONS", out_fb)
+        self.assertLess(out_fb.index("FALLBACK_CODEX_INSTRUCTIONS"), out_fb.index("# gauntlet/CLAUDE.md"))
+
+        os.remove(fallback)
+        code, out_rules_only, err = self.run_hook("context", {"hook_event_name": "SessionStart"})
+        self.assertEqual(code, 0, err)
+        self.assertIn("# gauntlet/CLAUDE.md", out_rules_only)
+
+    def test_context_session_start_with_root_agents_or_override_does_not_duplicate(self):
+        overlay = os.path.join(self.project, "gauntlet", "adapters", "codex", "overlay", "AGENTS.md")
+        kit.write(overlay, "OVERLAY_CODEX_INSTRUCTIONS\n")
+
+        for root_name in ("AGENTS.md", "agents.md", "AGENTS.override.md", "agents.override.md"):
+            with self.subTest(root_name=root_name):
+                root_path = os.path.join(self.project, root_name)
+                kit.write(root_path, "ROOT_CODEX_DOC\n")
+                try:
+                    code, out, err = self.run_hook("context", {"hook_event_name": "SessionStart"})
+                    self.assertEqual(code, 0, err)
+                    self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out)
+                    self.assertIn("# gauntlet/CLAUDE.md", out)
+                finally:
+                    os.remove(root_path)
+
+        missing_dir = os.path.join(self.tmp.name, "does-not-exist")
+        code, out, err = self.run_hook(
+            "context",
+            {"hook_event_name": "SessionStart"},
+            env_extra={"CLAUDE_PROJECT_DIR": missing_dir},
+        )
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out, "")
+
+    def test_context_subagent_start_injects_role_without_adapter_agents_doc(self):
+        overlay = os.path.join(self.project, "gauntlet", "adapters", "codex", "overlay", "AGENTS.md")
+        kit.write(overlay, "OVERLAY_CODEX_INSTRUCTIONS\n")
+
+        code, out_rev, err = self.run_hook("context", {"hook_event_name": "SubagentStart", "agent_type": "reviewer"})
+        self.assertEqual(code, 0, err)
+        self.assertIn("# Роль набора gauntlet: reviewer", out_rev)
+        self.assertNotIn("name: reviewer", out_rev)
+        self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out_rev)
+        self.assertIn("# gauntlet/CLAUDE.md", out_rev)
+
+        for card_type in ("precheck_mapper", "default", "review-repro"):
+            with self.subTest(agent_type=card_type):
+                code, out_card, err = self.run_hook(
+                    "context", {"hook_event_name": "SubagentStart", "agent_type": card_type}
+                )
+                self.assertEqual(code, 0, err)
+                self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out_card)
+                self.assertIn("# gauntlet/CLAUDE.md", out_card)
+
+    def test_guard_apply_patch_and_heredoc_protect_owned_and_user_paths_and_allow_tests(self):
+        denied_targets = (
+            ".codex/hooks.json",
+            ".codex/config.toml",
+            "GEMINI.md",
+            "QWEN.md",
+            "CLAUDE.md",
+            "AGENTS.md",
+            "AGENTS.override.md",
+            "gauntlet/config/gauntlet.properties",
+            "~/.codex/config.toml",
+            "$HOME/.codex/config.toml",
+        )
+        for target in denied_targets:
+            with self.subTest(tool="apply_patch", target=target):
+                decision, _ = self.guard_decision("apply_patch", {"command": patch_text(target, indent="  \t")})
+                self.assertEqual(decision, "deny")
+            with self.subTest(tool="heredoc", target=target):
+                decision, _ = self.guard_decision("Bash", {"command": heredoc_patch(target)})
+                self.assertEqual(decision, "deny")
+
+        subdir = os.path.join(self.project, "src")
+        os.makedirs(subdir, exist_ok=True)
+        decision, _ = self.guard_decision(
+            "apply_patch", {"command": patch_text("../.codex/hooks.json", marker="*** Delete File: ")}, cwd=subdir
+        )
+        self.assertEqual(decision, "deny")
+        decision, _ = self.guard_decision(
+            "Bash", {"command": f"cd .codex && {heredoc_patch('hooks.json', binary='applypatch')}"}
+        )
+        self.assertEqual(decision, "deny")
+
+        self.assertEqual(
+            self.guard_decision("apply_patch", {"command": patch_text("src/test/java/ATest.java")})[0], "allow"
+        )
+        self.assertEqual(
+            self.guard_decision("Bash", {"command": heredoc_patch("src/test/java/ATest.java")})[0], "allow"
+        )
+        self.assertEqual(
+            self.guard_decision("apply_patch", {"command": patch_text("src/test/java/ATest.java")}, "hardener")[0],
+            "allow",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch", {"command": patch_text("src/main/java/A.java", marker="*** Move to: ")}, "hardener"
+            )[0],
+            "deny",
+        )
+        for ro_role in ("reviewer", "precheck_mapper", "review_repro"):
+            with self.subTest(ro_role=ro_role):
+                self.assertEqual(
+                    self.guard_decision("apply_patch", {"command": patch_text("src/test/java/ATest.java")}, ro_role)[0],
+                    "deny",
+                )
+
+    def test_guard_bash_apply_patch_without_body_and_interactive_shells(self):
+        for cmd in (
+            "apply_patch < /tmp/x.patch",
+            "cat /tmp/x.patch | apply_patch",
+            'env apply_patch "$PATCH_TEXT"',
+            "bash -lc 'apply_patch < /tmp/x.patch'",
+            "bash",
+            "python3",
+            "bash -i",
+            "zsh -il",
+        ):
+            with self.subTest(cmd=cmd):
+                decision, reason = self.guard_decision("Bash", {"command": cmd})
+                self.assertEqual(decision, "deny")
+                self.assertIn("[gauntlet codex]", reason)
+
+        for safe_cmd in ("rg apply_patch src/", "git log -n 5 -S apply_patch"):
+            with self.subTest(safe_cmd=safe_cmd):
+                self.assertEqual(self.guard_decision("Bash", {"command": safe_cmd})[0], "allow")
+
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch",
+                {"command": patch_text(".codex/hooks.json")},
+                env_extra={"GAUNTLET_GUARD": "off"},
+            )[0],
+            "allow",
+        )
+
+    def test_guard_spawn_agent_v1_and_v2_and_nested_subagents(self):
+        self.assertEqual(self.guard_decision("spawn_agent", {"agent_type": "reviewer"})[0], "allow")
+        self.assertEqual(
+            self.guard_decision("spawn_agent", {"agent_type": "reviewer", "fork_context": False})[0], "allow"
+        )
+        self.assertEqual(
+            self.guard_decision("spawn_agent", {"agent_type": "reviewer", "fork_context": True})[0], "deny"
+        )
+
+        self.assertEqual(
+            self.guard_decision("collaborationspawn_agent", {"agent_type": "precheck_refuter", "task_name": "check"})[0],
+            "deny",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "collaborationspawn_agent",
+                {"agent_type": "precheck_refuter", "task_name": "check", "fork_turns": "all"},
+            )[0],
+            "deny",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "collaborationspawn_agent",
+                {"agent_type": "precheck_refuter", "task_name": "check", "fork_turns": "none"},
+            )[0],
+            "allow",
+        )
+
+        for caller in ("reviewer", "hardener", "precheck_critic", "review_repro"):
+            with self.subTest(caller=caller):
+                self.assertEqual(
+                    self.guard_decision(
+                        "spawn_agent",
+                        {"agent_type": "precheck_mapper", "fork_turns": "none"},
+                        agent_type=caller,
+                    )[0],
+                    "deny",
+                )
+
+    def test_report_card_returns_twice_with_exit_2_then_releases_and_checks_reviewer(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+
+        code, out, err = self.run_hook(
+            "report",
+            {"agent_type": "precheck_mapper", "agent_id": "card-ok", "last_assistant_message": valid_card_report()},
+        )
+        self.assertEqual((code, out, err), (0, "", ""))
+
+        incomplete = (
+            "## Итог\nЧастично.\n\n"
+            "## Проверено (покрытие: 1 из 2 по чек-листу)\n"
+            "1. Утверждение без доказательства\n\n"
+            "## Не проверено\n\n"
+            "## Вопросы и риски для координатора\n- нет\n"
+        )
+        c1, o1, e1 = self.run_hook(
+            "report", {"agent_type": "precheck_mapper", "agent_id": "card-bad", "last_assistant_message": incomplete}
+        )
+        self.assertEqual(c1, 2)
+        self.assertEqual(o1, "")
+        self.assertIn("возврат 1 из 2", e1)
+        self.assertIn("утверждение 1 без «доказательство:»", e1)
+        self.assertIn("раздел «Не проверено» пуст", e1)
+
+        c2, _, e2 = self.run_hook(
+            "report", {"agent_type": "precheck_mapper", "agent_id": "card-bad", "last_assistant_message": incomplete}
+        )
+        self.assertEqual(c2, 2)
+        self.assertIn("возврат 2 из 2", e2)
+
+        c3, o3, e3 = self.run_hook(
+            "report", {"agent_type": "precheck_mapper", "agent_id": "card-bad", "last_assistant_message": incomplete}
+        )
+        self.assertEqual(c3, 0)
+        self.assertEqual(e3, "")
+        self.assertIn("после 2 возвратов", json.loads(o3)["systemMessage"])
+
+        c_empty, o_empty, _ = self.run_hook("report", {"agent_type": "precheck_mapper", "agent_id": "card-empty"})
+        self.assertEqual(c_empty, 0)
+        self.assertIn("systemMessage", json.loads(o_empty))
+
+        for verdict in ("APPROVED", "CHANGES REQUESTED"):
+            with self.subTest(verdict=verdict):
+                rev_ok = f"VERDICT: {verdict}\nОсмотрено: файлы диффа 3 из 3, фичи 1 из 1\nResidual risks: нет\n"
+                rc, _, _ = self.run_hook(
+                    "report", {"agent_type": "reviewer", "agent_id": f"rev-{verdict}", "last_assistant_message": rev_ok}
+                )
+                self.assertEqual(rc, 0)
+
+        rc_bad, _, err_bad = self.run_hook(
+            "report",
+            {
+                "agent_type": "reviewer",
+                "agent_id": "rev-missing",
+                "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n",
+            },
+        )
+        self.assertEqual(rc_bad, 2)
+        self.assertIn("Осмотрено", err_bad)
+
+    def test_selftest_passes_and_ignores_gauntlet_guard_off_in_environment(self):
+        r = kit.run([sys.executable, "-I", CODEX_HOOKS, "selftest", self.project])
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("selftest: PASSED", r.out)
+
+        r_default = kit.run([sys.executable, "-I", CODEX_HOOKS, "selftest"], cwd=self.project)
+        self.assertEqual(r_default.code, 0, r_default)
+        self.assertIn("selftest: PASSED", r_default.out)
+
+        env_off = dict(os.environ, GAUNTLET_GUARD="off")
+        r_off = kit.run([sys.executable, "-I", CODEX_HOOKS, "selftest", self.project], env=env_off)
+        self.assertEqual(r_off.code, 0, r_off)
+        self.assertIn("selftest: PASSED", r_off.out)
+
+        decision, _ = self.guard_decision("Bash", {"command": f"cd ~ && {heredoc_patch('.codex/config.toml')}"})
+        self.assertEqual(decision, "deny")
+
+        for bad_stdin in ("[]", "null", "42", "not-json"):
+            with self.subTest(stdin=bad_stdin):
+                r_bad = kit.run([sys.executable, "-I", CODEX_HOOKS, "guard"], cwd=self.project, input=bad_stdin)
+                self.assertEqual((r_bad.code, r_bad.out), (0, ""))
+
+    def test_config_toml_and_rendered_codex_adapter_match_sources(self):
+        parsed = tomllib.loads(kit.read(CONFIG_TOML))
+        roots = parsed["permissions"]["gauntlet"]["filesystem"][":workspace_roots"]
+        for doc in ("CLAUDE.md", "GEMINI.md", "QWEN.md", "AGENTS.md", "AGENTS.override.md"):
+            self.assertEqual(roots.get(doc), "read", doc)
+
+        coord = kit.read(COORDINATOR_PROMPT)
+        self.assertIn("gauntlet/adapters/codex/overlay/AGENTS.md", coord)
+
+        rendered_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "codex.md")
+        before = kit.read(rendered_path)
+        with tempfile.TemporaryDirectory() as tmp:
+            work = os.path.join(tmp, "adapters", "codex")
+            shutil.copytree(CODEX_DIR, work)
+            r = kit.run([sys.executable, "-I", os.path.join(work, "render.py")], cwd=work)
+            self.assertEqual(r.code, 0, r)
+            rebuilt = kit.read(os.path.join(tmp, "adapters", "codex.md"))
+        self.assertEqual(before, rebuilt, "docs/drafts/round23/adapters/codex.md is out of sync with render.py")
+
+
+if __name__ == "__main__":
+    unittest.main()

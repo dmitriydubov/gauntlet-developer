@@ -28,7 +28,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^(specifier|hardener|reviewer|precheck_[a-z_]+|review_repro)$",
+        "matcher": "^(specifier|hardener|reviewer|checker|precheck[-_][a-z_-]+|review[-_]repro)$",
         "hooks": [
           {
             "type": "command",
@@ -77,7 +77,7 @@
         ]
       },
       {
-        "matcher": "^(precheck_[a-z_]+|review_repro|reviewer)$",
+        "matcher": "^(precheck[-_][a-z_-]+|review[-_]repro|checker|reviewer)$",
         "hooks": [
           {
             "type": "command",

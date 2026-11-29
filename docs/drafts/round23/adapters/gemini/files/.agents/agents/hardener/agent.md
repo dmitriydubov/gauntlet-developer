@@ -30,7 +30,7 @@ hooks:
    Edit, Write → `replace_file_content`, `multi_replace_file_content`, `write_to_file`; Bash → `run_command`.
 3. «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в `./hooks.json`
    (`mutationGate`). Срабатывает ли он при конце сабагента, не подтверждено. Поэтому перед итогом выполни сам
-   `./gradlew mutationGate --console=plain 2>&1 | tee /tmp/mutation-gate.log` (из каталога модуля, если задан
+   `./gradlew mutationGate --console=plain > /tmp/mutation-gate.log 2>&1` (из каталога модуля, если задан
    `module`) и приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^gauntlet: ' /tmp/mutation-gate.log`.
    Красный `mutationGate` — работа роли не сделана, так и пиши.
 4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но

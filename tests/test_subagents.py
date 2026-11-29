@@ -176,6 +176,9 @@ class RoleFormats(unittest.TestCase):
         for reason in unchecked_reasons(report_format()):                    # the three reasons of the core
             self.assertIn(reason, risks.group(1))
         self.assertIn("APPROVED only with N из N", output)
+        gather = chapter(os.path.join(AGENTS, "reviewer.md"), "Gather evidence first")
+        self.assertIn("--verify-green gauntletFast", gather)
+        self.assertNotIn("stat -c", gather)
         self.assert_core_has_card("4.5")
 
     def test_the_hardener_quotes_the_gate_lines_before_and_after_and_the_mutant_each_test_kills(self):

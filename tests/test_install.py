@@ -12,6 +12,9 @@ P = '"$CLAUDE_PROJECT_DIR/gauntlet/hooks/'          # how the kit itself spells 
 GUARD = f'python3 {P}guard.py"'
 FAST = f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1700'
 MUTATION = f'python3 {P}stop_gate.py" --task mutationGate --max-attempts 2 --timeout 3300'
+REPORT_CHECK_HOOK = 'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
+PRETOOL_HOOKS = [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]
+SUBAGENT_HOOKS = [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]
 # the guarded builds as the Stop hook resolves them after the install (its MODULES; [] = the build at the root)
 HOOK_MODULES = ("import importlib.util, json, sys\n"
                 "sys.dont_write_bytecode = True\n"
@@ -87,12 +90,12 @@ class FreshInstall(InstallCase):
         self.assertEqual(r.code, 0, r)
         s = p.settings()
         self.assertIs(s["disableAllHooks"], False)
-        self.assertEqual(p.hooks("PreToolUse"), [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)])
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
         self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
-        self.assertEqual(p.hooks("SubagentStop"), [("^hardener$", MUTATION, 7200)])
+        self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
         self.assertIn("Bash(gh pr merge:*)", s["permissions"]["deny"])
         for rel in (".claude/agents/hardener.md", ".claude/agents/reviewer.md", ".claude/agents/specifier.md",
-                    ".github/workflows/gauntlet.yml"):
+                    ".claude/agents/checker.md", ".github/workflows/gauntlet.yml"):
             self.assertTrue(os.path.isfile(p.path(rel)), rel)
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/CLAUDE.md\n")
         self.assertFalse(os.path.exists(p.path("gauntlet/claude")))
@@ -105,8 +108,12 @@ class FreshInstall(InstallCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     p = Project(tmp, modules=modules)
                     self.assertEqual(p.install().code, 0)
+                    self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
                     self.assertEqual(p.hooks("Stop")[0][2], stop)
-                    self.assertEqual(p.hooks("SubagentStop")[0][2], subagent)
+                    self.assertEqual(p.hooks("SubagentStop"), [
+                        ("^hardener$", MUTATION, subagent),
+                        ("^checker$", REPORT_CHECK_HOOK, 60),
+                    ])
 
     def test_not_a_gradle_project_is_refused(self):
         p = self.project(build=False)
@@ -136,7 +143,7 @@ class FreshInstall(InstallCase):
 class Upgrade(InstallCase):
 
     def test_installed_hooks_are_refreshed_in_place(self):
-        # what revision 4.2 installed: the SubagentStop budget was 3600 s
+        # what revision 4.2 installed: the SubagentStop budget was 3600 s and checker report_check --hook was absent
         p = self.project()
         p.settings({"hooks": {
             "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(GUARD)]}],
@@ -144,9 +151,32 @@ class Upgrade(InstallCase):
                                      timeout=1600)]}],
             "SubagentStop": [{"matcher": "^hardener$", "hooks": [hook(MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("PreToolUse"), [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)])
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
         self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
-        self.assertEqual(p.hooks("SubagentStop"), [("^hardener$", MUTATION, 7200)])
+        self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
+
+    def test_combined_group_splits_into_distinct_matchers_in_both_orders(self):
+        cases = (
+            ("SubagentStop", [hook(MUTATION, timeout=3600), hook(REPORT_CHECK_HOOK, timeout=60)],
+             [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]),
+            ("SubagentStop", [hook(REPORT_CHECK_HOOK, timeout=60), hook(MUTATION, timeout=3600)],
+             [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
+            ("PreToolUse", [hook(GUARD), hook(REPORT_CHECK_HOOK, timeout=30)],
+             [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]),
+            ("PreToolUse", [hook(REPORT_CHECK_HOOK, timeout=30), hook(GUARD)],
+             [("^SubagentHandback$", REPORT_CHECK_HOOK, 60), ("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)]),
+        )
+        for event, combined, expected in cases:
+            for initial_matcher in (None, "^(hardener|checker)$", "^checker$", "^hardener$"):
+                with self.subTest(event=event, initial_matcher=initial_matcher, first=combined[0]["command"]), \
+                        tempfile.TemporaryDirectory() as tmp:
+                    p = Project(tmp)
+                    grp = {"hooks": json.loads(json.dumps(combined))}
+                    if initial_matcher is not None:
+                        grp["matcher"] = initial_matcher
+                    p.settings({"hooks": {event: [grp]}})
+                    self.assertEqual(p.install().code, 0)
+                    self.assertEqual(p.hooks(event), expected)
 
     def test_second_run_changes_nothing(self):
         p = self.project(modules="core,adapter")
@@ -159,10 +189,64 @@ class Upgrade(InstallCase):
 
     def test_relative_spelling_of_a_managed_hook_is_not_duplicated(self):
         p = self.project()
-        p.settings({"hooks": {"SubagentStop": [{"matcher": "^hardener$", "hooks": [
-            hook("python3 ./gauntlet/hooks/stop_gate.py --task mutationGate --timeout 3300", timeout=3600)]}]}})
+        p.settings({"hooks": {"SubagentStop": [
+            {"matcher": "^hardener$", "hooks": [
+                hook("python3 ./gauntlet/hooks/stop_gate.py --task mutationGate --timeout 3300", timeout=3600)]},
+            {"matcher": "^checker$", "hooks": [
+                hook("python3 ./gauntlet/tools/report_check.py --hook", timeout=45)]},
+        ]}})
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("SubagentStop"), [("^hardener$", MUTATION, 7200)])
+        self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
+
+    def test_async_and_exec_form_managed_hooks_upgrade_to_single_synchronous_call(self):
+        # Claude Code supports `async: true`, `onFailure: "block"`, and exec-form `{"command": "python3", "args": [...]}`.
+        # Upgrading must strip `async`/`once`/`args`, preserve explicit `onFailure: "block"` (even on the second copy of
+        # a collapsed duplicate, while dropping non-block `onFailure`), and leave user exec-form hooks untouched.
+        user_run = hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--run", "/tmp/c.md"])
+        user_inline = hook("python3", args=["-c", "print('gauntlet/tools/report_check.py')"])
+        p = self.project()
+        p.settings({"hooks": {
+            "PreToolUse": [
+                {"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+                 "hooks": [hook("/usr/bin/python3", args=["-I", "$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py"],
+                                **{"async": True, "once": True, "onFailure": "block"})]},
+                {"matcher": "^SubagentHandback$",
+                 "hooks": [hook(REPORT_CHECK_HOOK, timeout=60, **{"async": True, "onFailure": "ignore"})]},
+            ],
+            "SubagentStop": [
+                {"matcher": "^checker$", "hooks": [
+                    hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--hook"],
+                         timeout=30, **{"async": True}),
+                    hook("$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", args=["--hook"],
+                         **{"onFailure": "block"}),
+                    user_run,
+                    user_inline,
+                ]},
+            ],
+        }})
+        self.assertEqual(p.install().code, 0)
+        s = p.settings()["hooks"]
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
+        pre_by_cmd = {entry["command"]: entry for grp in s["PreToolUse"] for entry in grp["hooks"]}
+        self.assertEqual(pre_by_cmd[GUARD].get("onFailure"), "block")
+        self.assertNotIn("onFailure", pre_by_cmd[REPORT_CHECK_HOOK])
+        for grp in s["PreToolUse"]:
+            for entry in grp["hooks"]:
+                self.assertNotIn("async", entry)
+                self.assertNotIn("once", entry)
+                self.assertNotIn("args", entry)
+
+        sub_entries = [entry for grp in s["SubagentStop"] for entry in grp["hooks"]]
+        managed_sub = {entry["command"]: entry for entry in sub_entries if entry.get("command") in (MUTATION, REPORT_CHECK_HOOK)}
+        self.assertEqual(len(managed_sub), 2, sub_entries)
+        self.assertEqual(managed_sub[REPORT_CHECK_HOOK].get("onFailure"), "block")
+        self.assertNotIn("onFailure", managed_sub[MUTATION])
+        for entry in managed_sub.values():
+            self.assertNotIn("async", entry)
+            self.assertNotIn("args", entry)
+        self.assertIn(user_run, sub_entries)
+        self.assertIn(user_inline, sub_entries)
+        self.assertEqual(len(sub_entries), 4, sub_entries)
 
     def test_permissions_are_united_and_the_user_s_rules_stay(self):
         p = self.project()
@@ -190,7 +274,10 @@ class Upgrade(InstallCase):
 
 class UserHooksStayUntouched(InstallCase):
 
-    def assert_kept(self, event, user_commands, managed, matcher=None):
+    def assert_kept(self, event, user_commands, managed, matcher=None, extra_managed=None):
+        if extra_managed is None:
+            table = {"PreToolUse": PRETOOL_HOOKS, "SubagentStop": SUBAGENT_HOOKS}.get(event, ())
+            extra_managed = [cmd for _, cmd, _ in table if cmd != managed]
         p = self.project()
         group = {"hooks": [hook(c) for c in user_commands]}
         if matcher:
@@ -202,7 +289,9 @@ class UserHooksStayUntouched(InstallCase):
         for c in user_commands:
             self.assertIn(c, commands)
         self.assertEqual(commands.count(managed), 1, commands)
-        self.assertEqual(len(commands), len(user_commands) + 1, commands)
+        for em in extra_managed:
+            self.assertEqual(commands.count(em), 1, commands)
+        self.assertEqual(len(commands), len(user_commands) + 1 + len(extra_managed), commands)
         return p
 
     def test_commands_that_only_mention_a_hook_script(self):
@@ -222,6 +311,14 @@ class UserHooksStayUntouched(InstallCase):
     def test_stop_gate_followed_by_another_command(self):
         self.assert_kept("SubagentStop", [f"{MUTATION}; ./tools/audit", f"{MUTATION} --profile ci"], MUTATION,
                          matcher="^hardener$")
+
+    def test_report_check_non_hook_and_compound_commands_stay_untouched(self):
+        self.assert_kept("SubagentStop", [
+            'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --run /tmp/card.md',
+            f"{REPORT_CHECK_HOOK} && ./tools/audit",
+            f"{REPORT_CHECK_HOOK} --json",
+            'python3 "$CLAUDE_PROJECT_DIR/legacy-gauntlet/tools/report_check.py" --hook',
+        ], REPORT_CHECK_HOOK, matcher="^checker$")
 
     def test_operator_glued_to_an_option_value_is_a_compound_command(self):
         # shlex reads `3300&&./tools/audit` as ONE word: it is no timeout, and the user's auditor must survive
@@ -245,7 +342,7 @@ class UserHooksStayUntouched(InstallCase):
         p.settings({"hooks": {"SubagentStop": [{"matcher": "^(hardener|reviewer)$",
                                                  "hooks": [hook(auditor), hook(MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("SubagentStop"), [("^(hardener|reviewer)$", auditor, None), ("^hardener$", MUTATION, 7200)])
+        self.assertEqual(p.hooks("SubagentStop"), [("^(hardener|reviewer)$", auditor, None), *SUBAGENT_HOOKS])
 
     def test_kit_hook_held_twice_runs_once_and_the_user_s_own_repeats_stay(self):
         # Stop ran the gate twice per stop when the user's file held the kit's hook twice
@@ -259,7 +356,11 @@ class UserHooksStayUntouched(InstallCase):
              [(None, user, None), (None, user, None), (None, FAST, 1800)]),
             ("SubagentStop", [{"matcher": "^(hardener|reviewer)$", "hooks": [hook(user), hook(MUTATION)]},
                               {"matcher": "^hardener$", "hooks": [hook(MUTATION, timeout=3600)]}],
-             [("^(hardener|reviewer)$", user, None), ("^hardener$", MUTATION, 7200)]),
+             [("^(hardener|reviewer)$", user, None), *SUBAGENT_HOOKS]),
+            ("SubagentStop", [{"matcher": "^checker$", "hooks": [
+                hook(REPORT_CHECK_HOOK, timeout=60),
+                hook("python3 gauntlet/tools/report_check.py --hook", timeout=30)]}],
+             [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
         )
         for event, groups, expected in cases:
             with self.subTest(groups=groups), tempfile.TemporaryDirectory() as tmp:
@@ -345,6 +446,10 @@ class SettingsThatCannotBeMerged(InstallCase):
         ('{"hooks": {"Stop": [{"hooks": ["./audit"]}]}}', '"hooks"."Stop"[0]."hooks"[0] is a string, not an object'),
         ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 5}]}]}}',
          '"hooks"."Stop"[0]."hooks"[0]."command" is a number, not a string'),
+        ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3", "args": "--hook"}]}]}}',
+         '"hooks"."Stop"[0]."hooks"[0]."args" is not an array of strings'),
+        ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3", "args": [1]}]}]}}',
+         '"hooks"."Stop"[0]."hooks"[0]."args" is not an array of strings'),
         ('{"hooks": {"PostToolUse": null}}', '"hooks"."PostToolUse" is null, not an array'),
         ('{"permissions": null}', '"permissions" is null, not an object'),
         ('{"permissions": {"allow": "Bash(git:*)"}}', '"permissions"."allow" is not an array of strings'),
@@ -414,7 +519,7 @@ class SymbolicLinks(InstallCase):
         for missing in ("gauntlet/ci/gauntlet.yml", "gauntlet/ci/gauntlet-kit.yml",
                         "gauntlet/claude/settings.json", "gauntlet/claude/agents/specifier.md",
                         "gauntlet/claude/agents/hardener.md", "gauntlet/claude/agents/reviewer.md",
-                        "gauntlet/claude/agents/checker.md"):
+                        "gauntlet/claude/agents/checker.md", "gauntlet/tools/report_check.py"):
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
                 p = Project(tmp)
                 os.remove(p.path(missing))
@@ -541,6 +646,56 @@ class SymbolicLinks(InstallCase):
                     self.assertEqual(kit.read(os.path.join(proj, managed)),
                                      kit.read(os.path.join(kit.kit(), managed)), managed)
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
+
+    def test_clean_upgrade_from_released_4_10_0_updates_workflows_and_roles_in_place(self):
+        import subprocess
+        released_4_10_0 = "60b0b364616ccadaa1d7e6c0b056d95187f95a55"
+        r_git = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_4_10_0}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_git.returncode, "the released 4.10.0 bundle is read from git history: "
+                         + r_git.stderr.decode("utf-8", "replace"))
+        self.assertTrue(r_git.stdout.startswith("# Бандл эталонного набора gauntlet (ревизия 4.10.0 ".encode("utf-8")))
+        old_bundle = os.path.join(self.tmp.name, "bundle-4100.md")
+        with open(old_bundle, "wb") as f:
+            f.write(r_git.stdout)
+        old_kit = kit.unpack(old_bundle, os.path.join(self.tmp.name, "kit-4100"))
+
+        for keep_manifest in (True, False):
+            with self.subTest(keep_manifest=keep_manifest):
+                proj = os.path.join(self.tmp.name, f"proj-4100-{keep_manifest}")
+                shutil.copytree(os.path.join(old_kit, "gauntlet"), os.path.join(proj, "gauntlet"))
+                os.makedirs(os.path.join(proj, "gauntlet", "claude"))
+                shutil.copy(os.path.join(old_kit, ".claude", "settings.json"),
+                            os.path.join(proj, "gauntlet", "claude", "settings.json"))
+                shutil.copytree(os.path.join(old_kit, ".claude", "agents"),
+                                os.path.join(proj, "gauntlet", "claude", "agents"))
+                os.makedirs(os.path.join(proj, "gauntlet", "ci"))
+                for wf in ("gauntlet.yml", "gauntlet-kit.yml"):
+                    shutil.copy(os.path.join(old_kit, ".github", "workflows", wf),
+                                os.path.join(proj, "gauntlet", "ci", wf))
+                kit.set_property(proj, "module", "")
+                kit.write(os.path.join(proj, "build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
+                self.assertEqual(kit.run(["bash", "gauntlet/install.sh"], cwd=proj).code, 0)
+                if not keep_manifest:
+                    os.remove(os.path.join(proj, ".claude", ".gauntlet-manifest.json"))
+
+                shutil.rmtree(os.path.join(proj, "gauntlet"))
+                staged_new = kit.copy_kit(os.path.join(self.tmp.name, f"staged-4110-{keep_manifest}"))
+                shutil.move(os.path.join(staged_new, "gauntlet"), os.path.join(proj, "gauntlet"))
+                kit.set_property(proj, "module", "")
+
+                r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
+                self.assertEqual(r2.code, 0, r2)
+                for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
+                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
+                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                    self.assertEqual(kit.read(os.path.join(proj, managed)),
+                                     kit.read(os.path.join(kit.kit(), managed)), managed)
+                    self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
+                hooks = [(g.get("matcher"), h["command"], h.get("timeout"))
+                         for g in json.loads(kit.read(os.path.join(proj, ".claude", "settings.json")))["hooks"]["SubagentStop"]
+                         for h in g.get("hooks", [])]
+                self.assertEqual(hooks, SUBAGENT_HOOKS)
 
 
 if __name__ == "__main__":

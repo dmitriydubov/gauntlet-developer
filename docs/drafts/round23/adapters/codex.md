@@ -133,15 +133,15 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
 
 ### A.5. Как переиспользуются файлы набора, а не копируются
 
-- `gauntlet/CLAUDE.md` целиком попадает в контекст хуком `SessionStart` (`codex_hooks.py context`, `startup|clear|compact`;
-  после сжатия контекста — снова; в мульти-вендорном репозитории без корневого `AGENTS.md` перед ним подаётся
-  `gauntlet/adapters/codex/overlay/AGENTS.md`) и хуком `SubagentStart` — в контекст каждой роли и карточки.
+- `gauntlet/CLAUDE.md` (< 24 КБ) целиком попадает в контекст хуком `SessionStart` (`codex_hooks.py context`,
+  `startup|clear|compact`; после сжатия контекста — снова; в мульти-вендорном репозитории без корневого `AGENTS.md` перед
+  ним подаётся `gauntlet/adapters/codex/overlay/AGENTS.md`) и хуком `SubagentStart` — в контекст пишущих и проверяющих
+  ролей сессии (`specifier`, `hardener`, `reviewer`), тогда как карточки только для чтения (`precheck_*`, `review_repro`,
+  `checker`) вместо полного `gauntlet/CLAUDE.md` получают короткую памятку по построчному поиску в `gauntlet/SOURCES.md`.
   `additionalContextLimit: 0` передаёт текст полностью (иначе Codex сохраняет больше ~2500 токенов в файл и показывает
   модели начало и конец). Повтор после сжатия документация обещает только корневой сессии: долгая роль после сжатия своего
-  контекста текст роли может потерять (D.4). Цена — около 68 КБ текста в контексте каждой сессии и каждой роли или
-  карточки; документация советует `0` только хуку со строгим пределом вывода — здесь предел задаёт сам `gauntlet/CLAUDE.md`.
-  `AGENTS.md` правил не дублирует: в нём краткий перечень с номерами правил, замены для Codex и запасной путь на случай,
-  если хуки не сработали.
+  контекста текст роли может потерять (D.4). `AGENTS.md` правил не дублирует: в нём краткий перечень с номерами правил,
+  замены для Codex и запасной путь на случай, если хуки не сработали.
 - Роли: текст `.claude/agents/<роль>.md` (без frontmatter Claude Code) кладёт в контекст роли хук `SubagentStart`; в
   `developer_instructions` агента Codex — только поправки для Codex, правило тщательности и форма итога.
 - Хуки: `.codex/hooks.json` вызывает `gauntlet/hooks/session_start.sh`, `guard.py` (через прослойку), `stop_gate.py` —
@@ -271,7 +271,7 @@ writable_roots = ["/home/<пользователь>/.gradle"]   # абсолют
     ],
     "SubagentStart": [
       {
-        "matcher": "^(specifier|hardener|reviewer|precheck_[a-z_]+|review_repro)$",
+        "matcher": "^(specifier|hardener|reviewer|checker|precheck[-_][a-z_-]+|review[-_]repro)$",
         "hooks": [
           {
             "type": "command",
@@ -320,7 +320,7 @@ writable_roots = ["/home/<пользователь>/.gradle"]   # абсолют
         ]
       },
       {
-        "matcher": "^(precheck_[a-z_]+|review_repro|reviewer)$",
+        "matcher": "^(precheck[-_][a-z_-]+|review[-_]repro|checker|reviewer)$",
         "hooks": [
           {
             "type": "command",
@@ -449,12 +449,14 @@ Codex не запускалась.
                           (precheck_*, review_repro) судятся с правами reviewer (только чтение). spawn_agent:
                           роль или карточка набора запускается только без истории родителя, а сами роли и карточки
                           своих субагентов не запускают.
-  codex_hooks.py context  SessionStart / SubagentStart: печатает gauntlet/CLAUDE.md (а на SessionStart при
-                          отсутствии корневого AGENTS.md или AGENTS.override.md - ещё и инструкцию адаптера из
-                          gauntlet/adapters/codex/overlay/AGENTS.md или gauntlet/adapters/codex/AGENTS.md), а
-                          субагенту-роли ещё и .claude/agents/<agent_type>.md - тексты набора попадают в контекст
-                          без копии.
-  codex_hooks.py report   SubagentStop карточек и reviewer: проверяет форму отчёта (core.md, разделы 3 и 4.5).
+  codex_hooks.py context  SessionStart / SubagentStart: печатает gauntlet/CLAUDE.md (на SessionStart при отсутствии
+                          корневого AGENTS.md или AGENTS.override.md - ещё и инструкцию адаптера из
+                          gauntlet/adapters/codex/overlay/AGENTS.md или gauntlet/adapters/codex/AGENTS.md), субагенту
+                          роли - .claude/agents/<agent_type>.md, а карточкам только для чтения (precheck_*,
+                          review_repro/review-repro, checker) - компактную памятку по gauntlet/SOURCES.md вместо
+                          повторной подачи всего gauntlet/CLAUDE.md.
+  codex_hooks.py report   SubagentStop карточек и reviewer: проверяет форму отчёта (core.md, разделы 3 и 4.5, включая
+                          «доказательство:» и канонические строки «- файл:/команда:/источник:»).
                           Форма не та - возвращает субагента с перечнем недостающего (exit 2), не больше двух
                           раз на агента; дальше отпускает с предупреждением, а координатор ставит «не проверено».
   codex_hooks.py selftest [<project>]
@@ -473,8 +475,8 @@ import subprocess
 import sys
 import tempfile
 
-READ_ONLY_AGENTS = re.compile(r"^(precheck_[a-z_]+|review_repro)$")
-KIT_AGENTS = re.compile(r"^(specifier|hardener|reviewer|precheck_[a-z_]+|review_repro)$")
+READ_ONLY_AGENTS = re.compile(r"^(precheck[-_][a-z_-]+|review[-_]repro|checker)$")
+KIT_AGENTS = re.compile(r"^(specifier|hardener|reviewer|checker|precheck[-_][a-z_-]+|review[-_]repro)$")
 # Маркеры codex-rs/apply-patch/src/parser.rs; парсер сравнивает их с обрезанной строкой (streaming_parser.rs).
 PATCH_MARKERS = ("*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: ")
 APPLY_PATCH_WORD = re.compile(r"(?<![\w.-])(?:apply_patch|applypatch)(?![\w.-])")
@@ -491,6 +493,15 @@ SPAWN_TOOL = re.compile(r"spawn_agent$")
 INTERACTIVE = {"bash", "sh", "zsh", "dash", "ksh", "fish", "python", "python3", "node", "perl", "ruby", "irb"}
 CODEX_AGENTS_PATHS = ("gauntlet/adapters/codex/overlay/AGENTS.md", "gauntlet/adapters/codex/AGENTS.md")
 CARD_SECTIONS = ("## Итог", "## Проверено (покрытие:", "## Не проверено", "## Вопросы и риски для координатора")
+SECTION3_EVIDENCE = re.compile(r"^[ \t]*[-*][ \t]+(?:файл|команда|источник)[ \t]*:[ \t]*\S", re.M | re.I)
+INLINE_EVIDENCE = re.compile(r"доказательство[ \t]*:[ \t]*\S", re.I)
+CARD_SOURCES_NOTE = (
+    "# Источники документации для карточки только для чтения (правило 12)\n\n"
+    "Технологические источники и порядок офлайн-замен — в `gauntlet/SOURCES.md`: выбирай только нужные строки через "
+    "`rg -i '<технология>' gauntlet/SOURCES.md` и читай «Правила проверки источников по версии» в конце файла, не "
+    "загружая весь `gauntlet/SOURCES.md` или `gauntlet/CLAUDE.md` целиком. Предметные источники — раздел «Источники "
+    "документации» в `gauntlet/CLAUDE.md`."
+)
 MAX_RETURNS = 2
 
 
@@ -649,13 +660,18 @@ def context(event):
     parts = []
     root = project()
     role = event.get("agent_type") or ""
-    if event.get("hook_event_name") == "SubagentStart":
+    is_subagent = event.get("hook_event_name") == "SubagentStart"
+    if is_subagent:
         if re.fullmatch(r"[a-z_]+", role):
             text = read_text(os.path.join(root, ".claude", "agents", role + ".md"))
             if text:
                 text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)   # frontmatter - настройка Claude Code
                 parts.append(f"# Роль набора gauntlet: {role} (текст .claude/agents/{role}.md; поправки для Codex - "
                              f"в developer_instructions роли, они главнее там, где расходятся)\n\n{text}")
+        if READ_ONLY_AGENTS.match(role):
+            if os.path.isdir(os.path.join(root, "gauntlet")):
+                parts.append(CARD_SOURCES_NOTE)
+            return "\n\n".join(parts)
     elif not has_root_agents_doc(root):
         for rel in CODEX_AGENTS_PATHS:
             agents = read_text(os.path.join(root, *rel.split("/")))
@@ -680,9 +696,10 @@ def card_gaps(text):
         claims = re.split(r"^(?=\d+\. )", checked.group(1), flags=re.M)
         for claim in claims:
             number = re.match(r"(\d+)\. ", claim)
-            if number and "доказательство:" not in claim:
-                gaps.append(f"утверждение {number.group(1)} без «доказательство:» (команда и вывод, файл:строка с "
-                            f"цитатой или источник с версией) - докажите или перенесите в «Не проверено»")
+            if number and not INLINE_EVIDENCE.search(claim) and not SECTION3_EVIDENCE.search(claim):
+                gaps.append(f"утверждение {number.group(1)} без «доказательство:» или строк «- файл:/команда:/источник:» "
+                            f"(команда и вывод, файл:строка с цитатой или источник с версией) - докажите или перенесите "
+                            f"в «Не проверено»")
     unchecked = re.search(r"^## Не проверено[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
     if head and int(head.group(1)) < int(head.group(2)) and not (unchecked and re.search(r"^\s*- \S", unchecked.group(1), re.M)):
         gaps.append(f"покрытие {head.group(1)} из {head.group(2)}, а раздел «Не проверено» пуст: назовите, что не "
@@ -859,6 +876,10 @@ def selftest(target_project):
                    "REVIEWER_BODY" in ctx_sub and "name: reviewer" not in ctx_sub
                    and "FALLBACK_AGENTS_BODY" not in ctx_sub and "RULES_BODY" in ctx_sub)
 
+            ctx_card = context({"hook_event_name": "SubagentStart", "agent_type": "precheck_mapper"})
+            record("context: SubagentStart for read-only card omits full CLAUDE.md and injects SOURCES.md pointer",
+                   "gauntlet/SOURCES.md" in ctx_card and "RULES_BODY" not in ctx_card)
+
             subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
 
             def run_report(ev):
@@ -877,6 +898,50 @@ def selftest(target_project):
             rc_ok, _, _ = run_report({"agent_type": "precheck_mapper", "agent_id": "ok-card",
                                       "last_assistant_message": valid_card})
             record("report: valid card report -> 0", rc_ok == 0, f"rc={rc_ok}")
+
+            valid_sec3_card = (
+                "## Карточка 4.1, карта; ревизия deadbeef; модель gpt-6.2-astra, xhigh; лимит среды: не достигнут\n"
+                "## Итог\nПроверено.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Факт [гарантия]\n"
+                "   - файл: `src/A.java:1` «class A {}»\n\n"
+                "## Найдено сверх карточки\n\n"
+                "## Не проверено\n- нет\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_sec3, _, _ = run_report({"agent_type": "checker", "agent_id": "ok-sec3",
+                                        "last_assistant_message": valid_sec3_card})
+            record("report: valid section 3 card report -> 0", rc_sec3 == 0, f"rc={rc_sec3}")
+
+            refute_only_card = (
+                "## Карточка 4.1, карта; ревизия deadbeef; модель gpt-6.2-astra, xhigh; лимит среды: не достигнут\n"
+                "## Итог\nНеполно.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Несущий факт без первичного доказательства [гарантия, несущее]\n"
+                "   - опровергло бы: другой метод; проверено: не проверялось\n\n"
+                "## Найдено сверх карточки\n\n"
+                "## Не проверено\n- нет\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_refute_only, _, err_refute_only = run_report({"agent_type": "checker", "agent_id": "bad-refute-only",
+                                                             "last_assistant_message": refute_only_card})
+            record("report: refutation-only claim without primary evidence -> 2",
+                   rc_refute_only == 2 and "утверждение 1 без" in err_refute_only, f"rc={rc_refute_only}")
+
+            empty_ev_card = (
+                "## Карточка 4.1, карта; ревизия deadbeef; модель gpt-6.2-astra, xhigh; лимит среды: не достигнут\n"
+                "## Итог\nПусто.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Факт с пустым полем [гарантия]\n"
+                "   - файл:   \n\n"
+                "## Найдено сверх карточки\n\n"
+                "## Не проверено\n- нет\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_empty_ev, _, err_empty_ev = run_report({"agent_type": "checker", "agent_id": "bad-empty-ev",
+                                                       "last_assistant_message": empty_ev_card})
+            record("report: empty '- файл:' line without value -> 2",
+                   rc_empty_ev == 2 and "утверждение 1 без" in err_empty_ev, f"rc={rc_empty_ev}")
 
             r1, _, e1 = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
                                     "last_assistant_message": "Короткий текст без разделов"})
@@ -988,9 +1053,10 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
     `revert`, `reset` на другую ревизию, `checkout -B`, force push, push в базовую ветку, `--no-verify`.
     Никогда не мержи и не проси мержить.
 11. SOLID по каждому принципу. 12. Сверка с официальной документацией версии из сборки, а не с памятью
-    (источники — раздел «Источники документации»). 13. Антипаттерны запрещены. 14. Оптимальный, безопасный
-    и отказоустойчивый путь (2–3 варианта с выбором). 15. Читаемый код; комментарии простым языком; никаких
-    следов разработки вне рабочего контура.
+    (технологические источники — `gauntlet/SOURCES.md` через `rg`/`grep` нужных строк, предметные — раздел «Источники
+    документации» `gauntlet/CLAUDE.md`). 13. Антипаттерны запрещены. 14. Оптимальный, безопасный
+    и отказоустойчивый путь (2–3 варианта с выбором). 15. Читаемый код и инженерный русский язык (сухо, без нейрослопа и
+    канцелярита — правило 15); никаких следов разработки вне рабочего контура.
 
 Работа сделана, только когда `./gradlew gauntlet` зелёный, ветка запушена и PR открыт. Не сообщай об
 успехе, не выполнив проверку.
@@ -1004,10 +1070,11 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
   `apply_patch` из оболочки с патчем из файла, переменной или stdin хук отклоняет — он не видит, что тот
   меняет. Красный Stop-хук возвращает тебе падения новым сообщением — чини причины, а не спорь с хуком;
   после 3 попыток он отпускает, и тогда работа НЕ сделана — так и пиши.
-- **Роли.** `specifier`, `hardener`, `reviewer` — свои агенты Codex (`.codex/agents/*.toml`). Вызывай роль
-  через `spawn_agent` с `agent_type` = имя роли и без истории родителя: `fork_turns: "none"` (в
-  инструменте v2 по умолчанию `all` — вся история; хук отклонит такой вызов) или, в инструменте v1,
-  `fork_context: false` либо без него. Всё, что роли нужно, — в сообщении задачи. В локальной сессии с хуками без
+- **Роли.** `specifier`, `hardener`, `reviewer` — свои агенты Codex (`.codex/agents/*.toml`). Вызывай пишущие роли и (при
+  маршруте ревьюера «свои») `reviewer` через `spawn_agent` с `agent_type` = имя роли и без истории родителя: `fork_turns:
+  "none"` (в инструменте v2 по умолчанию `all` — вся история; хук отклонит такой вызов) или, в инструменте v1,
+  `fork_context: false` либо без него (при внешнем CLI или ручной передаче шаг 7 идёт по `gauntlet/subagents.md`, п. 5.6).
+  Всё, что роли нужно, — в сообщении задачи. В локальной сессии с хуками без
   `agent_type` хуки не узнают роль (guard не ограничит её область, а `mutationGate` hardener'а не запустится).
   Если же в твоей среде (например, Codex Cloud или недоверенный проект без загрузки `.codex/agents/`) схема
   инструмента `spawn_agent` вообще не принимает `agent_type` или не видит эти роли, **не останавливайся с вопросом
@@ -1038,7 +1105,7 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
 
 Ничто не держит тебя на красном гейте и не охраняет набор, кроме тебя и CI. Поэтому:
 1. Перед каждым отчётом «готово» и перед открытием PR выполни сам
-   `./gradlew gauntletFast --continue --console=plain 2>&1 | tee /tmp/gauntlet-fast.log` и приложи к отчёту
+   `./gradlew gauntletFast --continue --console=plain > /tmp/gauntlet-fast.log 2>&1` и приложи к отчёту
    вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
    `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`,
    `archTest`, `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`,
@@ -1153,7 +1220,7 @@ model_reasoning_effort=<уровень> "$(cat coordinator-prompt.md)"`). Угл
 4. Пред-проверка изменила объём или оценку — дополнение к задаче и вопросы владельцу нумерованным списком
    с рекомендацией в каждом пункте.
 5. Рекомендация модели и уровня рассуждений — в чат, с обоснованием (раздел «Модель и уровень»); решает владелец.
-6. Промпт сессии шага — по шаблону приложения D метода: база и ветка, «Правила сессии» (ниже, вариант для Codex), задача,
+6. Промпт сессии шага — по шаблону приложения D метода: база и ветка, «Параметры сессии» с дополнениями для Codex (ниже), задача,
    факты пред-проверки с пометками, черновик сценариев, таблица решений, цели unit-тестов (граничные — до реализации),
    решения владельца для остановки, «вне задачи». Пустые пункты — словом «нет». Файл: <каталог плана>/step-<N>-prompt.md.
 7. Сессию открываешь по команде владельца (раздел «Открытие сессии»); её ID — в план.
@@ -1218,30 +1285,30 @@ model_reasoning_effort=<уровень> "$(cat coordinator-prompt.md)"`). Угл
 фреймворка (транзакции, Hibernate, AMQP, таймауты) — `gpt-6.2-astra` на `xhigh`. Карточки и роли наследуют модель и
 уровень своей сессии. `gpt-6-luna` для карточек и ролей не предлагай: это модель для быстрой узкой работы.
 
-## Правила сессии для Codex (в промпт сессии шага, раздел «Правила сессии», вместо пунктов о Claude Code)
+## Дополнения к «Параметрам сессии» для Codex (в промпт сессии шага из приложения D, после шести параметров шаблона)
+В шапке промпта приложения D убери пометку о `stop-hook-git-check.sh` (платформенного Stop-хука облака Claude в Codex нет,
+чтение `CLAUDE.md`, `gauntlet/CLAUDE.md` и `<модуль>/CLAUDE.md` сохрани),
+заполни все 6 строк раздела `## Параметры сессии` (включая выбранный владельцем `Маршрут ревьюера`) и добавь поправки среды Codex:
 - Первым сообщением приведи строку статуса хуков (`gauntlet status: [gauntlet] active - …`). Нет её — хуки не работают:
   сообщи владельцу первой строкой, прочитай `gauntlet/CLAUDE.md` и `AGENTS.md` (или
   `gauntlet/adapters/codex/overlay/AGENTS.md`, если корневой `AGENTS.md` не создан) и работай по его разделу 3
   («Без хуков»); `guard: off` — сообщи и не трогай набор.
-- Роли — только `spawn_agent` с `agent_type` = `specifier` | `hardener` | `reviewer`, без истории родителя
-  (`fork_turns: "none"`; в инструменте v1 — без `fork_context: true`); дождись итога каждой роли (`wait_agent`), не
-  закрывай и не подгоняй её, её работу сам не делай. Других субагентов не создавай.
-- На остановке для утверждения спецификации ничего не коммить: ход просто заканчивается (Stop-хука облачной платформы
-  Claude здесь нет).
+- Пишущие роли (`specifier`, `hardener`) и, при выборе в «Маршруте ревьюера» значения «свои», роль `reviewer` вызывай
+  только через `spawn_agent` с `agent_type` = имя роли, без истории родителя (`fork_turns: "none"`; в инструменте v1 —
+  без `fork_context: true`); дождись итога каждой роли (`wait_agent`), не закрывай и не подгоняй её, её работу сам не
+  делай. Если в «Маршруте ревьюера» выбран внешний CLI или ручная передача через владельца, на шаге 7 закоммить реализацию
+  без push и передай ревью по этому маршруту (`gauntlet/subagents.md`, п. 5.6), не вызывая локального `reviewer`. Других
+  субагентов не создавай.
+- На остановке для утверждения спецификации ничего не коммить: ход просто заканчивается; после ответа «да» закоммить `spec:`
+  и в том же ходе без паузы пройди шаги 5–8 до открытого PR.
 - Отказ песочницы или хука на запись в набор, `.codex/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, workflow — так задумано: не
   проси эскалацию, остановись и опиши.
+- Не заканчивай ход, пока идёт фоновый прогон гейтов (`exec_command` / `write_stdin`): Stop-хук гоняет Gradle в тот же каталог сборки.
 - «Готово» — только с выводом своего прогона после последней правки: строки `> Task …` каждой задачи гейта, итог, `git
   rev-parse --short HEAD`. Сводка или ранний прогон — не доказательство.
 - Не запускай вложенный `codex`, интерактивную оболочку или REPL; каждая команда — отдельным вызовом.
 - Внешний ревьюер (<имя>): ответ в треде начинается строкой «Ответ Codex на комментарий <имя>» (с номером или датой;
   подписи нет — «Ответ Codex на комментарий внешнего ревьюера», имя не угадывай).
-- Модель и уровень этой сессии: <модель>, <уровень> (рекомендация координатора, решение владельца).
-Все остальные пункты «Правил сессии» шаблона — без изменений, в том числе: лимит, «не заканчивай ход, пока идёт фоновый
-прогон гейтов» (в Codex команда `exec_command` может работать в фоне, пока её опрашивают `write_stdin`, а Stop-хук гоняет Gradle
-в тот же каталог сборки),
-никогда не мержить, набор — человека, контур, «не трогать», git, сверка по документации, адресация вопросов, внешний
-ревьюер, комментарии простым языком, RUN_ERROR, замороженная спецификация, находка «правило», следы разработки, hardener
-при пустой области PIT, слияние основной ветки перед PR, практика среды.
 
 ## Открытие сессии (по команде владельца)
 - Интерактивно (рекомендуется: владелец видит остановки): владелец в каталоге репозитория на актуальной основной ветке
@@ -1420,8 +1487,9 @@ developer_instructions = """
   черновики и минимальные прогоны — только в /tmp. Guard (хук PreToolUse из .codex/hooks.json) судит тебя с правами
   reviewer и отклонит запись; это не повод искать обход. Гейты набора (gauntletFast, mutationGate, gauntlet) не
   гоняешь: их судит сессия шага. Своих субагентов не создаёшь.
-- Хук SubagentStart кладёт в твой контекст gauntlet/CLAUDE.md (блок «# gauntlet/CLAUDE.md»): источники документации
-  и их порядок — оттуда, раздел «Источники документации». Нет блока — прочитай файл сам.
+- Хук SubagentStart кладёт памятку по правилу 12: технологические источники и порядок офлайн-замен ищи построчно в
+  gauntlet/SOURCES.md (`rg -i '<технология>' gauntlet/SOURCES.md` + «Правила проверки источников по версии» в конце
+  файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
 
@@ -1469,9 +1537,10 @@ developer_instructions = """
 Входы (в сообщении): список утверждений, модуль, путь к выводу `./gradlew dependencies`, если он есть.
 Чек-лист — для каждого утверждения:
 1. Версия из файлов сборки: команда и вывод (`./gradlew dependencies`, `./gradlew gauntletInfo`).
-2. Источник этой версии по порядку раздела «Источники документации» gauntlet/CLAUDE.md: официальный сайт с версией
-   в пути → javadoc-jar и sources-jar → исходники документации по тегу → jar в кэше Gradle и `javap -p -c`.
-   Страница без версии — источник, только если не расходится с исходниками по тегу нужной версии.
+2. Источник этой версии по порядку `gauntlet/SOURCES.md` (`rg -i '<технология>' gauntlet/SOURCES.md` + правила проверки
+   источников по версии в конце файла; предметные источники — раздел «Источники документации» `gauntlet/CLAUDE.md`):
+   официальный сайт с версией в пути → javadoc-jar и sources-jar → исходники документации по тегу → jar в кэше Gradle и
+   `javap -p -c`. Страница без версии — источник, только если не расходится с исходниками по тегу нужной версии.
 3. Цитата из источника.
 4. При возможности — минимальный прогон в /tmp (существующий тест модуля, `javap -c`, маленькая программа), который
    показывает поведение. Расхождение документации и кода нужной версии — прав код; в отчёт идут оба.
@@ -1485,8 +1554,9 @@ developer_instructions = """
   черновики и минимальные прогоны — только в /tmp. Guard (хук PreToolUse из .codex/hooks.json) судит тебя с правами
   reviewer и отклонит запись; это не повод искать обход. Гейты набора (gauntletFast, mutationGate, gauntlet) не
   гоняешь: их судит сессия шага. Своих субагентов не создаёшь.
-- Хук SubagentStart кладёт в твой контекст gauntlet/CLAUDE.md (блок «# gauntlet/CLAUDE.md»): источники документации
-  и их порядок — оттуда, раздел «Источники документации». Нет блока — прочитай файл сам.
+- Хук SubagentStart кладёт памятку по правилу 12: технологические источники и порядок офлайн-замен ищи построчно в
+  gauntlet/SOURCES.md (`rg -i '<технология>' gauntlet/SOURCES.md` + «Правила проверки источников по версии» в конце
+  файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
 
@@ -1550,8 +1620,9 @@ developer_instructions = """
   черновики и минимальные прогоны — только в /tmp. Guard (хук PreToolUse из .codex/hooks.json) судит тебя с правами
   reviewer и отклонит запись; это не повод искать обход. Гейты набора (gauntletFast, mutationGate, gauntlet) не
   гоняешь: их судит сессия шага. Своих субагентов не создаёшь.
-- Хук SubagentStart кладёт в твой контекст gauntlet/CLAUDE.md (блок «# gauntlet/CLAUDE.md»): источники документации
-  и их порядок — оттуда, раздел «Источники документации». Нет блока — прочитай файл сам.
+- Хук SubagentStart кладёт памятку по правилу 12: технологические источники и порядок офлайн-замен ищи построчно в
+  gauntlet/SOURCES.md (`rg -i '<технология>' gauntlet/SOURCES.md` + «Правила проверки источников по версии» в конце
+  файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
 
@@ -1614,8 +1685,9 @@ developer_instructions = """
   черновики и минимальные прогоны — только в /tmp. Guard (хук PreToolUse из .codex/hooks.json) судит тебя с правами
   reviewer и отклонит запись; это не повод искать обход. Гейты набора (gauntletFast, mutationGate, gauntlet) не
   гоняешь: их судит сессия шага. Своих субагентов не создаёшь.
-- Хук SubagentStart кладёт в твой контекст gauntlet/CLAUDE.md (блок «# gauntlet/CLAUDE.md»): источники документации
-  и их порядок — оттуда, раздел «Источники документации». Нет блока — прочитай файл сам.
+- Хук SubagentStart кладёт памятку по правилу 12: технологические источники и порядок офлайн-замен ищи построчно в
+  gauntlet/SOURCES.md (`rg -i '<технология>' gauntlet/SOURCES.md` + «Правила проверки источников по версии» в конце
+  файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
 
@@ -1677,8 +1749,9 @@ developer_instructions = """
   черновики и минимальные прогоны — только в /tmp. Guard (хук PreToolUse из .codex/hooks.json) судит тебя с правами
   reviewer и отклонит запись; это не повод искать обход. Гейты набора (gauntletFast, mutationGate, gauntlet) не
   гоняешь: их судит сессия шага. Своих субагентов не создаёшь.
-- Хук SubagentStart кладёт в твой контекст gauntlet/CLAUDE.md (блок «# gauntlet/CLAUDE.md»): источники документации
-  и их порядок — оттуда, раздел «Источники документации». Нет блока — прочитай файл сам.
+- Хук SubagentStart кладёт памятку по правилу 12: технологические источники и порядок офлайн-замен ищи построчно в
+  gauntlet/SOURCES.md (`rg -i '<технология>' gauntlet/SOURCES.md` + «Правила проверки источников по версии» в конце
+  файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
 

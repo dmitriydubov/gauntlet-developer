@@ -730,6 +730,43 @@ class AllowlistTest(unittest.TestCase):
             os.environ["PATH"] = saved
         self.assertTrue(reason or not argv[0].startswith(planted), argv)
 
+    def test_prose_check_allow_and_reject(self):
+        # Missing script in repository is refused cleanly
+        argv_missing, reason_missing = module().runnable("python3 gauntlet/tools/prose_check.py docs/rule.md", self.root)
+        self.assertIsNone(argv_missing)
+        self.assertIn("prose_check.py", reason_missing)
+
+        prose_src = os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py")
+        prose_dst = os.path.join(self.root, "gauntlet", "tools", "prose_check.py")
+        os.makedirs(os.path.dirname(prose_dst), exist_ok=True)
+        shutil.copy(prose_src, prose_dst)
+
+        for cmd in (
+            "python3 gauntlet/tools/prose_check.py --base origin/main",
+            "python3 -I -B ./gauntlet/tools/prose_check.py docs/rule.md",
+            'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" docs/rule.md',
+            'python3 -B "${CLAUDE_PROJECT_DIR}/gauntlet/tools/prose_check.py" --base main',
+        ):
+            with self.subTest(accept=cmd):
+                argv, reason = module().runnable(cmd, self.root)
+                self.assertIsNone(reason, f"{cmd}: {reason}")
+                self.assertEqual(argv[1:4], ["-I", "-B", "gauntlet/tools/prose_check.py"])
+
+        for bad_cmd in (
+            "python3 -i gauntlet/tools/prose_check.py docs/rule.md",
+            "python3 -m pdb gauntlet/tools/prose_check.py",
+            "python3 -W error gauntlet/tools/prose_check.py docs/rule.md",
+            "python3 gauntlet/tools/prose_check.py --repo /tmp",
+            "python3 gauntlet/tools/prose_check.py --repo=/tmp",
+            "python3 gauntlet/tools/report_check.py --help",
+            "python3 src/Order.py",
+            'python3 "$HOME/gauntlet/tools/prose_check.py" docs/rule.md',
+        ):
+            with self.subTest(reject=bad_cmd):
+                argv, reason = module().runnable(bad_cmd, self.root)
+                self.assertIsNone(argv, bad_cmd)
+                self.assertTrue(reason)
+
 
 class RunnerLimitTest(unittest.TestCase):
     """run_capped(): a re-run that hangs or floods is stopped and reported as not re-run, never waited for."""
@@ -892,6 +929,19 @@ class RunTest(Base):
             "   - команда: `grep --color=always -n total src/Order.java` (код 0) → "
             "«4:    int total(int a, int b) {»",)))
         self.assert_code(self.check(text, "--run"), 0, "совпало 1")
+
+    def test_prose_check_reruns_without_writing_bytecode(self):
+        prose_src = kit.read(os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py"))
+        self.add("gauntlet/tools/prose_check.py", prose_src)
+        sha = self.add("docs/clean.md", "# Руководство\n\nСм. [правила](rule.md).\n")
+        before = tree_digest(self.repo)
+        ev = (
+            '   - команда: `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" docs/clean.md` (код 0) → '
+            '«PROSE CHECK OK (1 file(s))»',
+        )
+        result = self.check(report(sha, self.claim(1, "Документация контура чиста", evidence=ev)), "--run")
+        self.assert_code(result, 0, "совпало 1", "расхождений 0")
+        self.assertEqual(tree_digest(self.repo), before, "prose_check re-run wrote bytecode or temp files")
 
     def test_output_of_a_command_that_reads_outside_the_repository_is_not_printed(self):
         # what matters: no line of the file in the output, text or JSON, and for each command the line that says why.

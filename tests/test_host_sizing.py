@@ -944,6 +944,55 @@ tasks.named('gherkinMutants') {
                         py_json = json.loads(r_py.out)
                         self.assertEqual(py_json["effective"]["pitThreads"], 4)
                         self.assertTrue(any("Conflicting keys" in w for w in py_json["warnings"]), py_json["warnings"])
+
+                # 6. Background properties in GRADLE_USER_HOME/gradle.properties (gauntlet.gherkinShards=99,
+                #    gauntlet.pitThreads=99, gauntlet.gherkinSlowTop=99) must NOT override host.properties or
+                #    gauntlet.properties defaults, while explicit CLI -P flags retain highest priority (including CI).
+                kit.write(
+                    os.path.join(guh, "gradle.properties"),
+                    "gauntlet.gherkinShards=99\ngauntlet.pitThreads=99\ngauntlet.gherkinSlowTop=99\n"
+                    "gherkin.shards=88\npit.threads=88\n",
+                )
+                kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"),
+                          "gherkin.shards=2\npit.threads=9\n")
+                r_guh_host = run_gradle("gauntletInfo", cwd=wt)
+                self.assertEqual(r_guh_host.code, 0, r_guh_host)
+                self.assertIn("gherkin.shards=2", r_guh_host.out)
+                self.assertIn("pit.threads=9", r_guh_host.out)
+                self.assertNotIn("gherkin.shards=99", r_guh_host.out)
+                self.assertNotIn("pit.threads=99", r_guh_host.out)
+
+                r_guh_cli = run_gradle(
+                    "gauntletInfo",
+                    "-Pgauntlet.gherkinShards=3",
+                    "-Pgauntlet.pitThreads=6",
+                    "-Pgauntlet.gherkinSlowTop=7",
+                    cwd=wt,
+                    extra_env={"GITHUB_ACTIONS": "true"},
+                )
+                self.assertEqual(r_guh_cli.code, 0, r_guh_cli)
+                self.assertIn("gherkin.shards=3", r_guh_cli.out)
+                self.assertIn("pit.threads=6", r_guh_cli.out)
+
+                os.remove(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"))
+                r_guh_default = run_gradle("gauntletInfo")
+                self.assertEqual(r_guh_default.code, 0, r_guh_default)
+                self.assertIn("gherkin.shards=1", r_guh_default.out)
+                self.assertIn("pit.threads=4", r_guh_default.out)
+
+                # 7. Updating build/gauntlet/gherkin-feature-timings.tsv must NOT alter computeMutantEnvStamp
+                kit.write(vf_file, "# verified\n")
+                kit.write(
+                    os.path.join(repo, "build", "gauntlet", "gherkin-feature-timings.tsv"),
+                    "src/acceptanceTest/resources/features/sample.feature\t12.500000\t3\n",
+                )
+                r_timings = run_gradle("gherkinMutants", "-x", "acceptanceTest", "-Pgauntlet.scope=all")
+                self.assertEqual(r_timings.code, 0, r_timings)
+                stamp_timings = [l.split("=", 1)[1] for l in r_timings.out.splitlines() if l.startswith("VERIFIED_CACHE_FILE=")][0]
+                self.assertEqual(stamp_base, stamp_timings,
+                                 "gherkin-feature-timings.tsv must not alter computeMutantEnvStamp")
+                self.assertTrue(os.path.isfile(vf_file),
+                                "verified-features/<envStamp>.tsv must survive gherkin-feature-timings.tsv updates")
             finally:
                 subprocess.run(
                     [gradle_bin, "--stop"],

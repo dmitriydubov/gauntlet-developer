@@ -176,9 +176,23 @@ class RoleFormats(unittest.TestCase):
         for reason in unchecked_reasons(report_format()):                    # the three reasons of the core
             self.assertIn(reason, risks.group(1))
         self.assertIn("APPROVED only with N из N", output)
+        self.assertIn("--diff-digest", output)
+        self.assertIn("M <= 15", output)
+        self.assertIn("M > 15", output)
+        self.assertIn("sha256=", output)
+        self.assertIn("не прочитаны:", output)
+        reviewer_full = kit_text(os.path.join(AGENTS, "reviewer.md"))
+        self.assertRegex(reviewer_full, r"do not\s+load `gauntlet/subagents\.md` in full")
         gather = chapter(os.path.join(AGENTS, "reviewer.md"), "Gather evidence first")
         self.assertIn("--verify-green gauntletFast", gather)
+        self.assertIn("--diff-digest", gather)
+        self.assertIn("gauntlet/tools/prose_check.py", gather)
+        self.assertIn("acceptance.inputs", gather)
+        self.assertIn("test.inputs", gather)
+        self.assertIn("30 KB", gather)
+        self.assertIn("diff -U15", gather)
         self.assertNotIn("stat -c", gather)
+        self.assertIn("--diff-digest", kit_text(CORE))
         self.assert_core_has_card("4.5")
 
     def test_the_hardener_quotes_the_gate_lines_before_and_after_and_the_mutant_each_test_kills(self):

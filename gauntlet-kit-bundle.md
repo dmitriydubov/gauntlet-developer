@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.11.0 от 2026-11-29)
+# Бандл эталонного набора gauntlet (ревизия 4.12.0 от 2026-11-29)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.11.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.12.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -16,7 +16,8 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
 - Ядро сабагентов `gauntlet/subagents.md` переносится, его команды и пути Gradle (`./gradlew gauntletInfo`,
   `dependencies`, `mutationGate`, `--tests`) заменяются командами стека; сверка отчётов сабагентов
-  `tools/report_check.py` (Python 3 и git, включая хук `--hook` для `checker`) переносится как есть.
+  `tools/report_check.py` (включая хук `--hook` для `checker`) и проверка документации контура `tools/prose_check.py`
+  (Python 3 и git) переносятся как есть.
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
   `tools/*.java`, `tools/gherkin/*.java`, `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
@@ -40,7 +41,7 @@ for m in re.finditer(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =
 ```
 
 Запуск: `python3 extract_bundle.py gauntlet-kit-bundle.md`. После распаковки: `chmod +x gauntlet/hooks/*.sh
-gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `.github/workflows/gauntlet.yml` и
+gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `.github/workflows/gauntlet.yml` и
 `.github/workflows/gauntlet-kit.yml` в эталоне уже установлены (`install.sh` их когда-то перенёс из
 `gauntlet/claude` и `gauntlet/ci`); для новой установки положите их обратно в `gauntlet/claude/` и
 `gauntlet/ci/`: их переносит `install.sh` последним шагом установки (раздел 8.1, шаг 3 инструкции).
@@ -50,43 +51,43 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (11497 байт)
+- `.claude/agents/reviewer.md` (13687 байт)
 - `.claude/agents/specifier.md` (6484 байт)
 - `.claude/settings.json` (3210 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
 - `.github/workflows/gauntlet.yml` (42345 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (23554 байт)
+- `gauntlet/CLAUDE.md` (23663 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (166211 байт)
-- `gauntlet/REFERENCE.md` (33552 байт)
+- `gauntlet/README.md` (166565 байт)
+- `gauntlet/REFERENCE.md` (34851 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (9621 байт)
+- `gauntlet/config/gauntlet.properties` (9890 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (21155 байт)
+- `gauntlet/gauntlet.gradle` (21649 байт)
 - `gauntlet/gradle/checks.gradle` (15387 байт)
-- `gauntlet/gradle/gherkin-env.gradle` (19677 байт)
-- `gauntlet/gradle/gherkin-tasks.gradle` (21837 байт)
+- `gauntlet/gradle/gherkin-env.gradle` (19438 байт)
+- `gauntlet/gradle/gherkin-tasks.gradle` (22097 байт)
 - `gauntlet/gradle/jvm.gradle` (11243 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit.gradle` (10106 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (18948 байт)
+- `gauntlet/gradle/tests.gradle` (18743 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (143981 байт)
+- `gauntlet/hooks/guard.py` (145755 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (192655 байт)
+- `gauntlet/hooks/selftest.py` (194216 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (43160 байт)
-- `gauntlet/install.sh` (24324 байт)
-- `gauntlet/subagents.md` (70673 байт)
+- `gauntlet/hooks/stop_gate.py` (46351 байт)
+- `gauntlet/install.sh` (24688 байт)
+- `gauntlet/subagents.md` (71669 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -97,20 +98,21 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/tools/TestCensus.java` (37511 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
-- `gauntlet/tools/gherkin/GherkinCli.java` (4828 байт)
-- `gauntlet/tools/gherkin/GherkinGenerator.java` (22655 байт)
+- `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
+- `gauntlet/tools/gherkin/GherkinGenerator.java` (24818 байт)
 - `gauntlet/tools/gherkin/GherkinGlue.java` (16210 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
-- `gauntlet/tools/gherkin/GherkinIo.java` (9211 байт)
+- `gauntlet/tools/gherkin/GherkinIo.java` (17754 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
-- `gauntlet/tools/gherkin/GherkinModel.java` (6122 байт)
+- `gauntlet/tools/gherkin/GherkinModel.java` (6258 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
 - `gauntlet/tools/gherkin/GherkinShardRunner.java` (14360 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (27282 байт)
-- `gauntlet/tools/report_check.py` (89332 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (27837 байт)
+- `gauntlet/tools/prose_check.py` (28157 байт)
+- `gauntlet/tools/report_check.py` (92184 байт)
 
 ## Файлы
 
@@ -293,10 +295,24 @@ rules. Your job is what metrics cannot catch. Be critical, concrete and brief. (
 coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
 
 ## Gather evidence first
-- The whole change, committed or not: `git diff $(git merge-base <base> HEAD)` (working tree against the
-  merge base) plus the untracked files from `git ls-files --others --exclude-standard` - read those files
-  directly. Base is given in your prompt; default `origin/main`. Where your tools have no git (an external route
-  that closes it), the diff and the file list of M are in your prompt.
+- All evidence, `file:line` quoting, command reproduction and output-shape rules are right below in this file — do not
+  load `gauntlet/subagents.md` in full.
+- The whole change, committed or not: run
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --list` (it runs
+  `git -c core.quotePath=false diff -z --name-only $(git merge-base <base> HEAD)` and
+  `git -c core.quotePath=false ls-files -z --others --exclude-standard` without octal escaping of non-ASCII names and
+  prints `M=<count> sha256=<16 hex>` followed by the canonical sorted UTF-8 paths) plus
+  `git -c core.quotePath=false diff $(git merge-base <base> HEAD)` for the diff. Base is given in your prompt; default
+  `origin/main`. Where your tools have no git (an external route that closes it), the diff and the file list of M are
+  in your prompt.
+- **Full-read boundary vs large pure-documentation `*.md`:** always read in full every source code file, test file,
+  build script, configuration file, API schema (`.yaml`/`.yml`/`.json`/`.xml`/`.proto`/`.graphql`), DB migration,
+  `Dockerfile`, `.feature`, agent rule file (`CLAUDE.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `QWEN.md`),
+  **every file listed in `acceptance.inputs` and `test.inputs`** (in `gauntlet.properties` or module overlay), every
+  new untracked file, and every `*.md` file `<= 30 KB` (`30 720` bytes). Only for remaining pure-documentation `*.md`
+  files `> 30 KB`, reading the full heading outline (`rg -n '^#' <file>`), the full diff with extended context
+  (`git -c core.quotePath=false diff -U15 $(git merge-base <base> HEAD) -- <file>`), and the target sections of any
+  cross-references touched by the change suffices and counts the file in `Осмотрено`.
 - The approved feature files touched by the change, and the module's architecture policy `gauntlet/config/<module>/architecture.properties` (fallback: the common
   template `gauntlet/config/architecture.properties`; `./gradlew gauntletInfo` shows which applies).
 - When the change relies on framework behaviour, property names or an API contract: the official
@@ -311,7 +327,9 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
 - The module's own rules (its `CLAUDE.md`: packages, transactions, broker acknowledgements, personal data,
   tests), operational documentation touched in the same PR (`<module>/README.md`, `docs/operations.md` tables of env
   vars, queues, endpoints, timeouts and metrics — verify them against the code), and the domain documents listed in
-  `gauntlet/CLAUDE.md`, «Предметная область».
+  `gauntlet/CLAUDE.md`, «Предметная область». When documentation files are touched, run
+  `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" --base <base>` to check out-of-contour traces (rule 15),
+  local relative Markdown links/anchors and optional `readme.maxChars`.
 - Do not re-run `./gradlew gauntletFast --continue` routinely only when
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --verify-green gauntletFast` (pass
   `--module <module>` when invoked from the root of a multi-module repo, or run from `<module>/`) exits `0`, confirming a
@@ -395,17 +413,22 @@ the main agent fixes straightforward ones (or records disputed/deferred ones und
 `Residual risks`) before committing, pushing and running the final gate without a second review round.
 No praise, no restating the diff.
 
-Evidence is part of the shape (gauntlet/subagents.md, section 1 and card 4.5); the main agent opens every
-`file:line` and compares the quote:
+Evidence is part of the shape; the main agent opens every `file:line` and compares the quote:
 - Right after `file:line` every finding carries either the verbatim text of that line in «…» (one «…» group per
   consecutive line when you quote more) or, instead, the reproduction:
   `` `<command>` (код <N>) → «<output line>» `` - the command, its exit code and the output line that shows the
   problem. A finding you cannot back this way is not a finding: name it under Residual risks.
-- M is the number of files in the change: `git diff --name-only $(git merge-base <base> HEAD)` plus
-  `git ls-files --others --exclude-standard`. A path that no longer exists (deleted, or the old name of a file
-  moved without `git mv`) is read as its deletion: `git diff $(git merge-base <base> HEAD) -- <path>`; list it in
-  «Осмотрено» too. «Осмотрено» lists every file you read. APPROVED only with N из N: a file you did not read cannot
-  be approved. The main agent counts M with the same commands and sends back an APPROVED whose list is not the
+- M is the canonical count of unique UTF-8 paths in the change from `stop_gate.py --diff-digest <base>`
+  (`git -c core.quotePath=false diff -z --name-only $(git merge-base <base> HEAD)` plus
+  `git -c core.quotePath=false ls-files -z --others --exclude-standard`). A path that no longer exists (deleted, or
+  the old name of a file moved without `git mv`) is read as its deletion:
+  `git -c core.quotePath=false diff $(git merge-base <base> HEAD) -- <path>`; count it in «Осмотрено» too. When
+  `M <= 15`, write `Осмотрено: файлы диффа N из M — <path>, <path>, …` listing every inspected file. When `M > 15` and
+  `N == M`, you may write the compact form
+  `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)` instead of repeating all M
+  paths. APPROVED only with N из N: whenever `N < M`, `APPROVED` is forbidden (`CHANGES REQUESTED`) and you must
+  explicitly list the unread paths (`не прочитаны: <path>, …`) in «Осмотрено». The main agent verifies M and `sha256`
+  with `stop_gate.py --diff-digest <base>` and sends back an APPROVED whose count, list or digest does not match the
   whole change.
 - Residual risks is the honest remainder: each item says what, why (only the three reasons above; «no time» is
   not one) and what it risks; «нет» only when nothing is left.
@@ -1677,7 +1700,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    рекомендации делаешь ты + `gauntletFast`. При пустой области PIT ручные мутанты `hardener` даёт списком, пробуешь и
    откатываешь их ты (проверь чистоту `src/main`). Сверь сводки первого и последнего `mutationGate` (`subagents.md`, 4.5).
 7. **Ревью.** Сабагент `reviewer` (на внешнем маршруте закоммить без push до ревью). Проверь цитаты `file:line` и
-   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (`git diff --name-only $(git merge-base <база> HEAD)` + `git ls-files --others --exclude-standard`). Классы: **«дефект»** (чинить в коде) и
+   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (сверь `stop_gate.py --diff-digest <база>`: при `M <= 15` список путей, при `M > 15` допустим `sha256=<16 hex>`; при `N < M` перечислены непрочитанные). Классы: **«дефект»** (чинить в коде) и
    **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — при
    `blocker`, `major` или «правило» (исправь `blocker`/`major` «дефект», повтори гейт и ревью); только `minor` «дефект»
    (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
@@ -2056,13 +2079,14 @@ gauntlet/
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary и GherkinMutator + tools/gherkin/*
                           (Java); report_check.py (Python 3 — механическая сверка отчёта сабагента и SubagentStop-хук
-                          роли checker, subagents.md п. 2.2)
+                          роли checker, subagents.md п. 2.2), prose_check.py (Python 3 — read-only проверка документации
+                          контура по правилу 15, относительных Markdown-ссылок и опционального readme.maxChars)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5035 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5116 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2095,7 +2119,7 @@ gauntlet/
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свой `PitSummary.java` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
-| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
+| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
 (CRAP > 8 у crap4java, «ни один покрытый мутант не выживает» у mutate4java, DRY 0.82 у dry4java, CC < 4).
@@ -2350,7 +2374,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5035); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5116); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2386,7 +2410,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5035 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5116 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3032,7 +3056,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<envStamp>`, поэтому смена потоков PIT не сбрасывает кэш Gherkin). Целые `.feature` со своими `cN`/`zN`
   распараллеливаются по независимым JVM через `gherkin.shards` или `-Pgauntlet.gherkinShards=K` (по умолчанию `1`
   локально и на 2-vCPU раннерах, `2` в CI при ≥ 4 vCPU; при активном `test-retry`, неконсольном `cucumber.plugin` или
-  отсутствии скомпилированного раннера автоматически откатывается к `1` шарду). Ожидаемые стектрейсы падений мутантов в
+  отсутствии скомпилированного раннера автоматически откатывается к `1` шарду) и раскладываются взвешенным алгоритмом LPT
+  по истории времени выполнения фич `build/gauntlet/gherkin-feature-timings.tsv` (обновляется мёрджем после разбора NDJSON
+  в `GherkinVerdict`, не входит в `<envStamp>` и не удаляется при очистке `build/gherkin-mutation/mutants`; при отсутствии
+  записи берётся средняя длительность фичи из `build/cucumber-messages/acceptanceTest/jvm-1.ndjson`, а на холодном старте —
+  `1.0` с на сценарий). Ожидаемые стектрейсы падений мутантов в
   `gherkinMutantsRun` подавлены на всех уровнях `LogLevel` (`acceptanceTest` сохраняет полные стектрейсы), а
   `acceptanceCheck` и `gherkinMutation` печатают топ самых медленных сценариев/мутантов и шагов с обратным маппингом
   строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`).
@@ -3042,7 +3070,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `os.sched_getaffinity(0)`, памяти ОС (`/proc/meminfo`, `sysctl`, `GlobalMemoryStatusEx`) и `docker info` (`NCPU`,
   `MemTotal`, `CgroupDriver`), различая единый пул памяти Linux и отдельную Docker-VM (Docker Desktop, Colima, Lima) с
   учётом резерва ОС/GUI и `gherkin.maxHeapSize` (по умолчанию `2g`). Приоритет настроек `gherkin.shards` и `pit.threads`
-  (проверяются по шаблону `[1-9]\d*`): CLI `-Pgauntlet.gherkinShards=K` / `-Pgauntlet.pitThreads=N` → вне CI локальный
+  (проверяются по шаблону `[1-9]\d*`; явные флаги командной строки читаются через
+  `gradle.startParameter.projectProperties`, поэтому фоновые записи в `~/.gradle/gradle.properties` игнорируются и не
+  перебивают `host.properties`): CLI `-Pgauntlet.gherkinShards=K` / `-Pgauntlet.pitThreads=N` → вне CI локальный
   профиль `<git-common-dir>/gauntlet-hook/host.properties` (общий для всех `git worktree` репозитория) →
   `${XDG_CONFIG_HOME:-~/.config}/gauntlet/host.properties` (общий на машину) → `gauntlet/config/gauntlet.properties` (+
   оверлей модуля) → дефолты (`gherkin.shards=1`, `pit.threads=4`). Файлы `host.properties` и
@@ -3129,9 +3159,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` для повтора read-only команд и проверяет источники.
 
 ### Документация модуля и эксплуатационные таблицы
-- **Эксплуатационные таблицы в том же PR**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
+- **Эксплуатационные таблицы в том же PR и механическая проверка `prose_check.py`**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
   HTTP-эндпоинты, таймауты или метрики, таблицы в `<module>/README.md` и эксплуатационной документации (`docs/operations.md`
-  и аналоги) обновляются **в этом же PR шага** и проверяются `reviewer` на соответствие коду и правилу 15, без выноса в
+  и аналоги) обновляются **в этом же PR шага** и проверяются `reviewer` на соответствие коду и правилу 15
+  (`python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" --base <base>`: отсутствие следов вне контура, целостность
+  локальных относительных Markdown-ссылок и GitHub-slug якорей и опциональный лимит `readme.maxChars`), без выноса в
   отдельный пост-мерж PR.
 - **Бюджет `<module>/CLAUDE.md` (≤ 24 000 байт)**: в файле хранятся только предметные инварианты, внешние контракты,
   правила транзакций, брокера и ПДн и направления зависимостей пакетов. Поклассовые перечни содержимого пакетов туда не
@@ -3774,6 +3806,9 @@ acceptance.env=
 # gherkin.shards=1
 # Top-N slowest scenarios, steps and mutants printed from Cucumber's message stream (0 = off; default when unset: 10).
 # gherkin.slowTop=10
+# Optional maximum character length of <module>/README.md (or root README.md) checked by gauntlet/tools/prose_check.py;
+# unset by default (no length cap enforced unless explicitly configured here or in gauntlet/config/<module>/gauntlet.properties).
+# readme.maxChars=
 
 # --- Tool versions (pit.version = the default of gradle-pitest-plugin 1.19.0; newer PIT usually works) ----
 # Cucumber must match the JUnit Platform your Spring Boot manages:
@@ -4149,11 +4184,21 @@ if (!inCiEnv) {
 def hostSetting = { String key, String fallback ->
     (hostConfig.getProperty(key)?.trim()) ?: setting(key, fallback)
 }
+def cliProps = gradle.startParameter.projectProperties
 def resolvePositiveInt = { String propName, String propFlag, String fallback ->
-    def raw = project.hasProperty(propFlag) ? (project.findProperty(propFlag)?.toString()?.trim() ?: '')
+    def raw = cliProps.containsKey(propFlag) ? (cliProps.get(propFlag)?.toString()?.trim() ?: '')
             : hostSetting(propName, fallback)
     if (!(raw ==~ /[1-9]\d*/)) {
         throw new GradleException("gauntlet: ${propName} '${raw}' must be a positive integer (>= 1)")
+    }
+    return raw as int
+}
+def resolveGherkinSlowTop = { ->
+    def raw = cliProps.containsKey('gauntlet.gherkinSlowTop')
+            ? (cliProps.get('gauntlet.gherkinSlowTop')?.toString()?.trim() ?: '')
+            : setting('gherkin.slowTop', '10')
+    if (!(raw ==~ /\d+/)) {
+        throw new GradleException("gauntlet: gherkin.slowTop '${raw}' must be a non-negative integer (>= 0)")
     }
     return raw as int
 }
@@ -4340,6 +4385,7 @@ def g = [
         hostSetting          : hostSetting,
         hostSources          : hostSources,
         resolveGherkinShards : resolveGherkinShards,
+        resolveGherkinSlowTop: resolveGherkinSlowTop,
         resolvePitThreads    : resolvePitThreads,
         warnCeiling          : warnCeiling,
         listSetting          : listSetting,
@@ -4750,6 +4796,7 @@ def platformProperties = g.platformProperties
 def mutantsDir = buildDirFile('gherkin-mutation/mutants')
 def mutantResults = buildDirFile('gherkin-mutation/results')
 def mutantMessages = buildDirFile('gherkin-mutation/messages')
+def featureTimingsFile = buildDirFile('gauntlet/gherkin-feature-timings.tsv')
 def verifiedMutantsStamp = buildDirFile('gherkin-mutation/verified.sha256')
 def verifiedFeaturesDir = buildDirFile('gherkin-mutation/verified-features')
 // Owner decision 2026-11-28: the verified cache is a local, best-effort accelerator. Its key (computeMutantEnvStamp)
@@ -4781,14 +4828,6 @@ def updateDigestWithTree = { java.security.MessageDigest md, File root, boolean 
         md.update(Files.readAllBytes(p))
         md.update("\n".getBytes('UTF-8'))
     }
-}
-
-def resolveGherkinSlowTop = { ->
-    def raw = (findProperty('gauntlet.gherkinSlowTop')?.toString()?.trim()) ?: setting('gherkin.slowTop', '10')
-    if (!(raw ==~ /\d+/)) {
-        throw new GradleException("gauntlet: gherkin.slowTop '${raw}' must be a non-negative integer (>= 0)")
-    }
-    return raw as int
 }
 
 def quietTestLogging = { org.gradle.api.tasks.testing.logging.TestLogging tl ->
@@ -5182,10 +5221,10 @@ g.putAll([
         mutantsDir              : mutantsDir,
         mutantResults           : mutantResults,
         mutantMessages          : mutantMessages,
+        featureTimingsFile      : featureTimingsFile,
         verifiedMutantsStamp    : verifiedMutantsStamp,
         verifiedFeaturesDir     : verifiedFeaturesDir,
         verifiedCacheInCi       : verifiedCacheInCi,
-        resolveGherkinSlowTop   : resolveGherkinSlowTop,
         silenceMutantTestLogging: silenceMutantTestLogging,
         internalJvmArgs         : { Closure<Iterable<String>> s -> new GauntletInternalJvmArgs(s) },
         effectiveGherkinShards  : effectiveGherkinShards,
@@ -5233,6 +5272,7 @@ def pit = g.pit
 def mutantsDir = g.mutantsDir
 def mutantResults = g.mutantResults
 def mutantMessages = g.mutantMessages
+def featureTimingsFile = g.featureTimingsFile
 def verifiedMutantsStamp = g.verifiedMutantsStamp
 def verifiedFeaturesDir = g.verifiedFeaturesDir
 def verifiedCacheInCi = g.verifiedCacheInCi
@@ -5286,7 +5326,9 @@ tasks.register('gherkinMutants', Exec) {
         warnCeiling(task, ['--shards', shardDecision.shards.toString(), '--max-heap', checkHeap.toString()])
         args '--shards', shardDecision.shards.toString(),
                 '--root', projectDir.absolutePath,
-                '--allowlist', configFile('integrity-allowlist.txt').absolutePath
+                '--allowlist', configFile('integrity-allowlist.txt').absolutePath,
+                '--feature-timings', featureTimingsFile.absolutePath,
+                '--acceptance-messages', acceptanceMessages.absolutePath
         if (verifiedCacheInCi) {
             logger.lifecycle('gauntlet: CI - the verified Gherkin mutant cache is not reused, every mutant runs')
         } else if (verifiedCacheOff(runTask)) {
@@ -5578,7 +5620,8 @@ tasks.register('gherkinMutation', Exec) {
     doFirst {
         def runTask = tasks.getByName('gherkinMutantsRun') as Test
         verifiedMutantsStamp.delete()
-        args '--slow-top', resolveGherkinSlowTop().toString()
+        args '--slow-top', resolveGherkinSlowTop().toString(),
+                '--feature-timings', featureTimingsFile.absolutePath
         args '--glue-file', pathList('glue-classpath', glueClasspath.files*.absolutePath)
         if (!verifiedCacheOff(runTask)) {
             def envStamp = computeMutantEnvStamp(runTask)
@@ -6648,6 +6691,7 @@ import org.gradle.api.tasks.PathSensitivity
 def g = project.ext.__gauntlet
 def configFile = g.configFile
 def setting = g.setting
+def resolveGherkinSlowTop = g.resolveGherkinSlowTop
 def featuresPath = g.featuresPath
 def featuresDir = g.featuresDir
 def glue = g.glue
@@ -6913,11 +6957,7 @@ tasks.register('acceptanceCheck', Exec) {
             '--features', featuresDir.absolutePath, '--messages', acceptanceMessages.absolutePath,
             '--root', projectDir.absolutePath, '--allowlist', configFile('integrity-allowlist.txt').absolutePath
     doFirst {
-        def slowRaw = (findProperty('gauntlet.gherkinSlowTop')?.toString()?.trim()) ?: setting('gherkin.slowTop', '10')
-        if (!(slowRaw ==~ /\d+/)) {
-            throw new GradleException("gauntlet: gherkin.slowTop '${slowRaw}' must be a non-negative integer (>= 0)")
-        }
-        args '--slow-top', slowRaw
+        args '--slow-top', resolveGherkinSlowTop().toString()
         // The results and the stream on disk are this build's only when acceptanceTest is part of it and ran (or is
         // UP-TO-DATE on these very inputs): left out with -x, they are an earlier run's; skipped (a project's onlyIf,
         // enabled = false), they are gone - then no scenario ran.
@@ -9608,11 +9648,58 @@ def perl_pattern(code, start, end, span):
     return code[start:span[0]] + code[span[1]:end]
 
 
+SAFE_READ_ONLY_PYTHON_FLAGS = frozenset("BIEsSuqOvd")
+
+
+def python_unsafe_for_read_only(args, cwd, ctx):
+    """For read-only roles (reviewer, checker), python/python3 may run only a script inside the repository with safe
+    interpreter flags (-B, -I, -E, -s, -S, -u, -q, -O) or --version / --help. Any -c, -m, -i, -W, -X, stdin '-',
+    missing script, unexpanded variable/substitution in the script path, or script outside the repository (such as a
+    scratch script under /tmp) is refused."""
+    if not args:
+        return True
+    if args in (["--version"], ["-V"], ["--help"], ["-h"]):
+        return False
+    script = None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            if i + 1 < len(args) and args[i + 1] != "-":
+                script = args[i + 1]
+            break
+        if a == "-" or a.startswith("--"):
+            return True
+        if a.startswith("-"):
+            if len(a) < 2 or not (set(a[1:]) <= SAFE_READ_ONLY_PYTHON_FLAGS):
+                return True
+            i += 1
+            continue
+        script = a
+        break
+    if not script:
+        return True
+    if ctx is None:
+        return False
+    base_cwd = cwd or ctx.project
+    resolved = script
+    if TOPLEVEL.search(resolved):
+        resolved = TOPLEVEL.sub(lambda _: git(str(base_cwd), "rev-parse", "--show-toplevel") or ctx.project, resolved)
+    resolved = expand(resolved, base_cwd, ctx.project)
+    if unexpanded_word(resolved):
+        return True
+    return any(ctx.relative(resolved, c) is None for c in candidates(base_cwd, ctx.project))
+
+
 def changes_state(words, segment, cwd=None, ctx=None, raw=None):
     if words and os.path.basename(words[0]) == "git":
         sub = git_subcommand(words[1:])
         rest = words[words.index(sub) + 1:] if sub in words else []
         return sub in GIT_STATE_CHANGING and not git_read_only(sub, rest)
+    if words:
+        cmd = os.path.basename(words[0])
+        if cmd == "python" or PYTHON_VERSIONED.match(cmd):
+            return python_unsafe_for_read_only(words[1:], cwd, ctx)
     if not writes_worktree(words, segment, raw):
         return False
     if ctx is not None and os.path.basename(words[0]) in MUTATING_COMMANDS:
@@ -11512,6 +11599,25 @@ def guard_tests(repo):
                  command="python3 -m docsearch -e 'git rebase'")
     expect_allow(repo, "reviewer python script option is read-only", "reviewer", "Bash",
                  command="python3 docsearch.py -e price")
+    for ro_role in ("reviewer", "checker"):
+        expect_allow(repo, f"{ro_role} prose_check.py via CLAUDE_PROJECT_DIR", ro_role, "Bash",
+                     command='python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" --base origin/main')
+        expect_allow(repo, f"{ro_role} prose_check.py relative with -I -B", ro_role, "Bash",
+                     command="python3 -I -B gauntlet/tools/prose_check.py README.md")
+        expect_allow(repo, f"{ro_role} stop_gate.py --diff-digest", ro_role, "Bash",
+                     command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --list')
+        expect_deny(repo, f"{ro_role} python3 -c denied", ro_role, "Bash",
+                    command="python3 -c 'print(1)'")
+        expect_deny(repo, f"{ro_role} python3 -m denied", ro_role, "Bash",
+                    command="python3 -m zipfile -l x.zip")
+        expect_deny(repo, f"{ro_role} python3 -i prose_check.py denied", ro_role, "Bash",
+                    command="python3 -i gauntlet/tools/prose_check.py")
+        expect_deny(repo, f"{ro_role} python3 -W prose_check.py denied", ro_role, "Bash",
+                    command="python3 -W ignore gauntlet/tools/prose_check.py")
+        expect_deny(repo, f"{ro_role} python3 -X prose_check.py denied", ro_role, "Bash",
+                    command="python3 -X dev gauntlet/tools/prose_check.py")
+        expect_deny(repo, f"{ro_role} python3 external /tmp script denied", ro_role, "Bash",
+                    command="python3 /tmp/scratch.py")
     expect_deny(repo, "python option value does not hide inline code", "main", "Bash",
                 command="python3 -W ignore -c \"import os; os.system('git push --force')\"")
     expect_deny(repo, "F14 control real force push argv", "main", "Bash",
@@ -13940,6 +14046,7 @@ An agent may not finish while the gauntlet is red.
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
   stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>]    # run Gradle into --log + content stamp
   stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
+  stop_gate.py --diff-digest <base> [--list]               # read-only M=<count> sha256=<16 hex> (+ UTF-8 paths)
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
   stop_gate.py --classify-run gauntlet --exit-code <rc> --log <gradle output>  # CI parity: pass|fail|infra_error
 
@@ -14048,12 +14155,19 @@ def main():
     ap.add_argument("--timeout", type=int, default=1500)
     ap.add_argument("--run-logged", metavar="TASK", help="run Gradle TASK into --log and record a content-bound stamp on green")
     ap.add_argument("--verify-green", metavar="TASK", help="read-only check: does a green stamped log match the current tree?")
+    ap.add_argument("--diff-digest", metavar="BASE", help="read-only canonical changed-file count and 16-hex SHA-256 against BASE")
+    ap.add_argument("--list", action="store_true", help="with --diff-digest, also print the sorted UTF-8 paths")
     ap.add_argument("--module", help="guarded build directory relative to repository root (optional when cwd is inside it)")
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
     ap.add_argument("--log", help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
+    if opts.list and opts.diff_digest is None:
+        sys.stderr.write("gauntlet: --list requires --diff-digest <base>\n")
+        return 2
+    if opts.diff_digest is not None:
+        return diff_digest(opts.diff_digest, opts.list)
     if opts.classify_run:
         return classify_run(opts.classify_run, opts.exit_code, opts.log)
     if opts.verify_ran:
@@ -14579,6 +14693,63 @@ def verify_green(task, log_arg=None, module_arg=None):
     return 1
 
 
+def diff_digest(base_ref, list_paths=False):
+    """Read-only canonical changed-file count and 16-hex SHA-256 digest against base_ref (no octal path escaping)."""
+    base = (base_ref or "").strip()
+    if not base or base.startswith("-"):
+        sys.stderr.write(f"gauntlet: invalid base ref for --diff-digest: {base_ref!r}\n")
+        return 2
+    cwd = os.getcwd()
+    try:
+        top_proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", "rev-parse", "--show-toplevel"],
+            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
+    top = top_proc.stdout.decode("utf-8", "replace").strip() if top_proc.returncode == 0 else ""
+    if not top:
+        sys.stderr.write(f"gauntlet: {cwd} is not inside a git work tree\n")
+        return 2
+    real_top = os.path.realpath(top)
+    mb_proc = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "merge-base", base, "HEAD"],
+        cwd=real_top, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
+    if not mb:
+        err = mb_proc.stderr.decode("utf-8", "replace").strip()
+        sys.stderr.write(f"gauntlet: cannot find merge-base of {base} and HEAD" + (f": {err}" if err else "") + "\n")
+        return 2
+    diff_proc = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", mb],
+        cwd=real_top, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    ls_proc = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "ls-files", "-z", "--others", "--exclude-standard"],
+        cwd=real_top, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if diff_proc.returncode != 0 or ls_proc.returncode != 0:
+        sys.stderr.write("gauntlet: git diff / ls-files failed during --diff-digest\n")
+        return 2
+    raw_paths = set()
+    for chunk in (diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
+        if chunk:
+            raw_paths.add(chunk.decode("utf-8", "surrogateescape"))
+    paths = sorted(raw_paths)
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(p.encode("utf-8", "surrogateescape") + b"\0")
+    digest16 = h.hexdigest()[:16]
+    sys.stdout.buffer.write(f"M={len(paths)} sha256={digest16}\n".encode("utf-8"))
+    if list_paths:
+        for p in paths:
+            sys.stdout.buffer.write(p.encode("utf-8", "surrogateescape") + b"\n")
+    sys.stdout.buffer.flush()
+    return 0
+
+
 def tree_fingerprint(exclude=()):
     """Content of every tracked or untracked (not ignored) file under the watched paths - not HEAD."""
     h = hashlib.sha256()
@@ -14842,7 +15013,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 [ -d gauntlet/claude ] || { echo "gauntlet/claude/ is missing - already installed?" >&2; exit 1; }
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
-                gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py; do
+                gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -15152,10 +15323,11 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
-# Stock SHA-256 digests shipped in releases through 4.10.0, so a clean upgrade from any unmodified prior release
+# Stock SHA-256 digests shipped in releases through 4.11.0, so a clean upgrade from any unmodified prior release
 # refreshes managed roles and workflows in place even if .claude/.gauntlet-manifest.json is absent.
 STOCK_SHA256 = {
     ".claude/agents/specifier.md": {
+        "00a2d386f3f2adb096f060968a2d18dc70adda6476540ac030adff2112c8ab69",
         "2c5605b83bc1d11d3c6f47a1ae0f0d1fc37b7955648770f3a4d179b77a8ef325",
         "37f2da22f1581d90d8e6e5663cda4f96963ff65d7b7ec64d72f9ca894bfe7b11",
         "960fa182e73fc56fa9890fc66e7ac66487ac7c3c75a6f95c9d2d18473fee6623",
@@ -15169,6 +15341,7 @@ STOCK_SHA256 = {
         "5e5a05a56c18ab3201164c0b713bc17465f2c2e482bed4e89685d59ac06669b7",
         "7153d8ba35cde3ed9d2c4129e9df30c3f6d75db59ae922dea2cd5ab5475f1aca",
         "9904b3304d6b79b0c32a657855b801aed8d9949f9785e2f2eb117e1fe569fc91",
+        "d1aa9c7d83cc54d4a84ad17edd62b9379e5c2a2e99d08b82fd8e810abeeb794f",
         "e07a5389bea2ad246ed5d95f09381eccb331670a7438d99196639c686a675572",
         "fd047c3d7c401b57410a613f8a75dee119c03187782f1a69206e8be2e69932cc",
     },
@@ -15178,6 +15351,7 @@ STOCK_SHA256 = {
         "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
         "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
         "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
+        "dac111e592c8cc946a2b8028c5344c0fc13cc32c424f6e59b5b8313207da0644",
         "f80b45a54ab79f687b129c6fdce52cebea490a145386f896c032a23eb032fb81",
         "fcd140ed70fd847760df75b0ea115c71f7133564f53d67cb6f6ff3eace6f4a55",
     },
@@ -15185,6 +15359,7 @@ STOCK_SHA256 = {
         "03bccc6392b7155ec9b74b7753b8a10cc624d7017bb9d1200c958a5795733394",
         "3b9ee241675e697b42ffa81c6d32204be893ed0e37b332dc5341f0aced8f4347",
         "3ed74d586d4778df9f3b261c0f3a2f7ab484503d0a33f74f68be032479b0c21a",
+        "b39e5a4f781413d9de5d5f0aeffce928029af46c623daeccda3beb970df377e1",
     },
     ".github/workflows/gauntlet.yml": {
         "05a244486685ffe1a2be90b54ada1eb8a13453d7e66012853a923b73b6ededc8",
@@ -15283,7 +15458,7 @@ else
   printf '@gauntlet/CLAUDE.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -15549,19 +15724,25 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 с доказательством) / не проверено (что пробовал и почему не вышло)».
 
 ### 4.5. Роли сессии задачи (specifier, hardener, reviewer)
-Формат итога ролей не меняется: он договор с основным агентом и с правилом раундов. Правило тщательности входит в
-него полями (`.claude/agents/*.md`):
+Формат итога ролей не меняется: он договор с основным агентом и с правилом раундов. Правило тщательности встроено
+прямо в инструкции ролей (`.claude/agents/*.md`, поэтому `reviewer` и `checker` не загружают `gauntlet/subagents.md`
+целиком):
 - reviewer: у каждой находки после `file:line` — дословная цитата или команда воспроизведения с кодом выхода;
-  строка «Осмотрено: файлы диффа N из M» со списком, APPROVED — только при N из N (путь, которого уже нет, читается
-  как удаление в `git diff`); «Residual risks» — честный остаток по п. 1.5;
+  строка «Осмотрено: файлы диффа N из M» (при `M <= 15` — со списком путей после «—», при `M > 15` и `N == M` —
+  допустима компактная форма `(sha256=<16 hex> по stop_gate.py --diff-digest <база>)`, при `N < M` — с явным перечнем
+  непрочитанных путей), APPROVED — только при N из N (путь, которого уже нет, читается как удаление в `git diff`;
+  чисто документационные `*.md > 30 КБ` вне правил агентов и `acceptance.inputs`/`test.inputs` осматриваются по полному
+  оглавлению `rg -n '^#'`, диффу `-U15` и целевым разделам затронутых ссылок); «Residual risks» — честный остаток по п. 1.5;
 - hardener: строки итога `./gradlew mutationGate` первого и последнего прогона; у каждого добавленного теста —
   мутант, которого он убивает;
 - specifier: у каждого допущения о протоколе или фреймворке — источник версии сборки по 4.2.
 
 Сверку п. 2.2 основной агент делает сам: открывает `file:line` каждой находки и сверяет цитату, повторяет команды,
-которые ничего не меняют. M он считает сам, той же командой в дереве сессии:
-`git diff --name-only $(git merge-base <база> HEAD)` и `git ls-files --others --exclude-standard`. Число или список
-«Осмотрено» с ним не совпали — APPROVED не принят, возврат за доказательствами. Строки первого прогона hardener'а
+которые ничего не меняют. M и дайджест `sha256` он считает сам командой
+`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <база> --list` (она запускает
+`git -c core.quotePath=false diff -z --name-only $(git merge-base <база> HEAD)` и
+`git -c core.quotePath=false ls-files -z --others --exclude-standard` без восьмеричного экранирования не-ASCII имён).
+Число, список или `sha256` в «Осмотрено» с ним не совпали — APPROVED не принят, возврат за доказательствами. Строки первого прогона hardener'а
 сверяются по транскрипту сабагента, последнего — по своему `./gradlew mutationGate` или по прогону шага 8.
 «Осмотрено N из N» без журнала вызовов — заявка о прочитанном, а не доказательство; есть журнал (в Claude Code —
 транскрипт сабагента) — заявка сверяется с ним.
@@ -21219,11 +21400,13 @@ public final class GherkinCli {
                         opts.containsKey("--only-file") ? pathList(Path.of(opts.get("--only-file"))) : null,
                         optionalPath(opts, "--glue-impact"), optionalPath(opts, "--verified-cache"),
                         parseOptionInt(opts, "--shards", 1, 1),
-                        Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist"), out);
+                        Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist"),
+                        optionalPath(opts, "--feature-timings"), optionalPath(opts, "--acceptance-messages"), out);
                 case "verdict" -> verdict(Path.of(opts.getOrDefault("--mutants", "build/gherkin-mutation/mutants")),
                         Path.of(opts.getOrDefault("--results", "build/gherkin-mutation/results")),
                         glue(glue, opts.get("--glue-file")), optionalPath(opts, "--messages"),
-                        optionalPath(opts, "--verified-cache"), parseOptionInt(opts, "--slow-top", 10, 0), out);
+                        optionalPath(opts, "--verified-cache"), parseOptionInt(opts, "--slow-top", 10, 0),
+                        optionalPath(opts, "--feature-timings"), out);
                 case "no-skipped" -> noSkipped(Path.of(opts.getOrDefault("--results", "build/test-results/acceptanceTest")),
                         optionalPath(opts, "--features"), new Census(optionalPath(opts, "--messages"),
                                 Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist")),
@@ -21326,6 +21509,13 @@ final class GherkinGenerator {
 
     static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, Path verifiedCacheFile,
                         int shards, Path root, Path allowlistFile, PrintStream out) throws IOException {
+        return generate(featuresDir, outDir, only, glueImpactFile, verifiedCacheFile, shards, root, allowlistFile,
+                null, null, out);
+    }
+
+    static int generate(Path featuresDir, Path outDir, List<String> only, Path glueImpactFile, Path verifiedCacheFile,
+                        int shards, Path root, Path allowlistFile, Path featureTimingsFile, Path acceptanceMessages,
+                        PrintStream out) throws IOException {
         if (shards < 1) {
             throw new IllegalArgumentException("--shards must be >= 1, got " + shards);
         }
@@ -21460,12 +21650,21 @@ final class GherkinGenerator {
         }
         int effectiveShards = emitPlans.isEmpty() ? 1 : Math.min(shards, emitPlans.size());
         Map<FeatureDoc, Path> shardDirOfDoc = new IdentityHashMap<>();
-        int[] shardLoads = new int[effectiveShards];
+        int[] shardCounts = new int[effectiveShards];
+        double[] shardLoads = new double[effectiveShards];
         if (effectiveShards > 1) {
-            List<FeaturePlan> byWeight = new ArrayList<>(emitPlans);
+            Path resolvedTimings = featureTimingsFile != null
+                    ? featureTimingsFile
+                    : defaultTimingsPath(outDir, normRoot);
+            Map<String, FeatureTiming> timings = readFeatureTimings(resolvedTimings);
+            AcceptanceTimings accTimings = AcceptanceTimings.load(acceptanceMessages, normRoot);
+            List<WeightedPlan> byWeight = new ArrayList<>(emitPlans.size());
+            for (FeaturePlan plan : emitPlans) {
+                byWeight.add(new WeightedPlan(plan, estimatePlanWeight(plan, normRoot, timings, accTimings)));
+            }
             byWeight.sort((a, b) -> {
-                int cmp = Integer.compare(b.mutants() + b.controls(), a.mutants() + a.controls());
-                return cmp != 0 ? cmp : a.key().compareTo(b.key());
+                int cmp = Double.compare(b.weight(), a.weight());
+                return cmp != 0 ? cmp : a.plan().key().compareTo(b.plan().key());
             });
             List<String> shardNames = new ArrayList<>();
             for (int i = 0; i < effectiveShards; i++) {
@@ -21473,15 +21672,16 @@ final class GherkinGenerator {
                 shardNames.add(shardName);
                 Files.createDirectories(outDir.resolve(shardName));
             }
-            for (FeaturePlan plan : byWeight) {
+            for (WeightedPlan wp : byWeight) {
                 int lightest = 0;
                 for (int i = 1; i < effectiveShards; i++) {
                     if (shardLoads[i] < shardLoads[lightest]) {
                         lightest = i;
                     }
                 }
-                shardLoads[lightest] += plan.mutants() + plan.controls();
-                shardDirOfDoc.put(plan.doc(), outDir.resolve("s" + (lightest + 1)));
+                shardLoads[lightest] += wp.weight();
+                shardCounts[lightest] += wp.plan().mutants() + wp.plan().controls();
+                shardDirOfDoc.put(wp.plan().doc(), outDir.resolve("s" + (lightest + 1)));
             }
             Files.write(outDir.resolve("shards.txt"), shardNames, StandardCharsets.UTF_8);
         } else {
@@ -21529,7 +21729,7 @@ final class GherkinGenerator {
         if (effectiveShards > 1) {
             List<String> parts = new ArrayList<>();
             for (int i = 0; i < effectiveShards; i++) {
-                parts.add("s" + (i + 1) + "=" + shardLoads[i]);
+                parts.add("s" + (i + 1) + "=" + shardCounts[i]);
             }
             shardNote = " (" + effectiveShards + " shards: " + String.join(", ", parts) + ")";
         }
@@ -21543,6 +21743,28 @@ final class GherkinGenerator {
             out.println("  with <feature path glob>[:<line>] F3).");
         }
         return unreadable == 0 && vacuous == 0 ? 0 : 1;
+    }
+
+    static double estimatePlanWeight(FeaturePlan plan, Path normRoot, Map<String, FeatureTiming> timings,
+                                     AcceptanceTimings accTimings) {
+        int scenarios = plan.mutants() + plan.controls();
+        FeatureTiming ft = timings.get(plan.key());
+        if (ft == null) {
+            Path raw = Path.of(plan.doc().path);
+            Path abs = raw.isAbsolute() ? raw.normalize() : normRoot.resolve(raw).normalize();
+            ft = timings.get(tsv(relative(normRoot, abs)));
+        }
+        if (ft != null && Double.isFinite(ft.totalSeconds()) && ft.totalSeconds() > 0.0 && ft.runCount() > 0L) {
+            double perScenario = ft.totalSeconds() / ft.runCount();
+            if (Double.isFinite(perScenario) && perScenario > 0.0) {
+                return perScenario * scenarios;
+            }
+        }
+        Double accAvg = accTimings.avgSeconds(plan, normRoot);
+        if (accAvg != null && Double.isFinite(accAvg) && accAvg > 0.0) {
+            return accAvg * scenarios;
+        }
+        return 1.0 * scenarios;
     }
 
     static void collectMutants(FeatureDoc doc, List<Mutant> mutants, List<Control> controls) {
@@ -22651,6 +22873,189 @@ final class GherkinIo {
         Files.write(cacheFile, outLines, StandardCharsets.UTF_8);
     }
 
+    static final String DEFAULT_FEATURE_TIMINGS = "build/gauntlet/gherkin-feature-timings.tsv";
+    static final String DEFAULT_ACCEPTANCE_NDJSON = "build/cucumber-messages/acceptanceTest/jvm-1.ndjson";
+
+    static Path defaultTimingsPath(Path mutantsDir) {
+        return defaultTimingsPath(mutantsDir, null);
+    }
+
+    static Path defaultTimingsPath(Path mutantsDir, Path normRoot) {
+        if (mutantsDir != null) {
+            Path norm = mutantsDir.normalize();
+            Path parent = norm.getParent();
+            if (parent != null && "mutants".equals(String.valueOf(norm.getFileName()))
+                    && "gherkin-mutation".equals(String.valueOf(parent.getFileName()))) {
+                Path buildDir = parent.getParent();
+                return (buildDir != null ? buildDir : Path.of(".")).resolve("gauntlet/gherkin-feature-timings.tsv");
+            }
+        }
+        return normRoot != null ? normRoot.resolve(DEFAULT_FEATURE_TIMINGS) : Path.of(DEFAULT_FEATURE_TIMINGS);
+    }
+
+    static Map<String, FeatureTiming> readFeatureTimings(Path file) {
+        Map<String, FeatureTiming> map = new LinkedHashMap<>();
+        if (file == null || !Files.isRegularFile(file)) {
+            return map;
+        }
+        try (InputStream in = Files.newInputStream(file);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(in,
+                     StandardCharsets.UTF_8.newDecoder()
+                             .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                             .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] p = line.split("\t", -1);
+                if (p.length < 3 || p[0].isBlank()) {
+                    continue;
+                }
+                try {
+                    double secs = Double.parseDouble(p[1].trim());
+                    long runs = Long.parseLong(p[2].trim());
+                    if (Double.isFinite(secs) && secs > 0.0 && runs > 0L) {
+                        map.put(p[0], new FeatureTiming(secs, runs));
+                    }
+                } catch (NumberFormatException ignored) {
+                    // fail-open on header or corrupt row
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // fail-open
+        }
+        return map;
+    }
+
+    static void updateFeatureTimings(Path file, List<MessageStream> streams, Map<String, String[]> manifest,
+                                     Map<String, String[]> controls) {
+        if (file == null || streams == null || streams.isEmpty()) {
+            return;
+        }
+        Map<String, double[]> secsByFeature = new LinkedHashMap<>();
+        Map<String, Long> runsByFeature = new LinkedHashMap<>();
+        for (MessageStream stream : streams) {
+            for (CaseRun run : stream.runs) {
+                String id = generatedId(run.uri());
+                if (id == null || run.finished() < 0 || run.started() < 0) {
+                    continue;
+                }
+                String[] row = manifest.getOrDefault(id, controls.get(id));
+                if (row == null || row.length < 2 || row[1].isBlank()) {
+                    continue;
+                }
+                double secs = Math.max(0L, caseDurationNanos(run)) / 1e9d;
+                secsByFeature.computeIfAbsent(row[1], k -> new double[1])[0] += secs;
+                runsByFeature.merge(row[1], 1L, Long::sum);
+            }
+        }
+        Map<String, FeatureTiming> fresh = new LinkedHashMap<>();
+        for (Map.Entry<String, double[]> e : secsByFeature.entrySet()) {
+            double totalSecs = e.getValue()[0];
+            long runs = runsByFeature.getOrDefault(e.getKey(), 0L);
+            if (Double.isFinite(totalSecs) && totalSecs > 0.0 && runs > 0L) {
+                fresh.put(e.getKey(), new FeatureTiming(totalSecs, runs));
+            }
+        }
+        if (fresh.isEmpty()) {
+            return;
+        }
+        try {
+            Map<String, FeatureTiming> merged = new TreeMap<>(readFeatureTimings(file));
+            merged.putAll(fresh);
+            if (file.getParent() != null) {
+                Files.createDirectories(file.getParent());
+            }
+            List<String> outLines = new ArrayList<>();
+            for (Map.Entry<String, FeatureTiming> e : merged.entrySet()) {
+                FeatureTiming ft = e.getValue();
+                String secsStr = BigDecimal.valueOf(ft.totalSeconds()).stripTrailingZeros().toPlainString();
+                outLines.add(tsv(e.getKey()) + "\t" + secsStr + "\t" + ft.runCount());
+            }
+            Files.write(file, outLines, StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException ignored) {
+            // best-effort timing history: never fail the verdict on a read-only build directory
+        }
+    }
+
+    static final class AcceptanceTimings {
+        final Map<Path, double[]> byRealPath = new HashMap<>();
+        final Map<String, double[]> byKey = new HashMap<>();
+
+        static AcceptanceTimings load(Path acceptanceMessages, Path normRoot) {
+            AcceptanceTimings result = new AcceptanceTimings();
+            Path ndjson;
+            if (acceptanceMessages == null) {
+                Path candidate = normRoot.resolve(DEFAULT_ACCEPTANCE_NDJSON);
+                ndjson = Files.isRegularFile(candidate) ? candidate : Path.of(DEFAULT_ACCEPTANCE_NDJSON);
+            } else {
+                ndjson = Files.isDirectory(acceptanceMessages)
+                        ? acceptanceMessages.resolve("jvm-1.ndjson")
+                        : acceptanceMessages;
+            }
+            if (!Files.isRegularFile(ndjson)) {
+                return result;
+            }
+            try {
+                MessageStream ms = readStream(ndjson);
+                for (CaseRun run : ms.runs) {
+                    if (run.finished() < 0 || run.started() < 0) {
+                        continue;
+                    }
+                    double secs = Math.max(0L, caseDurationNanos(run)) / 1e9d;
+                    Path real = featureFile(run.uri());
+                    if (real == null && run.uri() != null && !run.uri().isBlank() && !run.uri().startsWith("file:")) {
+                        try {
+                            Path raw = Path.of(run.uri());
+                            real = realPath(raw.isAbsolute() ? raw : normRoot.resolve(raw));
+                        } catch (RuntimeException ignored) {
+                            real = null;
+                        }
+                    }
+                    if (real != null) {
+                        double[] acc = result.byRealPath.computeIfAbsent(real, k -> new double[2]);
+                        acc[0] += secs;
+                        acc[1] += 1.0;
+                    }
+                    if (run.uri() != null && !run.uri().isBlank()) {
+                        Set<String> keys = new LinkedHashSet<>();
+                        keys.add(tsv(run.uri().replace('\\', '/')));
+                        keys.add(displayUri(normRoot, run.uri()));
+                        for (String key : keys) {
+                            if (!key.isBlank()) {
+                                double[] acc = result.byKey.computeIfAbsent(key, k -> new double[2]);
+                                acc[0] += secs;
+                                acc[1] += 1.0;
+                            }
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // fail-open on cold start or malformed stream
+            }
+            return result;
+        }
+
+        Double avgSeconds(FeaturePlan plan, Path normRoot) {
+            Path raw = Path.of(plan.doc().path);
+            Path real = realPath(raw.isAbsolute() ? raw : normRoot.resolve(raw));
+            double[] acc = byRealPath.get(real);
+            if (acc == null) {
+                acc = byKey.get(plan.key());
+            }
+            if (acc == null) {
+                acc = byKey.get(tsv(relative(normRoot, real)));
+            }
+            if (acc != null && acc[0] > 0.0 && acc[1] > 0.0) {
+                double avg = acc[0] / acc[1];
+                if (Double.isFinite(avg) && avg > 0.0) {
+                    return avg;
+                }
+            }
+            return null;
+        }
+    }
 
     static Path featureFile(String uri) {
         if (uri == null || !uri.startsWith("file:")) {
@@ -23103,6 +23508,12 @@ final class GherkinModel {
     }
 
     record FeaturePlan(FeatureDoc doc, String key, String sha256, int mutants, int controls) {
+    }
+
+    record FeatureTiming(double totalSeconds, long runCount) {
+    }
+
+    record WeightedPlan(FeaturePlan plan, double weight) {
     }
 
 
@@ -24838,6 +25249,11 @@ final class GherkinVerdict {
 
     static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
                        int slowTop, PrintStream out) throws IOException {
+        return verdict(mutantsDir, resultsDir, glue, messages, verifiedCacheFile, slowTop, null, out);
+    }
+
+    static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
+                       int slowTop, Path featureTimingsFile, PrintStream out) throws IOException {
         Path manifestFile = mutantsDir.resolve("manifest.tsv");
         if (!Files.isRegularFile(manifestFile)) {
             out.println("Gherkin mutation: no manifest at " + manifestFile + " - nothing to judge.");
@@ -24867,6 +25283,10 @@ final class GherkinVerdict {
         List<String> order = new ArrayList<>();
         List<MessageStream> streams = messages == null ? List.of()
                 : readStreams(messages, "MUTANT ERROR    run order: ", order);
+        if (messages != null) {
+            Path resolvedTimings = featureTimingsFile != null ? featureTimingsFile : defaultTimingsPath(mutantsDir);
+            updateFeatureTimings(resolvedTimings, streams, manifest, controls);
+        }
         Map<String, List<Outcome>> attempts = readResults(resultsDir, glue, stepFailuresByScenario(streams));
         int killed = 0;
         int byUndefinedStep = 0;
@@ -25258,6 +25678,702 @@ final class GherkinVerdict {
 }
 
 ===== END FILE gauntlet/tools/gherkin/GherkinVerdict.java =====
+
+===== BEGIN FILE gauntlet/tools/prose_check.py =====
+#!/usr/bin/env python3
+"""Read-only prose and Markdown integrity check for repository documentation (gauntlet/CLAUDE.md, rule 15).
+
+  python3 gauntlet/tools/prose_check.py [--repo DIR] [--base REF] [--json] [FILE ...]
+
+Checks passed documentation files - or documentation files changed since `git merge-base <base> HEAD` plus untracked
+files when no FILE arguments are given - while excluding non-contour paths (`gauntlet/`, `.claude/`, `.github/`,
+vendor agent directories, root agent rule files `CLAUDE.md`/`AGENTS.md`/`AGENTS.override.md`/`GEMINI.md`/`QWEN.md`,
+and `[<module>/]src/acceptanceTest/**`):
+  1. out-of-contour development traces (rule 15): GitHub URLs and mentions, PR/Issue numbers and references, branch
+     references (`origin/main`, `merge-base`, `feat/...`), `gauntlet` and gate/role names, agent CLI names and config
+     files, and «решение владельца» / review-round / plan-step traces outside fenced code blocks - without false
+     positives on ordinary technical words such as `commit` or `merge` in SQL/Git documentation;
+  2. local relative Markdown links `[...](path)`, `[...](#anchor)` and `[...](path#anchor)` against real files and `#`
+     headings with Unicode/Cyrillic GitHub-slug anchor resolution (`-1`, `-2` duplicate suffixes, URL unquoting),
+     skipping fenced code blocks (``` / ~~~) and inline code spans (`...`);
+  3. optional maximum character length of `<module>/README.md` (or root `README.md` for a root build) only when
+     `readme.maxChars` is explicitly set in `gauntlet/config/gauntlet.properties` (or `gauntlet/config/<module>/gauntlet.properties`).
+
+Exit code: 0 - no findings; 1 - one or more findings; 2 - usage or environment error. Never modifies files.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+import urllib.parse
+
+sys.dont_write_bytecode = True
+
+PROPERTIES_REL = "gauntlet/config/gauntlet.properties"
+DEFAULT_BASE = "origin/main"
+DOC_EXTENSIONS = (".md", ".markdown")
+ROOT_AGENT_DOCS = frozenset({"claude.md", "agents.md", "agents.override.md", "gemini.md", "qwen.md"})
+EXCLUDED_PREFIXES = (
+    "gauntlet/",
+    ".claude/",
+    ".github/",
+    ".codex/",
+    ".gemini/",
+    ".agents/",
+    ".grok/",
+    ".kimi-code/",
+    ".qwen/",
+    ".git/",
+    "build/",
+    ".gradle/",
+    "src/acceptanceTest/",
+)
+EXCLUDED_SEGMENTS = ("/build/", "/.gradle/", "/src/acceptanceTest/")
+
+PROPERTY_RE = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
+FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})([^\r\n]*)$")
+ATX_HEADING_RE = re.compile(r"^[ ]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+[ \t]*)?$")
+HTML_ANCHOR_RE = re.compile(r"""<(?:a|span|h[1-6])\b[^>]*\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
+CUSTOM_ID_RE = re.compile(r"\{#([^\s}]+)\}\s*$")
+SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+MD_LINK_IN_HEADING_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+TRACE_RULES = (
+    (
+        "out-of-contour:github",
+        "ссылка или упоминание GitHub вне рабочего контура (правило 15)",
+        re.compile(
+            r"https?://(?:www\.)?github\.com/[^\s)>\]\"'`]+"
+            r"|\bgithub\.com/"
+            r"|\bGitHub\s+(?:Actions|PR|Pull\s+Requests?|Issues?)\b"
+            r"|(?<!\w)(?:в|на|через|из)\s+GitHub\b"
+        ),
+        False,
+    ),
+    (
+        "out-of-contour:pr",
+        "упоминание PR / Pull Request / Issue вне рабочего контура (правило 15)",
+        re.compile(
+            r"\b(?:PR|Pull\s+Requests?)\s*#\d+\b"
+            r"|\bissues?\s*#\d+\b"
+            r"|(?<!\w)(?:в|из|после|до|через|этот|этом|текущ\w+|открыт\w*)\s+PR(?![\w-])"
+            r"|\bgh\s+pr\b"
+        ),
+        False,
+    ),
+    (
+        "out-of-contour:branch",
+        "упоминание ветки разработки или merge-base вне рабочего контура (правило 15)",
+        re.compile(
+            r"(?<![/\w.-])origin/(?:main|master|develop|HEAD|[A-Za-z0-9._-]+)\b"
+            r"|\bmerge-base\b"
+            r"|(?<!\w)(?:ветк[аеиуой]|branch)\s+`?[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+`?"
+            r"|(?<![/\w(\[])`?(?:feat|fix|chore|claude|codex|kit)/[A-Za-z0-9._-]+`?(?![/\w])"
+        ),
+        True,
+    ),
+    (
+        "out-of-contour:gauntlet",
+        "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
+        re.compile(
+            r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
+            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|"
+            r"pitSummary|gauntletScope|gauntletInfo)\b",
+            re.I,
+        ),
+        False,
+    ),
+    (
+        "out-of-contour:role",
+        "упоминание роли сабагента вне рабочего контура (правило 15)",
+        re.compile(
+            r"(?<!\w)(?:рол[ьиюейям]|сабагент\w*|субагент\w*)\s+`?(?:specifier|hardener|reviewer|checker|coder)`?(?!\w)"
+            r"|\bBy\s+(?:coder|specifier|hardener|reviewer|checker)\b"
+            r"|(?<![-./\w])(?<!format\s)(?<!type\s)(?<!health\s)(?<!spell\s)(?<!nullness\s)"
+            r"(?:specifier|hardener|reviewer|checker)(?![-./\w])",
+            re.I,
+        ),
+        True,
+    ),
+    (
+        "out-of-contour:agent-cli",
+        "упоминание агентного CLI или файла правил агента вне рабочего контура (правило 15)",
+        re.compile(
+            r"\b(?:Claude\s+Code|Claude\s+CLI|Codex\s+CLI|OpenAI\s+Codex|Google\s+Antigravity|"
+            r"Antigravity|Gemini\s+CLI|Grok\s+Build|Kimi\s+Code|Qwen\s+Code)\b"
+            r"|\b(?:CLAUDE|AGENTS|GEMINI|QWEN)\.md\b"
+            r"|\bAGENTS\.override\.md\b"
+            r"|(?<![\w/])(?:\.claude|\.codex|\.gemini|\.agents|\.grok|\.kimi-code|\.qwen)/"
+        ),
+        False,
+    ),
+    (
+        "out-of-contour:owner-decision",
+        "упоминание «решения владельца», шага плана или раунда ревью вне рабочего контура (правило 15)",
+        re.compile(
+            r"(?<!\w)(?:по\s+)?решени[еяюемйи]\s+владельца(?!\w)"
+            r"|(?<!\w)(?:апрув\w*|одобрени\w*|согласовани\w*)\s+владельца(?!\w)"
+            r"|(?<!\w)(?:шаг\w*\s+плана|раунд\w*\s+ревью|сесси[ияюей]\s+шага|пред-проверк\w*)(?!\w)",
+            re.I,
+        ),
+        True,
+    ),
+)
+
+
+def parse_properties(text):
+    props = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "#!":
+            continue
+        m = PROPERTY_RE.match(line)
+        if m:
+            props[m.group(1)] = m.group(2).strip()
+    return props
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+
+def module_dirs(value):
+    dirs = []
+    for entry in (value or "").split(","):
+        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+        if d and d not in dirs:
+            dirs.append(d)
+    return [] if dirs == ["."] else dirs
+
+
+def validate_readme_max_chars(raw, source_label):
+    val = (raw or "").strip()
+    if not val:
+        return None
+    if not val.isdigit() or int(val) < 1:
+        return f"prose_check: invalid readme.maxChars={val!r} in {source_label} (expected integer >= 1)"
+    return None
+
+
+def load_repo_config(repo_root):
+    prop_path = os.path.join(repo_root, *PROPERTIES_REL.split("/"))
+    common = parse_properties(read_text(prop_path)) if os.path.isfile(prop_path) else {}
+    err = validate_readme_max_chars(common.get("readme.maxChars", ""), PROPERTIES_REL)
+    if err:
+        return None, None, None, err
+    modules = module_dirs(common.get("module", ""))
+    overlays = {}
+    for mod in modules:
+        if mod != ".":
+            ov_rel = f"gauntlet/config/{mod}/gauntlet.properties"
+            ov_path = os.path.join(repo_root, *ov_rel.split("/"))
+            merged = dict(common)
+            if os.path.isfile(ov_path):
+                ov_props = parse_properties(read_text(ov_path))
+                err = validate_readme_max_chars(ov_props.get("readme.maxChars", ""), ov_rel)
+                if err:
+                    return None, None, None, err
+                merged.update(ov_props)
+            overlays[mod] = merged
+    return common, modules, overlays, None
+
+
+def is_excluded_doc(rel_path):
+    norm = rel_path.replace("\\", "/").lstrip("/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm:
+        return True
+    low = norm.lower()
+    if low in ROOT_AGENT_DOCS:
+        return True
+    if any(low == p.rstrip("/").lower() or low.startswith(p.lower()) for p in EXCLUDED_PREFIXES):
+        return True
+    wrapped = "/" + low
+    if any(seg.lower() in wrapped for seg in EXCLUDED_SEGMENTS):
+        return True
+    if low.endswith("/src/acceptancetest/readme.md") or low == "src/acceptancetest/readme.md":
+        return True
+    return False
+
+
+def is_markdown_doc(rel_path):
+    return rel_path.lower().endswith(DOC_EXTENSIONS)
+
+
+def iter_non_fenced_lines(text):
+    """Yield (1-based line_no, raw_line) for lines outside CommonMark fenced code blocks (``` / ~~~)."""
+    fence_char = None
+    fence_len = 0
+    for idx, raw in enumerate(text.splitlines(), 1):
+        line = raw[:-1] if raw.endswith("\r") else raw
+        if fence_char is not None:
+            stripped = line.lstrip(" ")
+            lead = len(line) - len(stripped)
+            if lead <= 3 and stripped.startswith(fence_char * fence_len):
+                tail = stripped.lstrip(fence_char)
+                if not tail.strip(" \t"):
+                    fence_char = None
+                    fence_len = 0
+            continue
+        m = FENCE_OPEN_RE.match(line)
+        if m:
+            marker, info = m.group(1), m.group(2)
+            if marker[0] == "~" or "`" not in info:
+                fence_char = marker[0]
+                fence_len = len(marker)
+                continue
+        yield idx, line
+
+
+def mask_inline_code(line):
+    """Replace inline code spans (`...`, ``...``) with equal-length spaces so offsets and outer [..](url) stay intact."""
+    out = list(line)
+    i, n = 0, len(line)
+    while i < n:
+        if line[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if line[i] == "`":
+            ticks = 1
+            while i + ticks < n and line[i + ticks] == "`":
+                ticks += 1
+            j = i + ticks
+            found = -1
+            while j < n:
+                if line[j] == "`":
+                    close_ticks = 1
+                    while j + close_ticks < n and line[j + close_ticks] == "`":
+                        close_ticks += 1
+                    if close_ticks == ticks:
+                        found = j
+                        break
+                    j += close_ticks
+                else:
+                    j += 1
+            if found >= 0:
+                end = found + ticks
+                for k in range(i, end):
+                    out[k] = " "
+                i = end
+                continue
+            i += ticks
+            continue
+        i += 1
+    return "".join(out)
+
+
+def parse_link_target(raw_inside):
+    s = raw_inside.strip()
+    if not s:
+        return ""
+    if s.startswith("<"):
+        close = s.find(">")
+        if close > 0:
+            return s[1:close].strip()
+    # Strip optional Markdown link title: path "title" or path 'title'
+    m = re.match(r"""^(\S+?)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$""", s)
+    return m.group(1) if m else s.split()[0]
+
+
+def iter_markdown_links(masked_line):
+    """Yield (col_offset, target_str, target_span) for inline Markdown links `[label](target)` / `![alt](target)`."""
+    i, n = 0, len(masked_line)
+    while i < n:
+        if masked_line[i] == "\\" and i + 1 < n:
+            i += 2
+            continue
+        start = i
+        if masked_line[i] == "!" and i + 1 < n and masked_line[i + 1] == "[":
+            bracket_open = i + 1
+        elif masked_line[i] == "[":
+            bracket_open = i
+        else:
+            i += 1
+            continue
+        depth, j = 1, bracket_open + 1
+        while j < n and depth > 0:
+            if masked_line[j] == "\\" and j + 1 < n:
+                j += 2
+                continue
+            if masked_line[j] == "[":
+                depth += 1
+            elif masked_line[j] == "]":
+                depth -= 1
+            j += 1
+        if depth != 0 or j >= n or masked_line[j] != "(":
+            i = bracket_open + 1
+            continue
+        paren_open = j
+        pdepth, k, in_angle, quote = 1, paren_open + 1, False, None
+        while k < n and pdepth > 0:
+            ch = masked_line[k]
+            if ch == "\\" and k + 1 < n:
+                k += 2
+                continue
+            if quote:
+                if ch == quote:
+                    quote = None
+            elif in_angle:
+                if ch == ">":
+                    in_angle = False
+            else:
+                if ch == "<" and k == paren_open + 1:
+                    in_angle = True
+                elif ch in ('"', "'") and masked_line[k - 1] in " \t":
+                    quote = ch
+                elif ch == "(":
+                    pdepth += 1
+                elif ch == ")":
+                    pdepth -= 1
+            k += 1
+        if pdepth != 0:
+            i = paren_open + 1
+            continue
+        raw_inside = masked_line[paren_open + 1:k - 1]
+        target = parse_link_target(raw_inside)
+        yield start, target, (paren_open + 1, k - 1)
+        i = k
+
+
+def github_slug(heading_text):
+    """GitHub (github-slugger) heading slug with full Unicode / Cyrillic support."""
+    text = CUSTOM_ID_RE.sub("", heading_text)
+    text = MD_LINK_IN_HEADING_RE.sub(r"\1", text)
+    text = HTML_TAG_RE.sub("", text)
+    text = text.replace("`", "")
+    text = re.sub(r"(\*\*|__)(.*?)\1", r"\2", text)
+    text = re.sub(r"(?<!\w)(\*|_)(?!\s)(.+?)(?<!\s)\1(?!\w)", r"\2", text)
+    text = re.sub(r"~~(.*?)~~", r"\1", text)
+    text = unicodedata.normalize("NFC", text).strip().lower()
+    chars = []
+    for ch in text:
+        if ch in ("-", "_"):
+            chars.append(ch)
+        elif ch in (" ", "\t"):
+            chars.append(" ")
+        else:
+            cat = unicodedata.category(ch)
+            if cat[0] in ("L", "N") or cat in ("Mn", "Mc"):
+                chars.append(ch)
+    return "".join(chars).replace(" ", "-")
+
+
+def collect_anchors(md_abs_path, cache):
+    real = os.path.realpath(md_abs_path)
+    if real in cache:
+        return cache[real]
+    anchors = set()
+    seen_counts = {}
+    try:
+        text = read_text(real)
+    except OSError:
+        cache[real] = anchors
+        return anchors
+    for _, line in iter_non_fenced_lines(text):
+        for html_id in HTML_ANCHOR_RE.findall(line):
+            norm_id = unicodedata.normalize("NFC", html_id.strip()).lower()
+            if norm_id:
+                anchors.add(norm_id)
+        m = ATX_HEADING_RE.match(line)
+        if not m:
+            continue
+        raw_heading = (m.group(2) or "").strip()
+        if not raw_heading:
+            continue
+        custom = CUSTOM_ID_RE.search(raw_heading)
+        if custom:
+            anchors.add(unicodedata.normalize("NFC", custom.group(1)).lower())
+        base = github_slug(raw_heading)
+        if base in seen_counts:
+            seen_counts[base] += 1
+            slug = f"{base}-{seen_counts[base]}"
+        else:
+            seen_counts[base] = 0
+            slug = base
+        if slug:
+            anchors.add(slug)
+    cache[real] = anchors
+    return anchors
+
+
+def mask_local_link_targets(line, masked):
+    """Blank out local `(target)` spans so directory names like `(fix/guide.md)` do not trigger branch-name heuristics."""
+    chars = list(masked)
+    for _, target, (s, e) in iter_markdown_links(masked):
+        if target and not SCHEME_RE.match(target) and not target.startswith("//"):
+            for k in range(s, e):
+                chars[k] = " "
+    return "".join(chars)
+
+
+def check_file_traces_and_links(repo_root, rel_path, abs_path, anchor_cache):
+    findings = []
+    real_repo = os.path.realpath(repo_root)
+    text = read_text(abs_path)
+    for line_no, line in iter_non_fenced_lines(text):
+        masked = mask_inline_code(line)
+        prose_only = mask_local_link_targets(line, masked)
+        for rule_id, desc, pattern, skip_inline in TRACE_RULES:
+            haystack = prose_only if skip_inline else line
+            m = pattern.search(haystack)
+            if m:
+                snippet = m.group(0).strip()
+                findings.append({
+                    "file": rel_path,
+                    "line": line_no,
+                    "rule": rule_id,
+                    "message": f"{desc}: «{snippet}»",
+                })
+        for _, target, _ in iter_markdown_links(masked):
+            if not target or SCHEME_RE.match(target) or target.startswith(("//", "/")):
+                continue
+            path_part, has_hash, anchor_part = target.partition("#")
+            path_part = urllib.parse.unquote(path_part.split("?", 1)[0])
+            anchor_decoded = unicodedata.normalize("NFC", urllib.parse.unquote(anchor_part)).strip().lower()
+            if path_part == "":
+                if not has_hash:
+                    continue
+                if not anchor_decoded:
+                    findings.append({
+                        "file": rel_path,
+                        "line": line_no,
+                        "rule": "broken-anchor",
+                        "message": f"пустой якорь в локальной ссылке «{target}»",
+                    })
+                    continue
+                valid_anchors = collect_anchors(abs_path, anchor_cache)
+                if anchor_decoded not in valid_anchors:
+                    findings.append({
+                        "file": rel_path,
+                        "line": line_no,
+                        "rule": "broken-anchor",
+                        "message": f"якорь «#{anchor_part}» не найден среди заголовков {rel_path}",
+                    })
+                continue
+            resolved = os.path.normpath(os.path.join(os.path.dirname(abs_path), path_part))
+            real_target = os.path.realpath(resolved)
+            if real_target != real_repo and not real_target.startswith(real_repo + os.sep):
+                findings.append({
+                    "file": rel_path,
+                    "line": line_no,
+                    "rule": "broken-link",
+                    "message": f"относительная ссылка «{target}» выходит за пределы репозитория",
+                })
+                continue
+            if not os.path.exists(resolved):
+                findings.append({
+                    "file": rel_path,
+                    "line": line_no,
+                    "rule": "broken-link",
+                    "message": f"целевой файл относительной ссылки «{target}» не существует ({path_part})",
+                })
+                continue
+            if has_hash:
+                if not os.path.isfile(resolved):
+                    findings.append({
+                        "file": rel_path,
+                        "line": line_no,
+                        "rule": "broken-anchor",
+                        "message": f"якорь «#{anchor_part}» указан для каталога, а не Markdown-файла ({target})",
+                    })
+                elif not anchor_decoded:
+                    findings.append({
+                        "file": rel_path,
+                        "line": line_no,
+                        "rule": "broken-anchor",
+                        "message": f"пустой якорь в относительной ссылке «{target}»",
+                    })
+                elif is_markdown_doc(resolved):
+                    valid_anchors = collect_anchors(resolved, anchor_cache)
+                    if anchor_decoded not in valid_anchors:
+                        target_rel = os.path.relpath(real_target, real_repo).replace(os.sep, "/")
+                        findings.append({
+                            "file": rel_path,
+                            "line": line_no,
+                            "rule": "broken-anchor",
+                            "message": f"якорь «#{anchor_part}» не найден среди заголовков {target_rel}",
+                        })
+    return findings
+
+
+def readme_max_chars_for(rel_path, common_props, modules, overlays):
+    """Configured readme.maxChars raw value if rel_path is a guarded module README and the key is explicitly set."""
+    norm = rel_path.replace("\\", "/")
+    if not modules:
+        if norm.lower() == "readme.md":
+            return common_props.get("readme.maxChars", "").strip()
+        return ""
+    for mod in modules:
+        expected = "readme.md" if mod == "." else f"{mod.lower()}/readme.md"
+        if norm.lower() == expected:
+            props = common_props if mod == "." else overlays.get(mod, common_props)
+            return props.get("readme.maxChars", "").strip()
+    return ""
+
+
+def check_readme_length(rel_path, abs_path, common_props, modules, overlays):
+    raw_limit = readme_max_chars_for(rel_path, common_props, modules, overlays)
+    if not raw_limit:
+        return []
+    if not raw_limit.isdigit() or int(raw_limit) < 1:
+        return [{
+            "file": rel_path,
+            "line": 1,
+            "rule": "readme.maxChars",
+            "message": f"некорректное значение readme.maxChars={raw_limit!r} (ожидается целое число >= 1)",
+        }]
+    limit = int(raw_limit)
+    actual = len(read_text(abs_path))
+    if actual > limit:
+        return [{
+            "file": rel_path,
+            "line": 1,
+            "rule": "readme.maxChars",
+            "message": f"длина {rel_path} составляет {actual} симв., что превышает readme.maxChars={limit}",
+        }]
+    return []
+
+
+def resolve_repo_root(repo_arg):
+    if repo_arg is not None:
+        if not repo_arg.strip() or not os.path.isdir(repo_arg):
+            return None, f"prose_check: --repo {repo_arg!r} is not an existing directory"
+        return os.path.realpath(repo_arg), None
+    cwd = os.getcwd()
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", "rev-parse", "--show-toplevel"],
+            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        top = proc.stdout.decode("utf-8", "replace").strip() if proc.returncode == 0 else ""
+        if top and os.path.isdir(top):
+            return os.path.realpath(top), None
+    except OSError:
+        pass
+    return os.path.realpath(cwd), None
+
+
+def discover_changed_docs(repo_root, base_ref):
+    base = (base_ref or "").strip()
+    if not base or base.startswith("-"):
+        return None, f"prose_check: invalid --base ref: {base_ref!r}"
+    try:
+        mb_proc = subprocess.run(
+            ["git", "-c", "core.quotePath=false", "merge-base", base, "HEAD"],
+            cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+    except OSError as e:
+        return None, f"prose_check: cannot run git: {e}"
+    mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
+    if not mb:
+        err = mb_proc.stderr.decode("utf-8", "replace").strip()
+        return None, f"prose_check: cannot resolve merge-base of {base} and HEAD" + (f" ({err})" if err else "")
+    diff_proc = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", "--diff-filter=ACMR", mb],
+        cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    ls_proc = subprocess.run(
+        ["git", "-c", "core.quotePath=false", "ls-files", "-z", "--others", "--exclude-standard"],
+        cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if diff_proc.returncode != 0 or ls_proc.returncode != 0:
+        return None, "prose_check: git diff / ls-files failed"
+    candidates = set()
+    for chunk in (diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
+        if not chunk:
+            continue
+        rel = chunk.decode("utf-8", "replace").replace("\\", "/")
+        if is_markdown_doc(rel) and not is_excluded_doc(rel):
+            full = os.path.join(repo_root, *rel.split("/"))
+            if os.path.isfile(full):
+                candidates.add(rel)
+    return sorted(candidates), None
+
+
+def resolve_explicit_files(repo_root, file_args, orig_cwd):
+    targets = []
+    seen = set()
+    for raw in file_args:
+        cand = raw if os.path.isabs(raw) else os.path.join(orig_cwd, raw)
+        if not os.path.exists(cand):
+            cand_repo = os.path.join(repo_root, raw)
+            if os.path.exists(cand_repo):
+                cand = cand_repo
+            else:
+                return None, f"prose_check: file does not exist: {raw}"
+        if not os.path.isfile(cand):
+            return None, f"prose_check: not a regular file: {raw}"
+        real_cand = os.path.realpath(cand)
+        if real_cand != repo_root and not real_cand.startswith(repo_root + os.sep):
+            return None, f"prose_check: file lies outside repository root ({repo_root}): {raw}"
+        rel = os.path.relpath(real_cand, repo_root).replace(os.sep, "/")
+        if is_excluded_doc(rel) or rel in seen:
+            continue
+        seen.add(rel)
+        targets.append(rel)
+    return targets, None
+
+
+def main(argv=None):
+    orig_cwd = os.getcwd()
+    ap = argparse.ArgumentParser(description="Read-only documentation trace, link/anchor and README length check.")
+    ap.add_argument("--repo", help="repository root directory (default: git top-level from cwd)")
+    ap.add_argument("--base", help="git base ref when no FILE arguments are given (default: baseRef or origin/main)")
+    ap.add_argument("--json", action="store_true", help="emit findings as JSON")
+    ap.add_argument("files", nargs="*", metavar="FILE", help="documentation files to check")
+    opts = ap.parse_args(argv)
+
+    repo_root, err = resolve_repo_root(opts.repo)
+    if err:
+        sys.stderr.write(err + "\n")
+        return 2
+
+    common_props, modules, overlays, cfg_err = load_repo_config(repo_root)
+    if cfg_err:
+        sys.stderr.write(cfg_err + "\n")
+        return 2
+    if opts.files:
+        targets, err = resolve_explicit_files(repo_root, opts.files, orig_cwd)
+    else:
+        base_ref = opts.base if opts.base is not None else (common_props.get("baseRef", "").strip() or DEFAULT_BASE)
+        targets, err = discover_changed_docs(repo_root, base_ref)
+    if err:
+        sys.stderr.write(err + "\n")
+        return 2
+
+    anchor_cache = {}
+    findings = []
+    for rel in targets:
+        abs_path = os.path.join(repo_root, *rel.split("/"))
+        findings.extend(check_file_traces_and_links(repo_root, rel, abs_path, anchor_cache))
+        findings.extend(check_readme_length(rel, abs_path, common_props, modules, overlays))
+
+    findings.sort(key=lambda f: (f["file"], f["line"], f["rule"], f["message"]))
+    if opts.json:
+        print(json.dumps({"ok": not findings, "checked": targets, "findings": findings}, ensure_ascii=False))
+    elif findings:
+        for f in findings:
+            print(f"{f['file']}:{f['line']}: [{f['rule']}] {f['message']}")
+        print(f"PROSE CHECK FAILED: {len(findings)} finding(s) in {len(targets)} file(s)")
+    else:
+        print(f"PROSE CHECK OK ({len(targets)} file(s))")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/prose_check.py =====
 
 ===== BEGIN FILE gauntlet/tools/report_check.py =====
 #!/usr/bin/env python3
@@ -26316,9 +27432,52 @@ def no_check(args):
     return None
 
 
+PROSE_CHECK_REL = "gauntlet/tools/prose_check.py"
+SAFE_PYTHON_SHORT_FLAGS = frozenset("IBEsSuqO")
+PROSE_CHECK_PROJECT_VAR = re.compile(
+    r"^(\s*python3(?:\s+-[IBEsSuqO]+)*\s+)"
+    r'(?:"\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\})/gauntlet/tools/prose_check\.py"'
+    r"|\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\})/gauntlet/tools/prose_check\.py)"
+    r"(?=$|[ \t])"
+)
+
+
+def normalize_prose_check_command(command):
+    """Expand a leading "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" token to its repo-relative path before
+    split_words(), while leaving every other '$' or shell construct rejected."""
+    return PROSE_CHECK_PROJECT_VAR.sub(r"\1" + PROSE_CHECK_REL, command, count=1)
+
+
+def parse_prose_check_args(args):
+    """(script_args, None) when `python3 <args>` is a safe read-only prose_check.py call, else (None, reason)."""
+    i = 0
+    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
+        opt = args[i]
+        if opt.startswith("--") or len(opt) < 2 or not (set(opt[1:]) <= SAFE_PYTHON_SHORT_FLAGS):
+            return None, (f"«python3 {opt}» - не из списка программ только для чтения "
+                          f"(разрешён только python3 [\"$CLAUDE_PROJECT_DIR/\"]{PROSE_CHECK_REL} без опасных флагов)")
+        i += 1
+    if i >= len(args):
+        return None, "«python3» без скрипта - не из списка программ только для чтения"
+    script = args[i]
+    if script not in (PROSE_CHECK_REL, "./" + PROSE_CHECK_REL):
+        return None, (f"«python3 {script}» - не из списка программ только для чтения "
+                      f"(разрешён только {PROSE_CHECK_REL})")
+    script_args = args[i + 1:]
+    for a in script_args:
+        if a == "--repo" or a.startswith("--repo="):
+            return None, "опция prose_check.py «--repo» меняет проверяемый репозиторий (команда уже запускается из корня)"
+    return script_args, None
+
+
+def check_python3(args):
+    _, reason = parse_prose_check_args(args)
+    return reason
+
+
 PROGRAMS = {"git": check_git, "grep": no_check, "egrep": no_check, "fgrep": no_check, "rg": check_rg,
             "find": check_find, "wc": no_check, "ls": no_check, "cat": no_check, "head": no_check, "tail": check_tail,
-            "sed": check_sed, "sort": check_sort, "uniq": check_uniq, "javap": check_javap}
+            "sed": check_sed, "sort": check_sort, "uniq": check_uniq, "javap": check_javap, "python3": check_python3}
 # options that follow symbolic links while they search a tree, out of the repository too
 FOLLOWS_LINKS = {"grep": ("R", "--dereference-recursive"), "egrep": ("R", "--dereference-recursive"),
                  "fgrep": ("R", "--dereference-recursive"), "rg": ("L", "--follow")}
@@ -26355,7 +27514,7 @@ def device_argument(words, root):
 def outside_reads(command, repo):
     """What a re-run command may read outside the repository and its worktrees: the paths its words name there and
     an option that follows symbolic links out of it. The output of such a command is never printed."""
-    words, _ = split_words(command)
+    words, _ = split_words(normalize_prose_check_command(command))
     if not words:
         return []
     program, args = words[0], words[1:]
@@ -26389,7 +27548,7 @@ def safe_path(root):
 
 def runnable(command, root):
     """(argv, None) for a command that may be re-run, else (None, reason)."""
-    words, reason = split_words(command)
+    words, reason = split_words(normalize_prose_check_command(command))
     if reason:
         return None, reason
     if not words:
@@ -26409,6 +27568,14 @@ def runnable(command, root):
     found = shutil.which(program, path=safe_path(root))
     if not found:
         return None, f"программа «{program}» не найдена в PATH"
+    if program == "python3":
+        script_args, _ = parse_prose_check_args(args)
+        script_abs = os.path.join(root, *PROSE_CHECK_REL.split("/"))
+        real_root = os.path.realpath(root)
+        real_script = os.path.realpath(script_abs)
+        if not os.path.isfile(script_abs) or not real_script.startswith(real_root + os.sep):
+            return None, f"скрипт «{PROSE_CHECK_REL}» отсутствует в репозитории или ведёт наружу"
+        return [found, "-I", "-B", PROSE_CHECK_REL, *script_args], None
     if program == "git":
         # log.diffMerges=remerge in a config would make `git log -m` write temporary objects, as --remerge-diff does;
         # diff.<driver>.textconv in a config runs an external converter on show, log, blame and grep unless disabled

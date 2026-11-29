@@ -535,6 +535,61 @@ class VerifyGreenCli(HookCase):
                                      input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
 
+    def test_diff_digest_and_list_handle_unicode_spaces_untracked_deleted_and_subdir(self):
+        import hashlib
+        p = Project(self.tmp.name)
+        kit.write(os.path.join(p.root, ".gitignore"), "build/\n")
+        kit.write(os.path.join(p.root, "src", "App.java"), "class App { int v = 1; }\n")
+        kit.write(os.path.join(p.root, "src", "Removed.java"), "class Removed {}\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "base files")
+        p.git("branch", "-M", "base-branch")
+        p.git("checkout", "-q", "-b", "feat/digest")
+
+        kit.write(os.path.join(p.root, "src", "App.java"), "class App { int v = 2; }\n")
+        os.remove(os.path.join(p.root, "src", "Removed.java"))
+        kit.write(os.path.join(p.root, "docs", "Руководство по эксплуатации.md"), "# Эксплуатация\n")
+        p.git("add", "docs/Руководство по эксплуатации.md")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "tracked doc")
+        kit.write(os.path.join(p.root, "docs", "Новая таблица.md"), "# Таблица\n")
+        kit.write(os.path.join(p.root, "build", "ignored.tmp"), "skip\n")
+
+        expected_paths = [
+            "docs/Новая таблица.md",
+            "docs/Руководство по эксплуатации.md",
+            "src/App.java",
+            "src/Removed.java",
+        ]
+        expected_sha = hashlib.sha256(b"".join(x.encode("utf-8") + b"\0" for x in expected_paths)).hexdigest()[:16]
+        expected_head = f"M=4 sha256={expected_sha}"
+
+        r_root = self.cli(p, "--diff-digest", "base-branch")
+        self.assertEqual(r_root.returncode, 0, r_root.stderr)
+        self.assertEqual(r_root.stdout.strip(), expected_head)
+
+        r_sub = self.cli(p, "--diff-digest", "base-branch", "--list", cwd=os.path.join(p.root, "src"))
+        self.assertEqual(r_sub.returncode, 0, r_sub.stderr)
+        self.assertEqual(r_sub.stdout.splitlines(), [expected_head, *expected_paths])
+        self.assertNotIn("\\3", r_sub.stdout)  # no octal escaping of Cyrillic names
+
+        # Fail-closed errors on missing --diff-digest when --list is passed or unresolvable base ref
+        r_list_only = self.cli(p, "--list")
+        self.assertEqual(r_list_only.returncode, 2)
+        r_bad_base = self.cli(p, "--diff-digest", "no-such-branch")
+        self.assertEqual(r_bad_base.returncode, 2)
+
+        # guard.py allows reviewer and checker to run --diff-digest and --list
+        for cmd in (
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest base-branch',
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest base-branch --list',
+        ):
+            for role in ("reviewer", "checker"):
+                ev = {"hook_event_name": "PreToolUse", "agent_type": role, "tool_name": "Bash",
+                      "cwd": p.root, "tool_input": {"command": cmd}}
+                r_guard = subprocess.run([sys.executable, "-I", os.path.join(p.root, "gauntlet", "hooks", "guard.py")],
+                                         input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
+
 
 if __name__ == "__main__":
     unittest.main()

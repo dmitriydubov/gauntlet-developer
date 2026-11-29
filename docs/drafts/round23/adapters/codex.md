@@ -707,12 +707,48 @@ def card_gaps(text):
     return gaps
 
 
+REVIEWER_DIGEST_RE = re.compile(
+    r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+\S+\s*\)"
+)
+UNREAD_MARKER_RE = re.compile(r"(?:не\s*прочитан\w*|unread)\s*[:—-]?\s*\S", re.I)
+
+
 def reviewer_gaps(text):
     gaps = []
-    if not re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M):
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
+    if not verdict_m:
         gaps.append("нет строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    if not re.search(r"^Осмотрено: .*?\b\d+ из \d+", text, re.M):
-        gaps.append("нет строки «Осмотрено: файлы диффа N из M, …» (что именно осмотрено)")
+    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    counts_m = re.search(r"\b(\d+) из (\d+)\b(.*)$", inspected_m.group(1)) if inspected_m else None
+    if not counts_m:
+        gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
+                    "(или компактного sha256 при M > 15 и N == M)")
+    else:
+        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+        has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
+        has_any_sha = "sha256=" in tail
+        has_paths = bool(re.search(r"—\s*\S", tail))
+        if n_read > m_total:
+            gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
+        elif n_read < m_total:
+            if verdict_m and verdict_m.group(1) == "APPROVED":
+                gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
+            if not UNREAD_MARKER_RE.search(tail):
+                gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено» "
+                            "(например, «не прочитаны: <path>, …»)")
+        elif m_total > 15:
+            if has_any_sha and not has_digest:
+                gaps.append("некорректная компактная форма «Осмотрено»: ожидается "
+                            "«(sha256=<16 hex> по stop_gate.py --diff-digest <base>)»")
+            elif not (has_digest or has_paths):
+                gaps.append("при M > 15 и полном покрытии укажите «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» "
+                            "или перечислите пути после «—»")
+        elif m_total > 0:
+            if has_any_sha and not has_paths:
+                gaps.append(f"при M <= 15 ({m_total}) компактный sha256 без перечня путей не допускается: "
+                            f"перечислите файлы после «—»")
+            elif not has_paths:
+                gaps.append("в «Осмотрено» при M <= 15 перечислите осмотренные файлы после «—»")
     if not re.search(r"^Residual risks:", text, re.M):
         gaps.append("нет строки «Residual risks: …»")
     return gaps
@@ -953,13 +989,54 @@ def selftest(target_project):
                    (r1, r2, r3) == (2, 2, 0) and "нет раздела" in e1 and "systemMessage" in o3,
                    f"codes={(r1, r2, r3)}")
 
-            valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
+            valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — src/A.java, src/B.java\nResidual risks: нет\n"
             rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
                                           "last_assistant_message": valid_rev})
+            no_paths_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
+            rc_rev_no_paths, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-paths",
+                                                "last_assistant_message": no_paths_rev})
+            valid_rev_digest = (
+                "VERDICT: APPROVED\n"
+                "Осмотрено: файлы диффа 20 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
+                "Residual risks: нет\n"
+            )
+            rc_rev_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-dig",
+                                           "last_assistant_message": valid_rev_digest})
+            small_digest_rev = (
+                "VERDICT: APPROVED\n"
+                "Осмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
+                "Residual risks: нет\n"
+            )
+            rc_rev_small_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-small-dig",
+                                                 "last_assistant_message": small_digest_rev})
+            partial_approved = (
+                "VERDICT: APPROVED\n"
+                "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
+                "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
+            )
+            rc_rev_part_app, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-part-app",
+                                                "last_assistant_message": partial_approved})
+            partial_no_unread = (
+                "VERDICT: CHANGES REQUESTED\n"
+                "Осмотрено: файлы диффа 19 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
+                "Residual risks: исчерпан бюджет\n"
+            )
+            rc_rev_no_unread, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-unread",
+                                                 "last_assistant_message": partial_no_unread})
+            partial_with_unread = (
+                "VERDICT: CHANGES REQUESTED\n"
+                "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
+                "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
+            )
+            rc_rev_unread_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-unread-ok",
+                                                 "last_assistant_message": partial_with_unread})
             rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
                                            "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
-            record("report: reviewer verdict check", (rc_rev_ok, rc_rev_bad) == (0, 2),
-                   f"codes={(rc_rev_ok, rc_rev_bad)}")
+            got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_small_dig,
+                       rc_rev_part_app, rc_rev_no_unread, rc_rev_unread_ok, rc_rev_bad)
+            record("report: reviewer verdict check",
+                   got_rev == (0, 2, 0, 2, 2, 2, 0, 2),
+                   f"codes={got_rev}")
     finally:
         if prev_proj is None:
             os.environ.pop("CLAUDE_PROJECT_DIR", None)
@@ -1160,8 +1237,9 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
 - ...
 ```
 
-Роль `reviewer` отвечает в своём формате (`VERDICT: …`, нумерованные находки, `Residual risks: …`) и сразу
-после строки VERDICT пишет строку `Осмотрено: файлы диффа N из M, фичи K из L, …`. Хук `SubagentStop`
+Роль `reviewer` отвечает в своём формате (`VERDICT: …`, нумерованные находки, `Residual risks: …`) и включает
+строку `Осмотрено: файлы диффа N из M — <path>, …` (при `M > 15` и `N == M` допустима компактная форма
+`(sha256=<16 hex> по stop_gate.py --diff-digest <base>)`; при `N < M` перечисляются непрочитанные пути). Хук `SubagentStop`
 проверяет форму отчёта и до двух раз возвращает субагента дописать недостающее; содержание проверяешь ты.
 
 ## 6. Известные сбои Codex и что делает этот набор
@@ -1434,19 +1512,20 @@ gauntlet/CLAUDE.md в твой контекст блоками «# Роль на
   изменение git-состояния для agent_type reviewer; песочница Codex своя у всей сессии и тебя отдельно не
   ограничивает, поэтому правило держишь и ты. Своих субагентов не создавай.
 
-Правило тщательности (раздел 4.5 карточек координатора):
-- Сначала собери доказательства, как велит роль: дифф от merge base плюс неотслеживаемые файлы — и перечисли,
-  что осмотрено. Сразу после строки VERDICT напиши строку
-  «Осмотрено: файлы диффа N из M, фичи K из L, политика архитектуры: да|нет, сверка источников: P решений из Q».
+Правило тщательности (встроено в `.claude/agents/reviewer.md`, `gauntlet/subagents.md` целиком не загружай):
+- Сначала собери доказательства через `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --list`
+  и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`. При `M <= 15` перечисли пути:
+  «Осмотрено: файлы диффа N из M — <path>, …»; при `M > 15` и `N == M` допустима компактная форма
+  «Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)».
 - Каждая находка — с `файл:строка` и цитатой или с воспроизведением (команда → вывод).
-- APPROVED — только при полном покрытии (N из N, K из K); иначе — что не осмотрено, в «Residual risks».
+- APPROVED — только при полном покрытии (`N == M`); при `N < M` верни `CHANGES REQUESTED`, явно перечисли непрочитанные пути (`не прочитаны: <path>, …`) и укажи причину в «Residual risks».
 - «Ничего не найдено» по пункту «Look for» — с тем, чем искал (команда, число совпадений).
 - Перед ответом: что бы ты увидел, если бы находка была неверной? Проверь.
 
 Итог — ровно в форме роли:
 VERDICT: APPROVED | CHANGES REQUESTED
+1. [blocker|major|minor] [дефект|правило] path/File.java:123 «<verbatim line>» - problem - risk - expected correction
 Осмотрено: …
-1. [blocker|major|minor] [дефект|правило] path/File.java:123 - problem - risk - expected correction
 Residual risks: <что не проверено и почему>
 Хук SubagentStop проверяет эти три строки и возвращает тебя дописать недостающее (не больше двух раз).
 """

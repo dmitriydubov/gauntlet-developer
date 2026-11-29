@@ -1016,7 +1016,7 @@ class HookTest(Base):
     subagents/agent-<id>.jsonl: one JSON record per line, an assistant message split into records that share
     message.id, the report of a SubagentHandback agent in the call's input.message)."""
 
-    def transcript(self, name, final=None, handback=None):
+    def transcript(self, name, final=None, handback=None, handback_error=None, retry_prompt=None):
         records = [{"type": "user", "isSidechain": True, "agentId": name,
                     "message": {"role": "user", "content": "Карточка 4.1"}}]
         records.append({"type": "assistant", "agentId": name, "message": {
@@ -1028,6 +1028,18 @@ class HookTest(Base):
                 "id": "msg_2", "role": "assistant", "stop_reason": "tool_use",
                 "content": [{"type": "tool_use", "id": "t2", "name": "SubagentHandback",
                              "input": {"message": handback}}]}})
+            if handback_error is not None:
+                tr = {"type": "tool_result", "tool_use_id": "t2",
+                      "content": "[report_check] denied" if handback_error else "delivered"}
+                if handback_error:
+                    tr["is_error"] = True
+                else:
+                    tr["is_error"] = False
+                records.append({"type": "user", "agentId": name, "message": {
+                    "role": "user", "content": [tr]}})
+        if retry_prompt is not None:
+            records.append({"type": "user", "agentId": name, "message": {
+                "role": "user", "content": retry_prompt}})
         if final is not None:
             records.append({"type": "assistant", "agentId": name, "message": {
                 "id": "msg_3", "role": "assistant", "stop_reason": "end_turn",
@@ -1039,9 +1051,12 @@ class HookTest(Base):
         kit.write(path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
         return path
 
-    def hook(self, transcript, last=None, agent="checker", env_extra=None):
+    def hook(self, transcript, last=None, agent="checker", env_extra=None, agent_id=None):
+        if agent_id is None:
+            stem = os.path.splitext(os.path.basename(transcript or ""))[0]
+            agent_id = stem[6:] if stem.startswith("agent-") and stem[6:] else "a1"
         event = {"session_id": "s", "transcript_path": os.path.join(self.tmp, "s.jsonl"), "cwd": self.repo,
-                 "hook_event_name": "SubagentStop", "stop_hook_active": False, "agent_id": "a1",
+                 "hook_event_name": "SubagentStop", "stop_hook_active": False, "agent_id": agent_id,
                  "agent_type": agent, "agent_transcript_path": transcript}
         if last is not None:
             event["last_assistant_message"] = last
@@ -1100,9 +1115,9 @@ class HookTest(Base):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("последнее сообщение сабагента - не отчёт раздела 3", r.stderr)
 
-    def pretool_handback(self, message, agent="checker", transcript=None, env_extra=None):
+    def pretool_handback(self, message, agent="checker", transcript=None, env_extra=None, agent_id="a1"):
         event = {"session_id": "s", "cwd": self.repo, "hook_event_name": "PreToolUse",
-                 "agent_id": "a1", "agent_type": agent, "tool_name": "SubagentHandback",
+                 "agent_id": agent_id, "agent_type": agent, "tool_name": "SubagentHandback",
                  "tool_input": {"message": message}}
         if transcript is not None:
             event["agent_transcript_path"] = transcript
@@ -1122,19 +1137,39 @@ class HookTest(Base):
         r = self.hook(self.transcript("a3", handback=good, final="Отчёт передан."), last="Отчёт передан.")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_closing_summary_with_itog_heading_does_not_shadow_delivered_handback(self):
+        good = report(self.sha, self.claim(1, "Сумма"))
+        closing = "## Итог\nОтчёт передан."
+        path_ok = self.transcript("a_closing_ok", handback=good, handback_error=False, final=closing)
+        r_ok = self.hook(path_ok, last=closing)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+        self.assertIn("расхождений нет", json.loads(r_ok.stdout)["systemMessage"])
+
+        # Contrast: when tool_result had is_error: True, SubagentHandback was NOT delivered — the incomplete closing
+        # message must be judged and blocked, whereas a full corrected final report passes.
+        path_err_short = self.transcript("a_closing_err", handback=good, handback_error=True, final=closing)
+        r_err_short = self.hook(path_err_short, last=closing)
+        self.assertEqual(r_err_short.returncode, 2, r_err_short.stdout + r_err_short.stderr)
+
+        path_err_fixed = self.transcript("a_closing_fixed", handback=self.bad_report(), handback_error=True, final=good)
+        r_err_fixed = self.hook(path_err_fixed, last=good)
+        self.assertEqual(r_err_fixed.returncode, 0, r_err_fixed.stdout + r_err_fixed.stderr)
+        self.assertIn("расхождений нет", json.loads(r_err_fixed.stdout)["systemMessage"])
+
     def test_corrected_final_report_wins_after_failed_subagent_handback(self):
         good = report(self.sha, self.claim(1, "Сумма"))
         # First attempt sent a bad report via SubagentHandback and was rejected
-        path = self.transcript("a_retry", handback=self.bad_report(), final="Отчёт передан.")
+        path = self.transcript("a_retry", handback=self.bad_report(), handback_error=False, final="Отчёт передан.")
         r1 = self.hook(path, last="Отчёт передан.")
         self.assertEqual(r1.returncode, 2, r1.stdout + r1.stderr)
         self.assertIn("возврат 1 из 2", r1.stderr)
         # Second attempt fixes the quote and returns the full Section-3 report in the final assistant message
-        path = self.transcript("a_retry", handback=self.bad_report(), final=good)
+        path = self.transcript("a_retry", handback=self.bad_report(), handback_error=False,
+                               retry_prompt="[report_check] Исправь отчёт", final=good)
         r2 = self.hook(path, last=good)
         self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
         self.assertIn("расхождений нет", json.loads(r2.stdout)["systemMessage"])
-        # Same when last_assistant_message is absent and only the transcript carries the newer assistant message
+        # Same when last_assistant_message is absent and no retry_prompt record was injected
         path_tx = self.transcript("a_retry_tx", handback=self.bad_report(), final=good)
         r3 = self.hook(path_tx)
         self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
@@ -1146,19 +1181,39 @@ class HookTest(Base):
             with self.subTest(role=role):
                 r_other = self.pretool_handback("VERDICT: APPROVED\n", agent=role)
                 self.assertEqual((r_other.returncode, r_other.stdout, r_other.stderr), (0, "", ""))
-        tx = os.path.join(self.tmp, "subagents", "agent-pretool.jsonl")
         for attempt in (1, 2):
-            r_bad = self.pretool_handback(self.bad_report(), transcript=tx)
+            r_bad = self.pretool_handback(self.bad_report(), agent_id="pretool-only")
             self.assertEqual(r_bad.returncode, 0, r_bad.stderr)
             out = json.loads(r_bad.stdout)["hookSpecificOutput"]
             self.assertEqual(out["permissionDecision"], "deny")
             self.assertIn(f"возврат {attempt} из 2", out["permissionDecisionReason"])
-        # After two PreToolUse denials, a fixed report passes cleanly
-        tx_fix = os.path.join(self.tmp, "subagents", "agent-pretool-fix.jsonl")
-        r_deny = self.pretool_handback(self.bad_report(), transcript=tx_fix)
+        # After one PreToolUse denial, a fixed report passes cleanly
+        r_deny = self.pretool_handback(self.bad_report(), agent_id="pretool-fix")
         self.assertEqual(json.loads(r_deny.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
-        r_ok = self.pretool_handback(good, transcript=tx_fix)
+        r_ok = self.pretool_handback(good, agent_id="pretool-fix")
         self.assertEqual((r_ok.returncode, r_ok.stdout), (0, ""))
+
+    def test_pretool_without_transcript_and_subagent_stop_with_transcript_share_two_block_limit(self):
+        # Real Claude Code omits agent_transcript_path on PreToolUse and provides it on SubagentStop for the same agent_id.
+        for attempt in (1, 2):
+            r_pre = self.pretool_handback(self.bad_report(), agent_id="shared-2-0", transcript=None)
+            self.assertEqual(json.loads(r_pre.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertIn(f"возврат {attempt} из 2", json.loads(r_pre.stdout)["hookSpecificOutput"]["permissionDecisionReason"])
+        tx = self.transcript("shared-2-0", handback=self.bad_report(), handback_error=True, final=self.bad_report())
+        r_stop = self.hook(tx, last=self.bad_report(), agent_id="shared-2-0")
+        self.assertEqual(r_stop.returncode, 0, r_stop.stdout + r_stop.stderr)
+        self.assertIn("НЕ ПРИНЯТ механически после 2 возвратов", json.loads(r_stop.stdout)["systemMessage"])
+
+        # 1 block in PreToolUse + 1 block in SubagentStop = 2 blocks total, then release on next SubagentStop
+        r_pre1 = self.pretool_handback(self.bad_report(), agent_id="shared-1-1", transcript=None)
+        self.assertIn("возврат 1 из 2", json.loads(r_pre1.stdout)["hookSpecificOutput"]["permissionDecisionReason"])
+        tx11 = self.transcript("shared-1-1", handback=self.bad_report(), handback_error=True, final=self.bad_report())
+        r_stop1 = self.hook(tx11, last=self.bad_report(), agent_id="shared-1-1")
+        self.assertEqual(r_stop1.returncode, 2)
+        self.assertIn("возврат 2 из 2", r_stop1.stderr)
+        r_stop2 = self.hook(tx11, last=self.bad_report(), agent_id="shared-1-1")
+        self.assertEqual(r_stop2.returncode, 0)
+        self.assertIn("НЕ ПРИНЯТ механически после 2 возвратов", json.loads(r_stop2.stdout)["systemMessage"])
 
     def test_hook_never_runs_commands(self):
         text = report(self.sha, self.claim(1, "Два вызова", evidence=(

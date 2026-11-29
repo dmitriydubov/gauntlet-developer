@@ -58,7 +58,8 @@ SPAWN_TOOL = re.compile(r"spawn_agent$")
 INTERACTIVE = {"bash", "sh", "zsh", "dash", "ksh", "fish", "python", "python3", "node", "perl", "ruby", "irb"}
 CODEX_AGENTS_PATHS = ("gauntlet/adapters/codex/overlay/AGENTS.md", "gauntlet/adapters/codex/AGENTS.md")
 CARD_SECTIONS = ("## Итог", "## Проверено (покрытие:", "## Не проверено", "## Вопросы и риски для координатора")
-SECTION3_EVIDENCE = re.compile(r"^\s*[-*]\s+(?:файл|команда|источник)\s*:", re.M | re.I)
+SECTION3_EVIDENCE = re.compile(r"^[ \t]*[-*][ \t]+(?:файл|команда|источник)[ \t]*:[ \t]*\S", re.M | re.I)
+INLINE_EVIDENCE = re.compile(r"доказательство[ \t]*:[ \t]*\S", re.I)
 CARD_SOURCES_NOTE = (
     "# Источники документации для карточки только для чтения (правило 12)\n\n"
     "Технологические источники и порядок офлайн-замен — в `gauntlet/SOURCES.md`: выбирай только нужные строки через "
@@ -260,7 +261,7 @@ def card_gaps(text):
         claims = re.split(r"^(?=\d+\. )", checked.group(1), flags=re.M)
         for claim in claims:
             number = re.match(r"(\d+)\. ", claim)
-            if number and "доказательство:" not in claim and not SECTION3_EVIDENCE.search(claim):
+            if number and not INLINE_EVIDENCE.search(claim) and not SECTION3_EVIDENCE.search(claim):
                 gaps.append(f"утверждение {number.group(1)} без «доказательство:» или строк «- файл:/команда:/источник:» "
                             f"(команда и вывод, файл:строка с цитатой или источник с версией) - докажите или перенесите "
                             f"в «Не проверено»")
@@ -491,6 +492,21 @@ def selftest(target_project):
                                                              "last_assistant_message": refute_only_card})
             record("report: refutation-only claim without primary evidence -> 2",
                    rc_refute_only == 2 and "утверждение 1 без" in err_refute_only, f"rc={rc_refute_only}")
+
+            empty_ev_card = (
+                "## Карточка 4.1, карта; ревизия deadbeef; модель gpt-6.2-astra, xhigh; лимит среды: не достигнут\n"
+                "## Итог\nПусто.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Факт с пустым полем [гарантия]\n"
+                "   - файл:   \n\n"
+                "## Найдено сверх карточки\n\n"
+                "## Не проверено\n- нет\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_empty_ev, _, err_empty_ev = run_report({"agent_type": "checker", "agent_id": "bad-empty-ev",
+                                                       "last_assistant_message": empty_ev_card})
+            record("report: empty '- файл:' line without value -> 2",
+                   rc_empty_ev == 2 and "утверждение 1 без" in err_empty_ev, f"rc={rc_empty_ev}")
 
             r1, _, e1 = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
                                     "last_assistant_message": "Короткий текст без разделов"})

@@ -198,6 +198,50 @@ class Upgrade(InstallCase):
         self.assertEqual(p.install().code, 0)
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
 
+    def test_async_and_exec_form_managed_hooks_upgrade_to_single_synchronous_call(self):
+        # Claude Code supports both `async: true` (background hooks whose block decisions are ignored) and exec-form
+        # `{"command": "python3", "args": [...]}`. Upgrading must strip `async`/`once`/`args`, deduplicate against
+        # shell-form, and leave user exec-form hooks (`--run`, `-c`) untouched.
+        user_run = hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--run", "/tmp/c.md"])
+        user_inline = hook("python3", args=["-c", "print('gauntlet/tools/report_check.py')"])
+        p = self.project()
+        p.settings({"hooks": {
+            "PreToolUse": [
+                {"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+                 "hooks": [hook("/usr/bin/python3", args=["-I", "$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py"],
+                                **{"async": True, "once": True})]},
+                {"matcher": "^SubagentHandback$",
+                 "hooks": [hook(REPORT_CHECK_HOOK, timeout=60, **{"async": True})]},
+            ],
+            "SubagentStop": [
+                {"matcher": "^checker$", "hooks": [
+                    hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--hook"],
+                         timeout=30, **{"async": True}),
+                    hook("$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", args=["--hook"]),
+                    user_run,
+                    user_inline,
+                ]},
+            ],
+        }})
+        self.assertEqual(p.install().code, 0)
+        s = p.settings()["hooks"]
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
+        for grp in s["PreToolUse"]:
+            for entry in grp["hooks"]:
+                self.assertNotIn("async", entry)
+                self.assertNotIn("once", entry)
+                self.assertNotIn("args", entry)
+
+        sub_entries = [entry for grp in s["SubagentStop"] for entry in grp["hooks"]]
+        managed_sub = [entry for entry in sub_entries if entry.get("command") in (MUTATION, REPORT_CHECK_HOOK)]
+        self.assertEqual(len(managed_sub), 2, sub_entries)
+        for entry in managed_sub:
+            self.assertNotIn("async", entry)
+            self.assertNotIn("args", entry)
+        self.assertIn(user_run, sub_entries)
+        self.assertIn(user_inline, sub_entries)
+        self.assertEqual(len(sub_entries), 4, sub_entries)
+
     def test_permissions_are_united_and_the_user_s_rules_stay(self):
         p = self.project()
         p.settings({"permissions": {"allow": ["Bash(npm test:*)", "Bash(git:*)"], "deny": ["Bash(curl:*)"]}})
@@ -396,6 +440,10 @@ class SettingsThatCannotBeMerged(InstallCase):
         ('{"hooks": {"Stop": [{"hooks": ["./audit"]}]}}', '"hooks"."Stop"[0]."hooks"[0] is a string, not an object'),
         ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 5}]}]}}',
          '"hooks"."Stop"[0]."hooks"[0]."command" is a number, not a string'),
+        ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3", "args": "--hook"}]}]}}',
+         '"hooks"."Stop"[0]."hooks"[0]."args" is not an array of strings'),
+        ('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3", "args": [1]}]}]}}',
+         '"hooks"."Stop"[0]."hooks"[0]."args" is not an array of strings'),
         ('{"hooks": {"PostToolUse": null}}', '"hooks"."PostToolUse" is null, not an array'),
         ('{"permissions": null}', '"permissions" is null, not an object'),
         ('{"permissions": {"allow": "Bash(git:*)"}}', '"permissions"."allow" is not an array of strings'),

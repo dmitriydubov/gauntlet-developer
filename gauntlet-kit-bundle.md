@@ -50,7 +50,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (11255 байт)
+- `.claude/agents/reviewer.md` (11684 байт)
 - `.claude/agents/specifier.md` (6484 байт)
 - `.claude/settings.json` (3210 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
@@ -85,7 +85,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (34692 байт)
-- `gauntlet/install.sh` (23188 байт)
+- `gauntlet/install.sh` (24030 байт)
 - `gauntlet/subagents.md` (70673 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -110,7 +110,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27282 байт)
-- `gauntlet/tools/report_check.py` (86964 байт)
+- `gauntlet/tools/report_check.py` (88272 байт)
 
 ## Файлы
 
@@ -312,9 +312,14 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   tests), operational documentation touched in the same PR (`<module>/README.md`, `docs/operations.md` tables of env
   vars, queues, endpoints, timeouts and metrics — verify them against the code), and the domain documents listed in
   `gauntlet/CLAUDE.md`, «Предметная область».
-- Do not re-run `./gradlew gauntletFast --continue` routinely when a gate log (such as `/tmp/gauntlet-fast.log`)
-  contains `BUILD SUCCESSFUL` with no `FAILED` and its `mtime` is newer than every modified or untracked file in the
-  working tree; otherwise (missing, stale `mtime`, or ambiguous) run `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change files or git state (a hook enforces it).
+- Do not re-run `./gradlew gauntletFast --continue` routinely only when an existing gate log (such as
+  `/tmp/gauntlet-fast.log`) passes `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntletFast --log <log>` for the
+  target module (with `> Task :<module>:gauntletFast` when `module=` is set), `git status --porcelain` has no deleted
+  tracked files, and the log's `mtime` is strictly newer than **both** `HEAD` (`[[ <log> -nt $(git rev-parse --git-path logs/HEAD) ]]`
+  and `stat -c %Y <log> > $(git log -1 --format=%ct HEAD)`) **and** every modified, staged or untracked file in the
+  working tree; otherwise (missing log, different task or module, new commit after the log, deleted file, or stale/equal
+  `mtime`) run `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change
+  files or git state (a hook enforces it).
 
 ## Look for
 1. **Behaviour vs spec**: cases the scenarios imply but nothing tests; step definitions that ignore a
@@ -14723,6 +14728,9 @@ def problem(settings):
                     return f'{where}[{i}]."hooks"[{j}] is {kind(entry)}, not an object'
                 if not isinstance(entry.get("command", ""), str):
                     return f'{where}[{i}]."hooks"[{j}]."command" is {kind(entry["command"])}, not a string'
+                if "args" in entry and (not isinstance(entry["args"], list)
+                                        or not all(isinstance(arg, str) for arg in entry["args"])):
+                    return f'{where}[{i}]."hooks"[{j}]."args" is not an array of strings'
     permissions = settings.get("permissions", {})
     if not isinstance(permissions, dict):
         return f'"permissions" is {kind(permissions)}, not an object'
@@ -14758,6 +14766,7 @@ GAUNTLET_MOD_COUNT="$mod_count" GAUNTLET_EXISTED="$existed" python3 - <<'PY'
 import json, os, re, shlex
 
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "dash", "ksh"}
+SAFE_INTERP_FLAGS = {"-I", "-B", "-u", "-E", "-s", "-IB", "-BI"}
 
 VALUE_OPTIONS = ("--task", "--max-attempts", "--timeout")
 # what each value may look like: a Gradle task (path) or a number - `--timeout 3300&&./audit.sh` is no timeout
@@ -14797,33 +14806,56 @@ def hook_key(managed, args):
         return "stop_gate.py --record-start"
     return "stop_gate.py --task " + options.get("--task", "gauntletFast")   # stop_gate.py's own default task
 
-def gkey(cmd):
-    # Identify a gauntlet hook by the script it LAUNCHES, not by a path merely mentioned somewhere in the
-    # command. The gauntlet runs `python3 "<...>/gauntlet/hooks/X.py" [flags]` / `bash "<...>/X.sh"`: the
-    # script is the interpreter's first operand. A user hook like `sha256sum .../gauntlet/hooks/guard.py` or
-    # `python3 -c '... guard.py ...'` only MENTIONS the path - treating it as the gauntlet's own hook would
-    # overwrite the user's command on upgrade. The key is the script plus its purpose (stop_gate.py: the --task;
-    # report_check.py: --hook), so version-specific flags can change without duplicating the hook, while a
-    # user's second stop_gate.py or report_check.py call keeps its own command.
-    try:
-        tokens = shlex.split(cmd or "")
-    except ValueError:
-        return None
-    if not tokens or os.path.basename(tokens[0]) not in INTERPRETERS:
-        return None
-    if len(tokens) < 2 or tokens[1].startswith("-"):
-        return None   # interpreter flags / inline code (-c, -m): not a plain hook-script launch
-    script = re.sub(r"^(?:\./)+", "", tokens[1].replace("\\", "/"))
+def managed_script(raw):
+    script = re.sub(r"^(?:\./)+", "", (raw or "").replace("\\", "/"))
     m = re.fullmatch(r"(?:.*/)?(gauntlet/(?:hooks|tools)/[A-Za-z0-9_.-]+)", script)
     if not m:
         return None
     managed = m.group(1)
     root_script = os.path.join(os.getcwd(), managed).replace(os.sep, "/")
-    if script not in (managed, "$CLAUDE_PROJECT_DIR/" + managed, "${CLAUDE_PROJECT_DIR}/" + managed, root_script):
+    if script in (managed, "$CLAUDE_PROJECT_DIR/" + managed, "${CLAUDE_PROJECT_DIR}/" + managed, root_script):
+        return managed
+    return None
+
+def gkey(entry):
+    # Identify a gauntlet hook by the script it LAUNCHES (in either shell form `command: "python3 ..."` or Claude
+    # Code's exec form `command: "python3", args: [...]`), not by a path merely mentioned somewhere in the command.
+    # A user hook like `sha256sum .../gauntlet/hooks/guard.py` or `python3 -c '... guard.py ...'` only MENTIONS the
+    # path - treating it as the gauntlet's own hook would overwrite the user's command on upgrade. The key is the
+    # script plus its purpose (stop_gate.py: --task; report_check.py: --hook), so version-specific flags or command
+    # form can change without duplicating the hook, while a user's custom stop_gate.py / report_check.py stays intact.
+    if not isinstance(entry, dict):
         return None
-    if any(re.search(r"[\r\n;|&<>`]|\$\(", t) for t in tokens[2:]):
-        return None   # a compound user command (hook && auditor, redirection) is not ours to rewrite
-    return hook_key(managed, tokens[2:])
+    cmd = entry.get("command") or ""
+    if "args" in entry:
+        raw_args = entry.get("args")
+        if not cmd or not isinstance(raw_args, list) or not all(isinstance(a, str) for a in raw_args):
+            return None
+        tokens, exec_form = [cmd, *raw_args], True
+    else:
+        if "\n" in cmd or "\r" in cmd:
+            return None
+        try:
+            tokens = shlex.split(cmd)
+        except ValueError:
+            return None
+        exec_form = False
+    if not tokens:
+        return None
+    if os.path.basename(tokens[0]) in INTERPRETERS:
+        idx = 1
+        while idx < len(tokens) and tokens[idx] in SAFE_INTERP_FLAGS:
+            idx += 1
+        if idx >= len(tokens) or tokens[idx].startswith("-"):
+            return None   # interpreter flags / inline code (-c, -m): not a plain hook-script launch
+        managed, rest = managed_script(tokens[idx]), tokens[idx + 1:]
+    else:
+        managed, rest = managed_script(tokens[0]), tokens[1:]
+    if not managed:
+        return None
+    if not exec_form and any(re.search(r"[\r\n;|&<>`]|\$\(", t) for t in rest):
+        return None       # a compound user command (hook && auditor, redirection) is not ours to rewrite
+    return hook_key(managed, rest)
 
 def scale(event, hook, n):
     m = re.search(r"--timeout(?:\s+|=)(\d+)", hook.get("command", ""))
@@ -14848,25 +14880,20 @@ for event, groups in ours["hooks"].items():
     our_by_key = {}
     for g in groups:
         for h in g.get("hooks", []):
-            k = gkey(h.get("command"))
+            k = gkey(h)
             if k:
                 our_by_key[k] = (g, h)
     present = set()
     moves = []
     for g in list(existing):                # refresh the gauntlet's own hooks; user hooks untouched
-        own_group = all(gkey(hh.get("command")) in our_by_key for hh in g.get("hooks", []))
+        own_group = all(gkey(hh) in our_by_key for hh in g.get("hooks", []))
         group_matcher_assigned = False
         for h in list(g.get("hooks", [])):
-            k = gkey(h.get("command"))
+            k = gkey(h)
             if k in our_by_key:
                 og, oh = our_by_key[k]
-                h["command"] = oh["command"]
-                h["type"] = oh.get("type", "command")
-                for field in ("timeout", "statusMessage"):
-                    if field in oh:
-                        h[field] = oh[field]
-                    else:
-                        h.pop(field, None)
+                h.clear()                   # drop stale args, async: true, once: true or custom timeouts
+                h.update(json.loads(json.dumps(oh)))
                 if own_group and not group_matcher_assigned:
                     if "matcher" in og:
                         g["matcher"] = og["matcher"]
@@ -14883,12 +14910,12 @@ for event, groups in ours["hooks"].items():
         ng["hooks"] = [h]
         existing.append(ng)
     for g in groups:                        # append gauntlet groups not already present
-        if any(gkey(h.get("command")) in present for h in g.get("hooks", [])):
+        if any(gkey(h) in present for h in g.get("hooks", [])):
             continue
         ng = json.loads(json.dumps(g))
         existing.append(ng)
         for h in ng.get("hooks", []):
-            k = gkey(h.get("command"))
+            k = gkey(h)
             if k:
                 present.add(k)
     # A kit hook held twice (copied by hand, or once more in a user's group) runs twice: Stop would run the gate
@@ -14899,7 +14926,7 @@ for event, groups in ours["hooks"].items():
         entries = g.get("hooks", [])
         kept = []
         for h in entries:
-            k = gkey(h.get("command"))
+            k = gkey(h)
             if k in our_by_key:
                 if k in seen:
                     continue
@@ -14912,7 +14939,7 @@ for event, groups in ours["hooks"].items():
                 existing[:] = [other for other in existing if other is not g]
     for g in existing:                      # scale the outer timeout of the gauntlet's Gradle hooks by modules
         for h in g.get("hooks", []):
-            k = gkey(h.get("command"))
+            k = gkey(h)
             if k in our_by_key and k.startswith("stop_gate.py --task "):
                 scale(event, h, n)
 perms = current.setdefault("permissions", {})
@@ -25077,11 +25104,13 @@ the reason under «НЕ ВСЁ ПЕРЕПРОВЕРЕНО»); 2 - usage or envir
 empty or not a commit, git missing).
 
 Hook mode reads the PreToolUse (`SubagentHandback`, `agent_type == "checker"`) or SubagentStop event from stdin and
-takes the report from `tool_input.message`, `last_assistant_message` (when it starts with a Section-3 report), or the
-latest unrejected `SubagentHandback` / assistant report in `agent_transcript_path`.
+takes the report from `tool_input.message`, `last_assistant_message` (when it is a full Section-3 report or no
+unrejected `SubagentHandback` was delivered), or the latest unrejected `SubagentHandback` / assistant report in
+`agent_transcript_path`.
 It runs checks 1, 2 and 4 (never --run) and blocks delivery or stop with the list of problems (`permissionDecision:
 "deny"` on PreToolUse; exit 2 with `{"decision": "block"}` on SubagentStop) at most twice per subagent - the count
-lives in `git rev-parse --git-path gauntlet-hook`, keyed by the agent transcript path - then lets the
+lives in `git rev-parse --git-path gauntlet-hook`, keyed by `(session_id, agent_id)` (falling back to
+`agent_transcript_path`) - then lets the
 subagent stop with a summary. A hook that cannot judge (no input, no git, wrong arguments) lets the subagent stop
 and says so.
 
@@ -25130,6 +25159,8 @@ OMITTED = re.compile(r"^\s*(?:…|\.\.\.)\s*опущено\s+\d+\s+строк\w*
 GROUP_SEP = re.compile(r"»\s*«")
 GROUP_PREFIX = re.compile(r"«[^»]*»(?:\s*«[^»]*»)*")
 REPORT_START = re.compile(r"^##\s*(Карточка|Итог)\b", re.M)
+SECTION3_HEADER = re.compile(r"^##\s*Карточка\b", re.M)
+SECTION3_ITOG = re.compile(r"^##\s*Итог\b", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 SHA = re.compile(r"[0-9a-fA-F]{7,64}")
 EMPTY_WORDS = r"\(?\s*(?:пусто|вывода\s+нет|нет\s+вывода|пустой\s+вывод)\s*\)?"
@@ -26462,10 +26493,14 @@ def as_json(report, path, repo_root):
 
 # ---------------------------------------------------------------------------------------------------------- hook
 
+def is_full_section3_report(text):
+    return isinstance(text, str) and bool(SECTION3_HEADER.search(text) and SECTION3_ITOG.search(text))
+
+
 def transcript_messages(path):
     """(handback, final_text) of a Claude Code transcript (JSONL): the `message` of the last unrejected
-    SubagentHandback call not superseded by a later Section-3 assistant message, and the text blocks of the last
-    assistant message (records of one message share message.id)."""
+    SubagentHandback call not superseded by a later user prompt or full Section-3 assistant report, and the text
+    blocks of the last assistant message (records of one message share message.id)."""
     handback = handback_id = last_id = None
     texts = []
     try:
@@ -26483,11 +26518,22 @@ def transcript_messages(path):
             rtype = record.get("type")
             message = record.get("message") if isinstance(record.get("message"), dict) else {}
             content = message.get("content")
-            if rtype == "user" and isinstance(content, list) and handback_id is not None:
-                for block in content:
-                    if (isinstance(block, dict) and block.get("type") == "tool_result"
-                            and block.get("tool_use_id") == handback_id and block.get("is_error") is True):
-                        handback = handback_id = None   # PreToolUse denied this SubagentHandback before delivery
+            if rtype == "user":
+                if handback_id is not None:
+                    if isinstance(content, list):
+                        non_tool = False
+                        for block in content:
+                            if not isinstance(block, dict):
+                                non_tool = True
+                            elif block.get("type") == "tool_result":
+                                if block.get("tool_use_id") == handback_id and block.get("is_error") is True:
+                                    handback = handback_id = None   # PreToolUse denied this SubagentHandback
+                            else:
+                                non_tool = True
+                        if non_tool:
+                            handback = handback_id = None           # a subsequent user/retry prompt starts a new turn
+                    elif isinstance(content, str) and content.strip():
+                        handback = handback_id = None
                 continue
             if rtype != "assistant":
                 continue
@@ -26503,20 +26549,20 @@ def transcript_messages(path):
                     continue
                 if block.get("type") == "text" and isinstance(block.get("text"), str) and block["text"].strip():
                     texts.append(block["text"])
-                    if REPORT_START.search("\n".join(texts)):
-                        handback = handback_id = None   # a newer Section-3 report in assistant text supersedes earlier handback
+                    if is_full_section3_report("\n".join(texts)):
+                        handback = handback_id = None   # a newer full Section-3 report supersedes earlier handback
                 elif block.get("type") == "tool_use" and block.get("name") == "SubagentHandback":
                     message_input = block.get("input") if isinstance(block.get("input"), dict) else {}
                     if isinstance(message_input.get("message"), str):
                         handback = message_input["message"]
-                        handback_id = block.get("id")
+                        handback_id = block.get("id") or f"handback-{last_id}"
     return handback, ("\n".join(texts) if texts else None)
 
 
 def hook_report(event):
     """(report text, where from) or (None, why there is none)."""
     last = event.get("last_assistant_message")
-    if isinstance(last, str) and REPORT_START.search(last):
+    if is_full_section3_report(last):
         return last, "last_assistant_message"
     path = event.get("agent_transcript_path")
     for attempt in range(TRANSCRIPT_RETRIES + 1):
@@ -26524,9 +26570,12 @@ def hook_report(event):
         if isinstance(path, str) and path:
             handback, final = transcript_messages(os.path.expanduser(path))
         if handback is not None:
-            # SubagentHandback delivers the report; last_assistant_message is then only the closing text
+            # SubagentHandback delivers the report; last_assistant_message is then only the closing text (even if it
+            # starts with a brief "## Итог\nОтчёт передан" summary rather than a full "## Карточка …" report)
             if REPORT_START.search(handback):
                 return handback, "SubagentHandback"
+        elif isinstance(last, str) and REPORT_START.search(last):
+            return last, "last_assistant_message"
         elif isinstance(last, str) and last.strip():
             return None, ("последнее сообщение сабагента - не отчёт раздела 3 (нет «## Карточка …» и «## Итог»): "
                           "принимающий получит только его. Верни отчёт целиком последним сообщением")
@@ -26576,8 +26625,13 @@ def hook_state_counter(repo, event):
         os.makedirs(state, exist_ok=True)
     except OSError:
         return None
-    key = event.get("agent_transcript_path") or event.get("agent_id") or event.get("session_id") or "unknown"
-    return os.path.join(state, "report-check-" + hashlib.sha256(str(key).encode()).hexdigest()[:32] + ".blocks")
+    agent_id = str(event.get("agent_id") or "").strip()
+    session_id = str(event.get("session_id") or "").strip()
+    if agent_id:
+        key = f"{session_id}:{agent_id}"
+    else:
+        key = str(event.get("agent_transcript_path") or session_id or "unknown")
+    return os.path.join(state, "report-check-" + hashlib.sha256(key.encode()).hexdigest()[:32] + ".blocks")
 
 
 def pre_tool_handback(event):

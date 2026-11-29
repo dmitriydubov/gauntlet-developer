@@ -531,6 +531,59 @@ class CodexHooksTest(unittest.TestCase):
             rebuilt = kit.read(os.path.join(tmp, "adapters", "codex.md"))
         self.assertEqual(before, rebuilt, "docs/drafts/round23/adapters/codex.md is out of sync with render.py")
 
+    def test_empty_evidence_labels_are_rejected_and_all_five_reference_adapters_stay_in_sync(self):
+        import re
+        for empty_line in ("   - файл:   \n", "   - команда:\n", "   - источник:\t\n", "   доказательство:   \n"):
+            with self.subTest(empty_line=empty_line):
+                bad = (
+                    "## Карточка 4.1, карта кода; ревизия deadbeef; модель gpt-5, high; лимит среды: не достигнут\n"
+                    "## Итог\nПусто.\n"
+                    "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                    "1. Факт [гарантия]\n"
+                    f"{empty_line}"
+                    "## Найдено сверх карточки\n"
+                    "## Не проверено\n- нет\n"
+                    "## Вопросы и риски для координатора\n- нет\n"
+                )
+                rc, _, err = self.run_hook(
+                    "report", {"agent_type": "checker", "agent_id": f"empty-{hash(empty_line)}", "last_assistant_message": bad}
+                )
+                self.assertEqual(rc, 2)
+                self.assertIn("утверждение 1 без", err)
+
+        adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
+        for script_adapter in ("gemini", "qwen"):
+            with self.subTest(adapter=script_adapter), tempfile.TemporaryDirectory() as tmp:
+                src_dir = os.path.join(adapters_root, script_adapter)
+                work = os.path.join(tmp, "adapters", script_adapter)
+                shutil.copytree(src_dir, work)
+                r = kit.run([sys.executable, "-I", os.path.join(work, "render.py")], cwd=work)
+                self.assertEqual(r.code, 0, r)
+                self.assertEqual(
+                    kit.read(os.path.join(adapters_root, f"{script_adapter}.md")),
+                    kit.read(os.path.join(tmp, "adapters", f"{script_adapter}.md")),
+                    f"{script_adapter}.md is out of sync with {script_adapter}/render.py",
+                )
+        for inline_adapter in ("grok", "kimi"):
+            with self.subTest(adapter=inline_adapter):
+                here = os.path.join(adapters_root, inline_adapter)
+                tpl = kit.read(os.path.join(here, f"{inline_adapter}.template.md"))
+                rebuilt = re.sub(
+                    r"\{\{FILE:([^}]+)\}\}",
+                    lambda m: kit.read(os.path.join(here, m.group(1))).rstrip("\n"),
+                    tpl,
+                )
+                self.assertEqual(
+                    kit.read(os.path.join(adapters_root, f"{inline_adapter}.md")),
+                    rebuilt,
+                    f"{inline_adapter}.md is out of sync with {inline_adapter}.template.md + files/",
+                )
+        for adapter_doc in ("codex.md", "gemini.md", "grok.md", "kimi.md", "qwen.md"):
+            with self.subTest(doc=adapter_doc):
+                text = kit.read(os.path.join(adapters_root, adapter_doc))
+                self.assertIn("Маршрут ревьюера", text)
+                self.assertIn("<модуль>/CLAUDE.md", text)
+
 
 if __name__ == "__main__":
     unittest.main()

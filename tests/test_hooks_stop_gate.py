@@ -450,5 +450,91 @@ class ClassifyRunCli(unittest.TestCase):
         self.assertEqual(self.classify(1, "> Task :gauntletScope\n> Task :crapGate FAILED\n> Process 'command 'java'' finished with non-zero exit value 2\n"), "infra_error")
 
 
+class VerifyGreenCli(HookCase):
+    """`stop_gate.py --run-logged` and read-only `--verify-green` bind gate logs to exit code, task, module and content fingerprint."""
+
+    def cli(self, p, *args, cwd=None):
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"
+        return subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+            cwd=cwd or p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean,
+        )
+
+    def test_red_run_with_all_tasks_is_rejected_even_when_verify_ran_passes(self):
+        p = Project(self.tmp.name)
+        all_tasks_red = (
+            "#!/usr/bin/env bash\n"
+            + "\n".join(f'echo "> Task :{t}"' for t in kit.stop_gate().gate_tasks("gauntletFast")[1:])
+            + '\necho "> Task :gauntletFast FAILED"\necho "BUILD FAILED in 1s"\nexit 1\n'
+        )
+        p.gradlew(all_tasks_red)
+        log = os.path.join(self.tmp.name, "fast.log")
+        r_run = self.cli(p, "--run-logged", "gauntletFast", "--log", log)
+        self.assertEqual(r_run.returncode, 1)
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+        # --verify-ran checks task presence only (0), whereas --verify-green rejects the failed build (1)
+        self.assertEqual(self.cli(p, "--verify-ran", "gauntletFast", "--log", log).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 1)
+
+    def test_stamp_survives_commit_and_detached_worktree_but_rejects_git_restore_and_dirty_worktree(self):
+        p = Project(self.tmp.name)
+        p.gradlew(green_gradlew(":"))
+        log = os.path.join(self.tmp.name, "shared-fast.log")
+
+        # Unstamped raw log is rejected
+        kit.write(log, "\n".join(f"> Task :{t}" for t in kit.stop_gate().gate_tasks("gauntletFast")) + "\nBUILD SUCCESSFUL\n")
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 1)
+
+        # Fix locally (uncommitted) and record green stamped run
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int ok = 1; }\n")
+        self.assertEqual(self.cli(p, "--run-logged", "gauntletFast", "--log", log).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 0)
+
+        # git restore back to broken HEAD on the same commit invalidates the content fingerprint
+        p.git("restore", "src/main/java/x/Order.java")
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 1)
+
+        # Re-apply fix, run green, then commit (as required before external review): fingerprint still matches!
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int ok = 1; }\n")
+        self.assertEqual(self.cli(p, "--run-logged", "gauntletFast", "--log", log).returncode, 0)
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "green fix")
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 0)
+
+        # Detached worktree at the verified commit accepts the log; another worktree with different files rejects it
+        wt_same = os.path.join(self.tmp.name, "wt-same")
+        wt_diff = os.path.join(self.tmp.name, "wt-diff")
+        p.git("worktree", "add", "--detach", "-q", wt_same, "HEAD")
+        p.git("worktree", "add", "--detach", "-q", wt_diff, "HEAD~1")
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=wt_same).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=wt_diff).returncode, 1)
+
+    def test_standalone_module_core_without_task_prefix_and_read_only_reviewer_guard(self):
+        p = Project(self.tmp.name, module="core")
+        p.gradlew(green_gradlew(":"))   # standalone core/settings.gradle prints `> Task :gauntletFast`
+        kit.write(os.path.join(p.root, ".gitignore"), "core/gradle-calls\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "green core gradlew")
+        log = os.path.join(self.tmp.name, "core-fast.log")
+        core_dir = os.path.join(p.root, "core")
+
+        self.assertEqual(self.cli(p, "--run-logged", "gauntletFast", "--log", log, cwd=core_dir).returncode, 0)
+        self.assertEqual(kit.run(["git", "status", "--porcelain"], cwd=p.root).out, "")
+        # Accepted both from core/ and from repo root (--module core or single configured module), leaving git status clean
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=core_dir).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, "--module", "core").returncode, 0)
+        self.assertEqual(kit.run(["git", "status", "--porcelain"], cwd=p.root).out, "")
+
+        # guard.py allows reviewer and checker to run the documented --verify-green command
+        cmd = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --verify-green gauntletFast'
+        for role in ("reviewer", "checker"):
+            ev = {"hook_event_name": "PreToolUse", "agent_type": role, "tool_name": "Bash",
+                  "cwd": core_dir, "tool_input": {"command": cmd}}
+            r_guard = subprocess.run([sys.executable, "-I", os.path.join(p.root, "gauntlet", "hooks", "guard.py")],
+                                     input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

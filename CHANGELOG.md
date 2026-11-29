@@ -38,47 +38,52 @@
   `gauntlet/INSTALL.md`, `gauntlet/README.md`):** таблица версионированных ссылок на официальную документацию и правила проверки
   источников по версии вынесены из `REFERENCE.md` (`46 836` → `33 552` байта) в `gauntlet/SOURCES.md` (`16 978` байт; 63-й файл
   манифеста). Агенты и роли ищут нужные строки через `rg`/`grep` по имени технологии без чтения всей таблицы. В `gauntlet/CLAUDE.md`
-  (`23 352` байта `< 24 000` байт) зафиксированы перенаправление вывода каждого гейта в отдельный лог (`/tmp/gauntlet-fast.log`,
-  `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`) с чтением только сводных строк, обновление таблиц `<module>/README.md`
-  (`docs/operations.md`) на шаге 5 в том же PR и короткий ответ в чат на шаге 8 (полный отчёт — в описании PR, в чат — ссылка
-  на PR, 3–5 строк сводки гейтов и блок «Нужно решение человека»).
-- **Штатный хук `report_check.py --hook` и роли (`.claude/settings.json`, `gauntlet/install.sh`,
-  `gauntlet/tools/report_check.py`, `gauntlet/subagents.md`, `.claude/agents/{checker,specifier,hardener,reviewer}.md`):**
-  в `.claude/settings.json` подключён `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` (`timeout: 60`) на
-  `PreToolUse` для `^SubagentHandback$` (проверка до доставки для `agent_type == "checker"`) и на `SubagentStop` для `^checker$`
-  с единым ключом счётчика `(session_id, agent_id)` (не больше двух возвратов суммарно на одного сабагента); доставленный без
-  ошибки `SubagentHandback` не перехватывается короткой закрывающей репликой (даже начинающейся с `## Итог`), а после отклонённого
-  `SubagentHandback` или в следующем ходе проверяется полный исправленный отчёт (`## Карточка …` + `## Итог`). В `install.sh`
-  управляемый хук распознаётся и в shell-форме, и в exec-форме (`command` + массив `args`) по точному аргументу `--hook` (не
-  задевая пользовательские вызовы `--run` и составные команды), при обновлении на месте снимаются `args` и `async: true`, группы с
-  разными целевыми `matcher` разделяются по своим фильтрам при любом порядке команд, дубли схлопываются, а таймаут `60` с не
-  масштабируется по числу модулей; `report_check.py` проверяется в preflight и поддерживает `GAUNTLET_STOP_HOOK=off`; в
-  `STOCK_SHA256` добавлены хеши `specifier.md` и `reviewer.md` релиза `4.10.0`. `checker.md` не читает `gauntlet/subagents.md`
-  до старта и при активном хуке выдаёт отчёт один раз в финальном сообщении без дубля в `/tmp/<card>.md`. `specifier.md` не
-  вставляет в `Final message` полный текст записанных `.feature`; `hardener.md` перенаправляет вывод в `/tmp/mutation-gate.log`
-  и `/tmp/gherkin-mutation.log`; `reviewer.md` проверяет затронутые эксплуатационные таблицы модуля, не перезапускает
-  `gauntletFast` при наличии лога `gauntletFast` целевого модуля (`stop_gate.py --verify-ran gauntletFast`) без удалённых
-  отслеживаемых файлов и с `mtime` строго новее как `HEAD` (`logs/HEAD` и времени коммита `HEAD`), так и всех изменённых и
-  неотслеживаемых файлов дерева, и ставит `CHANGES REQUESTED` только при `blocker`, `major` или «правило» (поведение против
-  спецификации, безопасность/ПДн, транзакции/идемпотентность и отсутствие источника версии — не ниже `major`; `minor`-дефекты
-  читаемости/имён/таблиц доки при полном осмотре `N из N` получают `VERDICT: APPROVED` и закрываются до коммита, push и шага 8
-  либо выносятся в «Нужно решение человека»).
+  (`23 554` байта `< 24 000` байт) зафиксированы перенаправление вывода каждого гейта в отдельный лог
+  (`stop_gate.py --run-logged gauntletFast --log /tmp/gauntlet-fast.log`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`) с
+  чтением только сводных строк, обновление таблиц `<module>/README.md` (`docs/operations.md`) на шаге 5 в том же PR и короткий
+  ответ в чат на шаге 8 (полный отчёт — в описании PR, в чат — ссылка на PR, 3–5 строк сводки гейтов и блок «Нужно решение
+  человека»).
+- **Штатный хук `report_check.py --hook`, штамп гейта и роли (`.claude/settings.json`, `gauntlet/install.sh`,
+  `gauntlet/hooks/stop_gate.py`, `gauntlet/tools/report_check.py`, `gauntlet/subagents.md`,
+  `.claude/agents/{checker,specifier,hardener,reviewer}.md`):** в `.claude/settings.json` подключён
+  `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` (`timeout: 60`) на `PreToolUse` для
+  `^SubagentHandback$` (проверка до доставки для `agent_type == "checker"`) и на `SubagentStop` для `^checker$` с единым ключом
+  счётчика `(session_id, agent_id)` (не больше двух возвратов суммарно на одного сабагента); при наличии доставленного в текущем
+  ходе `SubagentHandback` (`tool_result` без `is_error: true` и без нового пользовательского хода) проверяется именно он
+  независимо от заголовков закрывающей реплики, а при отклонённой передаче или в следующем ходе проверяется финальный ответ. В
+  `install.sh` управляемый хук распознаётся и в shell-форме, и в exec-форме (`command` + массив `args`) по точному аргументу
+  `--hook` (не задевая пользовательские вызовы `--run` и составные команды), при обновлении на месте и схлопывании дублей
+  снимаются `args`, `async: true` и `once: true` с сохранением явного `onFailure: "block"`, группы с разными целевыми `matcher`
+  разделяются по своим фильтрам при любом порядке команд, а таймаут `60` с не масштабируется по числу модулей; `report_check.py`
+  проверяется в preflight и поддерживает `GAUNTLET_STOP_HOOK=off`; в `STOCK_SHA256` добавлены хеши `specifier.md` и
+  `reviewer.md` релиза `4.10.0`. `checker.md` не читает `gauntlet/subagents.md` до старта и при активном хуке выдаёт отчёт один
+  раз в финальном сообщении без дубля в `/tmp/<card>.md`. `specifier.md` не вставляет в `Final message` полный текст записанных
+  `.feature`; `hardener.md` перенаправляет вывод в `/tmp/mutation-gate.log` и `/tmp/gherkin-mutation.log`; в `stop_gate.py`
+  добавлены `--run-logged` и read-only `--verify-green gauntletFast` со штампом контентного отпечатка дерева модуля (код выхода
+  `0`, `BUILD SUCCESSFUL` без `FAILED`, SHA-256 лога и совпавший до/после прогона отпечаток дерева модуля, работающий при
+  `module=core` с отдельной сборкой `core/`, сохраняющийся при `git commit` для внешнего ревью и отвергающий `git restore`,
+  красные прогоны и чужие `worktree`); `reviewer.md` проверяет затронутые эксплуатационные таблицы модуля, опирается на
+  `stop_gate.py --verify-green gauntletFast` и ставит `CHANGES REQUESTED` только при `blocker`, `major` или «правило»
+  (поведение против спецификации, безопасность/ПДн, транзакции/идемпотентность и отсутствие источника версии — не ниже `major`;
+  `minor`-дефекты читаемости/имён/таблиц доки при полном осмотре `N из N` получают `VERDICT: APPROVED` и закрываются до коммита,
+  push и шага 8 либо выносятся в «Нужно решение человека»).
 - **Ограничение роста артефактов серии и объёма дистрибутива (`gauntlet-method-universal.md`, `gauntlet-kit-bundle.md`):**
   разделы 1.1 (п. 6, 10, новый п. 31 с сохранением нумерации п. 27), 3, 4, 4а, 5, 6, 7 и 8 обновлены под точечное чтение при
   `start`/`scan`/`coordinate`/`contract`, двухуровневый план серии (`gauntlet-plan-<module>.md ≤ 40 КБ` для живой шапки, индекса
   шагов по одной строке и текущего шага + `gauntlet-archive-<module>.md` для карточек закрытых шагов), потолок
   `<module>/CLAUDE.md ≤ 24 000` байт без списков классов пакета, разбиение `docs/design.md > 40 КБ` на `docs/design/<тема>.md` и
   компактный шаблон параметров сессии в приложении D (`11,9` → `1,9` КБ). Из шапок `gauntlet-method-universal.md`
-  (`304 335` → `249 983` байта) и `gauntlet-kit-bundle.md` (`1 735 742` → `1 628 229` байт) убрана дублирующая `CHANGELOG.md`
+  (`304 335` → `250 015` байт) и `gauntlet-kit-bundle.md` (`1 735 742` → `1 638 066` байт) убрана дублирующая `CHANGELOG.md`
   история прошлых ревизий.
 - **Все 5 справочных адаптеров вендоров (`docs/drafts/round23/adapters/{codex,gemini,grok,kimi,qwen}/`):** в `codex_hooks.py` и
   `.codex/hooks.json` синхронизированы фильтры `SubagentStart`/`SubagentStop` (`checker`, `review[-_]repro`, `precheck[-_]*`),
   карточки `files/.codex/agents/*.toml` синхронизированы с `card-common.txt` и `c42.txt` (`gauntlet/SOURCES.md`), а `report`
   принимает канонические первичные строки доказательств раздела 3 (`- файл:`, `- команда:`, `- источник:` с непустым значением
   на той же строке, исключая пустые поля и голое `- опровергло бы:`); во всех пяти адаптерах (`codex`, `gemini`, `grok`, `kimi`,
-  `qwen`) исходные шаблоны и файлы координаторов синхронизированы с новым разделом `## Параметры сессии` приложения D (включая
-  явное чтение `<модуль>/CLAUDE.md` и вызов локального `reviewer` только при выборе маршрута «свои»), и все пять опубликованных
-  документов (`codex.md`, `gemini.md`, `grok.md`, `kimi.md`, `qwen.md`) пересобраны из своих шаблонов.
+  `qwen`) шаблоны, промпты координаторов и файлы инструкций сессий (`AGENTS.md`, `GEMINI.md`, `QWEN.md`, `00-gauntlet-grok.md`,
+  `gauntlet-task.md`) синхронизированы с новым разделом `## Параметры сессии` приложения D (включая явное чтение
+  `<модуль>/CLAUDE.md` и вызов локального `reviewer` только при выборе маршрута «свои»), и все пять опубликованных документов
+  (`codex.md`, `gemini.md`, `grok.md`, `kimi.md`, `qwen.md`) пересобраны из своих шаблонов.
 
 ### Размеры изменившихся файлов манифеста бандла (байты, 4.10.0 → 4.11.0)
 
@@ -86,17 +91,18 @@
 |---|---|---|
 | `.claude/agents/checker.md` | 7738 | 8250 |
 | `.claude/agents/hardener.md` | 5627 | 5912 |
-| `.claude/agents/reviewer.md` | 9904 | 11684 |
+| `.claude/agents/reviewer.md` | 9904 | 11497 |
 | `.claude/agents/specifier.md` | 6305 | 6484 |
 | `.claude/settings.json` | 2543 | 3210 |
-| `gauntlet/CLAUDE.md` | 23196 | 23352 |
+| `gauntlet/CLAUDE.md` | 23196 | 23554 |
 | `gauntlet/INSTALL.md` | 26127 | 26533 |
 | `gauntlet/README.md` | 165722 | 166211 |
 | `gauntlet/REFERENCE.md` | 46836 | 33552 |
 | `gauntlet/SOURCES.md` | — | 16978 |
-| `gauntlet/install.sh` | 22609 | 24030 |
+| `gauntlet/hooks/stop_gate.py` | 34692 | 43160 |
+| `gauntlet/install.sh` | 22609 | 24324 |
 | `gauntlet/subagents.md` | 69753 | 70673 |
-| `gauntlet/tools/report_check.py` | 83799 | 88272 |
+| `gauntlet/tools/report_check.py` | 83799 | 89332 |
 
 ## Ревизия 4.10.0 — 2026-11-28
 

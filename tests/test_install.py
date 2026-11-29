@@ -199,9 +199,9 @@ class Upgrade(InstallCase):
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
 
     def test_async_and_exec_form_managed_hooks_upgrade_to_single_synchronous_call(self):
-        # Claude Code supports both `async: true` (background hooks whose block decisions are ignored) and exec-form
-        # `{"command": "python3", "args": [...]}`. Upgrading must strip `async`/`once`/`args`, deduplicate against
-        # shell-form, and leave user exec-form hooks (`--run`, `-c`) untouched.
+        # Claude Code supports `async: true`, `onFailure: "block"`, and exec-form `{"command": "python3", "args": [...]}`.
+        # Upgrading must strip `async`/`once`/`args`, preserve explicit `onFailure: "block"` (even on the second copy of
+        # a collapsed duplicate, while dropping non-block `onFailure`), and leave user exec-form hooks untouched.
         user_run = hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--run", "/tmp/c.md"])
         user_inline = hook("python3", args=["-c", "print('gauntlet/tools/report_check.py')"])
         p = self.project()
@@ -209,15 +209,16 @@ class Upgrade(InstallCase):
             "PreToolUse": [
                 {"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
                  "hooks": [hook("/usr/bin/python3", args=["-I", "$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py"],
-                                **{"async": True, "once": True})]},
+                                **{"async": True, "once": True, "onFailure": "block"})]},
                 {"matcher": "^SubagentHandback$",
-                 "hooks": [hook(REPORT_CHECK_HOOK, timeout=60, **{"async": True})]},
+                 "hooks": [hook(REPORT_CHECK_HOOK, timeout=60, **{"async": True, "onFailure": "ignore"})]},
             ],
             "SubagentStop": [
                 {"matcher": "^checker$", "hooks": [
                     hook("python3", args=["$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", "--hook"],
                          timeout=30, **{"async": True}),
-                    hook("$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", args=["--hook"]),
+                    hook("$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py", args=["--hook"],
+                         **{"onFailure": "block"}),
                     user_run,
                     user_inline,
                 ]},
@@ -226,6 +227,9 @@ class Upgrade(InstallCase):
         self.assertEqual(p.install().code, 0)
         s = p.settings()["hooks"]
         self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
+        pre_by_cmd = {entry["command"]: entry for grp in s["PreToolUse"] for entry in grp["hooks"]}
+        self.assertEqual(pre_by_cmd[GUARD].get("onFailure"), "block")
+        self.assertNotIn("onFailure", pre_by_cmd[REPORT_CHECK_HOOK])
         for grp in s["PreToolUse"]:
             for entry in grp["hooks"]:
                 self.assertNotIn("async", entry)
@@ -233,9 +237,11 @@ class Upgrade(InstallCase):
                 self.assertNotIn("args", entry)
 
         sub_entries = [entry for grp in s["SubagentStop"] for entry in grp["hooks"]]
-        managed_sub = [entry for entry in sub_entries if entry.get("command") in (MUTATION, REPORT_CHECK_HOOK)]
+        managed_sub = {entry["command"]: entry for entry in sub_entries if entry.get("command") in (MUTATION, REPORT_CHECK_HOOK)}
         self.assertEqual(len(managed_sub), 2, sub_entries)
-        for entry in managed_sub:
+        self.assertEqual(managed_sub[REPORT_CHECK_HOOK].get("onFailure"), "block")
+        self.assertNotIn("onFailure", managed_sub[MUTATION])
+        for entry in managed_sub.values():
             self.assertNotIn("async", entry)
             self.assertNotIn("args", entry)
         self.assertIn(user_run, sub_entries)

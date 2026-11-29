@@ -722,7 +722,7 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 
 | В `gauntlet/CLAUDE.md` и ролях сказано | В Grok Build |
 |---|---|
-| сабагент `specifier`, `hardener`, `reviewer` | `spawn_subagent` с `subagent_type` = имя роли; тексты ролей — те же файлы `.claude/agents/*.md` |
+| сабагент `specifier`, `hardener`, `reviewer` | `spawn_subagent` с `subagent_type` = имя роли (для `reviewer` — при маршруте «свои»; иначе по `gauntlet/subagents.md`, п. 5.6); тексты ролей — те же файлы `.claude/agents/*.md` |
 | «хук блокирует правки», guard по `agent_type` | тот же `gauntlet/hooks/guard.py` через прослойку `gauntlet/adapters/grok/grok_hooks.py` (`.grok/hooks/gauntlet.json`) |
 | Stop-хук гоняет `gauntletFast` | тот же `stop_gate.py` через прослойку (незакоммиченный черновик фич пропускает, а после коммита `spec:` запускает полный `gauntletFast`); Grok продлевает ход не больше 8 раз за ход |
 | SubagentStop-хук hardener'а (`.claude/settings.json`) | тот же хук в `.grok/hooks/gauntlet.json` |
@@ -732,7 +732,7 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 
 Сабагенты в Grok:
 - `spawn_subagent` по умолчанию запускает сабагента в фоне и сразу возвращает его id. Результат роли, от которой
-  зависит следующий шаг процесса (specifier перед остановкой на утверждение, hardener перед ревью, reviewer перед
+  зависит следующий шаг процесса (specifier перед остановкой на утверждение, hardener перед ревью, reviewer при маршруте «свои» перед
   финалом), жди до конца: `wait_commands_or_subagents` с `mode: "wait_all"` (`wait_any` возвращает после первого
   завершившегося) или `get_command_or_subagent_output` с `timeout_ms` больше нуля (не больше часа за вызов). Без
   `timeout_ms` это снимок состояния, а не итог: снимок не пересказывай и не принимай. Ожидание вернулось, а сабагент

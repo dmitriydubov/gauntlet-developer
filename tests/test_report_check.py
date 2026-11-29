@@ -1139,17 +1139,18 @@ class HookTest(Base):
 
     def test_closing_summary_with_itog_heading_does_not_shadow_delivered_handback(self):
         good = report(self.sha, self.claim(1, "Сумма"))
-        closing = "## Итог\nОтчёт передан."
-        path_ok = self.transcript("a_closing_ok", handback=good, handback_error=False, final=closing)
-        r_ok = self.hook(path_ok, last=closing)
-        self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
-        self.assertIn("расхождений нет", json.loads(r_ok.stdout)["systemMessage"])
+        for idx, closing in enumerate(("## Итог\nОтчёт передан.", "## Карточка 4.1\n## Итог\nОтчёт передан")):
+            with self.subTest(closing=closing):
+                path_ok = self.transcript(f"a_closing_ok_{idx}", handback=good, handback_error=False, final=closing)
+                r_ok = self.hook(path_ok, last=closing)
+                self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+                self.assertIn("расхождений нет", json.loads(r_ok.stdout)["systemMessage"])
 
-        # Contrast: when tool_result had is_error: True, SubagentHandback was NOT delivered — the incomplete closing
-        # message must be judged and blocked, whereas a full corrected final report passes.
-        path_err_short = self.transcript("a_closing_err", handback=good, handback_error=True, final=closing)
-        r_err_short = self.hook(path_err_short, last=closing)
-        self.assertEqual(r_err_short.returncode, 2, r_err_short.stdout + r_err_short.stderr)
+                # Contrast: when tool_result had is_error: True, SubagentHandback was NOT delivered — the incomplete
+                # closing message must be judged and blocked, whereas a full corrected final report passes.
+                path_err_short = self.transcript(f"a_closing_err_{idx}", handback=good, handback_error=True, final=closing)
+                r_err_short = self.hook(path_err_short, last=closing)
+                self.assertEqual(r_err_short.returncode, 2, r_err_short.stdout + r_err_short.stderr)
 
         path_err_fixed = self.transcript("a_closing_fixed", handback=self.bad_report(), handback_error=True, final=good)
         r_err_fixed = self.hook(path_err_fixed, last=good)

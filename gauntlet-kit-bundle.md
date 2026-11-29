@@ -50,13 +50,13 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (11684 байт)
+- `.claude/agents/reviewer.md` (11497 байт)
 - `.claude/agents/specifier.md` (6484 байт)
 - `.claude/settings.json` (3210 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
 - `.github/workflows/gauntlet.yml` (42345 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (23352 байт)
+- `gauntlet/CLAUDE.md` (23554 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
 - `gauntlet/README.md` (166211 байт)
 - `gauntlet/REFERENCE.md` (33552 байт)
@@ -84,8 +84,8 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (34692 байт)
-- `gauntlet/install.sh` (24030 байт)
+- `gauntlet/hooks/stop_gate.py` (43160 байт)
+- `gauntlet/install.sh` (24324 байт)
 - `gauntlet/subagents.md` (70673 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -110,7 +110,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27282 байт)
-- `gauntlet/tools/report_check.py` (88272 байт)
+- `gauntlet/tools/report_check.py` (89332 байт)
 
 ## Файлы
 
@@ -312,14 +312,13 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   tests), operational documentation touched in the same PR (`<module>/README.md`, `docs/operations.md` tables of env
   vars, queues, endpoints, timeouts and metrics — verify them against the code), and the domain documents listed in
   `gauntlet/CLAUDE.md`, «Предметная область».
-- Do not re-run `./gradlew gauntletFast --continue` routinely only when an existing gate log (such as
-  `/tmp/gauntlet-fast.log`) passes `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntletFast --log <log>` for the
-  target module (with `> Task :<module>:gauntletFast` when `module=` is set), `git status --porcelain` has no deleted
-  tracked files, and the log's `mtime` is strictly newer than **both** `HEAD` (`[[ <log> -nt $(git rev-parse --git-path logs/HEAD) ]]`
-  and `stat -c %Y <log> > $(git log -1 --format=%ct HEAD)`) **and** every modified, staged or untracked file in the
-  working tree; otherwise (missing log, different task or module, new commit after the log, deleted file, or stale/equal
-  `mtime`) run `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change
-  files or git state (a hook enforces it).
+- Do not re-run `./gradlew gauntletFast --continue` routinely only when
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --verify-green gauntletFast` (pass
+  `--module <module>` when invoked from the root of a multi-module repo, or run from `<module>/`) exits `0`, confirming a
+  finished green `gauntletFast` (or `gauntlet`) log (`exit_code == 0`, `BUILD SUCCESSFUL`, no `FAILED` task lines, every
+  gate task executed) stamped against the exact content fingerprint of the current module tree; otherwise run
+  `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change files or git
+  state (a hook enforces it).
 
 ## Look for
 1. **Behaviour vs spec**: cases the scenarios imply but nothing tests; step definitions that ignore a
@@ -1643,8 +1642,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай `./gradlew …` из
 каталога модуля (`--continue`; оверлей — `gauntlet/config/<module>/`, отчёты — `<module>/build/reports/`, фичи —
-`<module>/src/acceptanceTest/resources/features/`). Перенаправляй гейт в свой лог (`> /tmp/gauntlet-fast.log 2>&1`,
-`/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`) и читай `> Task …`, сводки и падения. Дождись фонового прогона (`.gradle/gauntlet-build.lock`).
+`<module>/src/acceptanceTest/resources/features/`). Перенаправляй гейт в свой лог (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log` [запишет лог и штамп отпечатка дерева для `reviewer`] либо `> /tmp/mutation-gate.log 2>&1`, `/tmp/gauntlet-full.log`) и читай `> Task …`, сводки и падения. Дождись фонового прогона (`.gradle/gauntlet-build.lock`).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
@@ -13940,6 +13938,8 @@ An agent may not finish while the gauntlet is red.
 
   stop_gate.py --record-start                              # SessionStart: remember the working tree
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
+  stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>]    # run Gradle into --log + content stamp
+  stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
   stop_gate.py --classify-run gauntlet --exit-code <rc> --log <gradle output>  # CI parity: pass|fail|infra_error
 
@@ -14036,6 +14036,8 @@ INFRA_ERROR_LINE = re.compile(
     r"gauntlet: gherkinMutantsRun shard \S+ failed with exit code)",
     re.M,
 )
+BUILD_SUCCESS_LINE = re.compile(r"^BUILD SUCCESSFUL\b", re.M)
+BUILD_FAILED_LINE = re.compile(r"^BUILD FAILED\b", re.M)
 
 
 def main():
@@ -14044,15 +14046,22 @@ def main():
     ap.add_argument("--task", default="gauntletFast")
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--timeout", type=int, default=1500)
+    ap.add_argument("--run-logged", metavar="TASK", help="run Gradle TASK into --log and record a content-bound stamp on green")
+    ap.add_argument("--verify-green", metavar="TASK", help="read-only check: does a green stamped log match the current tree?")
+    ap.add_argument("--module", help="guarded build directory relative to repository root (optional when cwd is inside it)")
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
-    ap.add_argument("--log", help="the Gradle output that --verify-ran / --classify-run judges")
+    ap.add_argument("--log", help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
     if opts.classify_run:
         return classify_run(opts.classify_run, opts.exit_code, opts.log)
     if opts.verify_ran:
         return verify_ran(opts.verify_ran, opts.log)
+    if opts.verify_green:
+        return verify_green(opts.verify_green, opts.log, opts.module)
+    if opts.run_logged:
+        return run_logged(opts.run_logged, opts.log, opts.module, opts.timeout)
     try:
         event = json.load(sys.stdin)
     except Exception:
@@ -14267,14 +14276,15 @@ def run_all(modules, task, excluded, timeout):
     return worst, "\n".join(outputs)
 
 
-def run_gradle(task, excluded, timeout, module="."):
+def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True):
     gradle = "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
     lock_wait = max(1, min(LOCK_WAIT_S, timeout // 2))
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
     cmd += os.environ.get("GAUNTLET_GRADLE_ARGS", "").split()
-    log_path = log_file(module, task)
+    log_path = custom_log or log_file(module, task)
+    tree_before = module_tree_fingerprint(module) if (write_stamp and not excluded) else None
     # Every failure below is a red run, never an exception: a hook that dies exits 1, and Claude Code lets the
     # agent stop on that. A red run goes through the attempts counter, so the agent is never held for ever either.
     env = None
@@ -14286,7 +14296,7 @@ def run_gradle(task, excluded, timeout, module="."):
         except OSError:
             pass
     try:
-        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
         # bytes, decoded with replacement: one byte that is not UTF-8 must not kill the hook (text=True would)
         proc = subprocess.run(cmd, cwd=module, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
@@ -14308,6 +14318,13 @@ def run_gradle(task, excluded, timeout, module="."):
         write(log_path, output)
     except OSError as e:
         output += f"\ngauntlet: cannot write the hook log {log_path}: {e}"
+    if write_stamp and not excluded:
+        abs_log = os.path.abspath(log_path)
+        repo_common = real_git_common_dir() if code == 0 else None
+        if code == 0 and repo_common:
+            record_gate_stamp(abs_log, task, repo_common, module, code, output, tree_before, module_tree_fingerprint(module))
+        else:
+            remove(stamp_path_for(abs_log))
     return code, log_path, output
 
 
@@ -14392,6 +14409,174 @@ def classify_run(task, exit_code, log):
     else:
         print("infra_error")
     return 0
+
+
+def stamp_path_for(log_path):
+    return log_path + ".stamp.json"
+
+
+def is_green_gate_output(task, exit_code, output):
+    if exit_code != 0 or not_run(task, output) or INFRA_ERROR_LINE.search(output):
+        return False
+    if BUILD_FAILED_LINE.search(output) or not BUILD_SUCCESS_LINE.search(output):
+        return False
+    return not any(outcome == "FAILED" for _, outcome in TASK_LINE.findall(output))
+
+
+def real_git_common_dir():
+    top = git("rev-parse", "--show-toplevel")
+    common = git("rev-parse", "--git-common-dir")
+    if not top or not common:
+        return None
+    real_top = os.path.realpath(top)
+    return os.path.realpath(common if os.path.isabs(common) else os.path.join(real_top, common))
+
+
+def resolve_cli_context(module_arg=None):
+    top = git("rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    orig_cwd = os.path.realpath(os.getcwd())
+    real_top = os.path.realpath(top)
+    os.chdir(real_top)
+    configure_module()
+    repo_common = real_git_common_dir()
+    if not repo_common:
+        return None
+    if module_arg is not None and module_arg.strip():
+        d = os.path.normpath(module_arg.strip()).replace(os.sep, "/").strip("/")
+        mod = "." if d in ("", ".") else d
+        if MODULES and mod not in MODULES:
+            return None
+        if not MODULES and mod != ".":
+            return None
+        return real_top, repo_common, mod
+    if MODULES:
+        if orig_cwd != real_top and orig_cwd.startswith(real_top + os.sep):
+            rel = orig_cwd[len(real_top) + 1:].replace(os.sep, "/")
+            owner = max((m for m in MODULES if rel == m or rel.startswith(m + "/")),
+                        key=lambda m: 0 if m == "." else len(m), default=None)
+            if owner:
+                return real_top, repo_common, owner
+        if len(MODULES) == 1:
+            return real_top, repo_common, MODULES[0]
+        return None
+    return real_top, repo_common, "."
+
+
+def module_watched(module):
+    props = module_properties(module) if MODULES else properties()
+    paths = [under(module, p) for p in BUILD_FILES] + ["gauntlet"]
+    inputs = [under(module, p) for p in test_inputs(props)]
+    return existing(paths) + inputs
+
+
+def module_tree_fingerprint(module):
+    """Content fingerprint of one guarded build (`module`) + `gauntlet/` + merge-base with baseRef.
+    Unchanged across `git commit` of the verified tree or a detached worktree at that commit, while invalidated on any
+    watched file edit, `git restore`, untracked file creation, deletion, or merge-base move."""
+    props = module_properties(module) if MODULES else properties()
+    base_ref = props.get("baseRef", "").strip() or "origin/main"
+    merge_base = git("merge-base", base_ref, "HEAD")
+    h = hashlib.sha256()
+    h.update(f"merge-base:{merge_base}\0".encode())
+    files = git_bytes("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *module_watched(module))
+    for path in sorted(set(p for p in files.decode("utf-8", "replace").split("\0") if p)):
+        if not os.path.lexists(path):
+            continue
+        h.update(path.encode() + b"\0")
+        try:
+            st = os.lstat(path)
+            if stat.S_ISLNK(st.st_mode):
+                h.update(b"L:" + os.readlink(path).encode("utf-8", "replace") + b"\0")
+            else:
+                h.update(b"F:")
+                with open(path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 16), b""):
+                        h.update(chunk)
+                h.update(b"\0")
+        except OSError:
+            h.update(b"<unreadable>\0")
+    return h.hexdigest()
+
+
+def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after):
+    sp = stamp_path_for(log_path)
+    clean_task = task.rsplit(":", 1)[-1]
+    if tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output):
+        try:
+            with open(log_path, "rb") as lf:
+                raw = lf.read()
+            payload = {
+                "task": clean_task,
+                "repo_common": repo_common,
+                "module": module,
+                "exit_code": 0,
+                "tree": tree_after,
+                "log_sha256": hashlib.sha256(raw).hexdigest(),
+            }
+            write(sp, json.dumps(payload))
+            return
+        except OSError:
+            pass
+    remove(sp)
+
+
+def run_logged(task, log_arg, module_arg=None, timeout=1700):
+    if not log_arg:
+        sys.stderr.write("gauntlet: --run-logged requires --log <path>\n")
+        return 2
+    log_abs = os.path.abspath(log_arg)
+    ctx = resolve_cli_context(module_arg)
+    if ctx is None:
+        sys.stderr.write("gauntlet: cannot resolve git repository or module (pass --module <dir> from repo root)\n")
+        return 2
+    _, repo_common, module = ctx
+    remove(stamp_path_for(log_abs))
+    tree_before = module_tree_fingerprint(module)
+    code, _, output = run_gradle(task, (), timeout, module, custom_log=log_abs, write_stamp=False)
+    tree_after = module_tree_fingerprint(module)
+    record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after)
+    return 0 if code == 0 else (code if code > 0 else 1)
+
+
+def verify_green(task, log_arg=None, module_arg=None):
+    clean_task = task.rsplit(":", 1)[-1]
+    log_abs = os.path.abspath(log_arg) if log_arg else None
+    ctx = resolve_cli_context(module_arg)
+    if ctx is None:
+        print("gauntlet: cannot resolve git repository or module for --verify-green")
+        return 1
+    _, repo_common, module = ctx
+    current_tree = module_tree_fingerprint(module)
+    candidates = [log_abs] if log_abs else [os.path.abspath(log_file(module, clean_task)), "/tmp/gauntlet-fast.log"]
+    accepted_tasks = {clean_task, "gauntlet"} if clean_task == "gauntletFast" else {clean_task}
+    for candidate in candidates:
+        sp = stamp_path_for(candidate)
+        if not (os.path.isfile(candidate) and os.path.isfile(sp)):
+            continue
+        try:
+            with open(sp, encoding="utf-8") as sf:
+                stamp = json.load(sf)
+            with open(candidate, "rb") as lf:
+                raw = lf.read()
+        except (OSError, ValueError):
+            continue
+        if not isinstance(stamp, dict):
+            continue
+        if (stamp.get("exit_code") != 0
+                or stamp.get("task") not in accepted_tasks
+                or stamp.get("repo_common") != repo_common
+                or stamp.get("module") != module
+                or stamp.get("tree") != current_tree
+                or stamp.get("log_sha256") != hashlib.sha256(raw).hexdigest()):
+            continue
+        output = raw.decode("utf-8", "replace")
+        if is_green_gate_output(clean_task, 0, output):
+            print(f"gauntlet: verified green {clean_task} log for {module} ({candidate})")
+            return 0
+    print(f"gauntlet: no verified green {clean_task} log matches current tree of {module}")
+    return 1
 
 
 def tree_fingerprint(exclude=()):
@@ -14885,6 +15070,12 @@ for event, groups in ours["hooks"].items():
                 our_by_key[k] = (g, h)
     present = set()
     moves = []
+    on_failure_block = {
+        gkey(hh)
+        for gg in existing
+        for hh in gg.get("hooks", [])
+        if isinstance(hh, dict) and hh.get("onFailure") == "block" and gkey(hh) in our_by_key
+    }
     for g in list(existing):                # refresh the gauntlet's own hooks; user hooks untouched
         own_group = all(gkey(hh) in our_by_key for hh in g.get("hooks", []))
         group_matcher_assigned = False
@@ -14894,6 +15085,8 @@ for event, groups in ours["hooks"].items():
                 og, oh = our_by_key[k]
                 h.clear()                   # drop stale args, async: true, once: true or custom timeouts
                 h.update(json.loads(json.dumps(oh)))
+                if k in on_failure_block:
+                    h["onFailure"] = "block"
                 if own_group and not group_matcher_assigned:
                     if "matcher" in og:
                         g["matcher"] = og["matcher"]
@@ -26498,15 +26691,19 @@ def is_full_section3_report(text):
 
 
 def transcript_messages(path):
-    """(handback, final_text) of a Claude Code transcript (JSONL): the `message` of the last unrejected
-    SubagentHandback call not superseded by a later user prompt or full Section-3 assistant report, and the text
-    blocks of the last assistant message (records of one message share message.id)."""
+    """(handback, handback_delivered, final_text) of a Claude Code transcript (JSONL):
+    - When a SubagentHandback call received a non-error tool_result and no subsequent non-tool_result user message
+      started a new turn, `handback` was delivered to the parent (`handback_delivered=True`): closing assistant text in
+      that same turn never replaces it (only a later SubagentHandback call or a new user retry turn can).
+    - When `tool_result` has `is_error: true` (e.g. PreToolUse denied it) or a subsequent user message starts a new
+      turn (e.g. after SubagentStop blocked), `handback` is cleared so the new turn's final report is checked."""
     handback = handback_id = last_id = None
+    handback_delivered = False
     texts = []
     try:
         f = open(path, encoding="utf-8", errors="replace")
     except OSError:
-        return None, None
+        return None, False, None
     with f:
         for raw in f:
             try:
@@ -26526,14 +26723,20 @@ def transcript_messages(path):
                             if not isinstance(block, dict):
                                 non_tool = True
                             elif block.get("type") == "tool_result":
-                                if block.get("tool_use_id") == handback_id and block.get("is_error") is True:
-                                    handback = handback_id = None   # PreToolUse denied this SubagentHandback
+                                if block.get("tool_use_id") == handback_id:
+                                    if block.get("is_error") is True:
+                                        handback = handback_id = None   # PreToolUse denied this SubagentHandback
+                                        handback_delivered = False
+                                    else:
+                                        handback_delivered = True
                             else:
                                 non_tool = True
                         if non_tool:
-                            handback = handback_id = None           # a subsequent user/retry prompt starts a new turn
+                            handback = handback_id = None               # a subsequent user/retry prompt starts a new turn
+                            handback_delivered = False
                     elif isinstance(content, str) and content.strip():
                         handback = handback_id = None
+                        handback_delivered = False
                 continue
             if rtype != "assistant":
                 continue
@@ -26549,29 +26752,35 @@ def transcript_messages(path):
                     continue
                 if block.get("type") == "text" and isinstance(block.get("text"), str) and block["text"].strip():
                     texts.append(block["text"])
-                    if is_full_section3_report("\n".join(texts)):
-                        handback = handback_id = None   # a newer full Section-3 report supersedes earlier handback
+                    if not handback_delivered and is_full_section3_report("\n".join(texts)):
+                        handback = handback_id = None
                 elif block.get("type") == "tool_use" and block.get("name") == "SubagentHandback":
                     message_input = block.get("input") if isinstance(block.get("input"), dict) else {}
                     if isinstance(message_input.get("message"), str):
                         handback = message_input["message"]
                         handback_id = block.get("id") or f"handback-{last_id}"
-    return handback, ("\n".join(texts) if texts else None)
+                        handback_delivered = False
+    return handback, handback_delivered, ("\n".join(texts) if texts else None)
 
 
 def hook_report(event):
     """(report text, where from) or (None, why there is none)."""
     last = event.get("last_assistant_message")
-    if is_full_section3_report(last):
-        return last, "last_assistant_message"
     path = event.get("agent_transcript_path")
     for attempt in range(TRANSCRIPT_RETRIES + 1):
         handback = final = None
+        handback_delivered = False
         if isinstance(path, str) and path:
-            handback, final = transcript_messages(os.path.expanduser(path))
+            handback, handback_delivered, final = transcript_messages(os.path.expanduser(path))
+        if handback is not None and handback_delivered:
+            # SubagentHandback already delivered the report in this turn; closing remarks in last_assistant_message
+            # (whatever headings they contain) do not replace the delivered report.
+            if REPORT_START.search(handback):
+                return handback, "SubagentHandback"
+            return None, "отчёт в SubagentHandback - не по разделу 3 (нет «## Карточка …» и «## Итог»)"
+        if is_full_section3_report(last):
+            return last, "last_assistant_message"
         if handback is not None:
-            # SubagentHandback delivers the report; last_assistant_message is then only the closing text (even if it
-            # starts with a brief "## Итог\nОтчёт передан" summary rather than a full "## Карточка …" report)
             if REPORT_START.search(handback):
                 return handback, "SubagentHandback"
         elif isinstance(last, str) and REPORT_START.search(last):

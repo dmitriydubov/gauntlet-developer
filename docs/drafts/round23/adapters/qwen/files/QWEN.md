@@ -39,7 +39,7 @@ Qwen Code отличается от Claude Code. Где они расходят�
 | человеческие пути `gauntlet/`, `.claude/`, `CLAUDE.md`, оба workflow, `CODEOWNERS`, `.git/` | те же и ещё `QWEN.md`, `AGENTS.md`, `.qwen/` (настройки, хуки, роли), `.qwenignore`, `.agentignore`, `.aiignore`, `~/.qwen/`, `~/.env` (Qwen Code берёт из него переменные при старте) и `/etc/qwen-code/`. Их закрывают хук `PreToolUse` (`gauntlet/adapters/qwen/qwen_hooks.py` → `guard.py`) и запреты `permissions.deny` в `.qwen/settings.json` |
 | Stop-хук `stop_gate.py` | тот же `stop_gate.py`, хук `Stop` в `.qwen/settings.json` (незакоммиченный черновик фич пропускает, а после коммита `spec:` гоняет полный `gauntletFast`): красный `gauntletFast` возвращает тебя к работе с его строками; после 3 попыток отпускает с предупреждением «work is NOT done» |
 | SubagentStop-хук hardener'а (`mutationGate`) | тот же, `SubagentStop` с matcher `^hardener$` |
-| сабагенты `specifier`, `hardener`, `reviewer` | агенты `.qwen/agents/<имя>.md`; вызов — инструмент `agent` с `subagent_type: "<имя>"` и `run_in_background: false` |
+| сабагенты `specifier`, `hardener`, `reviewer` | агенты `.qwen/agents/<имя>.md`; вызов — инструмент `agent` с `subagent_type: "<имя>"` и `run_in_background: false` (для `reviewer` — при маршруте «свои»; при внешнем CLI или ручной передаче — по `gauntlet/subagents.md`, п. 5.6) |
 | Stop-хук облачной платформы (`~/.claude/stop-hook-git-check.sh`), `CLAUDE_CODE_REMOTE`, переход шагов 3 → 4 → 5–8 | платформенного хука нет; после ответа владельца с утверждением спецификации («да» / ответы шага 3) закоммить `spec:`, запушь ветку и **в этом же ходе без повторной остановки** выполни шаги 5–8 до открытого PR. Охрану выключает только человек: `GAUNTLET_GUARD=off qwen` в своём терминале |
 | модели и уровни («Правила владельца»: Fable, Opus, ультракод) | модель `qwen4-max`, уровень — `/effort` (у qwen4-max лестница `low` / `high` / `xhigh`, по умолчанию `high`); воркфлоу Qwen Code (`tools.workflowsEnabled`, слово `ultracode` в запросе) — только по явной просьбе владельца |
 | «Ответ Claude Code на комментарий <ревьюер>» | «Ответ Qwen Code на комментарий <ревьюер>»: подпись того, кто на самом деле отвечает |
@@ -47,8 +47,10 @@ Qwen Code отличается от Claude Code. Где они расходят�
 | слово `coordinate` (метод, раздел 8.3) | пиши его без косой черты: `/coordinate` в Qwen Code — встроенный навык Agent Team, не протокол координатора |
 
 ## 2. Сабагенты
-- Роли набора — `specifier`, `hardener`, `reviewer`. Вызывай их на переднем плане (`run_in_background: false`) и жди
-  результата: фоновый результат приходит позже уведомлением, и до него его нет.
+- Роли набора — `specifier`, `hardener` и (при выборе в «Маршруте ревьюера» значения «свои») `reviewer`. Вызывай их на
+  переднем плане (`run_in_background: false`) и жди результата: фоновый результат приходит позже уведомлением, и до него
+  его нет. При внешнем CLI или ручной передаче на шаге 7 закоммить без push и передай ревью по выбранному маршруту
+  (`gauntlet/subagents.md`, п. 5.6).
 - Обычный сабагент не видит этого разговора. В задание клади всё: запрос дословно, базу, пути, список файлов.
 - Код пишешь ты. Писать файлы хук разрешает только тебе, `specifier` (фичи до коммита `spec:`) и `hardener`
   (тестовый код); любой другой сабагент для guard'а только читает.

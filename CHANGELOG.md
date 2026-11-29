@@ -29,78 +29,92 @@
 ### Что изменилось
 
 - **Взвешенная LPT-балансировка шардов `gherkinMutantsRun` (`gauntlet/tools/gherkin/{GherkinModel,GherkinIo,GherkinCli,GherkinGenerator,GherkinVerdict}.java`,
-  `gauntlet/gradle/{gherkin-tasks,gherkin-env}.gradle`):** `GherkinVerdict` после разбора NDJSON сохраняет и обновляет слиянием
-  по ключу `featureKey` файл `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`), поэтому
-  прогоны `scope=changed` не затирают накопленную историю остальных фич, а очистка `build/gherkin-mutation/mutants` не удаляет
-  таблицу. При `effectiveShards > 1` `GherkinGenerator` раскладывает `emitPlans` жадным алгоритмом LPT по оценочной нагрузке в
-  секундах (`double[] shardLoads`, равенства разрешаются лексикографически по `plan.key()`): (а) при валидной записи в
+  `gauntlet/gradle/{gherkin-tasks,gherkin-env}.gradle`):** `GherkinVerdict` после разбора NDJSON и проверки отсутствия упавших
+  контролей, пропущенных сценариев и ошибок порядка потока сохраняет и обновляет слиянием по канонизированному относительно корня
+  проекта ключу `featureKey` файл `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`; при
+  произвольном `--mutants` вне `gherkin-mutation/mutants` без явного `--feature-timings` файл в `cwd` не создаётся), поэтому
+  прогоны `scope=changed` не затирают накопленную историю остальных фич, сбой окружения не перетирает историю миллисекундами, а
+  очистка `build/gherkin-mutation/mutants` не удаляет таблицу. При `effectiveShards > 1` `GherkinGenerator` раскладывает
+  `emitPlans` жадным алгоритмом LPT по оценочной нагрузке в секундах (`double[] shardLoads`, равенства разрешаются
+  лексикографически по каноническому пути фичи относительно `--root`, сводка печатает `[weights: …]`): (а) при валидной записи в
   `gherkin-feature-timings.tsv` (`totalSeconds > 0`, `runCount > 0`) — `(totalSeconds / runCount) * (plan.mutants() +
-  plan.controls())`; (б) иначе, если читается `build/cucumber-messages/acceptanceTest/jvm-1.ndjson`, — средняя длительность
-  сценария этой фичи в `acceptanceTest` × `(plan.mutants() + plan.controls())`; (в) на холодном старте или при нечитаемой строке
-  (fail-open без падения генератора) — `1.0 * (plan.mutants() + plan.controls())`. Файл `gherkin-feature-timings.tsv` не входит
-  в `computeMutantEnvStamp` (кэш `verified-features/<envStamp>.tsv` не сбрасывается) и не меняет состав или идентификаторы
-  `cN`/`m*`/`zN`.
-- **Защита `host.properties` от перебивания из `~/.gradle/gradle.properties` (`gauntlet/gauntlet.gradle`,
-  `gauntlet/gradle/tests.gradle`):** в `resolvePositiveInt` (и в диагностическом предупреждении `tests.gradle`) переопределения
-  `gauntlet.gherkinShards`, `gauntlet.pitThreads` и `gauntlet.gherkinSlowTop` читаются через
-  `gradle.startParameter.projectProperties` вместо `project.findProperty(...)`: явный флаг командной строки `-P…` (включая CI
-  `gauntlet.yml`) сохраняет высший приоритет, а фоновые свойства из `~/.gradle/gradle.properties` игнорируются и не ломают
-  локальный профиль `host.properties`.
-- **Самодостаточность `reviewer.md`, дайджест `stop_gate.py --diff-digest` и дифф-ориентированный осмотр крупных `*.md`
-  (`.claude/agents/reviewer.md`, `gauntlet/hooks/stop_gate.py`, `gauntlet/CLAUDE.md`, `gauntlet/subagents.md`,
-  `gauntlet/REFERENCE.md`, адаптеры `codex`, `gemini`, `qwen`):** в `reviewer.md` явно закреплено не загружать целиком
-  `gauntlet/subagents.md`. В `stop_gate.py` добавлен read-only режим `--diff-digest <base>` (и `--list`), собирающий через
-  `git -c core.quotePath=false diff -z --name-only $(git merge-base <base> HEAD)` и `git -c core.quotePath=false ls-files -z
-  --others --exclude-standard` отсортированный список уникальных UTF-8 путей без восьмеричного экранирования и печатающий
-  `M=<число> sha256=<16 hex>`. При `M <= 15` сохраняется явный перечень путей в `Осмотрено: файлы диффа N из M — …`; при
-  `M > 15` и полном осмотре `N == M` разрешена компактная форма `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py
-  --diff-digest <base>)`, которую основной агент сверяет вызовом той же команды; при `N < M` (`APPROVED` запрещён) обязательно
-  перечисление непрочитанных путей (проверка `reviewer_gaps` в `codex_hooks.py` обновлена). Зафиксирована граница чтения
-  документации: исходный код, тесты, скрипты сборки, конфигурации, схемы API (`.yaml`/`.yml`/`.json`/`.xml`/`.proto`/`.graphql`),
-  миграции БД, `Dockerfile`, `.feature`, файлы правил агентов (`CLAUDE.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`,
-  `QWEN.md`), все файлы из `acceptance.inputs` и `test.inputs`, новые файлы и `*.md <= 30 КБ` всегда читаются целиком; для
-  остальных чисто документационных `*.md > 30 КБ` достаточно полного оглавления (`rg -n '^#'`), диффа с расширенным контекстом
-  (`git -c core.quotePath=false diff -U15`) и затронутых разделов перекрёстных ссылок.
+  plan.controls())`; (б) иначе лениво (только если хотя бы одной фиче не хватило TSV-истории) читается
+  `build/cucumber-messages/acceptanceTest/jvm-1.ndjson` и берётся медианная длительность сценария фичи в `acceptanceTest` с
+  защитой от холодного «прогрева» первого сценария JVM (исключение первого сценария потока у многосценарной фичи и потолок `3 ×`
+  медианы остальных сценариев у односценарной) × `(plan.mutants() + plan.controls())`; (в) для фич без обоих источников при
+  частичной истории берётся медиана известной длительности на сценарий среди остальных фич прогона, а на полном холодном старте
+  или битой строке (fail-open без падения генератора) — `1.0 * (plan.mutants() + plan.controls())`. Файл
+  `gherkin-feature-timings.tsv` не входит в `computeMutantEnvStamp` (кэш `verified-features/<envStamp>.tsv` не сбрасывается) и не
+  меняет состав или идентификаторы `cN`/`m*`/`zN`.
+- **Защита `host.properties` от перебивания не-CLI источниками свойств Gradle (`gauntlet/gauntlet.gradle`,
+  `gauntlet/gradle/tests.gradle`):** переопределения `gauntlet.gherkinShards`, `gauntlet.pitThreads` и `gauntlet.gherkinSlowTop`
+  читаются и валидируются сразу на фазе конфигурации через корневой экземпляр `rootGradle.startParameter.projectProperties` (с
+  подъёмом по `gradle.parent`, поэтому явные `-P`-флаги работают и при подключении сборки через `includeBuild`, а пустой
+  `-Pgauntlet.gherkinSlowTop=` откатывается к `gherkin.slowTop`): явный флаг командной строки `-P…` (включая CI `gauntlet.yml`)
+  сохраняет высший приоритет, а все не-CLI источники (`~/.gradle/gradle.properties`, проектный `gradle.properties`,
+  `-Dorg.gradle.project.gauntlet.*` и `ORG_GRADLE_PROJECT_gauntlet.*`) игнорируются и не перебивают `host.properties` или
+  `gauntlet.properties`.
+- **Самодостаточность `reviewer.md`, дайджест `stop_gate.py --diff-digest` и граница дифф-осмотра крупных файлов
+  (`.claude/agents/reviewer.md`, `.claude/settings.json`, `gauntlet/hooks/stop_gate.py`, `gauntlet/CLAUDE.md`,
+  `gauntlet/subagents.md`, `gauntlet/REFERENCE.md`, адаптеры `codex`, `gemini`, `grok`, `kimi`, `qwen`):** в `reviewer.md` явно
+  закреплено не загружать целиком `gauntlet/subagents.md`. В `stop_gate.py` добавлен read-only режим `--diff-digest <base>` (и
+  `--list`), собирающий через `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only
+  --no-renames $(git merge-base <base> HEAD)` и `ls-files -z --others --exclude-standard` на временной копии `GIT_INDEX_FILE`
+  (без записи в `.git/index` и без зависимости от `git add` и `diff.renames`) отсортированный список уникальных UTF-8 путей без
+  восьмеричного экранирования и печатающий `M=<число> sha256=<16 hex>`. При `M <= 15` сохраняется явный перечень путей в
+  `Осмотрено: файлы диффа N из M — …`; при `M > 15` и полном осмотре `N == M` разрешена компактная форма `Осмотрено: файлы диффа
+  M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)`, которую основной агент сверяет вызовом той же команды; при
+  `N < M` (`APPROVED` запрещён) обязательно непустое перечисление непрочитанных путей (проверки `reviewer_gaps` в `codex_hooks.py`
+  и `grok_hooks.py` обновлены). Зафиксирована граница чтения: исходный код, тесты, скрипты сборки, конфигурации, схемы API,
+  миграции БД, `Dockerfile`, `.feature`, правила агентов, все файлы из `acceptance.inputs` и `test.inputs`, новые текстовые файлы
+  и `*.md <= 30 КБ` всегда читаются целиком; три узких исключения засчитываются в `Осмотрено` без чтения мегабайтов в контекст —
+  чисто документационные `*.md > 30 КБ` (`rg -n '^#'`, `diff -U15` и затронутые перекрёстные разделы), двоичные файлы (`diff
+  --stat`/`--numstat`, размер, SHA-256 и координаты) и сгенерированные lock/verification-файлы `> 30 КБ` (`diff -U5` и сверка
+  координат/хешей).
 - **Read-only инструмент проверки документации контура `gauntlet/tools/prose_check.py` (`gauntlet/tools/prose_check.py`,
-  `gauntlet/hooks/guard.py`, `gauntlet/hooks/selftest.py`, `gauntlet/tools/report_check.py`, `gauntlet/install.sh`,
-  `gauntlet/config/gauntlet.properties`):** добавлен скрипт Python 3 stdlib (64-й файл манифеста бандла), проверяющий переданные
-  файлы или изменённую от `merge-base` документацию рабочего контура (исключая `gauntlet/`, `.claude/`, `.github/`, каталоги
-  агентных инструментов, корневые правила агентов и `[<module>/]src/acceptanceTest/**`) на: (а) следы внеконтурной разработки по
-  правилу 15 (ссылки и упоминания PR/GitHub/веток, `gauntlet` и имён гейтов/ролей, названий агентных CLI, «решение владельца» —
-  без ложных срабатываний на слова `commit`/`merge` в технической документации и кодовых блоках); (б) целостность локальных
-  относительных Markdown-ссылок `[...](path)`, `[...](#anchor)` и `[...](path#anchor)` с поддержкой Unicode/кириллических
-  GitHub-slug якорей (включая суффиксы дубликатов `-1`, `-2` и URL-декодирование) и полным пропуском fenced/inline code;
-  (в) опциональный потолок длины `<module>/README.md` при явно заданном ключе `readme.maxChars` в `gauntlet.properties` или
-  оверлее модуля (по умолчанию не задан). Read-only запуск `prose_check.py` (без опасных флагов интерпретатора и шелл-операторов)
-  разрешён для `reviewer` и `checker` в `guard.py` (`selftest.py`: `5035` → `5116` проверок) и `report_check.py --run` (с `-I -B`
-  без записи `.pyc`); в `install.sh` добавлены preflight и `chmod +x` для `prose_check.py` и SHA-256 ролей релиза `4.11.0` в
-  `STOCK_SHA256`.
+  `gauntlet/hooks/selftest.py`, `gauntlet/tools/report_check.py`, `gauntlet/install.sh`,
+  `gauntlet/config/gauntlet.properties`):** добавлен скрипт Python 3 stdlib (64-й файл манифеста бандла, `allow_abbrev=False`,
+  `utf-8-sig`, вызовы `git` с `--no-optional-locks`, `-c core.fsmonitor=false` и временной копией индекса без модификации
+  `.git`), проверяющий переданные файлы или в режиме `--base` (с проверкой `realpath` внутри репозитория) следы правила 15 и
+  `readme.maxChars` на затронутых документах и локальные ссылки/якоря по всем `.md` контура (исключая `gauntlet/`, `.claude/`,
+  `.github/`, каталоги агентных инструментов, корневые/модульные `build/` и `.gradle/`, корневые правила агентов и
+  `[<module>/]src/acceptanceTest/**`): (а) следы внеконтурной разработки по правилу 15 (включая вставки в бэктиках, регистр,
+  падежные окончания и точку в конце предложения, без ложных срабатываний на `commit`/`merge`, `origin/destination`,
+  `fix/workaround`, `Checker Framework`, `permission checker`, `владельца счёта`, `шаг плана миграции` и ссылки на сторонние
+  библиотеки на GitHub); (б) целостность локальных относительных ссылок (включая многострочные ссылки в абзаце и `(#)`) против
+  реальных файлов и ATX (`#`), Setext (`===`/`---`) и HTML-заголовков с защитой от коллизий суффиксов (`Errors`, `Errors-1`,
+  `Errors` → `#errors-2`) и пропуском кодовых блоков (включая цитаты `>` и списки); (в) опциональный потолок `<module>/README.md`
+  при явно заданном `readme.maxChars`. В `reviewer.md` и `REFERENCE.md` предписан вызов через `$(git rev-parse --show-toplevel)`
+  (работающий в обычной оболочке агента; `selftest.py`: `5035` → `5095` проверок без дублей поверх `TWINS`); `report_check.py
+  --run` исполняет доверенную копию `prose_check.py` рядом с самим `report_check.py` с передачей `--repo <real_root>` и строгим
+  белым списком аргументов (`--base <ref>`, `--json`, `--`, относительные пути); в `install.sh` добавлены preflight и `chmod +x`
+  для `prose_check.py` и SHA-256 ролей релиза `4.11.0` в `STOCK_SHA256`.
 
 ### Размеры изменившихся файлов манифеста бандла (байты, 4.11.0 → 4.12.0)
 
 | Путь в бандле | 4.11.0 | 4.12.0 |
 |---|---|---|
-| `.claude/agents/reviewer.md` | 11497 | 13687 |
+| `.claude/agents/reviewer.md` | 11497 | 14530 |
+| `.claude/settings.json` | 3210 | 3520 |
 | `gauntlet/CLAUDE.md` | 23554 | 23663 |
 | `gauntlet/README.md` | 166211 | 166565 |
-| `gauntlet/REFERENCE.md` | 33552 | 34851 |
+| `gauntlet/REFERENCE.md` | 33552 | 36090 |
 | `gauntlet/config/gauntlet.properties` | 9621 | 9890 |
-| `gauntlet/gauntlet.gradle` | 21155 | 21649 |
+| `gauntlet/gauntlet.gradle` | 21155 | 21804 |
 | `gauntlet/gradle/gherkin-env.gradle` | 19677 | 19438 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 21837 | 22097 |
 | `gauntlet/gradle/tests.gradle` | 18948 | 18743 |
-| `gauntlet/hooks/guard.py` | 143981 | 145755 |
-| `gauntlet/hooks/selftest.py` | 192655 | 194216 |
-| `gauntlet/hooks/stop_gate.py` | 43160 | 46351 |
+| `gauntlet/hooks/selftest.py` | 192655 | 194292 |
+| `gauntlet/hooks/stop_gate.py` | 43160 | 47363 |
 | `gauntlet/install.sh` | 24324 | 24688 |
-| `gauntlet/subagents.md` | 70673 | 71669 |
+| `gauntlet/subagents.md` | 70673 | 71945 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 4828 | 5003 |
-| `gauntlet/tools/gherkin/GherkinGenerator.java` | 22655 | 24818 |
-| `gauntlet/tools/gherkin/GherkinIo.java` | 9211 | 17754 |
+| `gauntlet/tools/gherkin/GherkinGenerator.java` | 22655 | 26396 |
+| `gauntlet/tools/gherkin/GherkinIo.java` | 9211 | 22278 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6122 | 6258 |
-| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27282 | 27837 |
-| `gauntlet/tools/prose_check.py` | — | 28157 |
-| `gauntlet/tools/report_check.py` | 89332 | 92184 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27282 | 27900 |
+| `gauntlet/tools/prose_check.py` | — | 37289 |
+| `gauntlet/tools/report_check.py` | 89332 | 94132 |
 
 ## Ревизия 4.11.0 — 2026-11-29
 

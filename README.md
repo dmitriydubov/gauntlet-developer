@@ -65,25 +65,27 @@
 
 - **4.12.0 (2026-11-29)** — взвешенная LPT-балансировка шардов `gherkinMutantsRun` по истории длительностей и сокращение
   расхода токенов роли `reviewer` без ослабления fail-closed проверок: в `GherkinVerdict` добавлено сохранение и слияние по
-  `featureKey` таблицы `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`), не теряющей
-  историю при `scope=changed` и не входящей в `computeMutantEnvStamp`, а в `GherkinGenerator` при `effectiveShards > 1` фичи
-  раскладываются по шардам жадным LPT в секундах (`gherkin-feature-timings.tsv` → средняя длительность сценария фичи из
-  `build/cucumber-messages/acceptanceTest/jvm-1.ndjson` → холодный старт `1.0 * (mutants + controls)` с лексикографическим
-  разрешением равенств, без изменения состава и идентификаторов `cN`/`m*`/`zN`); в `resolvePositiveInt` (`gauntlet.gradle`)
-  CLI-переопределения `-Pgauntlet.gherkinShards`, `-Pgauntlet.pitThreads` и `-Pgauntlet.gherkinSlowTop` читаются из
-  `gradle.startParameter.projectProperties` вместо `project.findProperty(...)`, чтобы явные `-P`-флаги (включая CI
-  `gauntlet.yml`) сохраняли высший приоритет, а фоновые строки в `~/.gradle/gradle.properties` не перебивали локальный
-  `host.properties`; роль `.claude/agents/reviewer.md` стала самодостаточной (не читает `gauntlet/subagents.md` целиком), в
-  `stop_gate.py` добавлен read-only флаг `--diff-digest <base>` (`--list`) для детерминированного расчёта `M=<число>
-  sha256=<16 hex>` уникальных UTF-8 путей от `merge-base` с неотслеживаемыми файлами (`core.quotePath=false`, `-z`) и компактной
-  строки `Осмотрено` при `M > 15` и `N == M` (с проверкой в `codex_hooks.py`), а для чисто документационных `*.md > 30 КБ` вне
-  кода, тестов, скриптов сборки, конфигураций, схем API, миграций БД, `Dockerfile`, `.feature`, правил агентов,
-  `acceptance.inputs`, `test.inputs` и новых файлов закреплён дифф-ориентированный осмотр (оглавление `rg -n '^#'`, `diff -U15`
-  и затронутые перекрёстные разделы); добавлен read-only инструмент `gauntlet/tools/prose_check.py` (64-й файл манифеста;
-  разрешён `reviewer` и `checker` в `guard.py` и `report_check.py --run`; `selftest.py`: 5035 → 5116 проверок; в `STOCK_SHA256`
-  `install.sh` добавлены хеши ролей `4.11.0`) для проверки документации контура по правилу 15, относительных Markdown-ссылок с
-  Unicode/кириллическими GitHub-slug якорями (с пропуском кодовых блоков) и опционального `readme.maxChars`; обновлены и
-  пересобраны адаптеры `codex`, `gemini` и `qwen`.
+  каноническому `featureKey` таблицы `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`) при
+  чистом прогоне без упавших контролей и ошибок порядка, не теряющей историю при `scope=changed` и не входящей в
+  `computeMutantEnvStamp`, а в `GherkinGenerator` при `effectiveShards > 1` фичи раскладываются по шардам жадным LPT в секундах
+  (`gherkin-feature-timings.tsv` → ленивое чтение медианной длительности фичи из `build/cucumber-messages/acceptanceTest/jvm-1.ndjson`
+  с защитой от «прогрева» первого сценария JVM → медианное время среди фич с данными при частичной истории или холодный старт
+  `1.0 * (mutants + controls)` с лексикографическим разрешением равенств и выводом `[weights: …]`, без изменения состава и
+  идентификаторов `cN`/`m*`/`zN`); в `gauntlet.gradle` CLI-переопределения `-Pgauntlet.gherkinShards`, `-Pgauntlet.pitThreads` и
+  `-Pgauntlet.gherkinSlowTop` читаются и валидируются на фазе конфигурации через корневой
+  `rootGradle.startParameter.projectProperties` (включая `includeBuild`, с откатом пустого `-Pgauntlet.gherkinSlowTop=`), чтобы
+  явные `-P`-флаги сохраняли высший приоритет, а не-CLI источники (`~/.gradle/gradle.properties`, проектный `gradle.properties`,
+  `-Dorg.gradle.project.gauntlet.*`, `ORG_GRADLE_PROJECT_gauntlet.*`) не перебивали `host.properties`; роль
+  `.claude/agents/reviewer.md` стала самодостаточной (не читает `gauntlet/subagents.md` целиком), в `stop_gate.py` добавлен
+  read-only флаг `--diff-digest <base>` (`--list`, `--no-renames`, временная копия `GIT_INDEX_FILE` без записи в `.git/index`) для
+  детерминированного расчёта `M=<число> sha256=<16 hex>` уникальных UTF-8 путей от `merge-base` с неотслеживаемыми файлами и
+  компактной строки `Осмотрено` при `M > 15` и `N == M` (с проверкой в `codex_hooks.py` и `grok_hooks.py`), а для чисто
+  документационных `*.md > 30 КБ`, двоичных файлов и lock-файлов `> 30 КБ` закреплён дифф-ориентированный осмотр; добавлен
+  read-only инструмент `gauntlet/tools/prose_check.py` (64-й файл манифеста; исполняется доверенной копией в `report_check.py
+  --run` с белым списком флагов; `selftest.py`: 5035 → 5095 проверок; в `STOCK_SHA256` `install.sh` добавлены хеши ролей
+  `4.11.0`) для проверки документации контура по правилу 15, относительных Markdown-ссылок с ATX/Setext/HTML якорями по всем `.md`
+  контура и опционального `readme.maxChars`; обновлены и пересобраны все пять эталонных адаптеров (`codex`, `gemini`, `grok`,
+  `kimi`, `qwen`).
 - **4.11.0 (2026-11-29)** — сокращение расхода токенов без ослабления гейтов и правил метода по данным телеметрии 6 живых
   репозиториев: версионированный каталог официальной документации вынесен из `gauntlet/REFERENCE.md` (46,8 → 33,6 КБ) в
   отдельный файл `gauntlet/SOURCES.md` (17,0 КБ) с точечным поиском нужных строк через `rg`/`grep` вместо чтения всей таблицы;

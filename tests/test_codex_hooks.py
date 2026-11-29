@@ -439,16 +439,17 @@ class CodexHooksTest(unittest.TestCase):
                 )
                 self.assertEqual(rc, 0)
 
-        # Compact sha256 accepted for M > 15 when N == M, rejected for M <= 15 without path list
-        rev_big_ok = (
-            "VERDICT: APPROVED\n"
-            "Осмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
-            "Residual risks: нет\n"
-        )
-        self.assertEqual(
-            self.run_hook("report", {"agent_type": "reviewer", "agent_id": "rev-big-ok", "last_assistant_message": rev_big_ok})[0],
-            0,
-        )
+        # Compact sha256 accepted for M > 15 when N == M (with or without --list), rejected for M <= 15 without path list
+        for rev_id, digest_suffix in (("rev-big-ok", ""), ("rev-big-list-ok", " --list")):
+            rev_big_ok = (
+                "VERDICT: APPROVED\n"
+                f"Осмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main{digest_suffix})\n"
+                "Residual risks: нет\n"
+            )
+            self.assertEqual(
+                self.run_hook("report", {"agent_type": "reviewer", "agent_id": rev_id, "last_assistant_message": rev_big_ok})[0],
+                0,
+            )
         for bad_id, bad_msg, expected_substr in (
             ("rev-small-no-list",
              "VERDICT: APPROVED\nОсмотрено: файлы диффа 3 из 3, фичи 1 из 1\nResidual risks: нет\n",
@@ -462,6 +463,15 @@ class CodexHooksTest(unittest.TestCase):
             ("rev-partial-approved",
              "VERDICT: APPROVED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\nResidual risks: исчерпан бюджет\n",
              "APPROVED запрещён"),
+            ("rev-feat-first-partial",
+             "VERDICT: APPROVED\nОсмотрено: фичи 1 из 1, файлы диффа 19 из 20 — src/A.java\nResidual risks: нет\n",
+             "APPROVED запрещён"),
+            ("rev-empty-unread-colon",
+             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны:\nResidual risks: исчерпан бюджет\n",
+             "непрочитанные пути"),
+            ("rev-prose-after-dash",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — все файлы проверены\nResidual risks: нет\n",
+             "M <= 15"),
             ("rev-partial-no-unread",
              "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\nResidual risks: исчерпан бюджет\n",
              "непрочитанные пути"),

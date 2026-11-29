@@ -3597,65 +3597,76 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 дольше остальных, нивелируя выигрыш от `gherkin.shards > 1`.
 
 **Решение и почему именно так.**
-- `GherkinVerdict` после разбора NDJSON-потоков прогона сохраняет и мёрджит по `featureKey` таблицу
+- `GherkinVerdict` после разбора NDJSON-потоков и проверки отсутствия упавших контролей, пропущенных сценариев и ошибок порядка
+  сохраняет и мёрджит по канонизированному относительно корня проекта ключу `featureKey` таблицу
   `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`): она лежит вне очищаемого каталога
-  `build/gherkin-mutation/mutants`, а мёрдж сохраняет историю нетронутых фич при прогонах `scope=changed`.
+  `build/gherkin-mutation/mutants`, мёрдж сохраняет историю нетронутых фич при прогонах `scope=changed`, а инфраструктурный сбой
+  не перетирает историю миллисекундами.
 - `GherkinGenerator` при `effectiveShards > 1` раскладывает фичи алгоритмом LPT по весу в секундах (`double[] shardLoads`) с
-  трёхступенчатым приоритетом: накопленная средняя длительность из `gherkin-feature-timings.tsv` → средняя длительность сценария
-  фичи из потока `build/cucumber-messages/acceptanceTest/jvm-1.ndjson` (уже готового после `acceptanceTest` даже на первом
-  прогоне мутаций) → базовый вес `1.0 * (mutants + controls)` на холодном старте или битой строке (fail-open без падения
-  генератора, при равенстве весов — лексикографически по `plan.key()`).
+  трёхступенчатым приоритетом: накопленная средняя длительность из `gherkin-feature-timings.tsv` → лениво читаемая медианная
+  длительность сценария фичи из потока `build/cucumber-messages/acceptanceTest/jvm-1.ndjson` с защитой от «прогрева» первого
+  сценария JVM (исключение первого сценария потока у многосценарной фичи и ограничение `3 ×` медианы остальных сценариев у
+  односценарной) → при частичной истории медиана длительности сценария среди остальных фич с данными, а на полном холодном старте
+  или битой строке — базовый вес `1.0 * (mutants + controls)` (fail-open без падения генератора, при равенстве весов —
+  лексикографически по каноническому пути фичи относительно `--root`).
 - Таблица таймингов **не включена** в `computeMutantEnvStamp` и не меняет состав или идентификаторы `cN`/`m*`/`zN`: раскладка по
   шардам — чистый ускоритель исполнения, её обновление от прогона к прогону не должно инвалидировать кэш
   `verified-features/<envStamp>.tsv`.
 
-### 2. Чтение CLI-переопределений через `gradle.startParameter.projectProperties` вместо `project.findProperty`
+### 2. Чтение CLI-переопределений через корневой `rootGradle.startParameter.projectProperties` вместо `project.findProperty`
 
 **Проблема.** В Gradle `project.findProperty("gauntlet.gherkinShards")` возвращает объединённое значение из командной строки `-P`,
-`ORG_GRADLE_PROJECT_*`, проектного `gradle.properties` и пользовательского `~/.gradle/gradle.properties`. Поскольку в
-`resolvePositiveInt` проверка `cliProp` шла раньше чтения `host.properties`, забытая пользователем строка
-`gauntlet.gherkinShards=…` или `gauntlet.pitThreads=…` в глобальном `~/.gradle/gradle.properties` перебивала согласованный
-профиль `host_sizing.py` из `host.properties` на всех репозиториях машины.
+`-Dorg.gradle.project.*` / `ORG_GRADLE_PROJECT_*`, проектного `gradle.properties` и пользовательского `~/.gradle/gradle.properties`.
+Поскольку в `resolvePositiveInt` проверка `cliProp` шла раньше чтения `host.properties`, забытая пользователем строка
+`gauntlet.gherkinShards=…` или `gauntlet.pitThreads=…` в глобальном `~/.gradle/gradle.properties` перебивала согласованный профиль
+`host_sizing.py` из `host.properties` на всех репозиториях машины. При этом чтение локального `gradle.startParameter` внутри
+`includeBuild` теряло явные `-P`-флаги корневого вызова.
 
-**Решение.** В `resolvePositiveInt` (`gauntlet.gradle`) для `gauntlet.gherkinShards`, `gauntlet.pitThreads` и
-`gauntlet.gherkinSlowTop` читается `gradle.startParameter.projectProperties[cliProp]`. Явные флаги командной строки `-P…`
-(включая матрицу CI в `gauntlet.yml` и разовые запуски разработчика) сохраняют высший приоритет, а фоновые строки в
-`~/.gradle/gradle.properties` игнорируются в пользу `host.properties` и `gauntlet/config/gauntlet.properties`.
+**Решение.** В `gauntlet.gradle` для `gauntlet.gherkinShards`, `gauntlet.pitThreads` и `gauntlet.gherkinSlowTop` сразу на фазе
+конфигурации читается `rootGradle.startParameter.projectProperties[cliProp]` (с подъёмом `while (rootGradle.parent != null)` и
+откатом пустого `-Pgauntlet.gherkinSlowTop=` к `gherkin.slowTop`). Явные флаги командной строки `-P…` (включая `includeBuild` и
+матрицу CI в `gauntlet.yml`) сохраняют высший приоритет, а все не-CLI источники (`~/.gradle/gradle.properties`, проектный
+`gradle.properties`, `-Dorg.gradle.project.gauntlet.*` и `ORG_GRADLE_PROJECT_gauntlet.*`) игнорируются в пользу `host.properties`
+и `gauntlet/config/gauntlet.properties`.
 
-### 3. Самодостаточность `reviewer.md`, дайджест `--diff-digest` и строгая граница дифф-осмотра `*.md > 30 КБ`
+### 3. Самодостаточность `reviewer.md`, дайджест `--diff-digest` и строгая граница дифф-осмотра
 
 **Проблема.** После ревизии `4.11.0` оставались три источника лишнего расхода входных и выходных токенов на шаге ревью:
 1. В отличие от `checker.md`, карточка `reviewer.md` не содержала явного указания не читать целиком `gauntlet/subagents.md`
    (`71` КБ), хотя все требования к цитатам `file:line`, командам воспроизведения и классификации находок уже встроены в текст
    самой роли.
 2. На широких рефакторингах (`M > 15` файлов) перечисление всех путей в строке `Осмотрено` раздувало выход и создавало ложные
-   возвраты из-за восьмеричного экранирования не-ASCII имён в `git diff` без `-c core.quotePath=false`.
-3. При правке одной строки таблицы в крупном `docs/design.md` (`> 30` КБ) ревьюер читал весь документ целиком.
+   возвраты из-за восьмеричного экранирования не-ASCII имён в `git diff` без `-c core.quotePath=false`, а без `--no-renames` счёт
+   зависел от `git add` и `diff.renames`.
+3. При правке одной строки таблицы в крупном `docs/design.md` (`> 30` КБ) или в lock-файле ревьюер читал весь файл целиком.
 
 **Решение.**
 - `reviewer.md` явно запрещает загружать `gauntlet/subagents.md` целиком.
 - В `stop_gate.py` добавлен детерминированный read-only режим `--diff-digest <base>` (`--list`) на основе
-  `git -c core.quotePath=false diff -z` и `ls-files -z --others --exclude-standard`. При `M <= 15` сохраняется наглядный список
-  путей; при `M > 15` и полном покрытии `N == M` разрешена компактная запись `Осмотрено: файлы диффа M из M (sha256=<16 hex> по
-  stop_gate.py --diff-digest <base>)`, сверяемая основным агентом той же командой; при неполном `N < M` вердикт `APPROVED`
-  запрещён и перечисляются непрочитанные файлы.
-- Для чтения документации проведена жёсткая fail-closed граница: любой код, тесты, скрипты сборки, конфигурации, схемы API,
-  миграции БД, `Dockerfile`, `.feature`, файлы правил агентов, **все файлы из `acceptance.inputs` и `test.inputs`**, новые
-  файлы и `*.md <= 30` КБ всегда читаются целиком; только для остальных чисто документационных `*.md > 30` КБ достаточно полного
-  оглавления `rg -n '^#'`, расширенного диффа `diff -U15` и затронутых разделов перекрёстных ссылок.
+  `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only --no-renames` и
+  `ls-files -z --others --exclude-standard` с временной копией `GIT_INDEX_FILE` (не меняющей ни байта `.git/index`). При `M <= 15`
+  сохраняется наглядный список путей; при `M > 15` и полном покрытии `N == M` разрешена компактная запись `Осмотрено: файлы диффа
+  M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)`, сверяемая основным агентом той же командой; при неполном `N < M`
+  вердикт `APPROVED` запрещён и перечисляются непрочитанные файлы.
+- Для чтения введена жёсткая fail-closed граница: любой код, тесты, скрипты сборки, конфигурации, схемы API, миграции БД,
+  `Dockerfile`, `.feature`, файлы правил агентов, **все файлы из `acceptance.inputs` и `test.inputs`**, новые текстовые файлы и
+  `*.md <= 30` КБ всегда читаются целиком; узкие исключения в `Осмотрено` действуют только для чисто документационных `*.md > 30`
+  КБ (`rg -n '^#'`, расширенный дифф `diff -U15` и затронутые перекрёстные разделы), двоичных файлов (`diff --stat`, SHA-256 и
+  координаты) и сгенерированных lock/verification-файлов `> 30` КБ (`diff -U5` и сверка координат).
 
 ### 4. Механическая read-only проверка документации контура (`gauntlet/tools/prose_check.py`)
 
 **Проблема.** Поиск внеконтурных утечек по правилу 15 (упоминания PR, GitHub, веток, гейтов, ролей, агентных CLI, «решение
 владельца») и сверка локальных относительных ссылок и якорей в Markdown вручную глазами модели тратили десятки вызовов `rg`/`sed`
-и пропускали сложные случаи (якоря с кириллицей и дубликатами заголовков `-1`, ложные срабатывания на `commit`/`merge` в SQL или
-внутри fenced code blocks).
+и пропускали сложные случаи (Setext-заголовки, якоря с кириллицей и коллизиями суффиксов `Errors` / `Errors-1` / `Errors`, ссылки
+с переносом строки, сломанные переименованием документа ссылки в нетронутом `README.md`).
 
-**Решение.** Выделен read-only скрипт `gauntlet/tools/prose_check.py` (Python 3 stdlib, без внешних зависимостей), пропускающий
-внеконтурные каталоги (`gauntlet/`, `.claude/`, `.github/`, каталоги других агентных инструментов, корневые правила агентов и
-`[<module>/]src/acceptanceTest/**`) и проверяющий текст вне fenced и inline code на внеконтурные маркеры правила 15, валидность
-относительных Markdown-ссылок и GitHub-slug якорей заголовков (с поддержкой Unicode/кириллицы, суффиксов `-1`, `-2` и
-URL-декодирования) и опциональный лимит `readme.maxChars` (проверяется только при явном задании ключа в `gauntlet.properties`
-или оверлее модуля). Вызов `prose_check.py` разрешён ролям только для чтения (`reviewer`, `checker`) в `guard.py` и в списке
-повтора `report_check.py --run` (с флагами `-I -B`, чтобы запуск не оставлял `__pycache__` на чистом дереве).
+**Решение.** Выделен read-only скрипт `gauntlet/tools/prose_check.py` (Python 3 stdlib, `allow_abbrev=False`, `utf-8-sig`,
+защищённые вызовы `git` с временной копией индекса без записи в `.git`), пропускающий внеконтурные каталоги (`gauntlet/`,
+`.claude/`, `.github/`, каталоги других агентных инструментов, корневые/модульные `build/` и `.gradle/`, корневые правила агентов
+и `[<module>/]src/acceptanceTest/**`) и проверяющий текст вне fenced (включая цитаты и списки) и inline code на внеконтурные
+маркеры правила 15 (без ложных срабатываний на техническую прозу), валидность относительных Markdown-ссылок и ATX/Setext/HTML
+якорей по всем `.md` контура и опциональный лимит `readme.maxChars`. В `report_check.py --run` повтор запускает исключительно
+доверенную копию `prose_check.py` рядом с самим `report_check.py` (никогда не исполняя код из проверяемой рабочей копии `--repo`)
+с передачей `--repo <real_root>` и строгим белым списком аргументов (`--base <ref>`, `--json`, `--` и относительные пути файлов).
 

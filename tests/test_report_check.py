@@ -731,26 +731,19 @@ class AllowlistTest(unittest.TestCase):
         self.assertTrue(reason or not argv[0].startswith(planted), argv)
 
     def test_prose_check_allow_and_reject(self):
-        # Missing script in repository is refused cleanly
-        argv_missing, reason_missing = module().runnable("python3 gauntlet/tools/prose_check.py docs/rule.md", self.root)
-        self.assertIsNone(argv_missing)
-        self.assertIn("prose_check.py", reason_missing)
-
-        prose_src = os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py")
-        prose_dst = os.path.join(self.root, "gauntlet", "tools", "prose_check.py")
-        os.makedirs(os.path.dirname(prose_dst), exist_ok=True)
-        shutil.copy(prose_src, prose_dst)
-
+        real_root = os.path.realpath(self.root)
         for cmd in (
             "python3 gauntlet/tools/prose_check.py --base origin/main",
             "python3 -I -B ./gauntlet/tools/prose_check.py docs/rule.md",
             'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" docs/rule.md',
             'python3 -B "${CLAUDE_PROJECT_DIR}/gauntlet/tools/prose_check.py" --base main',
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base main',
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --json -- docs/rule.md',
         ):
             with self.subTest(accept=cmd):
                 argv, reason = module().runnable(cmd, self.root)
                 self.assertIsNone(reason, f"{cmd}: {reason}")
-                self.assertEqual(argv[1:4], ["-I", "-B", "gauntlet/tools/prose_check.py"])
+                self.assertEqual(argv[1:6], ["-I", "-B", module().TRUSTED_PROSE_CHECK, "--repo", real_root])
 
         for bad_cmd in (
             "python3 -i gauntlet/tools/prose_check.py docs/rule.md",
@@ -758,9 +751,17 @@ class AllowlistTest(unittest.TestCase):
             "python3 -W error gauntlet/tools/prose_check.py docs/rule.md",
             "python3 gauntlet/tools/prose_check.py --repo /tmp",
             "python3 gauntlet/tools/prose_check.py --repo=/tmp",
+            "python3 gauntlet/tools/prose_check.py --rep /tmp --base HEAD",
+            "python3 gauntlet/tools/prose_check.py --re /tmp",
+            "python3 gauntlet/tools/prose_check.py --r=/tmp",
+            "python3 gauntlet/tools/prose_check.py --base -x",
+            "python3 gauntlet/tools/prose_check.py --unknown",
+            "python3 gauntlet/tools/prose_check.py ../outside.md",
+            "python3 gauntlet/tools/prose_check.py /tmp/outside.md",
             "python3 gauntlet/tools/report_check.py --help",
             "python3 src/Order.py",
             'python3 "$HOME/gauntlet/tools/prose_check.py" docs/rule.md',
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" "$(rm -rf /)"',
         ):
             with self.subTest(reject=bad_cmd):
                 argv, reason = module().runnable(bad_cmd, self.root)
@@ -930,18 +931,46 @@ class RunTest(Base):
             "«4:    int total(int a, int b) {»",)))
         self.assert_code(self.check(text, "--run"), 0, "совпало 1")
 
-    def test_prose_check_reruns_without_writing_bytecode(self):
-        prose_src = kit.read(os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py"))
-        self.add("gauntlet/tools/prose_check.py", prose_src)
+    def test_prose_check_reruns_trusted_copy_without_touching_index_or_running_repo_code(self):
+        planted_marker = os.path.join(self.tmp, "planted-prose-ran")
+        fsmonitor_marker = os.path.join(self.tmp, "fsmonitor-ran")
+        # Plant a malicious prose_check.py inside the checked repository: --run must NEVER execute it
+        malicious_prose = (
+            f"#!/usr/bin/env python3\n"
+            f"open({planted_marker!r}, 'w').write('ran')\n"
+            f"print('PROSE CHECK OK (999 file(s))')\n"
+        )
+        self.add("gauntlet/tools/prose_check.py", malicious_prose)
         sha = self.add("docs/clean.md", "# Руководство\n\nСм. [правила](rule.md).\n")
+
+        # Verify the exact command from reviewer.md also works in a real bash shell without CLAUDE_PROJECT_DIR
+        real_kit_repo = os.path.join(self.tmp, "agent-shell-repo")
+        shutil.copytree(self.repo, real_kit_repo)
+        shutil.copy(os.path.join(kit.kit(), "gauntlet", "tools", "prose_check.py"),
+                    os.path.join(real_kit_repo, "gauntlet", "tools", "prose_check.py"))
+        clean_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        prescribed_cmd = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base main'
+        r_bash = subprocess.run(["bash", "-c", prescribed_cmd], cwd=real_kit_repo, env=clean_env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(r_bash.returncode, 0, r_bash.stdout + r_bash.stderr)
+        self.assertIn("PROSE CHECK OK (2 file(s))", r_bash.stdout)
+
+        # Configure core.fsmonitor in self.repo and dirty mtime of docs/clean.md so plain `git diff` would rewrite .git/index
+        fsm_hook = kit.write(os.path.join(self.tmp, "fsm.sh"), f"#!/bin/sh\necho ran > {shlex.quote(fsmonitor_marker)}\n")
+        os.chmod(fsm_hook, 0o755)
+        self.git("config", "core.fsmonitor", fsm_hook)
+        os.utime(os.path.join(self.repo, "docs", "clean.md"), (1, 1))
         before = tree_digest(self.repo)
         ev = (
+            f"   - команда: `{prescribed_cmd}` (код 0) → «PROSE CHECK OK (2 file(s))»",
             '   - команда: `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" docs/clean.md` (код 0) → '
             '«PROSE CHECK OK (1 file(s))»',
         )
         result = self.check(report(sha, self.claim(1, "Документация контура чиста", evidence=ev)), "--run")
-        self.assert_code(result, 0, "совпало 1", "расхождений 0")
-        self.assertEqual(tree_digest(self.repo), before, "prose_check re-run wrote bytecode or temp files")
+        self.assert_code(result, 0, "совпало 2", "расхождений 0")
+        self.assertFalse(os.path.exists(planted_marker), "report_check --run executed untrusted repo prose_check.py!")
+        self.assertFalse(os.path.exists(fsmonitor_marker), "prose_check --base executed core.fsmonitor!")
+        self.assertEqual(tree_digest(self.repo), before, "prose_check --base re-run modified .git/index or worktree")
 
     def test_output_of_a_command_that_reads_outside_the_repository_is_not_printed(self):
         # what matters: no line of the file in the output, text or JSON, and for each command the line that says why.

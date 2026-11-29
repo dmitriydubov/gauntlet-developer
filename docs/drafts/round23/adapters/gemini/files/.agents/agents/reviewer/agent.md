@@ -22,7 +22,8 @@ hooks:
 
 1. Первым действием прочитай целиком через `view_file` текст роли `.claude/agents/reviewer.md` (файл набора; он
    самодостаточен — `gauntlet/subagents.md` целиком не загружай) и выполняй его; блок между `---` в его начале —
-   настройки Claude Code. В итоге приведи `wc -l` прочитанных файлов.
+   настройки Claude Code. Если в контексте нет разделов 4 и 5 `GEMINI.md`, прочитай и их. В итоге приведи `wc -l`
+   прочитанных файлов.
 2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`,
    `prose_check.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
    `./gradlew gauntletFast --continue` (он пишет только в `build/`). Хук роли отклоняет запись и команды, меняющие git;

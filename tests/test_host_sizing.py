@@ -945,12 +945,14 @@ tasks.named('gherkinMutants') {
                         self.assertEqual(py_json["effective"]["pitThreads"], 4)
                         self.assertTrue(any("Conflicting keys" in w for w in py_json["warnings"]), py_json["warnings"])
 
-                # 6. Background properties in GRADLE_USER_HOME/gradle.properties (gauntlet.gherkinShards=99,
-                #    gauntlet.pitThreads=99, gauntlet.gherkinSlowTop=99) must NOT override host.properties or
-                #    gauntlet.properties defaults, while explicit CLI -P flags retain highest priority (including CI).
+                # 6. Background properties in GRADLE_USER_HOME/gradle.properties (including an invalid
+                #    gauntlet.gherkinSlowTop=not-a-number that would crash configuration if read via findProperty!)
+                #    must NOT override host.properties or gauntlet.properties defaults, empty -Pgauntlet.gherkinSlowTop=
+                #    must fall back to gherkin.slowTop, invalid CLI -Pgauntlet.gherkinSlowTop=abc must fail immediately,
+                #    and composite `includeBuild` must honour root CLI -P flags via rootGradle.
                 kit.write(
                     os.path.join(guh, "gradle.properties"),
-                    "gauntlet.gherkinShards=99\ngauntlet.pitThreads=99\ngauntlet.gherkinSlowTop=99\n"
+                    "gauntlet.gherkinShards=99\ngauntlet.pitThreads=99\ngauntlet.gherkinSlowTop=not-a-number\n"
                     "gherkin.shards=88\npit.threads=88\n",
                 )
                 kit.write(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"),
@@ -966,13 +968,38 @@ tasks.named('gherkinMutants') {
                     "gauntletInfo",
                     "-Pgauntlet.gherkinShards=3",
                     "-Pgauntlet.pitThreads=6",
-                    "-Pgauntlet.gherkinSlowTop=7",
+                    "-Pgauntlet.gherkinSlowTop=",
                     cwd=wt,
                     extra_env={"GITHUB_ACTIONS": "true"},
                 )
                 self.assertEqual(r_guh_cli.code, 0, r_guh_cli)
                 self.assertIn("gherkin.shards=3", r_guh_cli.out)
                 self.assertIn("pit.threads=6", r_guh_cli.out)
+
+                r_bad_slow = run_gradle("gauntletInfo", "-Pgauntlet.gherkinSlowTop=abc", cwd=wt)
+                self.assertNotEqual(r_bad_slow.code, 0, r_bad_slow)
+                self.assertIn("gherkin.slowTop 'abc' must be a non-negative integer", r_bad_slow.out)
+
+                # Composite build via includeBuild: root CLI -P flags reach the included build via rootGradle
+                comp_dir = os.path.join(tmp, "composite-root")
+                kit.write(os.path.join(comp_dir, "settings.gradle"),
+                          f"rootProject.name = 'umbrella'\nincludeBuild({repo!r})\n")
+                kit.write(os.path.join(comp_dir, "build.gradle"), "// composite root\n")
+                included_name = os.path.basename(repo)
+                r_comp = run_gradle(
+                    f":{included_name}:gauntletInfo",
+                    "-Pgauntlet.gherkinShards=3",
+                    "-Pgauntlet.pitThreads=6",
+                    cwd=comp_dir,
+                    extra_env={"GITHUB_ACTIONS": "true"},
+                )
+                self.assertEqual(r_comp.code, 0, r_comp)
+                self.assertIn("gherkin.shards=3", r_comp.out)
+                self.assertIn("pit.threads=6", r_comp.out)
+
+                r_comp_bad = run_gradle(f":{included_name}:gauntletInfo", "-Pgauntlet.pitThreads=abc", cwd=comp_dir)
+                self.assertNotEqual(r_comp_bad.code, 0, r_comp_bad)
+                self.assertIn("pit.threads 'abc' must be a positive integer", r_comp_bad.out)
 
                 os.remove(os.path.join(repo, ".git", "gauntlet-hook", "host.properties"))
                 r_guh_default = run_gradle("gauntletInfo")

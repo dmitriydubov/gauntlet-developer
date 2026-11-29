@@ -153,8 +153,8 @@ rev = lambda text: envelope("subagent_stop", "SubagentStop", phase="gate", subag
                             subagentType="reviewer", stopHookActive=False, lastAssistantMessage=text)
 check("reviewer without coverage line: returned",
       json.loads(run(["report"], rev("VERDICT: APPROVED\nResidual risks: none"))[1]).get("decision") == "block")
-check("reviewer with verdict, coverage and «Не проверено»: accepted",
-      run(["report"], rev("VERDICT: APPROVED\nПокрытие: файлы диффа 3 из 3\n## Не проверено\n- нет\n"))[1] == "")
+check("reviewer with verdict, Осмотрено and Residual risks: accepted",
+      run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — src/A.java, src/B.java\nResidual risks: нет\n"))[1] == "")
 
 print("== a linked worktree (grok --worktree) keeps its own status line")
 wt = os.path.join(os.path.dirname(PROJ), "wt-step-2")

@@ -650,14 +650,41 @@ def card_gaps(text):
     return missing
 
 
+REVIEWER_DIGEST_RE = re.compile(
+    r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--list)?\s*\)"
+)
+UNREAD_MARKER_RE = re.compile(
+    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*[A-Za-z0-9_.\u0080-\uffff/`-]+", re.I
+)
+
+
 def reviewer_gaps(text):
     missing = []
-    if not re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)\s*$", text, re.M):
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)\s*$", text, re.M)
+    if not verdict_m:
         missing.append("строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    if not COVERAGE.search(text):
-        missing.append("строки «Покрытие: файлы диффа N из M»")
-    if "## Не проверено" not in text and not CLIPPED.search(text):
-        missing.append("раздела «## Не проверено»")
+    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", inspected_m.group(1), re.I) if inspected_m else None
+    if not counts_m:
+        missing.append("строки «Осмотрено: файлы диффа N из M — <path>, …»")
+    else:
+        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+        has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
+        has_paths = bool(re.search(r"—\s*\S", tail)) and not re.match(r"^—\s*(?:не\s+прочитан|непрочитан|unread)", tail, re.I)
+        if n_read > m_total:
+            missing.append(f"корректного числа файлов в «Осмотрено» (N={n_read} > M={m_total})")
+        elif n_read < m_total:
+            if verdict_m and verdict_m.group(1) == "APPROVED":
+                missing.append(f"запрета APPROVED при неполном осмотре ({n_read} из {m_total})")
+            if not UNREAD_MARKER_RE.search(tail):
+                missing.append("перечня непрочитанных путей «не прочитаны: <path>, …» при N < M")
+        elif m_total > 15:
+            if not (has_digest or has_paths):
+                missing.append("компактного sha256 по stop_gate.py --diff-digest или перечня путей после «—»")
+        elif m_total > 0 and not has_paths:
+            missing.append("перечня осмотренных файлов после «—» при M <= 15")
+    if not re.search(r"^Residual risks:", text, re.M) and not CLIPPED.search(text):
+        missing.append("строки «Residual risks: …»")
     return missing
 
 
@@ -809,10 +836,11 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 - ...
 ```
 
-Роль `reviewer` отвечает в формате своей роли (`VERDICT: …`, нумерованные находки, `Residual risks`) и добавляет
-строку `Покрытие: файлы диффа N из M` (все файлы диффа и неотслеживаемые файлы, перечислены) и раздел
-`## Не проверено`. «APPROVED» без перечня осмотренного не принимается. Отчёт карточки и ревьюера проверяет на форму
-хук SubagentStop набора: без нужных разделов он вернёт тебя доделать отчёт (не больше двух раз).
+Роль `reviewer` отвечает в формате своей роли (`VERDICT: …`, нумерованные находки, `Осмотрено: файлы диффа N из M —
+<path>, …` при `M <= 15` или компактное `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest
+<base>)` при `M > 15` и `N == M`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>, …`; затем
+`Residual risks: …`). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
+тебя доделать отчёт (не больше двух раз).
 
 ## 6. Известные сбои Grok и что с ними делать
 
@@ -960,8 +988,9 @@ GitHub. Отдельный коммит `spec:` или PR координатор
 - права ролей держит `guard.py` через прослойку (`subagentType` → `agent_type`); у `reviewer` по заголовку нет
   инструментов правки — только чтение, поиск и shell; запись через shell отклонит guard;
 - SubagentStop hardener'а — тот же `mutationGate` (matcher `^hardener$` в `.grok/hooks/gauntlet.json`);
-- `reviewer` добавляет к своему формату строку `Покрытие: файлы диффа N из M` и раздел `## Не проверено` (правило
-  тщательности, ядро 4.5); форму проверяет хук `report`;
+- `reviewer` пишет в своём формате строку `Осмотрено: файлы диффа N из M — <path>, …` (или компактный
+  `sha256=<16 hex> по stop_gate.py --diff-digest <base>` при `M > 15` и `N == M`) и строку `Residual risks: …`
+  (правило тщательности, ядро 4.5); форму проверяет хук `report`;
 - модель роли — модель родителя (`model: inherit`). Закрепить её можно без копии роли: `[subagents.models]
   reviewer = "grok-4.7"` в `~/.grok/config.toml`. Уровень рассуждений роли тоже от родителя; отдельный уровень роли
   потребовал бы своего файла `.grok/agents/<роль>.md` (поле `effort` есть в исходниках, в документации не описано) —

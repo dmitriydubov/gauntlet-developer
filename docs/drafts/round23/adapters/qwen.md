@@ -1034,7 +1034,11 @@ background: true
       "Bash(rg *)",
       "Bash(unzip -l *)",
       "Bash(unzip -p *)",
-      "Bash(python3 gauntlet/hooks/stop_gate.py --verify-ran *)"
+      "Bash(python3 gauntlet/hooks/stop_gate.py --verify-ran *)",
+      "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\" *)",
+      "Bash(python3 gauntlet/tools/prose_check.py *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\" *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

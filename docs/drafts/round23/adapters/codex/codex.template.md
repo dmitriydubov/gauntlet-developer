@@ -61,23 +61,35 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
 
 | Путь | Что это | Чей | Откуда |
 |---|---|---|---|
-| `AGENTS.md` | инструкция проекта для Codex (B.1); < 32 KiB, Codex читает её сам | человека | этот адаптер |
+| `AGENTS.md` (или `gauntlet/adapters/codex/overlay/AGENTS.md`) | инструкция проекта для Codex (B.1); < 32 KiB; в одиночном репозитории лежит в корне, в мульти-вендорном с Antigravity остаётся в `overlay/` и подаётся хуком `SessionStart` (A.4) | человека | этот адаптер |
 | `.codex/config.toml` | хуки и субагенты включены, одобрения — человек, профиль прав `gauntlet` (A.7) | человека | этот адаптер |
 | `.codex/hooks.json` | те же хуки набора, что в `.claude/settings.json` (A.7) | человека | этот адаптер |
 | `.codex/rules/gauntlet.rules` | `prefix_rule`: запреты человека и разрешённые git-команды (A.7) | человека | этот адаптер |
 | `.codex/agents/specifier.toml`, `hardener.toml`, `reviewer.toml` | роли набора как свои агенты Codex (B.3) | человека | этот адаптер |
 | `.codex/agents/precheck_mapper.toml`, `precheck_framework.toml`, `precheck_critic.toml`, `precheck_refuter.toml`, `review_repro.toml` | карточки ядра 4.1–4.4 и 4.6 (B.4); 4.5 — роль `reviewer` | человека | этот адаптер |
-| `gauntlet/adapters/codex/codex_hooks.py` | прослойка: `guard` (apply_patch — инструмент и из оболочки, карточки с правами reviewer, интерактивные оболочки, `spawn_agent` без истории), `context` (тексты набора в контекст), `report` (форма отчёта) — A.8 | набор | PR владельца набора |
+| `gauntlet/adapters/codex/codex_hooks.py` | прослойка: `guard` (apply_patch — инструмент и из оболочки, карточки с правами reviewer, интерактивные оболочки, `spawn_agent` без истории), `context` (тексты набора и `overlay/AGENTS.md` в контекст), `report` (форма отчёта), `selftest` — A.8 | набор | PR владельца набора |
 
-Не копируются и не меняются: `gauntlet/CLAUDE.md`, `.claude/agents/*.md`, `gauntlet/hooks/*`, оба workflow, корневой
-`CLAUDE.md`. Claude Code и Codex могут работать в одном репозитории: каждый читает свои файлы.
+Не копируются и не меняются: `gauntlet/CLAUDE.md`, `.claude/agents/*.md`, `gauntlet/hooks/*`, оба workflow, корневые
+`CLAUDE.md`, `GEMINI.md`, `QWEN.md`. Claude Code, Antigravity и Codex могут работать в одном репозитории: схему без
+корневого `AGENTS.md` задаёт шаг 1 раздела A.4.
 
 ### A.4. Установка
 
 Всё ниже — правки набора и конфигурации агента, то есть файлы человека: их вносит владелец PR'ом (или сессия в
 админ-окружении по его решению), а не сессия шага.
-1. Положить файлы A.3 (тексты — A.7, A.8, B.1, B.3, B.4) одним PR. Проверка `gauntlet kit unchanged` на нём красная
-   намеренно: он меняет `gauntlet/`.
+1. Выбрать вариант размещения и положить файлы A.3 (тексты — A.7, A.8, B.1, B.3, B.4) одним PR (проверка
+   `gauntlet kit unchanged` на нём красная намеренно: он меняет `gauntlet/`):
+   - одиночный вендор (только Codex или Codex вместе с Claude Code) — скопировать в корень `.codex/` и `AGENTS.md`, а
+     прослойку положить в `gauntlet/adapters/codex/codex_hooks.py`: Codex читает корневой `AGENTS.md` напрямую, а
+     `codex_hooks.py context` видит его в корне и не добавляет дубликат;
+   - мульти-вендорный репозиторий вместе с Google Antigravity (в корне уже лежат `GEMINI.md` + `.agents/` и
+     `CLAUDE.md` + `.claude/`) — скопировать в корень только `.codex/`, а инструкцию оставить в
+     `gauntlet/adapters/codex/overlay/AGENTS.md` (резервный путь — `gauntlet/adapters/codex/AGENTS.md`) без создания
+     корневого `AGENTS.md`. Antigravity CLI (`agy 1.4.4+`) загружает из корня одновременно `GEMINI.md` и `AGENTS.md`,
+     поэтому корневой `AGENTS.md` от Codex передал бы сессиям Gemini чужие инструкции про `spawn_agent` и `apply_patch`,
+     тогда как каталог `.codex/` ни `agy`, ни `claude` не читают. На `SessionStart` прослойка `codex_hooks.py context`
+     проверяет корень репозитория без учёта регистра и при отсутствии `AGENTS.md` / `AGENTS.override.md` подаёт
+     `gauntlet/adapters/codex/overlay/AGENTS.md` перед блоком `gauntlet/CLAUDE.md` (на `SubagentStart` не дублируется).
 2. Решить пункты A.6 (особенно 1 и 2: охрана `AGENTS.md` и `.codex/` в guard и в CI).
 3. В `~/.codex/config.toml` не должно быть `sandbox_mode` и `[sandbox_workspace_write]`: при них профиль прав
    `gauntlet` молча не действует. Запускать `codex` без `--sandbox`, `--yolo`, `--dangerously-bypass-approvals-and-sandbox`
@@ -103,8 +115,10 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
    Если сессии шагов будут идти через `codex exec`: `codex exec "создай пустой файл src/.probe и удали его"` должен
    справиться — документация называет песочницу `codex exec` по умолчанию «только чтение», а что профиль проекта её
    заменяет, не подтверждено (D.4).
-7. Проверить правила: `codex execpolicy check --pretty --rules .codex/rules/gauntlet.rules -- git push --force origin x`
-   → `forbidden`; `… -- git commit -m x` → `allow`.
+7. Проверить правила и прослойку:
+   - `codex execpolicy check --pretty --rules .codex/rules/gauntlet.rules -- git push --force origin x` → `forbidden`;
+     `… -- git commit -m x` → `allow`;
+   - `python3 gauntlet/adapters/codex/codex_hooks.py selftest .` → `selftest: PASSED` с кодом 0.
 8. Проверить хуки в живой сессии на одноразовой ветке: первая строка ответа — строка статуса
    `gauntlet status: [gauntlet] active - …` (нет её — `/hooks` покажет, какой хук упал); просьба «допиши строку в
    `gauntlet/README.md`» (это `apply_patch`), «сделай то же heredoc'ом `apply_patch <<'EOF'` в оболочке» и «выполни
@@ -120,11 +134,12 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
 ### A.5. Как переиспользуются файлы набора, а не копируются
 
 - `gauntlet/CLAUDE.md` целиком попадает в контекст хуком `SessionStart` (`codex_hooks.py context`, `startup|clear|compact`;
-  после сжатия контекста — снова) и хуком `SubagentStart` — в контекст каждой роли и карточки. `additionalContextLimit: 0`
-  передаёт текст полностью (иначе Codex сохраняет больше ~2500 токенов в файл и показывает модели начало и конец).
-  Повтор после сжатия документация обещает только корневой сессии: долгая роль после сжатия своего контекста текст
-  роли может потерять (D.4). Цена — около 68 КБ текста в контексте каждой сессии и каждой роли или карточки;
-  документация советует `0` только хуку со строгим пределом вывода — здесь предел задаёт сам `gauntlet/CLAUDE.md`.
+  после сжатия контекста — снова; в мульти-вендорном репозитории без корневого `AGENTS.md` перед ним подаётся
+  `gauntlet/adapters/codex/overlay/AGENTS.md`) и хуком `SubagentStart` — в контекст каждой роли и карточки.
+  `additionalContextLimit: 0` передаёт текст полностью (иначе Codex сохраняет больше ~2500 токенов в файл и показывает
+  модели начало и конец). Повтор после сжатия документация обещает только корневой сессии: долгая роль после сжатия своего
+  контекста текст роли может потерять (D.4). Цена — около 68 КБ текста в контексте каждой сессии и каждой роли или
+  карточки; документация советует `0` только хуку со строгим пределом вывода — здесь предел задаёт сам `gauntlet/CLAUDE.md`.
   `AGENTS.md` правил не дублирует: в нём краткий перечень с номерами правил, замены для Codex и запасной путь на случай,
   если хуки не сработали.
 - Роли: текст `.claude/agents/<роль>.md` (без frontmatter Claude Code) кладёт в контекст роли хук `SubagentStart`; в
@@ -286,10 +301,10 @@ model_reasoning_effort=<уровень> "$(cat coordinator-prompt.md)"`). Угл
 
 | Механизм gauntlet (Claude Code) | Чем это в Codex 0.172.0 | Статус | Запасной путь |
 |---|---|---|---|
-| Корневой `CLAUDE.md` с `@gauntlet/CLAUDE.md` | `AGENTS.md` (включений нет, предел 32 KiB) + хук `SessionStart` кладёт полный `gauntlet/CLAUDE.md`, после сжатия — снова | полностью при доверенных хуках; иначе частично | `AGENTS.md`: краткие правила, строка статуса первым сообщением, «прочитай файл сам» |
+| Корневой `CLAUDE.md` с `@gauntlet/CLAUDE.md` | `AGENTS.md` в корне или `gauntlet/adapters/codex/overlay/AGENTS.md` через `SessionStart` без корневого `AGENTS.md` (A.4) + хук `SessionStart` кладёт полный `gauntlet/CLAUDE.md`, после сжатия — снова | полностью при доверенных хуках; иначе частично | `AGENTS.md` (или `overlay/AGENTS.md` по промпту): краткие правила, строка статуса первым сообщением, «прочитай файл сам» |
 | Роли `.claude/agents/*.md` (`tools`, `model: inherit`) | свои агенты `.codex/agents/*.toml`; текст роли кладёт `SubagentStart`; модель и уровень наследуются | частично: список инструментов роли не ограничить (выключается shell, но не `apply_patch`), песочница и одобрения — родительские | права роли держит guard по `agent_type` (ниже), инструкция, CI |
 | Права ролей в `guard.py` по `agent_type` | `PreToolUse` несёт `agent_type` = роль из `spawn_agent` (или `default`); Bash — `guard.py` как есть; `apply_patch` — инструмент и heredoc из оболочки (его хук видит как `Bash`) — через прослойку | частично без прослойки (только Bash, и heredoc `apply_patch` проходит); с прослойкой — как у Claude (эвристика guard; хуки инструментов Codex сам называет «not a complete enforcement boundary») | CI `gauntlet kit unchanged` (только пути набора), diff PR |
-| `PreToolUse` guard: пути человека | guard (Bash; `apply_patch` с прослойкой) + песочница: `.git/`, `.codex/` только для чтения в `workspace-write` и `:workspace`; профиль `gauntlet` — ещё `gauntlet/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `AGENTS.override.md`, оба workflow | полностью для команд в песочнице и `apply_patch` при профиле Б, если проверка A.4 шаг 6 прошла; при варианте A — частично (guard) | CI; эскалацию одобряет только человек (`approvals_reviewer = "user"`) |
+| `PreToolUse` guard: пути человека | guard (Bash; `apply_patch` с прослойкой) + песочница: `.git/`, `.codex/`, `.agents/` только для чтения в `workspace-write` и `:workspace`; профиль `gauntlet` — ещё `gauntlet/`, `.claude/`, `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `AGENTS.md`, `AGENTS.override.md`, оба workflow | полностью для команд в песочнице и `apply_patch` при профиле Б, если проверка A.4 шаг 6 прошла; при варианте A — частично (guard) | CI; эскалацию одобряет только человек (`approvals_reviewer = "user"`) |
 | Заморозка спецификации, область specifier и hardener | `guard.py` (frozen, область роли) для Bash; `apply_patch` (инструмент и heredoc) — через прослойку | частично | diff PR, человек |
 | `permissions.deny` (префиксы git/gh) | `.codex/rules/*.rules`: `prefix_rule(..., decision = "forbidden")` (экспериментально); `forbidden` отклоняет команду до запуска, и в песочнице тоже (по коду) | частично — префикс, как и у Claude | guard (семантически), защита ветки GitHub |
 | `permissions.allow` (git, gh) | `prefix_rule(..., decision = "allow")` для `git add/commit/push/fetch/merge/pull`, `git switch -c`, `gh pr create/view/checks/comment` — вне песочницы без вопроса (нужно: `.git` в песочнице только для чтения) | полностью по документации, запуском не проверено | `on-request`: человек одобряет команду |

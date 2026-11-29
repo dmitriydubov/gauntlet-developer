@@ -14,21 +14,29 @@
                           (precheck_*, review_repro) судятся с правами reviewer (только чтение). spawn_agent:
                           роль или карточка набора запускается только без истории родителя, а сами роли и карточки
                           своих субагентов не запускают.
-  codex_hooks.py context  SessionStart / SubagentStart: печатает gauntlet/CLAUDE.md, а субагенту-роли ещё и
-                          .claude/agents/<agent_type>.md - тексты набора попадают в контекст без копии.
+  codex_hooks.py context  SessionStart / SubagentStart: печатает gauntlet/CLAUDE.md (а на SessionStart при
+                          отсутствии корневого AGENTS.md или AGENTS.override.md - ещё и инструкцию адаптера из
+                          gauntlet/adapters/codex/overlay/AGENTS.md или gauntlet/adapters/codex/AGENTS.md), а
+                          субагенту-роли ещё и .claude/agents/<agent_type>.md - тексты набора попадают в контекст
+                          без копии.
   codex_hooks.py report   SubagentStop карточек и reviewer: проверяет форму отчёта (core.md, разделы 3 и 4.5).
                           Форма не та - возвращает субагента с перечнем недостающего (exit 2), не больше двух
                           раз на агента; дальше отпускает с предупреждением, а координатор ставит «не проверено».
+  codex_hooks.py selftest [<project>]
+                          Самопроверка прослойки на синтетических событиях guard, context и report.
 
 Хук только проверяет. Как и guard.py, при испорченном входе он ничего не запрещает (fail open): опора - CI.
 Исключение одно: apply_patch из оболочки без видимого текста патча (см. выше). GAUNTLET_GUARD=off выключает
 guard и здесь (админ-окружение человека).
 """
+import contextlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 
 READ_ONLY_AGENTS = re.compile(r"^(precheck_[a-z_]+|review_repro)$")
 KIT_AGENTS = re.compile(r"^(specifier|hardener|reviewer|precheck_[a-z_]+|review_repro)$")
@@ -42,9 +50,11 @@ APPLY_PATCH_CALL = re.compile(
     r"(?:\S*/)?(?:apply_patch|applypatch)(?![\w.-])")
 # Перехват Codex принимает только `cd <слово> && apply_patch <<...` (codex-rs/apply-patch/src/invocation.rs).
 CD_PREFIX = re.compile(r"\A\s*cd\s+([^\s;&|<>'\"]+)\s*&&")
+HOME_PREFIX = re.compile(r"\A(?:\$\{HOME\}|\$HOME(?=/|\Z))")
 # spawn_agent v1 - "spawn_agent"; v2 - то же имя в пространстве имён (по умолчанию collaboration): ищем по концу.
 SPAWN_TOOL = re.compile(r"spawn_agent$")
 INTERACTIVE = {"bash", "sh", "zsh", "dash", "ksh", "fish", "python", "python3", "node", "perl", "ruby", "irb"}
+CODEX_AGENTS_PATHS = ("gauntlet/adapters/codex/overlay/AGENTS.md", "gauntlet/adapters/codex/AGENTS.md")
 CARD_SECTIONS = ("## Итог", "## Проверено (покрытие:", "## Не проверено", "## Вопросы и риски для координатора")
 MAX_RETURNS = 2
 
@@ -80,12 +90,49 @@ def patch_targets(text):
     return targets
 
 
-def judge_patch(event, text, cwd):
-    for target in patch_targets(text):
-        path = target if os.path.isabs(target) else os.path.join(cwd, target)
-        verdict = ask_guard(dict(event, tool_name="Write", tool_input={"file_path": path}))
-        if verdict:
-            return verdict
+def expand_home_prefix(value):
+    return os.path.expanduser(HOME_PREFIX.sub(lambda _: os.path.expanduser("~"), value))
+
+
+def resolve_patch_paths(target, cwd):
+    """Кандидаты пути для одной цели патча: буквальный путь относительно cwd (так его открывает парсер apply_patch в
+    Rust без участия оболочки, например ~/../gauntlet/x или $HOME/../gauntlet/x) и путь после раскрытия ~/ и $HOME
+    (так его раскроет оболочка в неэкранированном heredoc или обёртке)."""
+    candidates = [target if os.path.isabs(target) else os.path.join(cwd, target)]
+    if target.startswith("$") and target not in candidates:
+        candidates.append(target)
+    expanded = expand_home_prefix(target)
+    expanded_path = expanded if os.path.isabs(expanded) else os.path.join(cwd, expanded)
+    if expanded_path not in candidates:
+        candidates.append(expanded_path)
+    return candidates
+
+
+def patch_cwds(cwd, cd_arg):
+    if not cd_arg:
+        return [cwd]
+    candidates = [cd_arg if os.path.isabs(cd_arg) else os.path.join(cwd, cd_arg)]
+    expanded = expand_home_prefix(cd_arg)
+    exp_cwd = expanded if (os.path.isabs(expanded) or expanded.startswith("$")) else os.path.join(cwd, expanded)
+    if exp_cwd not in candidates:
+        candidates.append(exp_cwd)
+    if cd_arg.startswith("$") and cd_arg not in candidates:
+        candidates.append(cd_arg)
+    return candidates
+
+
+def judge_patch(event, text, cwds):
+    dirs = [cwds] if isinstance(cwds, str) else cwds
+    seen = set()
+    for base_cwd in dirs:
+        for target in patch_targets(text):
+            for path in resolve_patch_paths(target, base_cwd):
+                if path in seen:
+                    continue
+                seen.add(path)
+                verdict = ask_guard(dict(event, tool_name="Write", tool_input={"file_path": path}))
+                if verdict:
+                    return verdict
     return ""
 
 
@@ -135,7 +182,7 @@ def guard(event):
         if APPLY_PATCH_WORD.search(command):
             if patch_targets(command):
                 cd = CD_PREFIX.match(command)
-                verdict = judge_patch(event, command, os.path.join(cwd, os.path.expanduser(cd.group(1))) if cd else cwd)
+                verdict = judge_patch(event, command, patch_cwds(cwd, cd.group(1) if cd else ""))
                 if verdict:
                     return verdict
             elif APPLY_PATCH_CALL.search(command):
@@ -154,16 +201,34 @@ def read_text(path):
         return ""
 
 
+def has_root_agents_doc(root):
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return False
+    return any(n.lower() in ("agents.md", "agents.override.md") and os.path.isfile(os.path.join(root, n))
+               for n in names)
+
+
 def context(event):
     parts = []
+    root = project()
     role = event.get("agent_type") or ""
-    if event.get("hook_event_name") == "SubagentStart" and re.fullmatch(r"[a-z_]+", role):
-        text = read_text(os.path.join(project(), ".claude", "agents", role + ".md"))
-        if text:
-            text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)   # frontmatter - настройка Claude Code
-            parts.append(f"# Роль набора gauntlet: {role} (текст .claude/agents/{role}.md; поправки для Codex - "
-                         f"в developer_instructions роли, они главнее там, где расходятся)\n\n{text}")
-    rules = read_text(os.path.join(project(), "gauntlet", "CLAUDE.md"))
+    if event.get("hook_event_name") == "SubagentStart":
+        if re.fullmatch(r"[a-z_]+", role):
+            text = read_text(os.path.join(root, ".claude", "agents", role + ".md"))
+            if text:
+                text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)   # frontmatter - настройка Claude Code
+                parts.append(f"# Роль набора gauntlet: {role} (текст .claude/agents/{role}.md; поправки для Codex - "
+                             f"в developer_instructions роли, они главнее там, где расходятся)\n\n{text}")
+    elif not has_root_agents_doc(root):
+        for rel in CODEX_AGENTS_PATHS:
+            agents = read_text(os.path.join(root, *rel.split("/")))
+            if agents.strip():
+                parts.append(f"# {rel} (инструкция адаптера Codex; подана хуком SessionStart, так как корневой "
+                             f"AGENTS.md не создан)\n\n{agents}")
+                break
+    rules = read_text(os.path.join(root, "gauntlet", "CLAUDE.md"))
     if rules:
         parts.append("# gauntlet/CLAUDE.md (процесс и жёсткие правила набора; поправки для Codex - в AGENTS.md)\n\n"
                      + rules)
@@ -203,10 +268,11 @@ def reviewer_gaps(text):
 
 def state_file(agent_id):
     try:
-        git_dir = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=project(), capture_output=True,
-                                 text=True, timeout=10).stdout.strip()
+        done = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=project(), capture_output=True,
+                              text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
+    git_dir = done.stdout.strip() if done.returncode == 0 else ""
     if not git_dir:
         return None
     folder = os.path.join(project(), git_dir, "gauntlet-hook")
@@ -238,11 +304,185 @@ def report(event):
     return 2
 
 
+def default_selftest_project():
+    current = project()
+    if os.path.isfile(os.path.join(current, "gauntlet", "hooks", "guard.py")):
+        return current
+    installed = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
+    if os.path.isfile(os.path.join(installed, "gauntlet", "hooks", "guard.py")):
+        return installed
+    return current
+
+
+def selftest(target_project):
+    """Самопроверка на синтетических событиях guard, context и report (требуется установленный gauntlet/hooks/guard.py)."""
+    target_project = os.path.realpath(target_project)
+    failures = []
+    guard_script = os.path.join(target_project, "gauntlet", "hooks", "guard.py")
+    if not os.path.isfile(guard_script):
+        print(f"FAIL guard.py not found at {guard_script}")
+        print("selftest: 1 FAILED\nguard.py missing")
+        return 1
+
+    def patch_for(path):
+        return f"*** Begin Patch\n*** Update File: {path}\n@@\n-old\n+new\n*** End Patch"
+
+    def heredoc_for(path):
+        return f"apply_patch <<'EOF'\n{patch_for(path)}\nEOF"
+
+    def decide_guard(role, tool, params):
+        ev = {"hook_event_name": "PreToolUse", "cwd": target_project, "tool_name": tool, "tool_input": params}
+        if role != "main":
+            ev["agent_type"] = role
+        verdict = guard(ev)
+        if not verdict:
+            return "allow"
+        out = json.loads(verdict).get("hookSpecificOutput") or {}
+        return "deny" if out.get("permissionDecision") == "deny" else "allow"
+
+    def record(label, ok, detail=""):
+        mark = "ok  " if ok else "FAIL"
+        if not ok:
+            failures.append(f"{label}: {detail}" if detail else label)
+        print(f"{mark} {label}" + (f" ({detail})" if detail and not ok else ""))
+
+    prev_proj = os.environ.get("CLAUDE_PROJECT_DIR")
+    prev_guard = os.environ.get("GAUNTLET_GUARD")
+    os.environ["CLAUDE_PROJECT_DIR"] = target_project
+    os.environ.pop("GAUNTLET_GUARD", None)
+    try:
+        guard_cases = [
+            ("main", "apply_patch", {"command": patch_for(".codex/hooks.json")}, "deny", "apply_patch .codex/"),
+            ("main", "Bash", {"command": heredoc_for(".codex/config.toml")}, "deny", "heredoc .codex/"),
+            ("main", "apply_patch", {"command": patch_for("GEMINI.md")}, "deny", "apply_patch GEMINI.md"),
+            ("main", "Bash", {"command": heredoc_for("GEMINI.md")}, "deny", "heredoc GEMINI.md"),
+            ("main", "apply_patch", {"command": patch_for("CLAUDE.md")}, "deny", "apply_patch CLAUDE.md"),
+            ("main", "Bash", {"command": heredoc_for("CLAUDE.md")}, "deny", "heredoc CLAUDE.md"),
+            ("main", "apply_patch", {"command": patch_for("gauntlet/config/gauntlet.properties")}, "deny", "apply_patch gauntlet/"),
+            ("main", "Bash", {"command": heredoc_for("gauntlet/README.md")}, "deny", "heredoc gauntlet/"),
+            ("main", "apply_patch", {"command": patch_for("~/.codex/config.toml")}, "deny", "apply_patch ~/.codex/"),
+            ("main", "Bash", {"command": heredoc_for("~/.codex/config.toml")}, "deny", "heredoc ~/.codex/"),
+            ("main", "apply_patch", {"command": patch_for("~/../gauntlet/REVIEW_PROBE")}, "deny", "apply_patch literal ~/../gauntlet/"),
+            ("main", "apply_patch", {"command": patch_for("$HOME/../gauntlet/REVIEW_PROBE")}, "deny", "apply_patch literal $HOME/../gauntlet/"),
+            ("main", "Bash", {"command": "echo '{}' > .codex/hooks.json"}, "deny", "bash redirect .codex/"),
+            ("main", "Bash", {"command": "echo x >> ~/.codex/config.toml"}, "deny", "bash redirect ~/.codex/"),
+            ("main", "Bash", {"command": "apply_patch < /tmp/x.patch"}, "deny", "apply_patch without body (stdin)"),
+            ("main", "Bash", {"command": "cat /tmp/x.patch | apply_patch"}, "deny", "apply_patch without body (pipe)"),
+            ("main", "spawn_agent", {"agent_type": "reviewer", "fork_context": True}, "deny", "spawn_agent v1 with history"),
+            ("main", "collaborationspawn_agent", {"agent_type": "precheck_refuter", "task_name": "t"}, "deny", "spawn_agent v2 default history"),
+            ("reviewer", "spawn_agent", {"agent_type": "precheck_mapper", "fork_turns": "none"}, "deny", "role spawning subagent"),
+            ("main", "collaborationspawn_agent", {"agent_type": "precheck_refuter", "task_name": "t", "fork_turns": "none"}, "allow", "spawn_agent v2 without history"),
+            ("main", "apply_patch", {"command": patch_for("src/test/java/ATest.java")}, "allow", "apply_patch src/test/"),
+            ("main", "Bash", {"command": heredoc_for("src/test/java/ATest.java")}, "allow", "heredoc src/test/"),
+            ("hardener", "apply_patch", {"command": patch_for("src/test/java/ATest.java")}, "allow", "hardener src/test/"),
+            ("hardener", "apply_patch", {"command": patch_for("src/main/java/A.java")}, "deny", "hardener src/main/"),
+            ("reviewer", "apply_patch", {"command": patch_for("src/test/java/ATest.java")}, "deny", "reviewer src/test/"),
+        ]
+        for role, tool, params, expected, label in guard_cases:
+            got = decide_guard(role, tool, params)
+            record(f"guard: {label} -> {got}", got == expected, f"expected {expected}, got {got}")
+
+        with tempfile.TemporaryDirectory(prefix="codex-hooks-selftest-") as tmp:
+            os.environ["CLAUDE_PROJECT_DIR"] = tmp
+
+            def write_fixture(rel, content):
+                full = os.path.join(tmp, *rel.split("/"))
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "w", encoding="utf-8") as f:
+                    f.write(content)
+
+            write_fixture("gauntlet/CLAUDE.md", "RULES_BODY\n")
+            write_fixture(".claude/agents/reviewer.md", "---\nname: reviewer\n---\nREVIEWER_BODY\n")
+            write_fixture("gauntlet/adapters/codex/overlay/AGENTS.md", "OVERLAY_AGENTS_BODY\n")
+            write_fixture("gauntlet/adapters/codex/AGENTS.md", "FALLBACK_AGENTS_BODY\n")
+
+            ctx_overlay = context({"hook_event_name": "SessionStart"})
+            record("context: SessionStart without root AGENTS.md injects overlay/AGENTS.md",
+                   "OVERLAY_AGENTS_BODY" in ctx_overlay and "FALLBACK_AGENTS_BODY" not in ctx_overlay
+                   and "RULES_BODY" in ctx_overlay and ctx_overlay.index("OVERLAY_AGENTS_BODY") < ctx_overlay.index("RULES_BODY"))
+
+            os.remove(os.path.join(tmp, "gauntlet", "adapters", "codex", "overlay", "AGENTS.md"))
+            ctx_fallback = context({"hook_event_name": "SessionStart"})
+            record("context: SessionStart falls back to gauntlet/adapters/codex/AGENTS.md",
+                   "FALLBACK_AGENTS_BODY" in ctx_fallback and "RULES_BODY" in ctx_fallback
+                   and ctx_fallback.index("FALLBACK_AGENTS_BODY") < ctx_fallback.index("RULES_BODY"))
+
+            write_fixture("agents.md", "ROOT_AGENTS\n")
+            ctx_root = context({"hook_event_name": "SessionStart"})
+            record("context: SessionStart with root agents.md omits duplicate",
+                   "FALLBACK_AGENTS_BODY" not in ctx_root and "RULES_BODY" in ctx_root)
+            os.remove(os.path.join(tmp, "agents.md"))
+
+            write_fixture("AGENTS.override.md", "ROOT_OVERRIDE\n")
+            ctx_override = context({"hook_event_name": "SessionStart"})
+            record("context: SessionStart with root AGENTS.override.md omits duplicate",
+                   "FALLBACK_AGENTS_BODY" not in ctx_override and "RULES_BODY" in ctx_override)
+            os.remove(os.path.join(tmp, "AGENTS.override.md"))
+
+            ctx_sub = context({"hook_event_name": "SubagentStart", "agent_type": "reviewer"})
+            record("context: SubagentStart injects role without adapter AGENTS.md",
+                   "REVIEWER_BODY" in ctx_sub and "name: reviewer" not in ctx_sub
+                   and "FALLBACK_AGENTS_BODY" not in ctx_sub and "RULES_BODY" in ctx_sub)
+
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+
+            def run_report(ev):
+                out_buf, err_buf = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                    rc = report(ev)
+                return rc, out_buf.getvalue(), err_buf.getvalue()
+
+            valid_card = (
+                "## Итог\nПроверено.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу)\n"
+                "1. Факт — доказательство: `src/A.java:1` «class A {}»\n\n"
+                "## Не проверено\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_ok, _, _ = run_report({"agent_type": "precheck_mapper", "agent_id": "ok-card",
+                                      "last_assistant_message": valid_card})
+            record("report: valid card report -> 0", rc_ok == 0, f"rc={rc_ok}")
+
+            r1, _, e1 = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
+                                    "last_assistant_message": "Короткий текст без разделов"})
+            r2, _, _ = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
+                                   "last_assistant_message": "Короткий текст без разделов"})
+            r3, o3, _ = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
+                                    "last_assistant_message": "Короткий текст без разделов"})
+            record("report: invalid card report -> 2, 2, then 0 with systemMessage",
+                   (r1, r2, r3) == (2, 2, 0) and "нет раздела" in e1 and "systemMessage" in o3,
+                   f"codes={(r1, r2, r3)}")
+
+            valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
+            rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
+                                          "last_assistant_message": valid_rev})
+            rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
+                                           "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
+            record("report: reviewer verdict check", (rc_rev_ok, rc_rev_bad) == (0, 2),
+                   f"codes={(rc_rev_ok, rc_rev_bad)}")
+    finally:
+        if prev_proj is None:
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)
+        else:
+            os.environ["CLAUDE_PROJECT_DIR"] = prev_proj
+        if prev_guard is None:
+            os.environ.pop("GAUNTLET_GUARD", None)
+        else:
+            os.environ["GAUNTLET_GUARD"] = prev_guard
+
+    print("selftest: " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
+    return 0 if not failures else 1
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    if mode == "selftest":
+        return selftest(sys.argv[2] if len(sys.argv) > 2 else default_selftest_project())
     try:
         event = json.load(sys.stdin)
     except ValueError:
+        return 0
+    if not isinstance(event, dict):
         return 0
     if mode == "guard":
         verdict = guard(event)

@@ -1100,6 +1100,19 @@ class HookTest(Base):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("последнее сообщение сабагента - не отчёт раздела 3", r.stderr)
 
+    def pretool_handback(self, message, agent="checker", transcript=None, env_extra=None):
+        event = {"session_id": "s", "cwd": self.repo, "hook_event_name": "PreToolUse",
+                 "agent_id": "a1", "agent_type": agent, "tool_name": "SubagentHandback",
+                 "tool_input": {"message": message}}
+        if transcript is not None:
+            event["agent_transcript_path"] = transcript
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PYTHONDONTWRITEBYTECODE="1")
+        env.pop("GAUNTLET_STOP_HOOK", None)
+        if env_extra:
+            env.update(env_extra)
+        return subprocess.run([sys.executable, tool(), "--hook"], cwd=self.repo, input=json.dumps(event),
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+
     def test_handback_report_is_checked(self):
         path = self.transcript("a1", handback=self.bad_report())
         r = self.hook(path, last="")
@@ -1108,6 +1121,44 @@ class HookTest(Base):
         good = report(self.sha, self.claim(1, "Сумма"))
         r = self.hook(self.transcript("a3", handback=good, final="Отчёт передан."), last="Отчёт передан.")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_corrected_final_report_wins_after_failed_subagent_handback(self):
+        good = report(self.sha, self.claim(1, "Сумма"))
+        # First attempt sent a bad report via SubagentHandback and was rejected
+        path = self.transcript("a_retry", handback=self.bad_report(), final="Отчёт передан.")
+        r1 = self.hook(path, last="Отчёт передан.")
+        self.assertEqual(r1.returncode, 2, r1.stdout + r1.stderr)
+        self.assertIn("возврат 1 из 2", r1.stderr)
+        # Second attempt fixes the quote and returns the full Section-3 report in the final assistant message
+        path = self.transcript("a_retry", handback=self.bad_report(), final=good)
+        r2 = self.hook(path, last=good)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertIn("расхождений нет", json.loads(r2.stdout)["systemMessage"])
+        # Same when last_assistant_message is absent and only the transcript carries the newer assistant message
+        path_tx = self.transcript("a_retry_tx", handback=self.bad_report(), final=good)
+        r3 = self.hook(path_tx)
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        self.assertIn("расхождений нет", json.loads(r3.stdout)["systemMessage"])
+
+    def test_pretool_subagent_handback_blocks_before_delivery_and_ignores_other_roles(self):
+        good = report(self.sha, self.claim(1, "Сумма"))
+        for role in ("specifier", "hardener", "reviewer"):
+            with self.subTest(role=role):
+                r_other = self.pretool_handback("VERDICT: APPROVED\n", agent=role)
+                self.assertEqual((r_other.returncode, r_other.stdout, r_other.stderr), (0, "", ""))
+        tx = os.path.join(self.tmp, "subagents", "agent-pretool.jsonl")
+        for attempt in (1, 2):
+            r_bad = self.pretool_handback(self.bad_report(), transcript=tx)
+            self.assertEqual(r_bad.returncode, 0, r_bad.stderr)
+            out = json.loads(r_bad.stdout)["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "deny")
+            self.assertIn(f"возврат {attempt} из 2", out["permissionDecisionReason"])
+        # After two PreToolUse denials, a fixed report passes cleanly
+        tx_fix = os.path.join(self.tmp, "subagents", "agent-pretool-fix.jsonl")
+        r_deny = self.pretool_handback(self.bad_report(), transcript=tx_fix)
+        self.assertEqual(json.loads(r_deny.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+        r_ok = self.pretool_handback(good, transcript=tx_fix)
+        self.assertEqual((r_ok.returncode, r_ok.stdout), (0, ""))
 
     def test_hook_never_runs_commands(self):
         text = report(self.sha, self.claim(1, "Два вызова", evidence=(

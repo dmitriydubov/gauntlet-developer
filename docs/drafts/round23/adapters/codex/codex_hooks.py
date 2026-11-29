@@ -58,7 +58,7 @@ SPAWN_TOOL = re.compile(r"spawn_agent$")
 INTERACTIVE = {"bash", "sh", "zsh", "dash", "ksh", "fish", "python", "python3", "node", "perl", "ruby", "irb"}
 CODEX_AGENTS_PATHS = ("gauntlet/adapters/codex/overlay/AGENTS.md", "gauntlet/adapters/codex/AGENTS.md")
 CARD_SECTIONS = ("## Итог", "## Проверено (покрытие:", "## Не проверено", "## Вопросы и риски для координатора")
-SECTION3_EVIDENCE = re.compile(r"^\s*[-*]\s+(?:файл|команда|источник|опровергло бы)\s*:", re.M | re.I)
+SECTION3_EVIDENCE = re.compile(r"^\s*[-*]\s+(?:файл|команда|источник)\s*:", re.M | re.I)
 CARD_SOURCES_NOTE = (
     "# Источники документации для карточки только для чтения (правило 12)\n\n"
     "Технологические источники и порядок офлайн-замен — в `gauntlet/SOURCES.md`: выбирай только нужные строки через "
@@ -476,6 +476,21 @@ def selftest(target_project):
             rc_sec3, _, _ = run_report({"agent_type": "checker", "agent_id": "ok-sec3",
                                         "last_assistant_message": valid_sec3_card})
             record("report: valid section 3 card report -> 0", rc_sec3 == 0, f"rc={rc_sec3}")
+
+            refute_only_card = (
+                "## Карточка 4.1, карта; ревизия deadbeef; модель gpt-6.2-astra, xhigh; лимит среды: не достигнут\n"
+                "## Итог\nНеполно.\n\n"
+                "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+                "1. Несущий факт без первичного доказательства [гарантия, несущее]\n"
+                "   - опровергло бы: другой метод; проверено: не проверялось\n\n"
+                "## Найдено сверх карточки\n\n"
+                "## Не проверено\n- нет\n\n"
+                "## Вопросы и риски для координатора\n- нет\n"
+            )
+            rc_refute_only, _, err_refute_only = run_report({"agent_type": "checker", "agent_id": "bad-refute-only",
+                                                             "last_assistant_message": refute_only_card})
+            record("report: refutation-only claim without primary evidence -> 2",
+                   rc_refute_only == 2 and "утверждение 1 без" in err_refute_only, f"rc={rc_refute_only}")
 
             r1, _, e1 = run_report({"agent_type": "precheck_mapper", "agent_id": "bad-card",
                                     "last_assistant_message": "Короткий текст без разделов"})

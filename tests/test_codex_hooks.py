@@ -379,6 +379,23 @@ class CodexHooksTest(unittest.TestCase):
         )
         self.assertEqual((code_s3, out_s3, err_s3), (0, "", ""))
 
+        refute_only_report = (
+            "## Карточка 4.1, карта кода; ревизия deadbeef; модель gpt-5, high; лимит среды: не достигнут\n"
+            "## Итог\nЧастично.\n"
+            "## Проверено (покрытие: 1 из 1 по чек-листу; сверх карточки: 0)\n"
+            "1. Утверждение только с гипотезой опровержения [гарантия, несущее]\n"
+            "   - опровергло бы: другой метод; проверено: не проверялось\n"
+            "## Найдено сверх карточки\n"
+            "## Не проверено\n- нет\n"
+            "## Вопросы и риски для координатора\n- нет\n"
+        )
+        code_ref_only, _, err_ref_only = self.run_hook(
+            "report",
+            {"agent_type": "checker", "agent_id": "card-ref-only", "last_assistant_message": refute_only_report},
+        )
+        self.assertEqual(code_ref_only, 2)
+        self.assertIn("утверждение 1 без", err_ref_only)
+
         incomplete = (
             "## Итог\nЧастично.\n\n"
             "## Проверено (покрытие: 1 из 2 по чек-листу)\n"
@@ -430,6 +447,48 @@ class CodexHooksTest(unittest.TestCase):
         )
         self.assertEqual(rc_bad, 2)
         self.assertIn("Осмотрено", err_bad)
+
+    def test_hooks_json_matchers_route_all_supported_roles_to_context_and_report(self):
+        import re
+        hooks_cfg = json.loads(kit.read(os.path.join(CODEX_DIR, "files", ".codex", "hooks.json")))["hooks"]
+        start_matcher = re.compile(hooks_cfg["SubagentStart"][0]["matcher"])
+        stop_report_matcher = re.compile(
+            next(g["matcher"] for g in hooks_cfg["SubagentStop"] if "report" in g["hooks"][0]["command"])
+        )
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+
+        for role in ("specifier", "hardener", "reviewer", "checker",
+                     "precheck_mapper", "precheck-mapper", "review_repro", "review-repro"):
+            with self.subTest(event="SubagentStart", role=role):
+                self.assertIsNotNone(start_matcher.search(role), f"SubagentStart matcher missed {role}")
+                rc, out, err = self.run_hook("context", {"hook_event_name": "SubagentStart", "agent_type": role})
+                self.assertEqual(rc, 0, err)
+                self.assertTrue(out.strip(), f"empty context for {role}")
+
+        for role in ("checker", "precheck_mapper", "precheck-mapper", "review_repro", "review-repro"):
+            with self.subTest(event="SubagentStop", role=role):
+                self.assertIsNotNone(stop_report_matcher.search(role), f"SubagentStop matcher missed {role}")
+                rc_bad, _, _ = self.run_hook(
+                    "report", {"agent_type": role, "agent_id": f"m-{role}", "last_assistant_message": "без разделов"}
+                )
+                self.assertEqual(rc_bad, 2)
+        self.assertIsNotNone(stop_report_matcher.search("reviewer"))
+
+    def test_card_toml_files_embed_card_common_and_sources_lookup(self):
+        common = kit.read(os.path.join(CODEX_DIR, "files", "card-common.txt"))
+        c42 = kit.read(os.path.join(CODEX_DIR, "files", "c42.txt"))
+        self.assertIn("gauntlet/SOURCES.md", c42)
+        agents_dir = os.path.join(CODEX_DIR, "files", ".codex", "agents")
+        for name in ("precheck_mapper.toml", "precheck_framework.toml", "precheck_critic.toml",
+                     "precheck_refuter.toml", "review_repro.toml"):
+            with self.subTest(card=name):
+                raw = kit.read(os.path.join(agents_dir, name))
+                parsed = tomllib.loads(raw)
+                self.assertIn("developer_instructions", parsed)
+                self.assertTrue(raw.endswith(common), f"{name} is out of sync with card-common.txt")
+                self.assertNotIn("Нет блока — прочитай файл сам", raw)
+                self.assertNotIn("блок «# gauntlet/CLAUDE.md»", raw)
+        self.assertIn(c42, kit.read(os.path.join(agents_dir, "precheck_framework.toml")))
 
     def test_selftest_passes_and_ignores_gauntlet_guard_off_in_environment(self):
         r = kit.run([sys.executable, "-I", CODEX_HOOKS, "selftest", self.project])

@@ -13,6 +13,7 @@ GUARD = f'python3 {P}guard.py"'
 FAST = f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1700'
 MUTATION = f'python3 {P}stop_gate.py" --task mutationGate --max-attempts 2 --timeout 3300'
 REPORT_CHECK_HOOK = 'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
+PRETOOL_HOOKS = [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]
 SUBAGENT_HOOKS = [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]
 # the guarded builds as the Stop hook resolves them after the install (its MODULES; [] = the build at the root)
 HOOK_MODULES = ("import importlib.util, json, sys\n"
@@ -89,7 +90,7 @@ class FreshInstall(InstallCase):
         self.assertEqual(r.code, 0, r)
         s = p.settings()
         self.assertIs(s["disableAllHooks"], False)
-        self.assertEqual(p.hooks("PreToolUse"), [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)])
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
         self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
         self.assertIn("Bash(gh pr merge:*)", s["permissions"]["deny"])
@@ -107,6 +108,7 @@ class FreshInstall(InstallCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     p = Project(tmp, modules=modules)
                     self.assertEqual(p.install().code, 0)
+                    self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
                     self.assertEqual(p.hooks("Stop")[0][2], stop)
                     self.assertEqual(p.hooks("SubagentStop"), [
                         ("^hardener$", MUTATION, subagent),
@@ -149,9 +151,32 @@ class Upgrade(InstallCase):
                                      timeout=1600)]}],
             "SubagentStop": [{"matcher": "^hardener$", "hooks": [hook(MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.hooks("PreToolUse"), [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)])
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
         self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
+
+    def test_combined_group_splits_into_distinct_matchers_in_both_orders(self):
+        cases = (
+            ("SubagentStop", [hook(MUTATION, timeout=3600), hook(REPORT_CHECK_HOOK, timeout=60)],
+             [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]),
+            ("SubagentStop", [hook(REPORT_CHECK_HOOK, timeout=60), hook(MUTATION, timeout=3600)],
+             [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
+            ("PreToolUse", [hook(GUARD), hook(REPORT_CHECK_HOOK, timeout=30)],
+             [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]),
+            ("PreToolUse", [hook(REPORT_CHECK_HOOK, timeout=30), hook(GUARD)],
+             [("^SubagentHandback$", REPORT_CHECK_HOOK, 60), ("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)]),
+        )
+        for event, combined, expected in cases:
+            for initial_matcher in (None, "^(hardener|checker)$", "^checker$", "^hardener$"):
+                with self.subTest(event=event, initial_matcher=initial_matcher, first=combined[0]["command"]), \
+                        tempfile.TemporaryDirectory() as tmp:
+                    p = Project(tmp)
+                    grp = {"hooks": json.loads(json.dumps(combined))}
+                    if initial_matcher is not None:
+                        grp["matcher"] = initial_matcher
+                    p.settings({"hooks": {event: [grp]}})
+                    self.assertEqual(p.install().code, 0)
+                    self.assertEqual(p.hooks(event), expected)
 
     def test_second_run_changes_nothing(self):
         p = self.project(modules="core,adapter")
@@ -201,7 +226,8 @@ class UserHooksStayUntouched(InstallCase):
 
     def assert_kept(self, event, user_commands, managed, matcher=None, extra_managed=None):
         if extra_managed is None:
-            extra_managed = [cmd for _, cmd, _ in SUBAGENT_HOOKS if cmd != managed] if event == "SubagentStop" else []
+            table = {"PreToolUse": PRETOOL_HOOKS, "SubagentStop": SUBAGENT_HOOKS}.get(event, ())
+            extra_managed = [cmd for _, cmd, _ in table if cmd != managed]
         p = self.project()
         group = {"hooks": [hook(c) for c in user_commands]}
         if matcher:

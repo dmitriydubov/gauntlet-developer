@@ -48,18 +48,18 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 
 ## Манифест
 
-- `.claude/agents/checker.md` (8206 байт)
+- `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (10599 байт)
+- `.claude/agents/reviewer.md` (11255 байт)
 - `.claude/agents/specifier.md` (6484 байт)
-- `.claude/settings.json` (2872 байт)
+- `.claude/settings.json` (3210 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
 - `.github/workflows/gauntlet.yml` (42345 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (23175 байт)
-- `gauntlet/INSTALL.md` (26478 байт)
-- `gauntlet/README.md` (166092 байт)
-- `gauntlet/REFERENCE.md` (33533 байт)
+- `gauntlet/CLAUDE.md` (23352 байт)
+- `gauntlet/INSTALL.md` (26533 байт)
+- `gauntlet/README.md` (166211 байт)
+- `gauntlet/REFERENCE.md` (33552 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -85,8 +85,8 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (34692 байт)
-- `gauntlet/install.sh` (23076 байт)
-- `gauntlet/subagents.md` (70651 байт)
+- `gauntlet/install.sh` (23188 байт)
+- `gauntlet/subagents.md` (70673 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -110,7 +110,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27282 байт)
-- `gauntlet/tools/report_check.py` (84005 байт)
+- `gauntlet/tools/report_check.py` (86964 байт)
 
 ## Файлы
 
@@ -170,12 +170,12 @@ beats a long one that does not.
 7. **Stop by the card:** when every item is covered and every claim is proved or listed as not checked, or when the
    card's budget is spent (the rest goes to «Не проверено» as исчерпан бюджет) - not at the first plausible answer.
 8. **Check yourself mechanically without duplicating output.** In Claude Code, `.claude/settings.json` runs
-   `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` on `SubagentStop` (`matcher: ^checker$`)
-   against your final message (up to two blocks for shape or quote mismatches), and the caller then runs `--run` to
-   re-execute read-only commands. Emit the report once as your final message instead of writing a duplicate copy to
-   `/tmp/<card>.md` first; keep `- команда:` lines to a single allowed program from the repository root with no pipes,
-   redirections or globs. Write `/tmp/<card>.md` by its full path and run
-   `python3 gauntlet/tools/report_check.py --run /tmp/<card>.md` yourself only when hooks are disabled
+   `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` before `SubagentHandback` delivery
+   (`PreToolUse`, `^SubagentHandback$`) and on `SubagentStop` (`^checker$`), returning up to twice for shape or quote
+   mismatches, and the caller then runs `--run` to re-execute read-only commands. Emit the report once as your final
+   message instead of writing a duplicate copy to `/tmp/<card>.md` first; keep `- команда:` lines to a single allowed
+   program from the repository root with no pipes, redirections or globs. Write `/tmp/<card>.md` by its full path and
+   run `python3 gauntlet/tools/report_check.py --run /tmp/<card>.md` yourself only when hooks are disabled
    (`GAUNTLET_STOP_HOOK=off`) or absent in your environment; a moved HEAD or a dirty tree is not yours to fix - name
    it under «Вопросы и риски для координатора».
 
@@ -312,9 +312,9 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   tests), operational documentation touched in the same PR (`<module>/README.md`, `docs/operations.md` tables of env
   vars, queues, endpoints, timeouts and metrics — verify them against the code), and the domain documents listed in
   `gauntlet/CLAUDE.md`, «Предметная область».
-- Do not re-run `./gradlew gauntletFast --continue` routinely when a fresh green gate log or report already exists for
-  the current working tree; run it (redirected to `/tmp/reviewer-gate.log`) only when gate verification is missing,
-  stale or ambiguous. You must not change files or git state (a hook enforces it).
+- Do not re-run `./gradlew gauntletFast --continue` routinely when a gate log (such as `/tmp/gauntlet-fast.log`)
+  contains `BUILD SUCCESSFUL` with no `FAILED` and its `mtime` is newer than every modified or untracked file in the
+  working tree; otherwise (missing, stale `mtime`, or ambiguous) run `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change files or git state (a hook enforces it).
 
 ## Look for
 1. **Behaviour vs spec**: cases the scenarios imply but nothing tests; step definitions that ignore a
@@ -381,9 +381,14 @@ VERDICT: APPROVED | CHANGES REQUESTED
 Residual risks: <what — why (нет доступа: what you tried | вне карточки | исчерпан бюджет) — what it risks>
 ```
 Every item must be actionable. For a «правило» item the expected correction is a spec decision for the
-human, not a code edit. Return `CHANGES REQUESTED` only when at least one finding is `blocker`, `major` or «правило»
-(or when `N < M`); when `N из N` files are read and every finding is a `minor` «дефект», return `VERDICT: APPROVED`
-and list the numbered `minor` items so the coder fixes them before the final gate without a second review round.
+human, not a code edit. Behavioural divergence from the approved spec or an owner decision, security or
+personal-data exposure, transaction / concurrency / idempotency bugs, gate gaming and missing build-version
+sources are never below `major`; `minor` is strictly local readability, naming or operational-table
+inaccuracies (`README.md`, `operations.md`) that do not change runtime behaviour. Return `CHANGES REQUESTED`
+only when at least one finding is `blocker`, `major` or «правило» (or when `N < M`); when `N из N` files are
+read and every finding is a `minor` «дефект», return `VERDICT: APPROVED` and list the numbered `minor` items so
+the main agent fixes straightforward ones (or records disputed/deferred ones under «Нужно решение человека» /
+`Residual risks`) before committing, pushing and running the final gate without a second review round.
 No praise, no restating the diff.
 
 Evidence is part of the shape (gauntlet/subagents.md, section 1 and card 4.5); the main agent opens every
@@ -506,6 +511,17 @@ before any code is written; the coder must then make your scenarios pass without
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py\""
+          }
+        ]
+      },
+      {
+        "matcher": "^SubagentHandback$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py\" --hook",
+            "timeout": 60,
+            "statusMessage": "Gauntlet: checking the subagent report..."
           }
         ]
       }
@@ -1622,8 +1638,8 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай `./gradlew …` из
 каталога модуля (`--continue`; оверлей — `gauntlet/config/<module>/`, отчёты — `<module>/build/reports/`, фичи —
-`<module>/src/acceptanceTest/resources/features/`). Перенаправляй гейты в `> /tmp/gauntlet-*.log 2>&1` и читай `> Task …`,
-сводки и падения вместо сырого лога. Дождись фонового прогона до конца хода (`.gradle/gauntlet-build.lock`).
+`<module>/src/acceptanceTest/resources/features/`). Перенаправляй гейт в свой лог (`> /tmp/gauntlet-fast.log 2>&1`,
+`/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`) и читай `> Task …`, сводки и падения. Дождись фонового прогона (`.gradle/gauntlet-build.lock`).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
@@ -1659,10 +1675,11 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    откатываешь их ты (проверь чистоту `src/main`). Сверь сводки первого и последнего `mutationGate` (`subagents.md`, 4.5).
 7. **Ревью.** Сабагент `reviewer` (на внешнем маршруте закоммить без push до ревью). Проверь цитаты `file:line` и
    команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (`git diff --name-only $(git merge-base <база> HEAD)` + `git ls-files --others --exclude-standard`). Классы: **«дефект»** (чинить в коде) и
-   **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — только при
+   **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — при
    `blocker`, `major` или «правило» (исправь `blocker`/`major` «дефект», повтори гейт и ревью); только `minor` «дефект»
-   получают `APPROVED` и чинятся до шага 8 без 2-го раунда. **Максимум 2 раунда** (возврат за доказательствами — не
-   раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` — коммит и `git push origin HEAD`.
+   (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
+   доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
+   (спорные/отложенные — в «Нужно решение человека»), закоммить, `git push origin HEAD` и переходи к шагу 8.
 8. **Финал.** `./gradlew gauntlet --continue` зелёный → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
    ниже в теле PR; в чат — только ссылка на PR, 3–5 строк сводки гейтов и «Нужно решение человека»; полный отчёт в чат —
    только если создание PR недоступно). **Никогда не мержи** и не проси мержить.
@@ -1951,7 +1968,7 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 Обнови строки `gauntlet/SOURCES.md` под фактические версии стека из шага 1 (и приложи предметные источники в раздел
 «Предметная область» `gauntlet/CLAUDE.md`). Сначала `python3 gauntlet/hooks/selftest.py` — самопроверка хуков на этой VM, ожидается `0 failed`.
 Затем `bash gauntlet/install.sh`. Скрипт создаст `.claude/settings.json` (включая `SubagentStop` для `hardener` и
-`report_check.py --hook` для `checker`), `.claude/agents/` (роли specifier,
+`report_check.py --hook` на `PreToolUse` `SubagentHandback` и `SubagentStop` для `checker`), `.claude/agents/` (роли specifier,
 hardener, reviewer и `checker` — она исполняет карточки сабагентов только для чтения),
 `.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml` и добавит `@gauntlet/CLAUDE.md` в
 корневой `CLAUDE.md` (существующие роли/workflow не перезаписывает: при отличиях создаёт `*.gauntlet.new`;
@@ -2859,9 +2876,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   предлагает (`subagents.md`, раздел 5). Полных адаптеров вендоров в наборе нет: они появятся после живого пилота.
 - Прочие типы сабагентов (`general-purpose`, `Explore`, форк, свои роли) guard судит как основного агента:
   карточку только для чтения, отданную им, а не `checker`, от записи кода ничто не держит (`subagents.md`, п. 0.1).
-- `tools/report_check.py --hook` — хук `SubagentStop` для `checker` в `.claude/settings.json` (`matcher: ^checker$`,
-  `timeout: 60`, обновляется без дублирования в `install.sh`; выключается при `GAUNTLET_STOP_HOOK=off`): проверяет форму
-  и цитаты без повтора команд, делает не больше двух возвратов и затем отпускает со сводкой. Команды он не запускает —
+- `tools/report_check.py --hook` — хук для `checker` в `.claude/settings.json` (`PreToolUse` `^SubagentHandback$` и
+  `SubagentStop` `^checker$`, `timeout: 60`, обновляется без дублирования в `install.sh`; выключается при
+  `GAUNTLET_STOP_HOOK=off`): проверяет форму и цитаты до доставки `SubagentHandback` и при остановке сабагента без повтора
+  команд, делает не больше двух возвратов и затем отпускает со сводкой. Команды он не запускает —
   полную сверку с повтором команд по-прежнему выполняет принимающий: `python3 gauntlet/tools/report_check.py --run <отчёт>`;
   сдвинулась база — с `--rev <новая база>` (`subagents.md`, п. 2.8).
   Пределы сверки: команду она повторяет, только если HEAD — ревизия отчёта и дерево чистое, без оболочки и не
@@ -3102,8 +3120,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `reviewer` — ни файлов, ни состояния git, ни `git worktree add`; сборку она гоняет в worktree, временный файл пишет в
   клоне вне репозитория по полному пути, который видит guard (`gauntlet/README.md`, раздел 9), — оба создаёт тот, кто её
   запускает.
-- В Claude Code хук `SubagentStop` (`.claude/settings.json`, matcher `^checker$`) запускает
-  `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` на итоговом сообщении `checker`: проверяет форму
+- В Claude Code `.claude/settings.json` запускает `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook`
+  до доставки `SubagentHandback` (`PreToolUse`, `^SubagentHandback$`) и на `SubagentStop` (`^checker$`): проверяет форму
   раздела 3 и дословность цитат без запуска команд и до двух раз возвращает отчёт на исправление. Принимающий затем
   запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` для повтора read-only команд и проверяет источники.
 
@@ -14836,6 +14854,8 @@ for event, groups in ours["hooks"].items():
     present = set()
     moves = []
     for g in list(existing):                # refresh the gauntlet's own hooks; user hooks untouched
+        own_group = all(gkey(hh.get("command")) in our_by_key for hh in g.get("hooks", []))
+        group_matcher_assigned = False
         for h in list(g.get("hooks", [])):
             k = gkey(h.get("command"))
             if k in our_by_key:
@@ -14847,12 +14867,12 @@ for event, groups in ours["hooks"].items():
                         h[field] = oh[field]
                     else:
                         h.pop(field, None)
-                own_group = all(gkey(hh.get("command")) in our_by_key for hh in g.get("hooks", []))
-                if own_group:
+                if own_group and not group_matcher_assigned:
                     if "matcher" in og:
                         g["matcher"] = og["matcher"]
                     else:
                         g.pop("matcher", None)
+                    group_matcher_assigned = True
                 elif g.get("matcher") != og.get("matcher"):
                     moves.append((g, h, og))
                 present.add(k)
@@ -15162,8 +15182,9 @@ NEXT
    делится. Владельцу идёт не вопрос о факте (код он не читает), а решение о риске нумерованным пунктом: «X не
    проверено (почему); если X ложно — Y; рекомендую: проверить в сессии до кода / не зависеть от X / принять риск».
 2. **Механическая сверка — всех цитат и команд из разрешённого списка.**
-   В Claude Code хук `SubagentStop` (`.claude/settings.json`, matcher `^checker$`) запускает
-   `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` на итоговом сообщении `checker`: проверяет
+   В Claude Code `.claude/settings.json` запускает
+   `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook` до доставки `SubagentHandback` (`PreToolUse`,
+   `^SubagentHandback$`) и на `SubagentStop` (`^checker$`): проверяет
    форму раздела 3 и цитаты без запуска команд и до двух раз возвращает сабагента дописать или поправить цитаты, не
    тратя холодный перезапуск карточки. Принимающий затем выполняет
    `python3 gauntlet/tools/report_check.py --run <отчёт>` — проверяет форму отчёта и каждую цитату против
@@ -25023,7 +25044,7 @@ final class GherkinVerdict {
 """Mechanical check of a subagent report (gauntlet/subagents.md, items 2.2 and section 3).
 
   python3 gauntlet/tools/report_check.py [--repo DIR] [--rev REV] [--run] [--json] REPORT
-  python3 gauntlet/tools/report_check.py --hook          # Claude Code SubagentStop hook, matcher ^checker$
+  python3 gauntlet/tools/report_check.py --hook          # Claude Code PreToolUse (^SubagentHandback$) / SubagentStop (^checker$)
 
 What it checks:
   1. the shape of section 3: the header "## Карточка …; ревизия …; модель …; лимит среды: …", the five sections in
@@ -25055,11 +25076,12 @@ mismatches; 3 - with --run, no shape error and no mismatch, but not every comman
 the reason under «НЕ ВСЁ ПЕРЕПРОВЕРЕНО»); 2 - usage or environment error (no report, --repo not a directory, --rev
 empty or not a commit, git missing).
 
-Hook mode reads the SubagentStop event from stdin and takes the report from `last_assistant_message`, or - for a
-subagent that returns through the SubagentHandback tool - from that call's `message` in `agent_transcript_path`.
-It runs checks 1, 2 and 4 (never --run) and blocks the stop with the list of problems (exit 2, the reason on stderr
-and as {"decision": "block"} on stdout) at most twice per subagent - the count lives in the directory stop_gate.py
-keeps its state in (git rev-parse --git-path gauntlet-hook), keyed by the agent transcript path - then lets the
+Hook mode reads the PreToolUse (`SubagentHandback`, `agent_type == "checker"`) or SubagentStop event from stdin and
+takes the report from `tool_input.message`, `last_assistant_message` (when it starts with a Section-3 report), or the
+latest unrejected `SubagentHandback` / assistant report in `agent_transcript_path`.
+It runs checks 1, 2 and 4 (never --run) and blocks delivery or stop with the list of problems (`permissionDecision:
+"deny"` on PreToolUse; exit 2 with `{"decision": "block"}` on SubagentStop) at most twice per subagent - the count
+lives in `git rev-parse --git-path gauntlet-hook`, keyed by the agent transcript path - then lets the
 subagent stop with a summary. A hook that cannot judge (no input, no git, wrong arguments) lets the subagent stop
 and says so.
 
@@ -26441,9 +26463,11 @@ def as_json(report, path, repo_root):
 # ---------------------------------------------------------------------------------------------------------- hook
 
 def transcript_messages(path):
-    """(handback, final_text) of a Claude Code transcript (JSONL): the `message` of the last SubagentHandback call,
-    and the text blocks of the last assistant message (records of one message share message.id)."""
-    handback, last_id, texts = None, None, []
+    """(handback, final_text) of a Claude Code transcript (JSONL): the `message` of the last unrejected
+    SubagentHandback call not superseded by a later Section-3 assistant message, and the text blocks of the last
+    assistant message (records of one message share message.id)."""
+    handback = handback_id = last_id = None
+    texts = []
     try:
         f = open(path, encoding="utf-8", errors="replace")
     except OSError:
@@ -26454,10 +26478,19 @@ def transcript_messages(path):
                 record = json.loads(raw)
             except ValueError:
                 continue            # the last line may still be being written
-            if not isinstance(record, dict) or record.get("type") != "assistant":
+            if not isinstance(record, dict):
                 continue
+            rtype = record.get("type")
             message = record.get("message") if isinstance(record.get("message"), dict) else {}
             content = message.get("content")
+            if rtype == "user" and isinstance(content, list) and handback_id is not None:
+                for block in content:
+                    if (isinstance(block, dict) and block.get("type") == "tool_result"
+                            and block.get("tool_use_id") == handback_id and block.get("is_error") is True):
+                        handback = handback_id = None   # PreToolUse denied this SubagentHandback before delivery
+                continue
+            if rtype != "assistant":
+                continue
             if isinstance(content, str):
                 content = [{"type": "text", "text": content}]
             if not isinstance(content, list):
@@ -26470,16 +26503,21 @@ def transcript_messages(path):
                     continue
                 if block.get("type") == "text" and isinstance(block.get("text"), str) and block["text"].strip():
                     texts.append(block["text"])
+                    if REPORT_START.search("\n".join(texts)):
+                        handback = handback_id = None   # a newer Section-3 report in assistant text supersedes earlier handback
                 elif block.get("type") == "tool_use" and block.get("name") == "SubagentHandback":
                     message_input = block.get("input") if isinstance(block.get("input"), dict) else {}
                     if isinstance(message_input.get("message"), str):
                         handback = message_input["message"]
+                        handback_id = block.get("id")
     return handback, ("\n".join(texts) if texts else None)
 
 
 def hook_report(event):
     """(report text, where from) or (None, why there is none)."""
     last = event.get("last_assistant_message")
+    if isinstance(last, str) and REPORT_START.search(last):
+        return last, "last_assistant_message"
     path = event.get("agent_transcript_path")
     for attempt in range(TRANSCRIPT_RETRIES + 1):
         handback = final = None
@@ -26490,8 +26528,6 @@ def hook_report(event):
             if REPORT_START.search(handback):
                 return handback, "SubagentHandback"
         elif isinstance(last, str) and last.strip():
-            if REPORT_START.search(last):
-                return last, "last_assistant_message"
             return None, ("последнее сообщение сабагента - не отчёт раздела 3 (нет «## Карточка …» и «## Итог»): "
                           "принимающий получит только его. Верни отчёт целиком последним сообщением")
         elif final is not None and REPORT_START.search(final):
@@ -26506,36 +26542,7 @@ def hook_report(event):
     return None, "отчёт не найден: нет last_assistant_message, вызова SubagentHandback и текста в транскрипте"
 
 
-def hook_main():
-    if os.environ.get("GAUNTLET_STOP_HOOK", "").strip().lower() == "off":
-        return release("[report_check] GAUNTLET_STOP_HOOK=off: отчёт сабагента не проверялся хуком")
-    try:
-        event = json.loads(sys.stdin.read() or "null")
-    except ValueError:
-        event = None
-    if not isinstance(event, dict):
-        return release("[report_check] событие хука не прочитано (не JSON): отчёт сабагента не проверялся")
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
-    if not os.path.isdir(project):
-        return release(f"[report_check] каталога проекта {project} нет: отчёт сабагента не проверялся")
-    repo = Repo(project)
-    state = None
-    if repo.git:
-        code, path, _ = run_git(repo.root, "rev-parse", "--git-path", "gauntlet-hook")
-        if code == 0 and path:
-            state = path if os.path.isabs(path) else os.path.join(repo.root, path)
-            try:
-                os.makedirs(state, exist_ok=True)
-            except OSError:
-                state = None
-    if state is None:
-        # without the count a block could repeat for ever: the hook lets the subagent stop and says why
-        return release(f"[report_check] {project} не в git или git не хранит состояние хука (gauntlet-hook): отчёт "
-                       f"сабагента не проверялся - проверьте его сами: python3 gauntlet/tools/report_check.py --run")
-    agent = event.get("agent_type") or "сабагент"
-    key = event.get("agent_transcript_path") or event.get("agent_id") or event.get("session_id") or "unknown"
-    counter = os.path.join(state, "report-check-" + hashlib.sha256(str(key).encode()).hexdigest()[:32] + ".blocks")
-    text, origin = hook_report(event)
+def collect_hook_problems(text, origin, repo):
     problems, report = [], None
     if text is None:
         problems.append(origin)
@@ -26546,6 +26553,94 @@ def hook_main():
             if q.status == "mismatch":
                 problems.append(f"строка {q.line}: цитата `{q.path}:{q.stated}` - {q.detail}; в отчёте: "
                                 + " ".join(f"«{short(p, 80)}»" for p in q.pieces))
+    return problems, report
+
+
+def format_block_reason(blocks, tally, problems):
+    shown = problems[:40]
+    return (f"[report_check] Отчёт не прошёл механическую сверку (возврат {blocks + 1} из {MAX_BLOCKS}; "
+            f"{tally}). Исправь каждую строку ниже и верни отчёт целиком, по разделу 3 gauntlet/subagents.md. "
+            f"Цитату бери из файла на ревизии шапки, а не из памяти; что не доказать - в «Не проверено».\n"
+            + "\n".join("- " + p for p in shown)
+            + (f"\n- … и ещё {len(problems) - len(shown)}" if len(problems) > len(shown) else ""))
+
+
+def hook_state_counter(repo, event):
+    if not repo.git:
+        return None
+    code, path, _ = run_git(repo.root, "rev-parse", "--git-path", "gauntlet-hook")
+    if code != 0 or not path:
+        return None
+    state = path if os.path.isabs(path) else os.path.join(repo.root, path)
+    try:
+        os.makedirs(state, exist_ok=True)
+    except OSError:
+        return None
+    key = event.get("agent_transcript_path") or event.get("agent_id") or event.get("session_id") or "unknown"
+    return os.path.join(state, "report-check-" + hashlib.sha256(str(key).encode()).hexdigest()[:32] + ".blocks")
+
+
+def pre_tool_handback(event):
+    if event.get("tool_name") != "SubagentHandback" or event.get("agent_type") != "checker":
+        return 0
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
+    if not os.path.isdir(project):
+        return 0
+    repo = Repo(project)
+    counter = hook_state_counter(repo, event)
+    if counter is None:
+        return 0
+    params = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    raw_msg = params.get("message")
+    if not isinstance(raw_msg, str) or not raw_msg.strip():
+        text, origin = None, "вызов SubagentHandback без текста отчёта в поле message"
+    elif not REPORT_START.search(raw_msg):
+        text, origin = None, "отчёт в SubagentHandback - не по разделу 3 (нет «## Карточка …» и «## Итог»)"
+    else:
+        text, origin = raw_msg, "SubagentHandback"
+    problems, report = collect_hook_problems(text, origin, repo)
+    if not problems:
+        return 0
+    blocks = read_count(counter)
+    if blocks >= MAX_BLOCKS:
+        return 0
+    try:
+        with open(counter, "w", encoding="utf-8") as f:
+            f.write(str(blocks + 1))
+    except OSError:
+        return 0
+    reason = format_block_reason(blocks, hook_tally(report), problems)
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason}}, ensure_ascii=False))
+    return 0
+
+
+def hook_main():
+    off = os.environ.get("GAUNTLET_STOP_HOOK", "").strip().lower() == "off"
+    try:
+        event = json.loads(sys.stdin.read() or "null")
+    except ValueError:
+        event = None
+    if isinstance(event, dict) and event.get("hook_event_name") == "PreToolUse":
+        return 0 if off else pre_tool_handback(event)
+    if off:
+        return release("[report_check] GAUNTLET_STOP_HOOK=off: отчёт сабагента не проверялся хуком")
+    if not isinstance(event, dict):
+        return release("[report_check] событие хука не прочитано (не JSON): отчёт сабагента не проверялся")
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
+    if not os.path.isdir(project):
+        return release(f"[report_check] каталога проекта {project} нет: отчёт сабагента не проверялся")
+    repo = Repo(project)
+    counter = hook_state_counter(repo, event)
+    if counter is None:
+        # without the count a block could repeat for ever: the hook lets the subagent stop and says why
+        return release(f"[report_check] {project} не в git или git не хранит состояние хука (gauntlet-hook): отчёт "
+                       f"сабагента не проверялся - проверьте его сами: python3 gauntlet/tools/report_check.py --run")
+    agent = event.get("agent_type") or "сабагент"
+    text, origin = hook_report(event)
+    problems, report = collect_hook_problems(text, origin, repo)
     tally = hook_tally(report)
     if not problems:
         return release(f"[report_check] отчёт {agent} сверен механически: {tally}; расхождений нет. Команды хук не "
@@ -26560,12 +26655,7 @@ def hook_main():
     except OSError:
         return release(f"[report_check] счётчик возвратов не записан ({counter}): отчёт {agent} не возвращён, "
                        f"проблем {len(problems)} - проверьте его сами")
-    shown = problems[:40]
-    reason = (f"[report_check] Отчёт не прошёл механическую сверку (возврат {blocks + 1} из {MAX_BLOCKS}; "
-              f"{tally}). Исправь каждую строку ниже и верни отчёт целиком, по разделу 3 gauntlet/subagents.md. "
-              f"Цитату бери из файла на ревизии шапки, а не из памяти; что не доказать - в «Не проверено».\n"
-              + "\n".join("- " + p for p in shown)
-              + (f"\n- … и ещё {len(problems) - len(shown)}" if len(problems) > len(shown) else ""))
+    reason = format_block_reason(blocks, tally, problems)
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
     sys.stderr.write(reason + "\n")
     return 2

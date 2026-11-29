@@ -90,7 +90,7 @@
 
 Ничто не держит тебя на красном гейте и не охраняет набор, кроме тебя и CI. Поэтому:
 1. Перед каждым отчётом «готово» и перед открытием PR выполни сам
-   `./gradlew gauntletFast --continue --console=plain 2>&1 | tee /tmp/gauntlet-fast.log` и приложи к отчёту
+   `./gradlew gauntletFast --continue --console=plain > /tmp/gauntlet-fast.log 2>&1` и приложи к отчёту
    вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
    `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`,
    `archTest`, `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`,

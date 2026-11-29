@@ -162,7 +162,7 @@ JSON-объектов в `result.response` на многошаговом про�
 
 ## B. Промпты
 
-### B.1. `GEMINI.md` — файл инструкций проекта (18 959 байт, предел правила 24 000)
+### B.1. `GEMINI.md` — файл инструкций проекта (19 022 байт, предел правила 24 000)
 
 Несёт жёсткие правила набора по ссылке и кратко, правило тщательности и формат отчёта ядра (разделы 4–5),
 замены механизмов Claude Code и меры против сбоев Antigravity (разделы 2, 3, 6).
@@ -241,7 +241,7 @@ JSON-объектов в `result.response` на многошаговом про�
   (с номером или датой) вместо «Ответ Claude Code …»; подставь свою модель, если она другая.
 - **Окружение.** agy запускают из корня репозитория с `ORG_GRADLE_PROJECT_publicRepositories=true`: иначе сборка
   пойдёт в корпоративный реестр, а хуки не найдут задач набора. Гейты запускай на переднем плане с перенаправлением
-  в файл (`> /tmp/...log 2>&1`, без `| tee`): ход не должен кончиться, пока команда идёт, и лог не должен забивать контекст.
+  в файл (`> /tmp/gauntlet-fast.log 2>&1`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`, без `| tee`): ход не должен кончиться, пока команда идёт, и лог не должен забивать контекст.
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
 
@@ -555,7 +555,7 @@ hooks:
    Edit, Write → `replace_file_content`, `multi_replace_file_content`, `write_to_file`; Bash → `run_command`.
 3. «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в `./hooks.json`
    (`mutationGate`). Срабатывает ли он при конце сабагента, не подтверждено. Поэтому перед итогом выполни сам
-   `./gradlew mutationGate --console=plain 2>&1 | tee /tmp/mutation-gate.log` (из каталога модуля, если задан
+   `./gradlew mutationGate --console=plain > /tmp/mutation-gate.log 2>&1` (из каталога модуля, если задан
    `module`) и приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^gauntlet: ' /tmp/mutation-gate.log`.
    Красный `mutationGate` — работа роли не сделана, так и пиши.
 4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но

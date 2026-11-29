@@ -2321,6 +2321,80 @@ class HardenerStop(GradleCase):
                 self.assertEqual(r.code, 2, r)
                 self.assertIn(refused, r.out)
 
+    DISCOUNTS = ("package com.example.service.domain;\n\npublic class Discounts {\n    public int rate(int tier) {\n"
+                 "        if (tier > 1) {\n            return 10;\n        }\n        return 0;\n    }\n}\n")
+    DISCOUNTS_TEST = ("package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+                      "import org.junit.jupiter.api.Test;\n\nclass DiscountsTest {\n    @Test\n    void noDiscountAtOne() {\n"
+                      "        assertEquals(0, new Discounts().rate(1));\n    }\n\n    @Test\n"
+                      "    void tenPercentAboveOne() {\n        assertEquals(10, new Discounts().rate(2));\n    }\n}\n")
+    LEAF_PRICES_TEST = ("package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+                        "import org.junit.jupiter.api.Test;\n\nclass PricesTest {\n    @Test\n    void noFeeAtZero() {\n"
+                        "        assertEquals(0, new Prices().fee(0));\n    }\n\n    @Test\n"
+                        "    void feeAboveZero() {\n        assertEquals(5, new Prices().fee(%d));\n    }\n}\n")
+    HYBRID_HELPER_TEST = ("package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+                          "import org.junit.jupiter.api.Test;\n\nclass SharedHelperTest {\n"
+                          "    static int boundaryAmount() {\n        return %d;\n    }\n\n"
+                          "    @Test\n    void helperSelfCheck() {\n        assertEquals(%d, boundaryAmount());\n    }\n}\n")
+
+    def test_leaf_test_change_reuses_pit_history_for_unchanged_class_and_disables_in_ci_or_flag(self):
+        self.start_session()
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN + "Discounts.java", self.DISCOUNTS)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
+        self.file(DOMAIN_TEST + "DiscountsTest.java", self.DISCOUNTS_TEST)
+        self.commit("prices and discounts")
+        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true")
+        self.assert_build(r1, True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        hist_bins = glob.glob(os.path.join(hist_dir, "*.bin"))
+        self.assertEqual(len(hist_bins), 1, hist_bins)
+
+        # Leaf edit to PricesTest.java keeps the same <pitEnvStamp>: PIT reuses history for Discounts while keeping both in summary
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 20)
+        r2 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r2, True)
+        self.assertIn("Incremental analysis reduced number of mutations by", r2.out)
+        xml = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("com.example.service.domain.Prices", xml)
+        self.assertIn("com.example.service.domain.Discounts", xml)
+        self.assertRegex(r2.out, r"PIT summary: \d+ mutant\(s\) \{KILLED=\d+\}\n")
+
+        # CI=true disables history reuse and logs the CI notice
+        r_ci = self.gradle("mutationGate", "--continue", "--info", env={"CI": "true"})
+        self.assert_build(r_ci, True)
+        self.assertIn("gauntlet: CI - PIT incremental history is not reused, every mutant runs", r_ci.out)
+        self.assertNotIn("Incremental analysis reduced number of mutations by", r_ci.out)
+
+        # -Pgauntlet.pitHistory=false disables history and cleans build/gauntlet/pit-history/
+        r_off = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=false", "--info")
+        self.assert_build(r_off, True)
+        self.assertNotIn("Incremental analysis reduced number of mutations by", r_off.out)
+        self.assertFalse(os.path.exists(hist_dir), "build/gauntlet/pit-history should be cleaned when disabled")
+
+    def test_hybrid_shared_helper_test_change_invalidates_pit_history_and_catches_survivor(self):
+        self.start_session()
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN_TEST + "PricesTest.java",
+                  self.PRICES_TEST.replace("TestData.boundaryAmount()", "SharedHelperTest.boundaryAmount()"))
+        self.file(DOMAIN_TEST + "SharedHelperTest.java", self.HYBRID_HELPER_TEST % (0, 0))
+        self.commit("prices with hybrid shared helper test")
+        self.assert_build(self.gradle("mutationGate", "--continue"), True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first_bins), 1, first_bins)
+
+        # Changing the static helper inside SharedHelperTest (which also has @Test) must change <pitEnvStamp> and catch the survivor
+        self.file(DOMAIN_TEST + "SharedHelperTest.java", self.HYBRID_HELPER_TEST % (-1, -1))
+        r = self.gradle("mutationGate", "--continue")
+        self.assert_build(r, False)
+        second_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(second_bins), 1, second_bins)
+        self.assertNotEqual(first_bins, second_bins, "hybrid SharedHelperTest change did not rotate pitEnvStamp")
+        self.assertIn("SURVIVED    com.example.service.domain.Prices:5 fee() - changed conditional boundary", r.out)
+        r_stop = self.hardener_stops()
+        self.assertEqual(r_stop.code, 2, r_stop)
+        self.assertIn("changed conditional boundary", r_stop.out)
+
 
 
 class GateRan(GradleCase):
@@ -2699,6 +2773,126 @@ class PairedEquivalenceAndGaps(GradleCase):
         r_int = self.gradle("integrityCheck")
         self.assert_build(r_int, False)
         self.assertIn("INTEGRITY T1 extra-test/java/com/example/service/domain/HiddenDisabledTest.java", r_int.out)
+
+
+class GherkinAotCache(GradleCase):
+    """JEP 483 JVM AOTCache for parallel Gherkin mutant shards (JDK 24+, local only)."""
+
+    SECOND_FEATURE = (
+        "# language: ru\n\nФункция: Скидка 2\n\n"
+        "  Структура сценария: Вторая скидка\n"
+        "    Дано клиент со скидкой <скидка> руб.\n"
+        "    Когда клиент оформляет заказ на сумму <сумма> руб.\n"
+        "    Тогда итог заказа составляет <итог> руб.\n\n"
+        "    Примеры:\n"
+        "      | скидка | сумма | итог |\n"
+        "      | 200    | 5000  | 4800 |\n"
+    )
+
+    def _two_feature_project(self, extra_after_apply=""):
+        self.project(example=True)
+        if extra_after_apply:
+            bpath = os.path.join(self.lab, "build.gradle")
+            kit.write(bpath, kit.read(bpath) + "\n" + extra_after_apply)
+        self.file(FEATURES + "second_discount.feature", self.SECOND_FEATURE)
+        self.commit("two features")
+
+    def test_aot_skips_on_jdk_below_24_ci_flag_off_and_incompatible_jvm_args(self):
+        self._two_feature_project(
+            "tasks.named('gherkinMutantsRun') {\n"
+            "  if (project.hasProperty('withAddOpens')) { jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED' }\n"
+            "  if (project.hasProperty('withAgent')) { jvmArgs '-javaagent:/nonexistent/agent.jar' }\n"
+            "}\n"
+        )
+        aot_dir = os.path.join(self.lab, "build/gauntlet/aot")
+
+        # 1. Default JDK 21 (< 24): full no-op, no AOT files created
+        r21 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
+                          "-Pgauntlet.gherkinAot=auto")
+        self.assert_build(r21, True)
+        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
+
+        java24 = kit.newest_java(24)
+        if not java24:
+            return
+        jdk24_home = os.path.dirname(os.path.dirname(java24))
+        env24 = {"GAUNTLET_GATE_JAVA_HOME": jdk24_home}
+
+        # 2. CI=true on JDK 24+: never builds or uses AOTCache
+        r_ci = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
+                           "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto",
+                           env=dict(env24, CI="true"))
+        self.assert_build(r_ci, True)
+        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
+
+        # 3. -Pgauntlet.gherkinAot=false on JDK 24+: disabled
+        r_off = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
+                            "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=false", env=env24)
+        self.assert_build(r_off, True)
+        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
+
+        # 4. --add-opens in auto mode: silent no-op without failure
+        r_opens = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
+                              "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto",
+                              "-PwithAddOpens=true", env=env24)
+        self.assert_build(r_opens, True)
+        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
+
+        # 5. -javaagent: detected as incompatible flag in gherkin.aot=true (logs skip, does not run AOT create)
+        r_agent = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
+                              "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=true",
+                              "-PwithAgent=true", env=env24)
+        self.assertIn("gauntlet: gherkin.aot=true skipped (incompatible JVM flag: -javaagent:/nonexistent/agent.jar)",
+                      r_agent.out)
+        self.assertEqual(glob.glob(os.path.join(aot_dir, "*.aot")), [])
+
+    def test_aot_cache_records_builds_packs_cp_deterministically_and_reuses_on_jdk_24_plus(self):
+        import zipfile
+        java24 = kit.newest_java(24)
+        if not java24:
+            self.skipTest("JDK 24+ not installed")
+        jdk24_home = os.path.dirname(os.path.dirname(java24))
+        aot_log = os.path.join(self.tmp, "aot-use.log")
+        self._two_feature_project(
+            f"tasks.named('gherkinMutantsRun') {{ jvmArgs '-Xlog:aot=info:file={aot_log}' }}\n"
+        )
+        env24 = {"GAUNTLET_GATE_JAVA_HOME": jdk24_home}
+
+        # Run 1: shards[0] records AOTConfiguration, post-pool builds build/gauntlet/aot/<stamp>.aot
+        r1 = self.gradle("gherkinMutation", "-Pgauntlet.scope=all", "-Pgauntlet.gherkinShards=2",
+                         "-Pgauntlet.gherkinAot=auto", env=env24)
+        self.assert_build(r1, True)
+        self.assertIn("built JVM AOTCache", r1.out)
+        self.assertIn("Gherkin mutation: OK", r1.out)
+        aot_files = glob.glob(os.path.join(self.lab, "build/gauntlet/aot/*.aot"))
+        self.assertEqual(len(aot_files), 1, aot_files)
+        cp_jars = sorted(glob.glob(os.path.join(self.lab, "build/gauntlet/aot/cp/*.jar")))
+        self.assertTrue(cp_jars, "expected packed directory JARs under build/gauntlet/aot/cp/")
+        # Verify deterministic JAR packing (fixed timestamp and directory entries for ClassLoader.getResources)
+        found_glue_dir = False
+        for jp in cp_jars:
+            with zipfile.ZipFile(jp) as zf:
+                names = zf.namelist()
+                for info in zf.infolist():
+                    self.assertEqual(info.date_time[:3], (1980, 1, 1), f"non-deterministic timestamp in {jp}: {info}")
+                if "com/example/service/acceptance/" in names:
+                    found_glue_dir = True
+        self.assertTrue(found_glue_dir, "packed classpath JARs missing explicit directory entry for acceptance glue")
+        cp_stats_before = {p: (os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in cp_jars}
+
+        # Run 2: preserves packed cp JAR mtimes and loads -XX:AOTCache=... cleanly
+        if os.path.exists(aot_log):
+            os.remove(aot_log)
+        r2 = self.gradle("gherkinMutation", "--rerun-tasks", "-Pgauntlet.scope=all",
+                         "-Pgauntlet.gherkinShards=2", "-Pgauntlet.gherkinAot=auto", env=env24)
+        self.assert_build(r2, True)
+        self.assertIn("with JVM AOTCache", r2.out)
+        self.assertIn("Gherkin mutation: OK", r2.out)
+        cp_stats_after = {p: (os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in cp_jars}
+        self.assertEqual(cp_stats_before, cp_stats_after, "existing cp/*.jar mtime/size must stay untouched for HotSpot")
+        log_txt = kit.read(aot_log)
+        self.assertIn("Opened AOT cache", log_txt)
+        self.assertIn("Using AOT-linked classes: true", log_txt)
 
 
 if __name__ == "__main__":

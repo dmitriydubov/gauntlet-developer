@@ -32,13 +32,17 @@
 guard и здесь (админ-окружение человека).
 """
 import contextlib
+import importlib.util
 import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 
 READ_ONLY_AGENTS = re.compile(r"^(precheck[-_][a-z_-]+|review[-_]repro|checker)$")
 KIT_AGENTS = re.compile(r"^(specifier|hardener|reviewer|checker|precheck[-_][a-z_-]+|review[-_]repro)$")
@@ -169,6 +173,102 @@ def guard_spawn(caller, args):
     return ""
 
 
+_GUARD_CACHE = {}
+_INTERACTIVE_INFO_FLAGS = frozenset({"--version", "--help", "-h"})
+_WRAPPER_FALLBACK = frozenset({"env", "sudo", "command", "exec", "nohup", "time"})
+
+
+def load_guard_module():
+    path = os.path.realpath(os.path.join(project(), "gauntlet", "hooks", "guard.py"))
+    if path in _GUARD_CACHE:
+        return _GUARD_CACHE[path]
+    if not os.path.isfile(path):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("gauntlet_guard_for_codex", path)
+        mod = importlib.util.module_from_spec(spec)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = saved
+        _GUARD_CACHE[path] = mod
+        return mod
+    except Exception:
+        return None
+
+
+def _is_info_query(cmd, args, guard_mod):
+    if any(a in _INTERACTIVE_INFO_FLAGS for a in args):
+        return True
+    is_py = cmd == "python" or (guard_mod.PYTHON_VERSIONED.match(cmd) if guard_mod else re.match(r"^python[23](?:\.\d+)?$", cmd))
+    if is_py and any(a in ("-V", "-VV") for a in args):
+        return True
+    if cmd in ("node", "ruby", "perl", "irb") and any(a in ("-v", "-V") for a in args):
+        return True
+    return False
+
+
+def _has_unquoted_input_redirect(stage):
+    quote = None
+    i, n = 0, len(stage)
+    while i < n:
+        c = stage[i]
+        if quote == "'":
+            if c == "'":
+                quote = None
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote = None if quote == c else (quote or c)
+        elif quote is None and c == "<":
+            return True
+        i += 1
+    return False
+
+
+def is_interactive_shell(command):
+    """True when a Bash command starts an interactive shell/REPL reading from stdin (so subsequent write_stdin
+    commands would bypass Codex hooks), including behind wrappers (env, sudo, command) and option flags."""
+    guard_mod = load_guard_module()
+    if guard_mod is not None:
+        code = guard_mod.shell_code(command)
+        neutral = guard_mod.QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), code)
+        for stmt in guard_mod.STATEMENT_END.split(neutral):
+            raw_stmt = guard_mod.raw_of(stmt, neutral, code)
+            pts = guard_mod.pipe_points(raw_stmt)
+            first_stage = raw_stmt[:pts[0]] if pts else raw_stmt
+            if not first_stage.strip() or _has_unquoted_input_redirect(first_stage):
+                continue
+            words = guard_mod.words_of(first_stage)
+            if not words:
+                continue
+            cmd, args = os.path.basename(words[0]), words[1:]
+            if _is_info_query(cmd, args, guard_mod):
+                continue
+            if guard_mod.reads_stdin_program(words):
+                return True
+            if cmd in ("fish", "irb") and not any(a in ("-c", "--command") for a in args) \
+                    and not [a for a in args if not a.startswith("-")]:
+                return True
+        return False
+    try:
+        words = shlex.split(command, posix=True)
+    except ValueError:
+        words = command.split()
+    while words and (re.match(r"^\w+=", words[0]) or os.path.basename(words[0]) in _WRAPPER_FALLBACK):
+        words.pop(0)
+        while words and words[0].startswith("-"):
+            words.pop(0)
+    if not words:
+        return False
+    cmd, args = os.path.basename(words[0]), words[1:]
+    if cmd not in INTERACTIVE or _is_info_query(cmd, args, None):
+        return False
+    return not any(a in ("-c", "-e", "-m", "--eval", "--print") for a in args) \
+        and not [a for a in args if not a.startswith("-")]
+
+
 def guard(event):
     if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
         return ""
@@ -186,8 +286,7 @@ def guard(event):
     if tool == "apply_patch":
         return judge_patch(event, command, cwd)
     if tool == "Bash":
-        words = command.split()
-        if words and os.path.basename(words[0]) in INTERACTIVE and all(w in ("-i", "-l", "-il", "-li") for w in words[1:]):
+        if is_interactive_shell(command):
             return deny("Интерактивная оболочка: команды, которые потом уйдут в неё через write_stdin, хуки Codex не "
                         "видят. Запускайте каждую команду отдельным вызовом.")
         if APPLY_PATCH_WORD.search(command):
@@ -452,6 +551,19 @@ def selftest(target_project):
             ("main", "Bash", {"command": "echo x >> ~/.codex/config.toml"}, "deny", "bash redirect ~/.codex/"),
             ("main", "Bash", {"command": "apply_patch < /tmp/x.patch"}, "deny", "apply_patch without body (stdin)"),
             ("main", "Bash", {"command": "cat /tmp/x.patch | apply_patch"}, "deny", "apply_patch without body (pipe)"),
+            ("main", "Bash", {"command": "bash --norc"}, "deny", "interactive bash --norc"),
+            ("main", "Bash", {"command": "env bash"}, "deny", "interactive env bash"),
+            ("main", "Bash", {"command": "sudo bash"}, "deny", "interactive sudo bash"),
+            ("main", "Bash", {"command": "command sh -s"}, "deny", "interactive command sh -s"),
+            ("main", "Bash", {"command": "sh -s"}, "deny", "interactive sh -s"),
+            ("main", "Bash", {"command": "python3 -q"}, "deny", "interactive python3 -q"),
+            ("main", "Bash", {"command": "node"}, "deny", "interactive node REPL"),
+            ("main", "Bash", {"command": "python3 -c 'print(1)'"}, "allow", "non-interactive python3 -c"),
+            ("main", "Bash", {"command": "python3 -m json.tool build/x.json"}, "allow", "non-interactive python3 -m"),
+            ("main", "Bash", {"command": "python3 -VV"}, "allow", "non-interactive python3 -VV"),
+            ("main", "Bash", {"command": "node --version"}, "allow", "non-interactive node --version"),
+            ("main", "Bash", {"command": "bash -c 'echo ok'"}, "allow", "non-interactive bash -c"),
+            ("main", "Bash", {"command": "python3 - <<'PY'\nprint(1)\nPY"}, "allow", "heredoc python3 stdin"),
             ("main", "spawn_agent", {"agent_type": "reviewer", "fork_context": True}, "deny", "spawn_agent v1 with history"),
             ("main", "collaborationspawn_agent", {"agent_type": "precheck_refuter", "task_name": "t"}, "deny", "spawn_agent v2 default history"),
             ("reviewer", "spawn_agent", {"agent_type": "precheck_mapper", "fork_turns": "none"}, "deny", "role spawning subagent"),

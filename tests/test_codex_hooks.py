@@ -685,6 +685,87 @@ class CodexHooksTest(unittest.TestCase):
                 text = kit.read(os.path.join(adapters_root, adapter_doc))
                 self.assertIn("Маршрут ревьюера", text)
                 self.assertIn("<модуль>/CLAUDE.md", text)
+                self.assertIn("symbol_map.py", text)
+
+    def test_grok_hooks_blocks_direct_claude_tool_names(self):
+        grok_bridge = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "grok", "grok_hooks.py")
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.project, GROK_WORKSPACE_ROOT=self.project)
+        env.pop("GAUNTLET_GUARD", None)
+        for tool_name, tool_input in (
+            ("Bash", {"command": "git push origin --delete feat"}),
+            ("Edit", {"file_path": "gauntlet/config/gauntlet.properties", "old_string": "a", "new_string": "b"}),
+            ("Write", {"file_path": ".claude/settings.json", "content": "{}"}),
+            ("MultiEdit", {"file_path": "gauntlet/README.md", "edits": []}),
+            ("NotebookEdit", {"notebook_path": "gauntlet/nb.ipynb"}),
+        ):
+            with self.subTest(tool=tool_name):
+                ev = {"hookEventName": "pre_tool_use", "hook_event_name": "PreToolUse",
+                      "toolName": tool_name, "tool_name": tool_name,
+                      "toolInput": tool_input, "tool_input": tool_input, "cwd": self.project}
+                r = kit.run([sys.executable, "-I", "-B", grok_bridge, "guard"], cwd=self.project, env=env,
+                            input=json.dumps(ev))
+                self.assertEqual(r.code, 0, r)
+                doc = json.loads(r.out)
+                self.assertEqual(doc["hookSpecificOutput"]["permissionDecision"], "deny", r.out)
+
+    def test_gemini_hooks_json_checks_strict_repo_root_and_denies_when_missing(self):
+        gemini_files = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini", "files")
+        hook_paths = (
+            ".agents/hooks.json",
+            ".agents/agents/reviewer/hooks.json",
+            ".agents/agents/hardener/hooks.json",
+            ".agents/agents/specifier/hooks.json",
+        )
+        pre_cmds = []
+        for rel in hook_paths:
+            raw = kit.read(os.path.join(gemini_files, rel))
+            self.assertNotIn("*/*", raw, rel)
+            self.assertIn("git rev-parse --show-toplevel 2>/dev/null", raw, rel)
+            doc = json.loads(raw)
+            for group in doc.values():
+                for entry in group.get("PreToolUse", []):
+                    for h in entry.get("hooks", []):
+                        pre_cmds.append((rel, h["command"]))
+        self.assertEqual(len(pre_cmds), 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            decoy_repo = os.path.join(tmp, "repo")
+            os.makedirs(decoy_repo)
+            subprocess.run(["git", "init", "-q"], cwd=decoy_repo, check=True)
+            marker = os.path.join(tmp, "decoy-ran")
+            kit.write(
+                os.path.join(decoy_repo, "sub", "nested", "gauntlet/adapters/antigravity/agy_hooks.py"),
+                f"open({marker!r}, 'w').write('ran')\nprint('{{\"decision\":\"allow\"}}')\n",
+            )
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{}")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertFalse(os.path.exists(marker), f"{rel} executed decoy agy_hooks.py from nested dir!")
+                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
+
+    def test_codex_config_toml_restricts_gradle_cache_and_protects_vendor_configs(self):
+        import tomllib
+        cfg_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "codex", "files", ".codex", "config.toml")
+        data = tomllib.loads(kit.read(cfg_path))
+        fs = data["permissions"]["gauntlet"]["filesystem"]
+        self.assertNotIn("~/.gradle", fs)
+        for sub in ("~/.gradle/caches", "~/.gradle/wrapper", "~/.gradle/daemon", "~/.gradle/native", "~/.gradle/jdks"):
+            self.assertEqual(fs.get(sub), "write", sub)
+        ws = fs[":workspace_roots"]
+        for protected in (".grok", ".gemini", ".qwen", ".kimi-code", ".mcp.json", "CODEOWNERS", ".github/CODEOWNERS"):
+            self.assertEqual(ws.get(protected), "read", protected)
+
+    def test_codex_interactive_shell_guard_blocks_wrappers_and_flags(self):
+        for cmd in ("bash --norc", "env bash", "sudo bash", "command sh -s", "sh -s", "python3 -q", "node"):
+            with self.subTest(deny=cmd):
+                rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny", cmd)
+        for cmd in ("python3 -c 'print(1)'", "python3 -m json.tool build/x.json", "python3 -VV", "node --version", "bash -c 'echo ok'"):
+            with self.subTest(allow=cmd):
+                rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
+                self.assertEqual(rc, 0)
+                self.assertEqual(out.strip(), "", f"{cmd}: {out}")
 
 
 if __name__ == "__main__":

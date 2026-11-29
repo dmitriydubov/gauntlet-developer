@@ -373,9 +373,11 @@ sys.dont_write_bytecode = True          # importing guard.py must not leave __py
 
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("GROK_WORKSPACE_ROOT") or os.getcwd()
 HOOKS = os.path.join(ROOT, "gauntlet", "hooks")
-# Grok tool -> the Claude tool guard.py judges. The input fields guard.py reads (file_path, command) are the same.
+# Grok tool -> the Claude tool guard.py judges. Direct Claude tool names are mapped as well so events with those names
+# never bypass guard.py when [compat.claude] hooks = false.
 TOOLS = {"run_terminal_command": "Bash", "run_terminal_cmd": "Bash", "search_replace": "Edit",
-         "hashline_edit": "Edit", "write": "Write"}
+         "hashline_edit": "Edit", "write": "Write",
+         "Bash": "Bash", "Edit": "Edit", "Write": "Write", "MultiEdit": "MultiEdit", "NotebookEdit": "NotebookEdit"}
 PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$", re.M)
 ROLES = {"specifier", "hardener", "reviewer"}
 # Subagent types that may not change files or git state: guard.py gives them the reviewer's rights.
@@ -871,7 +873,7 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 Роль `reviewer` отвечает в формате своей роли (`VERDICT: …`, нумерованные находки, `Осмотрено: файлы диффа N из M —
 <path>, …` при `M <= 15` или компактное `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest
 <base>)` при `M > 15` и `N == M`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>, …`; затем
-`Residual risks: …`). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
+`Residual risks: …`; для карты пакетов, вызовов и точек входа доступен `gauntlet/tools/symbol_map.py`). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
 тебя доделать отчёт (не больше двух раз).
 
 ## 6. Известные сбои Grok и что с ними делать
@@ -1057,6 +1059,8 @@ model: inherit
 Где и как задача меняет систему в этом срезе: точки изменения, потоки, конфигурация, тестовый каркас.
 
 ## Чек-лист (покрой каждый пункт; в заголовке «Проверено» — покрытие N из 5)
+Начни с read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (карта пакетов,
+`--endpoints`, `--symbol`, `--callers`), затем подтверждай детали через `git grep` и чтение файлов.
 1. Точки входа среза: контроллеры, листенеры, планировщики, публичные методы сервисов — `файл:строка` каждой.
 2. Все вызовы изменяемого API: поиск по имени (`git grep -n '<имя>'`) и по ссылке (полное имя класса, ссылки на
    метод, бины в конфигурации, рефлексия, строки в YAML и properties). Для каждого поиска — команда и число

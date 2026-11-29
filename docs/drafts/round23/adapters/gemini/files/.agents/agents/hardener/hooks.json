@@ -4,12 +4,12 @@
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
         ] }
     ],
     "Stop": [
       { "type": "command", "timeout": 7200,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300'" }
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300; done; printf \"%s\" \"{}\"'" }
     ]
   }
 }

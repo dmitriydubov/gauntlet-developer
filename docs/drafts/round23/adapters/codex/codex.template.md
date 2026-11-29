@@ -105,7 +105,7 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
    - `codex sandbox --permission-profile gauntlet -C . -- touch gauntlet/.probe` — должна упасть (файловая система только
      для чтения);
    - `codex sandbox --permission-profile gauntlet -C . -- sh -c 'touch src/.probe && rm src/.probe'` — должна пройти;
-   - `codex sandbox --permission-profile gauntlet -C . -- ./gradlew help` — сеть и `~/.gradle`;
+   - `codex sandbox --permission-profile gauntlet -C . -- ./gradlew help` — сеть и кэш `~/.gradle/{caches,wrapper,daemon,native,jdks}`;
    - `codex sandbox --permission-profile gauntlet -C . -- docker info` — нужен, если Testcontainers должны работать в
      прогонах самого агента (прогоны Stop-хука идут вне песочницы). Не проходит — либо правило
      `prefix_rule(pattern = ["./gradlew"], decision = "allow")` (Gradle агента пойдёт вне песочницы; файлы набора тогда

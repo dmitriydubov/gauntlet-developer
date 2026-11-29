@@ -40,9 +40,11 @@ sys.dont_write_bytecode = True          # importing guard.py must not leave __py
 
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("GROK_WORKSPACE_ROOT") or os.getcwd()
 HOOKS = os.path.join(ROOT, "gauntlet", "hooks")
-# Grok tool -> the Claude tool guard.py judges. The input fields guard.py reads (file_path, command) are the same.
+# Grok tool -> the Claude tool guard.py judges. Direct Claude tool names are mapped as well so events with those names
+# never bypass guard.py when [compat.claude] hooks = false.
 TOOLS = {"run_terminal_command": "Bash", "run_terminal_cmd": "Bash", "search_replace": "Edit",
-         "hashline_edit": "Edit", "write": "Write"}
+         "hashline_edit": "Edit", "write": "Write",
+         "Bash": "Bash", "Edit": "Edit", "Write": "Write", "MultiEdit": "MultiEdit", "NotebookEdit": "NotebookEdit"}
 PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$", re.M)
 ROLES = {"specifier", "hardener", "reviewer"}
 # Subagent types that may not change files or git state: guard.py gives them the reviewer's rights.

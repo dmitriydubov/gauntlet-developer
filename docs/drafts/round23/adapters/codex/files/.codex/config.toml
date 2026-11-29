@@ -24,11 +24,23 @@ description = "Рабочее дерево пишется; набор gauntlet, 
 extends = ":workspace"  # .git, .codex, .agents, .aws внутри корня уже только для чтения
 
 [permissions.gauntlet.filesystem]
-"~/.gradle" = "write"   # кэш зависимостей и wrapper Gradle
+# Запись только в рабочие подкаталоги кэша Gradle; ~/.gradle/{init.d,init.gradle,gradle.properties} остаются вне записи.
+"~/.gradle/caches" = "write"
+"~/.gradle/wrapper" = "write"
+"~/.gradle/daemon" = "write"
+"~/.gradle/native" = "write"
+"~/.gradle/jdks" = "write"
 
 [permissions.gauntlet.filesystem.":workspace_roots"]
 "gauntlet" = "read"
 ".claude" = "read"
+".grok" = "read"
+".gemini" = "read"
+".qwen" = "read"
+".kimi-code" = "read"
+".mcp.json" = "read"
+"CODEOWNERS" = "read"
+".github/CODEOWNERS" = "read"
 "CLAUDE.md" = "read"
 "GEMINI.md" = "read"
 "QWEN.md" = "read"

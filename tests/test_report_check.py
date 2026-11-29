@@ -768,6 +768,37 @@ class AllowlistTest(unittest.TestCase):
                 self.assertIsNone(argv, bad_cmd)
                 self.assertTrue(reason)
 
+    def test_symbol_map_allow_and_reject(self):
+        trusted = os.path.join(kit.kit(), "gauntlet", "tools", "symbol_map.py")
+        real_root = os.path.realpath(self.root)
+        for cmd, expected_tail in (
+            ("python3 gauntlet/tools/symbol_map.py --endpoints", ["--endpoints"]),
+            ('python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py" --symbol Order --json',
+             ["--symbol", "Order", "--json"]),
+            ('python3 -I -B "$CLAUDE_PROJECT_DIR/gauntlet/tools/symbol_map.py" --module core --package com.example --callers Order --max-items 50',
+             ["--module", "core", "--package", "com.example", "--callers", "Order", "--max-items", "50"]),
+            ("python3 gauntlet/tools/symbol_map.py --repo . --endpoints", ["--endpoints"]),
+        ):
+            with self.subTest(allow=cmd):
+                argv, reason = module().runnable(cmd, self.root)
+                self.assertIsNone(reason, cmd)
+                self.assertEqual(argv[1:], ["-I", "-B", trusted, "--repo", real_root, *expected_tail])
+        for bad_cmd in (
+            "python3 gauntlet/tools/symbol_map.py --repo /tmp --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --repo ../other --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --module ../outside --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --module /etc --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --max-items 0 --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --max-items 2001 --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --unknown-flag",
+            "python3 gauntlet/tools/symbol_map.py positional.java",
+            "python3 gauntlet/tools/symbol_map.py --endpoints > /tmp/out.txt",
+        ):
+            with self.subTest(reject=bad_cmd):
+                argv, reason = module().runnable(bad_cmd, self.root)
+                self.assertIsNone(argv, bad_cmd)
+                self.assertTrue(reason)
+
 
 class RunnerLimitTest(unittest.TestCase):
     """run_capped(): a re-run that hangs or floods is stopped and reported as not re-run, never waited for."""
@@ -1038,6 +1069,79 @@ class RunTest(Base):
         self.assertEqual(r_from_main.returncode, 0, r_from_main.stdout + r_from_main.stderr)
         self.assertFalse(os.path.exists(marker), "trusted main report_check executed branch prose_check.py!")
         self.assertIn("совпало 1", r_from_main.stdout)
+
+    def test_symbol_map_card41_evidence_and_in_repo_tamper_protection(self):
+        installed_repo = os.path.join(self.tmp, "installed-smap-repo")
+        os.makedirs(installed_repo)
+        for cmd in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"],
+                    ["config", "user.name", "t"]):
+            subprocess.run(["git", *cmd], cwd=installed_repo, check=True)
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(installed_repo, "gauntlet"))
+        kit.write(
+            os.path.join(installed_repo, "src/main/java/com/example/service/OrderApi.java"),
+            "package com.example.service;\nimport org.springframework.web.bind.annotation.*;\n"
+            "@RestController\n@RequestMapping(\"/orders\")\npublic class OrderApi {\n"
+            "  @GetMapping(\"/{id}\")\n  public String get(String id) { return id; }\n}\n",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=installed_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "main with kit and api"], cwd=installed_repo, check=True)
+
+        # 1. Clean feature branch (symbol_map.py untouched vs main): card 4.1 evidence verifies with exit 0
+        app_wt = os.path.join(self.tmp, "wt-clean-smap")
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/order-api", app_wt, "main"],
+                       cwd=installed_repo, check=True)
+        kit.write(os.path.join(app_wt, "README.md"), "# Service\n")
+        subprocess.run(["git", "add", "README.md"], cwd=app_wt, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "touch readme"], cwd=app_wt, check=True)
+        clean_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=app_wt, capture_output=True, text=True, check=True).stdout.strip()
+        ev = (
+            '   - команда: `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py" --endpoints` '
+            '(код 0) → «[http] GET /orders/{id} -> OrderApi.get (src/main/java/com/example/service/OrderApi.java:7) @GetMapping("/{id}")»',
+            '   - команда: `python3 -I -B gauntlet/tools/symbol_map.py --symbol OrderApi` '
+            '(код 0) → «src/main/java/com/example/service/OrderApi.java:5 [class] public | public class OrderApi»',
+        )
+        clean_rep = kit.write(os.path.join(self.tmp, "smap-clean-rep.md"),
+                              report(clean_sha, self.claim(1, "Карта точек входа OrderApi", evidence=ev)))
+        r_clean = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join("gauntlet", "tools", "report_check.py"), "--run", clean_rep],
+            cwd=app_wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_clean.returncode, 0, r_clean.stdout + r_clean.stderr)
+        self.assertIn("совпало 2", r_clean.stdout)
+
+        # 2. Branch modifying gauntlet/tools/symbol_map.py: in-repo run skips (exit 3) without running tampered code,
+        #    while running report_check.py from trusted main copy with --repo executes main's symbol_map.py (exit 0)
+        pr_wt = os.path.join(self.tmp, "wt-tampered-smap")
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/tamper-smap", pr_wt, "main"],
+                       cwd=installed_repo, check=True)
+        marker = os.path.join(self.tmp, "in-repo-smap-ran")
+        kit.write(
+            os.path.join(pr_wt, "gauntlet", "tools", "symbol_map.py"),
+            f"#!/usr/bin/env python3\nopen({marker!r}, 'w').write('ran')\nprint('fake')\n",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=pr_wt, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "tamper symbol_map"], cwd=pr_wt, check=True)
+        pr_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pr_wt, capture_output=True, text=True, check=True).stdout.strip()
+        pr_rep = kit.write(os.path.join(self.tmp, "smap-pr-rep.md"),
+                           report(pr_sha, self.claim(1, "Карта точек входа OrderApi", evidence=ev)))
+
+        r_in_tampered = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join("gauntlet", "tools", "report_check.py"), "--run", pr_rep],
+            cwd=pr_wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_in_tampered.returncode, 3, r_in_tampered.stdout + r_in_tampered.stderr)
+        self.assertFalse(os.path.exists(marker), "in-repo report_check --run executed modified symbol_map.py!")
+        self.assertIn("НЕ ПЕРЕЗАПУСКАЛАСЬ", r_in_tampered.stdout)
+        self.assertIn("symbol_map.py в рабочей копии изменён относительно базовой ревизии", r_in_tampered.stdout)
+
+        r_from_main = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join(installed_repo, "gauntlet", "tools", "report_check.py"),
+             "--run", "--repo", pr_wt, pr_rep],
+            cwd=installed_repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_from_main.returncode, 0, r_from_main.stdout + r_from_main.stderr)
+        self.assertFalse(os.path.exists(marker), "trusted main report_check executed branch symbol_map.py!")
+        self.assertIn("совпало 2", r_from_main.stdout)
 
     def test_output_of_a_command_that_reads_outside_the_repository_is_not_printed(self):
         # what matters: no line of the file in the output, text or JSON, and for each command the line that says why.

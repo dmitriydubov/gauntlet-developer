@@ -131,10 +131,18 @@ for label, event, want_direct, want_bridge in cases:
     check("direct  " + label, decision(run([sys.executable, "-B", GUARD], event)[1]), want_direct)
     check("bridge  " + label, decision(run([sys.executable, "-B", BRIDGE, "guard"], event)[1]), want_bridge)
 
-print("== the same events with the kit's own tool names (Claude Code), to show the kit's guard itself works")
-claude_case = pre("Edit", {"file_path": "gauntlet/config/gauntlet.properties", "old_string": "a", "new_string": "b"})
-check("direct  Edit gauntlet/config/gauntlet.properties", decision(run([sys.executable, "-B", GUARD], claude_case)[1]),
-      "deny")
+print("== the same events with the kit's own tool names (Claude Code), through direct guard.py and grok_hooks.py")
+claude_cases = [
+    ("Bash git push --force", pre("Bash", {"command": "git push --force origin step-1"})),
+    ("Edit gauntlet/config/gauntlet.properties",
+     pre("Edit", {"file_path": "gauntlet/config/gauntlet.properties", "old_string": "a", "new_string": "b"})),
+    ("Write .claude/settings.json", pre("Write", {"file_path": ".claude/settings.json", "content": "{}"})),
+    ("MultiEdit gauntlet/README.md", pre("MultiEdit", {"file_path": "gauntlet/README.md", "edits": []})),
+    ("NotebookEdit gauntlet/nb.ipynb", pre("NotebookEdit", {"notebook_path": "gauntlet/nb.ipynb"})),
+]
+for label, ev in claude_cases:
+    check("direct  " + label, decision(run([sys.executable, "-B", GUARD], ev)[1]), "deny")
+    check("bridge  " + label, decision(run([sys.executable, "-B", BRIDGE, "guard"], ev)[1]), "deny")
 
 print("== git state after the guard runs: no __pycache__ under gauntlet/")
 pyc = [os.path.join(d, n) for d, _, ns in os.walk(os.path.join(PROJ, "gauntlet")) for n in ns if n.endswith(".pyc")]

@@ -524,7 +524,7 @@ hooks:
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
         ] }
     ]
   }
@@ -589,12 +589,12 @@ Stop-хуки срабатывают и для беседы сабагента (
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
         ] }
     ],
     "Stop": [
       { "type": "command", "timeout": 7200,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300'" }
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300; done; printf \"%s\" \"{}\"'" }
     ]
   }
 }
@@ -630,7 +630,7 @@ hooks:
    настройки Claude Code. Если в контексте нет разделов 4 и 5 `GEMINI.md`, прочитай и их. В итоге приведи `wc -l`
    прочитанных файлов.
 2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`,
-   `prose_check.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
+   `prose_check.py`, `symbol_map.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
    `./gradlew gauntletFast --continue` (он пишет только в `build/`). Хук роли отклоняет запись и команды, меняющие git;
    отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с воспроизведением (команда и вывод) или `файл:строка` и
@@ -650,7 +650,7 @@ hooks:
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role reviewer'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role reviewer; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
         ] }
     ]
   }
@@ -692,7 +692,8 @@ hooks:
 
 - **Цель.** Где и как задача меняет систему в своём срезе: точки изменения, потоки, конфигурация, тестовый каркас.
 - **Входы** (задание координатора): задача, срез (модули, пакеты, классы), ревизия.
-- **Чек-лист** (покрытие числом по каждому пункту):
+- **Чек-лист** (начни с `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` — карта пакетов,
+  `--endpoints`, `--symbol`, `--callers`; покрытие числом по каждому пункту):
   1. точки входа среза — `файл:строка`;
   2. все вызовы изменяемого API — поиск по имени и по ссылке, чем искал, число совпадений, каждый вызов `файл:строка`;
   3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями;
@@ -882,18 +883,18 @@ hooks:
   "gauntlet": {
     "SessionStart": [
       { "type": "command", "timeout": 180,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py session-start'" }
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py session-start; done; printf \"%s\" \"{}\"'" }
     ],
     "PreToolUse": [
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role shared'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role shared; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
         ] }
     ],
     "Stop": [
       { "type": "command", "timeout": 1800,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --task gauntletFast --max-attempts 3 --timeout 1700'" }
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --task gauntletFast --max-attempts 3 --timeout 1700; done; printf \"%s\" \"{}\"'" }
     ]
   }
 }
@@ -944,8 +945,10 @@ frontmatter у сабагентов `reviewer` и `hardener` подтвержд�
       "command(grep)",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
-      "command(python3 gauntlet/tools/prose_check.py)"
+      "command(python3 gauntlet/tools/prose_check.py)",
+      "command(python3 gauntlet/tools/symbol_map.py)"
     ],
     "deny": [
       "write_file(gauntlet/)",

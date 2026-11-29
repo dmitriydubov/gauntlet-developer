@@ -14,8 +14,10 @@
       "command(grep)",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
-      "command(python3 gauntlet/tools/prose_check.py)"
+      "command(python3 gauntlet/tools/prose_check.py)",
+      "command(python3 gauntlet/tools/symbol_map.py)"
     ],
     "deny": [
       "write_file(gauntlet/)",

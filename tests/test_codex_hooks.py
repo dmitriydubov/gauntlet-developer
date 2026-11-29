@@ -431,11 +431,113 @@ class CodexHooksTest(unittest.TestCase):
 
         for verdict in ("APPROVED", "CHANGES REQUESTED"):
             with self.subTest(verdict=verdict):
-                rev_ok = f"VERDICT: {verdict}\nОсмотрено: файлы диффа 3 из 3, фичи 1 из 1\nResidual risks: нет\n"
+                rev_ok = (f"VERDICT: {verdict}\n"
+                          "Осмотрено: файлы диффа 3 из 3, фичи 1 из 1 — src/A.java, src/B.java, src/C.java\n"
+                          "Residual risks: нет\n")
                 rc, _, _ = self.run_hook(
                     "report", {"agent_type": "reviewer", "agent_id": f"rev-{verdict}", "last_assistant_message": rev_ok}
                 )
                 self.assertEqual(rc, 0)
+
+        # Compact sha256 accepted for M > 15 when N == M (with or without --list), rejected for M <= 15 without path list
+        for rev_id, digest_suffix in (("rev-big-ok", ""), ("rev-big-list-ok", " --list")):
+            rev_big_ok = (
+                "VERDICT: APPROVED\n"
+                f"Осмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main{digest_suffix})\n"
+                "Residual risks: нет\n"
+            )
+            self.assertEqual(
+                self.run_hook("report", {"agent_type": "reviewer", "agent_id": rev_id, "last_assistant_message": rev_big_ok})[0],
+                0,
+            )
+        for bad_id, bad_msg, expected_substr in (
+            ("rev-small-no-list",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 3 из 3, фичи 1 из 1\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-small-sha",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-big-no-sha",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 20 из 20, фичи 1 из 1\nResidual risks: нет\n",
+             "M > 15"),
+            ("rev-partial-approved",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\nResidual risks: исчерпан бюджет\n",
+             "APPROVED запрещён"),
+            ("rev-feat-first-partial",
+             "VERDICT: APPROVED\nОсмотрено: фичи 1 из 1, файлы диффа 19 из 20 — src/A.java\nResidual risks: нет\n",
+             "APPROVED запрещён"),
+            ("rev-empty-unread-colon",
+             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны:\nResidual risks: исчерпан бюджет\n",
+             "непрочитанные пути"),
+            ("rev-prose-after-dash",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — все файлы проверены\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-partial-no-unread",
+             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\nResidual risks: исчерпан бюджет\n",
+             "непрочитанные пути"),
+            ("rev-short-16-one-path",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
+             "M > 15"),
+            ("rev-short-2-one-path",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-dup-2-same-path",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md, README.md\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-unread-dash-only",
+             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: исчерпан бюджет\n",
+             "непрочитанные пути"),
+        ):
+            with self.subTest(bad_id=bad_id):
+                rc_r, _, err_r = self.run_hook(
+                    "report", {"agent_type": "reviewer", "agent_id": bad_id, "last_assistant_message": bad_msg}
+                )
+                self.assertEqual(rc_r, 2)
+                self.assertIn(expected_substr, err_r)
+
+        for root_name in ("Jenkinsfile", "Justfile", "Tiltfile", "Brewfile"):
+            with self.subTest(root_name=root_name):
+                rev_root_ok = (
+                    "VERDICT: APPROVED\n"
+                    f"Осмотрено: файлы диффа 1 из 1 — {root_name}\n"
+                    "Residual risks: нет\n"
+                )
+                self.assertEqual(
+                    self.run_hook(
+                        "report",
+                        {"agent_type": "reviewer", "agent_id": f"rev-root-{root_name}", "last_assistant_message": rev_root_ok},
+                    )[0],
+                    0,
+                )
+
+        # Also verify grok_hooks.py reviewer_gaps directly on all four cases
+        import importlib.util
+        grok_path = os.path.join(os.path.dirname(CODEX_DIR), "grok", "grok_hooks.py")
+        grok_spec = importlib.util.spec_from_file_location("grok_hooks_test", grok_path)
+        grok_mod = importlib.util.module_from_spec(grok_spec)
+        grok_spec.loader.exec_module(grok_mod)
+        for root_name in ("Jenkinsfile", "Justfile", "Tiltfile", "Brewfile"):
+            self.assertEqual(
+                grok_mod.reviewer_gaps(f"VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — {root_name}\nResidual risks: нет\n"),
+                [],
+            )
+        for bad_grok in (
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md, README.md\nResidual risks: нет\n",
+            "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
+        ):
+            self.assertTrue(grok_mod.reviewer_gaps(bad_grok), f"grok_hooks accepted invalid report: {bad_grok!r}")
+
+        rev_partial_ok = (
+            "VERDICT: CHANGES REQUESTED\n"
+            "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
+            "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
+        )
+        self.assertEqual(
+            self.run_hook("report", {"agent_type": "reviewer", "agent_id": "rev-part-ok", "last_assistant_message": rev_partial_ok})[0],
+            0,
+        )
 
         rc_bad, _, err_bad = self.run_hook(
             "report",

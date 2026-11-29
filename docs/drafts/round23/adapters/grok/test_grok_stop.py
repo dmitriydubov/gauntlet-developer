@@ -149,12 +149,20 @@ check("bad report: returned twice", [r.get("decision") for r in results[:2]] == 
       results[0].get("reason", "")[:120])
 check("third time: let go with a note for the coordinator", "systemMessage" in results[2])
 check("good report: accepted", run(["report"], card(good, "card-2"))[1] == "")
-rev = lambda text: envelope("subagent_stop", "SubagentStop", phase="gate", subagentId="rev-1",
-                            subagentType="reviewer", stopHookActive=False, lastAssistantMessage=text)
+rev = lambda text, sid="rev-1": envelope("subagent_stop", "SubagentStop", phase="gate", subagentId=sid,
+                                         subagentType="reviewer", stopHookActive=False, lastAssistantMessage=text)
 check("reviewer without coverage line: returned",
-      json.loads(run(["report"], rev("VERDICT: APPROVED\nResidual risks: none"))[1]).get("decision") == "block")
-check("reviewer with verdict, coverage and «Не проверено»: accepted",
-      run(["report"], rev("VERDICT: APPROVED\nПокрытие: файлы диффа 3 из 3\n## Не проверено\n- нет\n"))[1] == "")
+      json.loads(run(["report"], rev("VERDICT: APPROVED\nResidual risks: none", "rev-no-cov"))[1]).get("decision") == "block")
+check("reviewer with verdict, Осмотрено and Residual risks: accepted",
+      run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — src/A.java, src/B.java\nResidual risks: нет\n", "rev-ok-2"))[1] == "")
+check("reviewer 1 из 1 — Jenkinsfile: accepted",
+      run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n", "rev-jenkins"))[1] == "")
+check("reviewer 16 из 16 — README.md: returned",
+      json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n", "rev-short-16"))[1]).get("decision") == "block")
+check("reviewer 2 из 2 — README.md: returned",
+      json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n", "rev-short-2"))[1]).get("decision") == "block")
+check("reviewer не прочитаны: —: returned",
+      json.loads(run(["report"], rev("VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: исчерпан бюджет\n", "rev-unread-dash"))[1]).get("decision") == "block")
 
 print("== a linked worktree (grok --worktree) keeps its own status line")
 wt = os.path.join(os.path.dirname(PROJ), "wt-step-2")

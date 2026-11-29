@@ -317,14 +317,73 @@ def card_gaps(text):
     return missing
 
 
+REVIEWER_DIGEST_RE = re.compile(
+    r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--list)?\s*\)"
+)
+UNREAD_MARKER_RE = re.compile(
+    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
+    re.I,
+)
+PATH_TOKEN_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+HAS_ALNUM_RE = re.compile(r"[A-Za-z0-9]")
+
+
+def looks_like_path_list(after_dash, min_items=1):
+    cleaned = after_dash.strip()
+    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
+        return False
+    cleaned = re.split(
+        r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
+        cleaned,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
+    raw_items = [x.strip().strip("`") for x in re.split(r"[,;]", cleaned) if x.strip()]
+    if len(raw_items) < min_items:
+        return False
+    valid = set()
+    for item in raw_items:
+        if not PATH_TOKEN_RE.fullmatch(item) or not HAS_ALNUM_RE.search(item):
+            return False
+        valid.add(item)
+    return len(valid) >= min_items
+
+
 def reviewer_gaps(text):
     missing = []
-    if not re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)\s*$", text, re.M):
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)\s*$", text, re.M)
+    if not verdict_m:
         missing.append("строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    if not COVERAGE.search(text):
-        missing.append("строки «Покрытие: файлы диффа N из M»")
-    if "## Не проверено" not in text and not CLIPPED.search(text):
-        missing.append("раздела «## Не проверено»")
+    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    line_body = inspected_m.group(1) if inspected_m else ""
+    counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
+    feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
+    if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
+        missing.append(f"запрета APPROVED при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
+    if not counts_m:
+        missing.append("строки «Осмотрено: файлы диффа N из M — <path>, …»")
+    else:
+        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+        has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
+        has_any_sha = "sha256=" in tail
+        dash_m = re.search(r"—\s*(.+)$", tail)
+        has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
+        if n_read > m_total:
+            missing.append(f"корректного числа файлов в «Осмотрено» (N={n_read} > M={m_total})")
+        elif n_read < m_total:
+            if verdict_m and verdict_m.group(1) == "APPROVED":
+                missing.append(f"запрета APPROVED при неполном осмотре ({n_read} из {m_total})")
+            if not UNREAD_MARKER_RE.search(tail):
+                missing.append("перечня непрочитанных путей «не прочитаны: <path>, …» при N < M")
+        elif m_total > 15:
+            if has_any_sha and not has_digest:
+                missing.append("корректной компактной формы «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)»")
+            elif not (has_digest or has_paths):
+                missing.append("компактного sha256 по stop_gate.py --diff-digest или перечня всех N путей после «—»")
+        elif m_total > 0 and not has_paths:
+            missing.append("перечня осмотренных файлов после «—» при M <= 15")
+    if not re.search(r"^Residual risks:", text, re.M) and not CLIPPED.search(text):
+        missing.append("строки «Residual risks: …»")
     return missing
 
 

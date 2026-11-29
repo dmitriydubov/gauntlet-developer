@@ -68,6 +68,7 @@ class Project:
     def git(self, *args):
         r = kit.run(["git", *args], cwd=self.root)
         assert r.code == 0, r
+        return r.out
 
     def gradlew(self, text):
         os.chmod(kit.write(self.path("gradlew"), text), 0o755)
@@ -527,13 +528,142 @@ class VerifyGreenCli(HookCase):
         self.assertEqual(kit.run(["git", "status", "--porcelain"], cwd=p.root).out, "")
 
         # guard.py allows reviewer and checker to run the documented --verify-green command
+        clean_guard_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
         cmd = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --verify-green gauntletFast'
         for role in ("reviewer", "checker"):
             ev = {"hook_event_name": "PreToolUse", "agent_type": role, "tool_name": "Bash",
                   "cwd": core_dir, "tool_input": {"command": cmd}}
             r_guard = subprocess.run([sys.executable, "-I", os.path.join(p.root, "gauntlet", "hooks", "guard.py")],
-                                     input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                     input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     env=clean_guard_env)
             self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
+
+    def test_diff_digest_and_list_handle_unicode_spaces_untracked_deleted_renames_and_subdir(self):
+        import hashlib
+        p = Project(self.tmp.name)
+        kit.write(os.path.join(p.root, ".gitignore"), "build/\n")
+        kit.write(os.path.join(p.root, "src", "App.java"), "class App { int v = 1; }\n")
+        kit.write(os.path.join(p.root, "src", "Removed.java"), "class Removed {}\n")
+        moved_body = "package alpha;\npublic class Service {\n" + ("    int line = 1;\n" * 20) + "}\n"
+        kit.write(os.path.join(p.root, "src", "a", "Service.java"), moved_body)
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "base files")
+        p.git("branch", "-M", "base-branch")
+        p.git("checkout", "-q", "-b", "feat/digest")
+
+        kit.write(os.path.join(p.root, "src", "App.java"), "class App { int v = 2; }\n")
+        os.remove(os.path.join(p.root, "src", "Removed.java"))
+        # Move Service.java without `git mv` so rename detection would collapse old+new after `git add -A` without --no-renames
+        os.remove(os.path.join(p.root, "src", "a", "Service.java"))
+        kit.write(os.path.join(p.root, "src", "b", "Service.java"), moved_body)
+        kit.write(os.path.join(p.root, "docs", "Руководство по эксплуатации.md"), "# Эксплуатация\n")
+        p.git("add", "docs/Руководство по эксплуатации.md")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "tracked doc")
+        kit.write(os.path.join(p.root, "docs", "Новая таблица.md"), "# Таблица\n")
+        kit.write(os.path.join(p.root, "build", "ignored.tmp"), "skip\n")
+
+        expected_paths = [
+            "docs/Новая таблица.md",
+            "docs/Руководство по эксплуатации.md",
+            "src/App.java",
+            "src/Removed.java",
+            "src/a/Service.java",
+            "src/b/Service.java",
+        ]
+        expected_sha = hashlib.sha256(b"".join(x.encode("utf-8") + b"\0" for x in expected_paths)).hexdigest()[:16]
+        expected_head = f"M=6 sha256={expected_sha}"
+
+        # Dirty mtime of a tracked unchanged file to verify --diff-digest does NOT rewrite .git/index
+        os.utime(os.path.join(p.root, "docs", "Руководство по эксплуатации.md"), (1, 1))
+        idx_path = os.path.join(p.root, ".git", "index")
+        idx_before = open(idx_path, "rb").read()
+
+        for renames_cfg in ("true", "false"):
+            p.git("config", "diff.renames", renames_cfg)
+            r_root = self.cli(p, "--diff-digest", "base-branch")
+            self.assertEqual(r_root.returncode, 0, r_root.stderr)
+            self.assertEqual(r_root.stdout.strip(), expected_head)
+
+        self.assertEqual(open(idx_path, "rb").read(), idx_before, "--diff-digest rewrote .git/index")
+
+        r_sub = self.cli(p, "--diff-digest", "base-branch", "--list", cwd=os.path.join(p.root, "src"))
+        self.assertEqual(r_sub.returncode, 0, r_sub.stderr)
+        self.assertEqual(r_sub.stdout.splitlines(), [expected_head, *expected_paths])
+        self.assertNotIn("\\3", r_sub.stdout)  # no octal escaping of Cyrillic names
+
+        # Staging everything (`git add -A`) must keep the exact same M and sha256 under diff.renames=true and false
+        p.git("add", "-A")
+        for renames_cfg in ("true", "false"):
+            p.git("config", "diff.renames", renames_cfg)
+            r_staged = self.cli(p, "--diff-digest", "base-branch", "--list")
+            self.assertEqual(r_staged.returncode, 0, r_staged.stderr)
+            self.assertEqual(r_staged.stdout.splitlines(), [expected_head, *expected_paths])
+
+        # Fail-closed errors on missing --diff-digest when --list is passed or unresolvable base ref
+        r_list_only = self.cli(p, "--list")
+        self.assertEqual(r_list_only.returncode, 2)
+        r_bad_base = self.cli(p, "--diff-digest", "no-such-branch")
+        self.assertEqual(r_bad_base.returncode, 2)
+
+        # guard.py allows reviewer and checker to run --diff-digest and --list, and blocks writes even if outer env has GAUNTLET_GUARD=off
+        clean_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean_env["CLAUDE_PROJECT_DIR"] = p.root
+        for cmd in (
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest base-branch',
+            'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest base-branch --list',
+        ):
+            for role in ("reviewer", "checker"):
+                ev = {"hook_event_name": "PreToolUse", "agent_type": role, "tool_name": "Bash",
+                      "cwd": p.root, "tool_input": {"command": cmd}}
+                r_guard = subprocess.run([sys.executable, "-I", os.path.join(p.root, "gauntlet", "hooks", "guard.py")],
+                                         input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                         env=clean_env)
+                self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
+
+        # Submodule gitlink update MUST NOT disappear when local `diff.ignoreSubmodules=all` is configured
+        sub_p = Project(os.path.join(self.tmp.name, "submod"))
+        sha_a = sub_p.git("rev-parse", "HEAD").strip()
+        kit.write(os.path.join(sub_p.root, "README.md"), "# Sub\n")
+        sub_p.git("add", "README.md")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "second")
+        sha_b = sub_p.git("rev-parse", "HEAD").strip()
+        kit.write(os.path.join(sub_p.root, ".gitmodules"), '[submodule "lib"]\n\tpath = lib\n\turl = ./lib\n')
+        sub_p.git("add", ".gitmodules")
+        sub_p.git("update-index", "--add", "--cacheinfo", f"160000,{sha_a},lib")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "add gitlink")
+        sub_p.git("branch", "-M", "sub-base")
+        sub_p.git("checkout", "-q", "-b", "feat/bump-sub")
+        sub_p.git("update-index", "--cacheinfo", f"160000,{sha_b},lib")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "bump gitlink")
+        sub_p.git("config", "diff.ignoreSubmodules", "all")
+        r_submod = self.cli(sub_p, "--diff-digest", "sub-base", "--list")
+        self.assertEqual(r_submod.returncode, 0, r_submod.stderr)
+        sub_sha = hashlib.sha256(b"lib\0").hexdigest()[:16]
+        self.assertEqual(r_submod.stdout.splitlines(), [f"M=1 sha256={sub_sha}", "lib"])
+
+        # Unwritable / nonexistent tempfile.tempdir falls back cleanly without GIT_INDEX_FILE or Python traceback
+        r_notmp = subprocess.run(
+            [
+                sys.executable, "-I", "-B", "-c",
+                "import runpy, sys, tempfile; tempfile.tempdir = '/nonexistent-gauntlet-tmp-dir'; "
+                f"sys.argv = ['stop_gate.py', '--diff-digest', 'sub-base', '--list']; "
+                f"runpy.run_path({os.path.join(sub_p.root, 'gauntlet', 'hooks', 'stop_gate.py')!r}, run_name='__main__')",
+            ],
+            cwd=sub_p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_notmp.returncode, 0, r_notmp.stderr)
+        self.assertNotIn("Traceback", r_notmp.stderr)
+        self.assertEqual(r_notmp.stdout.splitlines(), [f"M=1 sha256={sub_sha}", "lib"])
+
+        # Missing `git` executable (OSError) exits 2 with clean diagnostic on stderr and no Python traceback
+        r_nogit = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join(sub_p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--diff-digest", "sub-base"],
+            cwd=sub_p.root, env={"PATH": "/nonexistent-bin"}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_nogit.returncode, 2)
+        self.assertNotIn("Traceback", r_nogit.stderr)
+        self.assertIn("cannot run git", r_nogit.stderr)
 
 
 if __name__ == "__main__":

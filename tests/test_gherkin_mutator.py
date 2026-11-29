@@ -2635,6 +2635,300 @@ public class XmlDriver {{
         self.assertEqual(0, r_gen.returncode, r_gen.stdout + r_gen.stderr)
         self.assertIn("2 mutant(s) + 2 control(s)", r_gen.stdout)
 
+    def test_weighted_lpt_shard_balancing_from_feature_timings_acceptance_ndjson_and_cold_start(self):
+        # Four features: f_a (1 row -> 2 mutants + 2 controls = 4 scenarios),
+        #                f_b, f_c, f_d (2 rows each -> 4 mutants + 4 controls = 8 scenarios each).
+        self.write_sized_feature("f_a.feature", 1)
+        self.write_sized_feature("f_b.feature", 2)
+        self.write_sized_feature("f_c.feature", 2)
+        self.write_sized_feature("f_d.feature", 2)
+
+        # Baseline single-shard manifest to verify cN/m*/zN IDs and composition never change across shard modes
+        code_1, out_1 = tool("generate", "--features", "features", "--out", "mutants-1",
+                             "--shards", "1", "--root", self.dir, cwd=self.dir)
+        self.assertEqual(0, code_1, out_1)
+        manifest_single = kit.read(self.path("mutants-1", "manifest.tsv"))
+
+        def feature_to_shard(mutants_dir):
+            rows = [r.split("\t") for r in kit.read(os.path.join(mutants_dir, "manifest.tsv")).splitlines()[1:] if r]
+            id_to_feat = {r[0]: r[1] for r in rows}
+            mapping = {}
+            for shard in ("s1", "s2"):
+                shard_dir = os.path.join(mutants_dir, shard)
+                for fname in os.listdir(shard_dir):
+                    if fname.endswith(".feature"):
+                        cid = fname[:-len(".feature")]
+                        if cid in id_to_feat:
+                            mapping.setdefault(id_to_feat[cid], set()).add(shard)
+            for feat, shards in mapping.items():
+                self.assertEqual(1, len(shards), f"{feat} split across {shards}")
+            return {feat: next(iter(shards)) for feat, shards in mapping.items()}
+
+        # (c) Cold start & corrupt/zero rows in gherkin-feature-timings.tsv fail-open to 1.0 * (mutants + controls)
+        #     with lexicographical tie-breaking: f_b (8) -> s1, f_c (8) -> s2, f_d (8) -> s1 (16), f_a (4) -> s2 (12).
+        corrupt_tsv = self.path("custom-cfg", "corrupt-timings.tsv")
+        write(corrupt_tsv, (
+            "# comment\n"
+            "broken_columns_only\n"
+            "features/f_a.feature\t0\t5\n"
+            "features/f_b.feature\t12.5\t0\n"
+            "features/f_c.feature\t-4.0\t2\n"
+            "features/f_d.feature\tnot_a_number\t3\n"
+        ))
+        code_cold, out_cold = tool("generate", "--features", "features", "--out", "mutants-cold",
+                                   "--shards", "2", "--root", self.dir, "--feature-timings", corrupt_tsv, cwd=self.dir)
+        self.assertEqual(0, code_cold, out_cold)
+        self.assertIn("[weights: cold-start]", out_cold)
+        self.assertEqual(manifest_single, kit.read(self.path("mutants-cold", "manifest.tsv")))
+        self.assertEqual(feature_to_shard(self.path("mutants-cold")), {
+            "features/f_b.feature": "s1",
+            "features/f_c.feature": "s2",
+            "features/f_d.feature": "s1",
+            "features/f_a.feature": "s2",
+        })
+
+        # (b) Fallback to --acceptance-messages directory (placed OUTSIDE the default build/ path so dropping the CLI
+        #     option would miss it): f_b runs 1st (100 ms), f_a runs 2nd (50 s -> 50 * 4 = 200 s), f_c/f_d 100 ms,
+        #     so LPT isolates f_a in s1 and groups f_b, f_c, f_d into s2!
+        acc_dir = self.path("custom-acc-msgs")
+        acc_ndjson = os.path.join(acc_dir, "jvm-1.ndjson")
+        acc_evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+        t_ms = 0
+        for idx, (fname, dur_ms) in enumerate((("f_b.feature", 100), ("f_a.feature", 50_000),
+                                               ("f_c.feature", 100), ("f_d.feature", 100))):
+            f_uri = pathlib.Path(self.path("features", fname)).resolve().as_uri()
+            acc_evs.append({"pickle": {"id": f"pk-{idx}", "uri": f_uri, "name": fname, "astNodeIds": []}})
+            acc_evs.append({"testCase": {"id": f"tc-{idx}", "pickleId": f"pk-{idx}", "testSteps": []}})
+            acc_evs.append({"testCaseStarted": {"id": f"run-{idx}", "testCaseId": f"tc-{idx}", "timestamp": stamp(t_ms)}})
+            acc_evs.append({"testCaseFinished": {"testCaseStartedId": f"run-{idx}", "timestamp": stamp(t_ms + dur_ms)}})
+            t_ms += dur_ms + 10
+        write(acc_ndjson, "".join(json.dumps(e) + "\n" for e in acc_evs))
+
+        code_acc, out_acc = tool("generate", "--features", "features", "--out", "mutants-acc",
+                                 "--shards", "2", "--root", self.dir, "--feature-timings", corrupt_tsv,
+                                 "--acceptance-messages", acc_dir, cwd=self.dir)
+        self.assertEqual(0, code_acc, out_acc)
+        self.assertIn("[weights: acceptance]", out_acc)
+        self.assertEqual(manifest_single, kit.read(self.path("mutants-acc", "manifest.tsv")))
+        self.assertEqual(feature_to_shard(self.path("mutants-acc")), {
+            "features/f_a.feature": "s1",
+            "features/f_b.feature": "s2",
+            "features/f_c.feature": "s2",
+            "features/f_d.feature": "s2",
+        })
+
+        # (a) Valid entries in --feature-timings override a valid --acceptance-messages stream (`acc_dir`, where f_a
+        #     is 50 s heavy and f_c is 100 ms light) so f_c (100 s/scenario in TSV) goes to s1 and f_a/f_b/f_d to s2:
+        full_tsv = self.path("custom-cfg", "full-timings.tsv")
+        write(full_tsv, (
+            "features/f_c.feature\t300.0\t3\n"
+            "features/f_a.feature\t0.4\t4\n"
+            "features/f_b.feature\t0.8\t8\n"
+            "features/f_d.feature\t0.8\t8\n"
+        ))
+        code_tsv, out_tsv = tool("generate", "--features", "features", "--out", "mutants-tsv",
+                                 "--shards", "2", "--root", self.dir, "--feature-timings", full_tsv,
+                                 "--acceptance-messages", acc_dir, cwd=self.dir)
+        self.assertEqual(0, code_tsv, out_tsv)
+        self.assertIn("[weights: history]", out_tsv)
+        self.assertEqual(manifest_single, kit.read(self.path("mutants-tsv", "manifest.tsv")))
+        self.assertEqual(feature_to_shard(self.path("mutants-tsv")), {
+            "features/f_c.feature": "s1",
+            "features/f_b.feature": "s2",
+            "features/f_d.feature": "s2",
+            "features/f_a.feature": "s2",
+        })
+
+        # Running from a parent working directory with `--root <app> --features <app>/features` normalizes feature keys
+        # relative to `--root` and produces the exact same shard assignment (`f_c` alone in `s1`)
+        parent_dir = os.path.dirname(self.dir)
+        app_name = os.path.basename(self.dir)
+        code_parent, out_parent = tool(
+            "generate", "--root", app_name, "--features", f"{app_name}/features",
+            "--out", f"{app_name}/mutants-parent", "--shards", "2",
+            "--feature-timings", full_tsv, "--acceptance-messages", acc_dir, cwd=parent_dir,
+        )
+        self.assertEqual(0, code_parent, out_parent)
+        self.assertIn("(2 shards: s1=8, s2=20) [weights: history]", out_parent)
+
+    def test_acceptance_warmup_spike_and_partial_history_do_not_skew_shards(self):
+        # 1. Warmup spike on the 1st JVM scenario (8 identical 2-row features = 8 scenarios each; 1st scenario 2200 ms,
+        #    other 15 scenarios 200 ms) must still split 32 / 32 instead of starving shard 1 (8 / 56).
+        w_dir = self.path("warmup-proj")
+        for i in range(1, 9):
+            body = "\n".join(f"      | {r} | {r * 2} |" for r in range(1, 3))
+            write(os.path.join(w_dir, "features", f"u{i}.feature"),
+                  f"Feature: U{i}\n  Scenario Outline: s\n    Given a is <a>\n    Then b is <b>\n"
+                  f"    Examples:\n      | a | b |\n{body}\n")
+        w_evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+        t_ms, seq = 0, 0
+        for i in range(1, 9):
+            f_uri = pathlib.Path(os.path.join(w_dir, "features", f"u{i}.feature")).resolve().as_uri()
+            for r in range(2):
+                dur = 2200 if seq == 0 else 200
+                w_evs.append({"pickle": {"id": f"p-{seq}", "uri": f_uri, "name": f"u{i}-{r}", "astNodeIds": []}})
+                w_evs.append({"testCase": {"id": f"t-{seq}", "pickleId": f"p-{seq}", "testSteps": []}})
+                w_evs.append({"testCaseStarted": {"id": f"s-{seq}", "testCaseId": f"t-{seq}", "timestamp": stamp(t_ms)}})
+                w_evs.append({"testCaseFinished": {"testCaseStartedId": f"s-{seq}", "timestamp": stamp(t_ms + dur)}})
+                t_ms += dur + 5
+                seq += 1
+        w_acc = os.path.join(w_dir, "acc-msgs")
+        write(os.path.join(w_acc, "jvm-1.ndjson"), "".join(json.dumps(e) + "\n" for e in w_evs))
+        code_w, out_w = tool("generate", "--features", "features", "--out", "mutants",
+                             "--shards", "2", "--root", w_dir, "--acceptance-messages", w_acc, cwd=w_dir)
+        self.assertEqual(0, code_w, out_w)
+        self.assertIn("(2 shards: s1=32, s2=32) [weights: acceptance]", out_w)
+
+        # 2. Partial history without acceptance stream: 3 features with 0.05 s/scenario history (10 rows = 40 scenarios)
+        #    and 1 new feature without data (3 rows = 12 scenarios) uses median known rate (0.05 s), giving 80 / 52.
+        p_dir = self.path("partial-proj")
+        for idx, rows in (("h1", 10), ("h2", 10), ("h3", 10), ("newf", 3)):
+            body = "\n".join(f"      | {r} | {r * 2} |" for r in range(1, rows + 1))
+            write(os.path.join(p_dir, "features", f"{idx}.feature"),
+                  f"Feature: {idx}\n  Scenario Outline: s\n    Given a is <a>\n    Then b is <b>\n"
+                  f"    Examples:\n      | a | b |\n{body}\n")
+        p_tsv = os.path.join(p_dir, "partial.tsv")
+        write(p_tsv, (
+            "features/h1.feature\t2.0\t40\n"
+            "features/h2.feature\t2.0\t40\n"
+            "features/h3.feature\t2.0\t40\n"
+        ))
+        code_p, out_p = tool("generate", "--features", "features", "--out", "mutants",
+                             "--shards", "2", "--root", p_dir, "--feature-timings", p_tsv, cwd=p_dir)
+        self.assertEqual(0, code_p, out_p)
+        self.assertIn("(2 shards: s1=80, s2=52) [weights: history]", out_p)
+
+        # 3. Scale calibration in `history+acceptance`: 8 identical 5-row features (`k1..k8`, 20 scenarios each);
+        #    `k1` has TSV history `12.4 s / 20` (0.62 s/scenario) while all 8 have `100 ms` (0.1 s/scenario) in
+        #    acceptance NDJSON. Scaling `accRate` by `median(histRate / accRate) = 6.2` splits evenly `s1=80, s2=80`
+        #    instead of skewing `s1=20, s2=140`.
+        cal_dir = self.path("calibrate-proj")
+        cal_evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+        ct_ms, cseq = 0, 0
+        for i in range(1, 9):
+            body = "\n".join(f"      | {r} | {r * 2} |" for r in range(1, 6))
+            fpath = os.path.join(cal_dir, "features", f"k{i}.feature")
+            write(fpath, f"Feature: K{i}\n  Scenario Outline: s\n    Given a is <a>\n    Then b is <b>\n"
+                         f"    Examples:\n      | a | b |\n{body}\n")
+            f_uri = pathlib.Path(fpath).resolve().as_uri()
+            for r in range(5):
+                cal_evs.append({"pickle": {"id": f"cp-{cseq}", "uri": f_uri, "name": f"k{i}-{r}", "astNodeIds": []}})
+                cal_evs.append({"testCase": {"id": f"ct-{cseq}", "pickleId": f"cp-{cseq}", "testSteps": []}})
+                cal_evs.append({"testCaseStarted": {"id": f"cs-{cseq}", "testCaseId": f"ct-{cseq}", "timestamp": stamp(ct_ms)}})
+                cal_evs.append({"testCaseFinished": {"testCaseStartedId": f"cs-{cseq}", "timestamp": stamp(ct_ms + 100)}})
+                ct_ms += 105
+                cseq += 1
+        cal_acc = os.path.join(cal_dir, "acc-msgs")
+        write(os.path.join(cal_acc, "jvm-1.ndjson"), "".join(json.dumps(e) + "\n" for e in cal_evs))
+        cal_tsv = os.path.join(cal_dir, "k1-only.tsv")
+        write(cal_tsv, "features/k1.feature\t12.4\t20\n")
+        code_cal, out_cal = tool(
+            "generate", "--features", "features", "--out", "mutants",
+            "--shards", "2", "--root", cal_dir, "--feature-timings", cal_tsv,
+            "--acceptance-messages", cal_acc, cwd=cal_dir,
+        )
+        self.assertEqual(0, code_cal, out_cal)
+        self.assertIn("(2 shards: s1=80, s2=80) [weights: history+acceptance]", out_cal)
+
+    def test_verdict_saves_and_merges_feature_timings_tsv_only_on_clean_runs_and_explicit_or_build_paths(self):
+        self.write_sized_feature("alpha.feature", 1)
+        self.write_sized_feature("beta.feature", 1)
+        mutants_dir = self.path("work", "mutants-custom")
+        results_dir = self.path("work", "results")
+        msgs_dir = self.path("work", "messages")
+        timings_tsv = self.path("custom-timings", "gherkin-feature-timings.tsv")
+        other_cwd = self.path("other-cwd")
+        os.makedirs(other_cwd, exist_ok=True)
+
+        code_g1, out_g1 = tool("generate", "--features", "features", "--out", mutants_dir,
+                               "--root", self.dir, cwd=self.dir)
+        self.assertEqual(0, code_g1, out_g1)
+        write_results(results_dir, [
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+            (control_name("c2"), PASSED), (control_name("z2"), PASSED),
+            (mutant_name(3), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m3")))),
+            (mutant_name(4), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m4")))),
+        ])
+        write_messages(os.path.join(msgs_dir, "jvm-1.ndjson"), [
+            generated("c1", 0, 2000), generated("m1", 2010, 4010),
+            generated("m2", 4020, 6020), generated("z1", 6030, 8030),
+            generated("c2", 8040, 8540), generated("m3", 8550, 9050),
+            generated("m4", 9060, 9560), generated("z2", 9570, 10070),
+        ])
+
+        # 1. Arbitrary `--mutants work/mutants-custom` without `--feature-timings` from another cwd must NOT pollute <cwd>/build
+        code_v_custom, out_v_custom = tool("verdict", "--mutants", mutants_dir, "--results", results_dir,
+                                           "--messages", msgs_dir, cwd=other_cwd)
+        self.assertEqual(0, code_v_custom, out_v_custom)
+        self.assertFalse(os.path.exists(os.path.join(other_cwd, "build")), "verdict polluted <cwd>/build")
+
+        # 2. Explicit `--feature-timings` writes to the exact requested path (fails if GherkinCli drops the option)
+        code_v1, out_v1 = tool("verdict", "--mutants", mutants_dir, "--results", results_dir,
+                               "--messages", msgs_dir, "--feature-timings", timings_tsv, cwd=other_cwd)
+        self.assertEqual(0, code_v1, out_v1)
+        self.assertTrue(os.path.isfile(timings_tsv))
+        lines_1 = [r.split("\t") for r in kit.read(timings_tsv).splitlines() if r]
+        by_key_1 = {r[0]: (float(r[1]), int(r[2])) for r in lines_1}
+        self.assertAlmostEqual(8.0, by_key_1["features/alpha.feature"][0], places=3)
+        self.assertEqual(4, by_key_1["features/alpha.feature"][1])
+        self.assertAlmostEqual(2.0, by_key_1["features/beta.feature"][0], places=3)
+        self.assertEqual(4, by_key_1["features/beta.feature"][1])
+
+        # 3. Second run with scope=changed (only beta.feature) under standard build/gherkin-mutation/mutants layout
+        std_mutants = self.path("build", "gherkin-mutation", "mutants")
+        std_timings = self.path("build", "gauntlet", "gherkin-feature-timings.tsv")
+        write(std_timings, kit.read(timings_tsv))
+        only_beta = self.path("only-beta.nul")
+        with open(only_beta, "wb") as f:
+            f.write(b"features/beta.feature\0")
+        shutil.rmtree(results_dir)
+        shutil.rmtree(msgs_dir)
+        code_g2, out_g2 = tool("generate", "--features", "features", "--out", std_mutants,
+                               "--only-file", only_beta, "--root", self.dir, cwd=self.dir)
+        self.assertEqual(0, code_g2, out_g2)
+        self.assertTrue(os.path.isfile(std_timings), "generate wipe of mutants/ deleted gherkin-feature-timings.tsv")
+
+        write_results(results_dir, [
+            (control_name("c1"), PASSED), (control_name("z1"), PASSED),
+            (mutant_name(1), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "boom", (GLUE_FRAME, step_frame(5, "m2")))),
+        ])
+        write_messages(os.path.join(msgs_dir, "jvm-1.ndjson"), [
+            generated("c1", 0, 1000), generated("m1", 1010, 2010),
+            generated("m2", 2020, 3020), generated("z1", 3030, 4030),
+        ])
+        code_v2, out_v2 = tool("verdict", "--mutants", std_mutants, "--results", results_dir,
+                               "--messages", msgs_dir, cwd=other_cwd)
+        self.assertEqual(0, code_v2, out_v2)
+        lines_2 = [r.split("\t") for r in kit.read(std_timings).splitlines() if r]
+        by_key_2 = {r[0]: (float(r[1]), int(r[2])) for r in lines_2}
+        self.assertAlmostEqual(8.0, by_key_2["features/alpha.feature"][0], places=3)
+        self.assertEqual(4, by_key_2["features/alpha.feature"][1])
+        self.assertAlmostEqual(4.0, by_key_2["features/beta.feature"][0], places=3)
+        self.assertEqual(4, by_key_2["features/beta.feature"][1])
+
+        # 4. A broken run (control fails in 3 ms because environment is down) must NOT overwrite 4.0 s history with 0.012 s
+        shutil.rmtree(results_dir)
+        shutil.rmtree(msgs_dir)
+        write_results(results_dir, [
+            (control_name("c1"), thrown(ASSERTION, "env down", (GLUE_FRAME, step_frame(4, "c1")))),
+            (control_name("z1"), thrown(ASSERTION, "env down", (GLUE_FRAME, step_frame(4, "z1")))),
+            (mutant_name(1), thrown(ASSERTION, "env down", (GLUE_FRAME, step_frame(4, "m1")))),
+            (mutant_name(2), thrown(ASSERTION, "env down", (GLUE_FRAME, step_frame(5, "m2")))),
+        ])
+        write_messages(os.path.join(msgs_dir, "jvm-1.ndjson"), [
+            generated("c1", 0, 3), generated("m1", 4, 7),
+            generated("m2", 8, 11), generated("z1", 12, 15),
+        ])
+        code_v_red, _ = tool("verdict", "--mutants", std_mutants, "--results", results_dir,
+                             "--messages", msgs_dir, cwd=other_cwd)
+        self.assertEqual(1, code_v_red)
+        by_key_after_red = {r[0]: (float(r[1]), int(r[2])) for r in
+                            (x.split("\t") for x in kit.read(std_timings).splitlines() if x)}
+        self.assertAlmostEqual(4.0, by_key_after_red["features/beta.feature"][0], places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

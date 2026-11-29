@@ -691,7 +691,8 @@ background: false
 Ты — **reviewer** набора gauntlet в Qwen Code.
 
 ## Твоя роль — файл набора
-Первым действием прочитай `.claude/agents/reviewer.md` целиком (`read_file`; заголовок между `---` пропусти) и
+Первым действием прочитай `.claude/agents/reviewer.md` целиком (`read_file`; заголовок между `---` пропусти;
+`gauntlet/subagents.md` целиком не загружай — все правила уже в `reviewer.md`) и
 следуй ему буквально: что собирать, что искать и форма вывода — там. Этот файл добавляет только замены механизмов
 Qwen Code и правило тщательности. Не смог прочитать роль — остановись и скажи об этом.
 
@@ -705,17 +706,17 @@ Qwen Code и правило тщательности. Не смог прочит
 ## Тщательность (ядро, карточка 4.5)
 Правило тщательности из `QWEN.md` (раздел 3) действует полностью. Приписка Qwen Code «используй инструменты, только
 когда необходимо» здесь значит: осмотреть надо всё из чек-листа. Чек-лист:
-1. Весь дифф: `git diff $(git merge-base <база> HEAD)` и `git ls-files --others --exclude-standard` — каждый файл
-   прочитан (N из N, список).
+1. Весь дифф: `stop_gate.py --diff-digest <база> --list` и `git -c core.quotePath=false diff $(git merge-base <база> HEAD)` — каждый файл
+   осмотрен по правилам `reviewer.md` (`N из M`).
 2. Затронутые фичи и политика архитектуры модуля — прочитаны (`файл:строка`).
 3. Каждое решение, опирающееся на поведение фреймворка или протокола, — источник версии сборки с цитатой; нет
    источника — находка major (роль, раздел «Gather evidence first»).
 4. Пункты 1–10 раздела «Look for» роли — по каждому: что осмотрено и что найдено, или «не применимо, потому что …».
 
 ## Итоговое сообщение
-Форма роли без изменений (`VERDICT: …`, нумерованные находки, `Residual risks`), и в ней:
+Форма роли без изменений (`VERDICT: …`, нумерованные находки, `Осмотрено: …`, `Residual risks`), и в ней:
 - каждая находка — с воспроизведением (команда и вывод) или `файл:строка` и цитатой;
-- `APPROVED` — только с перечнем осмотренного: «файлы диффа: N из N» и список;
+- `APPROVED` — только при `N == M` (при `M <= 15` список путей после «—», при `M > 15` допустим компактный `sha256=<16 hex> по stop_gate.py --diff-digest <база>`, при `N < M` перечисляются непрочитанные пути);
 - после `Residual risks` — раздел «Не проверено» в формате `QWEN.md` (раздел 4): что, почему, чем грозит;
 - первой строкой после `VERDICT` — доказательство чтения роли: `.claude/agents/reviewer.md:<строка>`: «<цитата>».
 ```
@@ -1033,7 +1034,11 @@ background: true
       "Bash(rg *)",
       "Bash(unzip -l *)",
       "Bash(unzip -p *)",
-      "Bash(python3 gauntlet/hooks/stop_gate.py --verify-ran *)"
+      "Bash(python3 gauntlet/hooks/stop_gate.py --verify-ran *)",
+      "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\" *)",
+      "Bash(python3 gauntlet/tools/prose_check.py *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\" *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

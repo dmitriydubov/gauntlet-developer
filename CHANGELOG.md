@@ -81,7 +81,7 @@
 | `gauntlet/gradle/gherkin-tasks.gradle` | 21551 | 21837 |
 | `gauntlet/gradle/pit.gradle` | 9956 | 10106 |
 | `gauntlet/hooks/guard.py` | 141909 | 143981 |
-| `gauntlet/hooks/host_sizing.py` | — | 44101 |
+| `gauntlet/hooks/host_sizing.py` | — | 48709 |
 | `gauntlet/hooks/selftest.py` | 191585 | 192655 |
 | `gauntlet/hooks/session_start.sh` | 4767 | 4965 |
 | `gauntlet/hooks/stop_gate.py` | 33998 | 34692 |

@@ -1715,6 +1715,16 @@ def is_schema_descriptor(value):
     return isinstance(value, dict) and ("type" in value or "$schema" in value or "properties" in value)
 
 
+def flatten_events(items):
+    out = []
+    for item in items:
+        if isinstance(item, list):
+            out.extend(flatten_events(item))
+        else:
+            out.append(item)
+    return out
+
+
 def collect_meta(node, found):
     if isinstance(node, dict):
         found.append(node)
@@ -1803,7 +1813,7 @@ def main(argv):
     run, project = argv[0], (argv[1] if len(argv) > 1 else os.getcwd())
     found = []
     flags = []
-    events = objects(run, flags)
+    events = flatten_events(objects(run, flags))
     for obj in events:
         collect_meta(obj, found)
     reports = extract_response_reports(events, flags)

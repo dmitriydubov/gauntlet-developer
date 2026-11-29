@@ -425,7 +425,7 @@ class HostSizingFormulas(unittest.TestCase):
             r_human = kit.run([sys.executable, "-I", "-B", script, "--no-docker"], cwd=repo, env=env)
             self.assertEqual(r_human.code, 0, r_human)
             u_cmd = [l.split("user-wide :", 1)[1].strip() for l in r_human.out.splitlines() if "user-wide :" in l][0]
-            self.assertIn(".tmp\"", u_cmd)
+            self.assertIn("mktemp", u_cmd)
             self.assertIn("--target-layer user", u_cmd)
             r_u = subprocess.run(["bash", "-c", u_cmd], cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             self.assertEqual(r_u.returncode, 0, r_u.stderr)
@@ -442,6 +442,138 @@ class HostSizingFormulas(unittest.TestCase):
             after_r = kit.read(repo_hp)
             self.assertIn("gherkin.maxHeapSize=4096g", after_r)
             self.assertIn("gherkin.shards=1", after_r)
+
+    def test_save_preserves_0600_mode_refuses_symlinks_and_unreadable_files_and_handles_concurrent_saves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            xdg = os.path.join(home, ".config")
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            git(repo, "init", "-q", "-b", "main")
+            shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(repo, "gauntlet"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
+            env.update(HOME=home, XDG_CONFIG_HOME=xdg)
+            script = os.path.join(repo, "gauntlet", "hooks", "host_sizing.py")
+
+            user_hp = os.path.join(xdg, "gauntlet", "host.properties")
+            kit.write(user_hp, "gherkin.maxHeapSize=8g\n")
+            os.chmod(user_hp, 0o600)
+
+            r_human = kit.run([sys.executable, "-I", "-B", script, "--no-docker"], cwd=repo, env=env)
+            self.assertEqual(r_human.code, 0, r_human)
+            u_cmd = [l.split("user-wide :", 1)[1].strip() for l in r_human.out.splitlines() if "user-wide :" in l][0]
+            r_cmd = [l.split("repo-wide :", 1)[1].strip() for l in r_human.out.splitlines() if "repo-wide :" in l][0]
+
+            # 1. Preserves 0600 permissions even under umask 022 (#4729296619)
+            r_mode = subprocess.run(["bash", "-c", f"umask 022 && {u_cmd}"], cwd=repo, env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertEqual(r_mode.returncode, 0, r_mode.stderr)
+            self.assertEqual(os.stat(user_hp).st_mode & 0o777, 0o600)
+            self.assertIn("gherkin.maxHeapSize=8g", kit.read(user_hp))
+
+            # 2. Refuses to overwrite a symlink and leaves both symlink and target untouched (#4729296619)
+            dotfiles_hp = os.path.join(tmp, "dotfiles-host.properties")
+            kit.write(dotfiles_hp, "gherkin.maxHeapSize=12g\n")
+            repo_hp = os.path.join(repo, ".git", "gauntlet-hook", "host.properties")
+            os.makedirs(os.path.dirname(repo_hp), exist_ok=True)
+            os.symlink(dotfiles_hp, repo_hp)
+            r_sym = subprocess.run(["bash", "-c", r_cmd], cwd=repo, env=env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertNotEqual(r_sym.returncode, 0)
+            self.assertIn("symlink", r_sym.stderr)
+            self.assertTrue(os.path.islink(repo_hp))
+            self.assertEqual(kit.read(dotfiles_hp), "gherkin.maxHeapSize=12g\n")
+            os.unlink(repo_hp)
+
+            # 3. Fails closed on unreadable existing profile without overwriting it (#4729296611)
+            if hasattr(os, "geteuid") and os.geteuid() != 0:
+                before_unreadable = kit.read(user_hp)
+                os.chmod(user_hp, 0o000)
+                try:
+                    r_emit_err = kit.run([sys.executable, "-I", "-B", script, "--no-docker",
+                                          "--emit-properties", "--target-layer", "user"], cwd=repo, env=env)
+                    self.assertNotEqual(r_emit_err.code, 0)
+                    r_save_err = subprocess.run(["bash", "-c", u_cmd], cwd=repo, env=env,
+                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    self.assertNotEqual(r_save_err.returncode, 0)
+                finally:
+                    os.chmod(user_hp, 0o600)
+                self.assertEqual(kit.read(user_hp), before_unreadable)
+            else:
+                # Root can read 0000 files; test IsADirectoryError path instead so root CI also verifies fail-closed
+                dir_hp = os.path.join(repo, ".git", "gauntlet-hook", "host.properties")
+                os.makedirs(dir_hp, exist_ok=True)
+                r_dir_err = kit.run([sys.executable, "-I", "-B", script, "--no-docker",
+                                     "--emit-properties", "--target-layer", "repo"], cwd=repo, env=env)
+                self.assertNotEqual(r_dir_err.code, 0)
+                os.rmdir(dir_hp)
+
+            # 4. Concurrent Save invocations use unique mktemp files without colliding or corrupting content (#4729296616)
+            r_cons = kit.run([sys.executable, "-I", "-B", script, "--no-docker", "--profile", "conservative"],
+                             cwd=repo, env=env)
+            u_cmd_cons = [l.split("user-wide :", 1)[1].strip() for l in r_cons.out.splitlines() if "user-wide :" in l][0]
+            procs = [
+                subprocess.Popen(["bash", "-c", u_cmd if i % 2 == 0 else u_cmd_cons], cwd=repo, env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                for i in range(6)
+            ]
+            for p in procs:
+                _, err = p.communicate()
+                self.assertEqual(p.returncode, 0, err)
+            leftovers = [n for n in os.listdir(os.path.dirname(user_hp)) if n != "host.properties"]
+            self.assertEqual(leftovers, [])
+            final_lines = [l for l in kit.read(user_hp).splitlines() if l and not l.startswith("#")]
+            self.assertEqual(sorted(l.split("=", 1)[0] for l in final_lines),
+                             ["gherkin.maxHeapSize", "gherkin.shards", "pit.threads"])
+
+    def test_target_layer_user_uses_user_heap_without_repo_override_and_shows_user_wide_preview(self):
+        # Reproduces Round 3 #4729296621: 4 CPU / 16 GiB with user gherkin.maxHeapSize=10g and repo gherkin.maxHeapSize=2g
+        hs = host_sizing_mod()
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            xdg = os.path.join(home, ".config")
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(repo)
+            git(repo, "init", "-q", "-b", "main")
+            shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(repo, "gauntlet"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            kit.write(os.path.join(repo, "gauntlet", "config", "gauntlet.properties"), "gherkin.maxHeapSize=2g\n")
+
+            meminfo = os.path.join(tmp, "meminfo")
+            kit.write(meminfo, f"MemTotal: {16 * 1024 * 1024} kB\nMemAvailable: {15 * 1024 * 1024} kB\n")
+            self_cg = os.path.join(tmp, "self-cgroup")
+            kit.write(self_cg, "0::/\n")
+            probe = hs.probe_environment(
+                platform_name="linux", os_cpus=4, affinity_cpus=4,
+                proc_meminfo_path=meminfo, proc_self_cgroup_path=self_cg,
+                cgroup_root=os.path.join(tmp, "no-cg"),
+                docker_probe={"available": False, "reason": "skipped"},
+                env={},
+            )
+            rec_repo = hs.recommend(probe, host_props={"gherkin.maxHeapSize": "2g"})
+            rec_user = hs.recommend(probe, host_props={"gherkin.maxHeapSize": "10g"})
+            self.assertEqual(rec_repo["recommendations"]["safe"]["gherkinShards"], 2)
+            self.assertEqual(rec_user["recommendations"]["safe"]["gherkinShards"], 1)
+            human = hs.format_human(rec_repo, project_dir=repo, env={"HOME": home, "XDG_CONFIG_HOME": xdg}, rec_user=rec_user)
+            self.assertIn("user-wide    ->", human)
+            self.assertIn("safe: gherkin.shards=1", human)
+            self.assertIn("gherkin.maxHeapSize=10g", human)
+
+            # End-to-end CLI check: user has 4096g (-> 1 shard), repo has 128m (-> >1 shards on multi-core);
+            # Save user-wide must compute with user's 4096g (-> 1 shard), NOT repo's 128m!
+            user_hp = os.path.join(xdg, "gauntlet", "host.properties")
+            repo_hp = os.path.join(repo, ".git", "gauntlet-hook", "host.properties")
+            kit.write(user_hp, "gherkin.maxHeapSize=4096g\n")
+            kit.write(repo_hp, "gherkin.maxHeapSize=128m\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("CI", "GITHUB_ACTIONS", "GAUNTLET_"))}
+            env.update(HOME=home, XDG_CONFIG_HOME=xdg)
+            script = os.path.join(repo, "gauntlet", "hooks", "host_sizing.py")
+            r_emit_u = kit.run([sys.executable, "-I", "-B", script, "--no-docker",
+                                "--emit-properties", "--target-layer", "user"], cwd=repo, env=env)
+            self.assertEqual(r_emit_u.code, 0, r_emit_u)
+            self.assertIn("gherkin.maxHeapSize=4096g", r_emit_u.out)
+            self.assertIn("gherkin.shards=1", r_emit_u.out)
 
     def test_remote_docker_daemon_separates_remote_container_ram_from_client_jvm_budget(self):
         hs = host_sizing_mod()
@@ -461,19 +593,24 @@ class HostSizingFormulas(unittest.TestCase):
         self.assertEqual(hs.ceiling_warnings(rec, requested_pit_threads=7), [])
         self.assertEqual(rec["recommendations"]["safe"]["gherkinShards"], 5)
 
-    def test_stopped_docker_holds_gherkin_shards_at_1_while_explicit_no_docker_uses_host_budget(self):
+    def test_stopped_docker_holds_both_shards_and_pit_threads_at_1_and_gauntlet_docker_off_still_probes_running_vm(self):
+        from unittest import mock
         hs = host_sizing_mod()
+        # 1. Stopped Docker on Mac 16 GiB / 12 CPU holds BOTH gherkin.shards=1 AND pit.threads=1 (#4729236893, #4729296625)
         probe_stopped = hs.probe_environment(
-            platform_name="darwin", os_cpus=12, affinity_cpus=None, darwin_mem_bytes=24 * GiB,
+            platform_name="darwin", os_cpus=12, affinity_cpus=None, darwin_mem_bytes=16 * GiB,
             docker_probe={"available": False, "reason": "docker info exited with 1"},
             env={},
         )
         rec_stopped = hs.recommend(probe_stopped, max_heap_str="2g")
-        self.assertEqual(rec_stopped["recommendations"]["safe"]["gherkinShards"], 1)
-        self.assertEqual(rec_stopped["bottlenecks"]["gherkinShards"], "docker_unavailable")
+        self.assertEqual(rec_stopped["recommendations"]["safe"], {"gherkinShards": 1, "pitThreads": 1})
+        self.assertEqual(rec_stopped["bottlenecks"], {"gherkinShards": "docker_unavailable", "pitThreads": "docker_unavailable"})
         self.assertFalse(rec_stopped["prompt_recommended"])
-        self.assertIn("gherkin.shards=1", hs.format_properties(rec_stopped, "safe"))
+        emitted = hs.format_properties(rec_stopped, "safe")
+        self.assertIn("gherkin.shards=1", emitted)
+        self.assertIn("pit.threads=1", emitted)
 
+        # 2. Explicit --no-docker ("skipped") uses full host budget
         probe_explicit_off = hs.probe_environment(
             platform_name="darwin", os_cpus=12, affinity_cpus=None, darwin_mem_bytes=24 * GiB,
             docker_probe={"available": False, "reason": "skipped"},
@@ -481,6 +618,26 @@ class HostSizingFormulas(unittest.TestCase):
         )
         rec_off = hs.recommend(probe_explicit_off, max_heap_str="2g")
         self.assertGreater(rec_off["recommendations"]["safe"]["gherkinShards"], 1)
+        self.assertGreater(rec_off["recommendations"]["safe"]["pitThreads"], 1)
+
+        # 3. GAUNTLET_DOCKER=off only disables auto-starting dockerd; already running Docker VM (4 GiB on 24 GiB Mac)
+        #    MUST still be probed and cap shards at 1 (#4729296624)
+        fake_info = subprocess.CompletedProcess(
+            args=["docker", "info"], returncode=0,
+            stdout=f"4\t{4 * GiB}\tcgroupfs\tDocker Desktop\n", stderr="",
+        )
+        fake_ctx = subprocess.CompletedProcess(
+            args=["docker", "context"], returncode=0, stdout="unix:///var/run/docker.sock\n", stderr="",
+        )
+        with mock.patch.object(hs.subprocess, "run", side_effect=[fake_info, fake_ctx]):
+            probe_gauntlet_off = hs.probe_environment(
+                platform_name="darwin", os_cpus=12, affinity_cpus=None, darwin_mem_bytes=24 * GiB,
+                docker_probe="auto", env={"GAUNTLET_DOCKER": "off"},
+            )
+        rec_gauntlet_off = hs.recommend(probe_gauntlet_off, max_heap_str="2g")
+        self.assertTrue(rec_gauntlet_off["docker"]["available"])
+        self.assertEqual(rec_gauntlet_off["docker"]["topology"], "separate_vm")
+        self.assertEqual(rec_gauntlet_off["recommendations"]["safe"]["gherkinShards"], 1)
 
     def test_windows_cross_drive_relpath_value_error_falls_back_to_absolute_script_path(self):
         from unittest import mock

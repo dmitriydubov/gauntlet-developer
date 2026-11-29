@@ -176,6 +176,35 @@ class AgyCardCheck(unittest.TestCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("card check: nothing flagged", r.out)
 
+    def test_top_level_json_array_of_events_is_flattened_and_validated(self):
+        events = [
+            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(valid_report(), ensure_ascii=False),
+                "json_schema": self.schema,
+            },
+        ]
+        arr_path = os.path.join(self.tmp.name, "array.json")
+        kit.write(arr_path, json.dumps(events, ensure_ascii=False, indent=2) + "\n")
+        r_ok = kit.run([sys.executable, "-I", CARD_CHECK, arr_path, self.project])
+        self.assertEqual(r_ok.code, 0, r_ok)
+        self.assertIn("card check: nothing flagged", r_ok.out)
+
+        bad_events = list(events[:-1]) + [
+            {
+                "type": "result",
+                "status": "SUCCESS",
+                "response": json.dumps(valid_report(card="draft"), ensure_ascii=False) + '\n{"card":"final"}',
+            }
+        ]
+        kit.write(arr_path, json.dumps(bad_events, ensure_ascii=False) + "\n")
+        r_bad = kit.run([sys.executable, "-I", CARD_CHECK, arr_path, self.project])
+        self.assertEqual(r_bad.code, 1, r_bad)
+        self.assertIn("FLAG report misses:", r_bad.out)
+
     def test_rendered_gemini_adapter_matches_template_and_files(self):
         rendered_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         before = kit.read(rendered_path)

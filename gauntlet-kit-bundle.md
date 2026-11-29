@@ -905,7 +905,7 @@ gauntlet/hooks/*.py gauntlet/install.sh`. Файлы `.claude/*`, `CLAUDE.md`, `
 - `gauntlet/gradle/tests.gradle` (18948 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (143981 байт)
-- `gauntlet/hooks/host_sizing.py` (44101 байт)
+- `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (192655 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (34692 байт)
@@ -10889,31 +10889,72 @@ def _normalize_host_keys_with_raw(raw_props, file_label=""):
     return out, raw_keys, conflicts
 
 
-def load_host_properties_details(project_dir=".", env=None):
+def _read_target_profile_strict(path, reject_symlink=True):
+    """Read an existing host.properties for --target-layer: only FileNotFoundError means 'create new'; symlinks (when
+    reject_symlink=True) and any other OSError print a diagnostic to stderr and fail closed before replacing the file."""
+    if not path:
+        sys.stderr.write("gauntlet: host_sizing: cannot resolve <git-common-dir> for --target-layer repo\n")
+        return False, None
+    if reject_symlink and os.path.islink(path):
+        real_p = os.path.realpath(path)
+        sys.stderr.write(
+            f"gauntlet: host_sizing: refusing to replace symlink '{path}' (points to '{real_p}'); "
+            f"update the target file directly.\n"
+        )
+        return False, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return True, f.read()
+    except FileNotFoundError:
+        return True, None
+    except OSError as exc:
+        sys.stderr.write(f"gauntlet: host_sizing: cannot read existing profile '{path}': {exc}\n")
+        return False, None
+
+
+def load_host_properties_details(project_dir=".", env=None, layers=("user", "repo"), ignore_ci=False):
     """Return (merged_dict, source_by_key, file_by_key, raw_key_by_key, conflicts) outside CI; empty in CI."""
-    if is_ci(env):
+    if not ignore_ci and is_ci(env):
         return {}, {}, {}, {}, []
     merged, sources, files, raw_keys, conflicts = {}, {}, {}, {}, []
-    u_path = user_host_properties_path(env)
-    u_txt = read_text(u_path)
-    if u_txt:
-        norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(u_txt), u_path)
-        conflicts.extend(c_list)
-        for k, v in norm.items():
-            merged[k] = v
-            sources[k] = "user host.properties"
-            files[k] = u_path
-            raw_keys[k] = rkeys[k]
-    r_path = repo_host_properties_path(project_dir)
-    r_txt = read_text(r_path) if r_path else None
-    if r_txt:
-        norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(r_txt), r_path)
-        conflicts.extend(c_list)
-        for k, v in norm.items():
-            merged[k] = v
-            sources[k] = "repo host.properties"
-            files[k] = r_path
-            raw_keys[k] = rkeys[k]
+    if "user" in layers:
+        u_path = user_host_properties_path(env)
+        try:
+            with open(u_path, encoding="utf-8", errors="replace") as f:
+                u_txt = f.read()
+        except FileNotFoundError:
+            u_txt = None
+        except OSError as exc:
+            u_txt = None
+            conflicts.append(f"Cannot read {u_path}: {exc}")
+        if u_txt:
+            norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(u_txt), u_path)
+            conflicts.extend(c_list)
+            for k, v in norm.items():
+                merged[k] = v
+                sources[k] = "user host.properties"
+                files[k] = u_path
+                raw_keys[k] = rkeys[k]
+    if "repo" in layers:
+        r_path = repo_host_properties_path(project_dir)
+        r_txt = None
+        if r_path:
+            try:
+                with open(r_path, encoding="utf-8", errors="replace") as f:
+                    r_txt = f.read()
+            except FileNotFoundError:
+                r_txt = None
+            except OSError as exc:
+                r_txt = None
+                conflicts.append(f"Cannot read {r_path}: {exc}")
+        if r_txt:
+            norm, rkeys, c_list = _normalize_host_keys_with_raw(parse_properties(r_txt), r_path)
+            conflicts.extend(c_list)
+            for k, v in norm.items():
+                merged[k] = v
+                sources[k] = "repo host.properties"
+                files[k] = r_path
+                raw_keys[k] = rkeys[k]
     return merged, sources, files, raw_keys, conflicts
 
 
@@ -11170,9 +11211,9 @@ def _active_docker_endpoint(env):
 
 
 def probe_docker(env=None):
+    """Read-only probe of an already running Docker daemon (`docker info` never starts dockerd, so GAUNTLET_DOCKER=off
+    must not hide a running Docker VM whose memory constrains Testcontainers and host JVMs)."""
     e = dict(os.environ if env is None else env)
-    if e.get("GAUNTLET_DOCKER", "").lower() == "off":
-        return {"available": False, "reason": "GAUNTLET_DOCKER=off"}
     shim_sock = e.get("GAUNTLET_DOCKER_SHIM_SOCK", "/tmp/docker-pause-shim.sock")
     if not e.get("DOCKER_HOST") and shim_sock:
         try:
@@ -11349,7 +11390,7 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
     topology = docker["topology"]
     d_mem_gib = (docker["mem_bytes"] / GiB) if docker.get("mem_bytes") else None
     d_cpus = docker.get("cpus")
-    docker_explicitly_off = docker.get("reason") in ("skipped", "GAUNTLET_DOCKER=off")
+    docker_explicitly_off = docker.get("reason") == "skipped"
     docker_unmeasured = (not docker["available"]) and not docker_explicitly_off
 
     # 1. Gherkin shard limits (JVM + Testcontainers): physical memory ceiling may be 0, recommended safe count is >= 1
@@ -11424,14 +11465,19 @@ def recommend(probe, max_heap_str=None, project_props=None, host_props=None, hos
     raw_t_mem = max(0, int(math.floor((host_jvm_budget - 1.25) / 0.75)))
     mem_cap_pit = raw_t_mem
     m_pit_label = "cgroup_memory" if host["mem_source"] == "cgroup_memory" else "host_memory"
-    pit_candidates = [(c_host_label, t_cpu), (m_pit_label, max(1, raw_t_mem)), ("cap", MAX_AUTO_PIT_THREADS)]
+    pit_candidates = []
+    if docker_unmeasured:
+        # Hold PIT threads at conservative 1 until Docker VM/daemon memory reservation can be measured.
+        pit_candidates.append(("docker_unavailable", 1))
+    pit_candidates.extend([(c_host_label, t_cpu), (m_pit_label, max(1, raw_t_mem)), ("cap", MAX_AUTO_PIT_THREADS)])
     pit_bottleneck, t_safe = min(pit_candidates, key=lambda x: x[1])
     t_cons = max(1, t_safe // 2)
 
     if docker_unmeasured:
         warnings.append(
-            f"Docker is unavailable ({docker.get('reason') or 'unknown'}); gherkin.shards recommendation is held at 1 "
-            f"until Docker is running and measured (pass --no-docker for builds without Testcontainers)."
+            f"Docker is unavailable ({docker.get('reason') or 'unknown'}); gherkin.shards and pit.threads "
+            f"recommendations are held at 1 until Docker is running and measured (pass --no-docker for builds "
+            f"without Testcontainers)."
         )
 
     # 3. Effective active values and sources: select winning layer before validation so invalid values are surfaced
@@ -11624,7 +11670,17 @@ def _build_emit_command(project_dir=".", module="", max_heap="", no_docker=False
     return " ".join(parts)
 
 
-def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_docker=False, profile="safe"):
+def _build_save_shell_cmd(emit_cmd, layer, target_path):
+    d_q = shlex.quote(os.path.dirname(target_path))
+    p_q = shlex.quote(target_path)
+    return (
+        f"(set -e; p={p_q}; mkdir -p {d_q}; tmp=$(mktemp \"${{p}}.XXXXXX\"); "
+        f"trap 'rm -f \"$tmp\"' EXIT; [ ! -e \"$p\" ] || [ -L \"$p\" ] || cp -p \"$p\" \"$tmp\"; "
+        f"{emit_cmd} --target-layer {layer} > \"$tmp\"; mv \"$tmp\" \"$p\")"
+    )
+
+
+def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_docker=False, profile="safe", rec_user=None):
     h = rec["host"]
     d = rec["docker"]
     eff = rec["effective"]
@@ -11662,9 +11718,22 @@ def format_human(rec, project_dir=".", env=None, module="", max_heap="", no_dock
         f"Recommend : conservative -> gherkin.shards={cons['gherkinShards']}, pit.threads={cons['pitThreads']}",
         f"            safe         -> gherkin.shards={safe['gherkinShards']}, pit.threads={safe['pitThreads']} "
         f"(bottlenecks: shards={rec['bottlenecks']['gherkinShards']}, pit={rec['bottlenecks']['pitThreads']})",
+    ])
+    if rec_user is not None and (
+        rec_user["recommendations"] != rec["recommendations"]
+        or rec_user["budgets"]["gherkin_max_heap"] != rec["budgets"]["gherkin_max_heap"]
+    ):
+        u_cons = rec_user["recommendations"]["conservative"]
+        u_safe = rec_user["recommendations"]["safe"]
+        lines.append(
+            f"            user-wide    -> conservative: gherkin.shards={u_cons['gherkinShards']}, "
+            f"pit.threads={u_cons['pitThreads']}; safe: gherkin.shards={u_safe['gherkinShards']}, "
+            f"pit.threads={u_safe['pitThreads']} (gherkin.maxHeapSize={rec_user['budgets']['gherkin_max_heap']})"
+        )
+    lines.extend([
         f"Save (owner terminal, outside git):",
-        f"  user-wide : mkdir -p \"{os.path.dirname(u_path)}\" && {emit_cmd} --target-layer user > \"{u_path}.tmp\" && mv \"{u_path}.tmp\" \"{u_path}\"",
-        f"  repo-wide : mkdir -p \"{os.path.dirname(r_path)}\" && {emit_cmd} --target-layer repo > \"{r_path}.tmp\" && mv \"{r_path}.tmp\" \"{r_path}\"",
+        f"  user-wide : {_build_save_shell_cmd(emit_cmd, 'user', u_path)}",
+        f"  repo-wide : {_build_save_shell_cmd(emit_cmd, 'repo', r_path)}",
     ])
     for w in rec["warnings"]:
         lines.append(f"WARNING   : {w}")
@@ -11733,10 +11802,42 @@ def main(argv=None):
     opts = ap.parse_args(argv)
 
     p_props, p_files = load_project_properties_details(opts.project_dir, opts.module)
-    h_props, h_src, h_files, h_keys, h_conflicts = load_host_properties_details(opts.project_dir)
     cli_overrides = {"gherkin.maxHeapSize": opts.max_heap.strip()} if opts.max_heap.strip() else {}
     docker_arg = {"available": False, "reason": "skipped"} if opts.no_docker else "auto"
     probe = probe_environment(docker_probe=docker_arg, check_container_markers=True)
+
+    if opts.emit_properties and opts.target_layer is not None:
+        if opts.target_layer == "user":
+            ok, existing_txt = _read_target_profile_strict(user_host_properties_path(), reject_symlink=True)
+            if not ok:
+                return 1
+            l_props, l_src, l_files, l_keys, l_conflicts = load_host_properties_details(
+                opts.project_dir, layers=("user",), ignore_ci=True
+            )
+        else:
+            r_p = repo_host_properties_path(opts.project_dir)
+            ok_r, existing_txt = _read_target_profile_strict(r_p, reject_symlink=True)
+            ok_u, _ = _read_target_profile_strict(user_host_properties_path(), reject_symlink=False)
+            if not ok_r or not ok_u:
+                return 1
+            l_props, l_src, l_files, l_keys, l_conflicts = load_host_properties_details(
+                opts.project_dir, layers=("user", "repo"), ignore_ci=True
+            )
+        rec_layer = recommend(
+            probe,
+            project_props=p_props,
+            host_props=l_props,
+            host_sources=l_src,
+            cli_overrides=cli_overrides,
+            project_files=p_files,
+            host_files=l_files,
+            host_raw_keys=l_keys,
+            host_conflicts=l_conflicts,
+        )
+        sys.stdout.write(format_properties(rec_layer, opts.profile, existing_text=existing_txt))
+        return 0
+
+    h_props, h_src, h_files, h_keys, h_conflicts = load_host_properties_details(opts.project_dir)
     rec = recommend(
         probe,
         project_props=p_props,
@@ -11760,16 +11861,23 @@ def main(argv=None):
         print(format_status_field(rec))
         return 0
     if opts.emit_properties:
-        existing_txt = None
-        if opts.target_layer == "user":
-            existing_txt = read_text(user_host_properties_path())
-        elif opts.target_layer == "repo":
-            r_p = repo_host_properties_path(opts.project_dir)
-            existing_txt = read_text(r_p) if r_p else None
-        sys.stdout.write(format_properties(rec, opts.profile, existing_text=existing_txt))
+        sys.stdout.write(format_properties(rec, opts.profile))
         return 0
+
+    u_props, u_src, u_files, u_keys, u_conflicts = load_host_properties_details(opts.project_dir, layers=("user",))
+    rec_user = recommend(
+        probe,
+        project_props=p_props,
+        host_props=u_props,
+        host_sources=u_src,
+        cli_overrides=cli_overrides,
+        project_files=p_files,
+        host_files=u_files,
+        host_raw_keys=u_keys,
+        host_conflicts=u_conflicts,
+    )
     print(format_human(rec, opts.project_dir, module=opts.module, max_heap=opts.max_heap.strip(),
-                       no_docker=opts.no_docker, profile=opts.profile))
+                       no_docker=opts.no_docker, profile=opts.profile, rec_user=rec_user))
     return 0
 
 

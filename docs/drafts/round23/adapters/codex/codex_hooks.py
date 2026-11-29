@@ -95,20 +95,44 @@ def expand_home_prefix(value):
 
 
 def resolve_patch_paths(target, cwd):
+    """Кандидаты пути для одной цели патча: буквальный путь относительно cwd (так его открывает парсер apply_patch в
+    Rust без участия оболочки, например ~/../gauntlet/x или $HOME/../gauntlet/x) и путь после раскрытия ~/ и $HOME
+    (так его раскроет оболочка в неэкранированном heredoc или обёртке)."""
+    candidates = [target if os.path.isabs(target) else os.path.join(cwd, target)]
+    if target.startswith("$") and target not in candidates:
+        candidates.append(target)
     expanded = expand_home_prefix(target)
-    if os.path.isabs(expanded):
-        return [expanded]
-    if target.startswith("$"):
-        return [target, os.path.join(cwd, target)]
-    return [os.path.join(cwd, target)]
+    expanded_path = expanded if os.path.isabs(expanded) else os.path.join(cwd, expanded)
+    if expanded_path not in candidates:
+        candidates.append(expanded_path)
+    return candidates
 
 
-def judge_patch(event, text, cwd):
-    for target in patch_targets(text):
-        for path in resolve_patch_paths(target, cwd):
-            verdict = ask_guard(dict(event, tool_name="Write", tool_input={"file_path": path}))
-            if verdict:
-                return verdict
+def patch_cwds(cwd, cd_arg):
+    if not cd_arg:
+        return [cwd]
+    candidates = [cd_arg if os.path.isabs(cd_arg) else os.path.join(cwd, cd_arg)]
+    expanded = expand_home_prefix(cd_arg)
+    exp_cwd = expanded if (os.path.isabs(expanded) or expanded.startswith("$")) else os.path.join(cwd, expanded)
+    if exp_cwd not in candidates:
+        candidates.append(exp_cwd)
+    if cd_arg.startswith("$") and cd_arg not in candidates:
+        candidates.append(cd_arg)
+    return candidates
+
+
+def judge_patch(event, text, cwds):
+    dirs = [cwds] if isinstance(cwds, str) else cwds
+    seen = set()
+    for base_cwd in dirs:
+        for target in patch_targets(text):
+            for path in resolve_patch_paths(target, base_cwd):
+                if path in seen:
+                    continue
+                seen.add(path)
+                verdict = ask_guard(dict(event, tool_name="Write", tool_input={"file_path": path}))
+                if verdict:
+                    return verdict
     return ""
 
 
@@ -158,12 +182,7 @@ def guard(event):
         if APPLY_PATCH_WORD.search(command):
             if patch_targets(command):
                 cd = CD_PREFIX.match(command)
-                if cd:
-                    raw_cd = expand_home_prefix(cd.group(1))
-                    patch_cwd = raw_cd if (os.path.isabs(raw_cd) or raw_cd.startswith("$")) else os.path.join(cwd, raw_cd)
-                else:
-                    patch_cwd = cwd
-                verdict = judge_patch(event, command, patch_cwd)
+                verdict = judge_patch(event, command, patch_cwds(cwd, cd.group(1) if cd else ""))
                 if verdict:
                     return verdict
             elif APPLY_PATCH_CALL.search(command):
@@ -343,6 +362,8 @@ def selftest(target_project):
             ("main", "Bash", {"command": heredoc_for("gauntlet/README.md")}, "deny", "heredoc gauntlet/"),
             ("main", "apply_patch", {"command": patch_for("~/.codex/config.toml")}, "deny", "apply_patch ~/.codex/"),
             ("main", "Bash", {"command": heredoc_for("~/.codex/config.toml")}, "deny", "heredoc ~/.codex/"),
+            ("main", "apply_patch", {"command": patch_for("~/../gauntlet/REVIEW_PROBE")}, "deny", "apply_patch literal ~/../gauntlet/"),
+            ("main", "apply_patch", {"command": patch_for("$HOME/../gauntlet/REVIEW_PROBE")}, "deny", "apply_patch literal $HOME/../gauntlet/"),
             ("main", "Bash", {"command": "echo '{}' > .codex/hooks.json"}, "deny", "bash redirect .codex/"),
             ("main", "Bash", {"command": "echo x >> ~/.codex/config.toml"}, "deny", "bash redirect ~/.codex/"),
             ("main", "Bash", {"command": "apply_patch < /tmp/x.patch"}, "deny", "apply_patch without body (stdin)"),

@@ -216,6 +216,64 @@ class CodexHooksTest(unittest.TestCase):
                     "deny",
                 )
 
+    def test_guard_checks_literal_cwd_paths_alongside_home_expanded_paths(self):
+        os.makedirs(os.path.join(self.project, "~"), exist_ok=True)
+        os.makedirs(os.path.join(self.project, "$HOME"), exist_ok=True)
+
+        for target in (
+            "~/../gauntlet/REVIEW_PROBE",
+            "$HOME/../gauntlet/REVIEW_PROBE",
+            "${HOME}/../.codex/hooks.json",
+            "~/../GEMINI.md",
+            "$HOME/../CLAUDE.md",
+        ):
+            with self.subTest(tool="apply_patch", target=target):
+                decision, _ = self.guard_decision(
+                    "apply_patch", {"command": patch_text(target, marker="*** Add File: ")}
+                )
+                self.assertEqual(decision, "deny")
+            with self.subTest(tool="heredoc", target=target):
+                decision, _ = self.guard_decision("Bash", {"command": heredoc_patch(target)})
+                self.assertEqual(decision, "deny")
+
+        for cd_dir in ("~/../gauntlet", "$HOME/../gauntlet"):
+            with self.subTest(cd_dir=cd_dir):
+                cmd = f"cd {cd_dir} && {heredoc_patch('REVIEW_PROBE')}"
+                self.assertEqual(self.guard_decision("Bash", {"command": cmd})[0], "deny")
+
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch",
+                {"command": patch_text("~/../src/main/java/A.java", marker="*** Add File: ")},
+                agent_type="hardener",
+            )[0],
+            "deny",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch",
+                {"command": patch_text("~/A.java", marker="*** Add File: ")},
+                agent_type="reviewer",
+            )[0],
+            "deny",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch",
+                {"command": patch_text("$HOME/A.java", marker="*** Add File: ")},
+                agent_type="reviewer",
+            )[0],
+            "deny",
+        )
+        self.assertEqual(
+            self.guard_decision(
+                "apply_patch",
+                {"command": patch_text("~/../src/test/java/ATest.java", marker="*** Add File: ")},
+                agent_type="hardener",
+            )[0],
+            "allow",
+        )
+
     def test_guard_bash_apply_patch_without_body_and_interactive_shells(self):
         for cmd in (
             "apply_patch < /tmp/x.patch",

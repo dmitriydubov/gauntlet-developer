@@ -1039,20 +1039,32 @@ class HookTest(Base):
         kit.write(path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
         return path
 
-    def hook(self, transcript, last=None, agent="checker"):
+    def hook(self, transcript, last=None, agent="checker", env_extra=None):
         event = {"session_id": "s", "transcript_path": os.path.join(self.tmp, "s.jsonl"), "cwd": self.repo,
                  "hook_event_name": "SubagentStop", "stop_hook_active": False, "agent_id": "a1",
                  "agent_type": agent, "agent_transcript_path": transcript}
         if last is not None:
             event["last_assistant_message"] = last
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PYTHONDONTWRITEBYTECODE="1")
+        env.pop("GAUNTLET_STOP_HOOK", None)
+        if env_extra:
+            env.update(env_extra)
         r = subprocess.run([sys.executable, tool(), "--hook"], cwd=self.repo, input=json.dumps(event),
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                           env=dict(os.environ, CLAUDE_PROJECT_DIR=self.repo, PYTHONDONTWRITEBYTECODE="1"))
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         return r
 
     def bad_report(self):
         return report(self.sha, self.claim(1, "Сумма с налогом", evidence=(
             "   - файл: `src/Order.java:5` «return a + b + tax;»",)))
+
+    def test_stop_hook_off_lets_the_subagent_stop(self):
+        path = self.transcript("a1", final=self.bad_report())
+        for value in ("off", "OFF", " off "):
+            with self.subTest(value=value):
+                r = self.hook(path, env_extra={"GAUNTLET_STOP_HOOK": value})
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.stderr, "")
+                self.assertIn("GAUNTLET_STOP_HOOK=off", json.loads(r.stdout)["systemMessage"])
 
     def test_bad_report_is_blocked_twice_then_released(self):
         path = self.transcript("a1", final=self.bad_report())

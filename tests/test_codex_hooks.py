@@ -45,9 +45,11 @@ class CodexHooksTest(unittest.TestCase):
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "CLAUDE.md"),
+            ("gauntlet", "SOURCES.md"),
             (".claude", "agents", "reviewer.md"),
             (".claude", "agents", "hardener.md"),
             (".claude", "agents", "specifier.md"),
+            (".claude", "agents", "checker.md"),
         ):
             src = os.path.join(unpacked, *rel)
             dst = os.path.join(self.project, *rel)
@@ -152,14 +154,22 @@ class CodexHooksTest(unittest.TestCase):
         self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out_rev)
         self.assertIn("# gauntlet/CLAUDE.md", out_rev)
 
-        for card_type in ("precheck_mapper", "default", "review-repro"):
+        code, out_default, err = self.run_hook("context", {"hook_event_name": "SubagentStart", "agent_type": "default"})
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out_default)
+        self.assertIn("# gauntlet/CLAUDE.md", out_default)
+
+        for card_type in ("precheck_mapper", "review-repro", "checker"):
             with self.subTest(agent_type=card_type):
                 code, out_card, err = self.run_hook(
                     "context", {"hook_event_name": "SubagentStart", "agent_type": card_type}
                 )
                 self.assertEqual(code, 0, err)
                 self.assertNotIn("OVERLAY_CODEX_INSTRUCTIONS", out_card)
-                self.assertIn("# gauntlet/CLAUDE.md", out_card)
+                self.assertNotIn("# gauntlet/CLAUDE.md", out_card)
+                self.assertIn("gauntlet/SOURCES.md", out_card)
+                if card_type == "checker":
+                    self.assertIn("# Роль набора gauntlet: checker", out_card)
 
     def test_guard_apply_patch_and_heredoc_protect_owned_and_user_paths_and_allow_tests(self):
         denied_targets = (
@@ -350,6 +360,24 @@ class CodexHooksTest(unittest.TestCase):
             {"agent_type": "precheck_mapper", "agent_id": "card-ok", "last_assistant_message": valid_card_report()},
         )
         self.assertEqual((code, out, err), (0, "", ""))
+
+        section3_report = (
+            "## Карточка 4.1, карта кода; ревизия deadbeef; модель gpt-5, high; лимит среды: не достигнут\n"
+            "## Итог\nТочки входа проверены.\n"
+            "## Проверено (покрытие: 2 из 2 по чек-листу; сверх карточки: 0)\n"
+            "1. Ревизия [гарантия]\n"
+            "   - команда: `git rev-parse HEAD` (код 0) → «deadbeef»\n"
+            "2. Класс [гарантия]\n"
+            "   - файл: `src/App.java:1` «class App {}»\n"
+            "## Найдено сверх карточки\n"
+            "## Не проверено\n- нет\n"
+            "## Вопросы и риски для координатора\n- нет\n"
+        )
+        code_s3, out_s3, err_s3 = self.run_hook(
+            "report",
+            {"agent_type": "checker", "agent_id": "card-s3", "last_assistant_message": section3_report},
+        )
+        self.assertEqual((code_s3, out_s3, err_s3), (0, "", ""))
 
         incomplete = (
             "## Итог\nЧастично.\n\n"

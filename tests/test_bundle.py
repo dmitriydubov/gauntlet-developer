@@ -36,7 +36,8 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 61)
+        self.assertEqual(len(self.manifest), 62)
+        self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
 
     def test_manifest_sizes_are_the_sizes_on_disk(self):
         wrong = {p: (size, os.path.getsize(self.files[p])) for p, size in self.manifest.items()
@@ -107,9 +108,14 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("gauntlet/REFERENCE.md", self.manifest)
         self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 24_000)
         claude = kit.read(self.files["gauntlet/CLAUDE.md"])
+        reference = kit.read(self.files["gauntlet/REFERENCE.md"])
         self.assertIn("gauntlet/REFERENCE.md", claude)
         self.assertIn("после апрува владельца", claude)
         self.assertIn("`gauntlet (scope=all)`", claude)
+        self.assertIn("инженерный русский язык", claude)
+        self.assertIn("host_sizing.py", claude)
+        self.assertIn("Эталонный пример («Плохо / Хорошо»)", reference)
+        self.assertIn("Клиент отправляет платежи в шлюз по HTTPS", reference)
         headings = re.findall(r"(?m)^## (.+)$", claude)
         for required in ("Репозиторий", "Гейты", "Процесс для задачи, меняющей поведение сервиса",
                          "Жёсткие правила", "Источники документации", "Когда застрял"):

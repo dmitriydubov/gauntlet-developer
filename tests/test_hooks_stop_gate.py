@@ -68,6 +68,7 @@ class Project:
     def git(self, *args):
         r = kit.run(["git", *args], cwd=self.root)
         assert r.code == 0, r
+        return r.out
 
     def gradlew(self, text):
         os.chmod(kit.write(self.path("gradlew"), text), 0o755)
@@ -618,6 +619,51 @@ class VerifyGreenCli(HookCase):
                                          input=json.dumps(ev), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                          env=clean_env)
                 self.assertEqual((r_guard.returncode, r_guard.stdout.strip()), (0, ""))
+
+        # Submodule gitlink update MUST NOT disappear when local `diff.ignoreSubmodules=all` is configured
+        sub_p = Project(os.path.join(self.tmp.name, "submod"))
+        sha_a = sub_p.git("rev-parse", "HEAD").strip()
+        kit.write(os.path.join(sub_p.root, "README.md"), "# Sub\n")
+        sub_p.git("add", "README.md")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "second")
+        sha_b = sub_p.git("rev-parse", "HEAD").strip()
+        kit.write(os.path.join(sub_p.root, ".gitmodules"), '[submodule "lib"]\n\tpath = lib\n\turl = ./lib\n')
+        sub_p.git("add", ".gitmodules")
+        sub_p.git("update-index", "--add", "--cacheinfo", f"160000,{sha_a},lib")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "add gitlink")
+        sub_p.git("branch", "-M", "sub-base")
+        sub_p.git("checkout", "-q", "-b", "feat/bump-sub")
+        sub_p.git("update-index", "--cacheinfo", f"160000,{sha_b},lib")
+        sub_p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "bump gitlink")
+        sub_p.git("config", "diff.ignoreSubmodules", "all")
+        r_submod = self.cli(sub_p, "--diff-digest", "sub-base", "--list")
+        self.assertEqual(r_submod.returncode, 0, r_submod.stderr)
+        sub_sha = hashlib.sha256(b"lib\0").hexdigest()[:16]
+        self.assertEqual(r_submod.stdout.splitlines(), [f"M=1 sha256={sub_sha}", "lib"])
+
+        # Unwritable / nonexistent tempfile.tempdir falls back cleanly without GIT_INDEX_FILE or Python traceback
+        r_notmp = subprocess.run(
+            [
+                sys.executable, "-I", "-B", "-c",
+                "import runpy, sys, tempfile; tempfile.tempdir = '/nonexistent-gauntlet-tmp-dir'; "
+                f"sys.argv = ['stop_gate.py', '--diff-digest', 'sub-base', '--list']; "
+                f"runpy.run_path({os.path.join(sub_p.root, 'gauntlet', 'hooks', 'stop_gate.py')!r}, run_name='__main__')",
+            ],
+            cwd=sub_p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_notmp.returncode, 0, r_notmp.stderr)
+        self.assertNotIn("Traceback", r_notmp.stderr)
+        self.assertEqual(r_notmp.stdout.splitlines(), [f"M=1 sha256={sub_sha}", "lib"])
+
+        # Missing `git` executable (OSError) exits 2 with clean diagnostic on stderr and no Python traceback
+        r_nogit = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join(sub_p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--diff-digest", "sub-base"],
+            cwd=sub_p.root, env={"PATH": "/nonexistent-bin"}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_nogit.returncode, 2)
+        self.assertNotIn("Traceback", r_nogit.stderr)
+        self.assertIn("cannot run git", r_nogit.stderr)
 
 
 if __name__ == "__main__":

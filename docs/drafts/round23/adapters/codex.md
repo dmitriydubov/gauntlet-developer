@@ -711,28 +711,32 @@ REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--list)?\s*\)"
 )
 UNREAD_MARKER_RE = re.compile(
-    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*[A-Za-z0-9_.\u0080-\uffff/`-]+", re.I
+    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
+    re.I,
 )
-KNOWN_ROOT_FILES = frozenset({
-    "dockerfile", "makefile", "codeowners", "license", "gradlew", "mvnw",
-    "vagrantfile", "procfile", "gemfile", "rakefile", "build", "workspace",
-})
+PATH_TOKEN_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+HAS_ALNUM_RE = re.compile(r"[A-Za-z0-9]")
 
 
 def looks_like_path_list(after_dash, min_items=1):
     cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b)", cleaned, re.I):
+    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
         return False
+    cleaned = re.split(
+        r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
+        cleaned,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
     raw_items = [x.strip().strip("`") for x in re.split(r"[,;]", cleaned) if x.strip()]
     if len(raw_items) < min_items:
         return False
-    has_real_path = False
+    valid = set()
     for item in raw_items:
-        if "/" in item or "." in item or item.lower() in KNOWN_ROOT_FILES:
-            has_real_path = True
-        elif " " in item or "\t" in item:
+        if not PATH_TOKEN_RE.fullmatch(item) or not HAS_ALNUM_RE.search(item):
             return False
-    return has_real_path
+        valid.add(item)
+    return len(valid) >= min_items
 
 
 def reviewer_gaps(text):
@@ -754,7 +758,7 @@ def reviewer_gaps(text):
         has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
         has_any_sha = "sha256=" in tail
         dash_m = re.search(r"—\s*(.+)$", tail)
-        has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=1 if m_total > 15 else m_total))
+        has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
         if n_read > m_total:
             gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
         elif n_read < m_total:
@@ -769,7 +773,7 @@ def reviewer_gaps(text):
                             "«(sha256=<16 hex> по stop_gate.py --diff-digest <base>)»")
             elif not (has_digest or has_paths):
                 gaps.append("при M > 15 и полном покрытии укажите «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» "
-                            "или перечислите пути после «—»")
+                            "или перечислите все N путей после «—»")
         elif m_total > 0:
             if has_any_sha and not has_paths:
                 gaps.append(f"при M <= 15 ({m_total}) компактный sha256 без перечня путей не допускается: "
@@ -1078,13 +1082,30 @@ def selftest(target_project):
             )
             rc_rev_unread_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-unread-ok",
                                                  "last_assistant_message": partial_with_unread})
+            rc_rev_jenkins, _, _ = run_report({
+                "agent_type": "reviewer", "agent_id": "rev-jenkins",
+                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n",
+            })
+            rc_rev_short16, _, _ = run_report({
+                "agent_type": "reviewer", "agent_id": "rev-short16",
+                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
+            })
+            rc_rev_short2, _, _ = run_report({
+                "agent_type": "reviewer", "agent_id": "rev-short2",
+                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
+            })
+            rc_rev_dash_unread, _, _ = run_report({
+                "agent_type": "reviewer", "agent_id": "rev-dash-unread",
+                "last_assistant_message": "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
+            })
             rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
                                            "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
             got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_small_dig,
                        rc_rev_part_app, rc_rev_feat_first, rc_rev_empty_unread, rc_rev_prose_dash,
-                       rc_rev_no_unread, rc_rev_unread_ok, rc_rev_bad)
+                       rc_rev_no_unread, rc_rev_unread_ok, rc_rev_jenkins, rc_rev_short16,
+                       rc_rev_short2, rc_rev_dash_unread, rc_rev_bad)
             record("report: reviewer verdict check",
-                   got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 0, 2),
+                   got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2),
                    f"codes={got_rev}")
     finally:
         if prev_proj is None:

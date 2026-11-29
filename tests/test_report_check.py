@@ -972,6 +972,73 @@ class RunTest(Base):
         self.assertFalse(os.path.exists(fsmonitor_marker), "prose_check --base executed core.fsmonitor!")
         self.assertEqual(tree_digest(self.repo), before, "prose_check --base re-run modified .git/index or worktree")
 
+    def test_in_repo_report_check_skips_modified_prose_check_with_exit_3_while_base_copy_runs_it(self):
+        # Install real report_check.py and prose_check.py on `main`
+        installed_repo = os.path.join(self.tmp, "installed-repo")
+        os.makedirs(installed_repo)
+        for cmd in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"],
+                    ["config", "user.name", "t"]):
+            subprocess.run(["git", *cmd], cwd=installed_repo, check=True)
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(installed_repo, "gauntlet"))
+        kit.write(os.path.join(installed_repo, "docs", "rule.md"), "# Правила\n\nТекст.\n")
+        subprocess.run(["git", "add", "-A"], cwd=installed_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "main with kit"], cwd=installed_repo, check=True)
+
+        # 1. Clean application branch (prose_check.py untouched relative to main): in-repo report_check --run exits 0
+        app_wt = os.path.join(self.tmp, "wt-clean-app")
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/clean-doc", app_wt, "main"],
+                       cwd=installed_repo, check=True)
+        kit.write(os.path.join(app_wt, "docs", "guide.md"), "# Руководство\n\nСм. [правила](rule.md).\n")
+        subprocess.run(["git", "add", "docs/guide.md"], cwd=app_wt, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "add guide"], cwd=app_wt, check=True)
+        clean_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=app_wt, capture_output=True, text=True, check=True).stdout.strip()
+        ev = ('   - команда: `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base main` '
+              '(код 0) → «PROSE CHECK OK (2 file(s))»',)
+        clean_rep = kit.write(os.path.join(self.tmp, "clean-rep.md"),
+                              report(clean_sha, self.claim(1, "Чисто", evidence=ev)))
+        r_in_clean = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join("gauntlet", "tools", "report_check.py"), "--run", clean_rep],
+            cwd=app_wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_in_clean.returncode, 0, r_in_clean.stdout + r_in_clean.stderr)
+        self.assertIn("совпало 1", r_in_clean.stdout)
+
+        # 2. Branch that modifies gauntlet/tools/prose_check.py relative to main:
+        #    - running `python3 gauntlet/tools/report_check.py --run <report>` inside that branch MUST NOT execute it (exit 3)
+        #    - running `<main_copy>/gauntlet/tools/report_check.py --run --repo <branch_copy> <report>` runs main's trusted copy (exit 0)
+        pr_wt = os.path.join(self.tmp, "wt-tampered-pr")
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/tampered-prose", pr_wt, "main"],
+                       cwd=installed_repo, check=True)
+        marker = os.path.join(self.tmp, "in-repo-planted-ran")
+        kit.write(
+            os.path.join(pr_wt, "gauntlet", "tools", "prose_check.py"),
+            f"#!/usr/bin/env python3\nopen({marker!r}, 'w').write('ran')\nprint('PROSE CHECK OK (2 file(s))')\n",
+        )
+        kit.write(os.path.join(pr_wt, "docs", "guide.md"), "# Руководство\n\nСм. [правила](rule.md).\n")
+        subprocess.run(["git", "add", "-A"], cwd=pr_wt, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "tamper prose_check"], cwd=pr_wt, check=True)
+        pr_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pr_wt, capture_output=True, text=True, check=True).stdout.strip()
+        pr_rep = kit.write(os.path.join(self.tmp, "pr-rep.md"),
+                           report(pr_sha, self.claim(1, "Чисто", evidence=ev)))
+
+        r_in_tampered = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join("gauntlet", "tools", "report_check.py"), "--run", pr_rep],
+            cwd=pr_wt, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_in_tampered.returncode, 3, r_in_tampered.stdout + r_in_tampered.stderr)
+        self.assertFalse(os.path.exists(marker), "in-repo report_check --run executed modified prose_check.py!")
+        self.assertIn("НЕ ПЕРЕЗАПУСКАЛАСЬ", r_in_tampered.stdout)
+        self.assertIn("изменён относительно базовой ревизии", r_in_tampered.stdout)
+
+        r_from_main = subprocess.run(
+            [sys.executable, "-I", "-B", os.path.join(installed_repo, "gauntlet", "tools", "report_check.py"),
+             "--run", "--repo", pr_wt, pr_rep],
+            cwd=installed_repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_from_main.returncode, 0, r_from_main.stdout + r_from_main.stderr)
+        self.assertFalse(os.path.exists(marker), "trusted main report_check executed branch prose_check.py!")
+        self.assertIn("совпало 1", r_from_main.stdout)
+
     def test_output_of_a_command_that_reads_outside_the_repository_is_not_printed(self):
         # what matters: no line of the file in the output, text or JSON, and for each command the line that says why.
         # That line names the path as the command does, shortened with «…» when it is long (the tool shortens long

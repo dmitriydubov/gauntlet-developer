@@ -60,6 +60,13 @@ class ProseCheckTest(unittest.TestCase):
             "Перед записью модуль вызывает permission checker и health checker.\n"
             "Code reviewer во внешней системе аудита назначается по расписанию.\n"
             "Для операции требуется одобрение владельца счёта и проверка владельца карты.\n"
+            "Одобрение владельца процесса требуется для отката.\n"
+            "Сессии шага авторизации живут 5 минут.\n"
+            "Поле `checker` хранит имя проверяющего модуля.\n"
+            "Класс `reviewer` из пакета audit.\n"
+            "Параметр `specifier` задаёт формат сериализации.\n"
+            "Метод `hardener` вызывается при инициализации фильтра.\n"
+            "См. файлы `release/notes.md`, `fix/FIX44.xml` и блокировку `origin/main.lock` в `origin/mainline`.\n"
             "Следующий шаг плана миграции БД выполняется без остановки трафика.\n"
             "Сериализация использует [Jackson](https://github.com/FasterXML/jackson-databind).\n\n"
             "```sql\n"
@@ -93,8 +100,12 @@ class ProseCheckTest(unittest.TestCase):
             ("См. https://github.com/example/service/pull/15 для контекста.\n", "out-of-contour:github"),
             ("На GitHub опубликован журнал прогона.\n", "out-of-contour:github"),
             ("Ветка origin/main уже содержит миграцию.\n", "out-of-contour:branch"),
+            ("Изменения слиты в origin/main.\n", "out-of-contour:branch"),
+            ("Сборка идёт из origin/develop.\n", "out-of-contour:branch"),
+            ("Патч перенесён в origin/release/1.2.\n", "out-of-contour:branch"),
             ("Ветка `origin/main` уже содержит миграцию.\n", "out-of-contour:branch"),
             ("Изменения подготовлены в ветке `feat/login-form`.\n", "out-of-contour:branch"),
+            ("См. `feat/login-form`.\n", "out-of-contour:branch"),
             ("Собрано веткой release/2.1.\n", "out-of-contour:branch"),
             ("Проверено гейтом gauntletFast и mutationGate.\n", "out-of-contour:gauntlet"),
             ("Роль reviewer подтвердила отсутствие ПДн.\n", "out-of-contour:role"),
@@ -103,9 +114,11 @@ class ProseCheckTest(unittest.TestCase):
             ("Подтверждено ролью reviewer.\n", "out-of-contour:role"),
             ("Замечание выдал reviewer.\n", "out-of-contour:role"),
             ("Тесты дописал hardener.\n", "out-of-contour:role"),
+            ("Спецификацию подготовил `specifier`.\n", "out-of-contour:role"),
             ("Сгенерировано через Claude Code в облачной сессии.\n", "out-of-contour:agent-cli"),
             ("По решению владельца таймаут увеличен до 5 с.\n", "out-of-contour:owner-decision"),
             ("Лимит зафиксирован решением владельца.\n", "out-of-contour:owner-decision"),
+            ("Правка внесена в сессии шага.\n", "out-of-contour:owner-decision"),
             ("Подробности см. в корневом CLAUDE.md.\n", "out-of-contour:agent-cli"),
         )
         for idx, (line, expected_rule) in enumerate(leaky_cases):
@@ -115,6 +128,8 @@ class ProseCheckTest(unittest.TestCase):
                 r_leak = self.run_prose(rel)
                 self.assertEqual(r_leak.returncode, 1, f"expected failure on {line!r}: {r_leak.stdout}")
                 self.assertIn(expected_rule, r_leak.stdout)
+                if "origin/release/1.2." in line:
+                    self.assertIn("«origin/release/1.2»", r_leak.stdout)
 
     def test_markdown_links_setext_bom_anchor_collisions_multiline_and_null_byte(self):
         guide = (
@@ -136,6 +151,7 @@ class ProseCheckTest(unittest.TestCase):
             "Сервис расчёта\n"
             "==============\n\n"
             "- Наверх страницы: [наверх](#)\n"
+            "- Наверх соседнего файла: [наверх руководства](docs/guide.md#)\n"
             "- Внутренний Setext-якорь: [описание](#сервис-расчёта)\n"
             "- Соседний файл: [руководство](docs/guide.md)\n"
             "- Setext H1 с BOM: [настройка](docs/guide.md#настройка-сервиса)\n"
@@ -165,33 +181,66 @@ class ProseCheckTest(unittest.TestCase):
         self.assertEqual(r_bom.returncode, 1, r_bom.stdout)
         self.assertIn("out-of-contour:gauntlet", r_bom.stdout)
 
-        # Broken target file (including wrapped link and %00 NUL without Python traceback), broken anchor, and escape
+        # 4-space indented code block containing ``` must NOT open an unclosed fence and hide subsequent prose/links
+        indented_code_doc = (
+            "Пример оформления блока кода:\n\n"
+            "    ```\n"
+            "    код\n\n"
+            "Дальше обычный текст. См. PR #42 и [ссылку](absent.md).\n"
+        )
+        kit.write(os.path.join(self.repo, "docs", "indented_fence.md"), indented_code_doc)
+        r_ind = self.run_prose("docs/indented_fence.md")
+        self.assertEqual(r_ind.returncode, 1, r_ind.stdout)
+        self.assertIn("out-of-contour:pr", r_ind.stdout)
+        self.assertIn("absent.md", r_ind.stdout)
+
+        # Unmatched single backtick in a table row must NOT mask links across adjacent rows;
+        # nested clickable image `[![Diagram](missing.svg)](guide.md)` and whitespace anchor `guide.md#%20` are caught
         kit.write(
             os.path.join(self.repo, "docs", "broken.md"),
             "# Ошибки ссылок\n\n"
             "1. Нет файла с переносом: [руководстве по\n"
             "эксплуатации](absent.md)\n"
             "2. Нет якоря: [якорь](guide.md#errors-3)\n"
-            "3. Выход наружу: [наружу](../../outside.md)\n"
-            "4. Нулевой байт: [нуль](file%00.md)\n",
+            "3. Пробельный якорь: [пусто](guide.md#%20)\n"
+            "4. Выход наружу: [наружу](../../outside.md)\n"
+            "5. Нулевой байт: [нуль](file%00.md)\n"
+            "6. Картинка внутри ссылки: [![Diagram](missing.svg)](guide.md)\n\n"
+            "| Колонка 1 | Колонка 2 |\n"
+            "|---|---|\n"
+            "| одиночный ` бэктик | [ссылка](absent_table.md) |\n"
+            "| ещё `код | текст |\n",
         )
         r_bad = self.run_prose("docs/broken.md")
         self.assertEqual(r_bad.returncode, 1, r_bad.stdout + r_bad.stderr)
         self.assertNotIn("Traceback", r_bad.stderr)
-        self.assertIn("absent.md", r_bad.stdout)
-        self.assertIn("errors-3", r_bad.stdout)
-        self.assertIn("outside.md", r_bad.stdout)
-        self.assertIn("file%00.md", r_bad.stdout)
+        for expected in ("absent.md", "errors-3", "guide.md#%20", "outside.md",
+                         "file%00.md", "missing.svg", "absent_table.md"):
+            self.assertIn(expected, r_bad.stdout)
 
         # Abbreviated --rep option is rejected with exit code 2 (allow_abbrev=False)
         r_abbrev = self.run_prose("--rep", self.repo, "README.md")
         self.assertEqual(r_abbrev.returncode, 2)
 
     def test_contour_exclusions_docs_build_subdir_base_broken_links_and_symlink_escape(self):
-        # Baseline tracked README linking to docs/guide.md#настройка
+        outside_secret = kit.write(
+            os.path.join(self.tmp.name, "outside_secret.md"),
+            "# Secret\n\nВетка origin/main TOP_SECRET_TOKEN.\n",
+        )
+        # Baseline on `main`:
+        # - README.md linking to docs/guide.md#настройка AND to git-ignored build/reports/jacoco/index.html
+        # - docs/old.md with a pre-existing broken link to gone.md (unrelated to branch edits)
+        # - docs/legacy_ext.md symlink pointing outside repo_root (pre-existing on main)
+        # - docs/type_change.md initially a symlink to docs/guide.md
         kit.write(os.path.join(self.repo, "docs", "guide.md"), "# Настройка\n\nПараметры.\n")
-        kit.write(os.path.join(self.repo, "README.md"), "# Сервис\n\nСм. [настройку](docs/guide.md#настройка).\n")
-        git(self.repo, "add", "docs/guide.md", "README.md")
+        kit.write(os.path.join(self.repo, "docs", "old.md"), "# Архив\n\nСтарая [ссылка](gone.md).\n")
+        kit.write(
+            os.path.join(self.repo, "README.md"),
+            "# Сервис\n\nСм. [настройку](docs/guide.md#настройка) и [отчёт](build/reports/jacoco/index.html).\n",
+        )
+        os.symlink(outside_secret, os.path.join(self.repo, "docs", "legacy_ext.md"))
+        os.symlink("guide.md", os.path.join(self.repo, "docs", "type_change.md"))
+        git(self.repo, "add", "docs/guide.md", "docs/old.md", "README.md", "docs/legacy_ext.md", "docs/type_change.md")
         git(self.repo, "commit", "-q", "-m", "docs baseline")
 
         git(self.repo, "checkout", "-q", "-b", "feat/docs")
@@ -223,9 +272,26 @@ class ProseCheckTest(unittest.TestCase):
         kit.write(os.path.join(self.repo, "core", "README.md"),
                   "# Модуль ядра\n\nСм. [очереди](../docs/Эксплуатация%20очередей.md#очереди).\n")
 
+        # Pre-existing broken link in untouched docs/old.md, git-ignored build/reports/..., and untouched legacy_ext.md
+        # symlink do NOT fail `--base main` (legacy_ext.md emits warning on stderr without reading external file)
         r_base = self.run_prose("--base", "main")
         self.assertEqual(r_base.returncode, 0, r_base.stdout + r_base.stderr)
-        self.assertIn("PROSE CHECK OK (5 file(s))", r_base.stdout)
+        self.assertIn("PROSE CHECK OK (7 file(s))", r_base.stdout)
+        self.assertIn("warning: skipping symlink outside repository root: docs/legacy_ext.md", r_base.stderr)
+        self.assertNotIn("TOP_SECRET_TOKEN", r_base.stdout + r_base.stderr)
+
+        # Also works when tempfile.tempdir is unwritable/nonexistent (falls back cleanly without traceback)
+        r_notmp = subprocess.run(
+            [
+                sys.executable, "-I", "-B", "-c",
+                "import runpy, sys, tempfile; tempfile.tempdir = '/nonexistent-prose-tmp'; "
+                f"sys.argv = ['prose_check.py', '--base', 'main']; "
+                f"runpy.run_path({self.tool!r}, run_name='__main__')",
+            ],
+            cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_notmp.returncode, 0, r_notmp.stdout + r_notmp.stderr)
+        self.assertNotIn("Traceback", r_notmp.stderr)
 
         # Renaming docs/guide.md -> docs/handbook.md breaks the link in untouched README.md and MUST fail --base main
         os.rename(os.path.join(self.repo, "docs", "guide.md"), os.path.join(self.repo, "docs", "handbook.md"))
@@ -234,25 +300,52 @@ class ProseCheckTest(unittest.TestCase):
         self.assertIn("README.md:3: [broken-link]", r_rename.stdout)
         os.rename(os.path.join(self.repo, "docs", "handbook.md"), os.path.join(self.repo, "docs", "guide.md"))
 
+        # Replacing symlink docs/type_change.md with a regular file (`git diff` status `T`) catches Rule 15 traces in both modes
+        os.remove(os.path.join(self.repo, "docs", "type_change.md"))
+        kit.write(os.path.join(self.repo, "docs", "type_change.md"), "# Замена\n\nОбновлено в PR #42.\n")
+        r_type_base = self.run_prose("--base", "main")
+        r_type_file = self.run_prose("docs/type_change.md")
+        self.assertEqual(r_type_base.returncode, 1, r_type_base.stdout)
+        self.assertEqual(r_type_file.returncode, 1, r_type_file.stdout)
+        self.assertIn("[out-of-contour:pr]", r_type_base.stdout)
+        self.assertIn("[out-of-contour:pr]", r_type_file.stdout)
+        os.remove(os.path.join(self.repo, "docs", "type_change.md"))
+        os.symlink("guide.md", os.path.join(self.repo, "docs", "type_change.md"))
+
+        # `--repo <subdir> --base main` detects Rule 15 traces in `svc/docs/a.md` (--relative on git diff)
+        kit.write(os.path.join(self.repo, "svc", "docs", "a.md"), "# Сервис\n\nДобавлено по решению владельца в PR #5.\n")
+        git(self.repo, "add", "svc/docs/a.md")
+        git(self.repo, "commit", "-q", "-m", "svc doc")
+        r_sub_base = self.run_prose("--repo", os.path.join(self.repo, "svc"), "--base", "main")
+        r_sub_file = self.run_prose("--repo", os.path.join(self.repo, "svc"), "docs/a.md")
+        self.assertEqual(r_sub_base.returncode, 1, r_sub_base.stdout)
+        self.assertEqual(r_sub_file.returncode, 1, r_sub_file.stdout)
+        self.assertIn("out-of-contour:owner-decision", r_sub_base.stdout)
+        self.assertIn("out-of-contour:pr", r_sub_base.stdout)
+        git(self.repo, "rm", "-q", "svc/docs/a.md")
+        git(self.repo, "commit", "-q", "-m", "drop svc doc")
+
         # Passing excluded files explicitly skips them cleanly (0 contour files checked -> exit 0)
         r_excl = self.run_prose("CLAUDE.md", "AGENTS.md", "src/acceptanceTest/README.md", "core/src/acceptanceTest/README.md")
         self.assertEqual(r_excl.returncode, 0, r_excl.stdout + r_excl.stderr)
         self.assertIn("PROSE CHECK OK (0 file(s))", r_excl.stdout)
 
-        # Symlink in --base pointing outside repository root is refused with exit code 2 without quoting external content
-        outside_secret = kit.write(os.path.join(self.tmp.name, "outside_secret.md"), "# Secret\n\nВетка origin/main TOP_SECRET_TOKEN.\n")
+        # New/modified symlink escaping repo_root:
+        # - in `--base` mode: reports `[broken-link]` (exit 1) without aborting other files or quoting external content
+        # - as explicit `FILE` argument: refused with exit code 2 without quoting external content
         sym_path = os.path.join(self.repo, "docs", "escaped_link.md")
         os.symlink(outside_secret, sym_path)
-        r_sym = self.run_prose("--base", "main")
-        self.assertEqual(r_sym.returncode, 2, r_sym.stdout + r_sym.stderr)
-        self.assertNotIn("TOP_SECRET_TOKEN", r_sym.stdout + r_sym.stderr)
-        os.remove(sym_path)
-
-        # Introducing a Rule 15 trace in an untracked contour file makes --base main fail with exit 1
         kit.write(os.path.join(self.repo, "docs", "untracked_leak.md"), "# Черновик\n\nИсправлено по замечанию reviewer в PR #9.\n")
-        r_base_fail = self.run_prose("--base", "main")
-        self.assertEqual(r_base_fail.returncode, 1, r_base_fail.stdout)
-        self.assertIn("docs/untracked_leak.md", r_base_fail.stdout)
+        r_sym_base = self.run_prose("--base", "main")
+        self.assertEqual(r_sym_base.returncode, 1, r_sym_base.stdout + r_sym_base.stderr)
+        self.assertIn("docs/escaped_link.md:1: [broken-link]", r_sym_base.stdout)
+        self.assertIn("docs/untracked_leak.md", r_sym_base.stdout)
+        self.assertNotIn("TOP_SECRET_TOKEN", r_sym_base.stdout + r_sym_base.stderr)
+
+        r_sym_explicit = self.run_prose("docs/escaped_link.md")
+        self.assertEqual(r_sym_explicit.returncode, 2, r_sym_explicit.stdout + r_sym_explicit.stderr)
+        self.assertNotIn("TOP_SECRET_TOKEN", r_sym_explicit.stdout + r_sym_explicit.stderr)
+        os.remove(sym_path)
 
     def test_optional_readme_max_chars_unset_by_default_and_supports_module_overlay(self):
         kit.set_property(self.repo, "module", "core,adapter")

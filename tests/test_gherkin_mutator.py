@@ -2717,8 +2717,8 @@ public class XmlDriver {{
             "features/f_d.feature": "s2",
         })
 
-        # (a) Valid entries in --feature-timings take priority over acceptance NDJSON, and when all features have TSV
-        #     entries AcceptanceTimings is NOT loaded (`[weights: history]`, even if a FIFO sits at jvm-1.ndjson):
+        # (a) Valid entries in --feature-timings override a valid --acceptance-messages stream (`acc_dir`, where f_a
+        #     is 50 s heavy and f_c is 100 ms light) so f_c (100 s/scenario in TSV) goes to s1 and f_a/f_b/f_d to s2:
         full_tsv = self.path("custom-cfg", "full-timings.tsv")
         write(full_tsv, (
             "features/f_c.feature\t300.0\t3\n"
@@ -2726,12 +2726,9 @@ public class XmlDriver {{
             "features/f_b.feature\t0.8\t8\n"
             "features/f_d.feature\t0.8\t8\n"
         ))
-        lazy_dir = self.path("lazy-fifo-msgs")
-        os.makedirs(lazy_dir, exist_ok=True)
-        os.mkfifo(os.path.join(lazy_dir, "jvm-1.ndjson"))  # opening this FIFO would block forever if not lazy!
         code_tsv, out_tsv = tool("generate", "--features", "features", "--out", "mutants-tsv",
                                  "--shards", "2", "--root", self.dir, "--feature-timings", full_tsv,
-                                 "--acceptance-messages", lazy_dir, cwd=self.dir)
+                                 "--acceptance-messages", acc_dir, cwd=self.dir)
         self.assertEqual(0, code_tsv, out_tsv)
         self.assertIn("[weights: history]", out_tsv)
         self.assertEqual(manifest_single, kit.read(self.path("mutants-tsv", "manifest.tsv")))
@@ -2749,7 +2746,7 @@ public class XmlDriver {{
         code_parent, out_parent = tool(
             "generate", "--root", app_name, "--features", f"{app_name}/features",
             "--out", f"{app_name}/mutants-parent", "--shards", "2",
-            "--feature-timings", full_tsv, "--acceptance-messages", lazy_dir, cwd=parent_dir,
+            "--feature-timings", full_tsv, "--acceptance-messages", acc_dir, cwd=parent_dir,
         )
         self.assertEqual(0, code_parent, out_parent)
         self.assertIn("(2 shards: s1=8, s2=20) [weights: history]", out_parent)
@@ -2782,8 +2779,8 @@ public class XmlDriver {{
         self.assertEqual(0, code_w, out_w)
         self.assertIn("(2 shards: s1=32, s2=32) [weights: acceptance]", out_w)
 
-        # 2. Partial history: 3 features with 0.05 s/scenario history (10 rows = 40 scenarios each = 2.0 s) and 1 new
-        #    feature without data (3 rows = 12 scenarios) uses median known rate (0.05 s), giving 80 / 52 (not 12 / 120).
+        # 2. Partial history without acceptance stream: 3 features with 0.05 s/scenario history (10 rows = 40 scenarios)
+        #    and 1 new feature without data (3 rows = 12 scenarios) uses median known rate (0.05 s), giving 80 / 52.
         p_dir = self.path("partial-proj")
         for idx, rows in (("h1", 10), ("h2", 10), ("h3", 10), ("newf", 3)):
             body = "\n".join(f"      | {r} | {r * 2} |" for r in range(1, rows + 1))
@@ -2800,6 +2797,38 @@ public class XmlDriver {{
                              "--shards", "2", "--root", p_dir, "--feature-timings", p_tsv, cwd=p_dir)
         self.assertEqual(0, code_p, out_p)
         self.assertIn("(2 shards: s1=80, s2=52) [weights: history]", out_p)
+
+        # 3. Scale calibration in `history+acceptance`: 8 identical 5-row features (`k1..k8`, 20 scenarios each);
+        #    `k1` has TSV history `12.4 s / 20` (0.62 s/scenario) while all 8 have `100 ms` (0.1 s/scenario) in
+        #    acceptance NDJSON. Scaling `accRate` by `median(histRate / accRate) = 6.2` splits evenly `s1=80, s2=80`
+        #    instead of skewing `s1=20, s2=140`.
+        cal_dir = self.path("calibrate-proj")
+        cal_evs = [{"meta": {"protocolVersion": "27.2.0"}}, {"testRunStarted": {"timestamp": stamp(0)}}]
+        ct_ms, cseq = 0, 0
+        for i in range(1, 9):
+            body = "\n".join(f"      | {r} | {r * 2} |" for r in range(1, 6))
+            fpath = os.path.join(cal_dir, "features", f"k{i}.feature")
+            write(fpath, f"Feature: K{i}\n  Scenario Outline: s\n    Given a is <a>\n    Then b is <b>\n"
+                         f"    Examples:\n      | a | b |\n{body}\n")
+            f_uri = pathlib.Path(fpath).resolve().as_uri()
+            for r in range(5):
+                cal_evs.append({"pickle": {"id": f"cp-{cseq}", "uri": f_uri, "name": f"k{i}-{r}", "astNodeIds": []}})
+                cal_evs.append({"testCase": {"id": f"ct-{cseq}", "pickleId": f"cp-{cseq}", "testSteps": []}})
+                cal_evs.append({"testCaseStarted": {"id": f"cs-{cseq}", "testCaseId": f"ct-{cseq}", "timestamp": stamp(ct_ms)}})
+                cal_evs.append({"testCaseFinished": {"testCaseStartedId": f"cs-{cseq}", "timestamp": stamp(ct_ms + 100)}})
+                ct_ms += 105
+                cseq += 1
+        cal_acc = os.path.join(cal_dir, "acc-msgs")
+        write(os.path.join(cal_acc, "jvm-1.ndjson"), "".join(json.dumps(e) + "\n" for e in cal_evs))
+        cal_tsv = os.path.join(cal_dir, "k1-only.tsv")
+        write(cal_tsv, "features/k1.feature\t12.4\t20\n")
+        code_cal, out_cal = tool(
+            "generate", "--features", "features", "--out", "mutants",
+            "--shards", "2", "--root", cal_dir, "--feature-timings", cal_tsv,
+            "--acceptance-messages", cal_acc, cwd=cal_dir,
+        )
+        self.assertEqual(0, code_cal, out_cal)
+        self.assertIn("(2 shards: s1=80, s2=80) [weights: history+acceptance]", out_cal)
 
     def test_verdict_saves_and_merges_feature_timings_tsv_only_on_clean_runs_and_explicit_or_build_paths(self):
         self.write_sized_feature("alpha.feature", 1)

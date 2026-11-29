@@ -51,7 +51,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (14530 байт)
+- `.claude/agents/reviewer.md` (14580 байт)
 - `.claude/agents/specifier.md` (6484 байт)
 - `.claude/settings.json` (3520 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (23663 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
 - `gauntlet/README.md` (166565 байт)
-- `gauntlet/REFERENCE.md` (36090 байт)
+- `gauntlet/REFERENCE.md` (36290 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -85,9 +85,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (194292 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (47363 байт)
+- `gauntlet/hooks/stop_gate.py` (48139 байт)
 - `gauntlet/install.sh` (24688 байт)
-- `gauntlet/subagents.md` (71945 байт)
+- `gauntlet/subagents.md` (72634 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -99,7 +99,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
-- `gauntlet/tools/gherkin/GherkinGenerator.java` (26396 байт)
+- `gauntlet/tools/gherkin/GherkinGenerator.java` (27477 байт)
 - `gauntlet/tools/gherkin/GherkinGlue.java` (16210 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
 - `gauntlet/tools/gherkin/GherkinIo.java` (22278 байт)
@@ -111,8 +111,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
-- `gauntlet/tools/prose_check.py` (37289 байт)
-- `gauntlet/tools/report_check.py` (94132 байт)
+- `gauntlet/tools/prose_check.py` (46438 байт)
+- `gauntlet/tools/report_check.py` (96464 байт)
 
 ## Файлы
 
@@ -299,7 +299,7 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   load `gauntlet/subagents.md` in full.
 - The whole change, committed or not: run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --list` (it runs
-  `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only --no-renames $(git merge-base <base> HEAD)`
+  `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only --no-renames --ignore-submodules=none $(git merge-base <base> HEAD)`
   and `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false ls-files -z --others --exclude-standard`
   without octal escaping of non-ASCII names and prints `M=<count> sha256=<16 hex>` followed by the canonical sorted UTF-8
   paths) plus `git -c core.quotePath=false diff $(git merge-base <base> HEAD)` for the diff. Base is given in your
@@ -425,7 +425,7 @@ Evidence is part of the shape; the main agent opens every `file:line` and compar
   `` `<command>` (код <N>) → «<output line>» `` - the command, its exit code and the output line that shows the
   problem. A finding you cannot back this way is not a finding: name it under Residual risks.
 - M is the canonical count of unique UTF-8 paths in the change from `stop_gate.py --diff-digest <base>`
-  (`git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only --no-renames $(git merge-base <base> HEAD)`
+  (`git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only --no-renames --ignore-submodules=none $(git merge-base <base> HEAD)`
   plus `git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false ls-files -z --others --exclude-standard`).
   A path that no longer exists (deleted, or the old name of a file moved without `git mv`) is read as its deletion:
   `git -c core.quotePath=false diff $(git merge-base <base> HEAD) -- <path>`; count it in «Осмотрено» too. When
@@ -3172,7 +3172,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - В Claude Code `.claude/settings.json` запускает `python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook`
   до доставки `SubagentHandback` (`PreToolUse`, `^SubagentHandback$`) и на `SubagentStop` (`^checker$`): проверяет форму
   раздела 3 и дословность цитат без запуска команд и до двух раз возвращает отчёт на исправление. Принимающий затем
-  запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` для повтора read-only команд и проверяет источники.
+  запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` (на чужой ветке/PR — `python3
+  <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии) для повтора
+  read-only команд и проверяет источники.
 
 ### Документация модуля и эксплуатационные таблицы
 - **Эксплуатационные таблицы в том же PR и механическая проверка `prose_check.py`**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
@@ -14682,11 +14684,17 @@ def diff_digest(base_ref, list_paths=False):
     base_env = dict(os.environ)
     base_env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_PAGER="cat", PAGER="cat", GIT_NO_LAZY_FETCH="1")
     git_prefix = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]
-    try:
-        top_proc = subprocess.run(
-            [*git_prefix, "rev-parse", "--show-toplevel"],
-            cwd=cwd, env=base_env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    def run_digest_git(cwd_dir, env_map, *git_args, capture_err=False):
+        return subprocess.run(
+            [*git_prefix, *git_args],
+            cwd=cwd_dir,
+            env=env_map,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE if capture_err else subprocess.DEVNULL,
         )
+
+    try:
+        top_proc = run_digest_git(cwd, base_env, "rev-parse", "--show-toplevel")
     except OSError as e:
         sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
         return 2
@@ -14695,35 +14703,54 @@ def diff_digest(base_ref, list_paths=False):
         sys.stderr.write(f"gauntlet: {cwd} is not inside a git work tree\n")
         return 2
     real_top = os.path.realpath(top)
-    mb_proc = subprocess.run(
-        [*git_prefix, "merge-base", base, "HEAD"],
-        cwd=real_top, env=base_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
+    try:
+        mb_proc = run_digest_git(real_top, base_env, "merge-base", base, "HEAD", capture_err=True)
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
     mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
     if not mb:
         err = mb_proc.stderr.decode("utf-8", "replace").strip()
         sys.stderr.write(f"gauntlet: cannot find merge-base of {base} and HEAD" + (f": {err}" if err else "") + "\n")
         return 2
-    idx_proc = subprocess.run(
-        [*git_prefix, "rev-parse", "--git-path", "index"],
-        cwd=real_top, env=base_env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-    )
+    try:
+        idx_proc = run_digest_git(real_top, base_env, "rev-parse", "--git-path", "index")
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+        return 2
     idx_rel = idx_proc.stdout.decode("utf-8", "replace").strip() if idx_proc.returncode == 0 else ""
     idx_src = os.path.join(real_top, idx_rel) if idx_rel else ""
-    with tempfile.TemporaryDirectory(prefix="gauntlet-digest-idx-") as tmp_dir:
-        diff_env = dict(base_env)
+    tmp_dir_path = None
+    diff_env = dict(base_env)
+    try:
         if idx_src and os.path.isfile(idx_src):
-            tmp_idx = os.path.join(tmp_dir, "index")
-            shutil.copyfile(idx_src, tmp_idx)
-            diff_env["GIT_INDEX_FILE"] = tmp_idx
-        diff_proc = subprocess.run(
-            [*git_prefix, "-c", "diff.external=", "-c", "diff.noprefix=false", "diff", "-z", "--name-only", "--no-renames", mb],
-            cwd=real_top, env=diff_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        )
-        ls_proc = subprocess.run(
-            [*git_prefix, "ls-files", "-z", "--others", "--exclude-standard"],
-            cwd=real_top, env=diff_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        )
+            try:
+                tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-digest-idx-")
+                tmp_idx = os.path.join(tmp_dir_path, "index")
+                shutil.copyfile(idx_src, tmp_idx)
+                diff_env["GIT_INDEX_FILE"] = tmp_idx
+            except OSError:
+                if tmp_dir_path:
+                    shutil.rmtree(tmp_dir_path, ignore_errors=True)
+                    tmp_dir_path = None
+        try:
+            diff_proc = run_digest_git(
+                real_top, diff_env,
+                "-c", "diff.external=", "-c", "diff.noprefix=false",
+                "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", mb,
+                capture_err=True,
+            )
+            ls_proc = run_digest_git(
+                real_top, diff_env,
+                "ls-files", "-z", "--others", "--exclude-standard",
+                capture_err=True,
+            )
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+    finally:
+        if tmp_dir_path:
+            shutil.rmtree(tmp_dir_path, ignore_errors=True)
     if diff_proc.returncode != 0 or ls_proc.returncode != 0:
         sys.stderr.write("gauntlet: git diff / ls-files failed during --diff-digest\n")
         return 2
@@ -15581,12 +15608,16 @@ NEXT
    коды выхода и процитированные строки вывода. В списке программы `git`, `grep`, `egrep`, `fgrep`, `rg`, `find`,
    `wc`, `ls`, `cat`, `head`, `tail`, `sed`, `sort`, `uniq`, `javap` и `python3 … gauntlet/tools/prose_check.py`
    (исполняется доверенная копия `prose_check.py` рядом с `report_check.py` с белым списком флагов `--base`, `--json`,
-   `--` и путей внутри репозитория), у каждой — свои запреты опций. Повтор — только
+   `--` и путей внутри репозитория; если `report_check.py` запущен изнутри самой проверяемой копии, SHA-256
+   `prose_check.py` сверяется с базовой ревизией `<merge-base(baseRef, HEAD)>:gauntlet/tools/prose_check.py`, а при
+   отличии или отсутствии команда пропускается с кодом 3), у каждой — свои запреты опций. Повтор — только
    когда HEAD — ревизия отчёта и рабочее дерево чистое (`git status --porcelain` пуст), из корня и без оболочки.
    Код 0 — форма верна, расхождений нет и каждая команда повторена; 1 — ошибка формы или расхождение; 3 —
    расхождений нет, но не всё перепроверено: каждая команда под «НЕ ПЕРЕЗАПУСКАЛАСЬ» названа с причиной; 2 — ошибка
-   вызова или среды. Код 3 из-за HEAD или дерева — сверка из копии `git worktree add --detach <копия> <ревизия>` с
-   `--repo <копия>`; план и журнал приёмки держат вне рабочего дерева. Есть журнал вызовов сабагента (в Claude Code —
+   вызова или среды. На ревизии чужой ветки/PR (и при коде 3 из-за HEAD, дерева или изменённого в ветке
+   `prose_check.py`) принимающий готовит `git worktree add --detach <копия> <ревизия>` и запускает
+   `python3 <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии
+   (а не `report_check.py` из `<копия>`); план и журнал приёмки держат вне рабочего дерева. Есть журнал вызовов сабагента (в Claude Code —
    транскрипт сабагента `~/.claude/projects/<проект>/<сессия>/subagents/agent-<id>.jsonl`, у CLI — поток `--json`
    или `stream-json`) — заявленные команды и вывод сверяются с ним. Сборку, тесты, источники в сети и команды под
    «НЕ ПЕРЕЗАПУСКАЛАСЬ» скрипт не повторяет: у несущих утверждений принимающий проверяет их все (источник — открыть
@@ -21654,30 +21685,49 @@ final class GherkinGenerator {
                     ? featureTimingsFile
                     : defaultTimingsPath(outDir, normRoot);
             Map<String, FeatureTiming> timings = readFeatureTimings(resolvedTimings);
-            AcceptanceTimings accTimings = null;
+            Double[] histRates = new Double[emitPlans.size()];
+            boolean usedHistory = false;
+            boolean allHaveHistory = true;
+            for (int i = 0; i < emitPlans.size(); i++) {
+                histRates[i] = lookupHistoryRate(emitPlans.get(i), normRoot, timings);
+                if (histRates[i] != null) {
+                    usedHistory = true;
+                } else {
+                    allHaveHistory = false;
+                }
+            }
             double[] perScenarioRates = new double[emitPlans.size()];
             List<Double> knownRates = new ArrayList<>(emitPlans.size());
-            boolean usedHistory = false;
             boolean usedAcceptance = false;
-            for (int i = 0; i < emitPlans.size(); i++) {
-                FeaturePlan plan = emitPlans.get(i);
-                Double histRate = lookupHistoryRate(plan, normRoot, timings);
-                if (histRate != null) {
-                    perScenarioRates[i] = histRate;
-                    knownRates.add(histRate);
-                    usedHistory = true;
-                    continue;
+            if (allHaveHistory) {
+                for (int i = 0; i < emitPlans.size(); i++) {
+                    perScenarioRates[i] = histRates[i];
+                    knownRates.add(histRates[i]);
                 }
-                if (accTimings == null) {
-                    accTimings = AcceptanceTimings.load(acceptanceMessages, normRoot);
+            } else {
+                AcceptanceTimings accTimings = AcceptanceTimings.load(acceptanceMessages, normRoot);
+                Double[] accRates = new Double[emitPlans.size()];
+                List<Double> scaleRatios = new ArrayList<>();
+                for (int i = 0; i < emitPlans.size(); i++) {
+                    accRates[i] = accTimings.avgSeconds(emitPlans.get(i), normRoot);
+                    if (usedHistory && histRates[i] != null && histRates[i] > 0.0
+                            && accRates[i] != null && accRates[i] > 0.0) {
+                        scaleRatios.add(histRates[i] / accRates[i]);
+                    }
                 }
-                Double accRate = accTimings.avgSeconds(plan, normRoot);
-                if (accRate != null) {
-                    perScenarioRates[i] = accRate;
-                    knownRates.add(accRate);
-                    usedAcceptance = true;
-                } else {
-                    perScenarioRates[i] = -1.0;
+                double accScale = (usedHistory && !scaleRatios.isEmpty()) ? medianOf(scaleRatios) : 1.0;
+                for (int i = 0; i < emitPlans.size(); i++) {
+                    if (histRates[i] != null) {
+                        perScenarioRates[i] = histRates[i];
+                        knownRates.add(histRates[i]);
+                    } else if (accRates[i] != null) {
+                        double scaled = accRates[i] * accScale;
+                        perScenarioRates[i] = scaled;
+                        knownRates.add(scaled);
+                        usedAcceptance = true;
+                    } else {
+                        perScenarioRates[i] = -1.0;
+                    }
                 }
             }
             if (usedHistory && usedAcceptance) {
@@ -25829,19 +25879,24 @@ final class GherkinVerdict {
   python3 gauntlet/tools/prose_check.py [--repo DIR] [--base REF] [--json] [FILE ...]
 
 Checks passed documentation files - or documentation files changed since `git merge-base <base> HEAD` plus untracked
-files (with local link/anchor verification across all contour Markdown files) when no FILE arguments are given - while
+files (with diff-scoped link/anchor verification across contour Markdown files) when no FILE arguments are given - while
 excluding non-contour paths (`gauntlet/`, `.claude/`, `.github/`, vendor agent directories, `build/`, `.gradle/` at
 the repository root or `<module>/`, root agent rule files `CLAUDE.md`/`AGENTS.md`/`AGENTS.override.md`/`GEMINI.md`/
 `QWEN.md`, and `[<module>/]src/acceptanceTest/**`):
-  1. out-of-contour development traces (rule 15): GitHub process URLs and mentions, PR/Issue numbers and references,
-     branch references (`origin/main`, `merge-base`, `` `feat/...` ``, `ветка ...`), `gauntlet` and gate/role names,
-     agent CLI names and config files, and «решение владельца» / review-round / plan-step traces outside fenced code
-     blocks - without false positives on ordinary technical prose (`commit`, `merge`, `origin/destination`,
-     `fix/workaround`, `Checker Framework`, `permission checker`, `владельца счёта`, `шаг плана миграции`, OSS repo URLs);
-  2. local relative Markdown links `[...](path)`, `[...](#anchor)` and `[...](path#anchor)` across wrapped paragraph
-     lines against real files and ATX (`#`) / Setext (`===`, `---`) / HTML headings with Unicode/Cyrillic GitHub-slug
-     anchor resolution (collision-safe `-1`, `-2` suffixes, URL unquoting, `(#)` top-of-file anchor), skipping fenced
-     code blocks (including inside blockquotes and list items) and inline code spans (`...`);
+  1. out-of-contour development traces (rule 15) outside fenced and 4-space indented code blocks: GitHub process URLs
+     and mentions, PR/Issue numbers and references, branch references (`origin/main`, `merge-base`, `` `feat/...` ``,
+     `ветка ...`), `gauntlet` and gate/role names, agent CLI names and config files (inspected in inline code spans too,
+     with exemptions for file paths carrying extensions such as `` `release/notes.md` `` and code identifiers such as
+     ``Поле `checker` ``), plus «решение владельца» / review-round / plan-step prose traces (masked across inline code)
+     - without false positives on ordinary technical prose (`commit`, `merge`, `origin/destination`, `fix/workaround`,
+     `Checker Framework`, `permission checker`, `владельца счёта`, `владельца процесса`, `сессии шага авторизации`,
+     `шаг плана миграции`, OSS repo URLs);
+  2. local relative Markdown links `[...](path)`, `[...](#anchor)`, `[...](path#anchor)` and nested clickable images
+     `[![alt](img)](target)` across wrapped paragraph lines (and per-row in Markdown tables) against real files and
+     ATX (`#`) / Setext (`===`, `---`) / HTML headings with Unicode/Cyrillic GitHub-slug anchor resolution
+     (collision-safe `-1`, `-2` suffixes, URL unquoting, `(#)` and `(path#)` top-of-file anchors), skipping fenced and
+     4-space indented code blocks and inline code spans (`...`); in `--base` mode, untouched documents report only links
+     whose target path is touched by the branch diff, and links to git-ignored build outputs are skipped when absent;
   3. optional maximum character length of `<module>/README.md` (or root `README.md` for a root build) only when
      `readme.maxChars` is explicitly set in `gauntlet/config/gauntlet.properties` (or `gauntlet/config/<module>/gauntlet.properties`).
 
@@ -25896,14 +25951,23 @@ PROPERTY_RE = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
 BQ_STEP_RE = re.compile(r"^ {0,3}> ?")
 FENCE_BODY_RE = re.compile(r"^(`{3,}|~{3,})([^\r\n]*)$")
 ATX_HEADING_RE = re.compile(r"^[ ]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+[ \t]*)?$")
+ATX_STRIPPED_RE = re.compile(r"^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+[ \t]*)?$")
 SETEXT_UNDERLINE_RE = re.compile(r"^[ ]{0,3}(=+|-+)[ \t]*$")
+SETEXT_STRIPPED_RE = re.compile(r"^(=+|-+)[ \t]*$")
 THEMATIC_BREAK_RE = re.compile(r"^[ ]{0,3}(?:-\s*){3,}$|^[ ]{0,3}(?:\*\s*){3,}$|^[ ]{0,3}(?:_\s*){3,}$")
+THEMATIC_STRIPPED_RE = re.compile(r"^(?:-\s*){3,}$|^(?:\*\s*){3,}$|^(?:_\s*){3,}$")
 LIST_ITEM_RE = re.compile(r"^[ ]{0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+")
+LIST_MARKER_STRIPPED_RE = re.compile(r"^([-+*]|\d{1,9}[.)])(?:([ \t]+)(.*)|$)")
 HTML_ANCHOR_RE = re.compile(r"""<(?:a|span|h[1-6])\b[^>]*\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
 CUSTOM_ID_RE = re.compile(r"\{#([^\s}]+)\}\s*$")
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 MD_LINK_IN_HEADING_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 HTML_TAG_RE = re.compile(r"<[^>]+>")
+CODE_IDENT_PREFIX_RE = re.compile(
+    r"(?<!\w)(?:пол[еяюий]\w*|класс\w*|пакет\w*|модул\w*|тип\w*|метод\w*|интерфейс\w*|"
+    r"свойств\w*|параметр\w*|колонк\w*|таблиц\w*|переменн\w*|констант\w*|атрибут\w*|ключ\w*)\s+$",
+    re.I,
+)
 
 TRACE_RULES = (
     (
@@ -25935,10 +25999,10 @@ TRACE_RULES = (
         "упоминание ветки разработки или merge-base вне рабочего контура (правило 15)",
         re.compile(
             r"(?<![/\w.-])origin/(?:main|master|develop|trunk|HEAD|"
-            r"(?:release|hotfix|feat|fix|chore)[/-][A-Za-z0-9._/-]*)(?![/\w.-])"
+            r"(?:release|hotfix|feat|fix|chore)[/-][A-Za-z0-9_-]+(?:[./-][A-Za-z0-9_-]+)*)(?![/\w-])(?!\.\w)"
             r"|\bmerge-base\b"
             r"|(?<!\w)(?:ветк\w*|branch\w*)\s+`?[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+`?"
-            r"|`(?:feat|fix|chore|hotfix|release|claude|codex|kit)/[A-Za-z0-9._/-]+`"
+            r"|`(?:feat|fix|chore|hotfix|release|claude|codex|kit)/(?![A-Za-z0-9._/-]*\.[A-Za-z]{2,10}`)[A-Za-z0-9._/-]+`"
             r"|(?<![/\w])(?:claude|codex)/[A-Za-z0-9._-]+(?![/\w])",
             re.I,
         ),
@@ -25962,9 +26026,9 @@ TRACE_RULES = (
             r"(?<!\w)(?:рол\w*|сабагент\w*|субагент\w*)\s+`?(?:specifier|hardener|reviewer|checker|coder)`?"
             r"(?![-\w/])(?!\.\w)"
             r"|(?-i:\bBy)\s+(?:coder|specifier|hardener|reviewer|checker)\b"
-            r"|`(?:specifier|hardener|reviewer|checker)`"
+            r"|`(?:specifier|hardener)`"
             r"|(?<=[А-Яа-яЁё])\s+(?:specifier|hardener|reviewer|checker)(?![-\w/])(?!\.\w)(?!\s+[A-Za-z])"
-            r"|(?<![A-Za-z]\s)(?<![-\w/.])(?:specifier|hardener|reviewer|checker)(?=\s+[А-Яа-яЁё])",
+            r"|(?<![A-Za-z]\s)(?<![-\w/.`])(?:specifier|hardener|reviewer|checker)(?=\s+[А-Яа-яЁё])",
             re.I,
         ),
         False,
@@ -25988,11 +26052,14 @@ TRACE_RULES = (
             r"(?<!\w)(?:(?:по\s+)?решени\w*|апрув\w*|одобрени\w*|согласовани\w*)\s+владельца(?!\w)"
             r"(?!(?:\s+(?:сч[её]т\w*|карт\w*|договор\w*|ключ\w*|сертификат\w*|токен\w*|ресурс\w*|"
             r"аккаунт\w*|профил\w*|данн\w*|запис\w*|объект\w*|устройств\w*|каталог\w*|кошельк\w*|"
-            r"номер\w*|полис\w*|заказ\w*|подписк\w*|товар\w*|бизнес\w*|систем\w*|домен\w*))\b)"
+            r"номер\w*|полис\w*|заказ\w*|подписк\w*|товар\w*|бизнес\w*|систем\w*|домен\w*|процесс\w*))\b)"
             r"|(?<!\w)шаг\w*\s+плана(?!\w)"
             r"(?!(?:\s+(?:миграци\w*|выполнени\w*|запрос\w*|откат\w*|восстановлени\w*|переключени\w*|"
             r"обслуживани\w*|разв[её]ртывани\w*|аварийн\w*|нагрузочн\w*|тестировани\w*))\b)"
-            r"|(?<!\w)(?:раунд\w*\s+ревью|сесси\w*\s+шага|пред-проверк\w*)(?!\w)",
+            r"|(?<!\w)сесси\w*\s+шага(?!\w)"
+            r"(?!(?:\s+(?:авторизаци\w*|аутентификаци\w*|оплат\w*|подтверждени\w*|"
+            r"регистраци\w*|проверк\w*|миграци\w*|верификаци\w*|оформлени\w*|подписани\w*))\b)"
+            r"|(?<!\w)(?:раунд\w*\s+ревью|пред-проверк\w*)(?!\w)",
             re.I,
         ),
         True,
@@ -26120,35 +26187,114 @@ def strip_blockquote(line):
     return depth, s
 
 
+def leading_indent(s):
+    col = 0
+    for ch in s:
+        if ch == " ":
+            col += 1
+        elif ch == "\t":
+            col += 4 - (col % 4)
+        else:
+            break
+    return col
+
+
+def list_item_content_indent(indent, rest):
+    m = LIST_MARKER_STRIPPED_RE.match(rest)
+    if not m:
+        return None
+    mw = len(m.group(1))
+    sp = m.group(2) or ""
+    after = m.group(3) or ""
+    if not after.strip():
+        return indent + mw + 1
+    col = indent + mw
+    for ch in sp:
+        col += 1 if ch == " " else (4 - (col % 4))
+    return (indent + mw + 1) if (col - (indent + mw)) > 4 else col
+
+
 def iter_non_fenced_lines(text):
-    """Yield (1-based line_no, bq_depth, body_after_bq) outside fenced code blocks (including quoted/list-indented)."""
+    """Yield (1-based line_no, bq_depth, body_after_bq) outside fenced and 4-space indented code blocks."""
     fence_char = None
     fence_len = 0
     fence_bq = 0
+    fence_container_indent = 0
+    list_stack = []
+    in_para = False
+    prev_bq = 0
     for idx, raw in enumerate(text.splitlines(), 1):
         line = raw[:-1] if raw.endswith("\r") else raw
         bq_depth, body = strip_blockquote(line)
+        if bq_depth != prev_bq:
+            in_para = False
+            while list_stack and list_stack[-1][0] > bq_depth:
+                list_stack.pop()
+            prev_bq = bq_depth
+        indent = leading_indent(body)
+        stripped = body.lstrip(" \t")
         if fence_char is not None:
             if bq_depth < fence_bq:
                 fence_char = None
                 fence_len = 0
                 fence_bq = 0
+                fence_container_indent = 0
             else:
-                stripped = body.lstrip(" \t")
-                if stripped.startswith(fence_char * fence_len) and not stripped.lstrip(fence_char).strip(" \t"):
+                if (
+                    indent <= fence_container_indent + 3
+                    and stripped.startswith(fence_char * fence_len)
+                    and not stripped.lstrip(fence_char).strip(" \t")
+                ):
                     fence_char = None
                     fence_len = 0
                     fence_bq = 0
+                    fence_container_indent = 0
+                in_para = False
                 continue
-        stripped = body.lstrip(" \t")
-        m = FENCE_BODY_RE.match(stripped)
-        if m:
-            marker, info = m.group(1), m.group(2)
-            if marker[0] == "~" or "`" not in info:
-                fence_char = marker[0]
-                fence_len = len(marker)
-                fence_bq = bq_depth
+        if not stripped:
+            in_para = False
+            yield idx, bq_depth, body
+            continue
+        while list_stack and list_stack[-1][0] == bq_depth and indent < list_stack[-1][1]:
+            list_stack.pop()
+        container_indent = list_stack[-1][1] if (list_stack and list_stack[-1][0] == bq_depth) else 0
+        if not in_para and indent >= container_indent + 4:
+            continue
+        if indent <= container_indent + 3:
+            m_fence = FENCE_BODY_RE.match(stripped)
+            if m_fence:
+                marker, info = m_fence.group(1), m_fence.group(2)
+                if marker[0] == "~" or "`" not in info:
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    fence_bq = bq_depth
+                    fence_container_indent = container_indent
+                    in_para = False
+                    continue
+            if ATX_STRIPPED_RE.match(stripped):
+                in_para = False
+                yield idx, bq_depth, body
                 continue
+            if in_para and SETEXT_STRIPPED_RE.match(stripped):
+                in_para = False
+                yield idx, bq_depth, body
+                continue
+            if THEMATIC_STRIPPED_RE.match(stripped):
+                in_para = False
+                yield idx, bq_depth, body
+                continue
+            item_indent = list_item_content_indent(indent, stripped)
+            if item_indent is not None:
+                list_stack.append((bq_depth, item_indent))
+                after_marker = LIST_MARKER_STRIPPED_RE.match(stripped).group(3) or ""
+                in_para = bool(after_marker.strip())
+                yield idx, bq_depth, body
+                continue
+        if stripped.startswith("|"):
+            in_para = False
+            yield idx, bq_depth, body
+            continue
+        in_para = True
         yield idx, bq_depth, body
 
 
@@ -26256,6 +26402,12 @@ def iter_markdown_links(masked_text):
         if pdepth != 0:
             i = paren_open + 1
             continue
+        if masked_text[start] != "!":
+            label_start = bracket_open + 1
+            label_end = paren_open - 1
+            if "![" in masked_text[label_start:label_end]:
+                for sub_off, sub_target, sub_span in iter_markdown_links(masked_text[label_start:label_end]):
+                    yield label_start + sub_off, sub_target, (label_start + sub_span[0], label_start + sub_span[1])
         raw_inside = masked_text[paren_open + 1:k - 1]
         target = parse_link_target(raw_inside)
         yield start, target, (paren_open + 1, k - 1)
@@ -26274,12 +26426,13 @@ def iter_non_fenced_blocks(text):
         return None
 
     for line_no, bq_depth, body in iter_non_fenced_lines(text):
-        if not body.strip():
+        stripped = body.lstrip(" \t")
+        if not stripped:
             b = flush()
             if b:
                 yield b
             continue
-        if ATX_HEADING_RE.match(body):
+        if ATX_HEADING_RE.match(body) or stripped.startswith("|"):
             b = flush()
             if b:
                 yield b
@@ -26412,7 +26565,38 @@ def blank_spans(text, spans):
     return "".join(chars)
 
 
-def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target, anchor_cache):
+def target_is_touched(t_rel, touched_paths):
+    if not t_rel or t_rel == "." or t_rel.startswith("../"):
+        return False
+    norm = t_rel.replace("\\", "/").strip("/")
+    if not norm:
+        return False
+    if norm in touched_paths:
+        return True
+    parts = norm.split("/")
+    for i in range(1, len(parts)):
+        if "/".join(parts[:i]) in touched_paths:
+            return True
+    prefix = norm + "/"
+    return any(tp.startswith(prefix) for tp in touched_paths)
+
+
+def is_git_ignored(repo_root, target_rel, ignore_cache):
+    if not target_rel or target_rel == "." or target_rel.startswith("../"):
+        return False
+    if target_rel not in ignore_cache:
+        try:
+            proc = run_git(repo_root, "check-ignore", "-q", "--", target_rel)
+            ignore_cache[target_rel] = proc.returncode == 0
+        except OSError:
+            ignore_cache[target_rel] = False
+    return ignore_cache[target_rel]
+
+
+def check_link_target(
+    repo_root, real_repo, rel_path, abs_path, line_no, target, anchor_cache,
+    touched_paths=None, in_base_mode=False, ignore_cache=None,
+):
     if not target or SCHEME_RE.match(target) or target.startswith(("//", "/")):
         return None
     path_part, has_hash, anchor_part = target.partition("#")
@@ -26420,6 +26604,8 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
     path_decoded = urllib.parse.unquote(raw_path)
     anchor_raw_decoded = urllib.parse.unquote(anchor_part)
     if "\x00" in path_decoded or "\x00" in anchor_raw_decoded:
+        if touched_paths is not None:
+            return None
         return {
             "file": rel_path,
             "line": line_no,
@@ -26428,6 +26614,8 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
         }
     anchor_decoded = unicodedata.normalize("NFC", anchor_raw_decoded).strip().lower()
     if path_decoded == "":
+        if touched_paths is not None:
+            return None
         if not has_hash or anchor_part == "":
             return None
         if not anchor_decoded:
@@ -26452,20 +26640,34 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
         exists = os.path.exists(resolved)
         is_reg = os.path.isfile(resolved) if exists else False
     except (OSError, ValueError):
+        if touched_paths is not None:
+            return None
         return {
             "file": rel_path,
             "line": line_no,
             "rule": "broken-link",
             "message": f"недопустимый путь в относительной ссылке «{target}»",
         }
+    lex_rel = os.path.relpath(resolved, repo_root).replace(os.sep, "/")
     if real_target != real_repo and not real_target.startswith(real_repo + os.sep):
+        if touched_paths is not None and not target_is_touched(lex_rel, touched_paths):
+            return None
         return {
             "file": rel_path,
             "line": line_no,
             "rule": "broken-link",
             "message": f"относительная ссылка «{target}» выходит за пределы репозитория",
         }
+    target_rel = os.path.relpath(real_target, real_repo).replace(os.sep, "/")
+    if touched_paths is not None and not (
+        target_is_touched(target_rel, touched_paths) or target_is_touched(lex_rel, touched_paths)
+    ):
+        return None
     if not exists:
+        if in_base_mode and ignore_cache is not None and (
+            is_git_ignored(repo_root, target_rel, ignore_cache) or is_git_ignored(repo_root, lex_rel, ignore_cache)
+        ):
+            return None
         return {
             "file": rel_path,
             "line": line_no,
@@ -26480,6 +26682,8 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
                 "rule": "broken-anchor",
                 "message": f"якорь «#{anchor_part}» указан для каталога, а не Markdown-файла ({target})",
             }
+        if anchor_part == "":
+            return None
         if not anchor_decoded:
             return {
                 "file": rel_path,
@@ -26490,7 +26694,6 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
         if is_markdown_doc(resolved):
             valid_anchors = collect_anchors(resolved, anchor_cache)
             if anchor_decoded not in valid_anchors:
-                target_rel = os.path.relpath(real_target, real_repo).replace(os.sep, "/")
                 return {
                     "file": rel_path,
                     "line": line_no,
@@ -26500,7 +26703,10 @@ def check_link_target(repo_root, real_repo, rel_path, abs_path, line_no, target,
     return None
 
 
-def check_file_traces_and_links(repo_root, rel_path, abs_path, anchor_cache, check_traces=True, check_links=True):
+def check_file_traces_and_links(
+    repo_root, rel_path, abs_path, anchor_cache,
+    check_traces=True, check_links=True, touched_paths=None, in_base_mode=False, ignore_cache=None,
+):
     findings = []
     real_repo = os.path.realpath(repo_root)
     text = read_text(abs_path)
@@ -26524,7 +26730,10 @@ def check_file_traces_and_links(repo_root, rel_path, abs_path, anchor_cache, che
             if check_links:
                 idx = bisect.bisect_right(offsets, start) - 1
                 link_line = line_nos[max(0, idx)]
-                finding = check_link_target(repo_root, real_repo, rel_path, abs_path, link_line, target, anchor_cache)
+                finding = check_link_target(
+                    repo_root, real_repo, rel_path, abs_path, link_line, target, anchor_cache,
+                    touched_paths=touched_paths, in_base_mode=in_base_mode, ignore_cache=ignore_cache,
+                )
                 if finding:
                     findings.append(finding)
         if check_traces:
@@ -26537,8 +26746,9 @@ def check_file_traces_and_links(repo_root, rel_path, abs_path, anchor_cache, che
                 m_line = masked_lines[idx]
                 for rule_id, desc, pattern, skip_inline in TRACE_RULES:
                     haystack = m_line if skip_inline else r_line
-                    m = pattern.search(haystack)
-                    if m:
+                    for m in pattern.finditer(haystack):
+                        if rule_id == "out-of-contour:role" and CODE_IDENT_PREFIX_RE.search(haystack[:m.start()]):
+                            continue
                         snippet = m.group(0).strip()
                         findings.append({
                             "file": rel_path,
@@ -26546,6 +26756,7 @@ def check_file_traces_and_links(repo_root, rel_path, abs_path, anchor_cache, che
                             "rule": rule_id,
                             "message": f"{desc}: «{snippet}»",
                         })
+                        break
     return findings
 
 
@@ -26604,50 +26815,78 @@ def resolve_repo_root(repo_arg):
 
 
 def filter_git_doc_paths(repo_root, raw_bytes, modules):
-    """Return (sorted_rel_paths, err_or_None) for existing in-repo Markdown contour files."""
+    """Return (sorted_in_repo_rel_paths, sorted_escaped_rel_paths) for contour Markdown paths."""
     kept = set()
+    escaped = set()
     for chunk in raw_bytes.split(b"\0"):
         if not chunk:
             continue
-        rel = chunk.decode("utf-8", "replace").replace("\\", "/")
-        if "\x00" in rel or not is_markdown_doc(rel) or is_excluded_doc(rel, modules):
+        rel = chunk.decode("utf-8", "replace").replace("\\", "/").strip("/")
+        if "\x00" in rel or not rel or not is_markdown_doc(rel) or is_excluded_doc(rel, modules):
             continue
         full = os.path.join(repo_root, *rel.split("/"))
         if not os.path.lexists(full):
             continue
         real_full = os.path.realpath(full)
         if real_full != repo_root and not real_full.startswith(repo_root + os.sep):
-            return None, f"prose_check: file lies outside repository root ({repo_root}): {rel}"
+            escaped.add(rel)
+            continue
         if os.path.isfile(real_full):
             kept.add(rel)
-    return sorted(kept), None
+    return sorted(kept), sorted(escaped)
+
+
+def decode_git_paths(raw_bytes):
+    paths = set()
+    for chunk in raw_bytes.split(b"\0"):
+        if not chunk:
+            continue
+        rel = chunk.decode("utf-8", "replace").replace("\\", "/").strip("/")
+        if rel and "\x00" not in rel:
+            paths.add(rel)
+    return paths
 
 
 def discover_docs_for_base(repo_root, base_ref, modules):
-    """Return (changed_docs, all_contour_docs, err) without modifying `.git/index` or running git hooks."""
+    """Return (changed_docs, all_contour_docs, touched_paths, escaped_changed, err) without modifying `.git/index`."""
     base = (base_ref or "").strip()
     if not base or base.startswith("-") or "\x00" in base:
-        return None, None, f"prose_check: invalid --base ref: {base_ref!r}"
+        return None, None, None, None, f"prose_check: invalid --base ref: {base_ref!r}"
     try:
         mb_proc = run_git(repo_root, "merge-base", base, "HEAD")
     except OSError as e:
-        return None, None, f"prose_check: cannot run git: {e}"
+        return None, None, None, None, f"prose_check: cannot run git: {e}"
     mb = mb_proc.stdout.decode("utf-8", "replace").strip() if mb_proc.returncode == 0 else ""
     if not mb:
         err = mb_proc.stderr.decode("utf-8", "replace").strip()
-        return None, None, f"prose_check: cannot resolve merge-base of {base} and HEAD" + (f" ({err})" if err else "")
+        return None, None, None, None, (
+            f"prose_check: cannot resolve merge-base of {base} and HEAD" + (f" ({err})" if err else "")
+        )
 
     idx_proc = run_git(repo_root, "rev-parse", "--git-path", "index")
     idx_rel = idx_proc.stdout.decode("utf-8", "replace").strip() if idx_proc.returncode == 0 else ""
     idx_src = os.path.join(repo_root, idx_rel) if idx_rel else ""
 
-    with tempfile.TemporaryDirectory(prefix="gauntlet-prose-idx-") as tmp_dir:
-        tmp_idx = None
+    tmp_dir_path = None
+    tmp_idx = None
+    try:
         if idx_src and os.path.isfile(idx_src):
-            tmp_idx = os.path.join(tmp_dir, "index")
-            shutil.copyfile(idx_src, tmp_idx)
+            try:
+                tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-prose-idx-")
+                tmp_idx = os.path.join(tmp_dir_path, "index")
+                shutil.copyfile(idx_src, tmp_idx)
+            except OSError:
+                if tmp_dir_path:
+                    shutil.rmtree(tmp_dir_path, ignore_errors=True)
+                    tmp_dir_path = None
+                tmp_idx = None
         diff_proc = run_git(
-            repo_root, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=ACMR", mb, extra_index=tmp_idx
+            repo_root, "diff", "-z", "--name-only", "--relative", "--no-renames", "--diff-filter=ACMRT", mb,
+            extra_index=tmp_idx,
+        )
+        diff_all_proc = run_git(
+            repo_root, "diff", "-z", "--name-only", "--relative", "--no-renames", "--ignore-submodules=none", mb,
+            extra_index=tmp_idx,
         )
         untracked_proc = run_git(
             repo_root, "ls-files", "-z", "--others", "--exclude-standard", extra_index=tmp_idx
@@ -26655,18 +26894,26 @@ def discover_docs_for_base(repo_root, base_ref, modules):
         all_proc = run_git(
             repo_root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", extra_index=tmp_idx
         )
+    finally:
+        if tmp_dir_path:
+            shutil.rmtree(tmp_dir_path, ignore_errors=True)
 
-    if diff_proc.returncode != 0 or untracked_proc.returncode != 0 or all_proc.returncode != 0:
-        return None, None, "prose_check: git diff / ls-files failed"
-    changed_docs, err = filter_git_doc_paths(repo_root, diff_proc.stdout + b"\0" + untracked_proc.stdout, modules)
-    if err:
-        return None, None, err
-    all_docs, err = filter_git_doc_paths(
-        repo_root, all_proc.stdout + b"\0" + diff_proc.stdout + b"\0" + untracked_proc.stdout, modules
-    )
-    if err:
-        return None, None, err
-    return changed_docs, all_docs, None
+    if (
+        diff_proc.returncode != 0
+        or diff_all_proc.returncode != 0
+        or untracked_proc.returncode != 0
+        or all_proc.returncode != 0
+    ):
+        return None, None, None, None, "prose_check: git diff / ls-files failed"
+    changed_raw = diff_proc.stdout + b"\0" + untracked_proc.stdout
+    changed_docs, escaped_changed = filter_git_doc_paths(repo_root, changed_raw, modules)
+    all_docs, escaped_all = filter_git_doc_paths(repo_root, all_proc.stdout + b"\0" + changed_raw, modules)
+    escaped_changed_set = set(escaped_changed)
+    for rel in escaped_all:
+        if rel not in escaped_changed_set:
+            sys.stderr.write(f"prose_check: warning: skipping symlink outside repository root: {rel}\n")
+    touched_paths = decode_git_paths(diff_all_proc.stdout + b"\0" + untracked_proc.stdout)
+    return changed_docs, all_docs, touched_paths, escaped_changed, None
 
 
 def resolve_explicit_files(repo_root, file_args, orig_cwd, modules):
@@ -26718,30 +26965,52 @@ def main(argv=None):
             sys.stderr.write(cfg_err + "\n")
             return 2
 
+        findings = []
+        in_base_mode = not bool(opts.files)
+        touched_paths = None
         if opts.files:
             explicit_targets, err = resolve_explicit_files(repo_root, opts.files, orig_cwd, modules)
             if err:
                 sys.stderr.write(err + "\n")
                 return 2
             trace_set = set(explicit_targets)
+            readable_targets = explicit_targets
             checked_targets = explicit_targets
         else:
             base_ref = opts.base if opts.base is not None else (common_props.get("baseRef", "").strip() or DEFAULT_BASE)
-            changed_docs, all_docs, err = discover_docs_for_base(repo_root, base_ref, modules)
+            changed_docs, all_docs, touched_paths, escaped_changed, err = discover_docs_for_base(
+                repo_root, base_ref, modules
+            )
             if err:
                 sys.stderr.write(err + "\n")
                 return 2
             trace_set = set(changed_docs)
-            checked_targets = all_docs
+            readable_targets = all_docs
+            checked_targets = sorted(set(all_docs) | set(escaped_changed))
+            for esc_rel in escaped_changed:
+                findings.append({
+                    "file": esc_rel,
+                    "line": 1,
+                    "rule": "broken-link",
+                    "message": f"символическая ссылка документа выходит за пределы репозитория: {esc_rel}",
+                })
 
         anchor_cache = {}
-        findings = []
-        for rel in checked_targets:
+        ignore_cache = {}
+        for rel in readable_targets:
             abs_path = os.path.join(repo_root, *rel.split("/"))
             do_traces = rel in trace_set
             findings.extend(
                 check_file_traces_and_links(
-                    repo_root, rel, abs_path, anchor_cache, check_traces=do_traces, check_links=True
+                    repo_root,
+                    rel,
+                    abs_path,
+                    anchor_cache,
+                    check_traces=do_traces,
+                    check_links=True,
+                    touched_paths=None if do_traces else touched_paths,
+                    in_base_mode=in_base_mode,
+                    ignore_cache=ignore_cache,
                 )
             )
             if do_traces:
@@ -27990,7 +28259,57 @@ def safe_path(root):
     return os.pathsep.join(kept)
 
 
-def runnable(command, root):
+PROPERTY_LINE = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
+IN_REPO_PROSE_CHANGED = (
+    "prose_check.py в рабочей копии изменён относительно базовой ревизии — "
+    "запустите report_check.py из доверенной базовой копии с --repo <копия>"
+)
+
+
+def read_base_ref(repo_root):
+    prop_file = os.path.join(repo_root, "gauntlet", "config", "gauntlet.properties")
+    value = "origin/main"
+    if os.path.isfile(prop_file):
+        try:
+            with open(prop_file, encoding="utf-8", errors="replace") as f:
+                for raw in f:
+                    line = raw.strip()
+                    if not line or line[0] in "#!":
+                        continue
+                    m = PROPERTY_LINE.match(line)
+                    if m and m.group(1) == "baseRef":
+                        value = m.group(2).strip() or "origin/main"
+        except OSError:
+            return None
+    if not value or value.startswith("-") or "\x00" in value:
+        return None
+    return value
+
+
+def verify_in_repo_prose_check(repo, prose_path):
+    try:
+        with open(prose_path, "rb") as f:
+            disk_sha = hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return IN_REPO_PROSE_CHANGED
+    base_ref = read_base_ref(repo.root)
+    if not base_ref:
+        return IN_REPO_PROSE_CHANGED
+    code, mb, _ = run_git(repo.root, "merge-base", base_ref, "HEAD")
+    if (code != 0 or not mb) and base_ref == "origin/main":
+        main_sha = repo.commit("main")
+        head_sha = repo.head()
+        if main_sha and head_sha and main_sha != head_sha:
+            code, mb, _ = run_git(repo.root, "merge-base", "main", "HEAD")
+    if code != 0 or not mb:
+        return IN_REPO_PROSE_CHANGED
+    bcode, bdata, _ = run_git(repo.root, "cat-file", "blob", f"{mb}:{PROSE_CHECK_REL}", binary=True)
+    if bcode != 0 or hashlib.sha256(bdata).hexdigest() != disk_sha:
+        return IN_REPO_PROSE_CHANGED
+    return None
+
+
+def runnable(command, root, repo=None):
     """(argv, None) for a command that may be re-run, else (None, reason)."""
     words, reason = split_words(normalize_prose_check_command(command))
     if reason:
@@ -28016,6 +28335,11 @@ def runnable(command, root):
         script_args, _ = parse_prose_check_args(args)
         if not os.path.isfile(TRUSTED_PROSE_CHECK):
             return None, f"доверенная копия prose_check.py рядом с report_check.py не найдена ({TRUSTED_PROSE_CHECK})"
+        checked_repo = repo if repo is not None else Repo(root)
+        if checked_repo.git and checked_repo.inside(TRUSTED_PROSE_CHECK):
+            untrusted_reason = verify_in_repo_prose_check(checked_repo, TRUSTED_PROSE_CHECK)
+            if untrusted_reason:
+                return None, untrusted_reason
         real_root = os.path.realpath(root)
         return [found, "-I", "-B", TRUSTED_PROSE_CHECK, "--repo", real_root, *script_args], None
     if program == "git":
@@ -28113,7 +28437,7 @@ def check_commands(report, repo, rev, run):
             env.pop(name, None)
         env.update(PATH=safe_path(repo.root), TMPDIR=scratch)
         for c in report.commands:
-            argv, reason = runnable(c.command, repo.root)
+            argv, reason = runnable(c.command, repo.root, repo)
             if reason:
                 c.status, c.detail = "skipped", reason
                 continue

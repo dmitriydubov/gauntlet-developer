@@ -2296,6 +2296,20 @@ class HardenerStop(GradleCase):
             "on the task": ("", "tasks.named('pitest') {\n" + history + "}\n", False),
             "the flag turned on after the kit": ("", "pitest {\n    enableDefaultIncrementalAnalysis = true\n}\n",
                                                  False),
+            "afterEvaluate doFirst": (
+                "",
+                "afterEvaluate {\n    tasks.named('pitest') {\n        doFirst {\n"
+                "            historyInputLocation = layout.buildDirectory.file('application-pit.history')\n"
+                "        }\n    }\n}\n",
+                False,
+            ),
+            "late taskGraph.whenReady output override": (
+                "",
+                "gradle.taskGraph.whenReady {\n    tasks.named('pitest') {\n"
+                "        historyOutputLocation = layout.buildDirectory.file('application-pit.history')\n"
+                "    }\n}\n",
+                False,
+            ),
         }
         refused = "gauntlet: PIT incremental analysis is configured for this build"
         base = self.tmp

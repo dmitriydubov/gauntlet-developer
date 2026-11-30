@@ -74,16 +74,16 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/checks.gradle` (15576 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18893 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
-- `gauntlet/gradle/jvm.gradle` (25849 байт)
+- `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit.gradle` (24344 байт)
+- `gauntlet/gradle/pit.gradle` (24697 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (151084 байт)
+- `gauntlet/hooks/guard.py` (156280 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (198384 байт)
+- `gauntlet/hooks/selftest.py` (200159 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (48139 байт)
 - `gauntlet/install.sh` (24840 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
 - `gauntlet/tools/report_check.py` (100518 байт)
-- `gauntlet/tools/symbol_map.py` (42464 байт)
+- `gauntlet/tools/symbol_map.py` (44346 байт)
 
 ## Файлы
 
@@ -2103,7 +2103,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5188 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5230 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2391,7 +2391,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5188); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5230); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2427,7 +2427,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5188 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5230 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -6032,7 +6032,7 @@ def extractAotCreateFlags = { List<String> launchArgs ->
         if (arg in twoToken) {
             kept << arg
             if (i + 1 < launchArgs.size()) kept << launchArgs[++i]
-        } else if (arg.startsWith('--add-modules=') || arg.startsWith('--enable-native-access=') ||
+        } else if (arg == '--enable-preview' || arg.startsWith('--add-modules=') || arg.startsWith('--enable-native-access=') ||
                 arg.startsWith('--module-path=') || arg.startsWith('-Xms') || arg.startsWith('-Xmx') ||
                 arg.startsWith('-XX:+Use') || arg.startsWith('-XX:-Use') ||
                 arg.startsWith('-XX:MaxRAMPercentage=') || arg.startsWith('-XX:InitialRAMPercentage=') ||
@@ -6865,6 +6865,12 @@ plugins.withId('info.solidsoft.pitest') {
                            'enableDefaultIncrementalAnalysis (withHistory)': lateFlag]
             if (!kitHistoryActive) {
                 lateMap['historyOutputLocation'] = historyOutputLocation.present
+            } else if (!projectHistoryError) {
+                def expectedOut = computeKitHistoryFile(task)
+                def actualOut = historyOutputLocation.orNull?.asFile
+                if (actualOut == null || actualOut.canonicalPath != expectedOut.canonicalPath) {
+                    lateMap['historyOutputLocation'] = true
+                }
             }
             def history = projectHistoryError ?: lateMap.findAll { it.value }.keySet()
             if (history) {
@@ -8447,14 +8453,26 @@ DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-
                           "--tlscacert", "--tlscert", "--tlskey"}
 COMPOSE_GLOBAL_VAL_OPTS = {"-f", "--file", "-p", "--project-name", "--project-directory",
                            "--env-file", "--profile", "-H", "--host", "--context"}
+DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
+DOCKER_RUN_LONG_BOOL = {
+    "--rm", "--interactive", "--tty", "--detach", "--init", "--privileged", "--read-only",
+    "--publish-all", "--sig-proxy", "--oom-kill-disable", "--no-healthcheck", "--quiet",
+    "--service-ports", "--use-aliases", "--no-deps", "--build", "--remove-orphans", "--no-TTY", "--quiet-pull",
+}
+DOCKER_BUILD_VAL_OPTS = {
+    "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
+    "--cache-to", "--secret", "--ssh", "--network", "--builder", "--progress", "--iidfile",
+    "--metadata-file", "--label", "--add-host", "--shm-size", "--ulimit", "--memory", "-m",
+    "--build-context", "--attest", "--sbom", "--provenance",
+}
 PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
 TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
 
 
-def _docker_run_args(dwords):
+def _docker_subcommand(dwords):
     exe = os.path.basename(dwords[0])
     if exe not in DOCKER_RUNNERS:
-        return None
+        return None, None
     i, n = 1, len(dwords)
 
     def next_sub(val_opts):
@@ -8469,15 +8487,26 @@ def _docker_run_args(dwords):
         return sub
 
     if exe == "docker-compose":
-        return dwords[i:] if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else None
+        return ("run", dwords[i:]) if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else (None, None)
     sub = next_sub(DOCKER_GLOBAL_VAL_OPTS)
     if sub == "container":
         sub = next_sub(set())
+    elif sub == "image":
+        sub = next_sub(set())
+        return ("build", dwords[i:]) if sub == "build" else (None, None)
+    elif sub == "buildx":
+        sub = next_sub({"--builder"})
+        return ("build", dwords[i:]) if sub == "build" else (None, None)
     if sub in ("run", "create"):
-        return dwords[i:]
+        return "run", dwords[i:]
+    if sub == "cp":
+        return "cp", dwords[i:]
+    if sub == "build":
+        return "build", dwords[i:]
     if sub == "compose":
-        return dwords[i:] if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else None
-    return None
+        csub = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        return ("run", dwords[i:]) if csub == "run" else (None, None)
+    return None, None
 
 
 def _docker_mounts(run_args):
@@ -8485,82 +8514,196 @@ def _docker_mounts(run_args):
     i, n = 0, len(run_args)
     while i < n:
         a = run_args[i]
-        if a == "--":
-            break
-        spec = None
-        kind = None
-        if a in ("-v", "--volume") and i + 1 < n:
+        if a == "--" or not a.startswith("-") or a == "-":
+            break                               # image/service operand reached: stop before container command args
+        spec = kind = None
+        if a == "--volume" and i + 1 < n:
             spec, kind, i = run_args[i + 1], "vol", i + 2
-        elif a.startswith(("--volume=", "-v=")):
+        elif a.startswith("--volume="):
             spec, kind, i = a.split("=", 1)[1], "vol", i + 1
-        elif a.startswith("-v") and len(a) > 2 and ":" in a[2:]:
-            spec, kind, i = a[2:], "vol", i + 1
         elif a == "--mount" and i + 1 < n:
             spec, kind, i = run_args[i + 1], "mount", i + 2
         elif a.startswith("--mount="):
             spec, kind, i = a.split("=", 1)[1], "mount", i + 1
-        else:
-            i += 1
+        elif a.startswith("--"):
+            i += 1 if ("=" in a or a in DOCKER_RUN_LONG_BOOL) else (2 if i + 1 < n else 1)
             continue
-        if kind == "vol":
+        else:
+            consumed = False
+            for k in range(1, len(a)):
+                ch = a[k]
+                if ch == "v":
+                    tail = a[k + 1:]
+                    if tail:
+                        spec, kind, i = (tail[1:] if tail.startswith("=") else tail), "vol", i + 1
+                    elif i + 1 < n:
+                        spec, kind, i = run_args[i + 1], "vol", i + 2
+                    else:
+                        i += 1
+                    consumed = True
+                    break
+                if ch in DOCKER_RUN_SHORT_VAL:
+                    i += (2 if k + 1 == len(a) and i + 1 < n else 1)
+                    consumed = True
+                    break
+            if not consumed:
+                i += 1
+                continue
+        if kind == "vol" and spec:
             parts = spec.split(":")
             if len(parts) < 2 or not parts[0]:
                 continue
-            opts = {o.strip().lower() for o in parts[2].split(",")} if len(parts) >= 3 else set()
-            mounts.append((parts[0], bool(opts & {"ro", "readonly"})))
-        elif kind == "mount" and "=" in spec:
+            opts = [o.strip().lower() for o in parts[2].split(",")] if len(parts) >= 3 else []
+            is_ro = bool(set(opts) & {"ro", "readonly"}) and ("rw" not in opts)
+            mounts.append((parts[0], is_ro))
+        elif kind == "mount" and spec and "=" in spec:
             parts = [p.strip() for p in spec.split(",") if p.strip()]
             kv = {k.strip().lower(): v.strip() for p in parts if "=" in p for k, v in [p.split("=", 1)]}
             src = kv.get("source") or kv.get("src") or ""
             mtype = kv.get("type", "volume").lower()
-            is_ro = any(p.lower() in ("ro", "readonly", "ro=true", "ro=1", "readonly=true", "readonly=1") for p in parts)
+            is_ro = False
+            explicit_rw = False
+            for p in parts:
+                pl = p.lower()
+                if pl in ("ro", "readonly"):
+                    is_ro = True
+                elif pl == "rw":
+                    explicit_rw = True
+                elif "=" in pl:
+                    pk, pv = (x.strip() for x in pl.split("=", 1))
+                    if pk in ("ro", "readonly"):
+                        if pv in ("true", "1"):
+                            is_ro = True
+                        elif pv in ("false", "0"):
+                            is_ro = False
+                            explicit_rw = True
+            if explicit_rw:
+                is_ro = False
             if src and (mtype == "bind" or "/" in src or src in (".", "..") or src.startswith(("~", "$", "`"))):
                 mounts.append((src, is_ro))
     return mounts
 
 
+def _docker_cp_targets(cp_args):
+    pos = []
+    after_dd = False
+    for a in cp_args:
+        if not after_dd and a == "--":
+            after_dd = True
+            continue
+        if not after_dd and a.startswith("-") and a != "-":
+            continue
+        pos.append(a)
+    if len(pos) >= 2 and ":" in pos[0] and ":" not in pos[1] and pos[1] != "-":
+        return [pos[1]]
+    return []
+
+
+def _docker_build_outputs(build_args):
+    targets = []
+    i, n = 0, len(build_args)
+    while i < n:
+        a = build_args[i]
+        if a == "--":
+            break
+        spec = None
+        if a in ("-o", "--output") and i + 1 < n:
+            spec, i = build_args[i + 1], i + 2
+        elif a.startswith(("--output=", "-o=")):
+            spec, i = a.split("=", 1)[1], i + 1
+        elif a.startswith("-") and not a.startswith("--") and len(a) > 1 and "o" in a[1:]:
+            pos_o = a.index("o", 1)
+            tail = a[pos_o + 1:]
+            if tail:
+                spec, i = (tail[1:] if tail.startswith("=") else tail), i + 1
+            elif i + 1 < n:
+                spec, i = build_args[i + 1], i + 2
+            else:
+                i += 1
+        elif a in DOCKER_BUILD_VAL_OPTS and i + 1 < n:
+            i += 2
+            continue
+        else:
+            i += 1
+            continue
+        if not spec or spec == "-":
+            continue
+        if "=" in spec:
+            kv = {k.strip().lower(): v.strip() for p in spec.split(",") if "=" in p for k, v in [p.split("=", 1)]}
+            dest = kv.get("dest", "")
+            if dest and dest != "-":
+                targets.append(dest)
+        else:
+            targets.append(spec)
+    return targets
+
+
+def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected, read_only, scope, allow_named=False):
+    if allow_named and "/" not in host_path and not host_path.startswith((".", "~", "$", "`")) \
+            and not os.path.exists(os.path.join(cwd, host_path)) \
+            and not any(p.lower() == host_path.lower() or p.lower().startswith(host_path.lower() + "/") for p in protected):
+        return None
+    home = os.path.expanduser("~")
+    exp = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, host_path))
+    exp = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, exp))
+    if "$" in exp or "`" in exp:
+        return (f"{action_desc} with unexpanded host path {host_path} may modify protected gauntlet paths. "
+                f"Use :ro or a specific non-protected directory.")
+    real_src = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
+    ctx.relative(real_src, cwd)
+    roots = [os.path.realpath(ctx.project)] + [r for r in (ctx._worktrees or [])]
+    if any(within(r, real_src) is not None for r in roots):
+        return (f"{action_desc} targeting the repository root ({host_path}) exposes gauntlet/ and protected files "
+                f"to writes. Use :ro or a specific non-protected subdirectory.")
+    reason = write_violation(agent, real_src, cwd, ctx, protected, read_only, scope, f"{action_desc} {host_path}")
+    if reason:
+        return reason
+    for p in protected:
+        p_real = os.path.realpath(os.path.join(ctx.project, p.rstrip("/")))
+        if within(p_real, real_src) is not None:
+            return protected_reason(agent, p, ctx)
+    reason = user_config_reason(real_src, candidates(cwd, ctx.project))
+    if reason:
+        return reason
+    for entry, whose, why, _ in USER_CONFIG:
+        shown, place = user_config_place(entry)
+        if place and within(place, real_src) is not None:
+            return f"{action_desc} targeting {host_path} exposes {shown} ({whose})."
+    return None
+
+
 def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope):
-    """Refuse docker run/create/compose run writable bind mounts exposing the repository root, protected kit paths,
-    or user agent/Gradle configs."""
+    """Refuse docker run/create/compose run writable bind mounts, docker cp into protected host paths, and
+    docker build/buildx --output writing into protected paths or the repository root."""
     dwords = words_of(raw) if raw else words
     if not dwords:
         return None
-    run_args = _docker_run_args(dwords)
-    if run_args is None:
+    action, action_args = _docker_subcommand(dwords)
+    if action is None:
         return None
-    home = os.path.expanduser("~")
-    for host_src, is_ro in _docker_mounts(run_args):
-        if is_ro:
-            continue
-        if "/" not in host_src and not host_src.startswith((".", "~", "$", "`")) \
-                and not os.path.exists(os.path.join(cwd, host_src)) \
-                and not any(p.lower() == host_src.lower() or p.lower().startswith(host_src.lower() + "/") for p in protected):
-            continue                            # named Docker volume, not a host bind mount
-        exp = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, host_src))
-        exp = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, exp))
-        if "$" in exp or "`" in exp:
-            return (f"Mounting unexpanded host path {host_src} into a container without :ro may expose protected "
-                    f"gauntlet paths. Mount with :ro or name a specific non-protected directory.")
-        real_src = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
-        ctx.relative(real_src, cwd)
-        roots = [os.path.realpath(ctx.project)] + [r for r in (ctx._worktrees or [])]
-        if any(within(r, real_src) is not None for r in roots):
-            return (f"Mounting the repository root ({host_src}) into a container without :ro exposes gauntlet/ and "
-                    f"protected files to writes. Mount with :ro or mount only a specific non-protected subdirectory.")
-        reason = write_violation(agent, real_src, cwd, ctx, protected, read_only, scope, f"mounting {host_src}")
-        if reason:
-            return reason
-        for p in protected:
-            p_real = os.path.realpath(os.path.join(ctx.project, p.rstrip("/")))
-            if within(p_real, real_src) is not None:
-                return protected_reason(agent, p, ctx)
-        reason = user_config_reason(real_src, candidates(cwd, ctx.project))
-        if reason:
-            return reason
-        for entry, whose, why, _ in USER_CONFIG:
-            shown, place = user_config_place(entry)
-            if place and within(place, real_src) is not None:
-                return f"Mounting {host_src} into a container without :ro exposes {shown} ({whose}). Mount with :ro."
+    if action == "run":
+        for host_src, is_ro in _docker_mounts(action_args):
+            if is_ro:
+                continue
+            reason = _check_docker_host_target(
+                host_src, "Mounting into container without :ro", agent, cwd, ctx, protected, read_only, scope, allow_named=True
+            )
+            if reason:
+                return reason
+    elif action == "cp":
+        for dst in _docker_cp_targets(action_args):
+            reason = _check_docker_host_target(
+                dst, "Copying from container into", agent, cwd, ctx, protected, read_only, scope
+            )
+            if reason:
+                return reason
+    elif action == "build":
+        for dest in _docker_build_outputs(action_args):
+            reason = _check_docker_host_target(
+                dest, "Exporting docker build output into", agent, cwd, ctx, protected, read_only, scope
+            )
+            if reason:
+                return reason
     return None
 
 
@@ -12311,6 +12454,20 @@ def guard_tests(repo):
     expect_allow(repo, "push -o option with d allowed", "main", "Bash", command="git push -o merge_request.draft origin HEAD")
     # --- hardening: docker run / create / compose run writable mounts of repo root or protected kit paths
     expect_deny(repo, "docker run mount repo root dot", "main", "Bash", command="docker run --rm -v .:/work alpine sh")
+    expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
+    expect_deny(repo, "docker run -dv clustered short flags", "main", "Bash", command="docker run -dv .:/w alpine sh")
+    expect_deny(repo, "docker run -tv attached spec", "main", "Bash", command="docker run -tv.:/w alpine sh")
+    expect_deny(repo, "docker run mount :ro,rw contradiction", "main", "Bash", command="docker run -v .:/w:ro,rw alpine sh")
+    expect_deny(repo, "docker run --mount ro=true,ro=false", "main", "Bash", command="docker run --mount type=bind,source=.,target=/w,ro=true,ro=false alpine sh")
+    expect_deny(repo, "docker run --mount readonly=0", "main", "Bash", command="docker run --mount type=bind,source=.,target=/w,readonly=0 alpine sh")
+    expect_deny(repo, "docker cp into gauntlet", "main", "Bash", command="docker cp ctr:/tmp/evil gauntlet/hooks/guard.py")
+    expect_deny(repo, "docker container cp into repo root", "main", "Bash", command="docker container cp ctr:/tmp/x .")
+    expect_deny(repo, "docker cp into ~/.claude", "main", "Bash", command="docker cp ctr:/tmp/x ~/.claude/settings.json")
+    expect_deny(repo, "docker build -o into repo root", "main", "Bash", command="docker build -o . .")
+    expect_deny(repo, "docker buildx build --output into gauntlet", "main", "Bash", command="docker buildx build --output type=local,dest=gauntlet .")
+    expect_allow(repo, "docker cp from host into container", "main", "Bash", command="docker cp src/App.java ctr:/work/")
+    expect_allow(repo, "docker cp into build dir", "main", "Bash", command=f"docker cp ctr:/tmp/out.txt {M}build/out.txt")
+    expect_allow(repo, "docker build -o into build dir", "main", "Bash", command=f"docker build -o {M}build/out .")
     expect_deny(repo, "docker run mount repo root $PWD", "main", "Bash", command='docker run --rm -v "$PWD:/work" alpine sh')
     expect_deny(repo, "docker run mount repo root $(pwd)", "main", "Bash", command='docker run --rm -v "$(pwd):/work" alpine sh')
     expect_deny(repo, "docker run mount gauntlet dir", "main", "Bash", command="docker run --rm --volume ./gauntlet:/g alpine sh")
@@ -30101,6 +30258,9 @@ def mask_code(raw, is_kotlin=False):
                     i += 2
                     continue
                 if raw[i] == '"' and i + 2 < n and raw[i + 1] == '"' and raw[i + 2] == '"':
+                    while i + 3 < n and raw[i + 3] == '"':
+                        out[i] = " "
+                        i += 1
                     out[i] = out[i + 1] = out[i + 2] = " "
                     i += 3
                     break
@@ -30378,6 +30538,11 @@ def parse_file(rel_path, raw):
         if i >= n:
             break
         if masked[i] == ";":
+            if type_stack and not type_stack[-1].get("enum_constants_done", True):
+                type_stack[-1]["enum_constants_done"] = True
+            i += 1
+            continue
+        if masked[i] == "," and type_stack and not type_stack[-1].get("enum_constants_done", True):
             i += 1
             continue
         if masked[i] == "}":
@@ -30417,6 +30582,32 @@ def parse_file(rel_path, raw):
         owner_q = owner["qualified_name"] if owner else pkg
         owner_anns = owner["annotations"] if owner else []
 
+        if not is_kotlin and owner is not None and owner["role"] == "enum" and not owner.get("enum_constants_done", True):
+            if kw and not mods:
+                scan = skip_ws(masked, kw_end)
+                sig_end = kw_end
+                if scan < n and masked[scan] == "(":
+                    after_p = match_balanced(masked, scan, "(", ")")
+                    sig_end = after_p
+                    scan = skip_ws(masked, after_p)
+                if scan < n and masked[scan] == "{":
+                    scan = skip_ws(masked, match_balanced(masked, scan, "{", "}"))
+                qname = f"{owner_q}.{kw}" if owner_q else kw
+                decls.append({
+                    "file": rel_path, "line": line_of(offsets, kw_start), "package": pkg,
+                    "name": kw, "qualified_name": qname, "role": "constant",
+                    "modifiers": ["public", "static", "final"], "signature": clean_sig(raw[j:sig_end]),
+                    "annotations": anns, "owner": owner["name"], "owner_annotations": owner_anns,
+                })
+                if scan < n and masked[scan] == ",":
+                    i = scan + 1
+                elif scan < n and masked[scan] == ";":
+                    owner["enum_constants_done"] = True
+                    i = scan + 1
+                else:
+                    i = scan if scan > i else i + 1
+                continue
+
         if kw in type_kws:
             name, name_start, name_end = read_token(masked, kw_end, n)
             if not name and is_kotlin and kw == "object" and "companion" in mods:
@@ -30444,6 +30635,7 @@ def parse_file(rel_path, raw):
                     type_stack.append({
                         "name": name, "qualified_name": qname, "role": role,
                         "body_depth": depth, "annotations": anns,
+                        "enum_constants_done": (is_kotlin or role != "enum"),
                     })
                     i = hend + 1
                 else:

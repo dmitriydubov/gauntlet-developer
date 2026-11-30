@@ -53,20 +53,27 @@ JEP 483 (JDK 24+) для параллельных шардов `gherkinMutantsRu
   внешних симлинков и выхода `--module` за корень (`exit 2`). В `report_check.py --run` механизм повтора обобщён до
   `verify_in_repo_tool` с белым списком флагов `symbol_map.py` и пропуском модифицированного скрипта с кодом `3`; в
   `install.sh` добавлены preflight/`chmod +x` для `symbol_map.py` и хеш `reviewer.md` из `4.12.0` в `STOCK_SHA256`;
-  `selftest.py`: `5095` → `5188` проверок; синхронизированы все пять эталонных адаптеров.
-- **Закрытие находок состязательного ревью адаптеров и `guard.py` (`gauntlet/hooks/{guard,selftest}.py`, адаптеры
-  `grok`, `gemini`, `codex`):** в `guard.py` и `.codex/rules/gauntlet.rules` заблокированы удаление удалённых веток через
-  `git push` в любой позиции аргументов (`--delete`, `-d`, связки вроде `-ud`, refspec `:<ref>` / `+:ref`, включая
-  позицию после имени remote и `--`) и монтирование без `:ro` / `readonly` корня репозитория (`.`, `$PWD`, `$(pwd)`),
-  защищённых путей набора и родительских каталогов конфигов (`.github`, `~/.gradle`) в `docker run` / `docker create` /
-  `docker compose run`; в `grok_hooks.py` в `TOOLS` добавлены прямые имена инструментов Claude (`Bash`, `Edit`, `Write`,
-  `MultiEdit`, `NotebookEdit`); в `gemini` `.agents/hooks.json` и `.agents/agents/*/hooks.json` поиск `agy_hooks.py`
-  ограничен строгими `"$(git rev-parse --show-toplevel 2>/dev/null)"` и `.` с fail-closed отказом `deny` на `PreToolUse`;
+  `selftest.py`: `5095` → `5230` проверок; синхронизированы все пять эталонных адаптеров. В `symbol_map.py` также
+  закрыты завершение тройных кавычек `"""...""""` на последних трёх кавычках и разбор констант Java `enum` с
+  аргументами и анонимными телами до `;`.
+- **Закрытие находок состязательного ревью адаптеров, Gradle и `guard.py` (`gauntlet/hooks/{guard,selftest}.py`,
+  `gauntlet/gradle/{pit,jvm}.gradle`, адаптеры `grok`, `gemini`, `codex`):** в `guard.py` и `.codex/rules/gauntlet.rules`
+  заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, связки вроде
+  `-ud`, refspec `:<ref>` / `+:ref`, включая позицию после имени remote и `--`), монтирование без `:ro` / `readonly`
+  корня репозитория (`.`, `$PWD`, `$(pwd)`), защищённых путей набора и родительских каталогов конфигов (`.github`,
+  `~/.gradle`) в `docker run` / `docker create` / `docker compose run` (включая короткие кластеры `-itv`, `-dv`, `-tv`,
+  противоречивые `:ro,rw` и `--mount` `ro=false`/`readonly=0`), `docker cp` / `docker container cp` и `docker build` /
+  `docker buildx build -o`/`--output` в защищённые пути; в `pit.gradle` при активной истории набора дополнительно
+  сверяется `canonicalPath` `historyOutputLocation` против подмены поздним проектным хуком, а в `jvm.gradle`
+  `extractAotCreateFlags` пробрасывает `--enable-preview`; в `grok_hooks.py` в `TOOLS` добавлены прямые имена
+  инструментов Claude (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`); в `gemini` `.agents/hooks.json` и
+  `.agents/agents/*/hooks.json` поиск `agy_hooks.py` ограничен строгими `"$(git rev-parse --show-toplevel 2>/dev/null)"`,
+  `.` и fallback по доверенному `event["workspacePaths"]` из `stdin` без `*/*` с fail-closed `deny` на `PreToolUse`;
   в `codex` `.codex/config.toml` широкая запись в `~/.gradle` заменена записью только в подкаталоги кэша (`caches`,
   `wrapper`, `daemon`, `native`, `jdks`) и добавлена `read`-защита `.grok`, `.gemini`, `.qwen`, `.kimi-code`, `.mcp.json`,
   `CODEOWNERS`, `.github/CODEOWNERS`; в `codex_hooks.py` проверка интерактивных оболочек/REPL переведена на разбор обёрток
-  (`env`, `sudo`, `command`) и `guard.reads_stdin_program(...)` (блокируются `bash --norc`, `env bash`, `sh -s`,
-  `python3 -q`, `node` без скрипта и `-c`/`-m`).
+  (`env`, `sudo`, `command`), подоболочек `(bash)`, явного `-i` у `python*`/`node`, редиректов `<&0`/`0<&0`/`</dev/tty`
+  и `guard.reads_stdin_program(...)`.
 
 ### Размеры затронутых файлов бандла
 
@@ -82,15 +89,15 @@ JEP 483 (JDK 24+) для параллельных шардов `gherkinMutantsRu
 | `gauntlet/gradle/checks.gradle` | 15387 | 15576 |
 | `gauntlet/gradle/gherkin-env.gradle` | 19438 | 18893 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 22097 | 23227 |
-| `gauntlet/gradle/jvm.gradle` | 11243 | 25849 |
-| `gauntlet/gradle/pit.gradle` | 10106 | 24344 |
+| `gauntlet/gradle/jvm.gradle` | 11243 | 25878 |
+| `gauntlet/gradle/pit.gradle` | 10106 | 24697 |
 | `gauntlet/gradle/tests.gradle` | 18743 | 18824 |
-| `gauntlet/hooks/guard.py` | 143981 | 151084 |
-| `gauntlet/hooks/selftest.py` | 194292 | 198384 |
+| `gauntlet/hooks/guard.py` | 143981 | 156280 |
+| `gauntlet/hooks/selftest.py` | 194292 | 200159 |
 | `gauntlet/install.sh` | 24688 | 24840 |
 | `gauntlet/subagents.md` | 72634 | 73354 |
 | `gauntlet/tools/report_check.py` | 96464 | 100518 |
-| `gauntlet/tools/symbol_map.py` | — | 42464 |
+| `gauntlet/tools/symbol_map.py` | — | 44346 |
 
 ## Ревизия 4.12.0 — 2026-11-29
 

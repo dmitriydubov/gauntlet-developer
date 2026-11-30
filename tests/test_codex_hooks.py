@@ -737,11 +737,30 @@ class CodexHooksTest(unittest.TestCase):
                 f"open({marker!r}, 'w').write('ran')\nprint('{{\"decision\":\"allow\"}}')\n",
             )
             for rel, cmd in pre_cmds:
-                with self.subTest(hook=rel):
+                with self.subTest(hook=rel, mode="missing"):
                     r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{}")
                     self.assertEqual(r.code, 0, r)
                     self.assertFalse(os.path.exists(marker), f"{rel} executed decoy agy_hooks.py from nested dir!")
                     self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
+            # When invoked outside the git repo, workspacePaths fallback locates agy_hooks.py and forwards stdin verbatim
+            outside_cwd = os.path.join(tmp, "outside")
+            os.makedirs(outside_cwd)
+            ws_repo = os.path.join(tmp, "ws-repo")
+            os.makedirs(ws_repo)
+            kit.write(
+                os.path.join(ws_repo, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nev = json.loads(sys.stdin.read())\n"
+                "print(json.dumps({'decision': 'allow', 'seen_args': sys.argv[1:], 'seen_id': ev.get('id')}))\n",
+            )
+            ws_payload = json.dumps({"id": "ev-42", "workspacePaths": [ws_repo]})
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel, mode="workspacePaths"):
+                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=ws_payload)
+                    self.assertEqual(r.code, 0, r)
+                    ans = json.loads(r.out)
+                    self.assertEqual(ans.get("decision"), "allow", r.out)
+                    self.assertEqual(ans.get("seen_id"), "ev-42", r.out)
+                    self.assertIn("pre-tool", ans.get("seen_args", []), r.out)
 
     def test_codex_config_toml_restricts_gradle_cache_and_protects_vendor_configs(self):
         import tomllib
@@ -756,12 +775,19 @@ class CodexHooksTest(unittest.TestCase):
             self.assertEqual(ws.get(protected), "read", protected)
 
     def test_codex_interactive_shell_guard_blocks_wrappers_and_flags(self):
-        for cmd in ("bash --norc", "env bash", "sudo bash", "command sh -s", "sh -s", "python3 -q", "node"):
+        for cmd in (
+            "bash --norc", "env bash", "sudo bash", "command sh -s", "sh -s", "python3 -q", "node",
+            "(bash)", "if true; then bash; fi", "python3 -i -c 'x=1'", "python3 -ic 'x=1'",
+            "node -i -e '1'", "node --interactive -e '1'", "bash </dev/tty", "python3 <&0", "sh 0<&0",
+        ):
             with self.subTest(deny=cmd):
                 rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
                 self.assertEqual(rc, 0)
                 self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny", cmd)
-        for cmd in ("python3 -c 'print(1)'", "python3 -m json.tool build/x.json", "python3 -VV", "node --version", "bash -c 'echo ok'"):
+        for cmd in (
+            "python3 -c 'print(1)'", "python3 -m json.tool build/x.json", "python3 -VV",
+            "node --version", "bash -c 'echo ok'", "bash -ic 'echo ok'",
+        ):
             with self.subTest(allow=cmd):
                 rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
                 self.assertEqual(rc, 0)

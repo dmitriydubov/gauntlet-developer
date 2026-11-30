@@ -80,15 +80,18 @@
   манифеста; пакетная карта, `--symbol`, `--callers`, `--endpoints`, поддержка `.java`/`.kt`, маскирование строк и комментариев,
   защита от внешних симлинков, `--max-items`, `--json`; встроен в `report_check.py --run` через обобщённую проверку
   `report_check.py --run` через обобщённую проверку `verify_in_repo_tool`, права `.claude/settings.json`, `install.sh` с
-  обновлением `STOCK_SHA256` для `4.12.0`, `selftest.py`: `5095` → `5188` проверок и все пять адаптеров `codex`, `gemini`,
+  обновлением `STOCK_SHA256` для `4.12.0`, `selftest.py`: `5095` → `5230` проверок и все пять адаптеров `codex`, `gemini`,
   `grok`, `kimi`, `qwen`); закрыты находки состязательного ревью адаптеров и `guard.py` — в `guard.py` и `.codex/rules/gauntlet.rules`
-  заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, `:<ref>`) и
-  монтирование корня репозитория/защищённых путей без `:ro` в `docker run` / `docker create` / `docker compose run`, в
-  `grok_hooks.py` добавлены прямые имена инструментов Claude (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`), в
-  `gemini` `.agents/**/hooks.json` поиск `agy_hooks.py` ограничен строгими `git rev-parse --show-toplevel` и `.` с
-  fail-closed отказом на `PreToolUse`, в `codex` `.codex/config.toml` запись в `~/.gradle` сужена до кэш-подкаталогов
-  (`caches`, `wrapper`, `daemon`, `native`, `jdks`) и добавлена защита `.grok`/`.gemini`/`.qwen`/`.kimi-code`/`.mcp.json`/`CODEOWNERS`,
-  а проверка интерактивных оболочек/REPL в `codex_hooks.py` переведена на разбор обёрток (`env`, `sudo`, `command`) и `guard.reads_stdin_program`.
+  заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, `:<ref>`),
+  монтирование корня репозитория/защищённых путей без `:ro` в `docker run` / `docker create` / `docker compose run`
+  (включая кластеры `-itv`/`-dv`/`-tv`, противоречия `:ro,rw` и `ro=false`/`readonly=0`), `docker cp` / `docker container cp`
+  и `docker build` / `docker buildx build -o`/`--output` в защищённые пути; в `grok_hooks.py` добавлены прямые имена
+  инструментов Claude (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`), в `gemini` `.agents/**/hooks.json` поиск
+  `agy_hooks.py` ограничен строгими `git rev-parse --show-toplevel`, `.` и `workspacePaths` из `stdin` с fail-closed отказом
+  на `PreToolUse`, в `codex` `.codex/config.toml` запись в `~/.gradle` сужена до кэш-подкаталогов (`caches`, `wrapper`,
+  `daemon`, `native`, `jdks`) и добавлена защита `.grok`/`.gemini`/`.qwen`/`.kimi-code`/`.mcp.json`/`CODEOWNERS`, а проверка
+  интерактивных оболочек/REPL в `codex_hooks.py` переведена на разбор обёрток (`env`, `sudo`, `command`), подоболочек
+  `(bash)`, явного `-i` у `python*`/`node`, редиректов `<&0`/`</dev/tty` и `guard.reads_stdin_program`.
 - **4.12.0 (2026-11-29)** — взвешенная LPT-балансировка шардов `gherkinMutantsRun` по истории длительностей и сокращение
   расхода токенов роли `reviewer` без ослабления fail-closed проверок: в `GherkinVerdict` добавлено сохранение и слияние по
   каноническому `featureKey` таблицы `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`) при

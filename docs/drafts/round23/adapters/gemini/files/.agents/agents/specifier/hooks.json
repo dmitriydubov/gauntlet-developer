@@ -4,7 +4,7 @@
       { "matcher": ".*",
         "hooks": [
           { "type": "command", "timeout": 40,
-            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier; done; printf \"%s\" \"{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"[gauntlet agy] agy_hooks.py not found in repository root\\\"}\"'" }
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier; done; exec python3 -I -c '\\''import json,os,subprocess,sys; rel=\"gauntlet/adapters/antigravity/agy_hooks.py\"; raw=sys.stdin.buffer.read(); ev=json.loads(raw) if raw.strip() else {}; ws=[p for p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []) if isinstance(p,str)]; hit=next((p for p in ws if os.path.isfile(os.path.join(p,rel))),None); sys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(hit,rel),*sys.argv[1:]],input=raw,cwd=hit).returncode) if hit else print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"}))'\\'' pre-tool --role specifier'" }
         ] }
     ]
   }

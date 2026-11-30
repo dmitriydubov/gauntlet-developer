@@ -347,6 +347,65 @@ class KafkaConsumer : Pricing {
                                 cwd=self.repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             self.assertIn('"deny"', rb.stdout, f"{role} redirect must be denied: {rb.stdout}")
 
+    def test_text_block_four_or_more_trailing_quotes_does_not_swallow_following_methods(self):
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/domain/QuotesJava.java"),
+                  'package com.example.billing.domain;\n'
+                  'public class QuotesJava {\n'
+                  '    private static final String Q = """\n'
+                  '        hello "world"\n'
+                  '        """";\n'
+                  '    public int afterQuotes() { return 1; }\n'
+                  '}\n')
+        kit.write(os.path.join(self.repo, "adapter/src/main/kotlin/com/example/billing/adapter/QuotesKt.kt"),
+                  'package com.example.billing.adapter\n'
+                  'class QuotesKt {\n'
+                  '    val msg = """say "hi""""\n'
+                  '    fun afterKtQuotes(): Int = 2\n'
+                  '}\n')
+        c1, out1, err1 = self.run_tool("--symbol", "afterQuotes", "--json")
+        self.assertEqual(c1, 0, err1)
+        items1 = json.loads(out1)["items"]
+        self.assertEqual([(i["name"], i["role"]) for i in items1], [("afterQuotes", "method")])
+
+        c2, out2, err2 = self.run_tool("--symbol", "afterKtQuotes", "--json")
+        self.assertEqual(c2, 0, err2)
+        items2 = json.loads(out2)["items"]
+        self.assertEqual([(i["name"], i["role"]) for i in items2], [("afterKtQuotes", "method")])
+
+    def test_java_enum_constants_with_args_and_bodies_are_constants_and_post_semicolon_methods_parse(self):
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/domain/AccessRole.java"), """package com.example.billing.domain;
+
+public enum AccessRole {
+    ADMIN("a"),
+    USER("u") {
+        @Override
+        public String describe() { return "user"; }
+    };
+
+    private final String code;
+
+    AccessRole(String code) {
+        this.code = code;
+    }
+
+    public String describe() {
+        return code;
+    }
+}
+""")
+        c, out, err = self.run_tool("--package", "com.example.billing.domain", "--symbol", "ADMIN", "--json")
+        self.assertEqual(c, 0, err)
+        self.assertEqual([(i["name"], i["role"]) for i in json.loads(out)["items"]], [("ADMIN", "constant")])
+
+        c, out, err = self.run_tool("--package", "com.example.billing.domain", "--symbol", "USER", "--json")
+        self.assertEqual(c, 0, err)
+        self.assertEqual([(i["name"], i["role"]) for i in json.loads(out)["items"]], [("USER", "constant")])
+
+        c, out, err = self.run_tool("--package", "com.example.billing.domain", "--symbol", "describe", "--json")
+        self.assertEqual(c, 0, err)
+        self.assertEqual([(i["name"], i["role"], i["owner"]) for i in json.loads(out)["items"]],
+                         [("describe", "method", "AccessRole")])
+
 
 if __name__ == "__main__":
     unittest.main()

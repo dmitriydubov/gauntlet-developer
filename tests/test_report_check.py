@@ -1524,8 +1524,11 @@ class HookTest(Base):
             ("since-sha", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n", 0),
             ("cli-since-sha", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n", 0),
             ("utf8-path", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — docs/Оплата.md\nResidual risks: нет\n", 0),
+            ("ticked-root-space", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — `Release Notes`\nResidual risks: нет\n", 0),
             ("space-and-comma-path", "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — `docs/Скидка, VIP.feature`, src/My File.java\nResidual risks: нет\n", 0),
             ("prose-not-paths", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — все файлы прочитаны\nResidual risks: нет\n", 1),
+            ("prose-trailing-dot", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — прочитал внимательно.\nResidual risks: нет\n", 1),
+            ("stub-word-provereno", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — проверено\nResidual risks: нет\n", 1),
         ):
             with self.subTest(label=label):
                 rep = kit.write(os.path.join(self.tmp, f"rev-{label}.md"), body)

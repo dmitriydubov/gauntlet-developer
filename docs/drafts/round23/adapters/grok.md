@@ -663,8 +663,55 @@ UNREAD_MARKER_RE = re.compile(
     r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
     re.I,
 )
-PATH_TOKEN_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
-HAS_ALNUM_RE = re.compile(r"[A-Za-z0-9]")
+REVIEWER_PATH_CHARS_RE = re.compile(r"^[^\x00-\x1f<>|*?\"`]+$")
+REVIEWER_EXT_RE = re.compile(r"\.[A-Za-z0-9_+-]{1,16}$")
+REVIEWER_ROOT_FILES = frozenset({
+    "Makefile", "Dockerfile", "Jenkinsfile", "Vagrantfile", "Procfile",
+    "Gemfile", "Rakefile", "Justfile", "Tiltfile", "Brewfile",
+    "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
+})
+REVIEWER_STUB_WORDS = frozenset({
+    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
+    "yes", "no", "ok", "all", "none",
+})
+
+
+def _split_reviewer_paths(text):
+    items, buf, in_tick, esc, ticked = [], [], False, False, False
+    for ch in text:
+        if esc:
+            buf.append(ch)
+            esc = False
+        elif ch == "\\" and not in_tick:
+            esc = True
+        elif ch == "`":
+            in_tick = not in_tick
+            ticked = True
+        elif ch in (",", ";") and not in_tick:
+            part = "".join(buf).strip()
+            if part:
+                items.append((part, ticked))
+            buf, ticked = [], False
+        else:
+            buf.append(ch)
+    if esc:
+        buf.append("\\")
+    part = "".join(buf).strip()
+    if part:
+        items.append((part, ticked))
+    return items
+
+
+def _is_valid_reviewer_path(item, was_ticked=False):
+    if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
+        return False
+    if not any(ch.isalnum() for ch in item):
+        return False
+    if item.lower() in REVIEWER_STUB_WORDS:
+        return False
+    if was_ticked:
+        return True
+    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
 
 
 def looks_like_path_list(after_dash, min_items=1):
@@ -677,12 +724,12 @@ def looks_like_path_list(after_dash, min_items=1):
         maxsplit=1,
         flags=re.I,
     )[0]
-    raw_items = [x.strip().strip("`") for x in re.split(r"[,;]", cleaned) if x.strip()]
+    raw_items = _split_reviewer_paths(cleaned)
     if len(raw_items) < min_items:
         return False
     valid = set()
-    for item in raw_items:
-        if not PATH_TOKEN_RE.fullmatch(item) or not HAS_ALNUM_RE.search(item):
+    for item, was_ticked in raw_items:
+        if not _is_valid_reviewer_path(item, was_ticked):
             return False
         valid.add(item)
     return len(valid) >= min_items

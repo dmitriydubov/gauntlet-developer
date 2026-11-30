@@ -271,6 +271,38 @@ class PitImpactTest(unittest.TestCase):
         self.assertIn(f"{PKG_DIR}OrderBag\tcount\t()I", unchanged_ro)
         self.assertIn(f"{PKG_DIR}OrderBag\tidLen\t()I", unchanged_ro)
 
+    def test_hybrid_mutating_getter_and_field_writer_wrapper_invalidate_readers(self):
+        # 1. Hybrid mutating getter: setAndGet(int) both stores into cells[0] and returns cells
+        hybrid_v1 = (
+            f"package {PKG};\npublic class HybridCell {{\n"
+            "    private final int[] cells = new int[1];\n"
+            "    private int[] setAndGet(int n) { cells[0] = n; return cells; }\n"
+            "    public void put(int n) { setAndGet(n); }\n"
+            "    public int value() { return cells[0] > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        hybrid_v2 = hybrid_v1.replace("setAndGet(n);", "setAndGet(n - 1);")
+
+        # 2. Wrapper around a private direct field writer: put(n) -> set(n - 1) -> this.x = n
+        wrap_v1 = (
+            f"package {PKG};\npublic class WrappedCounter {{\n"
+            "    private int x;\n"
+            "    private void set(int n) { this.x = n; }\n"
+            "    public void put(int n) { set(n); }\n"
+            "    public int value() { return this.x > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        wrap_v2 = wrap_v1.replace("set(n);", "set(n - 1);")
+
+        unchanged = self.run_impact(
+            {"HybridCell.java": hybrid_v1, "WrappedCounter.java": wrap_v1},
+            {"HybridCell.java": hybrid_v2, "WrappedCounter.java": wrap_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}HybridCell\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}HybridCell\tvalue\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}WrappedCounter\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}WrappedCounter\tvalue\t()I", unchanged)
+
 
 if __name__ == "__main__":
     unittest.main()

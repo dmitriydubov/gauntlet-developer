@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
 - `gauntlet/README.md` (168286 байт)
-- `gauntlet/REFERENCE.md` (44265 байт)
+- `gauntlet/REFERENCE.md` (44509 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -77,14 +77,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit-impact.gradle` (19112 байт)
-- `gauntlet/gradle/pit.gradle` (28826 байт)
+- `gauntlet/gradle/pit-impact.gradle` (21259 байт)
+- `gauntlet/gradle/pit.gradle` (28651 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (159678 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (206542 байт)
+- `gauntlet/hooks/selftest.py` (206543 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (54605 байт)
 - `gauntlet/install.sh` (25056 байт)
@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
-- `gauntlet/tools/docs_registry.py` (18846 байт)
+- `gauntlet/tools/docs_registry.py` (19617 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -114,9 +114,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (70240 байт)
+- `gauntlet/tools/pit/PitImpact.java` (73045 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (106786 байт)
+- `gauntlet/tools/report_check.py` (107550 байт)
 - `gauntlet/tools/symbol_map.py` (47530 байт)
 
 ## Файлы
@@ -3149,10 +3149,12 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   и `gauntletCheckstyle`/`gauntletCpd`): `--verify` — код `0` при полном совпадении версий и непустых `source`/`quote`,
   код `1` при `STALE`/`INVALID`; `--query <подстрока> --registry …` — возвращает только `VALID`-записи с пометкой
   `skipped N stale entries`.
-- **Дельта-режим 2-го раунда ревью (`stop_gate.py --diff-digest <base> --since <rev>`)**: проверяет, что `<rev>` лежит
-  на ветке между `merge-base(<base>, HEAD)` и `HEAD` (иначе код `2`), сохраняет полные `M` и `sha256` относительно
-  `merge-base` и классифицирует пути как `CHANGED` / `UNCHANGED` (с учётом незакоммиченных правок и удалений) для
-  `reviewer` во 2-м раунде (`Осмотрено: файлы диффа M из M (sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15`).
+- **Дельта-режим 2-го раунда ревью (`stop_gate.py --diff-digest <base> --since <rev>`)**: принимает только hex SHA
+  коммита (7..40 hex-символов; символические ссылки вроде `HEAD`, `HEAD~0`, `@` отклоняются кодом `2`), проверяет, что
+  `<rev>` лежит на ветке между `merge-base(<base>, HEAD)` и `HEAD` и что `changed_since >= 1` (иначе код `2`), сохраняет
+  полные `M` и `sha256` относительно `merge-base` и классифицирует пути как `CHANGED` / `UNCHANGED` (с учётом
+  незакоммиченных правок и удалений) для `reviewer` во 2-м раунде (`Осмотрено: файлы диффа M из M (sha256=<16 hex>,
+  since=<hex>: K изменено)` при `M > 15` и `K >= 1`).
 - **Автодиагностика ресурсов среды и локальный параллелизм (`gauntlet/hooks/host_sizing.py`)**: read-only скрипт на
   Python 3 stdlib измеряет фактический потолок CPU и памяти по `cgroup v2` (`cpu.max`, `memory.max`, `memory.current` с
   обходом иерархии предков), `cgroup v1` (`cfs_quota_us`/`cfs_period_us`, `memory.limit_in_bytes`),
@@ -6640,6 +6642,32 @@ def compileBaseMainJava = { ->
     baseSrcDir.deleteDir()
     baseClassesDir.deleteDir()
     baseClassesDir.mkdirs()
+    def extractLombokImports = { String content ->
+        def imports = []
+        content.readLines().each { String ln ->
+            def cleaned = ln.replaceFirst(/#.*/, '').trim()
+            def m = (cleaned =~ /(?i)^import\s+(.+?)\s*$/)
+            if (m.matches()) {
+                imports << m.group(1).trim()
+            }
+        }
+        return imports
+    }
+    def gitTop = git(['rev-parse', '--show-toplevel'])?.find()
+    def gitTopFile = gitTop ? new File(gitTop) : projectDir
+    def topPath = gitTopFile.toPath().toAbsolutePath().normalize()
+    def projPath = projectDir.toPath().toAbsolutePath().normalize()
+    def relProj = (projPath.startsWith(topPath) && projPath != topPath)
+            ? topPath.relativize(projPath).toString().replace('\\', '/') : ''
+    def readBaseBlob = { String repoRel ->
+        def cat = providers.exec {
+            commandLine(['git', 'cat-file', '-p', "${mb}:${repoRel}"])
+            workingDir = gitTopFile
+            ignoreExitValue = true
+        }
+        def text = cat.standardOutput.asText.get()
+        return cat.result.get().exitValue == 0 ? text : null
+    }
     def archivePaths = new ArrayList<String>(existingBaseRoots)
     def underExistingRoot = { String p ->
         existingBaseRoots.any { String r ->
@@ -6647,11 +6675,73 @@ def compileBaseMainJava = { ->
             p == r || p.startsWith(rn)
         }
     }
-    (git(['ls-tree', '-r', '--name-only', mb]) ?: []).findAll { String p ->
-        (p == 'lombok.config' || p.endsWith('/lombok.config')) && !underExistingRoot(p)
-    }.each { String p ->
-        if (!archivePaths.contains(p)) {
-            archivePaths << p
+    def moduleLombokFiles = (git(['ls-tree', '-r', '--name-only', mb]) ?: []).findAll { String p ->
+        p == 'lombok.config' || p.endsWith('/lombok.config')
+    }
+    def allowedLombokImports = new LinkedHashSet<String>()
+    def visitedLombok = new HashSet<String>()
+    def lombokQueue = new ArrayDeque<String>(moduleLombokFiles)
+    def anchor = java.nio.file.Paths.get('/__gauntlet_proj__')
+    while (!lombokQueue.isEmpty()) {
+        def cfgRel = lombokQueue.removeFirst()
+        if (!visitedLombok.add(cfgRel)) {
+            continue
+        }
+        if (!underExistingRoot(cfgRel) && !archivePaths.contains(cfgRel)) {
+            archivePaths << cfgRel
+        }
+        def repoRel = relProj ? "${relProj}/${cfgRel}" : cfgRel
+        def content = readBaseBlob(repoRel)
+        if (content == null) {
+            return false
+        }
+        def baseDir = cfgRel.contains('/') ? cfgRel.substring(0, cfgRel.lastIndexOf('/')) : ''
+        def dirP = baseDir ? anchor.resolve(baseDir) : anchor
+        for (String rawImp : extractLombokImports(content)) {
+            if (!rawImp || rawImp.contains('$') || rawImp.contains('<') || rawImp.contains('>')
+                    || rawImp.startsWith('~') || rawImp.startsWith('/') || rawImp.startsWith('\\')
+                    || rawImp ==~ /^[A-Za-z]:.*/) {
+                return false
+            }
+            def resolvedP = dirP.resolve(rawImp.replace('\\', '/')).normalize()
+            if (!resolvedP.startsWith(anchor) || resolvedP == anchor) {
+                return false
+            }
+            def impRel = anchor.relativize(resolvedP).toString().replace('\\', '/')
+            if (!git(['ls-tree', mb, '--', impRel])) {
+                return false
+            }
+            allowedLombokImports.add(impRel)
+            lombokQueue.add(impRel)
+        }
+    }
+    def parentCfgText = new StringBuilder('config.stopBubbling = true\n')
+    if (relProj) {
+        def segs = relProj.split('/')
+        def prefixes = ['']
+        def acc = ''
+        for (int i = 0; i < segs.length - 1; i++) {
+            acc = acc ? "${acc}/${segs[i]}" : segs[i]
+            prefixes << "${acc}/"
+        }
+        def collected = []
+        for (String pfx : prefixes.reverse()) {
+            def content = readBaseBlob("${pfx}lombok.config")
+            if (content != null && content) {
+                if (!extractLombokImports(content).isEmpty()) {
+                    return false
+                }
+                collected << content
+                boolean stops = content.readLines().any { String ln ->
+                    ln.replaceFirst(/#.*/, '').trim() ==~ /(?i)config\.stopBubbling\s*=\s*true/
+                }
+                if (stops) {
+                    break
+                }
+            }
+        }
+        collected.reverse().each { String content ->
+            parentCfgText.append(content).append('\n')
         }
     }
     def archiveZip = new File(pitImpactDir, 'base-main.zip')
@@ -6670,7 +6760,8 @@ def compileBaseMainJava = { ->
     def baseSrcNorm = baseSrcDir.toPath().toAbsolutePath().normalize()
     new ZipFile(archiveZip).withCloseable { zf ->
         zf.entries().each { entry ->
-            def isLombokCfg = entry.name == 'lombok.config' || entry.name.endsWith('/lombok.config')
+            def isLombokCfg = entry.name == 'lombok.config' || entry.name.endsWith('/lombok.config') ||
+                    allowedLombokImports.contains(entry.name)
             if (!entry.isDirectory() && (entry.name.endsWith('.java') || isLombokCfg)) {
                 def dest = baseSrcNorm.resolve(entry.name).normalize()
                 if (!dest.startsWith(baseSrcNorm)) {
@@ -6688,43 +6779,6 @@ def compileBaseMainJava = { ->
     archiveZip.delete()
     if (!javaFiles) {
         return false
-    }
-    def parentCfgText = new StringBuilder('config.stopBubbling = true\n')
-    def gitTop = git(['rev-parse', '--show-toplevel'])?.find()
-    if (gitTop) {
-        def topPath = new File(gitTop).toPath().toAbsolutePath().normalize()
-        def projPath = projectDir.toPath().toAbsolutePath().normalize()
-        if (projPath.startsWith(topPath) && projPath != topPath) {
-            def relProj = topPath.relativize(projPath).toString().replace('\\', '/')
-            def segs = relProj.split('/')
-            def prefixes = ['']
-            def acc = ''
-            for (int i = 0; i < segs.length - 1; i++) {
-                acc = acc ? "${acc}/${segs[i]}" : segs[i]
-                prefixes << "${acc}/"
-            }
-            def collected = []
-            for (String pfx : prefixes.reverse()) {
-                def cat = providers.exec {
-                    commandLine(['git', 'cat-file', '-p', "${mb}:${pfx}lombok.config"])
-                    workingDir = new File(gitTop)
-                    ignoreExitValue = true
-                }
-                def content = cat.standardOutput.asText.get()
-                if (cat.result.get().exitValue == 0 && content) {
-                    collected << content
-                    boolean stops = content.readLines().any { String ln ->
-                        ln.replaceFirst(/#.*/, '').trim() ==~ /(?i)config\.stopBubbling\s*=\s*true/
-                    }
-                    if (stops) {
-                        break
-                    }
-                }
-            }
-            collected.reverse().each { String content ->
-                parentCfgText.append(content).append('\n')
-            }
-        }
     }
     new File(pitImpactDir, 'lombok.config').setText(parentCfgText.toString(), 'UTF-8')
     def javacArgs = ['-d', baseClassesDir.absolutePath, '-encoding', enc,
@@ -7324,7 +7378,7 @@ def reportHasVolatileVerdict = { File report ->
 def purgeVolatilePitHistory = { File report ->
     if (pitHistoryDir.isDirectory() && reportHasVolatileVerdict(report)) {
         (pitHistoryDir.listFiles() ?: []).findAll {
-            it.isFile() && (it.name.endsWith('.bin') || it.name.endsWith('.no-reuse'))
+            it.isFile() && it.name.endsWith('.bin')
         }.each { it.delete() }
     }
 }
@@ -7418,6 +7472,7 @@ plugins.withId('info.solidsoft.pitest') {
         })
         def staleReport = buildDirFile('reports/pitest/mutations.xml')
         def pkg = basePackage
+        outputs.cacheIf { false }
         outputs.upToDateWhen { !reportHasVolatileVerdict(staleReport) }
         doFirst { Task task ->
             boolean prevReportVolatile = reportHasVolatileVerdict(staleReport)
@@ -7463,12 +7518,10 @@ plugins.withId('info.solidsoft.pitest') {
                 pitHistoryDir.deleteDir()
             } else if (scope != 'all') {
                 def historyFile = computeKitHistoryFile(task)
-                def noReuseMarker = new File(pitHistoryDir, "${historyFile.name}.no-reuse")
-                boolean markedVolatile = noReuseMarker.isFile()
                 (pitHistoryDir.listFiles() ?: []).findAll { it.name != historyFile.name }.each {
                     it.isDirectory() ? it.deleteDir() : it.delete()
                 }
-                if (prevReportVolatile || markedVolatile) {
+                if (prevReportVolatile) {
                     historyFile.delete()
                     logger.lifecycle('gauntlet: previous PIT run recorded TIMED_OUT or MEMORY_ERROR - not reusing PIT history')
                 } else if (historyFile.isFile() && historyFile.length() > 0 && !gradle.startParameter.rerunTasks) {
@@ -13303,7 +13356,7 @@ def guard_tests(repo):
     expect_allow(repo, "reviewer stop_gate.py --diff-digest", "reviewer", "Bash",
                  command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --list')
     expect_allow(repo, "reviewer stop_gate.py --diff-digest --since", "reviewer", "Bash",
-                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --since HEAD~1 --list')
+                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --since 0123456 --list')
     expect_allow(repo, "checker docs_registry.py --query", "checker", "Bash",
                  command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py" --query amqp --registry /tmp/verified-docs.md --gauntlet-info /tmp/info.txt')
     expect_deny(repo, "checker docs_registry.py redirect into repo denied", "checker", "Bash",
@@ -22035,9 +22088,10 @@ def parse_registry(text):
     block_heading = ""
     block_line = 0
     last_field = None
+    after_blank = False
 
     def flush_block():
-        nonlocal block, block_heading, block_line, last_field
+        nonlocal block, block_heading, block_line, last_field, after_blank
         if block:
             if not block.get("topic") and block_heading:
                 block["topic"] = block_heading
@@ -22054,6 +22108,7 @@ def parse_registry(text):
         block_heading = ""
         block_line = 0
         last_field = None
+        after_blank = False
 
     while i < len(lines):
         raw = lines[i]
@@ -22111,8 +22166,24 @@ def parse_registry(text):
             raw_field = m_field.group(3).lower()
             field = HEADER_ALIASES.get(raw_field, raw_field)
             val = clean_scalar(m_field.group(4))
-            is_structured = has_list or has_bold or raw_field == "version_key"
-            if block is not None and field in block:
+            is_structured = (
+                has_list
+                or has_bold
+                or raw_field == "version_key"
+                or (field == "version_key" and bool(re.match(r"^\S+=\S+$", val)))
+            )
+            if block is not None and after_blank:
+                if (has_list or has_bold) and field not in block:
+                    block[field] = val
+                    last_field = field
+                    after_blank = False
+                else:
+                    flush_block()
+                    if is_structured:
+                        block = {field: val}
+                        block_line = i + 1
+                        last_field = field
+            elif block is not None and field in block:
                 flush_block()
                 if is_structured:
                     block = {field: val}
@@ -22131,6 +22202,9 @@ def parse_registry(text):
 
         if block is not None:
             if not raw.strip():
+                last_field = None
+                after_blank = True
+            elif after_blank:
                 flush_block()
             elif LIST_ITEM_RE.match(raw):
                 last_field = None
@@ -28718,6 +28792,7 @@ public final class PitImpact {
         final Map<String, ClassInfo> classes;
         final Map<String, Set<String>> directSubtypes = new HashMap<>();
         final Map<FieldKey, Set<MethodKey>> fieldWriters = new HashMap<>();
+        final Map<MethodKey, List<MethodKey>> resolvedMethodsCache = new HashMap<>();
         final Map<MethodKey, MethodSig> sigCache = new HashMap<>();
 
         MethodGraph(Map<String, ClassInfo> classes) {
@@ -28732,9 +28807,11 @@ public final class PitImpact {
             }
             Map<MethodKey, Set<MethodKey>> callersOf = new HashMap<>();
             Map<MethodKey, Set<FieldKey>> exposedMutableFields = new HashMap<>();
+            Map<FieldKey, Set<MethodKey>> explicitWriters = new HashMap<>();
             for (ClassInfo c : classes.values()) {
                 for (MethodInfo m : c.methods.values()) {
                     MethodKey writer = new MethodKey(c.name, m.name, m.desc);
+                    boolean isInit = "<init>".equals(m.name) || "<clinit>".equals(m.name);
                     for (MethodKey call : m.calls) {
                         for (MethodKey target : resolveMethods(call)) {
                             callersOf.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
@@ -28744,6 +28821,9 @@ public final class PitImpact {
                         FieldKey target = resolveField(wf);
                         if (target != null) {
                             fieldWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                            if (!isInit) {
+                                explicitWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                            }
                         }
                     }
                     if (!m.calls.isEmpty() || m.hasArrayStore || !m.fieldWrites.isEmpty()) {
@@ -28752,6 +28832,9 @@ public final class PitImpact {
                                 FieldKey target = resolveField(rf);
                                 if (target != null) {
                                     fieldWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                                    if (!isInit && (m.hasArrayStore || !m.fieldWrites.isEmpty())) {
+                                        explicitWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                                    }
                                 }
                             }
                         }
@@ -28764,6 +28847,20 @@ public final class PitImpact {
                                     exposedMutableFields.computeIfAbsent(writer, k -> new TreeSet<>()).add(target);
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            for (Map.Entry<FieldKey, Set<MethodKey>> e : explicitWriters.entrySet()) {
+                FieldKey field = e.getKey();
+                Set<MethodKey> visited = new HashSet<>(e.getValue());
+                Deque<MethodKey> queue = new ArrayDeque<>(e.getValue());
+                while (!queue.isEmpty()) {
+                    MethodKey cur = queue.removeFirst();
+                    for (MethodKey caller : callersOf.getOrDefault(cur, Set.of())) {
+                        if (visited.add(caller)) {
+                            fieldWriters.computeIfAbsent(field, k -> new TreeSet<>()).add(caller);
+                            queue.add(caller);
                         }
                     }
                 }
@@ -28791,6 +28888,7 @@ public final class PitImpact {
             for (Map.Entry<FieldKey, Set<MethodKey>> e : gettersByField.entrySet()) {
                 FieldKey field = e.getKey();
                 Set<MethodKey> getters = e.getValue();
+                Set<MethodKey> pureGetters = computePureGetters(getters);
                 Set<MethodKey> visitedCallers = new HashSet<>();
                 Deque<MethodKey> queue = new ArrayDeque<>();
                 for (MethodKey g : getters) {
@@ -28804,7 +28902,7 @@ public final class PitImpact {
                     MethodKey caller = queue.removeFirst();
                     ClassInfo cc = classes.get(caller.owner);
                     MethodInfo cm = cc == null ? null : cc.methods.get(caller.name + caller.desc);
-                    if (cm != null && (cm.hasArrayStore || !cm.fieldWrites.isEmpty() || hasNonGetterCall(cm, getters))) {
+                    if (cm != null && (cm.hasArrayStore || !cm.fieldWrites.isEmpty() || hasNonGetterCall(cm, pureGetters))) {
                         fieldWriters.computeIfAbsent(field, k -> new TreeSet<>()).add(caller);
                     }
                     for (MethodKey next : callersOf.getOrDefault(caller, Set.of())) {
@@ -28814,6 +28912,29 @@ public final class PitImpact {
                     }
                 }
             }
+        }
+
+        private Set<MethodKey> computePureGetters(Set<MethodKey> getters) {
+            Set<MethodKey> pure = new HashSet<>();
+            for (MethodKey g : getters) {
+                ClassInfo gc = classes.get(g.owner);
+                MethodInfo gm = gc == null ? null : gc.methods.get(g.name + g.desc);
+                if (gm != null && !gm.hasArrayStore && gm.fieldWrites.isEmpty()) {
+                    pure.add(g);
+                }
+            }
+            boolean changed = true;
+            while (changed) {
+                changed = false;
+                for (MethodKey g : new ArrayList<>(pure)) {
+                    MethodInfo gm = classes.get(g.owner).methods.get(g.name + g.desc);
+                    if (hasNonGetterCall(gm, pure)) {
+                        pure.remove(g);
+                        changed = true;
+                    }
+                }
+            }
+            return pure;
         }
 
         private boolean hasNonGetterCall(MethodInfo m, Set<MethodKey> getters) {
@@ -29016,6 +29137,16 @@ public final class PitImpact {
         }
 
         List<MethodKey> resolveMethods(MethodKey ref) {
+            List<MethodKey> cached = resolvedMethodsCache.get(ref);
+            if (cached != null) {
+                return cached;
+            }
+            List<MethodKey> computed = computeResolveMethods(ref);
+            resolvedMethodsCache.put(ref, computed);
+            return computed;
+        }
+
+        private List<MethodKey> computeResolveMethods(MethodKey ref) {
             Set<MethodKey> found = new TreeSet<>();
             if (!classes.containsKey(ref.owner)) {
                 if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)) {
@@ -33008,10 +33139,20 @@ REVIEWER_UNREAD_RE = re.compile(
     re.I,
 )
 REVIEWER_PATH_CHARS_RE = re.compile(r"^[^\x00-\x1f<>|*?\"`]+$")
+REVIEWER_EXT_RE = re.compile(r"\.[A-Za-z0-9_+-]{1,16}$")
+REVIEWER_ROOT_FILES = frozenset({
+    "Makefile", "Dockerfile", "Jenkinsfile", "Vagrantfile", "Procfile",
+    "Gemfile", "Rakefile", "Justfile", "Tiltfile", "Brewfile",
+    "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
+})
+REVIEWER_STUB_WORDS = frozenset({
+    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
+    "yes", "no", "ok", "all", "none",
+})
 
 
 def _split_reviewer_paths(text):
-    items, buf, in_tick, esc = [], [], False, False
+    items, buf, in_tick, esc, ticked = [], [], False, False, False
     for ch in text:
         if esc:
             buf.append(ch)
@@ -33020,27 +33161,32 @@ def _split_reviewer_paths(text):
             esc = True
         elif ch == "`":
             in_tick = not in_tick
+            ticked = True
         elif ch in (",", ";") and not in_tick:
             part = "".join(buf).strip()
             if part:
-                items.append(part)
-            buf = []
+                items.append((part, ticked))
+            buf, ticked = [], False
         else:
             buf.append(ch)
     if esc:
         buf.append("\\")
     part = "".join(buf).strip()
     if part:
-        items.append(part)
+        items.append((part, ticked))
     return items
 
 
-def _is_valid_reviewer_path(item):
-    if not item or not REVIEWER_PATH_CHARS_RE.fullmatch(item) or not any(ch.isalnum() for ch in item):
+def _is_valid_reviewer_path(item, was_ticked=False):
+    if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
         return False
-    if " " in item or "\t" in item:
-        return "/" in item or "." in item
-    return True
+    if not any(ch.isalnum() for ch in item):
+        return False
+    if item.lower() in REVIEWER_STUB_WORDS:
+        return False
+    if was_ticked:
+        return True
+    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
 
 
 def _reviewer_path_list(after_dash, min_items=1):
@@ -33057,8 +33203,8 @@ def _reviewer_path_list(after_dash, min_items=1):
     if len(raw_items) < min_items:
         return False
     valid = set()
-    for item in raw_items:
-        if not _is_valid_reviewer_path(item):
+    for item, was_ticked in raw_items:
+        if not _is_valid_reviewer_path(item, was_ticked):
             return False
         valid.add(item)
     return len(valid) >= min_items

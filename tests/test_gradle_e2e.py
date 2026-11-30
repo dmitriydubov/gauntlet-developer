@@ -2508,18 +2508,29 @@ class HardenerStop(GradleCase):
         self.start_session()
         build_gradle = kit.read(os.path.join(self.lab, "build.gradle"))
         self.file("build.gradle", build_gradle + "\npitest {\n    timeoutConstInMillis = 200\n    timeoutFactor = 1.0\n}\n")
+        settings_gradle = kit.read(os.path.join(self.lab, "settings.gradle"))
+        self.file("settings.gradle", settings_gradle + "\nbuildCache {\n    local {\n        directory = file('.local-build-cache')\n    }\n}\n")
+        gitignore = kit.read(os.path.join(self.lab, ".gitignore")) if os.path.exists(os.path.join(self.lab, ".gitignore")) else ""
+        self.file(".gitignore", gitignore + "\n.local-build-cache/\n")
         self.file(DOMAIN + "Prices.java", self.PRICES)
         self.file(DOMAIN + "LoopCounter.java", loop_cls)
         self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
         self.file(DOMAIN_TEST + "LoopCounterTest.java", loop_test)
         self.commit("loop counter with timeout mutant")
-        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--build-cache", "-Dorg.gradle.caching=true", "--info")
         self.assert_build(r1, True)
         xml1 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
         self.assertIn("TIMED_OUT", xml1)
         hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
         self.assertEqual(glob.glob(os.path.join(hist_dir, "*.bin")), [],
                          "volatile PIT run must purge .bin history immediately")
+
+        # 0. With Gradle --build-cache enabled, clean + mutationGate must execute :pitest instead of restoring TIMED_OUT FROM-CACHE
+        r_cache = self.gradle("clean", "mutationGate", "--continue", "-Pgauntlet.pitHistory=true",
+                              "--build-cache", "-Dorg.gradle.caching=true")
+        self.assert_build(r_cache, True)
+        self.assertNotIn("> Task :pitest FROM-CACHE", r_cache.out)
+        self.assertIn("> Task :pitest", r_cache.out)
 
         # 1. Immediate repeat of mutationGate WITHOUT editing any file must NOT be UP-TO-DATE and must not reuse history
         r_repeat = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
@@ -3144,22 +3155,27 @@ class PitMethodImpact(GradleCase):
         self.file(DOMAIN + "OrderValidator.java", self.VALIDATOR_V1)
         self.file(DOMAIN + "OrderService.java", self.order_service(cancel_ret="amount - 2"))
         self.file(DOMAIN_TEST + "OrderServiceTest.java", self.SERVICE_TEST)
-        self.file("src/main/lombok.config", "lombok.nonNull.exceptionType = IllegalArgumentException\n")
+        self.file("src/main/lombok.config", "import shared.config\n")
+        self.file("src/main/shared.config", "lombok.nonNull.exceptionType = IllegalArgumentException\n")
         self.commit("base order service")
         self.git("push", "-q", "origin", "HEAD:main")
         self.git("fetch", "-q", "origin")
 
-        # 1. Edit only cancelOrder + shift placeOrder's line numbers + remove HEAD's src/main/lombok.config:
-        #    placeOrder is skipped, cancelOrder is mutated, and base-src preserves base src/main/lombok.config
+        # 1. Edit only cancelOrder + shift placeOrder's line numbers + remove HEAD's src/main/lombok.config & shared.config:
+        #    placeOrder is skipped, cancelOrder is mutated, and base-src preserves both base lombok.config and imported shared.config
         os.remove(os.path.join(self.lab, "src/main/lombok.config"))
+        os.remove(os.path.join(self.lab, "src/main/shared.config"))
         self.file(DOMAIN + "OrderService.java",
                   self.order_service(pad_lines="\n\n\n// shifted lines\n", cancel_ret="amount - 1 - 1"))
         r_narrow = self.gradle("mutationGate", "--continue")
         self.assert_build(r_narrow, True)
         self.assertIn("gauntlet: PIT method impact - skipping", r_narrow.out)
         base_lombok = os.path.join(self.lab, "build/gauntlet/pit-impact/base-src/src/main/lombok.config")
+        base_shared = os.path.join(self.lab, "build/gauntlet/pit-impact/base-src/src/main/shared.config")
         self.assertTrue(os.path.isfile(base_lombok), "intermediate src/main/lombok.config from merge-base must be archived")
-        self.assertIn("IllegalArgumentException", kit.read(base_lombok))
+        self.assertTrue(os.path.isfile(base_shared), "imported src/main/shared.config from merge-base must be archived")
+        self.assertIn("import shared.config", kit.read(base_lombok))
+        self.assertIn("IllegalArgumentException", kit.read(base_shared))
         self.assertIn("config.stopBubbling = true",
                       kit.read(os.path.join(self.lab, "build/gauntlet/pit-impact/lombok.config")))
         xml_narrow = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))

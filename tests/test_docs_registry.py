@@ -306,6 +306,41 @@ Date: 2026-12-01
         self.assertEqual((d_order["total"], d_order["valid"]), (1, 1))
         self.assertEqual(d_order["entries"][0]["claim"], "Boot 4 defaults")
 
+        # 5. Flat (unbulleted) `Version: key=ver` block is still parsed as STALE, while prose `Version: 4.14.1` is ignored
+        reg_flat = kit.write(os.path.join(self.tmp.name, "reg_flat.md"), """\
+Version: 4.14.1
+Date: 2026-11-30
+
+### PIT
+Version: pit.version=1.0
+Source: https://pitest.org/
+Quote: "old behavior"
+""")
+        r_flat = self.run_cli("--verify", reg_flat, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_flat.returncode, 1, r_flat.stdout + r_flat.stderr)
+        d_flat = json.loads(r_flat.stdout)
+        self.assertEqual((d_flat["total"], d_flat["stale"], d_flat["invalid"]), (1, 1, 0))
+
+        # 6. Loose Markdown list with blank lines between bulleted fields stays one VALID entry,
+        #    while unmarked trailing `Date:` prose after a blank line does not corrupt or open a new block
+        reg_loose = kit.write(os.path.join(self.tmp.name, "reg_loose.md"), """\
+### Spring Boot
+- **version_key**: project.framework.springBoot.version=4.0.7
+
+- **claim**: Java 21 baseline
+- **source**: https://docs.spring.io/spring-boot/4.0.7/
+- **quote**: "Spring Boot 4 requires Java 17+"
+
+- **verified_date**: 2026-11-30
+
+Date: 2026-12-01
+""")
+        r_loose = self.run_cli("--verify", reg_loose, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_loose.returncode, 0, r_loose.stdout + r_loose.stderr)
+        d_loose = json.loads(r_loose.stdout)
+        self.assertEqual((d_loose["total"], d_loose["valid"], d_loose["invalid"]), (1, 1, 0))
+        self.assertEqual(d_loose["entries"][0]["verified_date"], "2026-11-30")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2409,6 +2409,24 @@ class HardenerStop(GradleCase):
         self.assertEqual(r_stop.code, 2, r_stop)
         self.assertIn("changed conditional boundary", r_stop.out)
 
+    def test_pit_test_env_setting_runs_and_rotates_pit_history(self):
+        self.start_session()
+        kit.set_property(self.lab, "test.env", "GAUNTLET_TEST_VAR")
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
+        self.commit("prices with test.env")
+        r1 = self.gradle("mutationGate", "--continue", env={"GAUNTLET_TEST_VAR": "alpha"})
+        self.assert_build(r1, True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first_bins), 1, first_bins)
+
+        r2 = self.gradle("mutationGate", "--continue", env={"GAUNTLET_TEST_VAR": "beta"})
+        self.assert_build(r2, True)
+        second_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(second_bins), 1, second_bins)
+        self.assertNotEqual(first_bins, second_bins, "changing test.env variable must rotate pitEnvStamp")
+
 
 
 class GateRan(GradleCase):

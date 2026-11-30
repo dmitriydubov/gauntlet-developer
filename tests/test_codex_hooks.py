@@ -7,6 +7,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import urllib.parse
 
 import kit
 
@@ -717,6 +718,7 @@ class CodexHooksTest(unittest.TestCase):
             ".agents/agents/specifier/hooks.json",
         )
         pre_cmds = []
+        other_cmds = []
         for rel in hook_paths:
             raw = kit.read(os.path.join(gemini_files, rel))
             self.assertNotIn("*/*", raw, rel)
@@ -726,7 +728,12 @@ class CodexHooksTest(unittest.TestCase):
                 for entry in group.get("PreToolUse", []):
                     for h in entry.get("hooks", []):
                         pre_cmds.append((rel, h["command"]))
+                for ev_name in ("SessionStart", "Stop"):
+                    for entry in group.get(ev_name, []):
+                        if isinstance(entry, dict) and "command" in entry:
+                            other_cmds.append((rel, ev_name, entry["command"]))
         self.assertEqual(len(pre_cmds), 4)
+        self.assertGreaterEqual(len(other_cmds), 2)
         with tempfile.TemporaryDirectory() as tmp:
             decoy_repo = os.path.join(tmp, "repo")
             os.makedirs(decoy_repo)
@@ -742,25 +749,54 @@ class CodexHooksTest(unittest.TestCase):
                     self.assertEqual(r.code, 0, r)
                     self.assertFalse(os.path.exists(marker), f"{rel} executed decoy agy_hooks.py from nested dir!")
                     self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
-            # When invoked outside the git repo, workspacePaths fallback locates agy_hooks.py and forwards stdin verbatim
+                with self.subTest(hook=rel, mode="malformed-json"):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
+            for rel, ev_name, cmd in other_cmds:
+                with self.subTest(hook=rel, event=ev_name, mode="malformed-json"):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(json.loads(r.out), {}, r.out)
+            # When invoked outside the git repo, workspacePaths fallback locates agy_hooks.py (including file:// URIs)
             outside_cwd = os.path.join(tmp, "outside")
             os.makedirs(outside_cwd)
-            ws_repo = os.path.join(tmp, "ws-repo")
+            ws_repo = os.path.join(tmp, "ws repo")
             os.makedirs(ws_repo)
             kit.write(
                 os.path.join(ws_repo, "gauntlet/adapters/antigravity/agy_hooks.py"),
                 "import json, sys\nev = json.loads(sys.stdin.read())\n"
-                "print(json.dumps({'decision': 'allow', 'seen_args': sys.argv[1:], 'seen_id': ev.get('id')}))\n",
+                "print(json.dumps({'decision': 'allow', 'seen_args': sys.argv[1:], 'seen_id': ev.get('id'),"
+                " 'seen_ws': ev.get('workspacePaths')}))\n",
             )
-            ws_payload = json.dumps({"id": "ev-42", "workspacePaths": [ws_repo]})
+            ws_uri = "file://" + urllib.parse.quote(ws_repo)
+            ws_payload = json.dumps({"id": "ev-42", "workspacePaths": [ws_uri]})
             for rel, cmd in pre_cmds:
-                with self.subTest(hook=rel, mode="workspacePaths"):
+                with self.subTest(hook=rel, mode="workspacePaths-file-uri"):
                     r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=ws_payload)
                     self.assertEqual(r.code, 0, r)
                     ans = json.loads(r.out)
                     self.assertEqual(ans.get("decision"), "allow", r.out)
                     self.assertEqual(ans.get("seen_id"), "ev-42", r.out)
+                    self.assertEqual(ans.get("seen_ws"), [ws_repo], r.out)
                     self.assertIn("pre-tool", ans.get("seen_args", []), r.out)
+            # Multi-workspace: PreToolUse must check every workspace root and return deny if the 2nd workspace denies
+            ws_second = os.path.join(tmp, "ws-second")
+            os.makedirs(ws_second)
+            kit.write(
+                os.path.join(ws_second, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nev = json.loads(sys.stdin.read())\n"
+                "print(json.dumps({'decision': 'deny', 'reason': 'blocked-by-second', 'ws': ev.get('workspacePaths')}))\n",
+            )
+            multi_payload = json.dumps({"id": "ev-99", "workspacePaths": [ws_uri, "file://" + urllib.parse.quote(ws_second)]})
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel, mode="multi-workspace-deny"):
+                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=multi_payload)
+                    self.assertEqual(r.code, 0, r)
+                    ans = json.loads(r.out)
+                    self.assertEqual(ans.get("decision"), "deny", r.out)
+                    self.assertEqual(ans.get("reason"), "blocked-by-second", r.out)
+                    self.assertEqual(ans.get("ws"), [ws_second], r.out)
 
     def test_codex_config_toml_restricts_gradle_cache_and_protects_vendor_configs(self):
         import tomllib

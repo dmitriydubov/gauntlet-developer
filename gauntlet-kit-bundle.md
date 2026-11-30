@@ -77,13 +77,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit.gradle` (24697 байт)
+- `gauntlet/gradle/pit.gradle` (24733 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (156280 байт)
+- `gauntlet/hooks/guard.py` (157293 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (200159 байт)
+- `gauntlet/hooks/selftest.py` (200330 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (48139 байт)
 - `gauntlet/install.sh` (24840 байт)
@@ -2103,7 +2103,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5230 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5233 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2391,7 +2391,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5230); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5233); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2427,7 +2427,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5230 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5233 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -6819,12 +6819,12 @@ plugins.withId('info.solidsoft.pitest') {
             pitTask.historyOutputLocation.set(layout.file(providers.provider { computeKitHistoryFile(pitTask) }))
         }
     }
-    tasks.named('pitest') {
+    tasks.named('pitest') { Task pitTask ->
         group = 'gauntlet'
         dependsOn 'gauntletScope'
         mustRunAfter 'crapGate', 'dryGate', 'acceptanceTest'
         finalizedBy 'pitSummary'
-        declareInputs(it, testInputs, 'testInputs')
+        declareInputs(pitTask, testInputs, 'testInputs')
         inputs.property('gauntletPitHistoryMode', providers.provider {
             if (pitHistoryInCi) return 'ci-off'
             if (scope == 'all') return 'all-off'
@@ -6835,8 +6835,8 @@ plugins.withId('info.solidsoft.pitest') {
             def md = MessageDigest.getInstance('SHA-256')
             def host = System.getenv()
             testEnvKeys.toSorted().unique().each { String k ->
-                def present = it.environment.containsKey(k) || host.containsKey(k)
-                def val = it.environment.containsKey(k) ? it.environment[k] : host.get(k)
+                def present = pitTask.environment.containsKey(k) || host.containsKey(k)
+                def val = pitTask.environment.containsKey(k) ? pitTask.environment[k] : host.get(k)
                 md.update("ENV:${k}:${present ? '1' : '0'}:${val ?: ''}\n".getBytes('UTF-8'))
             }
             md.digest().encodeHex().toString()
@@ -8454,10 +8454,16 @@ DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-
 COMPOSE_GLOBAL_VAL_OPTS = {"-f", "--file", "-p", "--project-name", "--project-directory",
                            "--env-file", "--profile", "-H", "--host", "--context"}
 DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
-DOCKER_RUN_LONG_BOOL = {
-    "--rm", "--interactive", "--tty", "--detach", "--init", "--privileged", "--read-only",
-    "--publish-all", "--sig-proxy", "--oom-kill-disable", "--no-healthcheck", "--quiet",
-    "--service-ports", "--use-aliases", "--no-deps", "--build", "--remove-orphans", "--no-TTY", "--quiet-pull",
+DOCKER_RUN_LONG_VAL = {
+    "--name", "--network", "--net", "--entrypoint", "--env", "--env-file", "--label", "--label-file",
+    "--publish", "--expose", "--user", "--workdir", "--hostname", "--domainname", "--platform", "--pull",
+    "--restart", "--cpus", "--cpuset-cpus", "--cpuset-mems", "--memory", "--memory-swap", "--shm-size",
+    "--add-host", "--dns", "--tmpfs", "--device", "--cap-add", "--cap-drop", "--security-opt",
+    "--log-driver", "--log-opt", "--pid", "--ipc", "--uts", "--cgroupns", "--ulimit", "--gpus",
+    "--runtime", "--stop-signal", "--stop-timeout", "--volumes-from", "--cidfile", "--health-cmd",
+    "--userns", "--volume-driver", "--mac-address", "--memory-reservation", "--blkio-weight",
+    "--cpu-shares", "--cpu-period", "--cpu-quota", "--dns-opt", "--dns-search", "--group-add",
+    "--isolation", "--link",
 }
 DOCKER_BUILD_VAL_OPTS = {
     "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
@@ -8509,6 +8515,18 @@ def _docker_subcommand(dwords):
     return None, None
 
 
+def _is_docker_mount_flag(tok):
+    if tok in ("-v", "--volume", "--mount") or tok.startswith(("--volume=", "--mount=", "-v")):
+        return True
+    if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
+        for ch in tok[1:]:
+            if ch == "v":
+                return True
+            if ch in DOCKER_RUN_SHORT_VAL:
+                return False
+    return False
+
+
 def _docker_mounts(run_args):
     mounts = []
     i, n = 0, len(run_args)
@@ -8526,7 +8544,10 @@ def _docker_mounts(run_args):
         elif a.startswith("--mount="):
             spec, kind, i = a.split("=", 1)[1], "mount", i + 1
         elif a.startswith("--"):
-            i += 1 if ("=" in a or a in DOCKER_RUN_LONG_BOOL) else (2 if i + 1 < n else 1)
+            if "=" not in a and a in DOCKER_RUN_LONG_VAL and i + 1 < n and not _is_docker_mount_flag(run_args[i + 1]):
+                i += 2
+            else:
+                i += 1
             continue
         else:
             consumed = False
@@ -12455,6 +12476,8 @@ def guard_tests(repo):
     # --- hardening: docker run / create / compose run writable mounts of repo root or protected kit paths
     expect_deny(repo, "docker run mount repo root dot", "main", "Bash", command="docker run --rm -v .:/work alpine sh")
     expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
+    expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
+                command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
     expect_deny(repo, "docker run -dv clustered short flags", "main", "Bash", command="docker run -dv .:/w alpine sh")
     expect_deny(repo, "docker run -tv attached spec", "main", "Bash", command="docker run -tv.:/w alpine sh")
     expect_deny(repo, "docker run mount :ro,rw contradiction", "main", "Bash", command="docker run -v .:/w:ro,rw alpine sh")

@@ -80,7 +80,7 @@
   манифеста; пакетная карта, `--symbol`, `--callers`, `--endpoints`, поддержка `.java`/`.kt`, маскирование строк и комментариев,
   защита от внешних симлинков, `--max-items`, `--json`; встроен в `report_check.py --run` через обобщённую проверку
   `report_check.py --run` через обобщённую проверку `verify_in_repo_tool`, права `.claude/settings.json`, `install.sh` с
-  обновлением `STOCK_SHA256` для `4.12.0`, `selftest.py`: `5095` → `5230` проверок и все пять адаптеров `codex`, `gemini`,
+  обновлением `STOCK_SHA256` для `4.12.0`, `selftest.py`: `5095` → `5233` проверок и все пять адаптеров `codex`, `gemini`,
   `grok`, `kimi`, `qwen`); закрыты находки состязательного ревью адаптеров и `guard.py` — в `guard.py` и `.codex/rules/gauntlet.rules`
   заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, `:<ref>`),
   монтирование корня репозитория/защищённых путей без `:ro` в `docker run` / `docker create` / `docker compose run`

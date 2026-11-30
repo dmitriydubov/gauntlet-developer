@@ -500,13 +500,19 @@ class CodexHooksTest(unittest.TestCase):
              "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=-bad: 2 изменено)\nResidual risks: нет\n",
              "некорректная компактная форма"),
             ("rev-since-head-literal",
-             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 0 изменено)\nResidual risks: нет\n",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 1 изменено)\nResidual risks: нет\n",
              "некорректная компактная форма"),
-            ("rev-since-at-literal",
-             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@: 0 изменено)\nResidual risks: нет\n",
+            ("rev-since-head-tilde-zero",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~0: 1 изменено)\nResidual risks: нет\n",
              "некорректная компактная форма"),
-            ("rev-cli-since-head-literal",
-             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD --list)\nResidual risks: нет\n",
+            ("rev-since-at-caret-zero",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@^0: 1 изменено)\nResidual risks: нет\n",
+             "некорректная компактная форма"),
+            ("rev-since-zero-changed",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 0 изменено)\nResidual risks: нет\n",
+             "некорректная компактная форма"),
+            ("rev-cli-since-head-tilde-zero",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD~0 --list)\nResidual risks: нет\n",
              "некорректная компактная форма"),
         ):
             with self.subTest(bad_id=bad_id):
@@ -549,13 +555,15 @@ class CodexHooksTest(unittest.TestCase):
             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 25 изменено)\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef, since=abc123456789: 2 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 0 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD --list)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 1 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~0: 1 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@^0: 1 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 0 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD~0 --list)\nResidual risks: нет\n",
         ):
             self.assertTrue(grok_mod.reviewer_gaps(bad_grok), f"grok_hooks accepted invalid report: {bad_grok!r}")
         for ok_grok in (
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~1: 2 изменено)\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n",
         ):
             self.assertEqual(grok_mod.reviewer_gaps(ok_grok), [], f"grok_hooks rejected valid delta report: {ok_grok!r}")

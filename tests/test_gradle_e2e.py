@@ -2517,14 +2517,55 @@ class HardenerStop(GradleCase):
         self.assert_build(r1, True)
         xml1 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
         self.assertIn("TIMED_OUT", xml1)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        self.assertEqual(glob.glob(os.path.join(hist_dir, "*.bin")), [],
+                         "volatile PIT run must purge .bin history immediately")
 
-        # Leaf edit to PricesTest.java keeps the same pitEnvStamp, but TIMED_OUT must prevent reusing PIT history
+        # 1. Immediate repeat of mutationGate WITHOUT editing any file must NOT be UP-TO-DATE and must not reuse history
+        r_repeat = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r_repeat, True)
+        self.assertNotIn("> Task :pitest UP-TO-DATE", r_repeat.out)
+        self.assertIn("previous PIT run recorded TIMED_OUT or MEMORY_ERROR - not reusing PIT history", r_repeat.out)
+        self.assertIn("Incremental analysis reduced number of mutations by 0", r_repeat.out)
+        self.assertNotRegex(r_repeat.out, r"Incremental analysis reduced number of mutations by [1-9]")
+
+        # 2. Leaf edit to PricesTest.java keeps the same pitEnvStamp, but TIMED_OUT still prevents reusing PIT history
         self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 20)
         r2 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
         self.assert_build(r2, True)
         self.assertIn("previous PIT run recorded TIMED_OUT or MEMORY_ERROR - not reusing PIT history", r2.out)
         self.assertIn("Incremental analysis reduced number of mutations by 0", r2.out)
         self.assertNotRegex(r2.out, r"Incremental analysis reduced number of mutations by [1-9]")
+
+        # 3. Simulate a run that left a tainted .bin + TIMED_OUT XML and then crashed right after doFirst:
+        #    doFirst must delete the tainted .bin before PIT runs so a 3rd run cannot resurface it.
+        os.remove(os.path.join(self.lab, DOMAIN + "LoopCounter.java"))
+        os.remove(os.path.join(self.lab, DOMAIN_TEST + "LoopCounterTest.java"))
+        r_clean = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r_clean, True)
+        bins_before = glob.glob(os.path.join(hist_dir, "*.bin"))
+        self.assertEqual(len(bins_before), 1, bins_before)
+        kit.write(os.path.join(self.lab, "build/reports/pitest/mutations.xml"),
+                  "<mutations><mutation detected='true' status='TIMED_OUT'/></mutations>\n")
+        crash_init = kit.write(
+            os.path.join(self.tmp, "crash-after-dofirst.gradle"),
+            "gradle.taskGraph.whenReady { g ->\n"
+            "    def t = rootProject.tasks.findByName('pitest')\n"
+            "    if (t != null && g.hasTask(t)) {\n"
+            "        int idx = Math.max(0, t.actions.size() - 2)\n"
+            "        t.actions.add(idx, { throw new GradleException('simulated crash after doFirst') } as Action)\n"
+            "    }\n"
+            "}\n",
+        )
+        r_crash = self.gradle("pitest", "-Pgauntlet.pitHistory=true", "-I", crash_init)
+        self.assert_build(r_crash, False)
+        self.assertIn("simulated crash after doFirst", r_crash.out)
+        self.assertEqual(glob.glob(os.path.join(hist_dir, "*.bin")), [],
+                         "doFirst must delete tainted .bin before PIT runs")
+        r_after = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r_after, True)
+        self.assertIn("Incremental analysis reduced number of mutations by 0", r_after.out)
+        self.assertNotRegex(r_after.out, r"Incremental analysis reduced number of mutations by [1-9]")
 
 
 
@@ -3103,16 +3144,24 @@ class PitMethodImpact(GradleCase):
         self.file(DOMAIN + "OrderValidator.java", self.VALIDATOR_V1)
         self.file(DOMAIN + "OrderService.java", self.order_service(cancel_ret="amount - 2"))
         self.file(DOMAIN_TEST + "OrderServiceTest.java", self.SERVICE_TEST)
+        self.file("src/main/lombok.config", "lombok.nonNull.exceptionType = IllegalArgumentException\n")
         self.commit("base order service")
         self.git("push", "-q", "origin", "HEAD:main")
         self.git("fetch", "-q", "origin")
 
-        # 1. Edit only cancelOrder + shift placeOrder's line numbers: placeOrder is skipped, cancelOrder is mutated
+        # 1. Edit only cancelOrder + shift placeOrder's line numbers + remove HEAD's src/main/lombok.config:
+        #    placeOrder is skipped, cancelOrder is mutated, and base-src preserves base src/main/lombok.config
+        os.remove(os.path.join(self.lab, "src/main/lombok.config"))
         self.file(DOMAIN + "OrderService.java",
                   self.order_service(pad_lines="\n\n\n// shifted lines\n", cancel_ret="amount - 1 - 1"))
         r_narrow = self.gradle("mutationGate", "--continue")
         self.assert_build(r_narrow, True)
         self.assertIn("gauntlet: PIT method impact - skipping", r_narrow.out)
+        base_lombok = os.path.join(self.lab, "build/gauntlet/pit-impact/base-src/src/main/lombok.config")
+        self.assertTrue(os.path.isfile(base_lombok), "intermediate src/main/lombok.config from merge-base must be archived")
+        self.assertIn("IllegalArgumentException", kit.read(base_lombok))
+        self.assertIn("config.stopBubbling = true",
+                      kit.read(os.path.join(self.lab, "build/gauntlet/pit-impact/lombok.config")))
         xml_narrow = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
         self.assertIn("<mutatedMethod>cancelOrder</mutatedMethod>", xml_narrow)
         self.assertNotIn("<mutatedMethod>placeOrder</mutatedMethod>", xml_narrow)

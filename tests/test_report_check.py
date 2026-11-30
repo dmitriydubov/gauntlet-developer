@@ -1513,13 +1513,19 @@ class HookTest(Base):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("не в git", json.loads(r.stdout)["systemMessage"])
 
-    def test_reviewer_mode_rejects_since_head_literals_and_accepts_previous_commit(self):
+    def test_reviewer_mode_enforces_hex_since_utf8_paths_and_rejects_incompatible_flags(self):
         for label, body, expect_rc in (
-            ("since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 0 изменено)\nResidual risks: нет\n", 1),
-            ("since-at", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@: 0 изменено)\nResidual risks: нет\n", 1),
-            ("cli-since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD --list)\nResidual risks: нет\n", 1),
+            ("since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 1 изменено)\nResidual risks: нет\n", 1),
+            ("since-HEAD~0", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~0: 1 изменено)\nResidual risks: нет\n", 1),
+            ("since-at^0", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@^0: 1 изменено)\nResidual risks: нет\n", 1),
+            ("since-HEAD~1", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~1: 2 изменено)\nResidual risks: нет\n", 1),
+            ("since-zero-k", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 0 изменено)\nResidual risks: нет\n", 1),
+            ("cli-since-HEAD~0", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD~0 --list)\nResidual risks: нет\n", 1),
             ("since-sha", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n", 0),
-            ("since-HEAD~1", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~1: 2 изменено)\nResidual risks: нет\n", 0),
+            ("cli-since-sha", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n", 0),
+            ("utf8-path", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — docs/Оплата.md\nResidual risks: нет\n", 0),
+            ("space-and-comma-path", "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — `docs/Скидка, VIP.feature`, src/My File.java\nResidual risks: нет\n", 0),
+            ("prose-not-paths", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — все файлы прочитаны\nResidual risks: нет\n", 1),
         ):
             with self.subTest(label=label):
                 rep = kit.write(os.path.join(self.tmp, f"rev-{label}.md"), body)
@@ -1529,6 +1535,19 @@ class HookTest(Base):
                 self.assertEqual(r.returncode, expect_rc, r.stdout + r.stderr)
                 data = json.loads(r.stdout)
                 self.assertEqual(data["ok"], expect_rc == 0)
+
+        valid_rep = kit.write(os.path.join(self.tmp, "rev-valid.md"),
+                              "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — docs/Оплата.md\nResidual risks: нет\n")
+        for bad_flags in (
+            ["--reviewer", "--run", valid_rep],
+            ["--reviewer", "--rev", "HEAD", valid_rep],
+            ["--reviewer", "--repo", os.path.join(self.tmp, "no-such-dir"), valid_rep],
+        ):
+            with self.subTest(bad_flags=bad_flags):
+                r_err = subprocess.run([sys.executable, tool(), *bad_flags],
+                                       cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                self.assertEqual(r_err.returncode, 2, r_err.stdout + r_err.stderr)
 
 
 if __name__ == "__main__":

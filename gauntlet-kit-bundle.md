@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
 - `gauntlet/README.md` (168286 байт)
-- `gauntlet/REFERENCE.md` (43841 байт)
+- `gauntlet/REFERENCE.md` (44265 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -77,18 +77,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit-impact.gradle` (18314 байт)
-- `gauntlet/gradle/pit.gradle` (28656 байт)
+- `gauntlet/gradle/pit-impact.gradle` (19112 байт)
+- `gauntlet/gradle/pit.gradle` (28826 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (159490 байт)
+- `gauntlet/hooks/guard.py` (159678 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (204729 байт)
+- `gauntlet/hooks/selftest.py` (206542 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (54246 байт)
+- `gauntlet/hooks/stop_gate.py` (54605 байт)
 - `gauntlet/install.sh` (25056 байт)
-- `gauntlet/subagents.md` (75355 байт)
+- `gauntlet/subagents.md` (75689 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
-- `gauntlet/tools/docs_registry.py` (18051 байт)
+- `gauntlet/tools/docs_registry.py` (18846 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -114,9 +114,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (65945 байт)
+- `gauntlet/tools/pit/PitImpact.java` (70240 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (105686 байт)
+- `gauntlet/tools/report_check.py` (106786 байт)
 - `gauntlet/tools/symbol_map.py` (47530 байт)
 
 ## Файлы
@@ -2120,7 +2120,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5317 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5347 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2408,7 +2408,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5317); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5347); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2444,7 +2444,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5317 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5347 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3250,7 +3250,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   раздела 3 и дословность цитат без запуска команд и до двух раз возвращает отчёт на исправление. Принимающий затем
   запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` (на чужой ветке/PR — `python3
   <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии) для повтора
-  read-only команд и проверяет источники.
+  read-only команд и проверяет источники. Для механической проверки формы отчёта роли `reviewer` (`VERDICT`, `Осмотрено`
+  с перечнем файлов или компактным `sha256` и строгим hex `since=<sha>: K изменено`, `Residual risks`) используется
+  отдельный режим `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (без `--run` и `--rev`).
 
 ### Документация модуля и эксплуатационные таблицы
 - **Эксплуатационные таблицы в том же PR и механическая проверка `prose_check.py`**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
@@ -6639,8 +6641,18 @@ def compileBaseMainJava = { ->
     baseClassesDir.deleteDir()
     baseClassesDir.mkdirs()
     def archivePaths = new ArrayList<String>(existingBaseRoots)
-    if (git(['ls-tree', mb, '--', 'lombok.config'])) {
-        archivePaths << 'lombok.config'
+    def underExistingRoot = { String p ->
+        existingBaseRoots.any { String r ->
+            def rn = r.endsWith('/') ? r : r + '/'
+            p == r || p.startsWith(rn)
+        }
+    }
+    (git(['ls-tree', '-r', '--name-only', mb]) ?: []).findAll { String p ->
+        (p == 'lombok.config' || p.endsWith('/lombok.config')) && !underExistingRoot(p)
+    }.each { String p ->
+        if (!archivePaths.contains(p)) {
+            archivePaths << p
+        }
     }
     def archiveZip = new File(pitImpactDir, 'base-main.zip')
     archiveZip.delete()
@@ -6691,7 +6703,8 @@ def compileBaseMainJava = { ->
                 acc = acc ? "${acc}/${segs[i]}" : segs[i]
                 prefixes << "${acc}/"
             }
-            prefixes.each { String pfx ->
+            def collected = []
+            for (String pfx : prefixes.reverse()) {
                 def cat = providers.exec {
                     commandLine(['git', 'cat-file', '-p', "${mb}:${pfx}lombok.config"])
                     workingDir = new File(gitTop)
@@ -6699,8 +6712,17 @@ def compileBaseMainJava = { ->
                 }
                 def content = cat.standardOutput.asText.get()
                 if (cat.result.get().exitValue == 0 && content) {
-                    parentCfgText.append(content).append('\n')
+                    collected << content
+                    boolean stops = content.readLines().any { String ln ->
+                        ln.replaceFirst(/#.*/, '').trim() ==~ /(?i)config\.stopBubbling\s*=\s*true/
+                    }
+                    if (stops) {
+                        break
+                    }
                 }
+            }
+            collected.reverse().each { String content ->
+                parentCfgText.append(content).append('\n')
             }
         }
     }
@@ -7299,6 +7321,14 @@ def reportHasVolatileVerdict = { File report ->
     }
 }
 
+def purgeVolatilePitHistory = { File report ->
+    if (pitHistoryDir.isDirectory() && reportHasVolatileVerdict(report)) {
+        (pitHistoryDir.listFiles() ?: []).findAll {
+            it.isFile() && (it.name.endsWith('.bin') || it.name.endsWith('.no-reuse'))
+        }.each { it.delete() }
+    }
+}
+
 def pit = [applied: false]
 plugins.withId('info.solidsoft.pitest') {
     pit.applied = true
@@ -7388,6 +7418,7 @@ plugins.withId('info.solidsoft.pitest') {
         })
         def staleReport = buildDirFile('reports/pitest/mutations.xml')
         def pkg = basePackage
+        outputs.upToDateWhen { !reportHasVolatileVerdict(staleReport) }
         doFirst { Task task ->
             boolean prevReportVolatile = reportHasVolatileVerdict(staleReport)
             staleReport.delete()
@@ -7438,12 +7469,16 @@ plugins.withId('info.solidsoft.pitest') {
                     it.isDirectory() ? it.deleteDir() : it.delete()
                 }
                 if (prevReportVolatile || markedVolatile) {
+                    historyFile.delete()
                     logger.lifecycle('gauntlet: previous PIT run recorded TIMED_OUT or MEMORY_ERROR - not reusing PIT history')
                 } else if (historyFile.isFile() && historyFile.length() > 0 && !gradle.startParameter.rerunTasks) {
                     historyInputLocation.set(historyFile)
                 }
             }
             [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
+        }
+        doLast {
+            purgeVolatilePitHistory(staleReport)
         }
         if (scope != 'all') {
             // the changed types are known when the task is about to run (gauntletScope and the compiler ran)
@@ -7468,12 +7503,7 @@ tasks.register('pitSummary', Exec) {
             'report; fails on a RUN_ERROR mutant outside config/pit-runerror-allowlist.txt.'
     onlyIf { task -> scope == 'all' || pitTargetClassGlobs() || skippedByTheKit(task, 'no changed main class') }
     doFirst {
-        def report = buildDirFile('reports/pitest/mutations.xml')
-        if (pitHistoryDir.isDirectory() && reportHasVolatileVerdict(report)) {
-            (pitHistoryDir.listFiles() ?: []).findAll { it.isFile() && it.name.endsWith('.bin') }.each { File bin ->
-                new File(pitHistoryDir, "${bin.name}.no-reuse").setText('TIMED_OUT_OR_MEMORY_ERROR\n', 'UTF-8')
-            }
-        }
+        purgeVolatilePitHistory(buildDirFile('reports/pitest/mutations.xml'))
     }
     executable javaBin
     args sourceUtf8, "${tools}/PitSummary.java", '--report', buildDirFile('reports/pitest/mutations.xml').absolutePath,
@@ -8901,11 +8931,8 @@ def user_config_mention(text):
     return None
 
 
-GAUNTLET_BUILD_RE = re.compile(r"(?:^|/)build/gauntlet(?:/|$)", re.IGNORECASE)
-
-
 def is_gauntlet_build(rel, ctx):
-    return is_under(rel, ctx.gauntlet_build_dirs) or bool(GAUNTLET_BUILD_RE.search(rel))
+    return is_under(rel, ctx.gauntlet_build_dirs)
 
 
 def path_violation(agent, rel, ctx):
@@ -8988,6 +9015,11 @@ def command_violation(agent, command, ctx, cwd=None):
             reason = write_violation(agent, token, cwd, ctx, protected, read_only, scope, "this command")
             if reason:
                 return reason
+        if known(cwd) and not inline_code(words):
+            for name in new_names(words, cwd):
+                reason = write_violation(agent, os.path.join(str(cwd), name), cwd, ctx, protected, read_only, scope, "this command")
+                if reason:
+                    return reason
         # the user's agent configuration has no text match below, and path_tokens keeps only the names it finds:
         # `cd ~ && cp /tmp/x .env` writes a ~/.env that does not exist yet
         for word in [] if inline_code(words) else written_words(words):
@@ -9046,7 +9078,7 @@ DOCKER_RUN_LONG_VAL = {
 DOCKER_RUN_LONG_BOOL = {
     "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged", "--publish-all",
     "--read-only", "--oom-kill-disable", "--sig-proxy", "--no-healthcheck", "--disable-content-trust",
-    "--quiet", "--service-ports", "--use-api-socket", "--no-deps", "--build", "--remove-orphans",
+    "--quiet", "--service-ports", "--use-api-socket", "--use-aliases", "--no-deps", "--build", "--remove-orphans",
 }
 DOCKER_BUILD_VAL_OPTS = {
     "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
@@ -13000,6 +13032,24 @@ def guard_tests(repo):
                 command=f"rm -rf {M}build/gauntlet/pit-history")
     expect_deny(repo, "python write build/gauntlet denied", "main", "Bash",
                 command=f"python3 -c \"open('{M}build/gauntlet/pit-impact/unchanged-methods.tsv', 'w').write('x')\"")
+    expect_allow(repo, "Java package named build/gauntlet allowed (Edit)", "main", "Edit",
+                 file_path=os.path.join(repo, f"{M}src/main/java/com/acme/build/gauntlet/Job.java"))
+    expect_allow(repo, "Java package named build/gauntlet allowed (Bash)", "main", "Bash",
+                 command=f"mkdir -p {M}src/main/java/com/acme/build/gauntlet && touch {M}src/main/java/com/acme/build/gauntlet/Job.java")
+    expect_deny(repo, "cd build/gauntlet + cp new bare name denied", "main", "Bash",
+                command=f"cd {M}build/gauntlet && cp /tmp/forged.json gauntletFast-hook.log.stamp.json")
+    expect_deny(repo, "cd build/gauntlet + mv new bare name denied", "main", "Bash",
+                command=f"cd {M}build/gauntlet && mv /tmp/forged.json gauntletFast-hook.log.stamp.json")
+    expect_deny(repo, "cd build/gauntlet + ln new bare name denied", "main", "Bash",
+                command=f"cd {M}build/gauntlet && ln -s /tmp/forged.json gauntletFast-hook.log.stamp.json")
+    expect_deny(repo, "cd build/gauntlet + touch new bare name denied", "main", "Bash",
+                command=f"cd {M}build/gauntlet && touch gauntletFast-hook.log.stamp.json")
+    expect_deny(repo, "cd .claude + cp new bare name denied", "main", "Bash",
+                command="cd .claude && cp /tmp/x settings.local.json")
+    expect_deny(repo, "cd gauntlet/config + cp new bare name denied", "main", "Bash",
+                command="cd gauntlet/config && cp /tmp/x new.properties")
+    expect_deny(repo, "hardener cd src/main + touch new bare name denied", "hardener", "Bash",
+                command=f"cd {M}src/main/java && touch New.java")
     expect_allow(repo, "stash with gauntlet in message", "main", "Bash", command='git stash push -m "before gauntlet run"')
     expect_allow(repo, "mkdir build dir", "main", "Bash", command=f"mkdir -p {M}build/tmp && echo x > {M}build/tmp/a.txt")
     expect_allow(repo, "redirect 2>&1", "main", "Bash", command="./gradlew test 2>&1 | tail -20")
@@ -13104,6 +13154,8 @@ def guard_tests(repo):
                 command='docker run --rm --future-docker-opt val --mount type=bind,source=.,target=/w alpine sh')
     expect_allow(repo, "docker run --pids-limit grep -v allowed", "main", "Bash",
                  command="docker run --rm --pids-limit 64 alpine grep -v foo /etc/hosts")
+    expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
+                 command='docker compose run --use-aliases web ls -v "$PWD:/x"')
     expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
     expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
                 command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
@@ -16403,8 +16455,10 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
     since = None
     if since_ref is not None:
         since = since_ref.strip()
-        if not since or since.startswith("-"):
-            sys.stderr.write(f"gauntlet: invalid --since ref for --diff-digest: {since_ref!r}\n")
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", since):
+            sys.stderr.write(
+                f"gauntlet: --since must be a commit hex SHA (7..40 hex chars, not symbolic ref): {since_ref!r}\n"
+            )
             return 2
     cwd = os.getcwd()
     base_env = dict(os.environ)
@@ -16536,6 +16590,12 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
                 since_changed_raw.add(chunk.decode("utf-8", "surrogateescape"))
         changed_set = {p for p in paths if p in since_changed_raw}
         changed_n = len(changed_set)
+        if changed_n == 0:
+            sys.stderr.write(
+                f"gauntlet: --since {since} ({rev_sha[:12]}) has 0 changed PR diff files; "
+                f"delta mode is only valid in round 2+ after edits since the previous review commit\n"
+            )
+            return 2
         unchanged_n = len(paths) - changed_n
         header = (f"M={len(paths)} sha256={digest16} changed_since={changed_n} "
                   f"unchanged_since={unchanged_n} since={rev_sha[:12]}\n")
@@ -17690,8 +17750,10 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    закрыт, и diff во входах обязателен; у Kimi — свой файл агента с этим телом. Последняя строка промпта — «итог —
    ровно в форме «Output (exactly this shape)» из reviewer.md», а не разделом 3: этот формат — договор с основным
    агентом и со счётом раундов. Пп. 5.4 и 5.5 для ревьюера: «не по разделу 3» значит «не в форме reviewer»; коммит —
-   ревизия копии, его записывает основной агент; `report_check.py` итог ревьюера не читает, цитату каждой находки и
-   «Осмотрено» основной агент сверяет сам по 4.5. Вручную через владельца — тот же промпт одним блоком.
+   ревизия копии, его записывает основной агент; базовый режим `report_check.py` (и `--run`) проверяет только отчёты
+   карточек раздела 3, а для механической проверки формы отчёта `reviewer` (`VERDICT`, `Осмотрено`, `Residual risks`)
+   используется флаг `report_check.py --reviewer <отчёт>`; цитату каждой находки и совпадение дайджеста `Осмотрено`
+   основной агент сверяет сам по 4.5. Вручную через владельца — тот же промпт одним блоком.
 7. **Учёт.** В плане и в отчёте PR — маршрут, число карточек, сколько отчётов возвращено и не принято: по этой доле
    владелец решает, окупается ли внешний маршрут. Ответ не вернулся — карточка «не проверено».
 
@@ -21799,10 +21861,11 @@ DEP_EQ_RE = re.compile(r"^([A-Za-z0-9._-]+:[A-Za-z0-9._-]+)=([^\s]+)$")
 
 TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
 BLOCK_FIELD_RE = re.compile(
-    r"^\s*(?:[-*]\s+)?(?:\*\*)?(version_key|version|topic|claim|source|quote|verified_date|date)"
+    r"^\s*(?:([-*])\s+)?(\*\*)?(version_key|version|key|topic|claim|fact|source|quote|verified_date|date)"
     r"(?:\*\*\s*:\s*|:\s*\*\*\s*|:\s*)(.*)$",
     re.I,
 )
+LIST_ITEM_RE = re.compile(r"^\s*[-*]\s+")
 HEADING_RE = re.compile(r"^\s*#{2,6}\s+(.*\S)\s*$")
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
 
@@ -21971,9 +22034,10 @@ def parse_registry(text):
     block = None
     block_heading = ""
     block_line = 0
+    last_field = None
 
     def flush_block():
-        nonlocal block, block_heading, block_line
+        nonlocal block, block_heading, block_line, last_field
         if block:
             if not block.get("topic") and block_heading:
                 block["topic"] = block_heading
@@ -21989,11 +22053,13 @@ def parse_registry(text):
         block = None
         block_heading = ""
         block_line = 0
+        last_field = None
 
     while i < len(lines):
         raw = lines[i]
         m_fence = FENCE_RE.match(raw)
         if m_fence:
+            flush_block()
             marker = m_fence.group(1)[0]
             if in_fence is None:
                 in_fence = marker
@@ -22040,22 +22106,38 @@ def parse_registry(text):
 
         m_field = BLOCK_FIELD_RE.match(raw)
         if m_field:
-            raw_field = m_field.group(1).lower()
+            has_list = bool(m_field.group(1))
+            has_bold = bool(m_field.group(2))
+            raw_field = m_field.group(3).lower()
             field = HEADER_ALIASES.get(raw_field, raw_field)
-            val = clean_scalar(m_field.group(2))
-            if raw_field == "version_key":
-                if block is not None:
-                    flush_block()
-                block = {"version_key": val}
+            val = clean_scalar(m_field.group(4))
+            is_structured = has_list or has_bold or raw_field == "version_key"
+            if block is not None and field in block:
+                flush_block()
+                if is_structured:
+                    block = {field: val}
+                    block_line = i + 1
+                    last_field = field
+            elif block is not None:
+                block[field] = val
+                last_field = field
+            elif is_structured:
+                block = {field: val}
                 if not block_line:
                     block_line = i + 1
-            elif block is not None and field not in block:
-                block[field] = val
+                last_field = field
             i += 1
             continue
 
-        if block is not None and raw.strip():
-            flush_block()
+        if block is not None:
+            if not raw.strip():
+                flush_block()
+            elif LIST_ITEM_RE.match(raw):
+                last_field = None
+            elif raw[0] in (" ", "\t") and last_field is not None:
+                block[last_field] = (block[last_field] + " " + raw.strip()).strip()
+            else:
+                flush_block()
 
         i += 1
 
@@ -28362,6 +28444,16 @@ public final class PitImpact {
         return false;
     }
 
+    private static String returnDesc(String methodDesc) {
+        int rp = methodDesc.lastIndexOf(')');
+        return rp >= 0 && rp + 1 < methodDesc.length() ? methodDesc.substring(rp + 1) : "V";
+    }
+
+    private static boolean returnsMutableRef(String methodDesc) {
+        String ret = returnDesc(methodDesc);
+        return !"V".equals(ret) && !isDeeplyImmutableField(ret);
+    }
+
     private PitImpact() {
     }
 
@@ -28638,9 +28730,16 @@ public final class PitImpact {
                     directSubtypes.computeIfAbsent(itf, k -> new TreeSet<>()).add(c.name);
                 }
             }
+            Map<MethodKey, Set<MethodKey>> callersOf = new HashMap<>();
+            Map<MethodKey, Set<FieldKey>> exposedMutableFields = new HashMap<>();
             for (ClassInfo c : classes.values()) {
                 for (MethodInfo m : c.methods.values()) {
                     MethodKey writer = new MethodKey(c.name, m.name, m.desc);
+                    for (MethodKey call : m.calls) {
+                        for (MethodKey target : resolveMethods(call)) {
+                            callersOf.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                        }
+                    }
                     for (FieldKey wf : m.fieldWrites) {
                         FieldKey target = resolveField(wf);
                         if (target != null) {
@@ -28657,8 +28756,79 @@ public final class PitImpact {
                             }
                         }
                     }
+                    if (returnsMutableRef(m.desc)) {
+                        for (FieldKey rf : m.fieldReads) {
+                            if (!isDeeplyImmutableField(rf.desc)) {
+                                FieldKey target = resolveField(rf);
+                                if (target != null) {
+                                    exposedMutableFields.computeIfAbsent(writer, k -> new TreeSet<>()).add(target);
+                                }
+                            }
+                        }
+                    }
                 }
             }
+            boolean propagated = true;
+            while (propagated) {
+                propagated = false;
+                for (Map.Entry<MethodKey, Set<FieldKey>> e : new ArrayList<>(exposedMutableFields.entrySet())) {
+                    for (MethodKey caller : callersOf.getOrDefault(e.getKey(), Set.of())) {
+                        if (returnsMutableRef(caller.desc)) {
+                            Set<FieldKey> dst = exposedMutableFields.computeIfAbsent(caller, k -> new TreeSet<>());
+                            if (dst.addAll(e.getValue())) {
+                                propagated = true;
+                            }
+                        }
+                    }
+                }
+            }
+            Map<FieldKey, Set<MethodKey>> gettersByField = new HashMap<>();
+            for (Map.Entry<MethodKey, Set<FieldKey>> e : exposedMutableFields.entrySet()) {
+                for (FieldKey f : e.getValue()) {
+                    gettersByField.computeIfAbsent(f, k -> new TreeSet<>()).add(e.getKey());
+                }
+            }
+            for (Map.Entry<FieldKey, Set<MethodKey>> e : gettersByField.entrySet()) {
+                FieldKey field = e.getKey();
+                Set<MethodKey> getters = e.getValue();
+                Set<MethodKey> visitedCallers = new HashSet<>();
+                Deque<MethodKey> queue = new ArrayDeque<>();
+                for (MethodKey g : getters) {
+                    for (MethodKey caller : callersOf.getOrDefault(g, Set.of())) {
+                        if (visitedCallers.add(caller)) {
+                            queue.add(caller);
+                        }
+                    }
+                }
+                while (!queue.isEmpty()) {
+                    MethodKey caller = queue.removeFirst();
+                    ClassInfo cc = classes.get(caller.owner);
+                    MethodInfo cm = cc == null ? null : cc.methods.get(caller.name + caller.desc);
+                    if (cm != null && (cm.hasArrayStore || !cm.fieldWrites.isEmpty() || hasNonGetterCall(cm, getters))) {
+                        fieldWriters.computeIfAbsent(field, k -> new TreeSet<>()).add(caller);
+                    }
+                    for (MethodKey next : callersOf.getOrDefault(caller, Set.of())) {
+                        if (visitedCallers.add(next)) {
+                            queue.add(next);
+                        }
+                    }
+                }
+            }
+        }
+
+        private boolean hasNonGetterCall(MethodInfo m, Set<MethodKey> getters) {
+            for (MethodKey call : m.calls) {
+                List<MethodKey> resolved = resolveMethods(call);
+                if (resolved.isEmpty()) {
+                    return true;
+                }
+                for (MethodKey target : resolved) {
+                    if (!getters.contains(target)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         static MethodGraph load(List<Path> dirs, String pkgPrefix) throws IOException {
@@ -32828,17 +32998,49 @@ def release(message):
 
 REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!(?:-|(?:(?i:HEAD)|@)(?=[\s)]|$)))\S+)?(?:\s+--list)?"
-    r"|,\s*since=(?!(?:-|(?:(?i:HEAD)|@)(?=[:\s)]|$)))[A-Za-z0-9._/@^~-]+:\s*(\d+)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!(?:-|(?:(?i:HEAD)|@)(?=[\s)]|$)))\S+)?(?:\s+--list)?)?"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?"
+    r"|,\s*since=[0-9a-f]{7,40}:\s*([1-9]\d*)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
     r")\s*\)"
 )
 REVIEWER_UNREAD_RE = re.compile(
     r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
     re.I,
 )
-REVIEWER_PATH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
-REVIEWER_ALNUM_RE = re.compile(r"[A-Za-z0-9]")
+REVIEWER_PATH_CHARS_RE = re.compile(r"^[^\x00-\x1f<>|*?\"`]+$")
+
+
+def _split_reviewer_paths(text):
+    items, buf, in_tick, esc = [], [], False, False
+    for ch in text:
+        if esc:
+            buf.append(ch)
+            esc = False
+        elif ch == "\\" and not in_tick:
+            esc = True
+        elif ch == "`":
+            in_tick = not in_tick
+        elif ch in (",", ";") and not in_tick:
+            part = "".join(buf).strip()
+            if part:
+                items.append(part)
+            buf = []
+        else:
+            buf.append(ch)
+    if esc:
+        buf.append("\\")
+    part = "".join(buf).strip()
+    if part:
+        items.append(part)
+    return items
+
+
+def _is_valid_reviewer_path(item):
+    if not item or not REVIEWER_PATH_CHARS_RE.fullmatch(item) or not any(ch.isalnum() for ch in item):
+        return False
+    if " " in item or "\t" in item:
+        return "/" in item or "." in item
+    return True
 
 
 def _reviewer_path_list(after_dash, min_items=1):
@@ -32851,12 +33053,12 @@ def _reviewer_path_list(after_dash, min_items=1):
         maxsplit=1,
         flags=re.I,
     )[0]
-    raw_items = [x.strip().strip("`") for x in re.split(r"[,;]", cleaned) if x.strip()]
+    raw_items = _split_reviewer_paths(cleaned)
     if len(raw_items) < min_items:
         return False
     valid = set()
     for item in raw_items:
-        if not REVIEWER_PATH_RE.fullmatch(item) or not REVIEWER_ALNUM_RE.search(item):
+        if not _is_valid_reviewer_path(item):
             return False
         valid.add(item)
     return len(valid) >= min_items
@@ -32919,7 +33121,7 @@ def main(argv=None):
     ap = Parser(prog="report_check.py", description=__doc__.split("\n\n")[0],
                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("report", nargs="?", help="the report (Markdown, section 3 of gauntlet/subagents.md)")
-    ap.add_argument("--repo", default=".", help="the repository the report is about (default: the current one)")
+    ap.add_argument("--repo", default=None, help="the repository the report is about (default: the current one)")
     ap.add_argument("--rev", help="check the quotes at this revision instead of the header's (the base moved)")
     ap.add_argument("--run", action="store_true", help="re-run the read-only commands of the allowlist")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
@@ -32927,8 +33129,10 @@ def main(argv=None):
     ap.add_argument("--reviewer", action="store_true", help="check a reviewer report format (VERDICT / Осмотрено / Residual risks)")
     try:
         opts = ap.parse_args(args)
-        if opts.hook and (opts.report or opts.run or opts.rev is not None or opts.json or opts.reviewer):
+        if opts.hook and (opts.report or opts.run or opts.rev is not None or opts.json or opts.reviewer or opts.repo is not None):
             raise CallError("--hook takes the event on stdin and no other argument")
+        if opts.reviewer and (opts.run or opts.rev is not None):
+            raise CallError("--reviewer cannot be combined with --run or --rev")
         if not opts.hook and not opts.report:
             raise CallError("REPORT is required (or --hook)")
     except CallError as e:
@@ -32945,7 +33149,11 @@ def main(argv=None):
             text = f.read()
     except OSError as e:
         return usage(opts, f"отчёт {opts.report} не читается: {e.strerror or e}")
+    repo_explicit = opts.repo is not None
+    repo_path = opts.repo if repo_explicit else "."
     if opts.reviewer:
+        if repo_explicit and not os.path.isdir(repo_path):
+            return usage(opts, f"--repo {repo_path}: нет такого каталога")
         gaps = reviewer_gaps(text)
         if opts.json:
             print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
@@ -32955,11 +33163,11 @@ def main(argv=None):
         else:
             print("report_check (--reviewer): OK")
         return 0 if not gaps else 1
-    if not os.path.isdir(opts.repo):
-        return usage(opts, f"--repo {opts.repo}: нет такого каталога")
+    if not os.path.isdir(repo_path):
+        return usage(opts, f"--repo {repo_path}: нет такого каталога")
     if shutil.which("git") is None:
         return usage(opts, "git не найден в PATH")
-    repo = Repo(opts.repo)
+    repo = Repo(repo_path)
     try:
         report = check_report(text, repo, opts.rev, opts.run)
     except UsageError as e:

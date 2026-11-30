@@ -17,8 +17,9 @@ class PitImpactTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def compile_sources(self, label, sources, extra_flags=()):
-        src_dir = os.path.join(self.tmp.name, label + "-src")
-        cls_dir = os.path.join(self.tmp.name, label + "-cls")
+        work = tempfile.mkdtemp(prefix=label + "-", dir=self.tmp.name)
+        src_dir = os.path.join(work, "src")
+        cls_dir = os.path.join(work, "cls")
         os.makedirs(cls_dir, exist_ok=True)
         paths = []
         for rel, body in sources.items():
@@ -212,6 +213,63 @@ class PitImpactTest(unittest.TestCase):
         unchanged = self.run_impact({"ApiHandler.java": v1}, {"ApiHandler.java": v2}, extra_flags=("-parameters",))
         self.assertNotIn(f"{PKG_DIR}ApiHandler\thandle\t(I)I", unchanged)
         self.assertIn(f"{PKG_DIR}ApiHandler\tstable\t(I)I", unchanged)
+
+    def test_mutation_through_mutable_field_getter_invalidates_reader_both_intra_and_cross_class(self):
+        # 1. Intra-class getter returning int[] mutated via *ASTORE in another method
+        cell_v1 = (
+            f"package {PKG};\npublic class CellBox {{\n"
+            "    private final int[] cells = new int[1];\n"
+            "    int[] storage() { return cells; }\n"
+            "    public void put(int n) { storage()[0] = n; }\n"
+            "    public int value() { return cells[0] > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        cell_v2 = cell_v1.replace("storage()[0] = n;", "storage()[0] = n - 1;")
+
+        # 2. Cross-class getter returning List<String> mutated via external .add(),
+        #    while primitive/String getters (size() -> I, code() -> String) do NOT expose mutable refs
+        order = (
+            f"package {PKG};\nimport java.util.*;\npublic class OrderBag {{\n"
+            "    private final List<String> items = new ArrayList<>();\n"
+            "    private final String id = \"ORD-1\";\n"
+            "    public List<String> getItems() { return items; }\n"
+            "    public int size() { return items.size(); }\n"
+            "    public String code() { return id; }\n"
+            "    public int count() { return items.size() > 0 ? 1 : 0; }\n"
+            "    public int idLen() { return id.length(); }\n"
+            "}\n"
+        )
+        mutator_v1 = (
+            f"package {PKG};\npublic class OrderMutator {{\n"
+            "    public void append(OrderBag bag, String x) { bag.getItems().add(x); }\n"
+            "}\n"
+        )
+        mutator_v2 = mutator_v1.replace("bag.getItems().add(x);", "bag.getItems().add(x + \"!\");")
+
+        reader_v1 = (
+            f"package {PKG};\npublic class OrderReporter {{\n"
+            "    public String formatCode(OrderBag bag) { return bag.code().toUpperCase(); }\n"
+            "    public int doubledSize(OrderBag bag) { return bag.size() * 2; }\n"
+            "}\n"
+        )
+        reader_v2 = reader_v1.replace("bag.code().toUpperCase()", "bag.code().toLowerCase()")
+
+        unchanged = self.run_impact(
+            {"CellBox.java": cell_v1, "OrderBag.java": order, "OrderMutator.java": mutator_v1, "OrderReporter.java": reader_v1},
+            {"CellBox.java": cell_v2, "OrderBag.java": order, "OrderMutator.java": mutator_v2, "OrderReporter.java": reader_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}CellBox\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}CellBox\tvalue\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}OrderBag\tcount\t()I", unchanged)
+        self.assertIn(f"{PKG_DIR}OrderBag\tidLen\t()I", unchanged)
+
+        # Verify that changing only a caller of primitive/String getters does NOT invalidate OrderBag#count
+        unchanged_ro = self.run_impact(
+            {"OrderBag.java": order, "OrderReporter.java": reader_v1},
+            {"OrderBag.java": order, "OrderReporter.java": reader_v1.replace("bag.size() * 2", "bag.size() * 3")},
+        )
+        self.assertIn(f"{PKG_DIR}OrderBag\tcount\t()I", unchanged_ro)
+        self.assertIn(f"{PKG_DIR}OrderBag\tidLen\t()I", unchanged_ro)
 
 
 if __name__ == "__main__":

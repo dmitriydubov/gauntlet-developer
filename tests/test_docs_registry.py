@@ -250,6 +250,62 @@ Date: 2026-12-01
         self.assertEqual(r_bad.returncode, 1, r_bad.stdout + r_bad.stderr)
         self.assertEqual(json.loads(r_bad.stdout)["invalid"], 1)
 
+    def test_structured_blocks_handle_version_alias_typo_key_wrapped_quote_and_field_order(self):
+        # 1. reg_alias.md: `- Version:` alias with stale version must fail verify as STALE (not 0/0 VALID)
+        reg_alias = kit.write(os.path.join(self.tmp.name, "reg_alias.md"), """\
+### Spring Boot
+- Version: project.framework.springBoot.version=3.5.0
+- Claim: Legacy default
+- Source: https://docs.spring.io/spring-boot/3.5.0/
+- Quote: "old behavior"
+- Date: 2026-11-30
+""")
+        r_alias = self.run_cli("--verify", reg_alias, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_alias.returncode, 1, r_alias.stdout + r_alias.stderr)
+        d_alias = json.loads(r_alias.stdout)
+        self.assertEqual((d_alias["total"], d_alias["stale"], d_alias["invalid"]), (1, 1, 0))
+
+        # 2. reg_missing_key.md: typo `**versionkey**:` followed by source/quote must fail verify as INVALID
+        reg_missing = kit.write(os.path.join(self.tmp.name, "reg_missing_key.md"), """\
+### Typo key
+- **versionkey**: project.framework.springBoot.version=4.0.7
+- **source**: https://docs.spring.io/spring-boot/4.0.7/
+- **quote**: "something"
+""")
+        r_missing = self.run_cli("--verify", reg_missing, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_missing.returncode, 1, r_missing.stdout + r_missing.stderr)
+        d_missing = json.loads(r_missing.stdout)
+        self.assertEqual((d_missing["total"], d_missing["invalid"]), (1, 1))
+
+        # 3. reg_wrapped.md: indented continuation line on quote must join onto quote and keep following fields
+        reg_wrapped = kit.write(os.path.join(self.tmp.name, "reg_wrapped.md"), """\
+### Wrapped quote
+- **version_key**: project.framework.springBoot.version=4.0.7
+- **quote**: "Spring Boot supports
+  up to and including Java 25."
+- **source**: https://docs.spring.io/spring-boot/4.0.7/
+- **verified_date**: 2026-11-30
+""")
+        r_wrapped = self.run_cli("--verify", reg_wrapped, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_wrapped.returncode, 0, r_wrapped.stdout + r_wrapped.stderr)
+        d_wrapped = json.loads(r_wrapped.stdout)
+        self.assertEqual((d_wrapped["total"], d_wrapped["valid"]), (1, 1))
+        self.assertIn("Java 25", d_wrapped["entries"][0]["quote"])
+
+        # 4. reg_order.md: `- **claim**:` before `- **version_key**:` must stay in the same VALID entry
+        reg_order = kit.write(os.path.join(self.tmp.name, "reg_order.md"), """\
+- **claim**: Boot 4 defaults
+- **version_key**: project.framework.springBoot.version=4.0.7
+- **source**: https://docs.spring.io/spring-boot/4.0.7/
+- **quote**: "Default pool size is 10"
+- **verified_date**: 2026-11-30
+""")
+        r_order = self.run_cli("--verify", reg_order, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_order.returncode, 0, r_order.stdout + r_order.stderr)
+        d_order = json.loads(r_order.stdout)
+        self.assertEqual((d_order["total"], d_order["valid"]), (1, 1))
+        self.assertEqual(d_order["entries"][0]["claim"], "Boot 4 defaults")
+
 
 if __name__ == "__main__":
     unittest.main()

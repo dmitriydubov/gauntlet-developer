@@ -690,14 +690,30 @@ class VerifyGreenCli(HookCase):
         p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "round 1")
         round1_sha = p.git("rev-parse", "HEAD").strip()
 
-        # At unchanged HEAD (round1_sha == HEAD and clean worktree): --since must fail closed with exit 2
+        # At unchanged HEAD (round1_sha == HEAD and clean worktree) or symbolic refs: --since must fail closed with exit 2
         r_plain = self.cli(p, "--diff-digest", "base-branch")
         self.assertEqual(r_plain.returncode, 0, r_plain.stderr)
-        for unchanged_ref in (round1_sha, "HEAD"):
-            with self.subTest(unchanged_ref=unchanged_ref):
-                r_same = self.cli(p, "--diff-digest", "base-branch", "--since", unchanged_ref, "--list")
-                self.assertEqual(r_same.returncode, 2, r_same.stdout + r_same.stderr)
-                self.assertIn("unchanged HEAD", r_same.stderr)
+        r_same = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha, "--list")
+        self.assertEqual(r_same.returncode, 2, r_same.stdout + r_same.stderr)
+        self.assertIn("unchanged HEAD", r_same.stderr)
+        for sym_ref in ("HEAD", "HEAD~0", "HEAD^0", "@", "@~0", "HEAD~1"):
+            with self.subTest(sym_ref=sym_ref):
+                r_sym = self.cli(p, "--diff-digest", "base-branch", "--since", sym_ref, "--list")
+                self.assertEqual(r_sym.returncode, 2, r_sym.stdout + r_sym.stderr)
+                self.assertIn("hex SHA", r_sym.stderr)
+
+        # Even if a second commit reverts back to round1_sha (rev_sha != head_sha, but 0 PR files changed since round1_sha),
+        # delta mode must still fail closed with exit 2 (changed_n == 0).
+        kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 99; }\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "temp edit")
+        kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 2; }\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "revert edit")
+        r_zero_delta = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha)
+        self.assertEqual(r_zero_delta.returncode, 2, r_zero_delta.stdout + r_zero_delta.stderr)
+        self.assertIn("0 changed PR diff files", r_zero_delta.stderr)
+        p.git("reset", "--hard", round1_sha)
 
         # Round 2 working-tree edits (uncommitted): edit B.java, delete C.java, add untracked F.java
         kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 3; }\n")

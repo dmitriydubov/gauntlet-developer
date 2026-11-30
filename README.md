@@ -63,20 +63,25 @@
 
 ## Ревизии
 
-- **4.14.1 (2026-11-30)** — патч-релиз по итогам перекрёстного ревью 4.14.0 (Claude Opus + Codex на выкатке в `medius`
-  PR #84): в `pit.gradle` `<pitEnvStamp>` хеширует `.class` из `sourceSets.main.output.classesDirs` и все вложенные/анонимные
-  тестовые `.class` (`$`), а после `TIMED_OUT`/`MEMORY_ERROR` история PIT не переиспользуется; в `PitImpact.java` добавлено
-  отслеживание мутации ссылочных полей (кроме белого списка глубоко неизменяемых JDK value-типов, с учётом `*ASTORE`) и
-  декодирование `MethodParameters`; в `pit-impact.gradle` `launchClasspath` включает плагин только при `isEnabled()`,
-  `hasActiveImpactTsv` проверяет выполнение `gauntletPitImpact` в текущей сборке, `base.sha256` хеширует `.class` базы и
-  `git archive` захватывает `lombok.config` базовой ревизии; в `guard.py` (`selftest.py`: `5245` → `5317`) усилен разбор
-  флагов `docker run`, закрыта прямая запись в `build/gauntlet` / `<module>/build/gauntlet` для всех ролей и учтён
+- **4.14.1 (2026-11-30)** — патч-релиз по итогам перекрёстной проверки выкатки 4.14.0 в рабочий проект:
+  в `pit.gradle` `<pitEnvStamp>` хеширует `.class` из `sourceSets.main.output.classesDirs` и все вложенные/анонимные
+  тестовые `.class` (`$`), а после `TIMED_OUT`/`MEMORY_ERROR` история PIT удаляется (`outputs.upToDateWhen`, `doFirst`,
+  `doLast`, `pitSummary.doFirst`) и не переиспользуется; в `PitImpact.java` добавлено отслеживание мутации ссылочных полей
+  (включая мутацию через геттеры, возвращающие мутабельную ссылку, с учётом `*ASTORE`, кроме белого списка глубоко
+  неизменяемых JDK value-типов) и декодирование `MethodParameters`; в `pit-impact.gradle` `launchClasspath` включает плагин
+  только при `isEnabled()`, `hasActiveImpactTsv` проверяет выполнение `gauntletPitImpact` в текущей сборке, `base.sha256`
+  хеширует `.class` базы, а `git archive` захватывает всю иерархию `lombok.config` базовой ревизии (включая промежуточные
+  и родительские с учётом `config.stopBubbling = true`); в `guard.py` (`selftest.py`: `5245` → `5347`) усилен разбор
+  флагов `docker run` (включая `--use-aliases`), закрыта прямая запись в `build/gauntlet` / `<module>/build/gauntlet` (без
+  ложного запрета пакетов `src/.../build/gauntlet/` и с закрытием обхода `cd` + новое имя через `new_names`) и учтён
   `long_opt("--repo", 4)` в `git push`; в `symbol_map.py` `build`/`target`/`gauntlet`/`node_modules` пропускаются только
   вне `src/`, исправлены нумерация строк `--callers` (`split("\n")`), валидация вырожденных запросов, Kotlin `fun interface`
   и generic-receiver extension-функции, классификация конструктора `Holder(val b: Foo)` и линейный разбор `<...>`;
-  `stop_gate.py --diff-digest --since` отклоняет неизменённый `HEAD`, проверка отчёта `reviewer` (`report_check.py --reviewer`,
-  `codex_hooks.py`, `grok_hooks.py`) отклоняет `since=HEAD`; `docs_registry.py` открывает блочные записи только с явного
-  `version_key:`.
+  `stop_gate.py --diff-digest --since` требует hex SHA (7–40 символов) и `changed_since >= 1`, новый режим
+  `report_check.py --reviewer` (задокументирован в `REFERENCE.md`/`subagents.md`, поддерживает UTF-8/пробелы в путях и
+  отклоняет `--run`/`--rev`) и адаптеры (`codex_hooks.py`, `grok_hooks.py`) требуют hex SHA и `K >= 1`;
+  `docs_registry.py` открывает блочные записи только на структурированных полях (список, `**...**` или `version_key:`) с
+  поддержкой алиаса `version:`, произвольного порядка полей и переноса длинной цитаты, не путая их с прозой `Date:`/`Version:`.
 - **4.14.0 (2026-11-30)** — пометодное сужение мутаций PIT по байткоду, двухступенчатый fail-fast в `gauntletFast`,
   верифицированный реестр фактов документации по версиям сборки и дельта-режим 2-го раунда ревью:
   в `gauntlet/gradle/{pit-impact,pit}.gradle` и `gauntlet/tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java`

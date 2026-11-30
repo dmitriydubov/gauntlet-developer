@@ -3056,6 +3056,14 @@ class PitMethodImpact(GradleCase):
         self.assertEqual(len(off_bins), 1, off_bins)
         self.assertNotEqual(narrow_bins, off_bins, "full run must not share pitEnvStamp with narrowed run")
 
+        # 5. Editing a file under src/main/resources disables method impact -> placeOrder survivor is caught
+        self.file("src/main/resources/app.properties", "mode=strict\n")
+        r_res = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_res, False)
+        self.assertNotIn("gauntlet: PIT method impact - skipping", r_res.out)
+        self.assertIn("placeOrder", r_res.out)
+        self.assertIn("SURVIVED", r_res.out)
+
     def test_method_impact_distinguishes_overloads_and_same_name_across_classes(self):
         self.project(example=False)
         kit.set_property(self.lab, "pit.coverageThreshold", "0")

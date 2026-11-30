@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
 - `gauntlet/README.md` (168286 байт)
-- `gauntlet/REFERENCE.md` (43051 байт)
+- `gauntlet/REFERENCE.md` (43841 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -77,8 +77,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit-impact.gradle` (15196 байт)
-- `gauntlet/gradle/pit.gradle` (25562 байт)
+- `gauntlet/gradle/pit-impact.gradle` (15280 байт)
+- `gauntlet/gradle/pit.gradle` (26651 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
-- `gauntlet/tools/docs_registry.py` (16947 байт)
+- `gauntlet/tools/docs_registry.py` (17876 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (50683 байт)
+- `gauntlet/tools/pit/PitImpact.java` (63145 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
 - `gauntlet/tools/report_check.py` (100518 байт)
 - `gauntlet/tools/symbol_map.py` (44346 байт)
@@ -3121,14 +3121,18 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   правка хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
   теста переиспользует историю неизменившихся классов `basePackage.*`.
 - **Пометодное сужение мутаций PIT (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`)**: при `scope=changed` локально
-  (вне CI) и при отсутствии правок на тестовой стороне (`src/test`, `test.inputs`) задача `gauntletPitImpact`
-  компилирует `src/main/java` базовой ревизии `merge-base`, сравнивает байткод `.class` через `tools/pit/PitImpact.java`
-  (без `LineNumberTable`, с транзитивным замыканием вызовов и `invokedynamic` BSM и с откатом на весь класс при правке
-  суперкласса, интерфейсов, аннотаций класса, полей, `<init>` или `<clinit>`), записывает неизменившиеся тройки
-  `(class, method, desc)` в `build/gauntlet/pit-impact/unchanged-methods.tsv` и подключает SPI-интерцептор PIT
-  `tools/pit/GauntletPitImpactInterceptorFactory.java` (`+GAUNTLET_IMPACT(...)`). При ошибке компиляции базы анализ
-  отключается (fail-open к полной мутации). SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому
-  суженный и полный прогоны не делят файл истории.
+  (вне CI) и при отсутствии правок на тестовой стороне (`src/test`, `test.inputs`), в ресурсах `src/main/resources`,
+  в не-Java исходниках (`src/main/{kotlin,groovy,scala}`) и в файлах сборки (`build.gradle*`, `settings.gradle*`,
+  `gradle.properties`, `gradle/**`, `buildSrc/**`) задача `gauntletPitImpact` компилирует `src/main/java` базовой
+  ревизии `merge-base`, сравнивает байткод `.class` через `tools/pit/PitImpact.java` (без `LineNumberTable`, с
+  учётом `Signature`, `LocalVariable(Type)Table`, нормализованных `*TypeAnnotations`, зависимостей «писатель → читатель»
+  полей, внешних колбэков, транзитивного графа вызовов, `invokedynamic` BSM, унаследованных и ромбовидных `default`-методов
+  и с откатом на весь класс при правке суперкласса, интерфейсов, аннотаций класса, полей, `<init>` или `<clinit>`),
+  записывает неизменившиеся тройки `(class, method, desc)` в `build/gauntlet/pit-impact/unchanged-methods.tsv` и
+  подключает SPI-интерцептор PIT `tools/pit/GauntletPitImpactInterceptorFactory.java` (`+GAUNTLET_IMPACT(...)`,
+  скомпилированный под `--release 17`). При ошибке компиляции базы анализ отключается (fail-open к полной мутации).
+  SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому суженный и полный прогоны не делят файл
+  истории.
 - **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 быстрых
   безконтейнерных задач (без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
@@ -3140,9 +3144,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `@ConfigurationProperties`) в `.java`/`.kt` с маскированием строк и комментариев, усечением `--max-items` и JSON-выводом;
   повторяется в `report_check.py --run` с той же проверкой SHA-256 относительно `merge-base`, что и `prose_check.py`.
 - **Реестр фактов документации (`gauntlet/tools/docs_registry.py`)**: read-only скрипт на Python 3 stdlib сверяет
-  таблицы и блоки `verified-docs.md` (карточка 4.2) против вывода `./gradlew gauntletInfo` и `./gradlew dependencies`
-  (`--verify` — код `0` при полном совпадении версий и непустых `source`/`quote`, код `1` при `STALE`/`INVALID`;
-  `--query <подстрока> --registry …` — возвращает только `VALID`-записи с пометкой `skipped N stale entries`).
+  таблицы и блоки `verified-docs.md` (карточка 4.2) против вывода `./gradlew gauntletInfo` (включая `gate.java.version`)
+  и `./gradlew dependencies` (пропуская секции внутренних инструментов `checkstyle`/`pmd`/`pitest`/`jacoco*`/`spotbugs`
+  и `gauntletCheckstyle`/`gauntletCpd`): `--verify` — код `0` при полном совпадении версий и непустых `source`/`quote`,
+  код `1` при `STALE`/`INVALID`; `--query <подстрока> --registry …` — возвращает только `VALID`-записи с пометкой
+  `skipped N stale entries`.
 - **Дельта-режим 2-го раунда ревью (`stop_gate.py --diff-digest <base> --since <rev>`)**: проверяет, что `<rev>` лежит
   на ветке между `merge-base(<base>, HEAD)` и `HEAD` (иначе код `2`), сохраняет полные `M` и `sha256` относительно
   `merge-base` и классифицирует пути как `CHANGED` / `UNCHANGED` (с учётом незакоммиченных правок и удалений) для
@@ -6686,7 +6692,7 @@ def ensureImpactPluginJar = { ->
         return false
     }
     def md = MessageDigest.getInstance('SHA-256')
-    md.update("JAVAC:${javacFile.canonicalPath}:${javacFile.length()}:${javacFile.lastModified()}\n".getBytes('UTF-8'))
+    md.update("REL:17\nJAVAC:${javacFile.canonicalPath}:${javacFile.length()}:${javacFile.lastModified()}\n".getBytes('UTF-8'))
     md.update("SRC:".getBytes('UTF-8'))
     md.update(srcFile.bytes)
     md.update("\n".getBytes('UTF-8'))
@@ -6707,7 +6713,7 @@ def ensureImpactPluginJar = { ->
     def tmpJar = new File(pitImpactDir, "plugin-${stamp}.jar.tmp")
     try {
         def cpStr = pitCpFiles.collect { it.absolutePath }.join(File.pathSeparator)
-        def proc = new ProcessBuilder([javacFile.absolutePath, '-encoding', 'UTF-8', '-nowarn',
+        def proc = new ProcessBuilder([javacFile.absolutePath, '--release', '17', '-encoding', 'UTF-8', '-nowarn',
                                        '-cp', cpStr, '-d', tmpClasses.absolutePath, srcFile.absolutePath])
                 .directory(projectDir).redirectErrorStream(true).start()
         proc.outputStream.close()
@@ -6840,7 +6846,7 @@ def registerTask = { Closure<Boolean> isActive ->
 
 def wirePitTask = { Task pitTask, Closure<Boolean> isEnabled ->
     pitTask.dependsOn('gauntletPitImpact')
-    pitTask.launchClasspath.from(impactPluginJar)
+    pitTask.launchClasspath.from(providers.provider { impactPluginJar.isFile() ? [impactPluginJar] : [] })
     def pitExt = project.extensions.findByName('pitest')
     if (pitExt != null && pitExt.hasProperty('features')) {
         pitExt.features.convention([])
@@ -6940,10 +6946,34 @@ def pitTargetClassGlobs = { ->
 
 def pitHistoryInCi = g.inCiEnv
 def pitHistoryDir = buildDirFile('gauntlet/pit-history')
+def hasNonJavaOrBuildChanges = { ->
+    if (scope == 'all' || scopeProblem()) {
+        return false
+    }
+    def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) +
+            (changedFiles() ?: [])).unique()
+    if (!touched) {
+        return false
+    }
+    def resRoots = sourceSets.main.resources.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def nonJavaDirs = ['src/main/kotlin', 'src/main/groovy', 'src/main/scala', 'gradle', 'buildSrc']
+            .collect { file(it).toPath().toAbsolutePath().normalize() }
+    def buildFiles = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts',
+                      'gradle.properties'] as Set
+    touched.any { String rel ->
+        def norm = rel.replace('\\', '/')
+        if (norm in buildFiles) {
+            return true
+        }
+        def p = file(rel).toPath().toAbsolutePath().normalize()
+        resRoots.any { p.startsWith(it) } || nonJavaDirs.any { p.startsWith(it) }
+    }
+}.memoize()
 def pitMethodImpactEnabled = { -> !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
 def pitMethodImpactActive = { ->
     pitMethodImpactEnabled() && !scopeProblem() && basePackage &&
-            changedTestImpactGlobs().isEmpty() && !(changedClassGlobs() ?: []).isEmpty() && changedClassProblems().isEmpty()
+            changedTestImpactGlobs().isEmpty() && !hasNonJavaOrBuildChanges() &&
+            !(changedClassGlobs() ?: []).isEmpty() && changedClassProblems().isEmpty()
 }
 
 def updatePitDigestWithTree = { MessageDigest md, File root ->
@@ -21543,6 +21573,7 @@ PLACEHOLDER_VALUES = frozenset({"", "-", "--", "—", "n/a", "none", "null", "н
 INFO_KV_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*=\s*(\S.*?)\s*$")
 INFO_CUCUMBER_RE = re.compile(r"^\s*cucumber\s*:\s*([^\s]+)\b")
 INFO_TOOLS_RE = re.compile(r"^\s*tools\s*:\s*(.+)$")
+INFO_GATE_JVM_RE = re.compile(r"^\s*gate\s+JVM\s*:\s*version=([^;\s]+)", re.I)
 TOOL_TOKEN_MAP = {
     "pit": "pit.version",
     "archunit": "archunit.version",
@@ -21551,6 +21582,17 @@ TOOL_TOKEN_MAP = {
     "jacoco": "jacoco.version",
 }
 
+DEP_SECTION_RE = re.compile(r"^([A-Za-z0-9_]+)\s+-\s+")
+IGNORED_DEP_CONFIGS = frozenset({
+    "checkstyle",
+    "pmd",
+    "pitest",
+    "jacocoagent",
+    "jacocoant",
+    "spotbugs",
+    "gauntletcheckstyle",
+    "gauntletcpd",
+})
 DEP_TREE_PREFIX_RE = re.compile(r"^(?:[| ]*[+\\]-+\s+)+")
 DEP_ARROW_RE = re.compile(
     r"^([A-Za-z0-9._-]+:[A-Za-z0-9._-]+)(?::(?:\{[^}]+\}|[^\s]+))?\s+->\s+([^\s()]+)(?:\s+\(\*\))?$"
@@ -21643,15 +21685,31 @@ def parse_gauntlet_info(text):
                     key = TOOL_TOKEN_MAP.get(parts[0].lower())
                     if key:
                         versions.setdefault(key, set()).add(parts[1].strip())
+            continue
+        m_gate = INFO_GATE_JVM_RE.match(line)
+        if m_gate:
+            ver = m_gate.group(1).strip()
+            if ver and not ver.startswith("("):
+                versions.setdefault("gate.java.version", set()).add(ver)
     return versions
 
 
 def parse_dependencies(text):
     """Extract actually resolved `group:artifact -> version` coordinates from `./gradlew dependencies`."""
     versions = {}
+    current_config = None
     for raw in text.splitlines():
         line = raw.rstrip()
         if not line.strip():
+            continue
+        m_sec = DEP_SECTION_RE.match(line)
+        if m_sec:
+            current_config = m_sec.group(1).lower()
+            continue
+        if line == line.lstrip() and line.lower() in IGNORED_DEP_CONFIGS:
+            current_config = line.lower()
+            continue
+        if current_config in IGNORED_DEP_CONFIGS:
             continue
         stripped = DEP_TREE_PREFIX_RE.sub("", line).strip()
         if not stripped or stripped.startswith("project "):
@@ -28341,6 +28399,7 @@ public final class PitImpact {
     static final class MethodGraph {
         final Map<String, ClassInfo> classes;
         final Map<String, Set<String>> directSubtypes = new HashMap<>();
+        final Map<FieldKey, Set<MethodKey>> fieldWriters = new HashMap<>();
         final Map<MethodKey, MethodSig> sigCache = new HashMap<>();
 
         MethodGraph(Map<String, ClassInfo> classes) {
@@ -28351,6 +28410,17 @@ public final class PitImpact {
                 }
                 for (String itf : c.interfaces) {
                     directSubtypes.computeIfAbsent(itf, k -> new TreeSet<>()).add(c.name);
+                }
+            }
+            for (ClassInfo c : classes.values()) {
+                for (MethodInfo m : c.methods.values()) {
+                    MethodKey writer = new MethodKey(c.name, m.name, m.desc);
+                    for (FieldKey wf : m.fieldWrites) {
+                        FieldKey target = resolveField(wf);
+                        if (target != null) {
+                            fieldWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                        }
+                    }
                 }
             }
         }
@@ -28403,8 +28473,7 @@ public final class PitImpact {
                         }
                         ClassInfo ci = classes.get(resolved.owner);
                         MethodInfo mi = ci.methods.get(resolved.name + resolved.desc);
-                        seenTypes.add(ci.name);
-                        addSupertypes(ci.name, seenTypes);
+                        addClassAndSigTypes(ci.name, seenTypes);
                         update(md, "M:" + ci.name + "." + mi.name + mi.desc + "=" + mi.ownHash + "\n");
                         for (MethodKey call : mi.calls) {
                             if (!classes.containsKey(call.owner)
@@ -28413,13 +28482,16 @@ public final class PitImpact {
                             }
                         }
                         mQueue.addAll(mi.calls);
-                        fQueue.addAll(mi.fields);
-                        for (String t : mi.types) {
-                            if (classes.containsKey(t)) {
-                                seenTypes.add(t);
-                                addSupertypes(t, seenTypes);
+                        fQueue.addAll(mi.fieldReads);
+                        for (FieldKey wf : mi.fieldWrites) {
+                            FieldKey target = resolveField(wf);
+                            if (target != null) {
+                                addClassAndSigTypes(target.owner, seenTypes);
+                                FieldInfo fi = classes.get(target.owner).fields.get(target.name + ":" + target.desc);
+                                addTypeSet(fi.types, seenTypes);
                             }
                         }
+                        addTypeSet(mi.types, seenTypes);
                     }
                 }
                 while (!fQueue.isEmpty()) {
@@ -28430,9 +28502,10 @@ public final class PitImpact {
                     }
                     ClassInfo ci = classes.get(resolved.owner);
                     FieldInfo fi = ci.fields.get(resolved.name + ":" + resolved.desc);
-                    seenTypes.add(ci.name);
-                    addSupertypes(ci.name, seenTypes);
+                    addClassAndSigTypes(ci.name, seenTypes);
+                    addTypeSet(fi.types, seenTypes);
                     update(md, "F:" + ci.name + "." + fi.name + ":" + fi.desc + "=" + fi.ownHash + "\n");
+                    mQueue.addAll(fieldWriters.getOrDefault(resolved, Set.of()));
                 }
                 if (hasExternalCall) {
                     for (String t : new ArrayList<>(seenTypes)) {
@@ -28447,13 +28520,14 @@ public final class PitImpact {
                             if (mc == null) {
                                 continue;
                             }
-                            for (String[] hook : new String[][]{
-                                    {"equals", "(Ljava/lang/Object;)Z"},
-                                    {"hashCode", "()I"},
-                                    {"toString", "()Ljava/lang/String;"}}) {
-                                MethodInfo hm = mc.methods.get(hook[0] + hook[1]);
-                                if (hm != null && !hm.isStatic() && (hm.flags & 0x0002) == 0) {
-                                    mQueue.add(new MethodKey(member, hook[0], hook[1]));
+                            boolean includeAll = hasExternalCallbackContract(member) || !member.equals(root.owner);
+                            for (MethodInfo hm : mc.methods.values()) {
+                                if (hm.isStatic() || (hm.flags & 0x0002) != 0
+                                        || "<init>".equals(hm.name) || "<clinit>".equals(hm.name)) {
+                                    continue;
+                                }
+                                if (includeAll || hm.hasAnnotations || isObjectHook(hm.name, hm.desc)) {
+                                    mQueue.add(new MethodKey(member, hm.name, hm.desc));
                                 }
                             }
                         }
@@ -28468,6 +28542,56 @@ public final class PitImpact {
             sigCache.put(root, sig);
             return sig;
         }
+        void addClassAndSigTypes(String typeName, Set<String> out) {
+            ClassInfo ci = classes.get(typeName);
+            if (ci == null) {
+                return;
+            }
+            if (out.add(typeName)) {
+                addSupertypes(typeName, out);
+                addTypeSet(ci.sigTypes, out);
+            }
+        }
+
+        void addTypeSet(Set<String> types, Set<String> out) {
+            for (String t : types) {
+                if (classes.containsKey(t)) {
+                    addClassAndSigTypes(t, out);
+                }
+            }
+        }
+
+        static boolean isObjectHook(String name, String desc) {
+            return ("equals".equals(name) && "(Ljava/lang/Object;)Z".equals(desc))
+                    || ("hashCode".equals(name) && "()I".equals(desc))
+                    || ("toString".equals(name) && "()Ljava/lang/String;".equals(desc));
+        }
+
+        boolean hasExternalCallbackContract(String typeName) {
+            return hasExternalCallbackContract(typeName, new HashSet<>());
+        }
+
+        boolean hasExternalCallbackContract(String typeName, Set<String> visited) {
+            if (typeName == null || !visited.add(typeName)) {
+                return false;
+            }
+            ClassInfo ci = classes.get(typeName);
+            if (ci == null) {
+                return false;
+            }
+            if (ci.superName != null && !"java/lang/Object".equals(ci.superName)) {
+                if (!classes.containsKey(ci.superName) || hasExternalCallbackContract(ci.superName, visited)) {
+                    return true;
+                }
+            }
+            for (String itf : ci.interfaces) {
+                if (!classes.containsKey(itf) || hasExternalCallbackContract(itf, visited)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         void addSupertypes(String typeName, Set<String> out) {
             ClassInfo ci = classes.get(typeName);
             if (ci == null) {
@@ -28475,74 +28599,73 @@ public final class PitImpact {
             }
             if (ci.superName != null && classes.containsKey(ci.superName) && out.add(ci.superName)) {
                 addSupertypes(ci.superName, out);
+                addTypeSet(classes.get(ci.superName).sigTypes, out);
             }
             for (String itf : ci.interfaces) {
                 if (classes.containsKey(itf) && out.add(itf)) {
                     addSupertypes(itf, out);
+                    addTypeSet(classes.get(itf).sigTypes, out);
                 }
             }
         }
 
         List<MethodKey> resolveMethods(MethodKey ref) {
-            List<MethodKey> found = new ArrayList<>();
+            Set<MethodKey> found = new TreeSet<>();
             if (!classes.containsKey(ref.owner)) {
                 if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)) {
-                    return found;
+                    return List.of();
                 }
                 Set<String> candidates = new TreeSet<>();
                 collectSubtypes(ref.owner, candidates);
-                String sig = ref.name + ref.desc;
                 for (String sub : candidates) {
-                    ClassInfo sc = classes.get(sub);
-                    MethodInfo sm = sc == null ? null : sc.methods.get(sig);
-                    if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
-                        found.add(new MethodKey(sub, ref.name, ref.desc));
-                    }
-                }
-                return found;
-            }
-            MethodKey decl = findSuperMethod(ref.owner, ref.name, ref.desc, new HashSet<>());
-            if (decl != null) {
-                found.add(decl);
-            }
-            if (!"<init>".equals(ref.name) && !"<clinit>".equals(ref.name)) {
-                MethodInfo dm = decl == null ? null : classes.get(decl.owner).methods.get(decl.name + decl.desc);
-                if (dm == null || !dm.isStatic()) {
-                    Set<String> subs = new TreeSet<>();
-                    collectSubtypes(ref.owner, subs);
-                    for (String sub : subs) {
-                        ClassInfo sc = classes.get(sub);
-                        if (sc != null && sc.methods.containsKey(ref.name + ref.desc)) {
-                            found.add(new MethodKey(sub, ref.name, ref.desc));
+                    List<MethodKey> subFound = new ArrayList<>();
+                    collectSuperMethods(sub, ref.name, ref.desc, new HashSet<>(), subFound);
+                    for (MethodKey mk : subFound) {
+                        ClassInfo sc = classes.get(mk.owner);
+                        MethodInfo sm = sc == null ? null : sc.methods.get(mk.name + mk.desc);
+                        if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
+                            found.add(mk);
                         }
                     }
                 }
+                return new ArrayList<>(found);
             }
-            return found;
+            List<MethodKey> decls = new ArrayList<>();
+            collectSuperMethods(ref.owner, ref.name, ref.desc, new HashSet<>(), decls);
+            found.addAll(decls);
+            if (!"<init>".equals(ref.name) && !"<clinit>".equals(ref.name)) {
+                boolean anyNonStatic = decls.isEmpty() || decls.stream().anyMatch(d -> {
+                    MethodInfo dm = classes.get(d.owner).methods.get(d.name + d.desc);
+                    return dm == null || !dm.isStatic();
+                });
+                if (anyNonStatic) {
+                    Set<String> subs = new TreeSet<>();
+                    collectSubtypes(ref.owner, subs);
+                    for (String sub : subs) {
+                        List<MethodKey> subFound = new ArrayList<>();
+                        collectSuperMethods(sub, ref.name, ref.desc, new HashSet<>(), subFound);
+                        found.addAll(subFound);
+                    }
+                }
+            }
+            return new ArrayList<>(found);
         }
 
-        MethodKey findSuperMethod(String owner, String name, String desc, Set<String> visited) {
+        void collectSuperMethods(String owner, String name, String desc, Set<String> visited, List<MethodKey> out) {
             if (owner == null || !visited.add(owner)) {
-                return null;
+                return;
             }
             ClassInfo ci = classes.get(owner);
             if (ci == null) {
-                return null;
+                return;
             }
             if (ci.methods.containsKey(name + desc)) {
-                return new MethodKey(owner, name, desc);
+                out.add(new MethodKey(owner, name, desc));
             }
-            MethodKey sup = findSuperMethod(ci.superName, name, desc, visited);
-            if (sup != null) {
-                return sup;
-            }
+            collectSuperMethods(ci.superName, name, desc, visited, out);
             for (String itf : ci.interfaces) {
-                MethodKey im = findSuperMethod(itf, name, desc, visited);
-                if (im != null) {
-                    return im;
-                }
+                collectSuperMethods(itf, name, desc, visited, out);
             }
-            return null;
         }
 
         void collectSubtypes(String owner, Set<String> out) {
@@ -28611,21 +28734,22 @@ public final class PitImpact {
     record Bsm(int mhIdx, List<Integer> args) {
     }
 
-    record CodeDigest(String hash, List<MethodKey> calls, List<FieldKey> fields, Set<String> types) {
+    record CodeDigest(String hash, List<MethodKey> calls, List<FieldKey> fieldReads, List<FieldKey> fieldWrites,
+                      Set<String> types, boolean hasTypeAnnotations) {
     }
 
-    record FieldInfo(int flags, String name, String desc, String ownHash) {
+    record FieldInfo(int flags, String name, String desc, String ownHash, Set<String> types) {
     }
 
-    record MethodInfo(int flags, String name, String desc, boolean hasCode, String ownHash,
-                      List<MethodKey> calls, List<FieldKey> fields, Set<String> types) {
+    record MethodInfo(int flags, String name, String desc, boolean hasCode, boolean hasAnnotations, String ownHash,
+                      List<MethodKey> calls, List<FieldKey> fieldReads, List<FieldKey> fieldWrites, Set<String> types) {
         boolean isStatic() {
             return (flags & 0x0008) != 0;
         }
     }
 
-    record ClassInfo(String name, String superName, List<String> interfaces, String headerHash,
-                     String fieldsHash, Map<String, FieldInfo> fields, Map<String, MethodInfo> methods) {
+    record ClassInfo(String name, String superName, List<String> interfaces, String headerHash, String fieldsHash,
+                     Set<String> sigTypes, Map<String, FieldInfo> fields, Map<String, MethodInfo> methods) {
     }
 
     static ClassInfo parseClass(byte[] bytes, String where) throws IOException {
@@ -28673,7 +28797,10 @@ public final class PitImpact {
             List<AttrBytes> classAttrs = readRawAttrs(in, cp);
             List<Bsm> bsms = new ArrayList<>();
             Map<String, String> classAnns = new TreeMap<>();
+            List<String> classTypeAnns = new ArrayList<>();
             List<String> extraClassAttrs = new ArrayList<>();
+            String classSig = "";
+            Set<String> classSigTypes = new TreeSet<>();
             for (AttrBytes attr : classAttrs) {
                 switch (attr.name) {
                     case "BootstrapMethods" -> {
@@ -28687,9 +28814,15 @@ public final class PitImpact {
                             bsms.add(new Bsm(mh, bsmArgs));
                         }
                     }
+                    case "Signature" -> {
+                        classSig = readSignatureAttr(attr.data, cp);
+                        addDescriptorTypes(classSig, classSigTypes);
+                    }
                     case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
                             readAnnotations(attr.data, cp, classAnns);
-                    case "Record" -> extraClassAttrs.add("Record:" + readRecordAttr(attr.data, cp));
+                    case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                            readTypeAnnotations(attr.data, cp, classTypeAnns, classSigTypes);
+                    case "Record" -> extraClassAttrs.add("Record:" + readRecordAttr(attr.data, cp, classSigTypes));
                     case "PermittedSubclasses" ->
                             extraClassAttrs.add("Permitted:" + readClassListAttr(attr.data, cp));
                     case "NestHost" -> {
@@ -28701,28 +28834,43 @@ public final class PitImpact {
                     }
                 }
             }
+            classTypeAnns.sort(String::compareTo);
             extraClassAttrs.sort(String::compareTo);
             Map<String, FieldInfo> fields = new LinkedHashMap<>();
             MessageDigest fieldsMd = sha256();
             List<String> fieldEntries = new ArrayList<>();
             for (RawMember rf : rawFields) {
                 Map<String, String> anns = new TreeMap<>();
+                List<String> typeAnns = new ArrayList<>();
+                String sig = "";
                 String constVal = "";
+                Set<String> fTypes = new TreeSet<>();
+                addDescriptorTypes(rf.desc, fTypes);
                 for (AttrBytes attr : rf.attrs) {
-                    if ("RuntimeVisibleAnnotations".equals(attr.name)
-                            || "RuntimeInvisibleAnnotations".equals(attr.name)) {
-                        readAnnotations(attr.data, cp, anns);
-                    } else if ("ConstantValue".equals(attr.name)) {
-                        DataInputStream a = new DataInputStream(new ByteArrayInputStream(attr.data));
-                        constVal = cpSymbolic(cp, bsms, a.readUnsignedShort(), new ArrayList<>(),
-                                new ArrayList<>(), new TreeSet<>());
+                    switch (attr.name) {
+                        case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                                readAnnotations(attr.data, cp, anns);
+                        case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                                readTypeAnnotations(attr.data, cp, typeAnns, fTypes);
+                        case "Signature" -> {
+                            sig = readSignatureAttr(attr.data, cp);
+                            addDescriptorTypes(sig, fTypes);
+                        }
+                        case "ConstantValue" -> {
+                            DataInputStream a = new DataInputStream(new ByteArrayInputStream(attr.data));
+                            constVal = cpSymbolic(cp, bsms, a.readUnsignedShort(), new ArrayList<>(),
+                                    new ArrayList<>(), new ArrayList<>(), new TreeSet<>());
+                        }
+                        default -> {
+                        }
                     }
                 }
+                typeAnns.sort(String::compareTo);
                 MessageDigest fmd = sha256();
-                update(fmd, (rf.flags & FIELD_FLAGS_MASK) + "|" + rf.name + "|" + rf.desc + "|" + anns
-                        + "|" + constVal);
+                update(fmd, (rf.flags & FIELD_FLAGS_MASK) + "|" + rf.name + "|" + rf.desc + "|" + sig
+                        + "|" + anns + "|" + typeAnns + "|" + constVal);
                 String fHash = hex(fmd);
-                fields.put(rf.name + ":" + rf.desc, new FieldInfo(rf.flags, rf.name, rf.desc, fHash));
+                fields.put(rf.name + ":" + rf.desc, new FieldInfo(rf.flags, rf.name, rf.desc, fHash, fTypes));
                 fieldEntries.add(rf.name + ":" + rf.desc + "=" + fHash);
             }
             fieldEntries.sort(String::compareTo);
@@ -28733,15 +28881,31 @@ public final class PitImpact {
             for (RawMember rm : rawMethods) {
                 Map<String, String> anns = new TreeMap<>();
                 List<String> paramAnns = new ArrayList<>();
+                List<String> typeAnns = new ArrayList<>();
                 List<String> exceptions = new ArrayList<>();
+                String sig = "";
                 String annDefault = "";
                 byte[] codeAttr = null;
+                boolean hasParamAnns = false;
+                Set<String> mTypes = new TreeSet<>();
+                addDescriptorTypes(rm.desc, mTypes);
                 for (AttrBytes attr : rm.attrs) {
                     switch (attr.name) {
                         case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
                                 readAnnotations(attr.data, cp, anns);
-                        case "RuntimeVisibleParameterAnnotations", "RuntimeInvisibleParameterAnnotations" ->
-                                paramAnns.add(readParameterAnnotations(attr.data, cp));
+                        case "RuntimeVisibleParameterAnnotations", "RuntimeInvisibleParameterAnnotations" -> {
+                            String pa = readParameterAnnotations(attr.data, cp);
+                            paramAnns.add(pa);
+                            if (pa.contains("=")) {
+                                hasParamAnns = true;
+                            }
+                        }
+                        case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                                readTypeAnnotations(attr.data, cp, typeAnns, mTypes);
+                        case "Signature" -> {
+                            sig = readSignatureAttr(attr.data, cp);
+                            addDescriptorTypes(sig, mTypes);
+                        }
                         case "Exceptions" -> exceptions = readClassListAttr(attr.data, cp);
                         case "AnnotationDefault" ->
                                 annDefault = readElementValue(new DataInputStream(new ByteArrayInputStream(attr.data)), cp);
@@ -28750,21 +28914,23 @@ public final class PitImpact {
                         }
                     }
                 }
+                typeAnns.sort(String::compareTo);
                 CodeDigest cd = codeAttr == null
-                        ? new CodeDigest("NO_CODE", List.of(), List.of(), new TreeSet<>())
+                        ? new CodeDigest("NO_CODE", List.of(), List.of(), List.of(), new TreeSet<>(), false)
                         : decodeMethodCode(codeAttr, cp, bsms);
-                Set<String> mTypes = new TreeSet<>(cd.types);
-                addDescriptorTypes(rm.desc, mTypes);
+                mTypes.addAll(cd.types);
+                boolean hasAnns = !anns.isEmpty() || hasParamAnns || !typeAnns.isEmpty() || cd.hasTypeAnnotations;
                 MessageDigest mmd = sha256();
-                update(mmd, (rm.flags & METHOD_FLAGS_MASK) + "|" + rm.name + "|" + rm.desc + "|" + anns
-                        + "|" + paramAnns + "|" + exceptions + "|" + annDefault + "|" + cd.hash);
-                methods.put(rm.name + rm.desc, new MethodInfo(rm.flags, rm.name, rm.desc, codeAttr != null,
-                        hex(mmd), cd.calls, cd.fields, mTypes));
+                update(mmd, (rm.flags & METHOD_FLAGS_MASK) + "|" + rm.name + "|" + rm.desc + "|" + sig + "|" + anns
+                        + "|" + paramAnns + "|" + typeAnns + "|" + exceptions + "|" + annDefault + "|" + cd.hash);
+                methods.put(rm.name + rm.desc, new MethodInfo(rm.flags, rm.name, rm.desc, codeAttr != null, hasAnns,
+                        hex(mmd), cd.calls, cd.fieldReads, cd.fieldWrites, mTypes));
             }
             MessageDigest hmd = sha256();
             update(hmd, (classFlags & CLASS_FLAGS_MASK) + "|" + thisClass + "|" + Objects.toString(superClass, "")
-                    + "|" + interfaces + "|" + classAnns + "|" + extraClassAttrs);
-            return new ClassInfo(thisClass, superClass, interfaces, hex(hmd), hex(fieldsMd), fields, methods);
+                    + "|" + interfaces + "|" + classSig + "|" + classAnns + "|" + classTypeAnns + "|" + extraClassAttrs);
+            return new ClassInfo(thisClass, superClass, interfaces, hex(hmd), hex(fieldsMd),
+                    classSigTypes, fields, methods);
         } catch (IOException | RuntimeException e) {
             throw new IOException("cannot parse class " + where + ": " + e.getMessage(), e);
         }
@@ -28784,7 +28950,8 @@ public final class PitImpact {
 
         MessageDigest md = sha256();
         List<MethodKey> calls = new ArrayList<>();
-        List<FieldKey> fields = new ArrayList<>();
+        List<FieldKey> fieldReads = new ArrayList<>();
+        List<FieldKey> fieldWrites = new ArrayList<>();
         Set<String> types = new TreeSet<>();
         int idx = 0;
         for (int pc = 0; pc < code.length; ) {
@@ -28792,9 +28959,9 @@ public final class PitImpact {
             int len = instructionLength(code, pc);
             switch (op) {
                 case 0x12 -> update(md, idx + ":ldc:"
-                        + cpSymbolic(cp, bsms, code[pc + 1] & 0xFF, calls, fields, types) + ";");
+                        + cpSymbolic(cp, bsms, code[pc + 1] & 0xFF, calls, fieldReads, fieldWrites, types) + ";");
                 case 0x13, 0x14 -> update(md, idx + ":ldc:"
-                        + cpSymbolic(cp, bsms, u2(code, pc + 1), calls, fields, types) + ";");
+                        + cpSymbolic(cp, bsms, u2(code, pc + 1), calls, fieldReads, fieldWrites, types) + ";");
                 case 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8,
                         0xC6, 0xC7 -> update(md, idx + ":br" + op + ":" + targetInsn(pcToInsn, pc + s2(code, pc + 1)) + ";");
                 case 0xC8, 0xC9 -> update(md, idx + ":brw" + op + ":"
@@ -28828,7 +28995,12 @@ public final class PitImpact {
                     CpNat nat = (CpNat) cp[ref.natIdx];
                     String name = cpUtf8(cp, nat.nameIdx);
                     String desc = cpUtf8(cp, nat.descIdx);
-                    fields.add(new FieldKey(owner, name, desc));
+                    FieldKey fk = new FieldKey(owner, name, desc);
+                    if (op == 0xB2 || op == 0xB4) {
+                        fieldReads.add(fk);
+                    } else {
+                        fieldWrites.add(fk);
+                    }
                     addDescriptorTypes(desc, types);
                     update(md, idx + ":f" + op + ":" + owner + "." + name + ":" + desc + ";");
                 }
@@ -28851,9 +29023,9 @@ public final class PitImpact {
                     Bsm bsm = bsms.get(indy.bsmIdx);
                     StringBuilder sb = new StringBuilder();
                     sb.append(idx).append(":indy:").append(name).append(desc).append(':')
-                            .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fields, types)).append('[');
+                            .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fieldReads, fieldWrites, types)).append('[');
                     for (int argIdx : bsm.args) {
-                        sb.append(cpSymbolic(cp, bsms, argIdx, calls, fields, types)).append(',');
+                        sb.append(cpSymbolic(cp, bsms, argIdx, calls, fieldReads, fieldWrites, types)).append(',');
                     }
                     sb.append("];");
                     update(md, sb.toString());
@@ -28889,7 +29061,21 @@ public final class PitImpact {
             }
             update(md, spc + "-" + epc + "->" + hpc + ":" + cname + ";");
         }
-        return new CodeDigest(hex(md), calls, fields, types);
+        List<String> codeTypeAnns = new ArrayList<>();
+        for (AttrBytes attr : readRawAttrs(a, cp)) {
+            switch (attr.name) {
+                case "LocalVariableTable", "LocalVariableTypeTable" -> readLocalVarTypes(attr.data, cp, types);
+                case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                        readTypeAnnotations(attr.data, cp, codeTypeAnns, types);
+                default -> {
+                }
+            }
+        }
+        codeTypeAnns.sort(String::compareTo);
+        if (!codeTypeAnns.isEmpty()) {
+            update(md, "|tann:" + codeTypeAnns);
+        }
+        return new CodeDigest(hex(md), calls, fieldReads, fieldWrites, types, !codeTypeAnns.isEmpty());
     }
 
     private static int targetInsn(int[] pcToInsn, int pc) {
@@ -28932,7 +29118,8 @@ public final class PitImpact {
     }
 
     private static String cpSymbolic(Object[] cp, List<Bsm> bsms, int idx, List<MethodKey> calls,
-                                     List<FieldKey> fields, Set<String> types) throws IOException {
+                                     List<FieldKey> fieldReads, List<FieldKey> fieldWrites,
+                                     Set<String> types) throws IOException {
         Object entry = cp[idx];
         if (entry instanceof String s) {
             return "U:" + s;
@@ -28963,8 +29150,10 @@ public final class PitImpact {
             String name = cpUtf8(cp, nat.nameIdx);
             String desc = cpUtf8(cp, nat.descIdx);
             addDescriptorTypes(desc, types);
-            if (mh.kind >= 1 && mh.kind <= 4) {
-                fields.add(new FieldKey(owner, name, desc));
+            if (mh.kind == 1 || mh.kind == 2) {
+                fieldReads.add(new FieldKey(owner, name, desc));
+            } else if (mh.kind == 3 || mh.kind == 4) {
+                fieldWrites.add(new FieldKey(owner, name, desc));
             } else {
                 calls.add(new MethodKey(owner, name, desc));
             }
@@ -28975,9 +29164,9 @@ public final class PitImpact {
             Bsm bsm = bsms.get(dyn.bsmIdx);
             StringBuilder sb = new StringBuilder("DYN:").append(cpUtf8(cp, nat.nameIdx))
                     .append(cpUtf8(cp, nat.descIdx)).append(':')
-                    .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fields, types)).append('[');
+                    .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fieldReads, fieldWrites, types)).append('[');
             for (int a : bsm.args) {
-                sb.append(cpSymbolic(cp, bsms, a, calls, fields, types)).append(',');
+                sb.append(cpSymbolic(cp, bsms, a, calls, fieldReads, fieldWrites, types)).append(',');
             }
             return sb.append(']').toString();
         }
@@ -29014,20 +29203,86 @@ public final class PitImpact {
         return names;
     }
 
-    private static String readRecordAttr(byte[] data, Object[] cp) throws IOException {
+    private static String readSignatureAttr(byte[] data, Object[] cp) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        return cpUtf8(cp, a.readUnsignedShort());
+    }
+
+    private static void readLocalVarTypes(byte[] data, Object[] cp, Set<String> types) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            skip(a, 6); // start_pc, length, name_index
+            addDescriptorTypes(cpUtf8(cp, a.readUnsignedShort()), types);
+            skip(a, 2); // index
+        }
+    }
+
+    private static void readTypeAnnotations(byte[] data, Object[] cp, List<String> out,
+                                            Set<String> types) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            int tt = a.readUnsignedByte();
+            String targetNorm = switch (tt) {
+                case 0x00, 0x01, 0x16 -> String.valueOf(a.readUnsignedByte());
+                case 0x10, 0x17, 0x42 -> String.valueOf(a.readUnsignedShort());
+                case 0x11, 0x12 -> a.readUnsignedByte() + "," + a.readUnsignedByte();
+                case 0x13, 0x14, 0x15 -> "";
+                case 0x40, 0x41 -> {
+                    int cnt = a.readUnsignedShort();
+                    for (int k = 0; k < cnt; k++) {
+                        skip(a, 6); // start_pc, length, index (PC-independent normalization)
+                    }
+                    yield "lv";
+                }
+                case 0x43, 0x44, 0x45, 0x46 -> {
+                    skip(a, 2); // offset (PC-independent normalization)
+                    yield "off";
+                }
+                case 0x47, 0x48, 0x49, 0x4A, 0x4B -> {
+                    skip(a, 2); // offset
+                    yield "ta" + a.readUnsignedByte();
+                }
+                default -> throw new IOException("unknown type annotation target_type 0x" + Integer.toHexString(tt));
+            };
+            int pathLen = a.readUnsignedByte();
+            StringBuilder tp = new StringBuilder();
+            for (int k = 0; k < pathLen; k++) {
+                tp.append(a.readUnsignedByte()).append(':').append(a.readUnsignedByte()).append(';');
+            }
+            String annType = cpUtf8(cp, a.readUnsignedShort());
+            addDescriptorTypes(annType, types);
+            String pairs = readElementValuePairs(a, cp);
+            out.add(tt + ":" + targetNorm + "|" + tp + "|" + annType + pairs);
+        }
+    }
+
+    private static String readRecordAttr(byte[] data, Object[] cp, Set<String> types) throws IOException {
         DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
         StringBuilder sb = new StringBuilder();
         for (int n = a.readUnsignedShort(); n > 0; n--) {
             String name = cpUtf8(cp, a.readUnsignedShort());
             String desc = cpUtf8(cp, a.readUnsignedShort());
+            addDescriptorTypes(desc, types);
             Map<String, String> anns = new TreeMap<>();
+            List<String> typeAnns = new ArrayList<>();
+            String sig = "";
             for (AttrBytes attr : readRawAttrs(a, cp)) {
-                if ("RuntimeVisibleAnnotations".equals(attr.name)
-                        || "RuntimeInvisibleAnnotations".equals(attr.name)) {
-                    readAnnotations(attr.data, cp, anns);
+                switch (attr.name) {
+                    case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                            readAnnotations(attr.data, cp, anns);
+                    case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                            readTypeAnnotations(attr.data, cp, typeAnns, types);
+                    case "Signature" -> {
+                        sig = readSignatureAttr(attr.data, cp);
+                        addDescriptorTypes(sig, types);
+                    }
+                    default -> {
+                    }
                 }
             }
-            sb.append(name).append(':').append(desc).append(anns).append(';');
+            typeAnns.sort(String::compareTo);
+            sb.append(name).append(':').append(desc).append('|').append(sig)
+                    .append(anns).append(typeAnns).append(';');
         }
         return sb.toString();
     }
@@ -29117,13 +29372,64 @@ public final class PitImpact {
     }
 
     private static void addDescriptorTypes(String desc, Set<String> types) {
+        if (desc == null || desc.isEmpty()) {
+            return;
+        }
+        int len = desc.length();
+        Deque<String> outerStack = new ArrayDeque<>();
         int i = 0;
-        while (i < desc.length()) {
-            if (desc.charAt(i) == 'L') {
-                int semi = desc.indexOf(';', i + 1);
-                if (semi > i + 1) {
-                    types.add(desc.substring(i + 1, semi));
-                    i = semi + 1;
+        while (i < len) {
+            char c = desc.charAt(i);
+            if (c == 'L') {
+                int j = i + 1;
+                while (j < len) {
+                    char ch = desc.charAt(j);
+                    if (ch == ';' || ch == '<' || ch == ':' || ch == '>' || ch == '(' || ch == ')') {
+                        break;
+                    }
+                    j++;
+                }
+                if (j > i + 1 && j < len && (desc.charAt(j) == ';' || desc.charAt(j) == '<')) {
+                    String name = desc.substring(i + 1, j);
+                    types.add(name);
+                    if (desc.charAt(j) == '<') {
+                        outerStack.push(name);
+                    }
+                    i = j + 1;
+                    continue;
+                }
+            } else if (c == '>' && !outerStack.isEmpty()) {
+                String outer = outerStack.pop();
+                if (i + 1 < len && desc.charAt(i + 1) == '.') {
+                    int j = i + 2;
+                    while (j < len) {
+                        char ch = desc.charAt(j);
+                        if (ch == ';' || ch == '<' || ch == ':' || ch == '>' || ch == '(' || ch == ')') {
+                            break;
+                        }
+                        j++;
+                    }
+                    if (j > i + 2 && j < len && (desc.charAt(j) == ';' || desc.charAt(j) == '<')) {
+                        String inner = outer + "$" + desc.substring(i + 2, j);
+                        types.add(inner);
+                        if (desc.charAt(j) == '<') {
+                            outerStack.push(inner);
+                        }
+                        i = j + 1;
+                        continue;
+                    }
+                }
+            } else if (c == 'T') {
+                int j = i + 1;
+                while (j < len) {
+                    char ch = desc.charAt(j);
+                    if (ch == ';' || ch == ':' || ch == '<' || ch == '>' || ch == '(' || ch == ')' || ch == '/') {
+                        break;
+                    }
+                    j++;
+                }
+                if (j > i + 1 && j < len && desc.charAt(j) == ';') {
+                    i = j + 1;
                     continue;
                 }
             }

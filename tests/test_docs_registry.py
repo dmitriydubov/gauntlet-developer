@@ -182,6 +182,36 @@ class DocsRegistryTest(unittest.TestCase):
         self.assertEqual(data["entries"][0]["status"], "STALE")
         self.assertIn("ambiguous", data["entries"][0]["reasons"][0])
 
+    def test_ignores_tool_configurations_in_dependencies_and_extracts_gate_jvm_version(self):
+        info_25 = kit.write(os.path.join(self.tmp.name, "info-25.txt"),
+                            SAMPLE_GAUNTLET_INFO.replace("version=21;", "version=25;"))
+        deps_with_tools = kit.write(os.path.join(self.tmp.name, "deps-tools.txt"), """\
+checkstyle - The Checkstyle libraries to be used for this project.
++--- com.puppycrawl.tools:checkstyle:12.3.1
+|    \\--- org.slf4j:slf4j-api:2.0.16
+
+pitest - The pitest library to be used for this project.
++--- org.pitest:pitest-entry:1.22.1
+|    \\--- org.slf4j:slf4j-api:2.0.15
+
+gauntletCheckstyle
++--- org.slf4j:slf4j-api:2.0.14
+
+compileClasspath - Compile classpath for source set 'main'.
++--- org.slf4j:slf4j-api:{strictly 2.0.17} -> 2.0.17
+""")
+        reg = kit.write(os.path.join(self.tmp.name, "tools-ok.md"), """\
+| version_key | topic | source | quote | verified_date |
+|---|---|---|---|---|
+| org.slf4j:slf4j-api=2.0.17 | SLF4J compile version | https://www.slf4j.org/docs.html | "LoggerFactory" | 2026-11-30 |
+| gate.java.version=25 | Gate JVM | https://openjdk.org/jeps/483 | "AOTCache" | 2026-11-30 |
+""")
+        r = self.run_cli("--verify", reg, "--gauntlet-info", info_25, "--dependencies", deps_with_tools, "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["ok"])
+        self.assertEqual((data["total"], data["valid"], data["stale"], data["invalid"]), (2, 2, 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -521,11 +521,16 @@ hooks:
 {
   "gauntlet-specifier": {
     "PreToolUse": [
-      { "matcher": ".*",
+      {
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier'" }
-        ] }
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role specifier; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' pre-tool --role specifier'"
+          }
+        ]
+      }
     ]
   }
 }
@@ -586,15 +591,23 @@ Stop-хуки срабатывают и для беседы сабагента (
 {
   "gauntlet-hardener": {
     "PreToolUse": [
-      { "matcher": ".*",
+      {
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener'" }
-        ] }
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role hardener; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' pre-tool --role hardener'"
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "type": "command", "timeout": 7200,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300'" }
+      {
+        "type": "command",
+        "timeout": 7200,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300'"
+      }
     ]
   }
 }
@@ -630,7 +643,7 @@ hooks:
    настройки Claude Code. Если в контексте нет разделов 4 и 5 `GEMINI.md`, прочитай и их. В итоге приведи `wc -l`
    прочитанных файлов.
 2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`,
-   `prose_check.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
+   `prose_check.py`, `symbol_map.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
    `./gradlew gauntletFast --continue` (он пишет только в `build/`). Хук роли отклоняет запись и команды, меняющие git;
    отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с воспроизведением (команда и вывод) или `файл:строка` и
@@ -647,11 +660,16 @@ hooks:
 {
   "gauntlet-reviewer": {
     "PreToolUse": [
-      { "matcher": ".*",
+      {
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role reviewer'" }
-        ] }
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role reviewer; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' pre-tool --role reviewer'"
+          }
+        ]
+      }
     ]
   }
 }
@@ -692,7 +710,8 @@ hooks:
 
 - **Цель.** Где и как задача меняет систему в своём срезе: точки изменения, потоки, конфигурация, тестовый каркас.
 - **Входы** (задание координатора): задача, срез (модули, пакеты, классы), ревизия.
-- **Чек-лист** (покрытие числом по каждому пункту):
+- **Чек-лист** (начни с `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` — карта пакетов,
+  `--endpoints`, `--symbol`, `--callers`; покрытие числом по каждому пункту):
   1. точки входа среза — `файл:строка`;
   2. все вызовы изменяемого API — поиск по имени и по ссылке, чем искал, число совпадений, каждый вызов `файл:строка`;
   3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями;
@@ -881,19 +900,30 @@ hooks:
 {
   "gauntlet": {
     "SessionStart": [
-      { "type": "command", "timeout": 180,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py session-start'" }
+      {
+        "type": "command",
+        "timeout": 180,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py session-start; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' session-start'"
+      }
     ],
     "PreToolUse": [
-      { "matcher": ".*",
+      {
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "timeout": 40,
-            "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role shared'" }
-        ] }
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py pre-tool --role shared; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' pre-tool --role shared'"
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "type": "command", "timeout": 1800,
-        "command": "sh -c 'cd \"$(git rev-parse --show-toplevel)\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --task gauntletFast --max-attempts 3 --timeout 1700'" }
+      {
+        "type": "command",
+        "timeout": 1800,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); for d in \"$top\" .; do [ -n \"$d\" ] && [ -f \"$d/gauntlet/adapters/antigravity/agy_hooks.py\" ] && cd \"$d\" && exec python3 -I gauntlet/adapters/antigravity/agy_hooks.py stop --task gauntletFast --max-attempts 3 --timeout 1700; done; exec python3 -I -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\nraw=sys.stdin.buffer.read()\ntry:\n ev=json.loads(raw) if raw.strip() else {}\nexcept Exception:\n ev={}\nws=[]\nfor p in (ev.get(\"workspacePaths\") if isinstance(ev,dict) and isinstance(ev.get(\"workspacePaths\"),list) else []):\n if not isinstance(p,str): continue\n if p.startswith(\"file:\"):\n  p=urllib.parse.unquote(urllib.parse.urlparse(p).path)\n if p and p not in ws and os.path.isfile(os.path.join(p,rel)):\n  ws.append(p)\nis_pre=sys.argv[1:2]==[\"pre-tool\"]\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"{}\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\") if isinstance(ev,dict) else raw\n  r=subprocess.run([sys.executable,\"-I\",os.path.join(p,rel),*sys.argv[1:]],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if out else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if out: last=out\n print(last)\n sys.exit(0)\npayload=json.dumps(dict(ev,workspacePaths=[ws[0]])).encode(\"utf-8\") if isinstance(ev,dict) else raw\nsys.exit(subprocess.run([sys.executable,\"-I\",os.path.join(ws[0],rel),*sys.argv[1:]],input=payload,cwd=ws[0]).returncode)'\\'' stop --task gauntletFast --max-attempts 3 --timeout 1700'"
+      }
     ]
   }
 }
@@ -944,8 +974,10 @@ frontmatter у сабагентов `reviewer` и `hardener` подтвержд�
       "command(grep)",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
-      "command(python3 gauntlet/tools/prose_check.py)"
+      "command(python3 gauntlet/tools/prose_check.py)",
+      "command(python3 gauntlet/tools/symbol_map.py)"
     ],
     "deny": [
       "write_file(gauntlet/)",

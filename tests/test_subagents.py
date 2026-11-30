@@ -187,12 +187,14 @@ class RoleFormats(unittest.TestCase):
         self.assertIn("--verify-green gauntletFast", gather)
         self.assertIn("--diff-digest", gather)
         self.assertIn("gauntlet/tools/prose_check.py", gather)
+        self.assertIn("gauntlet/tools/symbol_map.py", gather)
         self.assertIn("acceptance.inputs", gather)
         self.assertIn("test.inputs", gather)
         self.assertIn("30 KB", gather)
         self.assertIn("diff -U15", gather)
         self.assertNotIn("stat -c", gather)
         self.assertIn("--diff-digest", kit_text(CORE))
+        self.assertIn("gauntlet/tools/symbol_map.py", kit_text(CORE))
         self.assert_core_has_card("4.5")
 
     def test_the_hardener_quotes_the_gate_lines_before_and_after_and_the_mutant_each_test_kills(self):

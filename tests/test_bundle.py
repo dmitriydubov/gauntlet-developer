@@ -36,10 +36,11 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 64)
+        self.assertEqual(len(self.manifest), 65)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
         self.assertIn("gauntlet/tools/prose_check.py", self.manifest)
+        self.assertIn("gauntlet/tools/symbol_map.py", self.manifest)
 
     def test_manifest_sizes_are_the_sizes_on_disk(self):
         wrong = {p: (size, os.path.getsize(self.files[p])) for p, size in self.manifest.items()

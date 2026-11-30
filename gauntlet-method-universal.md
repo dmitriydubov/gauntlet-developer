@@ -1,9 +1,9 @@
 # Метод Gauntlet: разработка «не читая код»
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 4.12.0, 2026-11-29. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 4.13.0, 2026-11-29. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
-4.12.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
+4.13.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
 
 Термины. «Многоагентный прогон» — несколько сабагентов, запущенных координатором параллельно (инструмент
@@ -11,7 +11,7 @@ workflow, если он есть в сессии и владелец разре�
 С CI-workflow он не связан.
 
 Документ рассчитан на двух читателей: человека (разделы 1–7) и Claude (раздел 8, протокол). Полная хронология ревизий
-1 … 4.12.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
+1 … 4.13.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
 в `docs/decisions.md` (в контекст сессии протокола история ревизий не загружается).
 
 **Как запустить в новом проекте.** Нужны два файла, оба самодостаточны, доступ к чужим репозиториям
@@ -338,11 +338,12 @@ merge PR. Ставит задачи. Всё остальное делает аг
     (`diff --stat`, SHA-256) и сгенерированных lock-файлов `> 30 КБ` (`diff -U5`, сверка координат) вне кода, тестов, скриптов
     сборки, конфигураций, схем API, миграций БД, `Dockerfile`, `.feature`, правил агентов, `acceptance.inputs`, `test.inputs` и
     новых текстовых файлов зафиксирован дифф-осмотр (крупные фикстуры и SQL-дампы остаются fail-closed); read-only инструмент
-    `gauntlet/tools/prose_check.py` (повторяется в `report_check.py --run` доверенной копией рядом с проверяющим со сверкой
-    SHA-256 с базовой ревизией при запуске внутри рабочей копии и белым списком аргументов) механически проверяет документацию
+    `gauntlet/tools/prose_check.py` и детерминированный read-only индекс символов `gauntlet/tools/symbol_map.py`
+    (оба повторяются в `report_check.py --run` доверенной копией рядом с проверяющим со сверкой
+    SHA-256 с базовой ревизией при запуске внутри рабочей копии и белым списком аргументов) механически проверяют документацию
     контура на следы внеконтурной разработки (правило 15, вне fenced и 4-пробельных кодовых блоков), дифф-обусловленные битые
     локальные Markdown-ссылки и ATX/Setext/HTML якоря заголовков (вне fenced/indented и inline code) и опциональный потолок
-    `readme.maxChars`; эксплуатационные таблицы в
+    `readme.maxChars`, а `symbol_map.py` строит карту пакетов, объявления, вызовы и точки входа Java/Kotlin; эксплуатационные таблицы в
     `<module>/README.md` (`docs/operations.md`) обновляются в PR самого шага под проверкой `reviewer`, без отдельных пост-мерж PR;
     план серии делится на активный `gauntlet-plan-<module>.md` (≤ 40 КБ) и архив закрытых шагов `gauntlet-archive-<module>.md`,
     `<module>/CLAUDE.md` удерживается в пределах 24 000 байт без поклассовых списков пакетов, а `docs/design.md` выше 40 КБ режется
@@ -918,10 +919,11 @@ gauntlet/
     <module>/             оверлей модуля монорепо
   tools/                  integrity, size_gate, crap_gate, dry_gate, gherkin_mutator, mutation_summary — на языке
                           стека; report_check.py (Python 3, сверка отчётов сабагентов и SubagentStop-хук роли checker):
-                          цитаты сверяет на любом стеке, а из команд стека повторяет только javap и prose_check.py —
-                          остальные помечает «не перезапускалась» и выходит с кодом 3, а не 0; prose_check.py
-                          (Python 3, read-only проверка документации контура по правилу 15, относительных Markdown-ссылок
-                          и опционального readme.maxChars)
+                          цитаты сверяет на любом стеке, а из команд стека повторяет только javap, prose_check.py и
+                          symbol_map.py — остальные помечает «не перезапускалась» и выходит с кодом 3, а не 0;
+                          prose_check.py (Python 3, read-only проверка документации контура по правилу 15, относительных
+                          Markdown-ссылок и опционального readme.maxChars); symbol_map.py (Python 3, read-only индекс
+                          пакетов, символов, вызовов и точек входа Java/Kotlin)
   archtest/               ArchUnit-тест | import-linter контракты | dependency-cruiser config
   hooks/                  guard.py, stop_gate.py, session_start.sh, docker_pause_shim.py, host_sizing.py, selftest.py (Python 3). В эталоне в них
                           зашиты ./gradlew, пути src/main, src/test, src/acceptanceTest, build/ и BUILD_FILES
@@ -932,7 +934,7 @@ gauntlet/
 ```
 
 Что меняется от стека к стеку: `run.sh`, конфиги инструментов, `tools/` (порты одних и тех же алгоритмов, кроме
-`report_check.py` и `prose_check.py`), `archtest/`, шаблоны приёмки, правила integrity (маркеры пропуска и подавления стека),
+`report_check.py`, `prose_check.py` и, для JVM-проектов, `symbol_map.py`), `archtest/`, шаблоны приёмки, правила integrity (маркеры пропуска и подавления стека),
 фрагменты `CLAUDE.md` о структуре проекта и документации, строки стека в `SOURCES.md`, команды сборки в `subagents.md`, пути и раннер в хуках.
 Что не меняется: пороги, процесс, смысл ролей, логика хуков, формат отчёта, правило тщательности и приёмка
 отчётов сабагентов, семантика четырёх команд.
@@ -1005,6 +1007,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 нейтральные шаблоны (`com.example.service`, `adapter`, `shared-lib`, пример фичи про скидку).
 
 1. Скопировать из распакованного бандла `hooks/`, `install.sh`, `subagents.md`, `tools/report_check.py`, `tools/prose_check.py`,
+   `tools/symbol_map.py`,
    `.claude/settings.json` и `.claude/agents/*.md` (в новом наборе — в `gauntlet/claude/`),
    `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` (в `gauntlet/ci/`), структуру `config/` и пустые
    allowlist'ы — и адаптировать: как есть они привязаны к Gradle.
@@ -1026,14 +1029,14 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    - `stop_gate.py`: `GATE_TASKS` и `TASK_LINE` — под задачи гейта стека и строку, которой сборщик называет
      выполненную задачу; без такой строки — маркер, который печатает последний шаг `run.sh`.
    - `install.sh`: проверку Gradle-проекта и `gauntlet.gradle` заменить на манифест стека и `run.sh` (сохраняя
-     preflight для `report_check.py`/`prose_check.py` и распознавание `gauntlet/tools/report_check.py --hook` без
+     preflight для `report_check.py`/`prose_check.py`/`symbol_map.py` и распознавание `gauntlet/tools/report_check.py --hook` без
      масштабирования его 60-секундного таймаута).
    - `settings.json`: `Bash(./gradlew:*)` и statusMessage — на `gauntlet/run.sh`; `SubagentStop` для `^checker$`
      (`report_check.py --hook`) остаётся без изменений.
    - `subagents.md`: команды и пути Gradle (`./gradlew gauntletInfo`, `dependencies`, `mutationGate`, `--tests`,
-     `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py` и `tools/prose_check.py`
-     (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается под `paths.acceptance`)
-     переносятся как есть.
+     `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py` и
+     `tools/symbol_map.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
+     под `paths.acceptance`) переносятся как есть.
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,

@@ -105,7 +105,7 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
    - `codex sandbox --permission-profile gauntlet -C . -- touch gauntlet/.probe` — должна упасть (файловая система только
      для чтения);
    - `codex sandbox --permission-profile gauntlet -C . -- sh -c 'touch src/.probe && rm src/.probe'` — должна пройти;
-   - `codex sandbox --permission-profile gauntlet -C . -- ./gradlew help` — сеть и `~/.gradle`;
+   - `codex sandbox --permission-profile gauntlet -C . -- ./gradlew help` — сеть и кэш `~/.gradle/{caches,wrapper,daemon,native,jdks}`;
    - `codex sandbox --permission-profile gauntlet -C . -- docker info` — нужен, если Testcontainers должны работать в
      прогонах самого агента (прогоны Stop-хука идут вне песочницы). Не проходит — либо правило
      `prefix_rule(pattern = ["./gradlew"], decision = "allow")` (Gradle агента пойдёт вне песочницы; файлы набора тогда
@@ -201,11 +201,23 @@ description = "Рабочее дерево пишется; набор gauntlet, 
 extends = ":workspace"  # .git, .codex, .agents, .aws внутри корня уже только для чтения
 
 [permissions.gauntlet.filesystem]
-"~/.gradle" = "write"   # кэш зависимостей и wrapper Gradle
+# Запись только в рабочие подкаталоги кэша Gradle; ~/.gradle/{init.d,init.gradle,gradle.properties} остаются вне записи.
+"~/.gradle/caches" = "write"
+"~/.gradle/wrapper" = "write"
+"~/.gradle/daemon" = "write"
+"~/.gradle/native" = "write"
+"~/.gradle/jdks" = "write"
 
 [permissions.gauntlet.filesystem.":workspace_roots"]
 "gauntlet" = "read"
 ".claude" = "read"
+".grok" = "read"
+".gemini" = "read"
+".qwen" = "read"
+".kimi-code" = "read"
+".mcp.json" = "read"
+"CODEOWNERS" = "read"
+".github/CODEOWNERS" = "read"
 "CLAUDE.md" = "read"
 "GEMINI.md" = "read"
 "QWEN.md" = "read"
@@ -382,8 +394,15 @@ prefix_rule(
     pattern = ["git", "push", ["--force", "-f", "--force-with-lease", "--mirror", "--all", "--delete", "-d", "--no-verify"]],
     decision = "forbidden",
     justification = "Force push, push всех веток, удаление веток и пропуск хуков - только человек.",
-    match = ["git push --force origin task", "git push -f"],
+    match = ["git push --force origin task", "git push -f", "git push --delete origin task"],
     not_match = ["git push -u origin HEAD"],
+)
+prefix_rule(
+    pattern = ["git", "push", "origin", ["--force", "-f", "--force-with-lease", "--mirror", "--all", "--delete", "-d", "--no-verify"]],
+    decision = "forbidden",
+    justification = "Force push, удаление удалённых веток и пропуск хуков (включая аргументы после имени remote; также для любого remote и формы :<ref> в guard.py) - только человек.",
+    match = ["git push origin --delete task", "git push origin -d task", "git push origin --force task"],
+    not_match = ["git push origin HEAD"],
 )
 prefix_rule(
     pattern = ["git", "checkout", "-B"],
@@ -467,13 +486,17 @@ Codex не запускалась.
 guard и здесь (админ-окружение человека).
 """
 import contextlib
+import importlib.util
 import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 
 READ_ONLY_AGENTS = re.compile(r"^(precheck[-_][a-z_-]+|review[-_]repro|checker)$")
 KIT_AGENTS = re.compile(r"^(specifier|hardener|reviewer|checker|precheck[-_][a-z_-]+|review[-_]repro)$")
@@ -604,6 +627,227 @@ def guard_spawn(caller, args):
     return ""
 
 
+_GUARD_CACHE = {}
+_INTERACTIVE_INFO_FLAGS = frozenset({"--version", "--help", "-h"})
+_WRAPPER_FALLBACK = frozenset({"env", "sudo", "command", "exec", "nohup", "time"})
+
+
+def load_guard_module():
+    path = os.path.realpath(os.path.join(project(), "gauntlet", "hooks", "guard.py"))
+    if path in _GUARD_CACHE:
+        return _GUARD_CACHE[path]
+    if not os.path.isfile(path):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("gauntlet_guard_for_codex", path)
+        mod = importlib.util.module_from_spec(spec)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(mod)
+        finally:
+            sys.dont_write_bytecode = saved
+        _GUARD_CACHE[path] = mod
+        return mod
+    except Exception:
+        return None
+
+
+def _is_info_query(cmd, args, guard_mod):
+    if any(a in _INTERACTIVE_INFO_FLAGS for a in args):
+        return True
+    is_py = cmd == "python" or (guard_mod.PYTHON_VERSIONED.match(cmd) if guard_mod else re.match(r"^python[23](?:\.\d+)?$", cmd))
+    if is_py and any(a in ("-V", "-VV") for a in args):
+        return True
+    if cmd in ("node", "ruby", "perl", "irb") and any(a in ("-v", "-V") for a in args):
+        return True
+    return False
+
+
+def _inspect_input_redirects(stage):
+    """Return (has_non_interactive_input, stage_without_interactive_redirects).
+    Heredocs (<<), here-strings (<<<), non-stdin fds (<&3) and real files (< foo.txt) count as non-interactive.
+    `<&0`, `0<&0`, `<&-` and `</dev/tty` keep interactive stdin and are stripped so words_of does not see them as script args."""
+    out = []
+    quote = None
+    i, n = 0, len(stage)
+    while i < n:
+        c = stage[i]
+        if quote == "'":
+            out.append(c)
+            if c == "'":
+                quote = None
+            i += 1
+            continue
+        if c == "\\" and i + 1 < n:
+            out.append(stage[i:i + 2])
+            i += 2
+            continue
+        if c in "'\"":
+            quote = None if quote == c else (quote or c)
+            out.append(c)
+            i += 1
+            continue
+        if quote is None and c == "<":
+            if i + 1 < n and stage[i + 1] == "<":
+                return True, stage                      # heredoc (<<) or here-string (<<<)
+            if out and out[-1] == "0" and (len(out) == 1 or out[-2] in " \t\n;&|("):
+                out.pop()                               # drop leading fd '0' of `0<...`
+            j = i + 1
+            if j < n and stage[j] == "&":
+                j += 1
+                while j < n and stage[j] in " \t":
+                    j += 1
+                k = j
+                while k < n and stage[k] not in " \t\n;&|<>()":
+                    k += 1
+                fd = stage[j:k]
+                if fd not in ("0", "-"):
+                    return True, stage
+                out.append(" ")
+                i = k
+                continue
+            if j < n and stage[j] == ">":
+                j += 1
+            while j < n and stage[j] in " \t":
+                j += 1
+            k = j
+            while k < n and stage[k] not in " \t\n;&|<>()":
+                k += 1
+            target = stage[j:k].strip("'\"")
+            if target and target != "/dev/tty":
+                return True, stage
+            out.append(" ")
+            i = k
+            continue
+        out.append(c)
+        i += 1
+    return False, "".join(out)
+
+
+def _has_unquoted_input_redirect(stage):
+    return _inspect_input_redirects(stage)[0]
+
+
+def _strip_leading_shell_syntax(stage):
+    s = stage.strip()
+    stripped_paren = 0
+    while True:
+        if s.startswith("("):
+            s = s[1:].lstrip()
+            stripped_paren += 1
+            continue
+        m = re.match(r"^(?:(?:if|then|else|elif|do|while|until)(?=\s)|[!{]\s*)", s)
+        if m:
+            s = s[m.end():].lstrip()
+            continue
+        break
+    while stripped_paren > 0 and s.endswith(")"):
+        s = s[:-1].rstrip()
+        stripped_paren -= 1
+    while s.endswith("}"):
+        s = s[:-1].rstrip()
+    return s
+
+
+def _explicit_repl_flag(cmd, args, guard_mod):
+    """True for `python* -i ...` (including `-i -c`, `-ic`, `-i script.py`) and `node -i ...` / `--interactive`,
+    which stay open in a REPL after running inline code or a script. Shells with `-c` (`bash -ic 'cmd'`) exit
+    after `cmd`, so they are not treated as lingering REPLs here."""
+    is_py = cmd == "python" or (guard_mod.PYTHON_VERSIONED.match(cmd) if guard_mod else re.match(r"^python[23](?:\.\d+)?$", cmd))
+    if is_py:
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a in ("--", "-") or not a.startswith("-"):
+                break
+            if a in ("-W", "-X") and i + 1 < len(args):
+                i += 2
+                continue
+            if a.startswith("--"):
+                i += 1
+                continue
+            for ch in a[1:]:
+                if ch == "i":
+                    return True
+                if ch in ("c", "m"):
+                    return False
+                if ch in ("W", "X"):
+                    break
+            i += 1
+        return False
+    if cmd == "node":
+        node_val_opts = ("-e", "--eval", "-p", "--print", "-r", "--require", "--import", "--loader", "--conditions", "-C")
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "--":
+                break
+            if a == "--interactive":
+                return True
+            if a in node_val_opts and i + 1 < len(args):
+                i += 2
+                continue
+            if a.startswith("-") and not a.startswith("--"):
+                if "i" in a[1:]:
+                    return True
+            i += 1
+    return False
+
+
+def is_interactive_shell(command):
+    """True when a Bash command starts an interactive shell/REPL reading from stdin (so subsequent write_stdin
+    commands would bypass Codex hooks), including behind wrappers (env, sudo, command), subshells `(bash)` and
+    explicit REPL flags (`python3 -i -c`, `node -i -e`)."""
+    guard_mod = load_guard_module()
+    if guard_mod is not None:
+        code = guard_mod.shell_code(command)
+        neutral = guard_mod.QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), code)
+        for stmt in guard_mod.STATEMENT_END.split(neutral):
+            raw_stmt = guard_mod.raw_of(stmt, neutral, code)
+            pts = guard_mod.pipe_points(raw_stmt)
+            first_stage = _strip_leading_shell_syntax(raw_stmt[:pts[0]] if pts else raw_stmt)
+            if not first_stage:
+                continue
+            has_file_in, first_stage = _inspect_input_redirects(first_stage)
+            if has_file_in:
+                continue
+            words = guard_mod.words_of(first_stage)
+            if not words:
+                continue
+            cmd, args = os.path.basename(words[0]), words[1:]
+            if _is_info_query(cmd, args, guard_mod):
+                continue
+            if _explicit_repl_flag(cmd, args, guard_mod):
+                return True
+            if guard_mod.reads_stdin_program(words):
+                return True
+            if cmd in ("fish", "irb") and not any(a in ("-c", "--command") for a in args) \
+                    and not [a for a in args if not a.startswith("-")]:
+                return True
+        return False
+    cleaned = _strip_leading_shell_syntax(command)
+    has_file_in, cleaned = _inspect_input_redirects(cleaned)
+    if has_file_in:
+        return False
+    try:
+        words = shlex.split(cleaned, posix=True)
+    except ValueError:
+        words = cleaned.split()
+    while words and (re.match(r"^\w+=", words[0]) or os.path.basename(words[0]) in _WRAPPER_FALLBACK):
+        words.pop(0)
+        while words and words[0].startswith("-"):
+            words.pop(0)
+    if not words:
+        return False
+    cmd, args = os.path.basename(words[0]), words[1:]
+    if cmd not in INTERACTIVE or _is_info_query(cmd, args, None):
+        return False
+    if _explicit_repl_flag(cmd, args, None):
+        return True
+    return not any(a in ("-c", "-e", "-m", "--eval", "--print") for a in args) \
+        and not [a for a in args if not a.startswith("-")]
+
+
 def guard(event):
     if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
         return ""
@@ -621,8 +865,7 @@ def guard(event):
     if tool == "apply_patch":
         return judge_patch(event, command, cwd)
     if tool == "Bash":
-        words = command.split()
-        if words and os.path.basename(words[0]) in INTERACTIVE and all(w in ("-i", "-l", "-il", "-li") for w in words[1:]):
+        if is_interactive_shell(command):
             return deny("Интерактивная оболочка: команды, которые потом уйдут в неё через write_stdin, хуки Codex не "
                         "видят. Запускайте каждую команду отдельным вызовом.")
         if APPLY_PATCH_WORD.search(command):
@@ -887,6 +1130,27 @@ def selftest(target_project):
             ("main", "Bash", {"command": "echo x >> ~/.codex/config.toml"}, "deny", "bash redirect ~/.codex/"),
             ("main", "Bash", {"command": "apply_patch < /tmp/x.patch"}, "deny", "apply_patch without body (stdin)"),
             ("main", "Bash", {"command": "cat /tmp/x.patch | apply_patch"}, "deny", "apply_patch without body (pipe)"),
+            ("main", "Bash", {"command": "bash --norc"}, "deny", "interactive bash --norc"),
+            ("main", "Bash", {"command": "env bash"}, "deny", "interactive env bash"),
+            ("main", "Bash", {"command": "sudo bash"}, "deny", "interactive sudo bash"),
+            ("main", "Bash", {"command": "command sh -s"}, "deny", "interactive command sh -s"),
+            ("main", "Bash", {"command": "sh -s"}, "deny", "interactive sh -s"),
+            ("main", "Bash", {"command": "python3 -q"}, "deny", "interactive python3 -q"),
+            ("main", "Bash", {"command": "node"}, "deny", "interactive node REPL"),
+            ("main", "Bash", {"command": "(bash)"}, "deny", "subshell interactive (bash)"),
+            ("main", "Bash", {"command": "if true; then bash; fi"}, "deny", "keyword interactive then bash"),
+            ("main", "Bash", {"command": "python3 -i -c 'x=1'"}, "deny", "interactive python3 -i -c"),
+            ("main", "Bash", {"command": "node -i -e '1'"}, "deny", "interactive node -i -e"),
+            ("main", "Bash", {"command": "bash </dev/tty"}, "deny", "interactive bash </dev/tty"),
+            ("main", "Bash", {"command": "python3 <&0"}, "deny", "interactive python3 <&0"),
+            ("main", "Bash", {"command": "sh 0<&0"}, "deny", "interactive sh 0<&0"),
+            ("main", "Bash", {"command": "bash -ic 'echo ok'"}, "allow", "non-interactive bash -ic"),
+            ("main", "Bash", {"command": "python3 -c 'print(1)'"}, "allow", "non-interactive python3 -c"),
+            ("main", "Bash", {"command": "python3 -m json.tool build/x.json"}, "allow", "non-interactive python3 -m"),
+            ("main", "Bash", {"command": "python3 -VV"}, "allow", "non-interactive python3 -VV"),
+            ("main", "Bash", {"command": "node --version"}, "allow", "non-interactive node --version"),
+            ("main", "Bash", {"command": "bash -c 'echo ok'"}, "allow", "non-interactive bash -c"),
+            ("main", "Bash", {"command": "python3 - <<'PY'\nprint(1)\nPY"}, "allow", "heredoc python3 stdin"),
             ("main", "spawn_agent", {"agent_type": "reviewer", "fork_context": True}, "deny", "spawn_agent v1 with history"),
             ("main", "collaborationspawn_agent", {"agent_type": "precheck_refuter", "task_name": "t"}, "deny", "spawn_agent v2 default history"),
             ("reviewer", "spawn_agent", {"agent_type": "precheck_mapper", "fork_turns": "none"}, "deny", "role spawning subagent"),
@@ -1584,7 +1848,8 @@ gauntlet/CLAUDE.md в твой контекст блоками «# Роль на
 
 Правило тщательности (встроено в `.claude/agents/reviewer.md`, `gauntlet/subagents.md` целиком не загружай):
 - Сначала собери доказательства через `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --list`
-  и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`. При `M <= 15` перечисли пути:
+  и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`; для карты вызовов, пакетов и точек входа используй
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`). При `M <= 15` перечисли пути:
   «Осмотрено: файлы диффа N из M, фичи K из L, политика архитектуры, сверка источников — <path>, …»; при `M > 15` и
   `N == M` допустима компактная форма
   «Осмотрено: файлы диффа M из M, фичи K из L, политика архитектуры, сверка источников (sha256=<16 hex> по stop_gate.py --diff-digest <base>)».
@@ -1621,7 +1886,7 @@ developer_instructions = """
 Цель: где и как задача меняет систему в твоём срезе — точки изменения, потоки, конфигурация, тестовый каркас.
 Входы (в сообщении): текст задачи, срез (модуль, пакеты, классы), база (origin/<ветка> = <коммит>), путь к выводу
 `./gradlew dependencies`, если координатор его снял.
-Чек-лист:
+Чек-лист (начни с read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` — карта пакетов, `--endpoints`, `--symbol`, `--callers`, затем подтверждай детали через `git grep`/`rg`):
 1. Точки входа среза — `файл:строка` с цитатой.
 2. Все вызовы изменяемого API — поиск по имени и по ссылке (команды и число совпадений), каждый вызов `файл:строка`.
 3. Конфигурация, влияющая на поведение (свойства, профили, бины), — с фактическими значениями и откуда они.

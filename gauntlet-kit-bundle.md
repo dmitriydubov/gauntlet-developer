@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.12.0 от 2026-11-29)
+# Бандл эталонного набора gauntlet (ревизия 4.13.0 от 2026-11-29)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py` и индекс символов `tools/symbol_map.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.12.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.13.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -16,8 +16,8 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
 - Ядро сабагентов `gauntlet/subagents.md` переносится, его команды и пути Gradle (`./gradlew gauntletInfo`,
   `dependencies`, `mutationGate`, `--tests`) заменяются командами стека; сверка отчётов сабагентов
-  `tools/report_check.py` (включая хук `--hook` для `checker`) и проверка документации контура `tools/prose_check.py`
-  (Python 3 и git) переносятся как есть.
+  `tools/report_check.py` (включая хук `--hook` для `checker`), проверка документации контура `tools/prose_check.py`
+  и индекс символов `tools/symbol_map.py` (Python 3 и git) переносятся как есть.
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
   `tools/*.java`, `tools/gherkin/*.java`, `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
@@ -51,43 +51,43 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (14580 байт)
+- `.claude/agents/reviewer.md` (14861 байт)
 - `.claude/agents/specifier.md` (6484 байт)
-- `.claude/settings.json` (3520 байт)
+- `.claude/settings.json` (3668 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (42345 байт)
+- `.github/workflows/gauntlet.yml` (42457 байт)
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (23663 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (166565 байт)
-- `gauntlet/REFERENCE.md` (36290 байт)
+- `gauntlet/README.md` (167569 байт)
+- `gauntlet/REFERENCE.md` (39589 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (9890 байт)
+- `gauntlet/config/gauntlet.properties` (10357 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (21804 байт)
-- `gauntlet/gradle/checks.gradle` (15387 байт)
-- `gauntlet/gradle/gherkin-env.gradle` (19438 байт)
-- `gauntlet/gradle/gherkin-tasks.gradle` (22097 байт)
-- `gauntlet/gradle/jvm.gradle` (11243 байт)
+- `gauntlet/gauntlet.gradle` (23116 байт)
+- `gauntlet/gradle/checks.gradle` (15576 байт)
+- `gauntlet/gradle/gherkin-env.gradle` (18893 байт)
+- `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
+- `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit.gradle` (10106 байт)
+- `gauntlet/gradle/pit.gradle` (24733 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (18743 байт)
+- `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (143981 байт)
+- `gauntlet/hooks/guard.py` (157293 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (194292 байт)
+- `gauntlet/hooks/selftest.py` (200330 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (48139 байт)
-- `gauntlet/install.sh` (24688 байт)
-- `gauntlet/subagents.md` (72634 байт)
+- `gauntlet/install.sh` (24840 байт)
+- `gauntlet/subagents.md` (73354 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -112,7 +112,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (96464 байт)
+- `gauntlet/tools/report_check.py` (100518 байт)
+- `gauntlet/tools/symbol_map.py` (44346 байт)
 
 ## Файлы
 
@@ -332,7 +333,10 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
 - The module's own rules (its `CLAUDE.md`: packages, transactions, broker acknowledgements, personal data,
   tests), operational documentation touched in the same PR (`<module>/README.md`, `docs/operations.md` tables of env
   vars, queues, endpoints, timeouts and metrics — verify them against the code), and the domain documents listed in
-  `gauntlet/CLAUDE.md`, «Предметная область». When documentation files are touched (or files/headings referenced by docs
+  `gauntlet/CLAUDE.md`, «Предметная область». To map callers, packages or HTTP/listener/scheduler/`@Transactional`
+  boundaries without scanning whole trees manually, you may run
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`,
+  `--package`, `--module`). When documentation files are touched (or files/headings referenced by docs
   are renamed or deleted), run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base <base>` to check out-of-contour
   traces (rule 15), local relative Markdown links/anchors across contour docs and optional `readme.maxChars`.
@@ -607,8 +611,10 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(gh pr comment:*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
-      "Bash(python3 gauntlet/tools/prose_check.py:*)"
+      "Bash(python3 gauntlet/tools/prose_check.py:*)",
+      "Bash(python3 gauntlet/tools/symbol_map.py:*)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",
@@ -1374,10 +1380,10 @@ jobs:
               GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
               export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
               export PATH="$JAVA_HOME/bin:$PATH"
-              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" </dev/null || exit 1
+              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null || exit 1
               sharded_start_ns=$(python3 -I -c 'import time; print(time.time_ns())')
               out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_sharded"
+              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null | tee "$out_sharded"
               sharded_rc="${PIPESTATUS[0]}"
               python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" > "$sharded_res_file"
               GAUNTLET_WT="$wt_sharded" GAUNTLET_MOD_DIR="$dir" GAUNTLET_START_NS="$sharded_start_ns" python3 -I - <<'PY' > "$shard_stats_file"
@@ -1440,9 +1446,9 @@ jobs:
                 GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
                 export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
                 export PATH="$JAVA_HOME/bin:$PATH"
-                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" </dev/null || exit 1
+                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null || exit 1
                 out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
-                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" </dev/null | tee "$out_changed"
+                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null | tee "$out_changed"
                 changed_rc="${PIPESTATUS[0]}"
                 python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" > "$changed_res_file"
               ) || true
@@ -2090,13 +2096,14 @@ gauntlet/
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary и GherkinMutator + tools/gherkin/*
                           (Java); report_check.py (Python 3 — механическая сверка отчёта сабагента и SubagentStop-хук
                           роли checker, subagents.md п. 2.2), prose_check.py (Python 3 — read-only проверка документации
-                          контура по правилу 15, относительных Markdown-ссылок и опционального readme.maxChars)
+                          контура по правилу 15, относительных Markdown-ссылок и опционального readme.maxChars),
+                          symbol_map.py (Python 3 — read-only индекс пакетов, символов, вызовов и точек входа Java/Kotlin)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5095 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5233 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2128,8 +2135,8 @@ gauntlet/
 | `acceptanceTest` + `acceptanceCheck` | Cucumber 7/8 | всё зелёное, **ни одного skipped**, при наличии фич исполнен хотя бы один сценарий, **исполнен каждый сценарий, который определяют фичи** (перепись по потоку сообщений Cucumber, иначе находка F2); судятся только результаты этого прогона | `config/integrity-allowlist.txt`, правило F2 |
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
-| `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свой `PitSummary.java` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
-| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
+| `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свой `PitSummary.java` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
+| `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
 (CRAP > 8 у crap4java, «ни один покрытый мутант не выживает» у mutate4java, DRY 0.82 у dry4java, CC < 4).
@@ -2384,7 +2391,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5095); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5233); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2420,7 +2427,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5095 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5233 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3020,14 +3027,17 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   контура стоит добавить SAST (SpotBugs+FindSecBugs или Semgrep) и проверку зависимостей.
 - Хуки читаются только в сессии с одним репозиторием; в сессии с несколькими репозиториями и в тредах
   Projects они не работают. Одна сессия — один сервис.
-- Облачная VM: ~4 vCPU, 16 ГБ, 30 ГБ; PIT на Spring-коде бывает медленным — помогают `scope=changed` и
-  `@Tag("no-mutate")` для тяжёлых тестов. Инкрементального анализа PIT нет: его история оставляла тесту,
-  ослабленному через вспомогательный класс или тестовый ресурс, прежних убитых мутантов, и хук hardener'а
-  пропускал выжившего; каждый прогон заново мутирует все изменённые классы. Историю, которую задаёт сборка
-  проекта (`historyInputLocation`, `historyOutputLocation`, `enableDefaultIncrementalAnalysis`/`withHistory` в
-  `pitest { }` или у задачи), гейт отклоняет, как только запускает PIT, — уберите её. Мимо настроек плагина
-  (`--historyInputLocation` в `argumentProviders` задачи `pitest`, сторонний плагин истории PIT) набор историю
-  не видит.
+- Облачная VM: ~4 vCPU, 16 ГБ, 30 ГБ; PIT на Spring-коде бывает медленным — помогают `scope=changed`,
+  `@Tag("no-mutate")` для тяжёлых тестов и управляемая набором локальная история PIT
+  `build/gauntlet/pit-history/<pitEnvStamp>.bin` (`pit.history=true`, `-Pgauntlet.pitHistory=true|false`; всегда
+  выключена в CI и при `scope=all`). В `<pitEnvStamp>` входят версия JVM, настройки PIT, `src/test/resources/**`,
+  `test.inputs`, `test.env` и все разделяемые `.class` в `src/test` (общие хелперы вроде `TestData`, базовые классы и
+  расширения JUnit, на которые ссылается другой класс в `src/test`), поэтому правка хелпера сбрасывает историю
+  fail-closed, а правка листового `*Test.java` переиспользует результаты неизменившихся классов `basePackage.*`.
+  Историю, которую задаёт сборка проекта (`historyInputLocation`, `historyOutputLocation`,
+  `enableDefaultIncrementalAnalysis`/`withHistory` в `pitest { }` или у задачи), гейт по-прежнему отклоняет до
+  установки собственной истории — уберите её. Мимо настроек плагина (`--historyInputLocation` в `argumentProviders`
+  задачи `pitest`, сторонний плагин истории PIT) набор историю не видит.
 - `pit.testStrengthThreshold=100` будет упираться в эквивалентных мутантов: агент остановится и покажет
   мутанта, решение за вами.
 - Внутренние зависимости (общая библиотека из корпоративного Nexus) из облака недоступны: библиотека
@@ -3076,7 +3086,28 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   источник весов печатается в сводке `generate`). Ожидаемые стектрейсы падений мутантов в
   `gherkinMutantsRun` подавлены на всех уровнях `LogLevel` (`acceptanceTest` сохраняет полные стектрейсы), а
   `acceptanceCheck` и `gherkinMutation` печатают топ самых медленных сценариев/мутантов и шагов с обратным маппингом
-  строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`).
+  строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`). На JDK 24+ параллельные шарды `gherkinMutantsRun`
+  локально (вне CI) используют JVM `AOTCache` по JEP 483 (`gherkin.aot=auto|true|false`, `-Pgauntlet.gherkinAot`, по
+  умолчанию `auto`): каталоги `-cp` упаковываются в детерминированные JAR `build/gauntlet/aot/cp/<idx>-<sha256>.jar`
+  без перезаписи существующих файлов (сохраняются порядок, `mtime` и записи каталогов для `ClassLoader.getResources`),
+  первый шард записывает конфигурацию (`-XX:AOTMode=record`) без лишнего прогона, после пула собирается
+  `build/gauntlet/aot/<aotStamp>.aot` (`-XX:AOTMode=create`), а последующие прогоны стартуют с `-XX:AOTMode=auto
+  -XX:AOTCache=…`; на JDK 17–23 и при несовместимых флагах (`--add-opens`, `--add-exports`, `-javaagent:` и т. д.)
+  ускоритель отключается без падения сборки.
+- **Fail-closed локальная история PIT (`pit.history`, `-Pgauntlet.pitHistory`)**: при `scope=changed` локально (вне CI)
+  `pitest` использует управляемую набором историю `build/gauntlet/pit-history/<pitEnvStamp>.bin` (по умолчанию `true`;
+  отключена в CI, при `scope=all` и при `-Pgauntlet.pitHistory=false` с очисткой каталога; любая проектная настройка
+  `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis` по-прежнему роняет `pitest` до
+  подключения истории набора). В `<pitEnvStamp>` хешируются JVM, настройки и аргументы PIT, `test.env`, JAR
+  `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и все разделяемые `.class` в
+  `src/test` (типы, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
+  правка хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
+  теста переиспользует историю неизменившихся классов `basePackage.*`.
+- **Индекс символов (`gauntlet/tools/symbol_map.py`)**: read-only скрипт на Python 3 stdlib для `reviewer` и `checker`
+  (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`) и точки
+  входа (`--endpoints`: HTTP, `@RabbitListener`/`@KafkaListener`/`@JmsListener`, `@Scheduled`, `@Transactional`,
+  `@ConfigurationProperties`) в `.java`/`.kt` с маскированием строк и комментариев, усечением `--max-items` и JSON-выводом;
+  повторяется в `report_check.py --run` с той же проверкой SHA-256 относительно `merge-base`, что и `prose_check.py`.
 - **Автодиагностика ресурсов среды и локальный параллелизм (`gauntlet/hooks/host_sizing.py`)**: read-only скрипт на
   Python 3 stdlib измеряет фактический потолок CPU и памяти по `cgroup v2` (`cpu.max`, `memory.max`, `memory.current` с
   обходом иерархии предков), `cgroup v1` (`cfs_quota_us`/`cfs_period_us`, `memory.limit_in_bytes`),
@@ -3804,6 +3835,9 @@ pit.threads=4
 pit.excludedGroups=no-mutate
 # swarm-forge: a file with >100 mutation sites probably mixes jobs (warning only).
 pit.maxMutationsPerFile=100
+# Fail-closed local PIT incremental history under build/gauntlet/pit-history/<stamp>.bin (default true locally;
+# always off in CI and scope=all; override via -Pgauntlet.pitHistory=true|false or host.properties).
+# pit.history=true
 
 # --- Acceptance (Cucumber) & external test inputs ---------------------------------
 acceptance.features=src/acceptanceTest/resources/features
@@ -3815,14 +3849,18 @@ acceptance.spring=true
 # a change or deletion triggers the Stop hook, invalidates caches, and runs PIT across basePackage.* when test.inputs changes.
 acceptance.inputs=
 test.inputs=
-# Extra environment variable names read by acceptance tests, hashed into gherkinMutation's verified-feature cache key.
+# Extra environment variable names read by acceptance or unit tests, hashed into cache/history keys.
 acceptance.env=
+# test.env=
 # Worker heap for gherkinMutantsRun (forkEvery=0 runs all mutants and cN/zN controls of a shard in one JVM; default when unset: 2g).
 # gherkin.maxHeapSize=2g
 # Parallel feature-level shards for gherkinMutantsRun: whole .feature files with all their cN/m*/zN stay in one shard JVM
 # (default when unset: 1 locally, 2 in CI on runners with >= 4 vCPUs; automatically falls back to 1 when test-retry or a
 # file-writing cucumber.plugin is active).
 # gherkin.shards=1
+# JVM AOTCache (JEP 483, JDK 24+) for parallel Gherkin mutant shards (auto|true|false; default auto locally, off in CI;
+# full no-op on JDK 17-23 or when incompatible JVM flags such as --add-opens or -javaagent: are set).
+# gherkin.aot=auto
 # Top-N slowest scenarios, steps and mutants printed from Cucumber's message stream (0 = off; default when unset: 10).
 # gherkin.slowTop=10
 # Optional maximum character length of <module>/README.md (or root README.md) checked by gauntlet/tools/prose_check.py;
@@ -4169,7 +4207,8 @@ def resolveGitCommonDir = { File startDir ->
 def hostConfig = new Properties()
 def hostSources = [:]
 def hostAliases = ['gauntlet.gherkinShards': 'gherkin.shards', 'gauntlet.pitThreads': 'pit.threads',
-                   'gauntlet.gherkinMaxHeapSize': 'gherkin.maxHeapSize']
+                   'gauntlet.gherkinMaxHeapSize': 'gherkin.maxHeapSize',
+                   'gauntlet.pitHistory': 'pit.history', 'gauntlet.gherkinAot': 'gherkin.aot']
 def loadHostPropsFile = { File f, String label ->
     if (f != null && f.isFile()) {
         def raw = new Properties()
@@ -4189,8 +4228,9 @@ def loadHostPropsFile = { File f, String label ->
         }
     }
 }
-def inCiEnv = 'true'.equalsIgnoreCase(System.getenv('CI') ?: '') ||
-        'true'.equalsIgnoreCase(System.getenv('GITHUB_ACTIONS') ?: '')
+def ciEnvValue = (System.getenv('CI') ?: '').trim()
+def inCiEnv = 'true'.equalsIgnoreCase(ciEnvValue) || ciEnvValue == '1' ||
+        'true'.equalsIgnoreCase((System.getenv('GITHUB_ACTIONS') ?: '').trim())
 if (!inCiEnv) {
     def xdg = (System.getenv('XDG_CONFIG_HOME') ?: '').trim()
     def cfgBase = xdg ? new File(xdg) : new File(System.getenv('HOME') ?: System.getProperty('user.home', ''), '.config')
@@ -4228,9 +4268,31 @@ def resolveGherkinSlowTop = { ->
 }
 def resolveGherkinShards = { -> resolvePositiveInt('gherkin.shards', 'gauntlet.gherkinShards', '1') }
 def resolvePitThreads = { -> resolvePositiveInt('pit.threads', 'gauntlet.pitThreads', '4') }
+def resolvePitHistory = { ->
+    def cliRaw = cliProps.containsKey('gauntlet.pitHistory')
+            ? (cliProps.get('gauntlet.pitHistory')?.toString()?.trim() ?: '')
+            : ''
+    def raw = (cliRaw ?: hostSetting('pit.history', 'true')).toLowerCase(Locale.ROOT)
+    if (!(raw in ['true', 'false'])) {
+        throw new GradleException("gauntlet: pit.history '${raw}' must be 'true' or 'false'")
+    }
+    return raw == 'true'
+}
+def resolveGherkinAot = { ->
+    def cliRaw = cliProps.containsKey('gauntlet.gherkinAot')
+            ? (cliProps.get('gauntlet.gherkinAot')?.toString()?.trim() ?: '')
+            : ''
+    def raw = (cliRaw ?: hostSetting('gherkin.aot', 'auto')).toLowerCase(Locale.ROOT)
+    if (!(raw in ['auto', 'true', 'false'])) {
+        throw new GradleException("gauntlet: gherkin.aot '${raw}' must be 'auto', 'true' or 'false'")
+    }
+    return raw
+}
 resolveGherkinShards()
 resolvePitThreads()
 resolveGherkinSlowTop()
+resolvePitHistory()
+resolveGherkinAot()
 def warnCeiling = { Task task, List<String> checkArgs ->
     def script = gauntletFile('hooks/host_sizing.py')
     if (!script.isFile()) {
@@ -4273,6 +4335,7 @@ def moduleFiles = { String key ->
 def acceptanceInputs = moduleFiles('acceptance.inputs')
 def testInputs = moduleFiles('test.inputs')
 def acceptanceEnvKeys = listSetting('acceptance.env', '')
+def testEnvKeys = listSetting('test.env', '')
 // a change to one of these files must rerun the tests, and a missing one fails the build - a renamed or deleted file
 // must not switch this protection off without a word
 def declareInputs = { Task task, List<String> files, String property ->
@@ -4406,12 +4469,15 @@ def g = [
         moduleProperties     : moduleProperties,
         configFile           : configFile,
         gauntletConfig       : gauntletConfig,
+        inCiEnv              : inCiEnv,
         setting              : setting,
         hostSetting          : hostSetting,
         hostSources          : hostSources,
         resolveGherkinShards : resolveGherkinShards,
         resolveGherkinSlowTop: resolveGherkinSlowTop,
         resolvePitThreads    : resolvePitThreads,
+        resolvePitHistory    : resolvePitHistory,
+        resolveGherkinAot    : resolveGherkinAot,
         warnCeiling          : warnCeiling,
         listSetting          : listSetting,
         scope                : scope,
@@ -4422,6 +4488,7 @@ def g = [
         acceptanceInputs     : acceptanceInputs,
         testInputs           : testInputs,
         acceptanceEnvKeys    : acceptanceEnvKeys,
+        testEnvKeys          : testEnvKeys,
         declareInputs        : declareInputs,
         declareEnvInputs     : declareEnvInputs,
         freshMutantRunNonce  : freshMutantRunNonce,
@@ -4536,6 +4603,8 @@ def setting = g.setting
 def hostSources = g.hostSources
 def resolveGherkinShards = g.resolveGherkinShards
 def resolvePitThreads = g.resolvePitThreads
+def resolvePitHistory = g.resolvePitHistory
+def resolveGherkinAot = g.resolveGherkinAot
 def scope = g.scope
 def baseRef = g.baseRef
 def featuresPath = g.featuresPath
@@ -4583,6 +4652,7 @@ tasks.register('gauntletInfo') {
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
             "parallelism  : gherkin.shards=${resolveGherkinShards()}, pit.threads=${resolvePitThreads()}",
+            "accelerators : pit.history=${resolvePitHistory()}, gherkin.aot=${resolveGherkinAot()}",
             "features     : ${featuresPath}",
             "acc. inputs  : ${acceptanceInputs ? acceptanceInputs.join(', ') : '(none)'}",
             "test inputs  : ${testInputs ? testInputs.join(', ') : '(none)'}",
@@ -4809,6 +4879,7 @@ def acceptanceEnvKeys = g.acceptanceEnvKeys
 def freshMutantRunNonce = g.freshMutantRunNonce
 def buildDirFile = g.buildDirFile
 def gateJavaBin = g.gateJavaBin
+def resolveJvmArgFile = g.resolveJvmArgFile
 def git = g.git
 def relativeTo = g.relativeTo
 def mergeBase = g.mergeBase
@@ -4826,7 +4897,7 @@ def verifiedMutantsStamp = buildDirFile('gherkin-mutation/verified.sha256')
 def verifiedFeaturesDir = buildDirFile('gherkin-mutation/verified-features')
 // Owner decision 2026-11-28: the verified cache is a local, best-effort accelerator. Its key (computeMutantEnvStamp)
 // does not see every input a run depends on, so a CI run - the verdict a merge relies on - never reuses it.
-def verifiedCacheInCi = System.getenv('CI') == 'true' || System.getenv('GITHUB_ACTIONS') == 'true'
+def verifiedCacheInCi = g.inCiEnv
 
 def updateDigestWithTree = { java.security.MessageDigest md, File root, boolean excludeFeatures = false ->
     if (!root.exists()) {
@@ -4931,22 +5002,6 @@ def effectiveGherkinShards = { Test task ->
         return [shards: 1, reason: "non-console cucumber.plugin (${unsafePlugins.join(', ')}) is configured"]
     }
     return [shards: requested, reason: null]
-}
-
-def resolveJvmArgFile = { File workDir, String rawArg ->
-    if (rawArg == null || !rawArg.startsWith('@') || rawArg.startsWith('@@') || rawArg.length() <= 1) {
-        return null
-    }
-    def pathPart = rawArg.substring(1).trim()
-    if (pathPart.length() >= 2 && ((pathPart.startsWith('"') && pathPart.endsWith('"')) ||
-            (pathPart.startsWith("'") && pathPart.endsWith("'")))) {
-        pathPart = pathPart.substring(1, pathPart.length() - 1)
-    }
-    if (!pathPart) {
-        return null
-    }
-    def f = new File(pathPart)
-    f.isAbsolute() ? f : new File(workDir, pathPart)
 }
 
 def hashJvmArgFileTree
@@ -5070,7 +5125,8 @@ def computeMutantEnvStamp = { Test runTask ->
             md.update("BOOT_MISSING:${entry.path}\n".getBytes('UTF-8'))
         }
     }
-    def nonGherkinProps = ['gauntlet.pitThreads', 'gauntlet.lockWaitSeconds', 'gauntlet.gherkinSlowTop'] as Set
+    def nonGherkinProps = ['gauntlet.pitThreads', 'gauntlet.pitHistory', 'gauntlet.lockWaitSeconds',
+                           'gauntlet.gherkinSlowTop', 'gauntlet.gherkinAot'] as Set
     gradle.startParameter.projectProperties.findAll { !(it.key in nonGherkinProps) }.sort { it.key }.each { k, v ->
         md.update("P:${k}=${v}\n".getBytes('UTF-8'))
     }
@@ -5310,6 +5366,8 @@ def computeMutantRunStamp = g.computeMutantRunStamp
 def verifiedCacheOff = g.verifiedCacheOff
 def verifiedMutantRunMatches = g.verifiedMutantRunMatches
 def compileBaseAcceptanceGlue = g.compileBaseAcceptanceGlue
+def prepareShardAot = g.prepareShardAot
+def finalizeShardAot = g.finalizeShardAot
 
 abstract class GherkinMutantsTest extends Test {
     private Closure preExecuteHook
@@ -5481,14 +5539,19 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
             }
         }
     }
-    def cpPaths = ([runnerClasses] + (task.classpath.files as List) + extraPlatformJars)
-            .collect { it.absolutePath }
+    def cpEntries = [runnerClasses] + (task.classpath.files as List) + extraPlatformJars
+    def aotPlan = prepareShardAot(task, javaExec, cpEntries, launchArgs)
+    def cpPaths = aotPlan != null ? (aotPlan.jarPaths as List<String>) : cpEntries.collect { it.absolutePath }
     def defaultFeaturesVal = mutantsDir.absolutePath.contains(',') ? relativeTo(projectDir, mutantsDir) : mutantsDir.absolutePath
     def defaultPluginArg = cucumberPlugins(task, defaultStream)
-    logger.lifecycle("gauntlet: running ${shards.size()} Gherkin mutant shards in parallel (${shards.join(', ')})")
+    if (aotPlan != null && aotPlan.reuse) {
+        logger.lifecycle("gauntlet: running ${shards.size()} Gherkin mutant shards in parallel (${shards.join(', ')}) with JVM AOTCache ${aotPlan.aotFile.name}")
+    } else {
+        logger.lifecycle("gauntlet: running ${shards.size()} Gherkin mutant shards in parallel (${shards.join(', ')})")
+    }
     def pool = java.util.concurrent.Executors.newFixedThreadPool(shards.size())
     try {
-        def futures = shards.collect { String shard ->
+        def futures = shards.withIndex().collect { String shard, int shardIdx ->
             pool.submit({ ->
                 long t0 = System.nanoTime()
                 def shardFeaturesDir = new File(mutantsDir, shard)
@@ -5508,7 +5571,15 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
                     }
                     return arg
                 }
-                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + shardJvmArgs + ['GherkinMutator'] +
+                def aotShardFlags = []
+                if (aotPlan != null) {
+                    if (aotPlan.reuse) {
+                        aotShardFlags = ['-XX:AOTMode=auto', "-XX:AOTCache=${aotPlan.aotFile.absolutePath}".toString()]
+                    } else if (shardIdx == 0) {
+                        aotShardFlags = ['-XX:AOTMode=record', "-XX:AOTConfiguration=${aotPlan.aotConf.absolutePath}".toString()]
+                    }
+                }
+                def cmd = [javaExec, '-cp', cpPaths.join(File.pathSeparator)] + aotShardFlags + shardJvmArgs + ['GherkinMutator'] +
                         ['run-shard', '--shard', shard, '--xml', shardXml.absolutePath]
                 def pb = new ProcessBuilder(cmd.collect { it.toString() })
                         .directory(shardWorkDir)
@@ -5535,11 +5606,15 @@ def runMutantShards = { GherkinMutantsTest task, File defaultStream ->
         }
         def failedShard = results.find { it.exit != 0 || !it.xml.isFile() }
         if (failedShard != null) {
+            if (aotPlan != null && aotPlan.aotConf != null) {
+                (aotPlan.aotConf as File).delete()
+            }
             if (failedShard.output?.trim()) {
                 System.err.println(failedShard.output.trim())
             }
             throw new GradleException("gauntlet: gherkinMutantsRun shard ${failedShard.shard} failed with exit code ${failedShard.exit}")
         }
+        finalizeShardAot(aotPlan, task, javaExec)
     } finally {
         pool.shutdownNow()
     }
@@ -5668,9 +5743,14 @@ tasks.register('gherkinMutation', Exec) {
 ===== END FILE gauntlet/gradle/gherkin-tasks.gradle =====
 
 ===== BEGIN FILE gauntlet/gradle/jvm.gradle =====
+import java.nio.file.Files
+
 def g = project.ext.__gauntlet
 def gauntletFile = g.gauntletFile
 def setting = g.setting
+def inCiEnv = g.inCiEnv
+def resolveGherkinAot = g.resolveGherkinAot
+def buildDirFile = g.buildDirFile
 def tools = g.tools
 def sourceUtf8 = g.sourceUtf8
 def compiledGauntletTools = g.compiledGauntletTools
@@ -5692,6 +5772,36 @@ def gateJavaLauncher = !gateJavaHome && gateJavaMajor && (gateJavaMajor as int) 
     languageVersion = JavaLanguageVersion.of(gateJavaMajor as int)
 } : null
 def javaBin = "${System.getProperty('java.home')}/bin/java"
+def jvmVersionInfo = { String execPath ->
+    if (!execPath) {
+        return [major: 0, fingerprint: 'unknown', said: '']
+    }
+    def keyFile = new File(execPath)
+    def canon = keyFile.exists() ? keyFile.canonicalPath : execPath
+    try {
+        def proc = new ProcessBuilder([execPath, '-XshowSettings:properties', '-version'])
+                .redirectErrorStream(true).start()
+        proc.outputStream.close()
+        def said = proc.inputStream.getText('UTF-8')
+        proc.waitFor()
+        def spec = said =~ /(?m)^\s*java\.specification\.version = (\S+)\s*$/
+        def ver = said =~ /(?m)^\s*java\.version = (\S+)\s*$/
+        def vmVer = said =~ /(?m)^\s*java\.vm\.version = (\S+)\s*$/
+        def vendor = said =~ /(?m)^\s*java\.vendor = (.+?)\s*$/
+        def arch = said =~ /(?m)^\s*os\.arch = (\S+)\s*$/
+        def majorStr = spec.find() ? spec.group(1).replaceFirst(/^1\./, '').find(/^\d+/) : null
+        int major = majorStr ? majorStr.toInteger() : 0
+        def fp = [canon,
+                  ver.find() ? ver.group(1) : '',
+                  vmVer.find() ? vmVer.group(1) : '',
+                  vendor.find() ? vendor.group(1) : '',
+                  arch.find() ? arch.group(1) : ''].join('|')
+        def summary = said.readLines().findAll { it.trim() && !it.startsWith('Picked up ') }.take(3).join(' / ')
+        return [major: major, fingerprint: fp, said: summary]
+    } catch (Exception e) {
+        return [major: 0, fingerprint: "${canon}|error:${e.message}".toString(), said: e.message ?: '']
+    }
+}.memoize()
 def gateHomeJava = "${gateJavaHome}/bin/java".toString()
 def gateHomeName = System.getenv('GAUNTLET_GATE_JAVA_HOME') ? 'GAUNTLET_GATE_JAVA_HOME' : 'gauntlet.gateJavaHome'
 // The home names a JVM, not a version: its java says which Java it is (java.specification.version 1.8, 11, 17, read
@@ -5855,14 +5965,281 @@ addDefault('gauntletCheckstyle', ["com.puppycrawl.tools:checkstyle:${setting('ch
 addDefault('gauntletCpd', ["net.sourceforge.pmd:pmd-cli:${setting('pmd.version', '7.27.0')}",     // pmdGate and cpdReport
                            "net.sourceforge.pmd:pmd-java:${setting('pmd.version', '7.27.0')}"])
 
+def resolveJvmArgFile = { File workDir, String rawArg ->
+    if (rawArg == null || !rawArg.startsWith('@') || rawArg.startsWith('@@') || rawArg.length() <= 1) {
+        return null
+    }
+    def pathPart = rawArg.substring(1).trim()
+    if (pathPart.length() >= 2 && ((pathPart.startsWith('"') && pathPart.endsWith('"')) ||
+            (pathPart.startsWith("'") && pathPart.endsWith("'")))) {
+        pathPart = pathPart.substring(1, pathPart.length() - 1)
+    }
+    if (!pathPart) {
+        return null
+    }
+    def f = new File(pathPart)
+    f.isAbsolute() ? f : new File(workDir, pathPart)
+}
+
+def aotDir = buildDirFile('gauntlet/aot')
+def aotCpDir = buildDirFile('gauntlet/aot/cp')
+def aotForbiddenOpts = ['--add-exports', '--add-opens', '--add-reads', '--illegal-native-access',
+                        '--limit-modules', '--patch-module', '--upgrade-module-path'] as Set
+def aotForbiddenPrefixes = ['-javaagent:', '-agentpath:', '-Xshare:off', '-Xshare:dump',
+                            '-XX:AOTMode', '-XX:AOTCache', '-XX:AOTConfiguration',
+                            '-XX:SharedArchiveFile', '-XX:ArchiveClassesAtExit', '-Djava.system.class.loader=']
+
+def aotIncompatibleFlag = { List<String> launchArgs, Test task ->
+    if (task.debug) return 'debug mode enabled'
+    def allTokens = []
+    def visited = new HashSet<String>()
+    def collectTokens
+    collectTokens = { List<String> src ->
+        for (String raw : src) {
+            if (raw == null) continue
+            def af = resolveJvmArgFile(task.workingDir, raw)
+            if (af != null) {
+                if (!af.isFile() || !af.canRead()) return 'unreadable @argfile'
+                def canon = af.canonicalPath
+                if (visited.add(canon)) {
+                    def subErr = collectTokens(af.getText('UTF-8').readLines().collectMany { it.trim().tokenize() })
+                    if (subErr != null) return subErr
+                }
+            } else {
+                allTokens << raw
+            }
+        }
+        return null
+    }
+    def argErr = collectTokens(launchArgs)
+    if (argErr != null) return argErr
+    ['_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS'].each { String key ->
+        def v = task.environment[key]?.toString() ?: ''
+        if (v.trim()) allTokens.addAll(v.trim().tokenize())
+    }
+    for (String tok : allTokens) {
+        def optName = tok.contains('=') ? tok.substring(0, tok.indexOf('=')) : tok
+        if (optName in aotForbiddenOpts || aotForbiddenPrefixes.any { tok.startsWith(it) }) return tok
+    }
+    return null
+}
+
+def extractAotCreateFlags = { List<String> launchArgs ->
+    def twoToken = ['--add-modules', '--enable-native-access', '-p', '--module-path'] as Set
+    def kept = []
+    for (int i = 0; i < launchArgs.size(); i++) {
+        String arg = launchArgs[i]
+        if (arg in twoToken) {
+            kept << arg
+            if (i + 1 < launchArgs.size()) kept << launchArgs[++i]
+        } else if (arg == '--enable-preview' || arg.startsWith('--add-modules=') || arg.startsWith('--enable-native-access=') ||
+                arg.startsWith('--module-path=') || arg.startsWith('-Xms') || arg.startsWith('-Xmx') ||
+                arg.startsWith('-XX:+Use') || arg.startsWith('-XX:-Use') ||
+                arg.startsWith('-XX:MaxRAMPercentage=') || arg.startsWith('-XX:InitialRAMPercentage=') ||
+                arg.startsWith('-XX:ObjectAlignmentInBytes=')) {
+            kept << arg
+        }
+    }
+    return kept
+}
+
+def prepareAotJarClasspath = { List<File> cpEntries ->
+    def jars = []
+    def cpJarNames = new LinkedHashSet<String>()
+    cpEntries.eachWithIndex { File entry, int index ->
+        if (entry == null || !entry.exists()) return
+        if (entry.isFile()) {
+            jars << entry
+            return
+        }
+        if (!entry.isDirectory()) return
+        def rootPath = entry.toPath().toAbsolutePath().normalize()
+        def files = []
+        Files.walk(rootPath).withCloseable { s -> s.filter { Files.isRegularFile(it) }.forEach { files << it } }
+        if (files.isEmpty()) return
+        files.sort { a, b ->
+            rootPath.relativize(a).toString().replace('\\', '/') <=> rootPath.relativize(b).toString().replace('\\', '/')
+        }
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        files.each { p ->
+            def rel = rootPath.relativize(p).toString().replace('\\', '/')
+            md.update("E:${rel}:".getBytes('UTF-8'))
+            md.update(Files.readAllBytes(p))
+            md.update("\n".getBytes('UTF-8'))
+        }
+        def dirSha = md.digest().encodeHex().toString().take(24)
+        def outJar = new File(aotCpDir, "${index}-${dirSha}.jar")
+        if (!outJar.isFile() || outJar.length() == 0) {
+            aotCpDir.mkdirs()
+            def tmpJar = new File(aotCpDir, "${outJar.name}.tmp.${ProcessHandle.current().pid()}.${System.nanoTime()}")
+            try {
+                new java.util.zip.ZipOutputStream(new FileOutputStream(tmpJar)).withCloseable { zos ->
+                    def dirs = new TreeSet<String>()
+                    files.each { p ->
+                        def rel = rootPath.relativize(p).toString().replace('\\', '/')
+                        int slash = rel.indexOf('/')
+                        while (slash > 0) {
+                            dirs.add(rel.substring(0, slash + 1))
+                            slash = rel.indexOf('/', slash + 1)
+                        }
+                    }
+                    dirs.each { String d ->
+                        def de = new java.util.zip.ZipEntry(d)
+                        de.setTime(0L)
+                        de.setMethod(java.util.zip.ZipEntry.STORED)
+                        de.setSize(0L)
+                        de.setCompressedSize(0L)
+                        de.setCrc(0L)
+                        zos.putNextEntry(de)
+                        zos.closeEntry()
+                    }
+                    files.each { p ->
+                        def rel = rootPath.relativize(p).toString().replace('\\', '/')
+                        def ze = new java.util.zip.ZipEntry(rel)
+                        ze.setTime(0L)
+                        zos.putNextEntry(ze)
+                        zos.write(Files.readAllBytes(p))
+                        zos.closeEntry()
+                    }
+                }
+                if (!outJar.isFile()) {
+                    try {
+                        Files.move(tmpJar.toPath(), outJar.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                    } catch (Exception ignored) {
+                        if (!outJar.isFile()) Files.move(tmpJar.toPath(), outJar.toPath())
+                    }
+                }
+            } finally {
+                if (tmpJar.exists()) tmpJar.delete()
+            }
+        }
+        jars << outJar
+        cpJarNames << outJar.name
+    }
+    return [jars: jars, cpJarNames: cpJarNames]
+}
+
+def computeAotStamp = { Map jvmInfo, List<File> jarEntries, List<String> aotFlags ->
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    md.update("JVM:${jvmInfo.fingerprint}\n".getBytes('UTF-8'))
+    jarEntries.each { File jar -> md.update("JAR:${jar.absolutePath}:${jar.length()}:${jar.lastModified()}\n".getBytes('UTF-8')) }
+    aotFlags.each { String flag -> md.update("FLAG:${flag}\n".getBytes('UTF-8')) }
+    return md.digest().encodeHex().toString().take(32)
+}
+
+def pruneAotCache = { File keepAotFile, Set<String> keepCpJars ->
+    if (!aotDir.isDirectory()) return
+    (aotDir.listFiles() ?: []).findAll {
+        it.isFile() && (it.name.contains('.aotconf') || it.name.contains('.aot.tmp'))
+    }.each { it.delete() }
+    def aotFiles = (aotDir.listFiles() ?: []).findAll { it.isFile() && it.name.endsWith('.aot') }
+    aotFiles.sort { File a, File b ->
+        int pa = (keepAotFile != null && a.name == keepAotFile.name) ? 0 : 1
+        int pb = (keepAotFile != null && b.name == keepAotFile.name) ? 0 : 1
+        pa != pb ? (pa <=> pb) : ((b.lastModified() <=> a.lastModified()) ?: (a.name <=> b.name))
+    }
+    def kept = aotFiles.take(2)
+    def keptStamps = kept.collect { it.name.replaceFirst(/\.aot$/, '') } as Set
+    aotFiles.drop(2).each { it.delete() }
+    (aotDir.listFiles() ?: []).findAll { it.isFile() && it.name.endsWith('.cp') }.each { File cpMeta ->
+        if (!(cpMeta.name.replaceFirst(/\.cp$/, '') in keptStamps)) cpMeta.delete()
+    }
+    def referencedJars = new HashSet<String>(keepCpJars ?: [])
+    keptStamps.each { String st ->
+        def meta = new File(aotDir, "${st}.cp")
+        if (meta.isFile()) referencedJars.addAll(meta.getText('UTF-8').readLines().collect { it.trim() }.findAll { it })
+    }
+    if (aotCpDir.isDirectory()) {
+        (aotCpDir.listFiles() ?: []).findAll { it.isFile() && !(it.name in referencedJars) }.each { it.delete() }
+    }
+}
+
+def prepareShardAot = { Test task, String javaExec, List<File> cpEntries, List<String> launchArgs ->
+    String mode = resolveGherkinAot()
+    if (mode == 'false' || inCiEnv) return null
+    def jvmInfo = jvmVersionInfo(javaExec)
+    if (jvmInfo.major < 24) {
+        if (mode == 'true') task.logger.lifecycle("gauntlet: gherkin.aot=true skipped (JVM major ${jvmInfo.major} < 24)")
+        return null
+    }
+    def incompat = aotIncompatibleFlag(launchArgs, task)
+    if (incompat != null) {
+        if (mode == 'true') task.logger.lifecycle("gauntlet: gherkin.aot=true skipped (incompatible JVM flag: ${incompat})")
+        return null
+    }
+    def packed = prepareAotJarClasspath(cpEntries)
+    if (!packed.jars) return null
+    def createFlags = extractAotCreateFlags(launchArgs)
+    def stamp = computeAotStamp(jvmInfo, packed.jars, createFlags)
+    def aotFile = new File(aotDir, "${stamp}.aot")
+    boolean reuse = aotFile.isFile() && aotFile.length() > 0
+    def aotConf = reuse ? null : new File(aotDir, "${stamp}.aotconf.${ProcessHandle.current().pid()}")
+    aotDir.mkdirs()
+    return [stamp: stamp, aotFile: aotFile, aotConf: aotConf, reuse: reuse,
+            jarPaths: packed.jars.collect { it.absolutePath }, cpJarNames: packed.cpJarNames, createFlags: createFlags]
+}
+
+def finalizeShardAot = { Map plan, Test task, String javaExec ->
+    if (plan == null) return
+    if (plan.reuse) {
+        def meta = new File(aotDir, "${plan.stamp}.cp")
+        if (!meta.isFile()) meta.setText(plan.cpJarNames.join('\n') + '\n', 'UTF-8')
+        pruneAotCache(plan.aotFile as File, plan.cpJarNames as Set<String>)
+        return
+    }
+    File conf = plan.aotConf as File
+    if (conf == null || !conf.isFile() || conf.length() == 0) {
+        conf?.delete()
+        task.logger.lifecycle('gauntlet: JVM AOTCache creation skipped (no AOTConfiguration recorded)')
+        return
+    }
+    File aotTmp = new File(aotDir, "${plan.stamp}.aot.tmp.${ProcessHandle.current().pid()}")
+    try {
+        def cmd = [javaExec] + (plan.createFlags as List<String>) +
+                ['-XX:AOTMode=create', "-XX:AOTConfiguration=${conf.absolutePath}",
+                 "-XX:AOTCache=${aotTmp.absolutePath}", '-cp', (plan.jarPaths as List<String>).join(File.pathSeparator)]
+        def pb = new ProcessBuilder(cmd.collect { it.toString() }).directory(task.workingDir).redirectErrorStream(true)
+        pb.environment().clear()
+        task.environment.each { k, v -> if (k != null && v != null) pb.environment().put(k.toString(), v.toString()) }
+        def proc = pb.start()
+        proc.outputStream.close()
+        def out = proc.inputStream.getText('UTF-8')
+        int exit = proc.waitFor()
+        if (exit == 0 && aotTmp.isFile() && aotTmp.length() > 0) {
+            File target = plan.aotFile as File
+            try {
+                Files.move(aotTmp.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (Exception ignored) {
+                Files.move(aotTmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+            new File(aotDir, "${plan.stamp}.cp").setText(plan.cpJarNames.join('\n') + '\n', 'UTF-8')
+            pruneAotCache(target, plan.cpJarNames as Set<String>)
+            task.logger.lifecycle(String.format(Locale.ROOT,
+                    'gauntlet: built JVM AOTCache %s (%.1f MB)', target.name, target.length() / (1024.0 * 1024.0)))
+        } else {
+            def first = out.readLines().find { it.trim() } ?: ''
+            task.logger.lifecycle("gauntlet: JVM AOTCache creation skipped (exit ${exit}${first ? ': ' + first : ''})")
+        }
+    } catch (Exception e) {
+        task.logger.lifecycle("gauntlet: JVM AOTCache creation skipped (${e.message})")
+    } finally {
+        if (aotTmp.exists()) aotTmp.delete()
+        if (conf.exists()) conf.delete()
+    }
+}
 
 g.putAll([
-        gateJavaHome   : gateJavaHome,
-        gateJavaVersion: gateJavaVersion,
-        javaBin        : javaBin,
-        gateJavaBin    : gateJavaBin,
-        gateJvmOf      : gateJvmOf,
-        gateJava       : gateJava,
+        gateJavaHome     : gateJavaHome,
+        gateJavaVersion  : gateJavaVersion,
+        javaBin          : javaBin,
+        jvmVersionInfo   : jvmVersionInfo,
+        resolveJvmArgFile: resolveJvmArgFile,
+        prepareShardAot  : prepareShardAot,
+        finalizeShardAot : finalizeShardAot,
+        gateJavaBin      : gateJavaBin,
+        gateJvmOf        : gateJvmOf,
+        gateJava         : gateJava,
 ])
 
 ===== END FILE gauntlet/gradle/jvm.gradle =====
@@ -6082,15 +6459,20 @@ tasks.register('dryGate', Exec) {
 
 ===== BEGIN FILE gauntlet/gradle/pit.gradle =====
 import java.nio.file.Files
+import java.security.MessageDigest
 
 def g = project.ext.__gauntlet
 def configFile = g.configFile
 def setting = g.setting
+def hostSetting = g.hostSetting
 def resolvePitThreads = g.resolvePitThreads
+def resolvePitHistory = g.resolvePitHistory
 def warnCeiling = g.warnCeiling
 def listSetting = g.listSetting
 def scope = g.scope
 def testInputs = g.testInputs
+def testEnvKeys = g.testEnvKeys
+def freshMutantRunNonce = g.freshMutantRunNonce
 def declareInputs = g.declareInputs
 def basePackage = g.basePackage
 def excludedClassGlobs = g.excludedClassGlobs
@@ -6099,6 +6481,8 @@ def sourceUtf8 = g.sourceUtf8
 def skippedByTheKit = g.skippedByTheKit
 def buildDirFile = g.buildDirFile
 def javaBin = g.javaBin
+def gateJavaBin = g.gateJavaBin
+def jvmVersionInfo = g.jvmVersionInfo
 def gitPaths = g.gitPaths
 def mergeBase = g.mergeBase
 def scopeProblem = g.scopeProblem
@@ -6148,6 +6532,233 @@ def pitTargetClassGlobs = { ->
     (mainGlobs + testGlobs).unique()
 }
 
+def pitHistoryInCi = g.inCiEnv
+def pitHistoryDir = buildDirFile('gauntlet/pit-history')
+
+def updatePitDigestWithTree = { MessageDigest md, File root ->
+    if (root == null || !root.exists()) {
+        md.update("MISSING\n".getBytes('UTF-8'))
+        return
+    }
+    if (root.isFile()) {
+        md.update("FILE:${root.name}:".getBytes('UTF-8'))
+        md.update(root.bytes)
+        md.update("\n".getBytes('UTF-8'))
+        return
+    }
+    def rootPath = root.toPath().toAbsolutePath().normalize()
+    def entries = []
+    Files.walk(rootPath).withCloseable { stream ->
+        stream.filter { Files.isRegularFile(it) }.forEach { entries << it }
+    }
+    entries.sort { a, b -> rootPath.relativize(a).toString() <=> rootPath.relativize(b).toString() }
+    entries.each { p ->
+        md.update("ENTRY:${rootPath.relativize(p).toString().replace('\\', '/')}:".getBytes('UTF-8'))
+        md.update(Files.readAllBytes(p))
+        md.update("\n".getBytes('UTF-8'))
+    }
+}
+
+def outerOf = { String internalName ->
+    if (!internalName) return null
+    int dollar = internalName.indexOf('$')
+    dollar >= 0 ? internalName.substring(0, dollar) : internalName
+}
+
+def parseTestClassRefs = { File classFile ->
+    def input = new DataInputStream(new ByteArrayInputStream(classFile.bytes))
+    try {
+        if (input.readInt() != (int) 0xCAFEBABEL) {
+            return [error: true]
+        }
+        input.skipBytes(4)
+        int cpCount = input.readUnsignedShort()
+        def utf8 = [:]
+        def classNameIdx = [:]
+        for (int idx = 1; idx < cpCount; idx++) {
+            int tag = input.readUnsignedByte()
+            if (tag == 1) {
+                utf8[idx] = input.readUTF()
+            } else if (tag == 7) {
+                classNameIdx[idx] = input.readUnsignedShort()
+            } else if (tag in [5, 6]) {
+                input.skipBytes(8)
+                idx++
+            } else if (tag in [3, 4, 9, 10, 11, 12, 17, 18]) {
+                input.skipBytes(4)
+            } else if (tag == 15) {
+                input.skipBytes(3)
+            } else if (tag in [8, 16, 19, 20]) {
+                input.skipBytes(2)
+            } else {
+                return [error: true]
+            }
+        }
+        input.skipBytes(2)
+        int thisClassIdx = input.readUnsignedShort()
+        String internalName = utf8[classNameIdx[thisClassIdx]]
+        if (!internalName) {
+            return [error: true]
+        }
+        String selfOuter = outerOf(internalName)
+        def refs = new HashSet<String>()
+        def dotCandidates = new HashSet<String>()
+        boolean selfGlobal = false
+        classNameIdx.values().each { int nameIdx ->
+            String raw = utf8[nameIdx]
+            if (!raw) return
+            String cleaned = raw.replaceFirst(/^\[+/, '')
+            if (cleaned.startsWith('L') && cleaned.endsWith(';')) {
+                cleaned = cleaned.substring(1, cleaned.length() - 1)
+            }
+            String o = outerOf(cleaned)
+            if (o && o != selfOuter) refs.add(o)
+        }
+        def descPattern = java.util.regex.Pattern.compile('L([A-Za-z0-9_$/]+);')
+        utf8.values().each { String s ->
+            if (!s) return
+            if (s == 'Lorg/springframework/boot/test/context/TestConfiguration;' ||
+                    s == 'Lorg/springframework/context/annotation/Configuration;') {
+                selfGlobal = true
+            }
+            if (s.indexOf('L') >= 0 && s.indexOf(';') >= 0) {
+                def m = descPattern.matcher(s)
+                while (m.find()) {
+                    String o = outerOf(m.group(1))
+                    if (o && o != selfOuter) refs.add(o)
+                }
+            }
+            if (s.indexOf('.') > 0 && s.indexOf('/') < 0 && s.indexOf(' ') < 0 && s.length() <= 256) {
+                int hash = s.indexOf('#')
+                String base = hash > 0 ? s.substring(0, hash) : s
+                String cand = outerOf(base.replace('.', '/'))
+                if (cand && cand != selfOuter) dotCandidates.add(cand)
+            }
+        }
+        return [error: false, internalName: internalName, selfOuter: selfOuter,
+                refs: refs, dotCandidates: dotCandidates, selfGlobal: selfGlobal]
+    } catch (Exception ignored) {
+        return [error: true]
+    }
+}
+
+def computePitEnvStamp = { Task pitTask ->
+    def md = MessageDigest.getInstance('SHA-256')
+    def pitJava = pitTask.jvmPath.getOrNull()?.asFile?.absolutePath ?:
+            (pitTask.javaLauncher.getOrNull()?.executablePath?.asFile?.absolutePath ?: (pitTask.executable ?: gateJavaBin()))
+    md.update("JVM:${jvmVersionInfo(pitJava).fingerprint}\n".getBytes('UTF-8'))
+    def pitExt = project.extensions.findByName('pitest')
+    def pv = pitExt?.pitestVersion?.getOrNull() ?: setting('pit.version', '1.22.1')
+    def jv = pitExt?.junit5PluginVersion?.getOrNull() ?: setting('pit.junit5PluginVersion', '1.2.3')
+    md.update("VER:${pv}|${jv}|${pitTask.mutationEngine.getOrNull() ?: ''}|${pitTask.fullMutationMatrix.getOrElse(false)}|${pitTask.detectInlinedCode.getOrElse(false)}\n".getBytes('UTF-8'))
+    [mutators: pitTask.mutators, excludedGroups: pitTask.excludedGroups, includedGroups: pitTask.includedGroups,
+     excludedClasses: pitTask.excludedClasses, excludedTestClasses: pitTask.excludedTestClasses,
+     excludedMethods: pitTask.excludedMethods, includedTestMethods: pitTask.includedTestMethods,
+     targetTests: pitTask.targetTests, avoidCallsTo: pitTask.avoidCallsTo].each { k, prop ->
+        md.update("SET:${k}=${(prop.getOrElse([] as Set) as List).collect { it.toString() }.sort().join(',')}\n".getBytes('UTF-8'))
+    }
+    md.update("FEAT:${(pitTask.features.getOrElse([]) as List).join(',')}\n".getBytes('UTF-8'))
+    pitTask.pluginConfiguration.getOrElse([:]).sort { it.key }.each { k, v -> md.update("PCFG:${k}=${v}\n".getBytes('UTF-8')) }
+    (pitTask.childProcessJvmArgs.getOrElse([]) as List).each { md.update("CJVM:${it}\n".getBytes('UTF-8')) }
+    (pitTask.mainProcessJvmArgs.getOrElse([]) as List).each { md.update("MJVM:${it}\n".getBytes('UTF-8')) }
+    (pitTask.jvmArgs ?: []).each { md.update("PJVM:${it}\n".getBytes('UTF-8')) }
+    pitTask.jvmArgumentProviders.each { provider ->
+        try {
+            provider.asArguments().each { md.update("PPROV:${it}\n".getBytes('UTF-8')) }
+        } catch (Exception ignored) {
+            md.update("PPROV_ERR:${freshMutantRunNonce}\n".getBytes('UTF-8'))
+        }
+    }
+    pitTask.systemProperties.sort { it.key.toString() }.each { k, v -> md.update("PSYS:${k}=${v}\n".getBytes('UTF-8')) }
+    gradle.startParameter.systemPropertiesArgs.sort { it.key }.each { k, v -> md.update("CLID:${k}=${v}\n".getBytes('UTF-8')) }
+    def testTask = tasks.findByName('test')
+    if (testTask instanceof Test) {
+        (testTask.jvmArgs ?: []).each { md.update("TJVM:${it}\n".getBytes('UTF-8')) }
+        testTask.systemProperties.sort { it.key.toString() }.each { k, v -> md.update("TSYS:${k}=${v}\n".getBytes('UTF-8')) }
+    }
+    def hostEnv = System.getenv()
+    def trackedEnv = new TreeSet<String>(['_JAVA_OPTIONS', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS'] + testEnvKeys)
+    [pitTask.environment, (testTask instanceof Test ? testTask.environment : [:])].each { Map envMap ->
+        envMap.keySet().each { rawKey ->
+            def k = rawKey?.toString()
+            if (k != null && (k ==~ /^(TEST_|SPRING_|TESTCONTAINERS_|GAUNTLET_|JUNIT_).*/ ||
+                    Objects.toString(envMap[rawKey], null) != hostEnv.get(k))) {
+                trackedEnv.add(k)
+            }
+        }
+        hostEnv.keySet().each { String k -> if (!envMap.containsKey(k)) trackedEnv.add(k) }
+    }
+    trackedEnv.each { String k ->
+        def pvEnv = pitTask.environment.containsKey(k) ? "SET=${pitTask.environment[k] ?: ''}" : 'UNSET'
+        def tvEnv = (testTask instanceof Test && testTask.environment.containsKey(k)) ? "SET=${testTask.environment[k] ?: ''}" : 'UNSET'
+        def hvEnv = hostEnv.containsKey(k) ? "SET=${hostEnv[k] ?: ''}" : 'UNSET'
+        md.update("ENV:${k}:${pvEnv}|${tvEnv}|${hvEnv}\n".getBytes('UTF-8'))
+    }
+    sourceSets.test.runtimeClasspath.files.findAll { it.isFile() }.sort { it.canonicalPath }.each { File jar ->
+        md.update("JAR:${jar.canonicalPath}:${jar.length()}:${jar.lastModified()}\n".getBytes('UTF-8'))
+    }
+    md.update("MAIN_RES\n".getBytes('UTF-8'))
+    updatePitDigestWithTree(md, sourceSets.main.output.resourcesDir)
+    md.update("TEST_RES\n".getBytes('UTF-8'))
+    updatePitDigestWithTree(md, sourceSets.test.output.resourcesDir)
+    testInputs.each { String path ->
+        md.update("TEST_INPUT:${path}\n".getBytes('UTF-8'))
+        updatePitDigestWithTree(md, file(path))
+    }
+    def classesByOuter = new TreeMap<String, List<Map>>()
+    def parsedClasses = []
+    def unparsedClasses = []
+    sourceSets.test.output.classesDirs.files.findAll { it.isDirectory() }.sort { it.canonicalPath }.each { File dir ->
+        def rootPath = dir.toPath().toAbsolutePath().normalize()
+        def files = []
+        Files.walk(rootPath).withCloseable { s -> s.filter { Files.isRegularFile(it) && it.toString().endsWith('.class') }.forEach { files << it } }
+        files.sort { a, b -> rootPath.relativize(a).toString() <=> rootPath.relativize(b).toString() }
+        files.each { p ->
+            def f = p.toFile()
+            def rel = rootPath.relativize(p).toString().replace('\\', '/')
+            def info = parseTestClassRefs(f)
+            if (info.error) {
+                unparsedClasses << [rel: rel, file: f]
+            } else {
+                parsedClasses << info
+                classesByOuter.computeIfAbsent(info.selfOuter, { [] }).add([rel: rel, file: f])
+            }
+        }
+    }
+    def sharedOuters = new TreeSet<String>()
+    parsedClasses.each { info ->
+        if (info.selfGlobal) sharedOuters.add(info.selfOuter)
+        info.refs.each { String r -> if (classesByOuter.containsKey(r)) sharedOuters.add(r) }
+        info.dotCandidates.each { String r -> if (classesByOuter.containsKey(r)) sharedOuters.add(r) }
+    }
+    def testResDir = sourceSets.test.output.resourcesDir
+    def servicesDir = testResDir != null ? new File(testResDir, 'META-INF/services') : null
+    if (servicesDir != null && servicesDir.isDirectory()) {
+        (servicesDir.listFiles() ?: []).findAll { it.isFile() }.sort { it.name }.each { File sf ->
+            sf.getText('UTF-8').readLines().each { String line ->
+                def cleaned = line.replaceFirst(/#.*/, '').trim()
+                if (cleaned) {
+                    def cand = outerOf(cleaned.replace('.', '/'))
+                    if (cand && classesByOuter.containsKey(cand)) sharedOuters.add(cand)
+                }
+            }
+        }
+    }
+    sharedOuters.each { String outer ->
+        classesByOuter[outer].sort { it.rel }.each { item ->
+            md.update("SHARED:${item.rel}:".getBytes('UTF-8'))
+            md.update(item.file.bytes)
+            md.update("\n".getBytes('UTF-8'))
+        }
+    }
+    unparsedClasses.sort { it.rel }.each { item ->
+        md.update("UNPARSED:${item.rel}:".getBytes('UTF-8'))
+        md.update(item.file.bytes)
+        md.update("\n".getBytes('UTF-8'))
+    }
+    return md.digest().encodeHex().toString().take(32)
+}
+
 def pit = [applied: false]
 plugins.withId('info.solidsoft.pitest') {
     pit.applied = true
@@ -6163,11 +6774,8 @@ plugins.withId('info.solidsoft.pitest') {
         mutators = listSetting('pit.mutators', 'DEFAULTS') as Set
         outputFormats = ['XML', 'HTML'] as Set
         timestampedReports = false
-        // No history (build/pitHistory.txt): PIT's incremental analysis keeps a KILLED verdict while the mutated class
-        // and the killing test's class are unchanged, and a SURVIVED one while the covering test classes are. A test
-        // weakened through a helper class or a test resource kept its kills, and the hardener's SubagentStop hook let
-        // the survivor through; a test sharpened that way kept its survivor. A history the project sets through the
-        // plugin is refused when pitest runs (its doFirst below).
+        // Default plugin history (build/pitHistory.txt) stays off: a project-configured history is refused in doFirst
+        // below, before the kit wires its own fail-closed local history under build/gauntlet/pit-history/<stamp>.bin.
         enableDefaultIncrementalAnalysis = false
         excludedGroups = listSetting('pit.excludedGroups', 'no-mutate') as Set
         // nested classes too, as JaCoCo (jacocoExcludes) and CrapGate (outer class name) already do
@@ -6184,12 +6792,55 @@ plugins.withId('info.solidsoft.pitest') {
             targetTests = ["${basePackage}.*".toString()] as Set
         }
     }
-    tasks.named('pitest') {
+    def projectHistoryError = null
+    def kitHistoryFile = null
+    def computeKitHistoryFile = { Task pitTask ->
+        if (kitHistoryFile != null) {
+            return kitHistoryFile
+        }
+        def stamp = computePitEnvStamp(pitTask)
+        pitHistoryDir.mkdirs()
+        kitHistoryFile = new File(pitHistoryDir, "${stamp}.bin")
+        return kitHistoryFile
+    }
+    gradle.taskGraph.whenReady { graph ->
+        def pitTask = tasks.findByName('pitest')
+        if (pitTask == null || !graph.hasTask(pitTask)) {
+            return
+        }
+        def flag = pitTask.enableDefaultIncrementalAnalysis.getOrElse(false)
+        def configured = [historyInputLocation: pitTask.historyInputLocation.present,
+                          historyOutputLocation: pitTask.historyOutputLocation.present,
+                          'enableDefaultIncrementalAnalysis (withHistory)': flag].findAll { it.value }.keySet()
+        if (configured) {
+            projectHistoryError = configured
+            [pitTask.historyInputLocation, pitTask.historyOutputLocation, pitTask.enableDefaultIncrementalAnalysis]*.finalizeValue()
+        } else if (!pitHistoryInCi && scope != 'all' && resolvePitHistory()) {
+            pitTask.historyOutputLocation.set(layout.file(providers.provider { computeKitHistoryFile(pitTask) }))
+        }
+    }
+    tasks.named('pitest') { Task pitTask ->
         group = 'gauntlet'
         dependsOn 'gauntletScope'
         mustRunAfter 'crapGate', 'dryGate', 'acceptanceTest'
         finalizedBy 'pitSummary'
-        declareInputs(it, testInputs, 'testInputs')
+        declareInputs(pitTask, testInputs, 'testInputs')
+        inputs.property('gauntletPitHistoryMode', providers.provider {
+            if (pitHistoryInCi) return 'ci-off'
+            if (scope == 'all') return 'all-off'
+            return resolvePitHistory() ? 'enabled' : 'disabled'
+        })
+        inputs.property('gauntletTestEnv', providers.provider {
+            if (!testEnvKeys) return 'none'
+            def md = MessageDigest.getInstance('SHA-256')
+            def host = System.getenv()
+            testEnvKeys.toSorted().unique().each { String k ->
+                def present = pitTask.environment.containsKey(k) || host.containsKey(k)
+                def val = pitTask.environment.containsKey(k) ? pitTask.environment[k] : host.get(k)
+                md.update("ENV:${k}:${present ? '1' : '0'}:${val ?: ''}\n".getBytes('UTF-8'))
+            }
+            md.digest().encodeHex().toString()
+        })
         def staleReport = buildDirFile('reports/pitest/mutations.xml')
         def pkg = basePackage
         doFirst { Task task ->
@@ -6205,21 +6856,44 @@ plugins.withId('info.solidsoft.pitest') {
                 throw new GradleException("gauntlet: PIT would read ${split} as two paths at its comma and find nothing " +
                         "to mutate. Build from a directory without a comma in its path.")
             }
-            // The plugin hands PIT the project's own history files with the flag above off as well, and the project can
-            // turn the flag on again: a weakened test kept its kills and mutationGate passed. Judged as the task has
-            // them now (pitest {} or the task, before this script, after it, in afterEvaluate) and fixed: a doFirst of
-            // the project's that runs after this one can no longer set them.
-            [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
-            def flag = enableDefaultIncrementalAnalysis.getOrElse(false)
-            def history = [historyInputLocation: historyInputLocation.present,
-                           historyOutputLocation: historyOutputLocation.present,
-                           'enableDefaultIncrementalAnalysis (withHistory)': flag].findAll { it.value }.keySet()
+            // Refuse any project-configured PIT history before setting the kit's own fail-closed history, then fix
+            // all three properties so a project doFirst running later cannot override them.
+            boolean pitHistoryOn = resolvePitHistory()
+            boolean kitHistoryActive = !pitHistoryInCi && scope != 'all' && pitHistoryOn
+            def lateFlag = enableDefaultIncrementalAnalysis.getOrElse(false)
+            def lateMap = [historyInputLocation: historyInputLocation.present,
+                           'enableDefaultIncrementalAnalysis (withHistory)': lateFlag]
+            if (!kitHistoryActive) {
+                lateMap['historyOutputLocation'] = historyOutputLocation.present
+            } else if (!projectHistoryError) {
+                def expectedOut = computeKitHistoryFile(task)
+                def actualOut = historyOutputLocation.orNull?.asFile
+                if (actualOut == null || actualOut.canonicalPath != expectedOut.canonicalPath) {
+                    lateMap['historyOutputLocation'] = true
+                }
+            }
+            def history = projectHistoryError ?: lateMap.findAll { it.value }.keySet()
             if (history) {
+                [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
                 throw new GradleException("gauntlet: PIT incremental analysis is configured for this build (" +
                         "${history.join(', ')}): PIT would keep the verdicts of an earlier run, and a test weakened " +
                         "since would keep its kills. Remove it from pitest { } and the pitest task - in the build script, a convention " +
                         "plugin or an init script.")
             }
+            if (pitHistoryInCi) {
+                logger.lifecycle('gauntlet: CI - PIT incremental history is not reused, every mutant runs')
+            } else if (!pitHistoryOn) {
+                pitHistoryDir.deleteDir()
+            } else if (scope != 'all') {
+                def historyFile = computeKitHistoryFile(task)
+                (pitHistoryDir.listFiles() ?: []).findAll { it.name != historyFile.name }.each {
+                    it.isDirectory() ? it.deleteDir() : it.delete()
+                }
+                if (historyFile.isFile() && historyFile.length() > 0 && !gradle.startParameter.rerunTasks) {
+                    historyInputLocation.set(historyFile)
+                }
+            }
+            [historyInputLocation, historyOutputLocation, enableDefaultIncrementalAnalysis]*.finalizeValue()
         }
         if (scope != 'all') {
             // the changed types are known when the task is about to run (gauntletScope and the compiler ran)
@@ -6723,6 +7397,7 @@ def glue = g.glue
 def acceptanceInputs = g.acceptanceInputs
 def testInputs = g.testInputs
 def acceptanceEnvKeys = g.acceptanceEnvKeys
+def testEnvKeys = g.testEnvKeys
 def declareInputs = g.declareInputs
 def declareEnvInputs = g.declareEnvInputs
 def tools = g.tools
@@ -6738,6 +7413,7 @@ def relativeTo = g.relativeTo
 tasks.named('test') {
     mustRunAfter 'checkstyleGate', 'pmdGate'
     declareInputs(it, testInputs, 'testInputs')
+    declareEnvInputs(it, testEnvKeys, 'testEnv')
 }
 
 tasks.register('archTest', Test) {
@@ -7719,6 +8395,9 @@ def command_violation(agent, command, ctx, cwd=None):
             if reason:
                 return reason
         raw = raw_of(segment, neutral, command)
+        reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope)
+        if reason:
+            return reason
         if read_only:
             hidden = hidden_write(words, segment in substituted)
             if hidden:
@@ -7766,6 +8445,286 @@ def command_violation(agent, command, ctx, cwd=None):
             or XARGS.search(segment) else None
         if reason:
             return reason
+    return None
+
+
+DOCKER_RUNNERS = {"docker", "docker-compose", "podman", "nerdctl"}
+DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-level",
+                          "--tlscacert", "--tlscert", "--tlskey"}
+COMPOSE_GLOBAL_VAL_OPTS = {"-f", "--file", "-p", "--project-name", "--project-directory",
+                           "--env-file", "--profile", "-H", "--host", "--context"}
+DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
+DOCKER_RUN_LONG_VAL = {
+    "--name", "--network", "--net", "--entrypoint", "--env", "--env-file", "--label", "--label-file",
+    "--publish", "--expose", "--user", "--workdir", "--hostname", "--domainname", "--platform", "--pull",
+    "--restart", "--cpus", "--cpuset-cpus", "--cpuset-mems", "--memory", "--memory-swap", "--shm-size",
+    "--add-host", "--dns", "--tmpfs", "--device", "--cap-add", "--cap-drop", "--security-opt",
+    "--log-driver", "--log-opt", "--pid", "--ipc", "--uts", "--cgroupns", "--ulimit", "--gpus",
+    "--runtime", "--stop-signal", "--stop-timeout", "--volumes-from", "--cidfile", "--health-cmd",
+    "--userns", "--volume-driver", "--mac-address", "--memory-reservation", "--blkio-weight",
+    "--cpu-shares", "--cpu-period", "--cpu-quota", "--dns-opt", "--dns-search", "--group-add",
+    "--isolation", "--link",
+}
+DOCKER_BUILD_VAL_OPTS = {
+    "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
+    "--cache-to", "--secret", "--ssh", "--network", "--builder", "--progress", "--iidfile",
+    "--metadata-file", "--label", "--add-host", "--shm-size", "--ulimit", "--memory", "-m",
+    "--build-context", "--attest", "--sbom", "--provenance",
+}
+PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
+TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
+
+
+def _docker_subcommand(dwords):
+    exe = os.path.basename(dwords[0])
+    if exe not in DOCKER_RUNNERS:
+        return None, None
+    i, n = 1, len(dwords)
+
+    def next_sub(val_opts):
+        nonlocal i
+        while i < n and dwords[i].startswith("-"):
+            opt = dwords[i]
+            i += 2 if ("=" not in opt and opt in val_opts and i + 1 < n) else 1
+        if i >= n:
+            return None
+        sub = dwords[i]
+        i += 1
+        return sub
+
+    if exe == "docker-compose":
+        return ("run", dwords[i:]) if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else (None, None)
+    sub = next_sub(DOCKER_GLOBAL_VAL_OPTS)
+    if sub == "container":
+        sub = next_sub(set())
+    elif sub == "image":
+        sub = next_sub(set())
+        return ("build", dwords[i:]) if sub == "build" else (None, None)
+    elif sub == "buildx":
+        sub = next_sub({"--builder"})
+        return ("build", dwords[i:]) if sub == "build" else (None, None)
+    if sub in ("run", "create"):
+        return "run", dwords[i:]
+    if sub == "cp":
+        return "cp", dwords[i:]
+    if sub == "build":
+        return "build", dwords[i:]
+    if sub == "compose":
+        csub = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        return ("run", dwords[i:]) if csub == "run" else (None, None)
+    return None, None
+
+
+def _is_docker_mount_flag(tok):
+    if tok in ("-v", "--volume", "--mount") or tok.startswith(("--volume=", "--mount=", "-v")):
+        return True
+    if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
+        for ch in tok[1:]:
+            if ch == "v":
+                return True
+            if ch in DOCKER_RUN_SHORT_VAL:
+                return False
+    return False
+
+
+def _docker_mounts(run_args):
+    mounts = []
+    i, n = 0, len(run_args)
+    while i < n:
+        a = run_args[i]
+        if a == "--" or not a.startswith("-") or a == "-":
+            break                               # image/service operand reached: stop before container command args
+        spec = kind = None
+        if a == "--volume" and i + 1 < n:
+            spec, kind, i = run_args[i + 1], "vol", i + 2
+        elif a.startswith("--volume="):
+            spec, kind, i = a.split("=", 1)[1], "vol", i + 1
+        elif a == "--mount" and i + 1 < n:
+            spec, kind, i = run_args[i + 1], "mount", i + 2
+        elif a.startswith("--mount="):
+            spec, kind, i = a.split("=", 1)[1], "mount", i + 1
+        elif a.startswith("--"):
+            if "=" not in a and a in DOCKER_RUN_LONG_VAL and i + 1 < n and not _is_docker_mount_flag(run_args[i + 1]):
+                i += 2
+            else:
+                i += 1
+            continue
+        else:
+            consumed = False
+            for k in range(1, len(a)):
+                ch = a[k]
+                if ch == "v":
+                    tail = a[k + 1:]
+                    if tail:
+                        spec, kind, i = (tail[1:] if tail.startswith("=") else tail), "vol", i + 1
+                    elif i + 1 < n:
+                        spec, kind, i = run_args[i + 1], "vol", i + 2
+                    else:
+                        i += 1
+                    consumed = True
+                    break
+                if ch in DOCKER_RUN_SHORT_VAL:
+                    i += (2 if k + 1 == len(a) and i + 1 < n else 1)
+                    consumed = True
+                    break
+            if not consumed:
+                i += 1
+                continue
+        if kind == "vol" and spec:
+            parts = spec.split(":")
+            if len(parts) < 2 or not parts[0]:
+                continue
+            opts = [o.strip().lower() for o in parts[2].split(",")] if len(parts) >= 3 else []
+            is_ro = bool(set(opts) & {"ro", "readonly"}) and ("rw" not in opts)
+            mounts.append((parts[0], is_ro))
+        elif kind == "mount" and spec and "=" in spec:
+            parts = [p.strip() for p in spec.split(",") if p.strip()]
+            kv = {k.strip().lower(): v.strip() for p in parts if "=" in p for k, v in [p.split("=", 1)]}
+            src = kv.get("source") or kv.get("src") or ""
+            mtype = kv.get("type", "volume").lower()
+            is_ro = False
+            explicit_rw = False
+            for p in parts:
+                pl = p.lower()
+                if pl in ("ro", "readonly"):
+                    is_ro = True
+                elif pl == "rw":
+                    explicit_rw = True
+                elif "=" in pl:
+                    pk, pv = (x.strip() for x in pl.split("=", 1))
+                    if pk in ("ro", "readonly"):
+                        if pv in ("true", "1"):
+                            is_ro = True
+                        elif pv in ("false", "0"):
+                            is_ro = False
+                            explicit_rw = True
+            if explicit_rw:
+                is_ro = False
+            if src and (mtype == "bind" or "/" in src or src in (".", "..") or src.startswith(("~", "$", "`"))):
+                mounts.append((src, is_ro))
+    return mounts
+
+
+def _docker_cp_targets(cp_args):
+    pos = []
+    after_dd = False
+    for a in cp_args:
+        if not after_dd and a == "--":
+            after_dd = True
+            continue
+        if not after_dd and a.startswith("-") and a != "-":
+            continue
+        pos.append(a)
+    if len(pos) >= 2 and ":" in pos[0] and ":" not in pos[1] and pos[1] != "-":
+        return [pos[1]]
+    return []
+
+
+def _docker_build_outputs(build_args):
+    targets = []
+    i, n = 0, len(build_args)
+    while i < n:
+        a = build_args[i]
+        if a == "--":
+            break
+        spec = None
+        if a in ("-o", "--output") and i + 1 < n:
+            spec, i = build_args[i + 1], i + 2
+        elif a.startswith(("--output=", "-o=")):
+            spec, i = a.split("=", 1)[1], i + 1
+        elif a.startswith("-") and not a.startswith("--") and len(a) > 1 and "o" in a[1:]:
+            pos_o = a.index("o", 1)
+            tail = a[pos_o + 1:]
+            if tail:
+                spec, i = (tail[1:] if tail.startswith("=") else tail), i + 1
+            elif i + 1 < n:
+                spec, i = build_args[i + 1], i + 2
+            else:
+                i += 1
+        elif a in DOCKER_BUILD_VAL_OPTS and i + 1 < n:
+            i += 2
+            continue
+        else:
+            i += 1
+            continue
+        if not spec or spec == "-":
+            continue
+        if "=" in spec:
+            kv = {k.strip().lower(): v.strip() for p in spec.split(",") if "=" in p for k, v in [p.split("=", 1)]}
+            dest = kv.get("dest", "")
+            if dest and dest != "-":
+                targets.append(dest)
+        else:
+            targets.append(spec)
+    return targets
+
+
+def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected, read_only, scope, allow_named=False):
+    if allow_named and "/" not in host_path and not host_path.startswith((".", "~", "$", "`")) \
+            and not os.path.exists(os.path.join(cwd, host_path)) \
+            and not any(p.lower() == host_path.lower() or p.lower().startswith(host_path.lower() + "/") for p in protected):
+        return None
+    home = os.path.expanduser("~")
+    exp = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, host_path))
+    exp = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, exp))
+    if "$" in exp or "`" in exp:
+        return (f"{action_desc} with unexpanded host path {host_path} may modify protected gauntlet paths. "
+                f"Use :ro or a specific non-protected directory.")
+    real_src = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
+    ctx.relative(real_src, cwd)
+    roots = [os.path.realpath(ctx.project)] + [r for r in (ctx._worktrees or [])]
+    if any(within(r, real_src) is not None for r in roots):
+        return (f"{action_desc} targeting the repository root ({host_path}) exposes gauntlet/ and protected files "
+                f"to writes. Use :ro or a specific non-protected subdirectory.")
+    reason = write_violation(agent, real_src, cwd, ctx, protected, read_only, scope, f"{action_desc} {host_path}")
+    if reason:
+        return reason
+    for p in protected:
+        p_real = os.path.realpath(os.path.join(ctx.project, p.rstrip("/")))
+        if within(p_real, real_src) is not None:
+            return protected_reason(agent, p, ctx)
+    reason = user_config_reason(real_src, candidates(cwd, ctx.project))
+    if reason:
+        return reason
+    for entry, whose, why, _ in USER_CONFIG:
+        shown, place = user_config_place(entry)
+        if place and within(place, real_src) is not None:
+            return f"{action_desc} targeting {host_path} exposes {shown} ({whose})."
+    return None
+
+
+def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope):
+    """Refuse docker run/create/compose run writable bind mounts, docker cp into protected host paths, and
+    docker build/buildx --output writing into protected paths or the repository root."""
+    dwords = words_of(raw) if raw else words
+    if not dwords:
+        return None
+    action, action_args = _docker_subcommand(dwords)
+    if action is None:
+        return None
+    if action == "run":
+        for host_src, is_ro in _docker_mounts(action_args):
+            if is_ro:
+                continue
+            reason = _check_docker_host_target(
+                host_src, "Mounting into container without :ro", agent, cwd, ctx, protected, read_only, scope, allow_named=True
+            )
+            if reason:
+                return reason
+    elif action == "cp":
+        for dst in _docker_cp_targets(action_args):
+            reason = _check_docker_host_target(
+                dst, "Copying from container into", agent, cwd, ctx, protected, read_only, scope
+            )
+            if reason:
+                return reason
+    elif action == "build":
+        for dest in _docker_build_outputs(action_args):
+            reason = _check_docker_host_target(
+                dest, "Exporting docker build output into", agent, cwd, ctx, protected, read_only, scope
+            )
+            if reason:
+                return reason
     return None
 
 
@@ -8938,14 +9897,37 @@ def git_human_only(args, ctx, cwd):
     if sub == "commit" and any(long_opt(a, "--amend", 4) for a in commit_options(rest)):
         return "git commit --amend rewrites history (the approved spec commit must stay as it is). Make a new commit."
     if sub == "push":
+        push_val_opts = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
+        opts, pos, after_dd, idx = [], [], False, 0
+        while idx < len(rest):
+            a = rest[idx]
+            if not after_dd and a == "--":
+                after_dd = True
+                idx += 1
+                continue
+            if not after_dd and a.startswith("-"):
+                opts.append(a)
+                if a in push_val_opts and idx + 1 < len(rest):
+                    idx += 2
+                    continue
+                idx += 1
+                continue
+            pos.append(a)
+            idx += 1
         if any(a.startswith("--force") or long_opt(a, "--force", 5)
-               or (a.startswith("-") and not a.startswith("--") and "f" in a[1:]) for a in rest):
+               or (a.startswith("-") and not a.startswith("--") and not a.startswith("-o") and "f" in a[1:]) for a in opts):
             return "Force-pushing is reserved for the human."
+        if any(long_opt(a, "--delete", 4)
+               or (a.startswith("-") and not a.startswith("--") and not a.startswith("-o") and "d" in a[1:]) for a in opts):
+            return "Deleting remote branches or tags (git push --delete / -d) is reserved for the human."
         # --branches is git's own alias of --all (2.43); every prefix from --m / --a / --b on means one of them
-        if any(long_opt(a, "--mirror", 3) or long_opt(a, "--all", 3) or long_opt(a, "--branches", 3) for a in rest):
+        if any(long_opt(a, "--mirror", 3) or long_opt(a, "--all", 3) or long_opt(a, "--branches", 3) for a in opts):
             return ("git push --mirror/--all rewrites every ref including the base branch. "
                     "Reserved for the human. Push your own branch only.")
-        refspecs = [a for a in rest if not a.startswith("-")][1:]   # after the remote name
+        has_repo_opt = any(a == "--repo" or a.startswith("--repo=") for a in opts)
+        refspecs = pos if has_repo_opt else pos[1:]   # after the remote name
+        if any(a.startswith(":") or a.startswith("+:") for a in refspecs):
+            return "Deleting remote branches or tags (git push <remote> :<ref>) is reserved for the human."
         if any(a.startswith("+") or a == ctx.base_branch or a.endswith(":" + ctx.base_branch)
                or a.endswith("/" + ctx.base_branch) for a in refspecs):
             return f"Pushing to {ctx.base_branch} is the human's decision (merge the PR). Push your own branch only."
@@ -11484,6 +12466,45 @@ def guard_tests(repo):
     expect_deny(repo, "push to main", "main", "Bash", command="git push origin main")
     expect_deny(repo, "push HEAD:main", "main", "Bash", command="git push origin HEAD:main")
     expect_deny(repo, "push +refspec", "main", "Bash", command="git push origin +claude/feature-x")
+    expect_deny(repo, "push --delete before remote", "main", "Bash", command="git push --delete origin claude/feature-x")
+    expect_deny(repo, "push origin --delete after remote", "main", "Bash", command="git push origin --delete claude/feature-x")
+    expect_deny(repo, "push origin -d after remote", "main", "Bash", command="git push origin -d claude/feature-x")
+    expect_deny(repo, "push origin -ud bundled delete", "main", "Bash", command="git push origin -ud claude/feature-x")
+    expect_deny(repo, "push origin :refspec delete", "main", "Bash", command="git push origin :claude/feature-x")
+    expect_deny(repo, "push origin -- :refspec delete", "main", "Bash", command="git push origin -- :refs/heads/feature-x")
+    expect_allow(repo, "push -o option with d allowed", "main", "Bash", command="git push -o merge_request.draft origin HEAD")
+    # --- hardening: docker run / create / compose run writable mounts of repo root or protected kit paths
+    expect_deny(repo, "docker run mount repo root dot", "main", "Bash", command="docker run --rm -v .:/work alpine sh")
+    expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
+    expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
+                command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
+    expect_deny(repo, "docker run -dv clustered short flags", "main", "Bash", command="docker run -dv .:/w alpine sh")
+    expect_deny(repo, "docker run -tv attached spec", "main", "Bash", command="docker run -tv.:/w alpine sh")
+    expect_deny(repo, "docker run mount :ro,rw contradiction", "main", "Bash", command="docker run -v .:/w:ro,rw alpine sh")
+    expect_deny(repo, "docker run --mount ro=true,ro=false", "main", "Bash", command="docker run --mount type=bind,source=.,target=/w,ro=true,ro=false alpine sh")
+    expect_deny(repo, "docker run --mount readonly=0", "main", "Bash", command="docker run --mount type=bind,source=.,target=/w,readonly=0 alpine sh")
+    expect_deny(repo, "docker cp into gauntlet", "main", "Bash", command="docker cp ctr:/tmp/evil gauntlet/hooks/guard.py")
+    expect_deny(repo, "docker container cp into repo root", "main", "Bash", command="docker container cp ctr:/tmp/x .")
+    expect_deny(repo, "docker cp into ~/.claude", "main", "Bash", command="docker cp ctr:/tmp/x ~/.claude/settings.json")
+    expect_deny(repo, "docker build -o into repo root", "main", "Bash", command="docker build -o . .")
+    expect_deny(repo, "docker buildx build --output into gauntlet", "main", "Bash", command="docker buildx build --output type=local,dest=gauntlet .")
+    expect_allow(repo, "docker cp from host into container", "main", "Bash", command="docker cp src/App.java ctr:/work/")
+    expect_allow(repo, "docker cp into build dir", "main", "Bash", command=f"docker cp ctr:/tmp/out.txt {M}build/out.txt")
+    expect_allow(repo, "docker build -o into build dir", "main", "Bash", command=f"docker build -o {M}build/out .")
+    expect_deny(repo, "docker run mount repo root $PWD", "main", "Bash", command='docker run --rm -v "$PWD:/work" alpine sh')
+    expect_deny(repo, "docker run mount repo root $(pwd)", "main", "Bash", command='docker run --rm -v "$(pwd):/work" alpine sh')
+    expect_deny(repo, "docker run mount gauntlet dir", "main", "Bash", command="docker run --rm --volume ./gauntlet:/g alpine sh")
+    expect_deny(repo, "docker run --mount bind repo root", "main", "Bash", command="docker run --mount type=bind,source=.,target=/work alpine sh")
+    expect_deny(repo, "docker run mount parent of workflow (.github)", "main", "Bash", command="docker run -v .github:/gh alpine sh")
+    expect_deny(repo, "docker create mount repo root", "main", "Bash", command="docker create -v .:/work alpine")
+    expect_deny(repo, "docker compose run mount repo root", "main", "Bash", command="docker compose run -v .:/work app sh")
+    expect_deny(repo, "docker run mount ~/.gradle writable", "main", "Bash", command="docker run -v ~/.gradle:/g alpine sh")
+    expect_allow(repo, "docker run mount repo root :ro", "main", "Bash", command="docker run --rm -v .:/work:ro alpine sh")
+    expect_allow(repo, "docker run --mount bind readonly", "main", "Bash", command="docker run --mount type=bind,src=.,dst=/work,readonly alpine sh")
+    expect_allow(repo, "docker run mount build dir writable", "main", "Bash", command=f'docker run --rm -v "{M}build:/out" alpine sh')
+    expect_allow(repo, "docker run mount docker.sock", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine ps")
+    expect_allow(repo, "docker run named volume", "main", "Bash", command="docker run --rm -v pgdata:/var/lib/postgresql/data postgres")
+    expect_allow(repo, "docker run grep -v inside container", "main", "Bash", command="docker run --rm alpine grep -v foo /etc/hosts")
     expect_deny(repo, "reset --hard revision", "main", "Bash", command="git reset --hard origin/main")
     expect_deny(repo, "reset HEAD~1", "main", "Bash", command="git reset HEAD~1")
     expect_deny(repo, "reset --soft", "main", "Bash", command="git reset --soft HEAD^")
@@ -11581,6 +12602,18 @@ def guard_tests(repo):
                  command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base origin/main')
     expect_allow(repo, "reviewer prose_check.py relative with -I -B", "reviewer", "Bash",
                  command="python3 -I -B gauntlet/tools/prose_check.py README.md")
+    expect_allow(repo, "reviewer symbol_map.py via git show-toplevel", "reviewer", "Bash",
+                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py" --endpoints')
+    expect_allow(repo, "reviewer symbol_map.py relative with -I -B", "reviewer", "Bash",
+                 command="python3 -I -B gauntlet/tools/symbol_map.py --symbol Prices")
+    expect_allow(repo, "checker symbol_map.py via git show-toplevel", "checker", "Bash",
+                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py" --callers Prices')
+    expect_allow(repo, "checker symbol_map.py relative with -I -B", "checker", "Bash",
+                 command="python3 -I -B gauntlet/tools/symbol_map.py --package com.example")
+    expect_deny(repo, "reviewer symbol_map.py redirect into repo denied", "reviewer", "Bash",
+                command="python3 -I -B gauntlet/tools/symbol_map.py --endpoints > README.md")
+    expect_deny(repo, "checker symbol_map.py redirect into repo denied", "checker", "Bash",
+                command="python3 -I -B gauntlet/tools/symbol_map.py --symbol Prices > README.md")
     expect_allow(repo, "reviewer stop_gate.py --diff-digest", "reviewer", "Bash",
                  command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --list')
     expect_allow(repo, "reviewer command -v python3", "reviewer", "Bash",
@@ -15034,7 +16067,8 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 [ -d gauntlet/claude ] || { echo "gauntlet/claude/ is missing - already installed?" >&2; exit 1; }
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
-                gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py; do
+                gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
+                gauntlet/tools/symbol_map.py; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -15344,7 +16378,7 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
-# Stock SHA-256 digests shipped in releases through 4.11.0, so a clean upgrade from any unmodified prior release
+# Stock SHA-256 digests shipped in releases through 4.12.0, so a clean upgrade from any unmodified prior release
 # refreshes managed roles and workflows in place even if .claude/.gauntlet-manifest.json is absent.
 STOCK_SHA256 = {
     ".claude/agents/specifier.md": {
@@ -15372,6 +16406,7 @@ STOCK_SHA256 = {
         "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
         "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
         "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
+        "d156c7c7dee327ae66a485fd7d45b7c7ac89b313b9372e0da8fbedffb0cfa959",
         "dac111e592c8cc946a2b8028c5344c0fc13cc32c424f6e59b5b8313207da0644",
         "f80b45a54ab79f687b129c6fdce52cebea490a145386f896c032a23eb032fb81",
         "fcd140ed70fd847760df75b0ea115c71f7133564f53d67cb6f6ff3eace6f4a55",
@@ -15479,7 +16514,7 @@ else
   printf '@gauntlet/CLAUDE.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -15606,16 +16641,18 @@ NEXT
    `python3 gauntlet/tools/report_check.py --run <отчёт>` — проверяет форму отчёта и каждую цитату против
    `git show <ревизия>:<путь>`, а с `--run` повторяет команды только для чтения из разрешённого списка и сравнивает
    коды выхода и процитированные строки вывода. В списке программы `git`, `grep`, `egrep`, `fgrep`, `rg`, `find`,
-   `wc`, `ls`, `cat`, `head`, `tail`, `sed`, `sort`, `uniq`, `javap` и `python3 … gauntlet/tools/prose_check.py`
-   (исполняется доверенная копия `prose_check.py` рядом с `report_check.py` с белым списком флагов `--base`, `--json`,
-   `--` и путей внутри репозитория; если `report_check.py` запущен изнутри самой проверяемой копии, SHA-256
-   `prose_check.py` сверяется с базовой ревизией `<merge-base(baseRef, HEAD)>:gauntlet/tools/prose_check.py`, а при
-   отличии или отсутствии команда пропускается с кодом 3), у каждой — свои запреты опций. Повтор — только
+   `wc`, `ls`, `cat`, `head`, `tail`, `sed`, `sort`, `uniq`, `javap`, `python3 … gauntlet/tools/prose_check.py` и
+   `python3 … gauntlet/tools/symbol_map.py` (исполняется доверенная копия рядом с `report_check.py` с `--repo <корень>`
+   и белым списком флагов: для `prose_check.py` — `--base`, `--json`, `--` и пути внутри репозитория; для
+   `symbol_map.py` — `--module`, `--package`, `--symbol`, `--callers`, `--endpoints`, `--max-items`, `--json` и `--repo .`;
+   если `report_check.py` запущен изнутри самой проверяемой копии, SHA-256 скрипта сверяется с базовой ревизией
+   `<merge-base(baseRef, HEAD)>:gauntlet/tools/<скрипт>`, а при отличии или отсутствии команда пропускается с кодом 3), у
+   каждой — свои запреты опций. Повтор — только
    когда HEAD — ревизия отчёта и рабочее дерево чистое (`git status --porcelain` пуст), из корня и без оболочки.
    Код 0 — форма верна, расхождений нет и каждая команда повторена; 1 — ошибка формы или расхождение; 3 —
    расхождений нет, но не всё перепроверено: каждая команда под «НЕ ПЕРЕЗАПУСКАЛАСЬ» названа с причиной; 2 — ошибка
    вызова или среды. На ревизии чужой ветки/PR (и при коде 3 из-за HEAD, дерева или изменённого в ветке
-   `prose_check.py`) принимающий готовит `git worktree add --detach <копия> <ревизия>` и запускает
+   `prose_check.py` / `symbol_map.py`) принимающий готовит `git worktree add --detach <копия> <ревизия>` и запускает
    `python3 <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии
    (а не `report_check.py` из `<копия>`); план и журнал приёмки держат вне рабочего дерева. Есть журнал вызовов сабагента (в Claude Code —
    транскрипт сабагента `~/.claude/projects/<проект>/<сессия>/subagents/agent-<id>.jsonl`, у CLI — поток `--json`
@@ -15711,6 +16748,9 @@ NEXT
 
 ### 4.1. Карта кода по срезу
 Цель — точки изменения, потоки, конфигурация и тестовый каркас среза. Входы — срез, изменяемые API и свойства.
+Начни с детерминированного read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"`
+(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`), затем
+подтверждай детали адресным чтением и `git grep`/`rg` (для SpEL, строк конфигурации и динамических вызовов).
 Чек-лист:
 1. точки входа среза (`файл:строка`);
 2. все вызовы изменяемого API: поиск по имени, по ссылке на метод (`::имя`), по строкам конфигурации и SpEL — с
@@ -28094,21 +29134,30 @@ def no_check(args):
 
 
 PROSE_CHECK_REL = "gauntlet/tools/prose_check.py"
+SYMBOL_MAP_REL = "gauntlet/tools/symbol_map.py"
 TRUSTED_PROSE_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prose_check.py")
+TRUSTED_SYMBOL_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "symbol_map.py")
+TRUSTED_KIT_TOOLS = {
+    PROSE_CHECK_REL: ("prose_check.py", TRUSTED_PROSE_CHECK),
+    SYMBOL_MAP_REL: ("symbol_map.py", TRUSTED_SYMBOL_MAP),
+}
 SAFE_PYTHON_SHORT_FLAGS = frozenset("IBEsSuqO")
-PROSE_CHECK_PROJECT_VAR = re.compile(
+KIT_TOOL_PROJECT_VAR = re.compile(
     r"^(\s*python3(?:\s+-[IBEsSuqO]+)*\s+)"
-    r'(?:"\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\}|\(git[ \t]+rev-parse[ \t]+--show-toplevel\))/gauntlet/tools/prose_check\.py"'
-    r"|\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\}|\(git[ \t]+rev-parse[ \t]+--show-toplevel\))/gauntlet/tools/prose_check\.py)"
+    r'(?:"\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\}|\(git[ \t]+rev-parse[ \t]+--show-toplevel\))/(gauntlet/tools/(?:prose_check|symbol_map)\.py)"'
+    r"|\$(?:CLAUDE_PROJECT_DIR|\{CLAUDE_PROJECT_DIR\}|\(git[ \t]+rev-parse[ \t]+--show-toplevel\))/(gauntlet/tools/(?:prose_check|symbol_map)\.py))"
     r"(?=$|[ \t])"
 )
 
 
-def normalize_prose_check_command(command):
-    """Expand a leading "$CLAUDE_PROJECT_DIR/gauntlet/tools/prose_check.py" or
-    "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" token to its repo-relative path before
-    split_words(), while leaving every other '$' or shell construct rejected."""
-    return PROSE_CHECK_PROJECT_VAR.sub(r"\1" + PROSE_CHECK_REL, command, count=1)
+def normalize_kit_tool_command(command):
+    """Expand a leading "$CLAUDE_PROJECT_DIR/gauntlet/tools/{prose_check,symbol_map}.py" or
+    "$(git rev-parse --show-toplevel)/gauntlet/tools/{prose_check,symbol_map}.py" token to its repo-relative path
+    before split_words(), while leaving every other '$' or shell construct rejected."""
+    return KIT_TOOL_PROJECT_VAR.sub(lambda m: m.group(1) + (m.group(2) or m.group(3)), command, count=1)
+
+
+normalize_prose_check_command = normalize_kit_tool_command
 
 
 def check_prose_file_arg(arg):
@@ -28122,22 +29171,7 @@ def check_prose_file_arg(arg):
     return None
 
 
-def parse_prose_check_args(args):
-    """(script_args, None) when `python3 <args>` is a safe read-only prose_check.py call, else (None, reason)."""
-    i = 0
-    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
-        opt = args[i]
-        if opt.startswith("--") or len(opt) < 2 or not (set(opt[1:]) <= SAFE_PYTHON_SHORT_FLAGS):
-            return None, (f"«python3 {opt}» - не из списка программ только для чтения "
-                          f"(разрешён только python3 {PROSE_CHECK_REL} без опасных флагов)")
-        i += 1
-    if i >= len(args):
-        return None, "«python3» без скрипта - не из списка программ только для чтения"
-    script = args[i]
-    if script not in (PROSE_CHECK_REL, "./" + PROSE_CHECK_REL):
-        return None, (f"«python3 {script}» - не из списка программ только для чтения "
-                      f"(разрешён только {PROSE_CHECK_REL})")
-    raw_args = args[i + 1:]
+def _parse_prose_args(raw_args):
     clean = []
     after_dd = False
     j = 0
@@ -28183,8 +29217,78 @@ def parse_prose_check_args(args):
     return clean, None
 
 
+def _parse_symbol_map_args(raw_args):
+    clean = []
+    j = 0
+    val_opts = ("--module", "--package", "--symbol", "--callers", "--max-items", "--repo")
+    while j < len(raw_args):
+        a = raw_args[j]
+        if a in ("--endpoints", "--json"):
+            clean.append(a)
+            j += 1
+            continue
+        matched = next((opt for opt in val_opts if a == opt or a.startswith(opt + "=")), None)
+        if matched:
+            if a == matched:
+                if j + 1 >= len(raw_args):
+                    return None, f"опция symbol_map.py «{matched}» без значения"
+                val = raw_args[j + 1]
+                j += 2
+            else:
+                val = a[len(matched) + 1:]
+                j += 1
+            if not val or "\x00" in val or val.startswith("-"):
+                return None, f"недопустимое значение «{matched} {val}» у symbol_map.py"
+            if matched == "--repo":
+                norm_repo = os.path.normpath(val.replace("\\", "/"))
+                if os.path.isabs(val) or norm_repo != ".":
+                    return None, (f"опция symbol_map.py «--repo {val}» не входит в белый список повтора "
+                                  "(допускается только корень проверяемого репозитория «.»)")
+                continue
+            if matched == "--module":
+                if os.path.isabs(val):
+                    return None, f"путь --module symbol_map.py «{val}» должен быть относительным внутри репозитория"
+                norm_mod = os.path.normpath(val.replace("\\", "/"))
+                if norm_mod == ".." or norm_mod.startswith("../"):
+                    return None, f"путь --module symbol_map.py «{val}» выходит за пределы репозитория"
+            elif matched == "--package":
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", val):
+                    return None, f"недопустимое имя пакета «--package {val}» у symbol_map.py"
+            elif matched == "--max-items":
+                if not val.isdigit() or not (1 <= int(val) <= 2000):
+                    return None, f"недопустимое значение «--max-items {val}» у symbol_map.py (ожидается 1..2000)"
+            clean.extend([matched, val])
+            continue
+        return None, (f"аргумент symbol_map.py «{a}» не входит в белый список повтора "
+                      "(разрешены только --module, --package, --symbol, --callers, --endpoints, --max-items, --json, --repo .)")
+    return clean, None
+
+
+def parse_kit_python_args(args):
+    """(tool_rel, script_args, None) when `python3 <args>` is a safe read-only kit tool call, else (None, None, reason)."""
+    i = 0
+    while i < len(args) and args[i].startswith("-") and args[i] not in ("-", "--"):
+        opt = args[i]
+        if opt.startswith("--") or len(opt) < 2 or not (set(opt[1:]) <= SAFE_PYTHON_SHORT_FLAGS):
+            return None, None, (f"«python3 {opt}» - не из списка программ только для чтения "
+                                f"(разрешены только python3 {PROSE_CHECK_REL} и {SYMBOL_MAP_REL} без опасных флагов)")
+        i += 1
+    if i >= len(args):
+        return None, None, "«python3» без скрипта - не из списка программ только для чтения"
+    script = args[i]
+    raw_args = args[i + 1:]
+    if script in (PROSE_CHECK_REL, "./" + PROSE_CHECK_REL):
+        clean, err = _parse_prose_args(raw_args)
+        return (PROSE_CHECK_REL, clean, None) if err is None else (None, None, err)
+    if script in (SYMBOL_MAP_REL, "./" + SYMBOL_MAP_REL):
+        clean, err = _parse_symbol_map_args(raw_args)
+        return (SYMBOL_MAP_REL, clean, None) if err is None else (None, None, err)
+    return None, None, (f"«python3 {script}» - не из списка программ только для чтения "
+                        f"(разрешены только {PROSE_CHECK_REL} и {SYMBOL_MAP_REL})")
+
+
 def check_python3(args):
-    _, reason = parse_prose_check_args(args)
+    _, _, reason = parse_kit_python_args(args)
     return reason
 
 
@@ -28286,15 +29390,23 @@ def read_base_ref(repo_root):
     return value
 
 
-def verify_in_repo_prose_check(repo, prose_path):
+def in_repo_tool_changed_msg(tool_rel):
+    return (
+        f"{os.path.basename(tool_rel)} в рабочей копии изменён относительно базовой ревизии — "
+        "запустите report_check.py из доверенной базовой копии с --repo <копия>"
+    )
+
+
+def verify_in_repo_tool(repo, tool_rel, tool_path):
+    msg = in_repo_tool_changed_msg(tool_rel)
     try:
-        with open(prose_path, "rb") as f:
+        with open(tool_path, "rb") as f:
             disk_sha = hashlib.sha256(f.read()).hexdigest()
     except OSError:
-        return IN_REPO_PROSE_CHANGED
+        return msg
     base_ref = read_base_ref(repo.root)
     if not base_ref:
-        return IN_REPO_PROSE_CHANGED
+        return msg
     code, mb, _ = run_git(repo.root, "merge-base", base_ref, "HEAD")
     if (code != 0 or not mb) and base_ref == "origin/main":
         main_sha = repo.commit("main")
@@ -28302,16 +29414,20 @@ def verify_in_repo_prose_check(repo, prose_path):
         if main_sha and head_sha and main_sha != head_sha:
             code, mb, _ = run_git(repo.root, "merge-base", "main", "HEAD")
     if code != 0 or not mb:
-        return IN_REPO_PROSE_CHANGED
-    bcode, bdata, _ = run_git(repo.root, "cat-file", "blob", f"{mb}:{PROSE_CHECK_REL}", binary=True)
+        return msg
+    bcode, bdata, _ = run_git(repo.root, "cat-file", "blob", f"{mb}:{tool_rel}", binary=True)
     if bcode != 0 or hashlib.sha256(bdata).hexdigest() != disk_sha:
-        return IN_REPO_PROSE_CHANGED
+        return msg
     return None
+
+
+def verify_in_repo_prose_check(repo, prose_path):
+    return verify_in_repo_tool(repo, PROSE_CHECK_REL, prose_path)
 
 
 def runnable(command, root, repo=None):
     """(argv, None) for a command that may be re-run, else (None, reason)."""
-    words, reason = split_words(normalize_prose_check_command(command))
+    words, reason = split_words(normalize_kit_tool_command(command))
     if reason:
         return None, reason
     if not words:
@@ -28332,16 +29448,17 @@ def runnable(command, root, repo=None):
     if not found:
         return None, f"программа «{program}» не найдена в PATH"
     if program == "python3":
-        script_args, _ = parse_prose_check_args(args)
-        if not os.path.isfile(TRUSTED_PROSE_CHECK):
-            return None, f"доверенная копия prose_check.py рядом с report_check.py не найдена ({TRUSTED_PROSE_CHECK})"
+        tool_rel, script_args, _ = parse_kit_python_args(args)
+        tool_name, trusted_path = TRUSTED_KIT_TOOLS[tool_rel]
+        if not os.path.isfile(trusted_path):
+            return None, f"доверенная копия {tool_name} рядом с report_check.py не найдена ({trusted_path})"
         checked_repo = repo if repo is not None else Repo(root)
-        if checked_repo.git and checked_repo.inside(TRUSTED_PROSE_CHECK):
-            untrusted_reason = verify_in_repo_prose_check(checked_repo, TRUSTED_PROSE_CHECK)
+        if checked_repo.git and checked_repo.inside(trusted_path):
+            untrusted_reason = verify_in_repo_tool(checked_repo, tool_rel, trusted_path)
             if untrusted_reason:
                 return None, untrusted_reason
         real_root = os.path.realpath(root)
-        return [found, "-I", "-B", TRUSTED_PROSE_CHECK, "--repo", real_root, *script_args], None
+        return [found, "-I", "-B", trusted_path, "--repo", real_root, *script_args], None
     if program == "git":
         # log.diffMerges=remerge in a config would make `git log -m` write temporary objects, as --remerge-diff does;
         # diff.<driver>.textconv in a config runs an external converter on show, log, blame and grep unless disabled
@@ -28962,4 +30079,1127 @@ if __name__ == "__main__":
     sys.exit(main())
 
 ===== END FILE gauntlet/tools/report_check.py =====
+
+===== BEGIN FILE gauntlet/tools/symbol_map.py =====
+#!/usr/bin/env python3
+"""Deterministic read-only symbol, caller, package and endpoint index for Java/Kotlin repositories.
+
+  python3 gauntlet/tools/symbol_map.py [--repo DIR] [--module REL_DIR]... [--package PKG]
+      [--symbol QUERY | --callers SYMBOL | --endpoints] [--max-items N] [--json]
+
+Never writes to the working tree or `.git/`. Masks comments and string/text-block literals before
+scanning declarations, imports, annotations and references. External symlinks are skipped with a
+warning on stderr.
+
+Exit codes: 0 - success (including 0 matches); 2 - invalid CLI arguments or path outside --repo.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+
+DEFAULT_MAX_ITEMS = 200
+MAX_ITEMS_LIMIT = 2000
+MAX_FILE_BYTES = 8 << 20  # 8 MiB safety cap per source file
+SUPPORTED_EXTS = (".java", ".kt")
+IGNORED_DIRS = frozenset({
+    ".git",
+    "build",
+    ".gradle",
+    "node_modules",
+    "target",
+    ".venv",
+    "gauntlet",
+    "__pycache__",
+    ".idea",
+    ".vscode",
+})
+PROPERTIES_REL = "gauntlet/config/gauntlet.properties"
+PROPERTY_RE = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
+
+
+class UsageError(Exception):
+    pass
+
+
+class StrictParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise UsageError(message)
+
+
+def is_inside(real_path, repo_real):
+    return real_path == repo_real or real_path.startswith(repo_real + os.sep)
+
+
+def read_text_safe(path):
+    try:
+        st = os.stat(path)
+        if st.st_size > MAX_FILE_BYTES:
+            return None
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def parse_properties(text):
+    props = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "#!":
+            continue
+        m = PROPERTY_RE.match(line)
+        if m:
+            props[m.group(1)] = m.group(2).strip()
+    return props
+
+
+def read_base_package(repo_real, modules):
+    def load_prop(rel):
+        p = os.path.join(repo_real, *rel.split("/"))
+        if not os.path.isfile(p):
+            return {}
+        rp = os.path.realpath(p)
+        if not is_inside(rp, repo_real):
+            return {}
+        txt = read_text_safe(rp)
+        return parse_properties(txt) if txt is not None else {}
+
+    props = load_prop(PROPERTIES_REL)
+    if len(modules) == 1:
+        ov = load_prop(f"gauntlet/config/{modules[0]}/gauntlet.properties")
+        props.update(ov)
+    return (props.get("basePackage") or "").strip()
+
+
+def validate_module_dir(repo_real, raw_mod):
+    if not raw_mod or "\x00" in raw_mod:
+        raise UsageError(f"invalid --module path: {raw_mod!r}")
+    if os.path.isabs(raw_mod):
+        raise UsageError(f"--module must be relative to --repo: {raw_mod!r}")
+    norm = os.path.normpath(raw_mod.replace("\\", "/")).replace("\\", "/")
+    if norm == ".." or norm.startswith("../"):
+        raise UsageError(f"--module escapes repository root: {raw_mod!r}")
+    candidate = repo_real if norm == "." else os.path.join(repo_real, norm)
+    if not os.path.exists(candidate):
+        raise UsageError(f"--module does not exist: {raw_mod!r}")
+    real = os.path.realpath(candidate)
+    if not is_inside(real, repo_real):
+        raise UsageError(f"--module resolves outside repository root: {raw_mod!r}")
+    if not os.path.isdir(real):
+        raise UsageError(f"--module is not a directory: {raw_mod!r}")
+    rel = "." if real == repo_real else os.path.relpath(real, repo_real).replace(os.sep, "/")
+    return rel, real
+
+
+def discover_sources(repo_real, scan_roots):
+    """Return sorted list of (rel_posix_path, real_path) inside repo_real, skipping external symlinks."""
+    found = {}
+    warned = set()
+    for root in scan_roots:
+        for dirpath, dirs, filenames in os.walk(root, topdown=True, followlinks=False):
+            kept_dirs = []
+            for d in sorted(dirs):
+                if d in IGNORED_DIRS:
+                    continue
+                full_d = os.path.join(dirpath, d)
+                rel_d = os.path.relpath(full_d, repo_real).replace(os.sep, "/")
+                if os.path.islink(full_d):
+                    real_d = os.path.realpath(full_d)
+                    if not is_inside(real_d, repo_real):
+                        if rel_d not in warned:
+                            warned.add(rel_d)
+                            sys.stderr.write(f"symbol_map: warning: skipping symlink outside repository root: {rel_d}\n")
+                    continue
+                kept_dirs.append(d)
+            dirs[:] = kept_dirs
+            for name in sorted(filenames):
+                if not name.endswith(SUPPORTED_EXTS):
+                    continue
+                full_f = os.path.join(dirpath, name)
+                rel_f = os.path.relpath(full_f, repo_real).replace(os.sep, "/")
+                real_f = os.path.realpath(full_f)
+                if not is_inside(real_f, repo_real):
+                    if rel_f not in warned:
+                        warned.add(rel_f)
+                        sys.stderr.write(f"symbol_map: warning: skipping symlink outside repository root: {rel_f}\n")
+                    continue
+                if os.path.isfile(real_f):
+                    found[rel_f] = real_f
+    return sorted(found.items())
+
+
+def mask_code(raw, is_kotlin=False):
+    """Replace comments and string/char/text-block literals with spaces while keeping exact offsets and newlines."""
+    n = len(raw)
+    out = list(raw)
+    i = 0
+    while i < n:
+        c = raw[i]
+        nxt = raw[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            out[i] = " "
+            out[i + 1] = " "
+            i += 2
+            while i < n and raw[i] != "\n":
+                if raw[i] != "\r":
+                    out[i] = " "
+                i += 1
+            continue
+        if c == "/" and nxt == "*":
+            out[i] = " "
+            out[i + 1] = " "
+            i += 2
+            depth = 1
+            while i < n and depth > 0:
+                if is_kotlin and raw[i] == "/" and i + 1 < n and raw[i + 1] == "*":
+                    out[i] = " "
+                    out[i + 1] = " "
+                    depth += 1
+                    i += 2
+                elif raw[i] == "*" and i + 1 < n and raw[i + 1] == "/":
+                    out[i] = " "
+                    out[i + 1] = " "
+                    depth -= 1
+                    i += 2
+                else:
+                    if raw[i] not in ("\n", "\r"):
+                        out[i] = " "
+                    i += 1
+            continue
+        if c == '"' and i + 2 < n and raw[i + 1] == '"' and raw[i + 2] == '"':
+            out[i] = out[i + 1] = out[i + 2] = " "
+            i += 3
+            while i < n:
+                if not is_kotlin and raw[i] == "\\" and i + 1 < n:
+                    out[i] = " "
+                    if raw[i + 1] not in ("\n", "\r"):
+                        out[i + 1] = " "
+                    i += 2
+                    continue
+                if raw[i] == '"' and i + 2 < n and raw[i + 1] == '"' and raw[i + 2] == '"':
+                    while i + 3 < n and raw[i + 3] == '"':
+                        out[i] = " "
+                        i += 1
+                    out[i] = out[i + 1] = out[i + 2] = " "
+                    i += 3
+                    break
+                if raw[i] not in ("\n", "\r"):
+                    out[i] = " "
+                i += 1
+            continue
+        if c in ('"', "'"):
+            delim = c
+            out[i] = " "
+            i += 1
+            while i < n:
+                if raw[i] == "\\" and i + 1 < n:
+                    out[i] = " "
+                    if raw[i + 1] not in ("\n", "\r"):
+                        out[i + 1] = " "
+                    i += 2
+                    continue
+                if raw[i] == delim:
+                    out[i] = " "
+                    i += 1
+                    break
+                if raw[i] == "\n":
+                    break
+                if raw[i] != "\r":
+                    out[i] = " "
+                i += 1
+            continue
+        i += 1
+    return "".join(out)
+
+
+def build_line_offsets(text):
+    offsets = [0]
+    pos = text.find("\n")
+    while pos != -1:
+        offsets.append(pos + 1)
+        pos = text.find("\n", pos + 1)
+    return offsets
+
+
+def line_of(offsets, pos):
+    lo, hi = 0, len(offsets)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if offsets[mid] <= pos:
+            lo = mid + 1
+        else:
+            hi = mid
+    return max(1, lo)
+
+
+def source_set_of(rel_path):
+    norm = "/" + rel_path.replace("\\", "/").lstrip("/")
+    if "/src/main/" in norm:
+        return "main"
+    if "/src/acceptanceTest/" in norm:
+        return "acceptanceTest"
+    if "/src/test/" in norm:
+        return "test"
+    return "other"
+
+
+def is_test_path(rel_path):
+    return source_set_of(rel_path) in ("test", "acceptanceTest")
+
+
+def package_matches(pkg, prefix):
+    if not prefix:
+        return True
+    return pkg == prefix or pkg.startswith(prefix + ".")
+
+
+def skip_ws(text, i):
+    n = len(text)
+    while i < n and text[i] in " \t\r\n":
+        i += 1
+    return i
+
+
+def match_balanced(text, i, open_ch, close_ch):
+    """Return index right after matching close_ch, or len(text) if unclosed."""
+    n = len(text)
+    if i >= n or text[i] != open_ch:
+        return i
+    depth = 0
+    while i < n:
+        c = text[i]
+        if c == open_ch:
+            depth += 1
+        elif c == close_ch:
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+def read_ident(text, i):
+    n = len(text)
+    start = i
+    if i < n and (text[i].isalpha() or text[i] in "_$"):
+        i += 1
+        while i < n and (text[i].isalnum() or text[i] in "_$"):
+            i += 1
+    return text[start:i], i
+
+
+def parse_leading_annotations(masked, raw, offsets, pos, end):
+    """Parse consecutive @Ann(...) annotations starting at pos; return (annotations, new_pos)."""
+    anns = []
+    i = skip_ws(masked, pos)
+    while i < end and masked[i] == "@":
+        if masked[i : i + 10] == "@interface" and (i + 10 >= end or not (masked[i + 10].isalnum() or masked[i + 10] in "_$")):
+            break
+        start = i
+        i += 1
+        name_parts = []
+        while i < end:
+            part, ni = read_ident(masked, i)
+            if not part:
+                break
+            name_parts.append(part)
+            i = ni
+            if i < end and masked[i] == ".":
+                i += 1
+            else:
+                break
+        if not name_parts:
+            i = start + 1
+            continue
+        simple = name_parts[-1]
+        j = skip_ws(masked, i)
+        args_raw = ""
+        ann_end = i
+        if j < end and masked[j] == "(":
+            close_after = match_balanced(masked, j, "(", ")")
+            args_raw = " ".join(raw[j + 1 : close_after - 1].split())
+            ann_end = close_after
+            i = close_after
+        anns.append({
+            "name": simple,
+            "full_name": ".".join(name_parts),
+            "args": args_raw,
+            "line": line_of(offsets, start),
+            "raw": " ".join(raw[start:ann_end].split()),
+        })
+        i = skip_ws(masked, i)
+    return anns, i
+
+
+PACKAGE_RE = re.compile(r"(?m)^\s*package\s+([A-Za-z_][\w.]*)\s*;?")
+IMPORT_RE = re.compile(r"(?m)^\s*import\s+(static\s+)?([A-Za-z_][\w.*]*)(?:\s+as\s+\w+)?\s*;?")
+
+JAVA_MODS = frozenset({
+    "public", "protected", "private", "abstract", "final", "static",
+    "sealed", "non-sealed", "strictfp", "synchronized", "native", "default",
+    "transient", "volatile",
+})
+KT_MODS = frozenset({
+    "public", "private", "protected", "internal", "abstract", "final", "open",
+    "sealed", "data", "inner", "value", "inline", "enum", "annotation",
+    "expect", "actual", "external", "companion", "override", "suspend",
+    "infix", "operator", "tailrec", "const", "lateinit", "noinline", "crossinline", "vararg",
+})
+TYPE_KEYWORDS_JAVA = frozenset({"class", "interface", "record", "enum", "@interface"})
+TYPE_KEYWORDS_KT = frozenset({"class", "interface", "object"})
+CONTROL_KEYWORDS = frozenset({"if", "for", "while", "switch", "catch", "synchronized", "return", "throw", "new", "when"})
+
+
+def clean_sig(raw_slice):
+    """Collapse whitespace and strip comments from a short declaration header."""
+    s = re.sub(r"/\*.*?\*/", " ", raw_slice, flags=re.S)
+    s = re.sub(r"//[^\n]*", " ", s)
+    s = " ".join(s.split())
+    return s[:180] + ("..." if len(s) > 180 else "")
+
+
+def read_token(masked, i, end):
+    """Read one identifier/keyword token (including @interface or non-sealed), returning (tok, start, next_i)."""
+    i = skip_ws(masked, i)
+    if i >= end:
+        return "", i, i
+    if masked[i : i + 10] == "@interface" and (i + 10 >= end or not (masked[i + 10].isalnum() or masked[i + 10] in "_$")):
+        return "@interface", i, i + 10
+    if masked[i : i + 10] == "non-sealed" and (i + 10 >= end or not (masked[i + 10].isalnum() or masked[i + 10] in "_$")):
+        return "non-sealed", i, i + 10
+    tok, ni = read_ident(masked, i)
+    return tok, i, ni
+
+
+def skip_generic_angles(masked, i, end):
+    if i >= end or masked[i] != "<":
+        return i
+    depth = 0
+    j = i
+    while j < end:
+        c = masked[j]
+        if c == "<":
+            depth += 1
+        elif c == ">":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        elif c in "{};":
+            return i
+        j += 1
+    return i
+
+
+def skip_statement(masked, i, end, is_kotlin):
+    """Advance past a single member/field/statement at current brace depth."""
+    n = end
+    while i < n:
+        c = masked[i]
+        if c == ";":
+            return i + 1
+        if c == "}":
+            return i
+        if c == "{":
+            return match_balanced(masked, i, "{", "}")
+        if c == "(":
+            i = match_balanced(masked, i, "(", ")")
+            continue
+        if c == "[":
+            i = match_balanced(masked, i, "[", "]")
+            continue
+        if is_kotlin and c == "\n":
+            j = skip_ws(masked, i + 1)
+            if j >= n or masked[j] not in "{.?:+-*/":
+                return i + 1
+        i += 1
+    return n
+
+
+def find_header_end(masked, i, end, is_kotlin):
+    """Scan a type header up to '{', ';', or (Kotlin) end of bodyless declaration."""
+    while i < end:
+        c = masked[i]
+        if c in "{;}":
+            return i
+        if c == "(":
+            i = match_balanced(masked, i, "(", ")")
+            continue
+        if c == "<":
+            ni = skip_generic_angles(masked, i, end)
+            i = ni if ni > i else i + 1
+            continue
+        if is_kotlin and c == "\n":
+            prev = masked[:i].rstrip(" \t\r")
+            nxt = skip_ws(masked, i + 1)
+            if (not prev.endswith((",", ":", "(", "<", "where"))) and (nxt >= end or masked[nxt] != "{"):
+                return i
+        i += 1
+    return end
+
+
+def parse_file(rel_path, raw):
+    is_kotlin = rel_path.endswith(".kt")
+    masked = mask_code(raw, is_kotlin=is_kotlin)
+    offsets = build_line_offsets(raw)
+    pkg_m = PACKAGE_RE.search(masked)
+    pkg = pkg_m.group(1) if pkg_m else ""
+    imports = [m.group(2) for m in IMPORT_RE.finditer(masked)]
+    decls = []
+    n = len(masked)
+    i = 0
+    depth = 0
+    type_stack = []
+    mod_set = KT_MODS if is_kotlin else JAVA_MODS
+    type_kws = TYPE_KEYWORDS_KT if is_kotlin else TYPE_KEYWORDS_JAVA
+
+    while i < n:
+        i = skip_ws(masked, i)
+        if i >= n:
+            break
+        if masked[i] == ";":
+            if type_stack and not type_stack[-1].get("enum_constants_done", True):
+                type_stack[-1]["enum_constants_done"] = True
+            i += 1
+            continue
+        if masked[i] == "," and type_stack and not type_stack[-1].get("enum_constants_done", True):
+            i += 1
+            continue
+        if masked[i] == "}":
+            depth = max(0, depth - 1)
+            while type_stack and depth < type_stack[-1]["body_depth"]:
+                type_stack.pop()
+            i += 1
+            continue
+        if masked[i] == "{":
+            i = match_balanced(masked, i, "{", "}")
+            continue
+        anns, j = parse_leading_annotations(masked, raw, offsets, i, n)
+        if j >= n:
+            break
+        tok, tok_start, tok_end = read_token(masked, j, n)
+        if tok in ("package", "import"):
+            if is_kotlin:
+                nl = masked.find("\n", tok_end)
+                semi = masked.find(";", tok_end)
+                stops = [x + 1 for x in (nl, semi) if x >= 0]
+                i = min(stops) if stops else n
+            else:
+                semi = masked.find(";", tok_end)
+                i = (semi + 1) if semi >= 0 else n
+            continue
+        mods = []
+        cur = j
+        while True:
+            t, ts, te = read_token(masked, cur, n)
+            if t in mod_set:
+                mods.append(t)
+                cur = te
+            else:
+                break
+        kw, kw_start, kw_end = read_token(masked, cur, n)
+        owner = type_stack[-1] if type_stack else None
+        owner_q = owner["qualified_name"] if owner else pkg
+        owner_anns = owner["annotations"] if owner else []
+
+        if not is_kotlin and owner is not None and owner["role"] == "enum" and not owner.get("enum_constants_done", True):
+            if kw and not mods:
+                scan = skip_ws(masked, kw_end)
+                sig_end = kw_end
+                if scan < n and masked[scan] == "(":
+                    after_p = match_balanced(masked, scan, "(", ")")
+                    sig_end = after_p
+                    scan = skip_ws(masked, after_p)
+                if scan < n and masked[scan] == "{":
+                    scan = skip_ws(masked, match_balanced(masked, scan, "{", "}"))
+                qname = f"{owner_q}.{kw}" if owner_q else kw
+                decls.append({
+                    "file": rel_path, "line": line_of(offsets, kw_start), "package": pkg,
+                    "name": kw, "qualified_name": qname, "role": "constant",
+                    "modifiers": ["public", "static", "final"], "signature": clean_sig(raw[j:sig_end]),
+                    "annotations": anns, "owner": owner["name"], "owner_annotations": owner_anns,
+                })
+                if scan < n and masked[scan] == ",":
+                    i = scan + 1
+                elif scan < n and masked[scan] == ";":
+                    owner["enum_constants_done"] = True
+                    i = scan + 1
+                else:
+                    i = scan if scan > i else i + 1
+                continue
+
+        if kw in type_kws:
+            name, name_start, name_end = read_token(masked, kw_end, n)
+            if not name and is_kotlin and kw == "object" and "companion" in mods:
+                name, name_start, name_end = "Companion", kw_start, kw_end
+            if name:
+                role = kw
+                if kw == "@interface":
+                    role = "interface"
+                elif is_kotlin and kw == "class" and "enum" in mods:
+                    role = "enum"
+                elif is_kotlin and kw == "class" and "annotation" in mods:
+                    role = "interface"
+                qname = f"{owner_q}.{name}" if owner_q else name
+                hend = find_header_end(masked, name_end, n, is_kotlin)
+                sig = clean_sig(raw[j:hend])
+                entry = {
+                    "file": rel_path, "line": line_of(offsets, kw_start), "package": pkg,
+                    "name": name, "qualified_name": qname, "role": role,
+                    "modifiers": mods, "signature": sig, "annotations": anns,
+                    "owner": owner["name"] if owner else "", "owner_annotations": owner_anns,
+                }
+                decls.append(entry)
+                if hend < n and masked[hend] == "{":
+                    depth += 1
+                    type_stack.append({
+                        "name": name, "qualified_name": qname, "role": role,
+                        "body_depth": depth, "annotations": anns,
+                        "enum_constants_done": (is_kotlin or role != "enum"),
+                    })
+                    i = hend + 1
+                else:
+                    i = hend + 1 if hend < n and masked[hend] == ";" else hend
+                continue
+
+        if is_kotlin and kw == "fun":
+            p = skip_ws(masked, kw_end)
+            if p < n and masked[p] == "<":
+                p = skip_ws(masked, skip_generic_angles(masked, p, n))
+            fn_name, fn_start, fn_end = read_token(masked, p, n)
+            while fn_end < n and masked[fn_end] == ".":
+                fn_name, fn_start, fn_end = read_token(masked, fn_end + 1, n)
+            lp = skip_ws(masked, fn_end)
+            if fn_name and lp < n and masked[lp] == "(":
+                after_p = match_balanced(masked, lp, "(", ")")
+                scan = after_p
+                while scan < n and masked[scan] not in "{=;\n}":
+                    scan += 1
+                sig = clean_sig(raw[j:scan])
+                qname = f"{owner_q}.{fn_name}" if owner_q else fn_name
+                decls.append({
+                    "file": rel_path, "line": line_of(offsets, fn_start), "package": pkg,
+                    "name": fn_name, "qualified_name": qname, "role": "method",
+                    "modifiers": mods, "signature": sig, "annotations": anns,
+                    "owner": owner["name"] if owner else "", "owner_annotations": owner_anns,
+                })
+                if scan < n and masked[scan] == "{":
+                    i = match_balanced(masked, scan, "{", "}")
+                else:
+                    i = skip_statement(masked, scan, n, True)
+                continue
+
+        if is_kotlin and kw == "val" and ("const" in mods or owner is None or owner["role"] == "object"):
+            cname, cstart, cend = read_token(masked, kw_end, n)
+            if cname and ("const" in mods or cname.isupper()):
+                scan = cend
+                while scan < n and masked[scan] not in ";\n}":
+                    if masked[scan] == "(":
+                        scan = match_balanced(masked, scan, "(", ")")
+                        continue
+                    scan += 1
+                qname = f"{owner_q}.{cname}" if owner_q else cname
+                decls.append({
+                    "file": rel_path, "line": line_of(offsets, cstart), "package": pkg,
+                    "name": cname, "qualified_name": qname, "role": "constant",
+                    "modifiers": mods, "signature": clean_sig(raw[j:scan]), "annotations": anns,
+                    "owner": owner["name"] if owner else "", "owner_annotations": owner_anns,
+                })
+                i = skip_statement(masked, cend, n, True)
+                continue
+
+        if not is_kotlin and owner is not None:
+            parsed_next = _try_parse_java_member(masked, raw, offsets, rel_path, pkg, owner, owner_q, owner_anns, anns, mods, j, cur, n, decls)
+            if parsed_next is not None:
+                i = parsed_next
+                continue
+
+        nxt = skip_statement(masked, cur, n, is_kotlin)
+        i = nxt if nxt > i else i + 1
+
+    return {
+        "file": rel_path, "package": pkg, "imports": imports,
+        "decls": decls, "raw": raw, "masked": masked, "offsets": offsets,
+    }
+
+
+def _try_parse_java_member(masked, raw, offsets, rel_path, pkg, owner, owner_q, owner_anns, anns, mods, j, cur, n, decls):
+    p = skip_ws(masked, cur)
+    if p < n and masked[p] == "<":
+        p = skip_ws(masked, skip_generic_angles(masked, p, n))
+    tokens = []
+    scan = p
+    while scan < n:
+        c = masked[scan]
+        if c in "({;=}":
+            break
+        if c == "<":
+            ni = skip_generic_angles(masked, scan, n)
+            scan = ni if ni > scan else scan + 1
+            continue
+        if c == "[":
+            scan = match_balanced(masked, scan, "[", "]")
+            continue
+        if c == "@":
+            _, scan = parse_leading_annotations(masked, raw, offsets, scan, n)
+            continue
+        if c.isalpha() or c in "_$":
+            t, ni = read_ident(masked, scan)
+            tokens.append((t, scan, ni))
+            scan = ni
+            continue
+        scan += 1
+    if scan >= n:
+        return None
+    stop = masked[scan]
+    if stop == "(" and tokens:
+        mname, mstart, _ = tokens[-1]
+        if mname in CONTROL_KEYWORDS:
+            return None
+        after_p = match_balanced(masked, scan, "(", ")")
+        bpos = after_p
+        while bpos < n and masked[bpos] not in "{;}":
+            if masked[bpos] == "(":
+                bpos = match_balanced(masked, bpos, "(", ")")
+                continue
+            bpos += 1
+        if bpos >= n or masked[bpos] == "}":
+            return None
+        has_ret = len(tokens) >= 2 or mname != owner["name"]
+        if has_ret:
+            qname = f"{owner_q}.{mname}" if owner_q else mname
+            decls.append({
+                "file": rel_path, "line": line_of(offsets, mstart), "package": pkg,
+                "name": mname, "qualified_name": qname, "role": "method",
+                "modifiers": mods, "signature": clean_sig(raw[j:bpos]), "annotations": anns,
+                "owner": owner["name"], "owner_annotations": owner_anns,
+            })
+        return match_balanced(masked, bpos, "{", "}") if masked[bpos] == "{" else bpos + 1
+    if stop in ("=", ";") and tokens and (("static" in mods and "final" in mods) or owner["role"] == "interface"):
+        cname, cstart, _ = tokens[-1]
+        end_stmt = skip_statement(masked, scan, n, False)
+        sig_end = end_stmt - 1 if end_stmt > j and masked[end_stmt - 1] == ";" else end_stmt
+        qname = f"{owner_q}.{cname}" if owner_q else cname
+        decls.append({
+            "file": rel_path, "line": line_of(offsets, cstart), "package": pkg,
+            "name": cname, "qualified_name": qname, "role": "constant",
+            "modifiers": mods, "signature": clean_sig(raw[j:sig_end]), "annotations": anns,
+            "owner": owner["name"], "owner_annotations": owner_anns,
+        })
+        return end_stmt
+    return None
+
+
+TYPE_ROLES = frozenset({"class", "interface", "record", "enum", "object"})
+QUAL_REF_RE = re.compile(r"\b([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+)\.([A-Z][A-Za-z0-9_$]*)\b")
+
+
+def infer_base_package(parsed_files, configured_base, pkg_filter):
+    if pkg_filter:
+        return pkg_filter
+    if configured_base:
+        return configured_base
+    pkgs = sorted({pf["package"] for pf in parsed_files if pf["package"]})
+    if not pkgs:
+        return ""
+    if len(pkgs) == 1:
+        return pkgs[0]
+    parts = [p.split(".") for p in pkgs]
+    common = []
+    for segs in zip(*parts):
+        if len(set(segs)) == 1:
+            common.append(segs[0])
+        else:
+            break
+    return ".".join(common) if len(common) >= 2 else ""
+
+
+def run_packages(parsed_files, configured_base, pkg_filter, max_items):
+    prod_files = [pf for pf in parsed_files if not is_test_path(pf["file"])]
+    base = infer_base_package(prod_files, configured_base, pkg_filter)
+    known_pkgs = {pf["package"] for pf in prod_files if pf["package"]}
+    by_pkg = {}
+    for pf in prod_files:
+        pkg = pf["package"]
+        if not package_matches(pkg, pkg_filter):
+            continue
+        info = by_pkg.setdefault(pkg, {"package": pkg or "(default)", "types": [], "depends_on": set()})
+        for d in pf["decls"]:
+            if d["role"] in TYPE_ROLES:
+                info["types"].append({
+                    "name": d["name"],
+                    "role": d["role"],
+                    "location": f"{d['file']}:{d['line']}",
+                })
+        for imp in pf["imports"]:
+            parts = imp.split(".")
+            dep_pkg = ""
+            if parts[-1] == "*":
+                first_upper = next((idx for idx, seg in enumerate(parts[:-1]) if seg and seg[0].isupper()), len(parts) - 1)
+                dep_pkg = ".".join(parts[:first_upper])
+            else:
+                first_upper = next((idx for idx, seg in enumerate(parts) if seg and seg[0].isupper()), -1)
+                if first_upper > 0:
+                    dep_pkg = ".".join(parts[:first_upper])
+                else:
+                    for k in range(len(parts) - 1, 0, -1):
+                        cand = ".".join(parts[:k])
+                        if cand in known_pkgs:
+                            dep_pkg = cand
+                            break
+            if dep_pkg and dep_pkg != pkg and (not base or package_matches(dep_pkg, base)):
+                info["depends_on"].add(dep_pkg)
+        for m in QUAL_REF_RE.finditer(pf["masked"]):
+            dep_pkg = m.group(1)
+            if dep_pkg != pkg and (dep_pkg in known_pkgs or (base and package_matches(dep_pkg, base))):
+                info["depends_on"].add(dep_pkg)
+    rows = []
+    for pkg in sorted(by_pkg):
+        entry = by_pkg[pkg]
+        entry["types"].sort(key=lambda t: (t["name"], t["location"]))
+        entry["depends_on"] = sorted(entry["depends_on"])
+        if entry["types"] or entry["depends_on"]:
+            rows.append(entry)
+    total = len(rows)
+    shown = rows[:max_items]
+    return {"mode": "packages", "base_package": base, "total": total, "shown": len(shown),
+            "truncated": total > len(shown), "items": shown}
+
+
+def run_symbol(parsed_files, query, pkg_filter, max_items):
+    q_low = query.lower()
+    matches = []
+    for pf in parsed_files:
+        if not package_matches(pf["package"], pkg_filter):
+            continue
+        for d in pf["decls"]:
+            name_low = d["name"].lower()
+            qname_low = d["qualified_name"].lower()
+            owner_member = f"{d['owner']}.{d['name']}".lower() if d["owner"] else name_low
+            if "." in q_low:
+                exact = (qname_low == q_low) or (owner_member == q_low)
+                sub = exact or (q_low in owner_member) or (q_low in qname_low)
+            else:
+                exact = name_low == q_low
+                sub = exact or (q_low in name_low)
+            if not sub:
+                continue
+            matches.append({
+                "_rank": 0 if exact else 1,
+                "file": d["file"],
+                "line": d["line"],
+                "location": f"{d['file']}:{d['line']}",
+                "package": d["package"],
+                "name": d["name"],
+                "qualified_name": d["qualified_name"],
+                "owner": d["owner"],
+                "role": d["role"],
+                "modifiers": d["modifiers"],
+                "signature": d["signature"],
+            })
+    matches.sort(key=lambda m: (m["_rank"], m["file"], m["line"], m["name"]))
+    for m in matches:
+        del m["_rank"]
+    total = len(matches)
+    shown = matches[:max_items]
+    return {"mode": "symbol", "query": query, "total": total, "shown": len(shown),
+            "truncated": total > len(shown), "items": shown}
+
+
+def run_callers(parsed_files, symbol, pkg_filter, max_items):
+    if "." in symbol:
+        parts = [re.escape(p) for p in symbol.split(".") if p]
+        pat = re.compile(r"(?<![A-Za-z0-9_$])" + r"\s*(?:\.|::)\s*".join(parts) + r"(?![A-Za-z0-9_$])")
+    else:
+        pat = re.compile(r"(?<![A-Za-z0-9_$])" + re.escape(symbol) + r"(?![A-Za-z0-9_$])")
+    hits = []
+    for pf in parsed_files:
+        if not package_matches(pf["package"], pkg_filter):
+            continue
+        decl_lines = {
+            d["line"] for d in pf["decls"]
+            if d["name"] == symbol or d["qualified_name"] == symbol
+            or (d["owner"] and f"{d['owner']}.{d['name']}" == symbol)
+        }
+        masked_lines = pf["masked"].splitlines()
+        raw_lines = pf["raw"].splitlines()
+        sset = source_set_of(pf["file"])
+        for lineno, mline in enumerate(masked_lines, 1):
+            m = pat.search(mline)
+            if not m:
+                continue
+            if lineno in decl_lines:
+                # Skip the symbol's own declaration line unless it also appears a second time on that line
+                if not pat.search(mline, m.end()):
+                    continue
+            stripped = mline.strip()
+            if stripped.startswith("package "):
+                continue
+            after = mline[m.end():].lstrip()
+            before = mline[:m.start()].rstrip()
+            if stripped.startswith("import "):
+                kind = "import"
+            elif re.search(r"\bimplements\b", before) or (
+                pf["file"].endswith(".kt") and re.search(r"\b(?:class|interface|object)\b.*:", before)
+            ):
+                kind = "implements"
+            elif re.search(r"\bextends\b", before):
+                kind = "extends"
+            elif before.endswith("::") or after.startswith("::"):
+                kind = "method_ref"
+            elif after.startswith("("):
+                kind = "call"
+            else:
+                kind = "ref"
+            ctx = raw_lines[lineno - 1].strip() if lineno - 1 < len(raw_lines) else stripped
+            hits.append({
+                "file": pf["file"],
+                "line": lineno,
+                "location": f"{pf['file']}:{lineno}",
+                "source_set": sset,
+                "kind": kind,
+                "context": ctx,
+            })
+    hits.sort(key=lambda h: (h["file"], h["line"]))
+    total = len(hits)
+    shown = hits[:max_items]
+    return {"mode": "callers", "symbol": symbol, "total": total, "shown": len(shown),
+            "truncated": total > len(shown), "items": shown}
+
+
+HTTP_METHOD_ANNS = {
+    "GetMapping": "GET",
+    "PostMapping": "POST",
+    "PutMapping": "PUT",
+    "DeleteMapping": "DELETE",
+    "PatchMapping": "PATCH",
+    "RequestMapping": "REQUEST",
+}
+CONTROLLER_ANNS = frozenset({"RestController", "Controller"})
+LISTENER_ANNS = frozenset({"RabbitListener", "KafkaListener", "JmsListener"})
+ENDPOINT_ORDER = {"http": 0, "listener": 1, "scheduler": 2, "transactional": 3, "config": 4}
+FIRST_STR_RE = re.compile(r'"([^"]*)"')
+ATTR_PATH_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?"([^"]*)"')
+
+
+def extract_mapping_path(args_raw):
+    if not args_raw:
+        return ""
+    m = ATTR_PATH_RE.search(args_raw)
+    if m:
+        return m.group(1)
+    if "=" not in args_raw.split(",")[0]:
+        m2 = FIRST_STR_RE.search(args_raw)
+        if m2:
+            return m2.group(1)
+    return ""
+
+
+def join_http_paths(base_path, sub_path):
+    if not base_path:
+        return sub_path
+    if not sub_path:
+        return base_path
+    return base_path.rstrip("/") + "/" + sub_path.lstrip("/")
+
+
+def run_endpoints(parsed_files, pkg_filter, max_items):
+    entries = []
+    for pf in parsed_files:
+        if is_test_path(pf["file"]) or not package_matches(pf["package"], pkg_filter):
+            continue
+        controllers = {}
+        mapped_owners = set()
+        for d in pf["decls"]:
+            target = f"{d['owner']}.{d['name']}" if d["owner"] else d["name"]
+            if d["role"] in TYPE_ROLES:
+                ctrl_ann = next((a for a in d["annotations"] if a["name"] in CONTROLLER_ANNS), None)
+                if ctrl_ann is not None:
+                    req_ann = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
+                    controllers[d["name"]] = (d, ctrl_ann, extract_mapping_path(req_ann["args"]) if req_ann else "")
+            base_path = ""
+            if d["role"] == "method":
+                req_owner = next((a for a in d["owner_annotations"] if a["name"] == "RequestMapping"), None)
+                if req_owner is not None:
+                    base_path = extract_mapping_path(req_owner["args"])
+            for ann in d["annotations"]:
+                aname = ann["name"]
+                if d["role"] == "method" and aname in HTTP_METHOD_ANNS:
+                    mapped_owners.add(d["owner"])
+                    verb = HTTP_METHOD_ANNS[aname]
+                    if aname == "RequestMapping":
+                        mm = re.search(r"\bRequestMethod\.([A-Z]+)\b", ann["args"])
+                        if mm:
+                            verb = mm.group(1)
+                    path = join_http_paths(base_path, extract_mapping_path(ann["args"]))
+                    entries.append({
+                        "category": "http", "annotation": aname, "http_method": verb, "path": path,
+                        "target": target, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                    })
+                elif aname in LISTENER_ANNS:
+                    entries.append({
+                        "category": "listener", "annotation": aname,
+                        "target": target, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                    })
+                elif aname == "Scheduled":
+                    entries.append({
+                        "category": "scheduler", "annotation": aname,
+                        "target": target, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                    })
+                elif aname == "Transactional":
+                    entries.append({
+                        "category": "transactional", "annotation": aname,
+                        "target": target, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                    })
+                elif aname == "ConfigurationProperties":
+                    entries.append({
+                        "category": "config", "annotation": aname,
+                        "target": target, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                    })
+        for cname, (d, ctrl_ann, base_path) in controllers.items():
+            if cname not in mapped_owners:
+                entries.append({
+                    "category": "http", "annotation": ctrl_ann["name"], "http_method": "CONTROLLER",
+                    "path": base_path, "target": cname, "file": d["file"], "line": d["line"],
+                    "location": f"{d['file']}:{d['line']}", "detail": ctrl_ann["raw"],
+                })
+    entries.sort(key=lambda e: (ENDPOINT_ORDER[e["category"]], e["file"], e["line"], e["annotation"], e["target"]))
+    total = len(entries)
+    shown = entries[:max_items]
+    return {"mode": "endpoints", "total": total, "shown": len(shown),
+            "truncated": total > len(shown), "items": shown}
+
+
+def format_text(result):
+    mode = result["mode"]
+    items = result["items"]
+    if result["total"] == 0:
+        return "0 matches"
+    lines = []
+    if mode == "packages":
+        for pkg in items:
+            types_s = ", ".join(f"{t['name']} [{t['role']}] ({t['location']})" for t in pkg["types"])
+            deps_s = ", ".join(pkg["depends_on"]) if pkg["depends_on"] else "none"
+            lines.append(f"{pkg['package']} | types: {types_s or 'none'} | deps: {deps_s}")
+    elif mode == "symbol":
+        for it in items:
+            mods = " ".join(it["modifiers"]) if it["modifiers"] else "package-private"
+            lines.append(f"{it['location']} [{it['role']}] {mods} | {it['signature']}")
+    elif mode == "callers":
+        for it in items:
+            lines.append(f"{it['location']} [{it['source_set']}/{it['kind']}] {it['context']}")
+    elif mode == "endpoints":
+        for it in items:
+            if it["category"] == "http":
+                path_part = f" {it['path']}" if it.get("path") else ""
+                lines.append(f"[http] {it['http_method']}{path_part} -> {it['target']} ({it['location']}) {it['detail']}")
+            else:
+                lines.append(f"[{it['category']}] {it['target']} ({it['location']}) {it['detail']}")
+    if result["truncated"]:
+        lines.append(f"truncated: shown {result['shown']} of {result['total']}")
+    return "\n".join(lines)
+
+
+def build_parser():
+    ap = StrictParser(
+        prog="symbol_map.py",
+        description="Read-only Java/Kotlin symbol, caller, package and endpoint index.",
+        allow_abbrev=False,
+    )
+    ap.add_argument("--repo", default=".", help="repository or project root directory (default: .)")
+    ap.add_argument("--module", action="append", default=[], help="relative module subdirectory (repeatable)")
+    ap.add_argument("--package", dest="package_prefix", default="", help="filter by package prefix")
+    ap.add_argument("--symbol", default=None, help="find type, method or constant declarations matching query")
+    ap.add_argument("--callers", default=None, help="find references, calls, imports and implementations of symbol")
+    ap.add_argument("--endpoints", action="store_true", help="list HTTP, listener, scheduled, transactional and config points")
+    ap.add_argument("--max-items", type=int, default=DEFAULT_MAX_ITEMS,
+                    help=f"maximum items to print (1..{MAX_ITEMS_LIMIT}, default {DEFAULT_MAX_ITEMS})")
+    ap.add_argument("--json", action="store_true", help="emit deterministic JSON with sorted keys")
+    return ap
+
+
+def emit_error(message, as_json):
+    if as_json:
+        print(json.dumps({"error": message, "exit_code": 2}, ensure_ascii=False, indent=2, sort_keys=True))
+    print(f"symbol_map: {message}", file=sys.stderr)
+    return 2
+
+
+def main(argv=None):
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    wants_json = "--json" in raw_argv
+    ap = build_parser()
+    try:
+        opts = ap.parse_args(raw_argv)
+        wants_json = bool(opts.json)
+        if not opts.repo or "\x00" in opts.repo or not os.path.isdir(opts.repo):
+            raise UsageError(f"--repo is not an existing directory: {opts.repo!r}")
+        if "\x00" in (opts.package_prefix or ""):
+            raise UsageError("invalid --package value containing NUL")
+        if opts.max_items < 1 or opts.max_items > MAX_ITEMS_LIMIT:
+            raise UsageError(f"--max-items must be between 1 and {MAX_ITEMS_LIMIT} (got {opts.max_items})")
+        modes = [name for name, active in (
+            ("--symbol", opts.symbol is not None),
+            ("--callers", opts.callers is not None),
+            ("--endpoints", opts.endpoints),
+        ) if active]
+        if len(modes) > 1:
+            raise UsageError(f"specify at most one query mode (got {', '.join(modes)})")
+        if opts.symbol is not None and (not opts.symbol.strip() or "\x00" in opts.symbol):
+            raise UsageError("--symbol must be a non-empty query without NUL")
+        if opts.callers is not None and (not opts.callers.strip() or "\x00" in opts.callers):
+            raise UsageError("--callers must be a non-empty symbol without NUL")
+
+        repo_real = os.path.realpath(opts.repo)
+        mod_rels = []
+        scan_roots = []
+        seen_roots = set()
+        for raw_mod in opts.module:
+            rel, real = validate_module_dir(repo_real, raw_mod)
+            if real not in seen_roots:
+                seen_roots.add(real)
+                mod_rels.append(rel)
+                scan_roots.append(real)
+        if not scan_roots:
+            scan_roots = [repo_real]
+    except UsageError as e:
+        return emit_error(str(e), wants_json)
+
+    pkg_filter = (opts.package_prefix or "").strip()
+    sources = discover_sources(repo_real, scan_roots)
+    parsed = []
+    for rel_path, real_path in sources:
+        txt = read_text_safe(real_path)
+        if txt is not None:
+            parsed.append(parse_file(rel_path, txt))
+
+    if opts.symbol is not None:
+        result = run_symbol(parsed, opts.symbol.strip(), pkg_filter, opts.max_items)
+    elif opts.callers is not None:
+        result = run_callers(parsed, opts.callers.strip(), pkg_filter, opts.max_items)
+    elif opts.endpoints:
+        result = run_endpoints(parsed, pkg_filter, opts.max_items)
+    else:
+        base_pkg = read_base_package(repo_real, mod_rels)
+        result = run_packages(parsed, base_pkg, pkg_filter, opts.max_items)
+
+    if opts.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print(format_text(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/symbol_map.py =====
 

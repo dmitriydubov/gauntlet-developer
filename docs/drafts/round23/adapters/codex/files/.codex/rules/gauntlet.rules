@@ -42,8 +42,15 @@ prefix_rule(
     pattern = ["git", "push", ["--force", "-f", "--force-with-lease", "--mirror", "--all", "--delete", "-d", "--no-verify"]],
     decision = "forbidden",
     justification = "Force push, push всех веток, удаление веток и пропуск хуков - только человек.",
-    match = ["git push --force origin task", "git push -f"],
+    match = ["git push --force origin task", "git push -f", "git push --delete origin task"],
     not_match = ["git push -u origin HEAD"],
+)
+prefix_rule(
+    pattern = ["git", "push", "origin", ["--force", "-f", "--force-with-lease", "--mirror", "--all", "--delete", "-d", "--no-verify"]],
+    decision = "forbidden",
+    justification = "Force push, удаление удалённых веток и пропуск хуков (включая аргументы после имени remote; также для любого remote и формы :<ref> в guard.py) - только человек.",
+    match = ["git push origin --delete task", "git push origin -d task", "git push origin --force task"],
+    not_match = ["git push origin HEAD"],
 )
 prefix_rule(
     pattern = ["git", "checkout", "-B"],

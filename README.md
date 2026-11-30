@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.12.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.13.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят и тестами не запускаются. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.12.0 (2026-11-29)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.13.0 (2026-11-29)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,35 @@
 
 ## Ревизии
 
+- **4.13.0 (2026-11-29)** — локальное ускорение `mutationGate` и `gherkinMutantsRun` с сохранением fail-closed гарантий и
+  детерминированный read-only индекс символов: в `gauntlet/gradle/pit.gradle` введена управляемая набором локальная история PIT
+  `build/gauntlet/pit-history/<pitEnvStamp>.bin` (`pit.history=true`, `-Pgauntlet.pitHistory=true|false`, отключена в CI и при
+  `scope=all`, а любая проектная настройка `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis`
+  по-прежнему роняет `pitest` до подключения истории набора); `<pitEnvStamp>` хеширует JVM, настройки и аргументы PIT,
+  `test.env`, JAR `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и все разделяемые
+  `.class` в `src/test` (включая вложенные `$*`, гибридные `*Test`-хелперы, `@ExtendWith`, `@MethodSource` и `META-INF/services`),
+  поэтому правка хелпера сбрасывает историю fail-closed, а правка листового `*Test.java` переиспользует результаты неизменившихся
+  классов `basePackage.*`; в `gauntlet/gradle/{jvm,gherkin-tasks}.gradle` для параллельных шардов Gherkin на JDK 24+ (локально,
+  вне CI) добавлен JVM `AOTCache` по JEP 483 (`gherkin.aot=auto|true|false`, `-Pgauntlet.gherkinAot`, no-op на JDK 17–23 и при
+  несовместимых флагах `--add-opens`/`--add-exports`/`-javaagent:` и т. д.) с контентно-адресуемой упаковкой каталогов `-cp` в
+  детерминированные JAR `build/gauntlet/aot/cp/<idx>-<sha256>.jar` (сохраняя порядок, `mtime` и записи каталогов для
+  `ClassLoader.getResources`), записью конфигурации в первом шарде (`-XX:AOTMode=record`), сборкой `build/gauntlet/aot/<stamp>.aot`
+  (`-XX:AOTMode=create`) и подрезкой кэша до 2 отпечатков; добавлен read-only скрипт `gauntlet/tools/symbol_map.py` (65-й файл
+  манифеста; пакетная карта, `--symbol`, `--callers`, `--endpoints`, поддержка `.java`/`.kt`, маскирование строк и комментариев,
+  защита от внешних симлинков, `--max-items`, `--json`; встроен в `report_check.py --run` через обобщённую проверку
+  `report_check.py --run` через обобщённую проверку `verify_in_repo_tool`, права `.claude/settings.json`, `install.sh` с
+  обновлением `STOCK_SHA256` для `4.12.0`, `selftest.py`: `5095` → `5233` проверок и все пять адаптеров `codex`, `gemini`,
+  `grok`, `kimi`, `qwen`); закрыты находки состязательного ревью адаптеров и `guard.py` — в `guard.py` и `.codex/rules/gauntlet.rules`
+  заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, `:<ref>`),
+  монтирование корня репозитория/защищённых путей без `:ro` в `docker run` / `docker create` / `docker compose run`
+  (включая кластеры `-itv`/`-dv`/`-tv`, противоречия `:ro,rw` и `ro=false`/`readonly=0`), `docker cp` / `docker container cp`
+  и `docker build` / `docker buildx build -o`/`--output` в защищённые пути; в `grok_hooks.py` добавлены прямые имена
+  инструментов Claude (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`), в `gemini` `.agents/**/hooks.json` поиск
+  `agy_hooks.py` ограничен строгими `git rev-parse --show-toplevel`, `.` и `workspacePaths` из `stdin` с fail-closed отказом
+  на `PreToolUse`, в `codex` `.codex/config.toml` запись в `~/.gradle` сужена до кэш-подкаталогов (`caches`, `wrapper`,
+  `daemon`, `native`, `jdks`) и добавлена защита `.grok`/`.gemini`/`.qwen`/`.kimi-code`/`.mcp.json`/`CODEOWNERS`, а проверка
+  интерактивных оболочек/REPL в `codex_hooks.py` переведена на разбор обёрток (`env`, `sudo`, `command`), подоболочек
+  `(bash)`, явного `-i` у `python*`/`node`, редиректов `<&0`/`</dev/tty` и `guard.reads_stdin_program`.
 - **4.12.0 (2026-11-29)** — взвешенная LPT-балансировка шардов `gherkinMutantsRun` по истории длительностей и сокращение
   расхода токенов роли `reviewer` без ослабления fail-closed проверок: в `GherkinVerdict` добавлено сохранение и слияние по
   каноническому `featureKey` таблицы `build/gauntlet/gherkin-feature-timings.tsv` (`featureKey \t totalSeconds \t runCount`) при

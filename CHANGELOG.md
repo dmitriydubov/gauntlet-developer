@@ -3,6 +3,107 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.13.0 — 2026-11-29
+
+Fail-closed локальная инкрементальная история PIT (`build/gauntlet/pit-history/<pitEnvStamp>.bin`), JVM `AOTCache` по
+JEP 483 (JDK 24+) для параллельных шардов `gherkinMutantsRun` и детерминированный read-only индекс символов
+`gauntlet/tools/symbol_map.py` с проверкой целостности `verify_in_repo_tool` в `report_check.py`.
+
+### Что было до правок (база, ревизия 4.12.0)
+
+- В `gauntlet/gradle/pit.gradle` инкрементальная история PIT была отключена полностью: при правке любого листового
+  `*Test.java` расширение области до `basePackage.*` заново мутировало каждый неизменившийся класс пакета.
+- Параллельные шарды `gherkinMutantsRun` на JDK 24+ стартовали с холодной загрузкой классов в каждой JVM-копии.
+- В карточке 4.1 «Карта кода по срезу» и в `reviewer` не было детерминированного read-only инструмента для карты
+  пакетов, объявлений, вызовов и точек входа Java/Kotlin (`@RestController`, `@RabbitListener`, `@KafkaListener`,
+  `@JmsListener`, `@Scheduled`, `@Transactional`, `@ConfigurationProperties`).
+
+### Что изменилось
+
+- **Fail-closed локальная инкрементальная история PIT (`gauntlet/gradle/{pit,jvm,tests,checks}.gradle`,
+  `gauntlet/gauntlet.gradle`, `.github/workflows/gauntlet.yml`, `gauntlet/config/gauntlet.properties`):** оставлены
+  `enableDefaultIncrementalAnalysis = false` и отказ на любую проектную конфигурацию `historyInputLocation` /
+  `historyOutputLocation` / `enableDefaultIncrementalAnalysis` до подключения истории набора (проверяется в
+  `gradle.taskGraph.whenReady` и в `pitest.doFirst` до финализации свойств). Добавлен ключ `pit.history` (CLI
+  `-Pgauntlet.pitHistory=true|false`, по умолчанию `true` локально; отключён в CI с сообщением
+  `gauntlet: CI - PIT incremental history is not reused, every mutant runs`, при `scope=all` и при
+  `-Pgauntlet.pitHistory=false` с очисткой `build/gauntlet/pit-history/`; в `gauntlet.yml` `parity-run` дополнительно
+  передаётся `-Pgauntlet.pitHistory=false`). Отпечаток `<pitEnvStamp>` (32 hex SHA-256) хеширует JVM (`jvmVersionInfo`),
+  настройки и аргументы PIT, `test.env`, JAR `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`,
+  `test.inputs` и все разделяемые `.class` в `sourceSets.test.output.classesDirs` (вместе с вложенными `$*`, разбором
+  константного пула `CONSTANT_Class`, дескрипторов/аннотаций `L...;`, строковых ссылок `@MethodSource`/`Class.forName` и
+  `META-INF/services`), поэтому правка `TestData` или гибридного `SharedHelperTest` с `@Test` сбрасывает историю, а правка
+  листового `*Test.java` переиспользует результаты неизменившихся классов `basePackage.*`.
+- **JVM `AOTCache` по JEP 483 (JDK 24+) для шардов Gherkin (`gauntlet/gradle/{jvm,gherkin-env,gherkin-tasks}.gradle`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/config/gauntlet.properties`):** добавлен ключ `gherkin.aot` (`auto|true|false`, CLI
+  `-Pgauntlet.gherkinAot`, по умолчанию `auto` локально; отключён в CI, no-op на JDK 17–23 и при несовместимых флагах
+  JEP 483 вроде `--add-opens`, `--add-exports`, `-javaagent:`, `-Xshare:off`, включая `@argfile` и `*_JAVA_OPTIONS`).
+  Каталоги `-cp` упаковываются в контентно-адресуемые детерминированные JAR `build/gauntlet/aot/cp/<idx>-<sha256>.jar`
+  (отсортированные записи, фиксированная метка времени `0L`, явные записи каталогов для `ClassLoader.getResources`, без
+  перезаписи существующих файлов для сохранения `mtime` и размера). При отсутствии `build/gauntlet/aot/<stamp>.aot`
+  первый шард в пуле записывает `-XX:AOTMode=record -XX:AOTConfiguration=...`, затем `-XX:AOTMode=create` атомарно
+  собирает `<stamp>.aot` (сбой сборки не роняет гейт), а последующие прогоны запускают все шарды с `-XX:AOTMode=auto
+  -XX:AOTCache=...`; кэш и `cp/*.jar` подрезаются до последних 2 отпечатков.
+- **Read-only индекс символов `gauntlet/tools/symbol_map.py` и интеграция в контур (`gauntlet/tools/{symbol_map,report_check}.py`,
+  `.claude/{settings.json,agents/reviewer.md}`, `gauntlet/{install.sh,subagents.md,README.md,REFERENCE.md}`,
+  `gauntlet/hooks/selftest.py`, адаптеры `codex`, `gemini`, `grok`, `kimi`, `qwen`):** добавлен 65-й файл манифеста
+  (`#!/usr/bin/env python3`, `0755`, Python 3 stdlib, `allow_abbrev=False`, 0 записей в рабочее дерево и `.git/`):
+  карта пакетов и исходящих зависимостей, `--symbol`, `--callers`, `--endpoints`, `--module`, `--package`, `--max-items`
+  (`1..2000` с `truncated: shown N of TOTAL`), `--json`, маскирование строк и комментариев `.java`/`.kt`, защита от
+  внешних симлинков и выхода `--module` за корень (`exit 2`). В `report_check.py --run` механизм повтора обобщён до
+  `verify_in_repo_tool` с белым списком флагов `symbol_map.py` и пропуском модифицированного скрипта с кодом `3`; в
+  `install.sh` добавлены preflight/`chmod +x` для `symbol_map.py` и хеш `reviewer.md` из `4.12.0` в `STOCK_SHA256`;
+  `selftest.py`: `5095` → `5233` проверок; синхронизированы все пять эталонных адаптеров. В `symbol_map.py` также
+  закрыты завершение тройных кавычек `"""...""""` на последних трёх кавычках и разбор констант Java `enum` с
+  аргументами и анонимными телами до `;`.
+- **Закрытие находок состязательного ревью адаптеров, Gradle и `guard.py` (`gauntlet/hooks/{guard,selftest}.py`,
+  `gauntlet/gradle/{pit,jvm}.gradle`, адаптеры `grok`, `gemini`, `codex`):** в `guard.py` и `.codex/rules/gauntlet.rules`
+  заблокированы удаление удалённых веток через `git push` в любой позиции аргументов (`--delete`, `-d`, связки вроде
+  `-ud`, refspec `:<ref>` / `+:ref`, включая позицию после имени remote и `--`), монтирование без `:ro` / `readonly`
+  корня репозитория (`.`, `$PWD`, `$(pwd)`), защищённых путей набора и родительских каталогов конфигов (`.github`,
+  `~/.gradle`) в `docker run` / `docker create` / `docker compose run` (включая короткие кластеры `-itv`, `-dv`, `-tv`,
+  явный белый список длинных опций со значением `DOCKER_RUN_LONG_VAL` без проглатывания флагов монтирования вроде
+  `--disable-content-trust -v ...`, противоречивые `:ro,rw` и `--mount` `ro=false`/`readonly=0`), `docker cp` /
+  `docker container cp` и `docker build` / `docker buildx build -o`/`--output` в защищённые пути; в `pit.gradle` задача
+  `pitest` захватывается в явную переменную `Task pitTask` для провайдера `gauntletTestEnv` и при активной истории набора
+  дополнительно сверяется `canonicalPath` `historyOutputLocation` против подмены поздним проектным хуком, а в `jvm.gradle`
+  `extractAotCreateFlags` пробрасывает `--enable-preview`; в `grok_hooks.py` в `TOOLS` добавлены прямые имена
+  инструментов Claude (`Bash`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`); в `gemini` `.agents/hooks.json` и
+  `.agents/agents/*/hooks.json` поиск `agy_hooks.py` ограничен строгими `"$(git rev-parse --show-toplevel 2>/dev/null)"`,
+  `.` и Python-fallback по доверенному `event["workspacePaths"]` из `stdin` без `*/*` (`try/except` вокруг `json.loads`
+  с fail-open `{}` для `SessionStart`/`Stop`, нормализация URI `file://` через `urllib.parse.unquote`, обход всех корней
+  `workspacePaths` в `PreToolUse` с немедленным возвратом `deny` при запрете любого из них и fail-closed `deny` при
+  отсутствии `agy_hooks.py`);
+  в `codex` `.codex/config.toml` широкая запись в `~/.gradle` заменена записью только в подкаталоги кэша (`caches`,
+  `wrapper`, `daemon`, `native`, `jdks`) и добавлена `read`-защита `.grok`, `.gemini`, `.qwen`, `.kimi-code`, `.mcp.json`,
+  `CODEOWNERS`, `.github/CODEOWNERS`; в `codex_hooks.py` проверка интерактивных оболочек/REPL переведена на разбор обёрток
+  (`env`, `sudo`, `command`), подоболочек `(bash)`, явного `-i` у `python*`/`node`, редиректов `<&0`/`0<&0`/`</dev/tty`
+  и `guard.reads_stdin_program(...)`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.12.0), байт | Стало (4.13.0), байт |
+|---|---:|---:|
+| `.claude/agents/reviewer.md` | 14580 | 14861 |
+| `.claude/settings.json` | 3520 | 3668 |
+| `.github/workflows/gauntlet.yml` | 42345 | 42457 |
+| `gauntlet/README.md` | 166565 | 167569 |
+| `gauntlet/REFERENCE.md` | 36290 | 39589 |
+| `gauntlet/config/gauntlet.properties` | 9890 | 10357 |
+| `gauntlet/gauntlet.gradle` | 21804 | 23116 |
+| `gauntlet/gradle/checks.gradle` | 15387 | 15576 |
+| `gauntlet/gradle/gherkin-env.gradle` | 19438 | 18893 |
+| `gauntlet/gradle/gherkin-tasks.gradle` | 22097 | 23227 |
+| `gauntlet/gradle/jvm.gradle` | 11243 | 25878 |
+| `gauntlet/gradle/pit.gradle` | 10106 | 24733 |
+| `gauntlet/gradle/tests.gradle` | 18743 | 18824 |
+| `gauntlet/hooks/guard.py` | 143981 | 157293 |
+| `gauntlet/hooks/selftest.py` | 194292 | 200330 |
+| `gauntlet/install.sh` | 24688 | 24840 |
+| `gauntlet/subagents.md` | 72634 | 73354 |
+| `gauntlet/tools/report_check.py` | 96464 | 100518 |
+| `gauntlet/tools/symbol_map.py` | — | 44346 |
+
 ## Ревизия 4.12.0 — 2026-11-29
 
 Взвешенная LPT-балансировка шардов `gherkinMutantsRun` по истории длительностей фич, защита `host.properties` от перебивания

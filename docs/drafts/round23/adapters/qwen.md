@@ -707,7 +707,7 @@ Qwen Code и правило тщательности. Не смог прочит
 Правило тщательности из `QWEN.md` (раздел 3) действует полностью. Приписка Qwen Code «используй инструменты, только
 когда необходимо» здесь значит: осмотреть надо всё из чек-листа. Чек-лист:
 1. Весь дифф: `stop_gate.py --diff-digest <база> --list` и `git -c core.quotePath=false diff $(git merge-base <база> HEAD)` — каждый файл
-   осмотрен по правилам `reviewer.md` (`N из M`).
+   осмотрен по правилам `reviewer.md` (`N из M`); для карты пакетов, вызовов и точек входа доступен `symbol_map.py`.
 2. Затронутые фичи и политика архитектуры модуля — прочитаны (`файл:строка`).
 3. Каждое решение, опирающееся на поведение фреймворка или протокола, — источник версии сборки с цитатой; нет
    источника — находка major (роль, раздел «Gather evidence first»).
@@ -750,6 +750,8 @@ background: true
 Где и как задача меняет систему в этом срезе: точки изменения, потоки, конфигурация, тестовый каркас.
 
 ## Чек-лист — каждый пункт закрывается инструментом или уходит в «Не проверено»
+Начни с read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (карта пакетов,
+`--endpoints`, `--symbol`, `--callers`), затем подтверждай детали через `grep_search`/`git grep`.
 1. Точки входа среза — `файл:строка` с цитатой.
 2. Все вызовы изменяемого API: поиск по имени и по ссылке (запрос `grep_search` или `git grep -n`), число совпадений,
    каждое совпадение разобрано («7 из 7»).
@@ -1038,7 +1040,9 @@ background: true
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest *)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\" *)",
       "Bash(python3 gauntlet/tools/prose_check.py *)",
-      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\" *)"
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\" *)",
+      "Bash(python3 gauntlet/tools/symbol_map.py *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\" *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

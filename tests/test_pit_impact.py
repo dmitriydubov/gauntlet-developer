@@ -16,23 +16,24 @@ class PitImpactTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def compile_sources(self, label, sources):
-        src_dir = os.path.join(self.tmp.name, label + "-src")
-        cls_dir = os.path.join(self.tmp.name, label + "-cls")
+    def compile_sources(self, label, sources, extra_flags=()):
+        work = tempfile.mkdtemp(prefix=label + "-", dir=self.tmp.name)
+        src_dir = os.path.join(work, "src")
+        cls_dir = os.path.join(work, "cls")
         os.makedirs(cls_dir, exist_ok=True)
         paths = []
         for rel, body in sources.items():
             paths.append(kit.write(os.path.join(src_dir, PKG_DIR + rel), body))
         r = subprocess.run(
-            ["javac", "-g", "-encoding", "UTF-8", "-nowarn", "-d", cls_dir, *sorted(paths)],
+            ["javac", "-g", "-encoding", "UTF-8", "-nowarn", *extra_flags, "-d", cls_dir, *sorted(paths)],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env(),
         )
         self.assertEqual(r.returncode, 0, f"javac {label} failed:\n{r.stdout}")
         return cls_dir
 
-    def run_impact(self, base_sources, head_sources):
-        base_cls = self.compile_sources("base", base_sources)
-        head_cls = self.compile_sources("head", head_sources)
+    def run_impact(self, base_sources, head_sources, extra_flags=()):
+        base_cls = self.compile_sources("base", base_sources, extra_flags=extra_flags)
+        head_cls = self.compile_sources("head", head_sources, extra_flags=extra_flags)
         out_tsv = os.path.join(self.tmp.name, "unchanged.tsv")
         r = kit.tool(
             "gauntlet.tools.pit.PitImpact",
@@ -152,6 +153,155 @@ class PitImpactTest(unittest.TestCase):
         )
         self.assertNotIn(f"{PKG_DIR}Checker\tcheck\t(Ljava/lang/String;)I", unchanged)
         self.assertIn(f"{PKG_DIR}Checker\tstable\t(I)I", unchanged)
+
+    def test_mutable_reference_field_atomic_integer_and_array_invalidate_reader_while_immutable_value_types_stay_narrow(self):
+        atomic_v1 = (
+            f"package {PKG};\nimport java.util.concurrent.atomic.AtomicInteger;\n"
+            "public class AtomicCounter {\n"
+            "    private final AtomicInteger count = new AtomicInteger();\n"
+            "    public int increment() { return count.addAndGet(1); }\n"
+            "    public int value() { return count.get() + 1; }\n"
+            "}\n"
+        )
+        atomic_v2 = atomic_v1.replace("count.addAndGet(1)", "count.addAndGet(2)")
+
+        array_v1 = (
+            f"package {PKG};\npublic class SlotBuffer {{\n"
+            "    private final int[] slots = new int[4];\n"
+            "    public void put(int i, int v) { slots[i] = v; }\n"
+            "    public int get(int i) { return slots[i] + 1; }\n"
+            "}\n"
+        )
+        array_v2 = array_v1.replace("slots[i] = v;", "slots[i] = v * 2;")
+
+        immutable_v1 = (
+            f"package {PKG};\nimport java.math.BigDecimal;\n"
+            "public class Formatter {\n"
+            "    private final String prefix = \"INV-\";\n"
+            "    private final BigDecimal tax = BigDecimal.ONE;\n"
+            "    public String label(String id) { return prefix.concat(id); }\n"
+            "    public String shout(String id) { return prefix.concat(id.toUpperCase()); }\n"
+            "    public BigDecimal withTax(BigDecimal p) { return p.add(tax); }\n"
+            "    public BigDecimal doubleTax(BigDecimal p) { return p.add(tax).add(tax); }\n"
+            "}\n"
+        )
+        immutable_v2 = (immutable_v1
+                        .replace("id.toUpperCase()", "id.toLowerCase()")
+                        .replace("p.add(tax).add(tax)", "p.add(tax).multiply(BigDecimal.TEN)"))
+
+        unchanged = self.run_impact(
+            {"AtomicCounter.java": atomic_v1, "SlotBuffer.java": array_v1, "Formatter.java": immutable_v1},
+            {"AtomicCounter.java": atomic_v2, "SlotBuffer.java": array_v2, "Formatter.java": immutable_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}AtomicCounter\tincrement\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}AtomicCounter\tvalue\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}SlotBuffer\tput\t(II)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}SlotBuffer\tget\t(I)I", unchanged)
+        self.assertIn(f"{PKG_DIR}Formatter\tlabel\t(Ljava/lang/String;)Ljava/lang/String;", unchanged)
+        self.assertNotIn(f"{PKG_DIR}Formatter\tshout\t(Ljava/lang/String;)Ljava/lang/String;", unchanged)
+        self.assertIn(f"{PKG_DIR}Formatter\twithTax\t(Ljava/math/BigDecimal;)Ljava/math/BigDecimal;", unchanged)
+        self.assertNotIn(f"{PKG_DIR}Formatter\tdoubleTax\t(Ljava/math/BigDecimal;)Ljava/math/BigDecimal;", unchanged)
+
+    def test_method_parameters_rename_with_dash_parameters_invalidates_method(self):
+        v1 = (
+            f"package {PKG};\npublic class ApiHandler {{\n"
+            "    public int handle(int orderId) { return orderId + 1; }\n"
+            "    public int stable(int count) { return count * 2; }\n"
+            "}\n"
+        )
+        v2 = v1.replace("int orderId) { return orderId + 1;", "int invoiceId) { return invoiceId + 1;")
+        unchanged = self.run_impact({"ApiHandler.java": v1}, {"ApiHandler.java": v2}, extra_flags=("-parameters",))
+        self.assertNotIn(f"{PKG_DIR}ApiHandler\thandle\t(I)I", unchanged)
+        self.assertIn(f"{PKG_DIR}ApiHandler\tstable\t(I)I", unchanged)
+
+    def test_mutation_through_mutable_field_getter_invalidates_reader_both_intra_and_cross_class(self):
+        # 1. Intra-class getter returning int[] mutated via *ASTORE in another method
+        cell_v1 = (
+            f"package {PKG};\npublic class CellBox {{\n"
+            "    private final int[] cells = new int[1];\n"
+            "    int[] storage() { return cells; }\n"
+            "    public void put(int n) { storage()[0] = n; }\n"
+            "    public int value() { return cells[0] > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        cell_v2 = cell_v1.replace("storage()[0] = n;", "storage()[0] = n - 1;")
+
+        # 2. Cross-class getter returning List<String> mutated via external .add(),
+        #    while primitive/String getters (size() -> I, code() -> String) do NOT expose mutable refs
+        order = (
+            f"package {PKG};\nimport java.util.*;\npublic class OrderBag {{\n"
+            "    private final List<String> items = new ArrayList<>();\n"
+            "    private final String id = \"ORD-1\";\n"
+            "    public List<String> getItems() { return items; }\n"
+            "    public int size() { return items.size(); }\n"
+            "    public String code() { return id; }\n"
+            "    public int count() { return items.size() > 0 ? 1 : 0; }\n"
+            "    public int idLen() { return id.length(); }\n"
+            "}\n"
+        )
+        mutator_v1 = (
+            f"package {PKG};\npublic class OrderMutator {{\n"
+            "    public void append(OrderBag bag, String x) { bag.getItems().add(x); }\n"
+            "}\n"
+        )
+        mutator_v2 = mutator_v1.replace("bag.getItems().add(x);", "bag.getItems().add(x + \"!\");")
+
+        reader_v1 = (
+            f"package {PKG};\npublic class OrderReporter {{\n"
+            "    public String formatCode(OrderBag bag) { return bag.code().toUpperCase(); }\n"
+            "    public int doubledSize(OrderBag bag) { return bag.size() * 2; }\n"
+            "}\n"
+        )
+        reader_v2 = reader_v1.replace("bag.code().toUpperCase()", "bag.code().toLowerCase()")
+
+        unchanged = self.run_impact(
+            {"CellBox.java": cell_v1, "OrderBag.java": order, "OrderMutator.java": mutator_v1, "OrderReporter.java": reader_v1},
+            {"CellBox.java": cell_v2, "OrderBag.java": order, "OrderMutator.java": mutator_v2, "OrderReporter.java": reader_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}CellBox\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}CellBox\tvalue\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}OrderBag\tcount\t()I", unchanged)
+        self.assertIn(f"{PKG_DIR}OrderBag\tidLen\t()I", unchanged)
+
+        # Verify that changing only a caller of primitive/String getters does NOT invalidate OrderBag#count
+        unchanged_ro = self.run_impact(
+            {"OrderBag.java": order, "OrderReporter.java": reader_v1},
+            {"OrderBag.java": order, "OrderReporter.java": reader_v1.replace("bag.size() * 2", "bag.size() * 3")},
+        )
+        self.assertIn(f"{PKG_DIR}OrderBag\tcount\t()I", unchanged_ro)
+        self.assertIn(f"{PKG_DIR}OrderBag\tidLen\t()I", unchanged_ro)
+
+    def test_hybrid_mutating_getter_and_field_writer_wrapper_invalidate_readers(self):
+        # 1. Hybrid mutating getter: setAndGet(int) both stores into cells[0] and returns cells
+        hybrid_v1 = (
+            f"package {PKG};\npublic class HybridCell {{\n"
+            "    private final int[] cells = new int[1];\n"
+            "    private int[] setAndGet(int n) { cells[0] = n; return cells; }\n"
+            "    public void put(int n) { setAndGet(n); }\n"
+            "    public int value() { return cells[0] > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        hybrid_v2 = hybrid_v1.replace("setAndGet(n);", "setAndGet(n - 1);")
+
+        # 2. Wrapper around a private direct field writer: put(n) -> set(n - 1) -> this.x = n
+        wrap_v1 = (
+            f"package {PKG};\npublic class WrappedCounter {{\n"
+            "    private int x;\n"
+            "    private void set(int n) { this.x = n; }\n"
+            "    public void put(int n) { set(n); }\n"
+            "    public int value() { return this.x > 0 ? 1 : 0; }\n"
+            "}\n"
+        )
+        wrap_v2 = wrap_v1.replace("set(n);", "set(n - 1);")
+
+        unchanged = self.run_impact(
+            {"HybridCell.java": hybrid_v1, "WrappedCounter.java": wrap_v1},
+            {"HybridCell.java": hybrid_v2, "WrappedCounter.java": wrap_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}HybridCell\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}HybridCell\tvalue\t()I", unchanged)
+        self.assertNotIn(f"{PKG_DIR}WrappedCounter\tput\t(I)V", unchanged)
+        self.assertNotIn(f"{PKG_DIR}WrappedCounter\tvalue\t()I", unchanged)
 
 
 if __name__ == "__main__":

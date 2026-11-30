@@ -406,6 +406,85 @@ public enum AccessRole {
         self.assertEqual([(i["name"], i["role"], i["owner"]) for i in json.loads(out)["items"]],
                          [("describe", "method", "AccessRole")])
 
+    def test_packages_named_build_target_gauntlet_under_src_are_indexed_while_module_build_dirs_are_skipped(self):
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/build/BuildService.java"),
+                  "package com.example.billing.build;\npublic class BuildService {}\n")
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/target/TargetService.java"),
+                  "package com.example.billing.target;\npublic class TargetService {}\n")
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/gauntlet/GauntletHelper.java"),
+                  "package com.example.billing.gauntlet;\npublic class GauntletHelper {}\n")
+        kit.write(os.path.join(self.repo, "core/build/generated/GeneratedIgnored.java"),
+                  "package com.example.billing.gen;\npublic class GeneratedIgnored {}\n")
+        kit.write(os.path.join(self.repo, "target/TargetIgnored.java"),
+                  "package com.example.billing.gen;\npublic class TargetIgnored {}\n")
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/.idea/IdeaIgnored.java"),
+                  "package com.example.billing.gen;\npublic class IdeaIgnored {}\n")
+        for expected in ("BuildService", "TargetService", "GauntletHelper"):
+            c, out, err = self.run_tool("--symbol", expected, "--json")
+            self.assertEqual(c, 0, err)
+            self.assertEqual([i["name"] for i in json.loads(out)["items"]], [expected])
+        for skipped in ("GeneratedIgnored", "TargetIgnored", "IdeaIgnored"):
+            c, out, err = self.run_tool("--symbol", skipped, "--json")
+            self.assertEqual(c, 0, err)
+            self.assertEqual(json.loads(out)["items"], [])
+
+    def test_callers_line_numbers_ignore_formfeed_u2028_and_reject_degenerate_symbols(self):
+        # Line 1: package, Line 2: blank, Line 3: class with \f and \u2028 in comment, Line 4: call site
+        kit.write(
+            os.path.join(self.repo, "core/src/main/java/com/example/billing/service/SpecialChars.java"),
+            "package com.example.billing.service;\n\n"
+            "public class SpecialChars { /* \f \u2028 */ \n"
+            "    void run() { com.example.billing.audit.AuditLog.record(\"x\"); }\n"
+            "}\n",
+        )
+        c, out, err = self.run_tool("--callers", "AuditLog.record", "--json")
+        self.assertEqual(c, 0, err)
+        hits = [i for i in json.loads(out)["items"] if i["file"].endswith("SpecialChars.java")]
+        self.assertEqual([(h["line"], h["kind"]) for h in hits], [(4, "call")])
+
+        for bad in (".", "..", "Foo.", ".Foo", "---", "$", "___", "()"):
+            with self.subTest(bad=bad):
+                cb, _, errb = self.run_tool("--callers", bad)
+                self.assertEqual(cb, 2, f"expected exit 2 for --callers {bad!r}")
+                self.assertIn("symbol_map:", errb)
+
+    def test_kotlin_fun_interface_generic_extension_constructor_ref_and_linear_generic_scan(self):
+        kit.write(os.path.join(self.repo, "adapter/src/main/kotlin/com/example/billing/adapter/KtFeatures.kt"), """package com.example.billing.adapter
+
+fun interface CheckRule {
+    fun accept(x: Int): Boolean
+}
+
+class Box<T>(val value: T)
+
+fun <T> Box<T>.ext(other: T): T = other
+
+class Holder(val b: CheckRule) : Comparable<Holder> {
+    override fun compareTo(other: Holder): Int = 0
+}
+""")
+        # Long unclosed '<' chain must parse in linear time (well under 1s)
+        chain = "a < " * 5000 + "b;\n"
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/service/ManyAngles.java"),
+                  f"package com.example.billing.service;\npublic class ManyAngles {{\n    void f() {{ boolean x = {chain} }}\n    public void afterAngles() {{}}\n}}\n")
+
+        c1, out1, err1 = self.run_tool("--symbol", "CheckRule", "--json")
+        self.assertEqual(c1, 0, err1)
+        self.assertEqual([(i["name"], i["role"]) for i in json.loads(out1)["items"]], [("CheckRule", "interface")])
+
+        c2, out2, err2 = self.run_tool("--symbol", "ext", "--json")
+        self.assertEqual(c2, 0, err2)
+        self.assertEqual([(i["name"], i["role"]) for i in json.loads(out2)["items"]], [("ext", "method")])
+
+        c3, out3, err3 = self.run_tool("--callers", "CheckRule", "--json")
+        self.assertEqual(c3, 0, err3)
+        holder_hits = [i for i in json.loads(out3)["items"] if "Holder" in i["context"]]
+        self.assertEqual([(h["kind"],) for h in holder_hits], [("ref",)], holder_hits)
+
+        c4, out4, err4 = self.run_tool("--symbol", "afterAngles", "--json")
+        self.assertEqual(c4, 0, err4)
+        self.assertEqual([i["name"] for i in json.loads(out4)["items"]], ["afterAngles"])
+
 
 if __name__ == "__main__":
     unittest.main()

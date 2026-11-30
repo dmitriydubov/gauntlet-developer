@@ -440,16 +440,18 @@ class CodexHooksTest(unittest.TestCase):
                 )
                 self.assertEqual(rc, 0)
 
-        # Compact sha256 accepted for M > 15 when N == M (with or without --list), rejected for M <= 15 without path list
-        for rev_id, digest_suffix in (("rev-big-ok", ""), ("rev-big-list-ok", " --list")):
-            rev_big_ok = (
-                "VERDICT: APPROVED\n"
-                f"Осмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main{digest_suffix})\n"
-                "Residual risks: нет\n"
-            )
+        # Compact sha256 accepted for M > 15 when N == M (including round-2 --since delta forms), rejected for M <= 15
+        for rev_id, compact in (
+            ("rev-big-ok", "(sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)"),
+            ("rev-big-list-ok", "(sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --list)"),
+            ("rev-big-since-cmd-ok", "(sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)"),
+            ("rev-big-since-short-ok", "(sha256=0123456789abcdef, since=abc123456789: 3 изменено)"),
+        ):
+            rev_big_ok = f"VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 {compact}\nResidual risks: нет\n"
             self.assertEqual(
                 self.run_hook("report", {"agent_type": "reviewer", "agent_id": rev_id, "last_assistant_message": rev_big_ok})[0],
                 0,
+                rev_id,
             )
         for bad_id, bad_msg, expected_substr in (
             ("rev-small-no-list",
@@ -488,6 +490,15 @@ class CodexHooksTest(unittest.TestCase):
             ("rev-unread-dash-only",
              "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: исчерпан бюджет\n",
              "непрочитанные пути"),
+            ("rev-since-k-gt-m",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 25 изменено)\nResidual risks: нет\n",
+             "некорректная компактная форма"),
+            ("rev-since-small-m",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef, since=abc123456789: 2 изменено)\nResidual risks: нет\n",
+             "M <= 15"),
+            ("rev-since-bad-flag",
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=-bad: 2 изменено)\nResidual risks: нет\n",
+             "некорректная компактная форма"),
         ):
             with self.subTest(bad_id=bad_id):
                 rc_r, _, err_r = self.run_hook(
@@ -527,8 +538,15 @@ class CodexHooksTest(unittest.TestCase):
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md, README.md\nResidual risks: нет\n",
             "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 25 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef, since=abc123456789: 2 изменено)\nResidual risks: нет\n",
         ):
             self.assertTrue(grok_mod.reviewer_gaps(bad_grok), f"grok_hooks accepted invalid report: {bad_grok!r}")
+        for ok_grok in (
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n",
+            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n",
+        ):
+            self.assertEqual(grok_mod.reviewer_gaps(ok_grok), [], f"grok_hooks rejected valid delta report: {ok_grok!r}")
 
         rev_partial_ok = (
             "VERDICT: CHANGES REQUESTED\n"
@@ -687,6 +705,7 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertIn("Маршрут ревьюера", text)
                 self.assertIn("<модуль>/CLAUDE.md", text)
                 self.assertIn("symbol_map.py", text)
+                self.assertIn("--since", text)
 
     def test_grok_hooks_blocks_direct_claude_tool_names(self):
         grok_bridge = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "grok", "grok_hooks.py")

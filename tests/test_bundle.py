@@ -36,11 +36,15 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 65)
+        self.assertEqual(len(self.manifest), 69)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
         self.assertIn("gauntlet/tools/prose_check.py", self.manifest)
         self.assertIn("gauntlet/tools/symbol_map.py", self.manifest)
+        self.assertIn("gauntlet/tools/docs_registry.py", self.manifest)
+        self.assertIn("gauntlet/tools/pit/PitImpact.java", self.manifest)
+        self.assertIn("gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java", self.manifest)
+        self.assertIn("gauntlet/gradle/pit-impact.gradle", self.manifest)
 
     def test_manifest_sizes_are_the_sizes_on_disk(self):
         wrong = {p: (size, os.path.getsize(self.files[p])) for p, size in self.manifest.items()
@@ -96,13 +100,36 @@ class BundleContainer(unittest.TestCase):
         sources = sorted(
             os.path.join(d, n)
             for d, _, names in os.walk(tools_root)
-            for n in names if n.endswith(".java")
+            for n in names if n.endswith(".java") and n != "GauntletPitImpactInterceptorFactory.java"
         )
+        pit_plugin = os.path.join(tools_root, "pit", "GauntletPitImpactInterceptorFactory.java")
+        self.assertTrue(os.path.isfile(pit_plugin))
+        gradle_home = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
+        pit_jars = []
+        modules_root = os.path.join(gradle_home, "caches", "modules-2", "files-2.1", "org.pitest")
+        if os.path.isdir(modules_root):
+            for artifact in ("pitest-entry", "pitest"):
+                art_dir = os.path.join(modules_root, artifact)
+                if os.path.isdir(art_dir):
+                    found = sorted(
+                        os.path.join(d, n)
+                        for d, _, names in os.walk(art_dir)
+                        for n in names if n.endswith(".jar") and not n.endswith(("-sources.jar", "-javadoc.jar"))
+                    )
+                    if found:
+                        pit_jars.append(found[-1])
         for release in ("17", "21"):
             with self.subTest(release=release), tempfile.TemporaryDirectory() as tmp:
                 r = subprocess.run(["javac", "--release", release, "-Xlint:all", "-Werror", "-d", tmp, *sources],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env())
                 self.assertEqual(r.returncode, 0, r.stdout)
+                if len(pit_jars) == 2:
+                    rp = subprocess.run(
+                        ["javac", "--release", release, "-Xlint:all", "-Werror",
+                         "-cp", os.pathsep.join(pit_jars), "-d", tmp, pit_plugin],
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env(),
+                    )
+                    self.assertEqual(rp.returncode, 0, rp.stdout)
 
     def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
         # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md must stay under that cap

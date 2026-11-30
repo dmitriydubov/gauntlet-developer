@@ -653,7 +653,11 @@ def card_gaps(text):
 
 
 REVIEWER_DIGEST_RE = re.compile(
-    r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--list)?\s*\)"
+    r"\(\s*sha256=([0-9a-f]{16})(?:"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?"
+    r"|,\s*since=(?!-)[A-Za-z0-9._/@^~-]+:\s*(\d+)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?)?"
+    r")\s*\)"
 )
 UNREAD_MARKER_RE = re.compile(
     r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
@@ -699,7 +703,8 @@ def reviewer_gaps(text):
         missing.append("строки «Осмотрено: файлы диффа N из M — <path>, …»")
     else:
         n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
+        digest_m = REVIEWER_DIGEST_RE.search(tail)
+        has_digest = bool(digest_m and (digest_m.group(2) is None or int(digest_m.group(2)) <= m_total))
         has_any_sha = "sha256=" in tail
         dash_m = re.search(r"—\s*(.+)$", tail)
         has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
@@ -712,9 +717,11 @@ def reviewer_gaps(text):
                 missing.append("перечня непрочитанных путей «не прочитаны: <path>, …» при N < M")
         elif m_total > 15:
             if has_any_sha and not has_digest:
-                missing.append("корректной компактной формы «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)»")
+                missing.append("корректной компактной формы «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» или "
+                               "«(sha256=<16 hex>, since=<rev>: K изменено)»")
             elif not (has_digest or has_paths):
-                missing.append("компактного sha256 по stop_gate.py --diff-digest или перечня всех N путей после «—»")
+                missing.append("компактного sha256 по stop_gate.py --diff-digest (или since=<rev>: K изменено во 2-м раунде) "
+                               "или перечня всех N путей после «—»")
         elif m_total > 0 and not has_paths:
             missing.append("перечня осмотренных файлов после «—» при M <= 15")
     if not re.search(r"^Residual risks:", text, re.M) and not CLIPPED.search(text):
@@ -872,7 +879,7 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 
 Роль `reviewer` отвечает в формате своей роли (`VERDICT: …`, нумерованные находки, `Осмотрено: файлы диффа N из M —
 <path>, …` при `M <= 15` или компактное `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest
-<base>)` при `M > 15` и `N == M`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>, …`; затем
+<base>)` либо во 2-м раунде с `--since <round1_sha> --list` — `(sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15` и `N == M`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>, …`; затем
 `Residual risks: …`; для карты пакетов, вызовов и точек входа доступен `gauntlet/tools/symbol_map.py`). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
 тебя доделать отчёт (не больше двух раз).
 
@@ -1023,7 +1030,8 @@ GitHub. Отдельный коммит `spec:` или PR координатор
   инструментов правки — только чтение, поиск и shell; запись через shell отклонит guard;
 - SubagentStop hardener'а — тот же `mutationGate` (matcher `^hardener$` в `.grok/hooks/gauntlet.json`);
 - `reviewer` пишет в своём формате строку `Осмотрено: файлы диффа N из M — <path>, …` (или компактный
-  `sha256=<16 hex> по stop_gate.py --diff-digest <base>` при `M > 15` и `N == M`) и строку `Residual risks: …`
+  `sha256=<16 hex> по stop_gate.py --diff-digest <base>` либо во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`
+  при `M > 15` и `N == M`) и строку `Residual risks: …`
   (правило тщательности, ядро 4.5); форму проверяет хук `report`;
 - модель роли — модель родителя (`model: inherit`). Закрепить её можно без копии роли: `[subagents.models]
   reviewer = "grok-4.7"` в `~/.grok/config.toml`. Уровень рассуждений роли тоже от родителя; отдельный уровень роли

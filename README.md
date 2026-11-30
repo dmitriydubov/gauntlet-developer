@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.13.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.14.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят и тестами не запускаются. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.13.0 (2026-11-29)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.14.0 (2026-11-30)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,26 @@
 
 ## Ревизии
 
+- **4.14.0 (2026-11-30)** — пометодное сужение мутаций PIT по байткоду, двухступенчатый fail-fast в `gauntletFast`,
+  верифицированный реестр фактов документации по версиям сборки и дельта-режим 2-го раунда ревью:
+  в `gauntlet/gradle/{pit-impact,pit}.gradle` и `gauntlet/tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java`
+  добавлено сужение мутаций по точной тройке `(internalClassName, methodName, methodDesc)` через SPI PIT
+  `MutationInterceptorFactory` (`+GAUNTLET_IMPACT(file[...])`, `pit.methodImpact=true`, `-Pgauntlet.pitMethodImpact=true|false`,
+  активно только локально вне CI, при `scope != all` и при отсутствии правок `src/test` и `test.inputs`; в `gauntlet.yml`
+  `parity-run` добавлен `-Pgauntlet.pitMethodImpact=false`, в `gherkin-env.gradle` — исключение из ключа кэша Gherkin);
+  `PitImpact` компилирует `src/main/java` базовой ревизии `merge-base` (fail-open к полной проверке при ошибке), игнорирует
+  `LineNumberTable`, отслеживает транзитивный граф вызовов и `invokedynamic` `BootstrapMethods`, откатывает на весь класс при
+  правке суперкласса, интерфейсов, аннотаций класса, полей, `<init>` или `<clinit>`, а SHA-256 `unchanged-methods.tsv` входит
+  в `<pitEnvStamp>`; в `gauntlet/gauntlet.gradle` и `gauntlet/hooks/stop_gate.py` добавлена задача `gauntletQuick` (11 быстрых
+  безконтейнерных задач без `acceptanceTest`/`acceptanceCheck`) и двухступенчатый fail-fast для `gauntletFast` (отключаемый
+  `GAUNTLET_FAST_FAILFAST=0`), возвращающий падение ступени 1 до подъёма Testcontainers с сохранением полного вердикта и
+  штампа `--verify-green` на ступени 2; добавлен read-only скрипт `gauntlet/tools/docs_registry.py` (`--verify` и `--query`
+  против вывода `gauntletInfo` и `dependencies`, 69 файлов в манифесте, встроен в `install.sh`, `.claude/settings.json`,
+  `subagents.md` 4.2, `selftest.py`: `5245` проверок); в `stop_gate.py --diff-digest <base>` добавлен `--since <rev>`
+  (с проверкой родства ветки между `merge-base` и `HEAD`, выводом `changed_since`/`unchanged_since`/`since` и метками
+  `CHANGED`/`UNCHANGED` в `--list`), синхронизированы `reviewer.md`, `gauntlet/CLAUDE.md` (`23 865` байт `< 24 000`),
+  `subagents.md`, `install.sh` (`STOCK_SHA256` для `4.13.0`) и все пять адаптеров (`codex_hooks.py`, `grok_hooks.py`, `gemini`,
+  `kimi`, `qwen`).
 - **4.13.0 (2026-11-29)** — локальное ускорение `mutationGate` и `gherkinMutantsRun` с сохранением fail-closed гарантий и
   детерминированный read-only индекс символов: в `gauntlet/gradle/pit.gradle` введена управляемая набором локальная история PIT
   `build/gauntlet/pit-history/<pitEnvStamp>.bin` (`pit.history=true`, `-Pgauntlet.pitHistory=true|false`, отключена в CI и при

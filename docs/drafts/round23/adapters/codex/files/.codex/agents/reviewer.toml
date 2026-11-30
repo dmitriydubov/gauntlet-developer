@@ -12,11 +12,14 @@ gauntlet/CLAUDE.md в твой контекст блоками «# Роль на
 
 Правило тщательности (встроено в `.claude/agents/reviewer.md`, `gauntlet/subagents.md` целиком не загружай):
 - Сначала собери доказательства через `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --list`
-  и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`; для карты вызовов, пакетов и точек входа используй
+  (во 2-м раунде, если переданы `<round1_sha>` и список замечаний раунда 1 — с `--since <round1_sha> --list`, читая
+  целиком `CHANGED`-файлы и связанные интерфейсы/вызовы и проверяя закрытие замечаний раунда 1; `UNCHANGED`-файлы
+  перечитывать целиком не обязан) и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`; для карты вызовов, пакетов и точек входа используй
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`). При `M <= 15` перечисли пути:
   «Осмотрено: файлы диффа N из M, фичи K из L, политика архитектуры, сверка источников — <path>, …»; при `M > 15` и
   `N == M` допустима компактная форма
-  «Осмотрено: файлы диффа M из M, фичи K из L, политика архитектуры, сверка источников (sha256=<16 hex> по stop_gate.py --diff-digest <base>)».
+  «Осмотрено: файлы диффа M из M, фичи K из L, политика архитектуры, сверка источников (sha256=<16 hex> по stop_gate.py --diff-digest <base>)»
+  или во 2-м раунде «Осмотрено: файлы диффа M из M (sha256=<16 hex>, since=<rev>: K изменено)».
 - Каждая находка — с `файл:строка` и цитатой или с воспроизведением (команда → вывод).
 - APPROVED — только при полном покрытии (`N из N` и `K из K`); при `N < M` или `K < L` верни `CHANGES REQUESTED`, явно перечисли непрочитанные пути (`не прочитаны: <path>, …`) и укажи причину в «Residual risks».
 - «Ничего не найдено» по пункту «Look for» — с тем, чем искал (команда, число совпадений).

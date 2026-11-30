@@ -3,6 +3,94 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.14.0 — 2026-11-30
+
+Пометодное сужение мутаций PIT по байткоду (`MutationInterceptorFactory` SPI), двухступенчатый `fail-fast` в
+`gauntletFast` (`gauntletQuick` до старта `acceptanceTest` / Testcontainers), верифицированный реестр фактов
+документации `gauntlet/tools/docs_registry.py` и дельта-режим 2-го раунда ревью (`stop_gate.py --diff-digest --since`).
+
+### Что было до правок (база, ревизия 4.13.0)
+
+- При правке одного метода в крупном классе `src/main/java` `mutationGate` заново мутировал все неизменившиеся методы
+  этого класса (а `pitest.excludedMethods` небезопасен, так как матчит только имя метода по всем классам и перегрузкам).
+- Stop-хук `gauntletFast` запускал все 13 задач за один прогон, поэтому падение `checkstyleGate`, `integrityCheck` или
+  unit-теста всё равно поднимало `acceptanceTest` / Testcontainers.
+- Факты карточки 4.2 (`verified-docs.md`) не имели механической сверки против фактически разрешённых версий текущей
+  сборки (`gauntletInfo` и `dependencies`).
+- Во 2-м раунде ревью `reviewer` не имел канонического дельта-списка файлов, изменившихся с коммита раунда 1.
+
+### Что изменилось
+
+- **Пометодное сужение мутаций PIT по байткоду (`gauntlet/gradle/{pit-impact,pit,checks,gherkin-env}.gradle`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java`,
+  `gauntlet/config/gauntlet.properties`, `.github/workflows/gauntlet.yml`):** добавлена настройка `pit.methodImpact`
+  (`hostSetting('pit.methodImpact', 'true')`, CLI `-Pgauntlet.pitMethodImpact=true|false`; в `gauntlet.yml` `parity-run`
+  передаётся `-Pgauntlet.pitMethodImpact=false`, в `gherkin-env.gradle` свойство добавлено в `nonGherkinProps`). Анализ
+  активен только локально вне CI, при `scope != 'all'`, при пустом `changedTestImpactGlobs()` и при отсутствии правок в
+  `src/main/resources`, не-Java исходниках (`src/main/{kotlin,groovy,scala}`) и файлах конфигурации сборки
+  (`build.gradle*`, `settings.gradle*`, `gradle.properties`, `gradle/**`, `buildSrc/**`). Задача `gauntletPitImpact`
+  извлекает и компилирует `src/main/java` базовой ревизии `mergeBase()` в `build/gauntlet/pit-impact/base-classes` (при
+  ошибке — fail-open к полной мутации), запускает `PitImpact` (сравнение нормализованного байткода без `LineNumberTable`,
+  учёт `Signature`, `LocalVariable(Type)Table`, нормализованных `*TypeAnnotations`, зависимостей «писатель → читатель»
+  полей `fieldWriters`, внешних колбэков для типов с внешним контрактом/аннотациями, транзитивного графа вызовов и
+  `invokedynamic` `BootstrapMethods`, унаследованных реализаций и ромбовидных `default`-методов, откат на весь класс и
+  семейство `outer` при правке суперкласса, интерфейсов, аннотаций класса, полей, `<init>` или `<clinit>`) и пишет
+  безопасные к пропуску тройки `<internalClassName>\t<methodName>\t<methodDesc>` в
+  `build/gauntlet/pit-impact/unchanged-methods.tsv`. Плагин `GauntletPitImpactInterceptorFactory` компилируется с
+  `--release 17` и кэшированием в `build/gauntlet/pit-impact/gauntlet-pit-impact-plugin.jar` с
+  `META-INF/services/org.pitest.mutationtest.build.MutationInterceptorFactory`, подключается ленивым провайдером в
+  `launchClasspath` и активируется через `+GAUNTLET_IMPACT(file[...])` (или `fileB64[...]` при спецсимволах в пути)
+  только при непустом TSV; SHA-256 содержимого TSV хешируется в `<pitEnvStamp>`, разделяя историю суженного и полного
+  прогонов.
+- **Двухступенчатый `fail-fast` в `gauntletFast` (`gauntlet/gauntlet.gradle`, `gauntlet/hooks/{stop_gate,selftest}.py`):**
+  зарегистрирована агрегатная задача `gauntletQuick` (11 быстрых безконтейнерных задач без `acceptanceTest` и
+  `acceptanceCheck`, добавлена в `notCacheable` и `GATE_TASKS`). При запуске Stop-хука или `--run-logged` для
+  `gauntletFast` (если не выставлен `GAUNTLET_FAST_FAILFAST=0` и задачи `gauntletQuick` / `acceptanceTest` не исключены)
+  ступень 1 прогоняет `gauntletQuick` без записи штампа и при падении немедленно возвращает ошибку без старта
+  Testcontainers; при зелёной ступени 1 ступень 2 запускает полный `gauntletFast` с остатком таймаута, проверкой всех
+  13 задач `GATE_TASKS["gauntletFast"]` и записью штампа `--verify-green`.
+- **Верифицированный реестр фактов документации (`gauntlet/tools/docs_registry.py`, `gauntlet/install.sh`,
+  `.claude/settings.json`, `gauntlet/{subagents,README,REFERENCE}.md`, `gauntlet-method-universal.md`):** добавлен
+  read-only скрипт `docs_registry.py` (`0755`, Python 3 stdlib, `allow_abbrev=False`, 0 записей в дерево) с разбором
+  таблиц и блоков Markdown (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`) против `./gradlew gauntletInfo`
+  (включая `gate.java.version` из строки `gate JVM : version=…`) и `./gradlew dependencies` (учитывая разрешение
+  конфликтов `->`, отбрасывая `(c)`/`(n)`/`FAILED` и пропуская секции внутренних конфигураций инструментов
+  `checkstyle`, `pmd`, `pitest`, `jacocoagent`, `jacocoant`, `spotbugs`, `gauntletCheckstyle`, `gauntletCpd`): `--verify`
+  возвращает `0` (все `VALID`) или `1` (`STALE`/`INVALID` с причинами), `--query <substr> --registry ...` возвращает
+  только `VALID` с пометкой `skipped N stale entries`, неверные аргументы/нечитаемые файлы — код `2`.
+- **Дельта-режим для 2-го раунда ревью (`gauntlet/hooks/{stop_gate,selftest}.py`, `.claude/agents/reviewer.md`,
+  `gauntlet/{CLAUDE,subagents,install.sh}`, адаптеры `codex`, `grok`, `gemini`, `kimi`, `qwen`):** в `--diff-digest <base>`
+  добавлен `--since <rev>` с проверкой родства коммита на ветке (`merge-base <= rev <= HEAD`, иначе код `2`), неизменными
+  `M` и `sha256`, полями `changed_since`/`unchanged_since`/`since` и метками `CHANGED\t` / `UNCHANGED\t` в `--list`
+  (включая незакоммиченные правки, удаления и неотслеживаемые файлы). Обновлены парсеры `reviewer_gaps` в `codex_hooks.py`
+  и `grok_hooks.py` для компактной записи `(sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15`, пополнены
+  `STOCK_SHA256` в `install.sh` для `4.13.0` (`reviewer.md`, `gauntlet.yml`), `selftest.py`: `5233` → `5245` проверок,
+  пересобраны 5 адаптеров и бандл (69 файлов).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.13.0), байт | Стало (4.14.0), байт |
+|---|---:|---:|
+| `.claude/agents/reviewer.md` | 14861 | 15652 |
+| `.claude/settings.json` | 3668 | 3822 |
+| `.github/workflows/gauntlet.yml` | 42457 | 42589 |
+| `gauntlet/CLAUDE.md` | 23663 | 23865 |
+| `gauntlet/README.md` | 167569 | 168286 |
+| `gauntlet/REFERENCE.md` | 39589 | 43841 |
+| `gauntlet/config/gauntlet.properties` | 10357 | 10591 |
+| `gauntlet/gauntlet.gradle` | 23116 | 24186 |
+| `gauntlet/gradle/checks.gradle` | 15576 | 15676 |
+| `gauntlet/gradle/gherkin-env.gradle` | 18893 | 18921 |
+| `gauntlet/gradle/pit-impact.gradle` | — | 15280 |
+| `gauntlet/gradle/pit.gradle` | 24733 | 26651 |
+| `gauntlet/hooks/selftest.py` | 200330 | 201057 |
+| `gauntlet/hooks/stop_gate.py` | 48139 | 53645 |
+| `gauntlet/install.sh` | 24840 | 25056 |
+| `gauntlet/subagents.md` | 73354 | 75355 |
+| `gauntlet/tools/docs_registry.py` | — | 17876 |
+| `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` | — | 4625 |
+| `gauntlet/tools/pit/PitImpact.java` | — | 63145 |
+
 ## Ревизия 4.13.0 — 2026-11-29
 
 Fail-closed локальная инкрементальная история PIT (`build/gauntlet/pit-history/<pitEnvStamp>.bin`), JVM `AOTCache` по

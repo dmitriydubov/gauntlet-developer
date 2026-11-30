@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.13.0 от 2026-11-29)
+# Бандл эталонного набора gauntlet (ревизия 4.14.0 от 2026-11-30)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
-Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py` и индекс символов `tools/symbol_map.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
+Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py` и верифицированный реестр фактов документации `tools/docs_registry.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.13.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.14.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -16,10 +16,10 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
 - Ядро сабагентов `gauntlet/subagents.md` переносится, его команды и пути Gradle (`./gradlew gauntletInfo`,
   `dependencies`, `mutationGate`, `--tests`) заменяются командами стека; сверка отчётов сабагентов
-  `tools/report_check.py` (включая хук `--hook` для `checker`), проверка документации контура `tools/prose_check.py`
-  и индекс символов `tools/symbol_map.py` (Python 3 и git) переносятся как есть.
+  `tools/report_check.py` (включая хук `--hook` для `checker`), проверка документации контура `tools/prose_check.py`,
+  индекс символов `tools/symbol_map.py` и реестр фактов документации `tools/docs_registry.py` (Python 3 и git) переносятся как есть.
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
-  `tools/*.java`, `tools/gherkin/*.java`, `templates/acceptanceTest/java`.
+  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
   корневой `CLAUDE.md` — шаблоны, их заполняют по репозиторию.
 
@@ -51,43 +51,44 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (14861 байт)
+- `.claude/agents/reviewer.md` (15652 байт)
 - `.claude/agents/specifier.md` (6484 байт)
-- `.claude/settings.json` (3668 байт)
+- `.claude/settings.json` (3822 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (42457 байт)
+- `.github/workflows/gauntlet.yml` (42589 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (23663 байт)
+- `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (167569 байт)
-- `gauntlet/REFERENCE.md` (39589 байт)
+- `gauntlet/README.md` (168286 байт)
+- `gauntlet/REFERENCE.md` (43841 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (10357 байт)
+- `gauntlet/config/gauntlet.properties` (10591 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (23116 байт)
-- `gauntlet/gradle/checks.gradle` (15576 байт)
-- `gauntlet/gradle/gherkin-env.gradle` (18893 байт)
+- `gauntlet/gauntlet.gradle` (24186 байт)
+- `gauntlet/gradle/checks.gradle` (15676 байт)
+- `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
 - `gauntlet/gradle/jvm.gradle` (25878 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
-- `gauntlet/gradle/pit.gradle` (24733 байт)
+- `gauntlet/gradle/pit-impact.gradle` (15280 байт)
+- `gauntlet/gradle/pit.gradle` (26651 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (157293 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (200330 байт)
+- `gauntlet/hooks/selftest.py` (201057 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (48139 байт)
-- `gauntlet/install.sh` (24840 байт)
-- `gauntlet/subagents.md` (73354 байт)
+- `gauntlet/hooks/stop_gate.py` (53645 байт)
+- `gauntlet/install.sh` (25056 байт)
+- `gauntlet/subagents.md` (75355 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -96,6 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
+- `gauntlet/tools/docs_registry.py` (17876 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -111,6 +113,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
+- `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
+- `gauntlet/tools/pit/PitImpact.java` (63145 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
 - `gauntlet/tools/report_check.py` (100518 байт)
 - `gauntlet/tools/symbol_map.py` (44346 байт)
@@ -306,6 +310,13 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   paths) plus `git -c core.quotePath=false diff $(git merge-base <base> HEAD)` for the diff. Base is given in your
   prompt; default `origin/main`. Where your tools have no git (an external route that closes it), the diff and the file
   list of M are in your prompt.
+- **Second-round delta mode (`--since <round1_sha>`):** when the prompt provides a verified round-1 commit `<round1_sha>`
+  and the round-1 findings list, run
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest <base> --since <round1_sha> --list`
+  (prints `M=<M> sha256=<16 hex> changed_since=<K> unchanged_since=<M-K> since=<rev>` and `CHANGED\t<path>` /
+  `UNCHANGED\t<path>`). Read in full every `CHANGED` file and related callers/interfaces, and verify that every round-1
+  finding is resolved; `UNCHANGED` files already read in round 1 do not need to be re-read in full unless impacted by a
+  `CHANGED` file.
 - **Full-read boundary vs large pure-documentation `*.md`, binary files and large lockfiles:** always read in full every
   source code file, test file, build script, configuration file, API schema (`.yaml`/`.yml`/`.json`/`.xml`/`.proto`/`.graphql`),
   DB migration, `Dockerfile`, `.feature`, agent rule file (`CLAUDE.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`,
@@ -435,7 +446,8 @@ Evidence is part of the shape; the main agent opens every `file:line` and compar
   `git -c core.quotePath=false diff $(git merge-base <base> HEAD) -- <path>`; count it in «Осмотрено» too. When
   `M <= 15`, write `Осмотрено: файлы диффа N из M — <path>, <path>, …` listing every inspected file. When `M > 15` and
   `N == M`, you may write the compact form
-  `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)` instead of repeating all M
+  `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest <base>)` or, in a round-2 delta review,
+  `Осмотрено: файлы диффа M из M (sha256=<16 hex>, since=<rev>: K изменено)` instead of repeating all M
   paths. APPROVED only with N из N: whenever `N < M`, `APPROVED` is forbidden (`CHANGES REQUESTED`) and you must
   explicitly list the unread paths (`не прочитаны: <path>, …`) in «Осмотрено». The main agent verifies M and `sha256`
   with `stop_gate.py --diff-digest <base>` and sends back an APPROVED whose count, list or digest does not match the
@@ -612,9 +624,11 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
-      "Bash(python3 gauntlet/tools/symbol_map.py:*)"
+      "Bash(python3 gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",
@@ -1380,10 +1394,10 @@ jobs:
               GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
               export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
               export PATH="$JAVA_HOME/bin:$PATH"
-              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null || exit 1
+              ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
               sharded_start_ns=$(python3 -I -c 'import time; print(time.time_ns())')
               out_sharded=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-sharded.XXXXXX")
-              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null | tee "$out_sharded"
+              ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$GAUNTLET_BASE_REF" -Pgauntlet.scope=all -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_sharded"
               sharded_rc="${PIPESTATUS[0]}"
               python3 "$verify" --classify-run gauntlet --exit-code "$sharded_rc" --log "$out_sharded" > "$sharded_res_file"
               GAUNTLET_WT="$wt_sharded" GAUNTLET_MOD_DIR="$dir" GAUNTLET_START_NS="$sharded_start_ns" python3 -I - <<'PY' > "$shard_stats_file"
@@ -1446,9 +1460,9 @@ jobs:
                 GAUNTLET_GATE_JAVA_HOME=$(jdk "$gate") || exit 1
                 export JAVA_HOME GAUNTLET_GATE_JAVA_HOME
                 export PATH="$JAVA_HOME/bin:$PATH"
-                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null || exit 1
+                ./gradlew --version </dev/null && ./gradlew gauntletInfo -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null || exit 1
                 out_changed=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-parity-changed.XXXXXX")
-                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false </dev/null | tee "$out_changed"
+                ./gradlew gauntlet --continue --console=plain -Pgauntlet.baseRef="$parent_sha" -Pgauntlet.scope=changed -Pgauntlet.gherkinShards="$parity_shards" -Pgauntlet.pitHistory=false -Pgauntlet.pitMethodImpact=false </dev/null | tee "$out_changed"
                 changed_rc="${PIPESTATUS[0]}"
                 python3 "$verify" --classify-run gauntlet --exit-code "$changed_rc" --log "$out_changed" > "$changed_res_file"
               ) || true
@@ -1716,7 +1730,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    рекомендации делаешь ты + `gauntletFast`. При пустой области PIT ручные мутанты `hardener` даёт списком, пробуешь и
    откатываешь их ты (проверь чистоту `src/main`). Сверь сводки первого и последнего `mutationGate` (`subagents.md`, 4.5).
 7. **Ревью.** Сабагент `reviewer` (на внешнем маршруте закоммить без push до ревью). Проверь цитаты `file:line` и
-   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (сверь `stop_gate.py --diff-digest <база>`: при `M <= 15` список путей, при `M > 15` допустим `sha256=<16 hex>`; при `N < M` перечислены непрочитанные). Классы: **«дефект»** (чинить в коде) и
+   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (сверь `stop_gate.py --diff-digest <база>`: при `M <= 15` список путей, при `M > 15` допустим `sha256=<16 hex>` или во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`; при `N < M` перечислены непрочитанные). Во 2-м раунде передай `<round1_sha>` и список замечаний (`--since <round1_sha> --list`). Классы: **«дефект»** (чинить в коде) и
    **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — при
    `blocker`, `major` или «правило» (исправь `blocker`/`major` «дефект», повтори гейт и ревью); только `minor` «дефект»
    (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
@@ -2090,20 +2104,23 @@ gauntlet/
   install.sh              механическая часть установки (запускает Claude, шаг 7 INSTALL.md)
   subagents.md            правило тщательности, приёмка отчётов сабагентов, формат отчёта, карточки, маршрут
   gauntlet.gradle         точка входа гейтов (build.gradle(.kts) подключает её последней строкой; модули — в gradle/)
-  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit, gherkin-env, gherkin-tasks, lock)
+  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock)
   config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы;
                           config/<module>/ — то, что у модуля монорепо своё
-  tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary и GherkinMutator + tools/gherkin/*
-                          (Java); report_check.py (Python 3 — механическая сверка отчёта сабагента и SubagentStop-хук
-                          роли checker, subagents.md п. 2.2), prose_check.py (Python 3 — read-only проверка документации
-                          контура по правилу 15, относительных Markdown-ссылок и опционального readme.maxChars),
-                          symbol_map.py (Python 3 — read-only индекс пакетов, символов, вызовов и точек входа Java/Kotlin)
+  tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
+                          и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
+                          — механическая сверка отчёта сабагента и SubagentStop-хук роли checker, subagents.md п. 2.2),
+                          prose_check.py (Python 3 — read-only проверка документации контура по правилу 15, относительных
+                          Markdown-ссылок и опционального readme.maxChars), symbol_map.py (Python 3 — read-only индекс
+                          пакетов, символов, вызовов и точек входа Java/Kotlin), docs_registry.py (Python 3 — read-only
+                          сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
-  hooks/                  guard.py (PreToolUse), stop_gate.py (Stop; SubagentStop hardener'а — matcher в
+  hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
+                          gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5233 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5245 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2135,7 +2152,7 @@ gauntlet/
 | `acceptanceTest` + `acceptanceCheck` | Cucumber 7/8 | всё зелёное, **ни одного skipped**, при наличии фич исполнен хотя бы один сценарий, **исполнен каждый сценарий, который определяют фичи** (перепись по потоку сообщений Cucumber, иначе находка F2); судятся только результаты этого прогона | `config/integrity-allowlist.txt`, правило F2 |
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
-| `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свой `PitSummary.java` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
+| `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -2391,7 +2408,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5233); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5245); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2427,7 +2444,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5233 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5245 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -3103,11 +3120,39 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `src/test` (типы, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
   правка хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
   теста переиспользует историю неизменившихся классов `basePackage.*`.
+- **Пометодное сужение мутаций PIT (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`)**: при `scope=changed` локально
+  (вне CI) и при отсутствии правок на тестовой стороне (`src/test`, `test.inputs`), в ресурсах `src/main/resources`,
+  в не-Java исходниках (`src/main/{kotlin,groovy,scala}`) и в файлах сборки (`build.gradle*`, `settings.gradle*`,
+  `gradle.properties`, `gradle/**`, `buildSrc/**`) задача `gauntletPitImpact` компилирует `src/main/java` базовой
+  ревизии `merge-base`, сравнивает байткод `.class` через `tools/pit/PitImpact.java` (без `LineNumberTable`, с
+  учётом `Signature`, `LocalVariable(Type)Table`, нормализованных `*TypeAnnotations`, зависимостей «писатель → читатель»
+  полей, внешних колбэков, транзитивного графа вызовов, `invokedynamic` BSM, унаследованных и ромбовидных `default`-методов
+  и с откатом на весь класс при правке суперкласса, интерфейсов, аннотаций класса, полей, `<init>` или `<clinit>`),
+  записывает неизменившиеся тройки `(class, method, desc)` в `build/gauntlet/pit-impact/unchanged-methods.tsv` и
+  подключает SPI-интерцептор PIT `tools/pit/GauntletPitImpactInterceptorFactory.java` (`+GAUNTLET_IMPACT(...)`,
+  скомпилированный под `--release 17`). При ошибке компиляции базы анализ отключается (fail-open к полной мутации).
+  SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому суженный и полный прогоны не делят файл
+  истории.
+- **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 быстрых
+  безконтейнерных задач (без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
+  `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
+  `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без старта Testcontainers, а при зелёной ступени 1
+  запускается полный `gauntletFast` с проверкой всех 13 задач и записью штампа `--verify-green`.
 - **Индекс символов (`gauntlet/tools/symbol_map.py`)**: read-only скрипт на Python 3 stdlib для `reviewer` и `checker`
   (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`) и точки
   входа (`--endpoints`: HTTP, `@RabbitListener`/`@KafkaListener`/`@JmsListener`, `@Scheduled`, `@Transactional`,
   `@ConfigurationProperties`) в `.java`/`.kt` с маскированием строк и комментариев, усечением `--max-items` и JSON-выводом;
   повторяется в `report_check.py --run` с той же проверкой SHA-256 относительно `merge-base`, что и `prose_check.py`.
+- **Реестр фактов документации (`gauntlet/tools/docs_registry.py`)**: read-only скрипт на Python 3 stdlib сверяет
+  таблицы и блоки `verified-docs.md` (карточка 4.2) против вывода `./gradlew gauntletInfo` (включая `gate.java.version`)
+  и `./gradlew dependencies` (пропуская секции внутренних инструментов `checkstyle`/`pmd`/`pitest`/`jacoco*`/`spotbugs`
+  и `gauntletCheckstyle`/`gauntletCpd`): `--verify` — код `0` при полном совпадении версий и непустых `source`/`quote`,
+  код `1` при `STALE`/`INVALID`; `--query <подстрока> --registry …` — возвращает только `VALID`-записи с пометкой
+  `skipped N stale entries`.
+- **Дельта-режим 2-го раунда ревью (`stop_gate.py --diff-digest <base> --since <rev>`)**: проверяет, что `<rev>` лежит
+  на ветке между `merge-base(<base>, HEAD)` и `HEAD` (иначе код `2`), сохраняет полные `M` и `sha256` относительно
+  `merge-base` и классифицирует пути как `CHANGED` / `UNCHANGED` (с учётом незакоммиченных правок и удалений) для
+  `reviewer` во 2-м раунде (`Осмотрено: файлы диффа M из M (sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15`).
 - **Автодиагностика ресурсов среды и локальный параллелизм (`gauntlet/hooks/host_sizing.py`)**: read-only скрипт на
   Python 3 stdlib измеряет фактический потолок CPU и памяти по `cgroup v2` (`cpu.max`, `memory.max`, `memory.current` с
   обходом иерархии предков), `cgroup v1` (`cfs_quota_us`/`cfs_period_us`, `memory.limit_in_bytes`),
@@ -3838,6 +3883,9 @@ pit.maxMutationsPerFile=100
 # Fail-closed local PIT incremental history under build/gauntlet/pit-history/<stamp>.bin (default true locally;
 # always off in CI and scope=all; override via -Pgauntlet.pitHistory=true|false or host.properties).
 # pit.history=true
+# Method-level bytecode impact filter for PIT via MutationInterceptorFactory SPI (default true locally when only
+# production code changed; always off in CI, scope=all or on any src/test / test.inputs change).
+# pit.methodImpact=true
 
 # --- Acceptance (Cucumber) & external test inputs ---------------------------------
 acceptance.features=src/acceptanceTest/resources/features
@@ -4208,7 +4256,8 @@ def hostConfig = new Properties()
 def hostSources = [:]
 def hostAliases = ['gauntlet.gherkinShards': 'gherkin.shards', 'gauntlet.pitThreads': 'pit.threads',
                    'gauntlet.gherkinMaxHeapSize': 'gherkin.maxHeapSize',
-                   'gauntlet.pitHistory': 'pit.history', 'gauntlet.gherkinAot': 'gherkin.aot']
+                   'gauntlet.pitHistory': 'pit.history', 'gauntlet.pitMethodImpact': 'pit.methodImpact',
+                   'gauntlet.gherkinAot': 'gherkin.aot']
 def loadHostPropsFile = { File f, String label ->
     if (f != null && f.isFile()) {
         def raw = new Properties()
@@ -4278,6 +4327,16 @@ def resolvePitHistory = { ->
     }
     return raw == 'true'
 }
+def resolvePitMethodImpact = { ->
+    def cliRaw = cliProps.containsKey('gauntlet.pitMethodImpact')
+            ? (cliProps.get('gauntlet.pitMethodImpact')?.toString()?.trim() ?: '')
+            : ''
+    def raw = (cliRaw ?: hostSetting('pit.methodImpact', 'true')).toLowerCase(Locale.ROOT)
+    if (!(raw in ['true', 'false'])) {
+        throw new GradleException("gauntlet: pit.methodImpact '${raw}' must be 'true' or 'false'")
+    }
+    return raw == 'true'
+}
 def resolveGherkinAot = { ->
     def cliRaw = cliProps.containsKey('gauntlet.gherkinAot')
             ? (cliProps.get('gauntlet.gherkinAot')?.toString()?.trim() ?: '')
@@ -4292,6 +4351,7 @@ resolveGherkinShards()
 resolvePitThreads()
 resolveGherkinSlowTop()
 resolvePitHistory()
+resolvePitMethodImpact()
 resolveGherkinAot()
 def warnCeiling = { Task task, List<String> checkArgs ->
     def script = gauntletFile('hooks/host_sizing.py')
@@ -4392,8 +4452,10 @@ def compiledGauntletTools = { String javaExecPath ->
     def toolsRootPath = toolsRoot.toPath().toAbsolutePath().normalize()
     def toolSources = []
     Files.walk(toolsRootPath).withCloseable { stream ->
-        stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith('.java') }
-                .forEach { toolSources << it.toFile() }
+        stream.filter {
+            Files.isRegularFile(it) && it.fileName.toString().endsWith('.java') &&
+                    it.fileName.toString() != 'GauntletPitImpactInterceptorFactory.java'
+        }.forEach { toolSources << it.toFile() }
     }
     toolSources.sort { File a, File b ->
         toolsRootPath.relativize(a.toPath().toAbsolutePath().normalize()).toString().replace('\\', '/') <=>
@@ -4477,6 +4539,7 @@ def g = [
         resolveGherkinSlowTop: resolveGherkinSlowTop,
         resolvePitThreads    : resolvePitThreads,
         resolvePitHistory    : resolvePitHistory,
+        resolvePitMethodImpact: resolvePitMethodImpact,
         resolveGherkinAot    : resolveGherkinAot,
         warnCeiling          : warnCeiling,
         listSetting          : listSetting,
@@ -4502,7 +4565,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'metrics', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -4528,6 +4591,13 @@ project.ext.__gauntlet = null
             }
         }
     }
+}
+
+tasks.register('gauntletQuick') {
+    group = 'gauntlet'
+    description = 'Fast non-container checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
+    dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
+            'crapGate', 'dryGate'
 }
 
 tasks.register('gauntletFast') {
@@ -4584,7 +4654,7 @@ gradle.projectsEvaluated {
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
 ['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'archTest', 'testCensus', 'acceptanceTest',
  'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'pitSummary', 'mutationGate', 'gherkinMutants',
- 'gherkinMutantsRun', 'gherkinMutation', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
+ 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
 plugins.withId('info.solidsoft.pitest') { tasks.named('pitest', notCacheable) }
 
 ===== END FILE gauntlet/gauntlet.gradle =====
@@ -4604,6 +4674,7 @@ def hostSources = g.hostSources
 def resolveGherkinShards = g.resolveGherkinShards
 def resolvePitThreads = g.resolvePitThreads
 def resolvePitHistory = g.resolvePitHistory
+def resolvePitMethodImpact = g.resolvePitMethodImpact
 def resolveGherkinAot = g.resolveGherkinAot
 def scope = g.scope
 def baseRef = g.baseRef
@@ -4652,7 +4723,7 @@ tasks.register('gauntletInfo') {
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
             "parallelism  : gherkin.shards=${resolveGherkinShards()}, pit.threads=${resolvePitThreads()}",
-            "accelerators : pit.history=${resolvePitHistory()}, gherkin.aot=${resolveGherkinAot()}",
+            "accelerators : pit.history=${resolvePitHistory()}, pit.methodImpact=${resolvePitMethodImpact()}, gherkin.aot=${resolveGherkinAot()}",
             "features     : ${featuresPath}",
             "acc. inputs  : ${acceptanceInputs ? acceptanceInputs.join(', ') : '(none)'}",
             "test inputs  : ${testInputs ? testInputs.join(', ') : '(none)'}",
@@ -5125,8 +5196,8 @@ def computeMutantEnvStamp = { Test runTask ->
             md.update("BOOT_MISSING:${entry.path}\n".getBytes('UTF-8'))
         }
     }
-    def nonGherkinProps = ['gauntlet.pitThreads', 'gauntlet.pitHistory', 'gauntlet.lockWaitSeconds',
-                           'gauntlet.gherkinSlowTop', 'gauntlet.gherkinAot'] as Set
+    def nonGherkinProps = ['gauntlet.pitThreads', 'gauntlet.pitHistory', 'gauntlet.pitMethodImpact',
+                           'gauntlet.lockWaitSeconds', 'gauntlet.gherkinSlowTop', 'gauntlet.gherkinAot'] as Set
     gradle.startParameter.projectProperties.findAll { !(it.key in nonGherkinProps) }.sort { it.key }.each { k, v ->
         md.update("P:${k}=${v}\n".getBytes('UTF-8'))
     }
@@ -6457,6 +6528,345 @@ tasks.register('dryGate', Exec) {
 
 ===== END FILE gauntlet/gradle/metrics.gradle =====
 
+===== BEGIN FILE gauntlet/gradle/pit-impact.gradle =====
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
+import java.util.zip.ZipFile
+
+def g = project.ext.__gauntlet
+def gauntletFile = g.gauntletFile
+def buildDirFile = g.buildDirFile
+def compiledGauntletTools = g.compiledGauntletTools
+def gateJavaBin = g.gateJavaBin
+def sourceUtf8 = g.sourceUtf8
+def git = g.git
+def mergeBase = g.mergeBase
+def relativeTo = g.relativeTo
+def mainSourceRoots = g.mainSourceRoots
+def compileEncoding = g.compileEncoding
+def sourceEncoding = g.sourceEncoding
+def changedClassGlobs = g.changedClassGlobs
+def pathList = g.pathList
+def basePackage = g.basePackage
+
+def pitImpactDir = buildDirFile('gauntlet/pit-impact')
+def baseSrcDir = new File(pitImpactDir, 'base-src')
+def baseClassesDir = new File(pitImpactDir, 'base-classes')
+def baseStampFile = new File(pitImpactDir, 'base.sha256')
+def unchangedMethodsFile = new File(pitImpactDir, 'unchanged-methods.tsv')
+def impactPluginJar = new File(pitImpactDir, 'gauntlet-pit-impact-plugin.jar')
+def impactPluginStampFile = new File(pitImpactDir, 'plugin.sha256')
+
+def hashFilesInto = { MessageDigest md, String tag, Collection<File> files ->
+    files.findAll { it != null && it.exists() }.sort { it.canonicalPath }.each { File f ->
+        if (f.isFile()) {
+            md.update("${tag}:F:${f.canonicalPath}:${f.length()}:${f.lastModified()}\n".getBytes('UTF-8'))
+        } else if (f.isDirectory()) {
+            md.update("${tag}:D:${f.canonicalPath}\n".getBytes('UTF-8'))
+        }
+    }
+}
+
+def compileBaseMainJava = { ->
+    def mb = mergeBase()
+    if (!mb) {
+        return false
+    }
+    def existingBaseRoots = mainSourceRoots()
+            .collect { relativeTo(projectDir, it).replace(File.separator, '/') }
+            .findAll { !it.startsWith('..') && git(['ls-tree', '-d', mb, '--', it]) }
+    if (!existingBaseRoots) {
+        return false
+    }
+    def compileTask = tasks.findByName('compileJava')
+    if (!(compileTask instanceof JavaCompile)) {
+        return false
+    }
+    def isWin = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+    def javacFile = compileTask.javaCompiler.orNull?.executablePath?.asFile
+            ?: new File(System.getProperty('java.home'), isWin ? 'bin/javac.exe' : 'bin/javac')
+    if (!javacFile.isFile()) {
+        return false
+    }
+    def enc = compileEncoding('compileJava') ?: sourceEncoding()
+    def procPath = compileTask.options.annotationProcessorPath
+    def safeExtra = (compileTask.options.compilerArgs ?: []).collect { it.toString() }
+            .findAll { it in ['--enable-preview', '-parameters'] }
+    def md = MessageDigest.getInstance('SHA-256')
+    md.update("MB:${mb}\nROOTS:${existingBaseRoots.join(',')}\nENC:${enc}\n".getBytes('UTF-8'))
+    md.update("JAVAC:${javacFile.canonicalPath}:${javacFile.length()}:${javacFile.lastModified()}\n".getBytes('UTF-8'))
+    md.update("REL:${compileTask.options.release.getOrNull() ?: ''}|${java.sourceCompatibility ?: ''}|${java.targetCompatibility ?: ''}\n".getBytes('UTF-8'))
+    md.update("EXTRA:${safeExtra.join(',')}\n".getBytes('UTF-8'))
+    hashFilesInto(md, 'CP', compileTask.classpath.files)
+    if (procPath != null) {
+        hashFilesInto(md, 'AP', procPath.files)
+    }
+    def stamp = md.digest().encodeHex().toString()
+    if (baseStampFile.isFile() && baseStampFile.getText('UTF-8').trim() == stamp && baseClassesDir.isDirectory()) {
+        return true
+    }
+    baseStampFile.delete()
+    baseSrcDir.deleteDir()
+    baseClassesDir.deleteDir()
+    baseClassesDir.mkdirs()
+    def archiveZip = new File(pitImpactDir, 'base-main.zip')
+    archiveZip.delete()
+    archiveZip.parentFile.mkdirs()
+    def archived = providers.exec {
+        commandLine(['git', 'archive', '--format=zip', '-o', archiveZip.absolutePath, mb, '--'] + existingBaseRoots)
+        workingDir = projectDir
+        ignoreExitValue = true
+    }
+    archived.standardOutput.asText.get()
+    if (archived.result.get().exitValue != 0 || !archiveZip.isFile()) {
+        return false
+    }
+    def javaFiles = []
+    def baseSrcNorm = baseSrcDir.toPath().toAbsolutePath().normalize()
+    new ZipFile(archiveZip).withCloseable { zf ->
+        zf.entries().each { entry ->
+            if (!entry.isDirectory() && entry.name.endsWith('.java')) {
+                def dest = baseSrcNorm.resolve(entry.name).normalize()
+                if (!dest.startsWith(baseSrcNorm)) {
+                    throw new GradleException("gauntlet: unsafe zip entry ${entry.name}")
+                }
+                def f = dest.toFile()
+                f.parentFile.mkdirs()
+                zf.getInputStream(entry).withCloseable { ins -> f.bytes = ins.bytes }
+                javaFiles << f
+            }
+        }
+    }
+    archiveZip.delete()
+    if (!javaFiles) {
+        return false
+    }
+    def javacArgs = ['-d', baseClassesDir.absolutePath, '-encoding', enc,
+                     '-classpath', compileTask.classpath.asPath, '-nowarn']
+    if (procPath != null && !procPath.empty) {
+        javacArgs.addAll(['-processorpath', procPath.asPath])
+    } else {
+        javacArgs << '-proc:none'
+    }
+    if (compileTask.options.release.present) {
+        javacArgs.addAll(['--release', compileTask.options.release.get().toString()])
+    } else if (java.sourceCompatibility && java.targetCompatibility) {
+        javacArgs.addAll(['-source', java.sourceCompatibility.toString(), '-target', java.targetCompatibility.toString()])
+    }
+    javacArgs.addAll(safeExtra)
+    javaFiles.sort { it.absolutePath }.each { javacArgs << it.absolutePath }
+    def argFile = new File(pitImpactDir, 'base-main-javac.args')
+    argFile.setText(javacArgs.collect { '"' + it.replace('\\', '\\\\').replace('"', '\\"') + '"' }.join('\n') + '\n', 'UTF-8')
+    def compiled = providers.exec {
+        commandLine([javacFile.absolutePath, '@' + argFile.absolutePath])
+        workingDir = projectDir
+        ignoreExitValue = true
+    }
+    compiled.standardOutput.asText.get()
+    compiled.standardError.asText.get()
+    if (compiled.result.get().exitValue != 0) {
+        baseClassesDir.deleteDir()
+        return false
+    }
+    baseStampFile.setText(stamp + '\n', 'UTF-8')
+    return true
+}
+def ensureImpactPluginJar = { ->
+    def srcFile = gauntletFile('tools/pit/GauntletPitImpactInterceptorFactory.java')
+    def pitCfg = configurations.findByName('pitest')
+    if (!srcFile.isFile() || pitCfg == null) {
+        return false
+    }
+    def pitCpFiles = pitCfg.files
+    if (pitCpFiles.isEmpty()) {
+        return false
+    }
+    def gateBin = gateJavaBin()
+    def binDir = new File(gateBin).parentFile
+    def isWin = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+    def javacFile = binDir != null ? new File(binDir, isWin ? 'javac.exe' : 'javac') : null
+    if (javacFile == null || !javacFile.isFile()) {
+        return false
+    }
+    def md = MessageDigest.getInstance('SHA-256')
+    md.update("REL:17\nJAVAC:${javacFile.canonicalPath}:${javacFile.length()}:${javacFile.lastModified()}\n".getBytes('UTF-8'))
+    md.update("SRC:".getBytes('UTF-8'))
+    md.update(srcFile.bytes)
+    md.update("\n".getBytes('UTF-8'))
+    hashFilesInto(md, 'PIT', pitCpFiles)
+    def stamp = md.digest().encodeHex().toString().take(32)
+    if (impactPluginJar.isFile() && impactPluginStampFile.isFile() && impactPluginStampFile.getText('UTF-8').trim() == stamp) {
+        return true
+    }
+    pitImpactDir.mkdirs()
+    def cachedJar = gradle.gradleUserHomeDir != null
+            ? new File(gradle.gradleUserHomeDir, "caches/gauntlet-pit-impact/${stamp}.jar") : null
+    if (cachedJar != null && cachedJar.isFile()) {
+        impactPluginJar.bytes = cachedJar.bytes
+        impactPluginStampFile.setText(stamp + '\n', 'UTF-8')
+        return true
+    }
+    def tmpClasses = Files.createTempDirectory(pitImpactDir.toPath(), 'plugin-cls-').toFile()
+    def tmpJar = new File(pitImpactDir, "plugin-${stamp}.jar.tmp")
+    try {
+        def cpStr = pitCpFiles.collect { it.absolutePath }.join(File.pathSeparator)
+        def proc = new ProcessBuilder([javacFile.absolutePath, '--release', '17', '-encoding', 'UTF-8', '-nowarn',
+                                       '-cp', cpStr, '-d', tmpClasses.absolutePath, srcFile.absolutePath])
+                .directory(projectDir).redirectErrorStream(true).start()
+        proc.outputStream.close()
+        proc.inputStream.getText('UTF-8')
+        if (proc.waitFor() != 0) {
+            impactPluginJar.delete()
+            return false
+        }
+        def clsRoot = tmpClasses.toPath().toAbsolutePath().normalize()
+        def clsFiles = []
+        Files.walk(clsRoot).withCloseable { s -> s.filter { Files.isRegularFile(it) }.forEach { clsFiles << it } }
+        clsFiles.sort { a, b -> clsRoot.relativize(a).toString() <=> clsRoot.relativize(b).toString() }
+        new JarOutputStream(new FileOutputStream(tmpJar)).withCloseable { jos ->
+            clsFiles.each { p ->
+                def rel = clsRoot.relativize(p).toString().replace('\\', '/')
+                jos.putNextEntry(new JarEntry(rel))
+                jos.write(Files.readAllBytes(p))
+                jos.closeEntry()
+            }
+            jos.putNextEntry(new JarEntry('META-INF/services/org.pitest.mutationtest.build.MutationInterceptorFactory'))
+            jos.write('gauntlet.tools.pit.GauntletPitImpactInterceptorFactory\n'.getBytes('UTF-8'))
+            jos.closeEntry()
+        }
+        impactPluginJar.bytes = tmpJar.bytes
+        impactPluginStampFile.setText(stamp + '\n', 'UTF-8')
+        if (cachedJar != null) {
+            try {
+                cachedJar.parentFile.mkdirs()
+                def tmpCache = Files.createTempFile(cachedJar.parentFile.toPath(), "${stamp}-", '.jar.tmp')
+                try {
+                    Files.write(tmpCache, impactPluginJar.bytes)
+                    try {
+                        Files.move(tmpCache, cachedJar.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                    } catch (java.nio.file.AtomicMoveNotSupportedException | java.nio.file.FileAlreadyExistsException race) {
+                        if (!cachedJar.isFile()) {
+                            Files.move(tmpCache, cachedJar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
+                    }
+                } finally {
+                    Files.deleteIfExists(tmpCache)
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return true
+    } catch (Exception ignored) {
+        impactPluginJar.delete()
+        return false
+    } finally {
+        tmpJar.delete()
+        tmpClasses.deleteDir()
+    }
+}
+def hasActiveImpactTsv = { boolean enabled ->
+    enabled && unchangedMethodsFile.isFile() && unchangedMethodsFile.length() > 0 && impactPluginJar.isFile()
+}
+
+def computeUnchangedTsvDigest = { boolean enabled ->
+    if (!hasActiveImpactTsv(enabled)) {
+        return 'none'
+    }
+    def md = MessageDigest.getInstance('SHA-256')
+    md.update(unchangedMethodsFile.bytes)
+    return md.digest().encodeHex().toString()
+}
+
+def featureArgs = { boolean enabled ->
+    if (!hasActiveImpactTsv(enabled)) {
+        return []
+    }
+    def abs = unchangedMethodsFile.absolutePath
+    if (!(abs =~ /[,()\[\]\r\n]/)) {
+        return ["+GAUNTLET_IMPACT(file[${abs}])".toString()]
+    }
+    def b64 = Base64.getUrlEncoder().withoutPadding().encodeToString(abs.getBytes('UTF-8'))
+    return ["+GAUNTLET_IMPACT(fileB64[${b64}])".toString()]
+}
+
+def registerTask = { Closure<Boolean> isActive ->
+    tasks.register('gauntletPitImpact') { Task t ->
+        group = 'gauntlet'
+        description = 'Computes unchanged methods via bytecode impact analysis for PIT method-level filtering.'
+        dependsOn 'gauntletScope', 'compileJava'
+        t.notCompatibleWithConfigurationCache('reads git merge-base and compiled classes at execution time')
+        doLast {
+            unchangedMethodsFile.delete()
+            if (!isActive()) {
+                return
+            }
+            try {
+                if (!compileBaseMainJava()) {
+                    logger.info('gauntlet: PIT method impact - base compile failed or unavailable, mutating all methods')
+                    return
+                }
+                if (!ensureImpactPluginJar()) {
+                    logger.info('gauntlet: PIT method impact - plugin compile failed, mutating all methods')
+                    return
+                }
+                def gateBin = gateJavaBin()
+                def classesDir = compiledGauntletTools(gateBin)
+                def cmd = classesDir != null
+                        ? [gateBin, sourceUtf8, '-cp', classesDir.absolutePath, 'gauntlet.tools.pit.PitImpact']
+                        : [gateBin, sourceUtf8, gauntletFile('tools/pit/PitImpact.java').absolutePath]
+                cmd.addAll(['--base-classes', baseClassesDir.absolutePath,
+                            '--base-package', basePackage,
+                            '--out', unchangedMethodsFile.absolutePath,
+                            '--target-globs', pathList('pit-impact-targets', changedClassGlobs() ?: [])])
+                sourceSets.main.output.classesDirs.files.each { File d ->
+                    cmd.addAll(['--head-classes', d.absolutePath])
+                }
+                def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
+                proc.outputStream.close()
+                def out = proc.inputStream.getText('UTF-8')
+                if (proc.waitFor() != 0) {
+                    unchangedMethodsFile.delete()
+                    logger.info("gauntlet: PIT method impact - analysis failed, mutating all methods: ${out.trim()}")
+                    return
+                }
+                if (unchangedMethodsFile.isFile() && unchangedMethodsFile.length() > 0) {
+                    def count = unchangedMethodsFile.readLines('UTF-8').count { it.trim() }
+                    logger.lifecycle("gauntlet: PIT method impact - skipping ${count} unchanged method(s)")
+                }
+            } catch (Exception e) {
+                unchangedMethodsFile.delete()
+                logger.info("gauntlet: PIT method impact - falling back to full mutation: ${e.message}")
+            }
+        }
+    }
+}
+
+def wirePitTask = { Task pitTask, Closure<Boolean> isEnabled ->
+    pitTask.dependsOn('gauntletPitImpact')
+    pitTask.launchClasspath.from(providers.provider { impactPluginJar.isFile() ? [impactPluginJar] : [] })
+    def pitExt = project.extensions.findByName('pitest')
+    if (pitExt != null && pitExt.hasProperty('features')) {
+        pitExt.features.convention([])
+    }
+    pitTask.features.convention([])
+    pitTask.features.addAll(providers.provider { featureArgs(isEnabled()) })
+    pitTask.inputs.property('gauntletPitMethodImpact', providers.provider { computeUnchangedTsvDigest(isEnabled()) })
+}
+
+g.pitImpact = [
+        unchangedMethodsFile     : unchangedMethodsFile,
+        impactPluginJar          : impactPluginJar,
+        computeUnchangedTsvDigest: computeUnchangedTsvDigest,
+        featureArgs              : featureArgs,
+        registerTask             : registerTask,
+        wirePitTask              : wirePitTask,
+]
+
+===== END FILE gauntlet/gradle/pit-impact.gradle =====
+
 ===== BEGIN FILE gauntlet/gradle/pit.gradle =====
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -6467,6 +6877,8 @@ def setting = g.setting
 def hostSetting = g.hostSetting
 def resolvePitThreads = g.resolvePitThreads
 def resolvePitHistory = g.resolvePitHistory
+def resolvePitMethodImpact = g.resolvePitMethodImpact
+def pitImpact = g.pitImpact
 def warnCeiling = g.warnCeiling
 def listSetting = g.listSetting
 def scope = g.scope
@@ -6534,6 +6946,35 @@ def pitTargetClassGlobs = { ->
 
 def pitHistoryInCi = g.inCiEnv
 def pitHistoryDir = buildDirFile('gauntlet/pit-history')
+def hasNonJavaOrBuildChanges = { ->
+    if (scope == 'all' || scopeProblem()) {
+        return false
+    }
+    def touched = ((gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []) +
+            (changedFiles() ?: [])).unique()
+    if (!touched) {
+        return false
+    }
+    def resRoots = sourceSets.main.resources.srcDirs.collect { it.toPath().toAbsolutePath().normalize() }
+    def nonJavaDirs = ['src/main/kotlin', 'src/main/groovy', 'src/main/scala', 'gradle', 'buildSrc']
+            .collect { file(it).toPath().toAbsolutePath().normalize() }
+    def buildFiles = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts',
+                      'gradle.properties'] as Set
+    touched.any { String rel ->
+        def norm = rel.replace('\\', '/')
+        if (norm in buildFiles) {
+            return true
+        }
+        def p = file(rel).toPath().toAbsolutePath().normalize()
+        resRoots.any { p.startsWith(it) } || nonJavaDirs.any { p.startsWith(it) }
+    }
+}.memoize()
+def pitMethodImpactEnabled = { -> !pitHistoryInCi && scope != 'all' && resolvePitMethodImpact() }
+def pitMethodImpactActive = { ->
+    pitMethodImpactEnabled() && !scopeProblem() && basePackage &&
+            changedTestImpactGlobs().isEmpty() && !hasNonJavaOrBuildChanges() &&
+            !(changedClassGlobs() ?: []).isEmpty() && changedClassProblems().isEmpty()
+}
 
 def updatePitDigestWithTree = { MessageDigest md, File root ->
     if (root == null || !root.exists()) {
@@ -6658,6 +7099,7 @@ def computePitEnvStamp = { Task pitTask ->
         md.update("SET:${k}=${(prop.getOrElse([] as Set) as List).collect { it.toString() }.sort().join(',')}\n".getBytes('UTF-8'))
     }
     md.update("FEAT:${(pitTask.features.getOrElse([]) as List).join(',')}\n".getBytes('UTF-8'))
+    md.update("IMPACT_TSV:${pitImpact.computeUnchangedTsvDigest(pitMethodImpactEnabled())}\n".getBytes('UTF-8'))
     pitTask.pluginConfiguration.getOrElse([:]).sort { it.key }.each { k, v -> md.update("PCFG:${k}=${v}\n".getBytes('UTF-8')) }
     (pitTask.childProcessJvmArgs.getOrElse([]) as List).each { md.update("CJVM:${it}\n".getBytes('UTF-8')) }
     (pitTask.mainProcessJvmArgs.getOrElse([]) as List).each { md.update("MJVM:${it}\n".getBytes('UTF-8')) }
@@ -6794,12 +7236,15 @@ plugins.withId('info.solidsoft.pitest') {
     }
     def projectHistoryError = null
     def kitHistoryFile = null
+    def kitHistoryImpactKey = null
     def computeKitHistoryFile = { Task pitTask ->
-        if (kitHistoryFile != null) {
+        def impactKey = pitImpact.computeUnchangedTsvDigest(pitMethodImpactEnabled())
+        if (kitHistoryFile != null && kitHistoryImpactKey == impactKey) {
             return kitHistoryFile
         }
         def stamp = computePitEnvStamp(pitTask)
         pitHistoryDir.mkdirs()
+        kitHistoryImpactKey = impactKey
         kitHistoryFile = new File(pitHistoryDir, "${stamp}.bin")
         return kitHistoryFile
     }
@@ -6819,11 +7264,13 @@ plugins.withId('info.solidsoft.pitest') {
             pitTask.historyOutputLocation.set(layout.file(providers.provider { computeKitHistoryFile(pitTask) }))
         }
     }
+    pitImpact.registerTask(pitMethodImpactActive)
     tasks.named('pitest') { Task pitTask ->
         group = 'gauntlet'
         dependsOn 'gauntletScope'
         mustRunAfter 'crapGate', 'dryGate', 'acceptanceTest'
         finalizedBy 'pitSummary'
+        pitImpact.wirePitTask(pitTask, pitMethodImpactEnabled)
         declareInputs(pitTask, testInputs, 'testInputs')
         inputs.property('gauntletPitHistoryMode', providers.provider {
             if (pitHistoryInCi) return 'ci-off'
@@ -12616,6 +13063,12 @@ def guard_tests(repo):
                 command="python3 -I -B gauntlet/tools/symbol_map.py --symbol Prices > README.md")
     expect_allow(repo, "reviewer stop_gate.py --diff-digest", "reviewer", "Bash",
                  command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --list')
+    expect_allow(repo, "reviewer stop_gate.py --diff-digest --since", "reviewer", "Bash",
+                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --since HEAD~1 --list')
+    expect_allow(repo, "checker docs_registry.py --query", "checker", "Bash",
+                 command='python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py" --query amqp --registry /tmp/verified-docs.md --gauntlet-info /tmp/info.txt')
+    expect_deny(repo, "checker docs_registry.py redirect into repo denied", "checker", "Bash",
+                command="python3 -I -B gauntlet/tools/docs_registry.py --verify /tmp/v.md --gauntlet-info /tmp/i.txt > README.md")
     expect_allow(repo, "reviewer command -v python3", "reviewer", "Bash",
                  command="command -v python3")
     expect_allow(repo, "reviewer ROOT var stop_gate.py --diff-digest", "reviewer", "Bash",
@@ -14332,7 +14785,7 @@ def stop_tests(repo):
     git(repo, "commit", "-q", "-m", "spec: frozen before implementation")
     r = stop(fake_exit="1")
     check("committed spec with no code yet -> runs gate and blocks on red",
-          r.returncode == 2 and "fake gradle gauntletFast" in log() and "-x acceptanceTest" not in log()
+          r.returncode == 2 and "fake gradle gauntletQuick" in log() and "-x acceptanceTest" not in log()
           and "attempt 1/3" in r.stderr, r.stderr + log())
     os.remove(os.path.join(repo, M + "build/gauntlet/fake-exit"))
     # code change while a second spec is still a draft: run without the acceptance tasks
@@ -15058,7 +15511,7 @@ An agent may not finish while the gauntlet is red.
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
   stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>]    # run Gradle into --log + content stamp
   stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
-  stop_gate.py --diff-digest <base> [--list]               # read-only M=<count> sha256=<16 hex> (+ UTF-8 paths)
+  stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
   stop_gate.py --classify-run gauntlet --exit-code <rc> --log <gradle output>  # CI parity: pass|fail|infra_error
 
@@ -15124,6 +15577,8 @@ CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * tim
 # code alone believed such a build: one line in build.gradle left out every gate and Gradle still printed BUILD
 # SUCCESSFUL.
 GATE_TASKS = {
+    "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+                      "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                      "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
@@ -15170,6 +15625,7 @@ def main():
     ap.add_argument("--run-logged", metavar="TASK", help="run Gradle TASK into --log and record a content-bound stamp on green")
     ap.add_argument("--verify-green", metavar="TASK", help="read-only check: does a green stamped log match the current tree?")
     ap.add_argument("--diff-digest", metavar="BASE", help="read-only canonical changed-file count and 16-hex SHA-256 against BASE")
+    ap.add_argument("--since", metavar="REV", help="with --diff-digest, classify PR paths as CHANGED/UNCHANGED since REV")
     ap.add_argument("--list", action="store_true", help="with --diff-digest, also print the sorted UTF-8 paths")
     ap.add_argument("--module", help="guarded build directory relative to repository root (optional when cwd is inside it)")
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
@@ -15180,8 +15636,11 @@ def main():
     if opts.list and opts.diff_digest is None:
         sys.stderr.write("gauntlet: --list requires --diff-digest <base>\n")
         return 2
+    if opts.since is not None and opts.diff_digest is None:
+        sys.stderr.write("gauntlet: --since requires --diff-digest <base>\n")
+        return 2
     if opts.diff_digest is not None:
-        return diff_digest(opts.diff_digest, opts.list)
+        return diff_digest(opts.diff_digest, opts.list, opts.since)
     if opts.classify_run:
         return classify_run(opts.classify_run, opts.exit_code, opts.log)
     if opts.verify_ran:
@@ -15393,25 +15852,60 @@ def log_file(module, task):
     return os.path.join(module, "build", "gauntlet", f"{task}-hook.log")
 
 
+def fast_failfast_enabled(task, excluded):
+    clean = task.rsplit(":", 1)[-1]
+    if clean != "gauntletFast" or os.environ.get("GAUNTLET_FAST_FAILFAST", "1").strip() == "0":
+        return False
+    quick_set = set(gate_tasks("gauntletQuick"))
+    excl_set = {e.rsplit(":", 1)[-1] for e in excluded}
+    return not (excl_set & quick_set) and "acceptanceTest" not in excl_set
+
+
+def _call_run_gradle(task, excluded, timeout, module, custom_log=None, write_stamp=True, report_task=None):
+    if run_gradle is _REAL_RUN_GRADLE:
+        return run_gradle(task, excluded, timeout, module, custom_log=custom_log,
+                          write_stamp=write_stamp, report_task=report_task)
+    return run_gradle(task, excluded, timeout, module)
+
+
+def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_stamp=True):
+    """Two-stage fail-fast for gauntletFast: run gauntletQuick first so fast non-container failures never start
+    acceptanceTest / Testcontainers; only when stage 1 is green run full gauntletFast with the remaining timeout."""
+    if not fast_failfast_enabled(task, excluded):
+        return _call_run_gradle(task, excluded, timeout, module, custom_log=custom_log, write_stamp=write_stamp)
+    clean = task.rsplit(":", 1)[-1]
+    quick_task = task[:len(task) - len(clean)] + "gauntletQuick"
+    log_path = custom_log or log_file(module, task)
+    started = time.monotonic()
+    code, _, output = _call_run_gradle(quick_task, excluded, timeout, module, custom_log=log_path, write_stamp=False,
+                                       report_task=task)
+    if code != 0:
+        remove(stamp_path_for(os.path.abspath(log_path)))
+        return code, log_path, output
+    remaining = max(1, int(timeout - (time.monotonic() - started)))
+    return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp)
+
+
 def run_all(modules, task, excluded, timeout):
     """Runs the task in every affected module; red if any module is red."""
     worst, outputs = 0, []
     for module in modules:
-        code, _, output = run_gradle(task, excluded, timeout, module)
+        code, _, output = run_gradle_fast(task, excluded, timeout, module)
         if code != 0:
             worst = max(worst, code if code > 0 else 1)   # a signal-killed run reports a negative code: red, not green
         outputs.append((f"=== {module} ===\n" if module != "." else "") + output)
     return worst, "\n".join(outputs)
 
 
-def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True):
+def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None):
     gradle = "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
     lock_wait = max(1, min(LOCK_WAIT_S, timeout // 2))
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
     cmd += os.environ.get("GAUNTLET_GRADLE_ARGS", "").split()
-    log_path = custom_log or log_file(module, task)
+    shown_task = report_task or task
+    log_path = custom_log or log_file(module, shown_task)
     tree_before = module_tree_fingerprint(module) if (write_stamp and not excluded) else None
     # Every failure below is a red run, never an exception: a hook that dies exits 1, and Claude Code lets the
     # agent stop on that. A red run goes through the attempts counter, so the agent is never held for ever either.
@@ -15438,10 +15932,12 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         code, output = 127, f"Cannot run {gradle}: not found"
     except OSError as e:
         # gradlew is a directory or not executable, build/gauntlet is a file, the module path is a file
-        code, output = 126, f"gauntlet: cannot run {gradle} {task} in {module}: {e}"
+        code, output = 126, f"gauntlet: cannot run {gradle} {shown_task} in {module}: {e}"
     missing = not_run(task, output, excluded) if code == 0 else []
     if missing:
-        code, output = 1, output + "\n" + not_run_message(task, missing)
+        shown_missing = ([shown_task.rsplit(":", 1)[-1], *missing[1:]]
+                         if report_task and len(missing) > 1 and missing[0] == "gauntletQuick" else missing)
+        code, output = 1, output + "\n" + not_run_message(shown_task, shown_missing)
     try:
         write(log_path, output)
     except OSError as e:
@@ -15454,6 +15950,9 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         else:
             remove(stamp_path_for(abs_log))
     return code, log_path, output
+
+
+_REAL_RUN_GRADLE = run_gradle
 
 
 def summarize(output, limit=12000):
@@ -15662,7 +16161,7 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
     _, repo_common, module = ctx
     remove(stamp_path_for(log_abs))
     tree_before = module_tree_fingerprint(module)
-    code, _, output = run_gradle(task, (), timeout, module, custom_log=log_abs, write_stamp=False)
+    code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False)
     tree_after = module_tree_fingerprint(module)
     record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after)
     return 0 if code == 0 else (code if code > 0 else 1)
@@ -15707,12 +16206,18 @@ def verify_green(task, log_arg=None, module_arg=None):
     return 1
 
 
-def diff_digest(base_ref, list_paths=False):
+def diff_digest(base_ref, list_paths=False, since_ref=None):
     """Read-only canonical changed-file count and 16-hex SHA-256 digest against base_ref (no octal path escaping)."""
     base = (base_ref or "").strip()
     if not base or base.startswith("-"):
         sys.stderr.write(f"gauntlet: invalid base ref for --diff-digest: {base_ref!r}\n")
         return 2
+    since = None
+    if since_ref is not None:
+        since = since_ref.strip()
+        if not since or since.startswith("-"):
+            sys.stderr.write(f"gauntlet: invalid --since ref for --diff-digest: {since_ref!r}\n")
+            return 2
     cwd = os.getcwd()
     base_env = dict(os.environ)
     base_env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_PAGER="cat", PAGER="cat", GIT_NO_LAZY_FETCH="1")
@@ -15746,6 +16251,29 @@ def diff_digest(base_ref, list_paths=False):
         err = mb_proc.stderr.decode("utf-8", "replace").strip()
         sys.stderr.write(f"gauntlet: cannot find merge-base of {base} and HEAD" + (f": {err}" if err else "") + "\n")
         return 2
+    rev_sha = None
+    if since is not None:
+        try:
+            rev_proc = run_digest_git(real_top, base_env, "rev-parse", "--verify", f"{since}^{{commit}}", capture_err=True)
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+        rev_sha = rev_proc.stdout.decode("utf-8", "replace").strip() if rev_proc.returncode == 0 else ""
+        if not rev_sha:
+            err = rev_proc.stderr.decode("utf-8", "replace").strip()
+            sys.stderr.write(f"gauntlet: cannot resolve --since commit {since!r}" + (f": {err}" if err else "") + "\n")
+            return 2
+        try:
+            anc_mb = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", mb, rev_sha)
+            anc_head = run_digest_git(real_top, base_env, "merge-base", "--is-ancestor", rev_sha, "HEAD")
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
+            return 2
+        if anc_mb.returncode != 0 or anc_head.returncode != 0:
+            sys.stderr.write(
+                f"gauntlet: --since {since} ({rev_sha[:12]}) is not on this branch between merge-base {mb[:12]} and HEAD\n"
+            )
+            return 2
     try:
         idx_proc = run_digest_git(real_top, base_env, "rev-parse", "--git-path", "index")
     except OSError as e:
@@ -15778,13 +16306,21 @@ def diff_digest(base_ref, list_paths=False):
                 "ls-files", "-z", "--others", "--exclude-standard",
                 capture_err=True,
             )
+            since_diff_proc = None
+            if rev_sha is not None:
+                since_diff_proc = run_digest_git(
+                    real_top, diff_env,
+                    "-c", "diff.external=", "-c", "diff.noprefix=false",
+                    "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", rev_sha,
+                    capture_err=True,
+                )
         except OSError as e:
             sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
             return 2
     finally:
         if tmp_dir_path:
             shutil.rmtree(tmp_dir_path, ignore_errors=True)
-    if diff_proc.returncode != 0 or ls_proc.returncode != 0:
+    if diff_proc.returncode != 0 or ls_proc.returncode != 0 or (since_diff_proc is not None and since_diff_proc.returncode != 0):
         sys.stderr.write("gauntlet: git diff / ls-files failed during --diff-digest\n")
         return 2
     raw_paths = set()
@@ -15796,10 +16332,26 @@ def diff_digest(base_ref, list_paths=False):
     for p in paths:
         h.update(p.encode("utf-8", "surrogateescape") + b"\0")
     digest16 = h.hexdigest()[:16]
-    sys.stdout.buffer.write(f"M={len(paths)} sha256={digest16}\n".encode("utf-8"))
-    if list_paths:
-        for p in paths:
-            sys.stdout.buffer.write(p.encode("utf-8", "surrogateescape") + b"\n")
+    if rev_sha is not None:
+        since_changed_raw = set()
+        for chunk in (since_diff_proc.stdout + b"\0" + ls_proc.stdout).split(b"\0"):
+            if chunk:
+                since_changed_raw.add(chunk.decode("utf-8", "surrogateescape"))
+        changed_set = {p for p in paths if p in since_changed_raw}
+        changed_n = len(changed_set)
+        unchanged_n = len(paths) - changed_n
+        header = (f"M={len(paths)} sha256={digest16} changed_since={changed_n} "
+                  f"unchanged_since={unchanged_n} since={rev_sha[:12]}\n")
+        sys.stdout.buffer.write(header.encode("utf-8"))
+        if list_paths:
+            for p in paths:
+                tag = b"CHANGED\t" if p in changed_set else b"UNCHANGED\t"
+                sys.stdout.buffer.write(tag + p.encode("utf-8", "surrogateescape") + b"\n")
+    else:
+        sys.stdout.buffer.write(f"M={len(paths)} sha256={digest16}\n".encode("utf-8"))
+        if list_paths:
+            for p in paths:
+                sys.stdout.buffer.write(p.encode("utf-8", "surrogateescape") + b"\n")
     sys.stdout.buffer.flush()
     return 0
 
@@ -16068,7 +16620,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py; do
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -16378,7 +16930,7 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
-# Stock SHA-256 digests shipped in releases through 4.12.0, so a clean upgrade from any unmodified prior release
+# Stock SHA-256 digests shipped in releases through 4.13.0, so a clean upgrade from any unmodified prior release
 # refreshes managed roles and workflows in place even if .claude/.gauntlet-manifest.json is absent.
 STOCK_SHA256 = {
     ".claude/agents/specifier.md": {
@@ -16404,6 +16956,7 @@ STOCK_SHA256 = {
         "166618ea062a8d8ca89827ad16fce4ee3bf6768cf7c4b4c04f1d27eb331aee30",
         "3d5a2680db4da0e46e0aca15add23ae9a868f22ac0c887f7a443b825df903bb2",
         "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
+        "b00e2e9bf808047c7330074af1ba31fb7b4d395ed839c4aa4ef11182e3ded178",
         "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
         "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
         "d156c7c7dee327ae66a485fd7d45b7c7ac89b313b9372e0da8fbedffb0cfa959",
@@ -16423,6 +16976,7 @@ STOCK_SHA256 = {
         "18db359fa7407f01f902cedafdc9d2df282419254716e0110d49f6477a4e5935",
         "363fcce5ff83deb8ab3024b05051d5ba42f254147724c85433c057fe96682c1e",
         "4352a6afe48441478a7154ead3cb14e258f7129f534806c27b5820da00c0a151",
+        "4572a5ffc67df708065c3c9467c2b2260aa824d5aca1281ea2d2c27f4c5f9ec4",
         "4e6c33df66fae581dfe48757fe584cc6b51762a554db67e455a59f1a4bd108be",
         "56deee84a1e1e4e6e2fa156d0f57575765c61f046d86af0c8eca86fa5036875b",
         "5ae4aa0607a1be784c6860e12b71af95d3f938b3d483d3e6ac4f6953f5459944",
@@ -16514,7 +17068,7 @@ else
   printf '@gauntlet/CLAUDE.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -16775,6 +17329,14 @@ NEXT
 Overflow, ответы ИИ, «latest». Вернуть: «утверждение → версия (чем установлена) → источник → цитата → доказано /
 опровергнуто / не проверено».
 
+**Верифицированный реестр фактов (`verified-docs.md`).** Координатор может вести вне репозитория (рядом с `plan.md`)
+файл `verified-docs.md` с доказанными фактами 4.2 (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`)
+и проверять его против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
+- сверка актуальности всего реестра: `python3 -B gauntlet/tools/docs_registry.py --verify <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]`; при обновлении версии в BOM или пустых `source`/`quote` запись помечается `STALE`/`INVALID` (код `1`);
+- поиск подтверждённого факта: `python3 -B gauntlet/tools/docs_registry.py --query <подстрока> --registry <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]` — возвращает только `VALID`-записи (`STALE` не выдаются).
+Когда в `verified-docs.md` уже есть `VALID`-запись для версии текущей сборки, подтверждённая через `docs_registry.py --query`,
+повторный запуск карточки 4.2 для этого факта не нужен.
+
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые
 факты пред-проверки. Чек-лист: каждая строка таблицы — граничный случай против неё; конкурентность и повторы; отказ
@@ -16796,10 +17358,15 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 целиком):
 - reviewer: у каждой находки после `file:line` — дословная цитата или команда воспроизведения с кодом выхода;
   строка «Осмотрено: файлы диффа N из M» (при `M <= 15` — со списком путей после «—», при `M > 15` и `N == M` —
-  допустима компактная форма `(sha256=<16 hex> по stop_gate.py --diff-digest <база>)`, при `N < M` — с явным перечнем
+  допустима компактная форма `(sha256=<16 hex> по stop_gate.py --diff-digest <база>)` или для 2-го раунда
+  `(sha256=<16 hex>, since=<rev>: K изменено)`, при `N < M` — с явным перечнем
   непрочитанных путей), APPROVED — только при N из N (путь, которого уже нет, читается как удаление в `git diff`;
   чисто документационные `*.md > 30 КБ` вне правил агентов и `acceptance.inputs`/`test.inputs` осматриваются по полному
-  оглавлению `rg -n '^#'`, диффу `-U15` и целевым разделам затронутых ссылок); «Residual risks» — честный остаток по п. 1.5;
+  оглавлению `rg -n '^#'`, диффу `-U15` и целевым разделам затронутых ссылок). Во 2-м раунде (когда переданы
+  проверенный коммит раунда 1 `<round1_sha>` и список замечаний раунда 1) `reviewer` запускает
+  `stop_gate.py --diff-digest <база> --since <round1_sha> --list`, читает целиком `CHANGED`-файлы и связанные
+  интерфейсы/вызовы и проверяет закрытие замечаний раунда 1; `UNCHANGED`-файлы перечитывать целиком не обязан;
+  «Residual risks» — честный остаток по п. 1.5;
 - hardener: строки итога `./gradlew mutationGate` первого и последнего прогона; у каждого добавленного теста —
   мутант, которого он убивает;
 - specifier: у каждого допущения о протоколе или фреймворке — источник версии сборки по 4.2.
@@ -20978,6 +21545,505 @@ public class TestCensus {
 }
 
 ===== END FILE gauntlet/tools/TestCensus.java =====
+
+===== BEGIN FILE gauntlet/tools/docs_registry.py =====
+#!/usr/bin/env python3
+"""Read-only verification and querying of build-version-bound documentation facts (Card 4.2).
+
+  python3 gauntlet/tools/docs_registry.py --verify <REGISTRY_MD> --gauntlet-info <FILE> [--dependencies <FILE>...] [--json]
+  python3 gauntlet/tools/docs_registry.py --query <SUBSTR> --registry <REGISTRY_MD> --gauntlet-info <FILE> [--dependencies <FILE>...] [--json]
+
+Never writes to the working tree or `.git/`.
+Exit codes:
+  0 - all entries VALID (for --verify), or query completed (for --query; STALE/INVALID entries are never returned)
+  1 - at least one STALE or INVALID entry found (for --verify)
+  2 - invalid CLI arguments or unreadable input file
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True
+
+MAX_FILE_BYTES = 16 << 20  # 16 MiB safety cap
+PLACEHOLDER_VALUES = frozenset({"", "-", "--", "—", "n/a", "none", "null", "нет", "todo", "tbd"})
+
+INFO_KV_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*=\s*(\S.*?)\s*$")
+INFO_CUCUMBER_RE = re.compile(r"^\s*cucumber\s*:\s*([^\s]+)\b")
+INFO_TOOLS_RE = re.compile(r"^\s*tools\s*:\s*(.+)$")
+INFO_GATE_JVM_RE = re.compile(r"^\s*gate\s+JVM\s*:\s*version=([^;\s]+)", re.I)
+TOOL_TOKEN_MAP = {
+    "pit": "pit.version",
+    "archunit": "archunit.version",
+    "checkstyle": "checkstyle.version",
+    "pmd": "pmd.version",
+    "jacoco": "jacoco.version",
+}
+
+DEP_SECTION_RE = re.compile(r"^([A-Za-z0-9_]+)\s+-\s+")
+IGNORED_DEP_CONFIGS = frozenset({
+    "checkstyle",
+    "pmd",
+    "pitest",
+    "jacocoagent",
+    "jacocoant",
+    "spotbugs",
+    "gauntletcheckstyle",
+    "gauntletcpd",
+})
+DEP_TREE_PREFIX_RE = re.compile(r"^(?:[| ]*[+\\]-+\s+)+")
+DEP_ARROW_RE = re.compile(
+    r"^([A-Za-z0-9._-]+:[A-Za-z0-9._-]+)(?::(?:\{[^}]+\}|[^\s]+))?\s+->\s+([^\s()]+)(?:\s+\(\*\))?$"
+)
+DEP_DIRECT_RE = re.compile(r"^([A-Za-z0-9._-]+:[A-Za-z0-9._-]+):([^\s():{}]+)(?:\s+\(\*\))?$")
+DEP_EQ_RE = re.compile(r"^([A-Za-z0-9._-]+:[A-Za-z0-9._-]+)=([^\s]+)$")
+
+TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
+BLOCK_FIELD_RE = re.compile(
+    r"^\s*(?:[-*]\s+)?(?:\*\*)?(version_key|version|topic|claim|source|quote|verified_date|date)"
+    r"(?:\*\*\s*:\s*|:\s*\*\*\s*|:\s*)(.*)$",
+    re.I,
+)
+HEADING_RE = re.compile(r"^\s*#{2,6}\s+(.*\S)\s*$")
+FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
+
+HEADER_ALIASES = {
+    "version_key": "version_key",
+    "version": "version_key",
+    "key": "version_key",
+    "topic": "topic",
+    "claim": "claim",
+    "fact": "claim",
+    "source": "source",
+    "quote": "quote",
+    "verified_date": "verified_date",
+    "date": "verified_date",
+}
+
+
+class UsageError(Exception):
+    pass
+
+
+class StrictParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise UsageError(message)
+
+
+def read_input_file(path, label):
+    if not path or "\x00" in path:
+        raise UsageError(f"invalid {label} path: {path!r}")
+    if not os.path.exists(path):
+        raise UsageError(f"{label} file not found: {path}")
+    if not os.path.isfile(path):
+        raise UsageError(f"{label} path is not a regular file: {path}")
+    try:
+        st = os.stat(path)
+        if st.st_size > MAX_FILE_BYTES:
+            raise UsageError(f"{label} file exceeds size limit ({MAX_FILE_BYTES} bytes): {path}")
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return f.read()
+    except OSError as e:
+        raise UsageError(f"cannot read {label} file {path}: {e}") from e
+
+
+def clean_scalar(raw):
+    text = (raw or "").strip()
+    if len(text) >= 2 and text[0] == "`" and text[-1] == "`":
+        text = text[1:-1].strip()
+    return text
+
+
+def is_meaningful(raw):
+    val = clean_scalar(raw)
+    if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "«" and val[-1] == "»")
+                          or (val[0] == "'" and val[-1] == "'")):
+        val = val[1:-1].strip()
+    return val.lower() not in PLACEHOLDER_VALUES
+def parse_gauntlet_info(text):
+    """Extract resolved version keys from `./gradlew gauntletInfo` output."""
+    versions = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("> Task") or line.startswith("BUILD "):
+            continue
+        m_kv = INFO_KV_RE.match(line)
+        if m_kv and "." in m_kv.group(1):
+            versions.setdefault(m_kv.group(1), set()).add(m_kv.group(2).strip())
+            continue
+        m_cuc = INFO_CUCUMBER_RE.match(line)
+        if m_cuc:
+            versions.setdefault("cucumber.version", set()).add(m_cuc.group(1).strip())
+            continue
+        m_tools = INFO_TOOLS_RE.match(line)
+        if m_tools:
+            for item in m_tools.group(1).split(","):
+                parts = item.strip().split()
+                if len(parts) >= 2:
+                    key = TOOL_TOKEN_MAP.get(parts[0].lower())
+                    if key:
+                        versions.setdefault(key, set()).add(parts[1].strip())
+            continue
+        m_gate = INFO_GATE_JVM_RE.match(line)
+        if m_gate:
+            ver = m_gate.group(1).strip()
+            if ver and not ver.startswith("("):
+                versions.setdefault("gate.java.version", set()).add(ver)
+    return versions
+
+
+def parse_dependencies(text):
+    """Extract actually resolved `group:artifact -> version` coordinates from `./gradlew dependencies`."""
+    versions = {}
+    current_config = None
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip():
+            continue
+        m_sec = DEP_SECTION_RE.match(line)
+        if m_sec:
+            current_config = m_sec.group(1).lower()
+            continue
+        if line == line.lstrip() and line.lower() in IGNORED_DEP_CONFIGS:
+            current_config = line.lower()
+            continue
+        if current_config in IGNORED_DEP_CONFIGS:
+            continue
+        stripped = DEP_TREE_PREFIX_RE.sub("", line).strip()
+        if not stripped or stripped.startswith("project "):
+            continue
+        if stripped.endswith(" FAILED") or stripped.endswith(" (n)") or stripped.endswith(" (c)"):
+            continue
+        m_arrow = DEP_ARROW_RE.match(stripped)
+        if m_arrow:
+            coord, ver = m_arrow.group(1), m_arrow.group(2)
+            if ver != "project" and not ver.startswith(":"):
+                versions.setdefault(coord, set()).add(ver)
+            continue
+        m_direct = DEP_DIRECT_RE.match(stripped)
+        if m_direct:
+            versions.setdefault(m_direct.group(1), set()).add(m_direct.group(2))
+            continue
+        m_eq = DEP_EQ_RE.match(stripped)
+        if m_eq:
+            versions.setdefault(m_eq.group(1), set()).add(m_eq.group(2))
+    return versions
+
+
+def merge_versions(*maps):
+    merged = {}
+    for mp in maps:
+        for k, vals in mp.items():
+            merged.setdefault(k, set()).update(vals)
+    return merged
+
+
+def split_md_row(line):
+    """Split a Markdown table row on unescaped `|` characters."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    cells, buf, esc = [], [], False
+    for ch in s:
+        if esc:
+            buf.append(ch if ch == "|" else "\\" + ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == "|":
+            cells.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    if esc:
+        buf.append("\\")
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def parse_registry(text):
+    """Parse verified-docs.md entries from Markdown tables and/or structured heading/list blocks."""
+    lines = text.splitlines()
+    entries = []
+    in_fence = None
+    i = 0
+    block = None
+    block_heading = ""
+    block_line = 0
+
+    def flush_block():
+        nonlocal block, block_heading, block_line
+        if block:
+            if not block.get("topic") and block_heading:
+                block["topic"] = block_heading
+            entries.append({
+                "line": block_line,
+                "version_key": block.get("version_key", ""),
+                "topic": block.get("topic", ""),
+                "claim": block.get("claim", ""),
+                "source": block.get("source", ""),
+                "quote": block.get("quote", ""),
+                "verified_date": block.get("verified_date", ""),
+            })
+        block = None
+        block_heading = ""
+        block_line = 0
+
+    while i < len(lines):
+        raw = lines[i]
+        m_fence = FENCE_RE.match(raw)
+        if m_fence:
+            marker = m_fence.group(1)[0]
+            if in_fence is None:
+                in_fence = marker
+            elif in_fence == marker:
+                in_fence = None
+            i += 1
+            continue
+        if in_fence is not None:
+            i += 1
+            continue
+
+        # Markdown table detection: header row + separator row
+        if "|" in raw and i + 1 < len(lines) and TABLE_SEP_RE.match(lines[i + 1]):
+            raw_headers = [HEADER_ALIASES.get(clean_scalar(c).lower().replace(" ", "_"), "") for c in split_md_row(raw)]
+            if "version_key" in raw_headers:
+                flush_block()
+                i += 2
+                while i < len(lines):
+                    row_line = lines[i]
+                    if not row_line.strip() or "|" not in row_line:
+                        break
+                    cells = split_md_row(row_line)
+                    rec = {"line": i + 1, "version_key": "", "topic": "", "claim": "",
+                           "source": "", "quote": "", "verified_date": ""}
+                    for col_idx, field in enumerate(raw_headers):
+                        if field and col_idx < len(cells):
+                            rec[field] = clean_scalar(cells[col_idx])
+                    entries.append(rec)
+                    i += 1
+                continue
+
+        if raw.strip() in ("---", "***", "___"):
+            flush_block()
+            i += 1
+            continue
+
+        m_head = HEADING_RE.match(raw)
+        if m_head:
+            flush_block()
+            block_heading = m_head.group(1).strip()
+            block_line = i + 1
+            i += 1
+            continue
+
+        m_field = BLOCK_FIELD_RE.match(raw)
+        if m_field:
+            field = HEADER_ALIASES.get(m_field.group(1).lower(), m_field.group(1).lower())
+            val = clean_scalar(m_field.group(2))
+            if block is not None and field in block:
+                flush_block()
+            if block is None:
+                block = {}
+                if not block_line:
+                    block_line = i + 1
+            block[field] = val
+            i += 1
+            continue
+
+        i += 1
+
+    flush_block()
+    return entries
+
+
+def evaluate_entry(entry, resolved_versions):
+    """Evaluate one parsed registry entry against resolved build versions -> VALID | STALE | INVALID."""
+    vk = clean_scalar(entry.get("version_key", ""))
+    source = clean_scalar(entry.get("source", ""))
+    quote = clean_scalar(entry.get("quote", ""))
+    topic = clean_scalar(entry.get("topic", ""))
+    claim = clean_scalar(entry.get("claim", ""))
+    verified_date = clean_scalar(entry.get("verified_date", ""))
+
+    invalid_reasons = []
+    stale_reasons = []
+    key = ""
+    expected = ""
+    actual = None
+
+    if "=" not in vk:
+        invalid_reasons.append("malformed version_key (expected <key>=<version>)")
+    else:
+        key, expected = [part.strip() for part in vk.split("=", 1)]
+        if not key or not expected:
+            invalid_reasons.append("empty key or version in version_key")
+
+    if not is_meaningful(source):
+        invalid_reasons.append("empty source")
+    if not is_meaningful(quote):
+        invalid_reasons.append("empty quote")
+    if not is_meaningful(topic) and not is_meaningful(claim):
+        invalid_reasons.append("empty topic/claim")
+
+    if key and expected:
+        found = resolved_versions.get(key)
+        if not found:
+            stale_reasons.append(f"version key '{key}' not found in build output")
+        elif len(found) > 1:
+            actual = sorted(found)
+            stale_reasons.append(
+                f"ambiguous resolved versions for '{key}': {', '.join(actual)} (expected {expected})"
+            )
+        else:
+            actual_ver = next(iter(found))
+            actual = actual_ver
+            if actual_ver != expected:
+                stale_reasons.append(
+                    f"version mismatch for '{key}': registry has {expected}, build resolved {actual_ver}"
+                )
+
+    if invalid_reasons:
+        status = "INVALID"
+        reasons = invalid_reasons + stale_reasons
+    elif stale_reasons:
+        status = "STALE"
+        reasons = stale_reasons
+    else:
+        status = "VALID"
+        reasons = []
+
+    return {
+        "line": entry.get("line", 0),
+        "status": status,
+        "version_key": vk,
+        "key": key,
+        "expected_version": expected,
+        "resolved_version": actual,
+        "topic": topic,
+        "claim": claim,
+        "source": source,
+        "quote": quote,
+        "verified_date": verified_date,
+        "reasons": reasons,
+    }
+def matches_query(rec, substr):
+    needle = substr.casefold()
+    haystack = "\n".join([
+        rec.get("version_key", ""),
+        rec.get("topic", ""),
+        rec.get("claim", ""),
+        rec.get("source", ""),
+        rec.get("quote", ""),
+    ]).casefold()
+    return needle in haystack
+
+
+def format_entry_label(rec):
+    parts = [p for p in (rec.get("topic"), rec.get("claim")) if p]
+    return " — ".join(parts) if parts else "(no topic/claim)"
+
+
+def run_verify(evaluated, as_json):
+    valid = [r for r in evaluated if r["status"] == "VALID"]
+    bad = [r for r in evaluated if r["status"] != "VALID"]
+    payload = {
+        "mode": "verify",
+        "ok": len(bad) == 0,
+        "total": len(evaluated),
+        "valid": len(valid),
+        "stale": sum(1 for r in bad if r["status"] == "STALE"),
+        "invalid": sum(1 for r in bad if r["status"] == "INVALID"),
+        "entries": evaluated,
+    }
+    if as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"docs_registry: {payload['valid']}/{payload['total']} VALID"
+              f" (stale={payload['stale']}, invalid={payload['invalid']})")
+        for rec in bad:
+            print(f"  [{rec['status']}] line {rec['line']}: {rec['version_key'] or '(empty)'} | "
+                  f"{format_entry_label(rec)} — {'; '.join(rec['reasons'])}")
+    return 0 if not bad else 1
+
+
+def run_query(evaluated, query, as_json):
+    matched = [r for r in evaluated if matches_query(r, query)]
+    valid_matches = [r for r in matched if r["status"] == "VALID"]
+    skipped_stale = sum(1 for r in matched if r["status"] != "VALID")
+    total_stale = sum(1 for r in evaluated if r["status"] != "VALID")
+    payload = {
+        "mode": "query",
+        "query": query,
+        "matched": len(valid_matches),
+        "skipped_stale": skipped_stale,
+        "total_stale": total_stale,
+        "matches": valid_matches,
+    }
+    if as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"docs_registry: {len(valid_matches)} valid match(es) for {query!r} "
+              f"(skipped {skipped_stale} stale entries)")
+        for rec in valid_matches:
+            date_suffix = f" [verified {rec['verified_date']}]" if rec.get("verified_date") else ""
+            print(f"- {rec['version_key']} | {format_entry_label(rec)}{date_suffix}")
+            print(f"  source: {rec['source']}")
+            print(f"  quote: {rec['quote']}")
+    return 0
+
+
+def build_parser():
+    ap = StrictParser(prog="docs_registry.py", allow_abbrev=False, description=__doc__.splitlines()[0])
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--verify", metavar="REGISTRY_MD", help="verify every entry in REGISTRY_MD")
+    mode.add_argument("--query", metavar="SUBSTR", help="return only VALID entries matching SUBSTR")
+    ap.add_argument("--registry", metavar="REGISTRY_MD", help="registry Markdown file (required with --query)")
+    ap.add_argument("--gauntlet-info", required=True, metavar="FILE", help="output of `./gradlew gauntletInfo`")
+    ap.add_argument("--dependencies", action="append", default=[], metavar="FILE",
+                    help="output of `./gradlew dependencies` (may be repeated)")
+    ap.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    return ap
+
+
+def main(argv=None):
+    try:
+        opts = build_parser().parse_args(argv)
+        if opts.verify is not None:
+            if opts.registry is not None:
+                raise UsageError("--registry cannot be combined with --verify")
+            registry_path = opts.verify
+        else:
+            if not opts.registry:
+                raise UsageError("--query requires --registry <REGISTRY_MD>")
+            if not opts.query.strip():
+                raise UsageError("--query substring must not be empty")
+            registry_path = opts.registry
+
+        reg_text = read_input_file(registry_path, "registry")
+        info_text = read_input_file(opts.gauntlet_info, "gauntlet-info")
+        version_maps = [parse_gauntlet_info(info_text)]
+        for dep_path in opts.dependencies:
+            version_maps.append(parse_dependencies(read_input_file(dep_path, "dependencies")))
+        resolved = merge_versions(*version_maps)
+        entries = parse_registry(reg_text)
+        evaluated = [evaluate_entry(e, resolved) for e in entries]
+        if opts.verify is not None:
+            return run_verify(evaluated, opts.json)
+        return run_query(evaluated, opts.query, opts.json)
+    except UsageError as e:
+        sys.stderr.write(f"docs_registry: {e}\n")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/docs_registry.py =====
 
 ===== BEGIN FILE gauntlet/tools/gherkin/GherkinBytecode.java =====
 package gauntlet.tools.gherkin;
@@ -26911,6 +27977,1514 @@ final class GherkinVerdict {
 }
 
 ===== END FILE gauntlet/tools/gherkin/GherkinVerdict.java =====
+
+===== BEGIN FILE gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java =====
+package gauntlet.tools.pit;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.pitest.bytecode.analysis.ClassTree;
+import org.pitest.mutationtest.build.InterceptorParameters;
+import org.pitest.mutationtest.build.InterceptorType;
+import org.pitest.mutationtest.build.MutationInterceptor;
+import org.pitest.mutationtest.build.MutationInterceptorFactory;
+import org.pitest.mutationtest.engine.Location;
+import org.pitest.mutationtest.engine.Mutater;
+import org.pitest.mutationtest.engine.MutationDetails;
+import org.pitest.plugin.Feature;
+import org.pitest.plugin.FeatureParameter;
+
+public final class GauntletPitImpactInterceptorFactory implements MutationInterceptorFactory {
+    private static final FeatureParameter FILE_PARAM = FeatureParameter.named("file")
+            .withDescription("Path to unchanged-methods.tsv produced by PitImpact");
+    private static final FeatureParameter FILE_B64_PARAM = FeatureParameter.named("fileB64")
+            .withDescription("Base64URL-encoded UTF-8 path to unchanged-methods.tsv");
+
+    @Override
+    public String description() {
+        return "Gauntlet method-level bytecode impact filter";
+    }
+
+    @Override
+    public Feature provides() {
+        return Feature.named("GAUNTLET_IMPACT")
+                .withOnByDefault(false)
+                .withDescription("Skips mutations in methods proven unchanged by bytecode impact analysis")
+                .withParameter(FILE_PARAM)
+                .withParameter(FILE_B64_PARAM);
+    }
+
+    @Override
+    public MutationInterceptor createInterceptor(InterceptorParameters params) {
+        String rawPath = params.getString(FILE_PARAM).orElse(null);
+        if (rawPath == null || rawPath.isBlank()) {
+            rawPath = params.getString(FILE_B64_PARAM)
+                    .map(v -> new String(Base64.getUrlDecoder().decode(v), StandardCharsets.UTF_8))
+                    .orElse(null);
+        }
+        return new ImpactFilter(loadUnchangedMethods(rawPath));
+    }
+
+    private static Set<String> loadUnchangedMethods(String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) {
+            return Set.of();
+        }
+        Path path = Path.of(rawPath);
+        if (!Files.isRegularFile(path)) {
+            System.err.println("gauntlet: GAUNTLET_IMPACT list not found at " + rawPath + " - mutating all methods");
+            return Set.of();
+        }
+        try {
+            Set<String> unchanged = new HashSet<>();
+            for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                int first = trimmed.indexOf('\t');
+                int second = first > 0 ? trimmed.indexOf('\t', first + 1) : -1;
+                if (second > first + 1 && trimmed.indexOf('\t', second + 1) < 0) {
+                    unchanged.add(trimmed);
+                }
+            }
+            return unchanged;
+        } catch (IOException e) {
+            System.err.println("gauntlet: failed to read GAUNTLET_IMPACT list " + rawPath + ": " + e.getMessage());
+            return Set.of();
+        }
+    }
+
+    private static final class ImpactFilter implements MutationInterceptor {
+        private final Set<String> unchangedMethods;
+
+        ImpactFilter(Set<String> unchangedMethods) {
+            this.unchangedMethods = unchangedMethods;
+        }
+
+        @Override
+        public InterceptorType type() {
+            return InterceptorType.FILTER;
+        }
+
+        @Override
+        public void begin(ClassTree clazz) {
+        }
+
+        @Override
+        public Collection<MutationDetails> intercept(Collection<MutationDetails> mutations, Mutater m) {
+            if (unchangedMethods.isEmpty()) {
+                return mutations;
+            }
+            List<MutationDetails> kept = new ArrayList<>(mutations.size());
+            for (MutationDetails detail : mutations) {
+                Location loc = detail.getId().getLocation();
+                String key = loc.getClassName().asInternalName() + "\t"
+                        + loc.getMethodName() + "\t" + loc.getMethodDesc();
+                if (!unchangedMethods.contains(key)) {
+                    kept.add(detail);
+                }
+            }
+            return kept;
+        }
+
+        @Override
+        public void end() {
+        }
+    }
+}
+
+===== END FILE gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java =====
+
+===== BEGIN FILE gauntlet/tools/pit/PitImpact.java =====
+package gauntlet.tools.pit;
+
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+public final class PitImpact {
+    private static final int CLASS_FLAGS_MASK = 0x7631;
+    private static final int FIELD_FLAGS_MASK = 0x50DF;
+    private static final int METHOD_FLAGS_MASK = 0x1DFF;
+
+    private PitImpact() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path baseClasses = null;
+        List<Path> headClasses = new ArrayList<>();
+        String basePackage = "";
+        Path outFile = null;
+        Path targetGlobsFile = null;
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
+                case "--base-classes" -> baseClasses = Path.of(requireArg(args, ++i, "--base-classes"));
+                case "--head-classes" -> headClasses.add(Path.of(requireArg(args, ++i, "--head-classes")));
+                case "--base-package" -> basePackage = requireArg(args, ++i, "--base-package");
+                case "--out" -> outFile = Path.of(requireArg(args, ++i, "--out"));
+                case "--target-globs" -> targetGlobsFile = Path.of(requireArg(args, ++i, "--target-globs"));
+                default -> throw new IllegalArgumentException("unknown argument: " + args[i]);
+            }
+        }
+        if (baseClasses == null || headClasses.isEmpty() || outFile == null) {
+            throw new IllegalArgumentException(
+                    "usage: PitImpact --base-classes <dir> --head-classes <dir>... --base-package <pkg> --out <file>");
+        }
+        List<Pattern> targetPatterns = loadTargetPatterns(targetGlobsFile);
+        List<String> unchanged = computeUnchanged(baseClasses, headClasses, basePackage, targetPatterns);
+        Path parent = outFile.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String line : unchanged) {
+            sb.append(line).append('\n');
+        }
+        Files.writeString(outFile, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    private static String requireArg(String[] args, int idx, String flag) {
+        if (idx >= args.length) {
+            throw new IllegalArgumentException("missing value for " + flag);
+        }
+        return args[idx];
+    }
+
+    private static List<Pattern> loadTargetPatterns(Path file) throws IOException {
+        if (file == null || !Files.isRegularFile(file)) {
+            return List.of();
+        }
+        String raw = Files.readString(file, StandardCharsets.UTF_8);
+        List<Pattern> patterns = new ArrayList<>();
+        for (String glob : raw.split("\u0000")) {
+            if (!glob.isEmpty()) {
+                patterns.add(globToRegex(glob));
+            }
+        }
+        return patterns;
+    }
+
+    private static Pattern globToRegex(String glob) {
+        StringBuilder re = new StringBuilder("^");
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            if (c == '*') {
+                re.append(".*");
+            } else if (c == '?') {
+                re.append('.');
+            } else {
+                re.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        return Pattern.compile(re.append('$').toString());
+    }
+
+    private static boolean matchesTarget(String internalName, List<Pattern> patterns) {
+        if (patterns.isEmpty()) {
+            return true;
+        }
+        String dotted = internalName.replace('/', '.');
+        for (Pattern p : patterns) {
+            if (p.matcher(dotted).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+    private static String outerOf(String internalName) {
+        int dollar = internalName.indexOf('$');
+        return dollar >= 0 ? internalName.substring(0, dollar) : internalName;
+    }
+
+    static List<String> computeUnchanged(Path baseClasses, List<Path> headClasses, String basePackage,
+                                         List<Pattern> targetPatterns) throws IOException {
+        String pkgPrefix = basePackage == null || basePackage.isBlank()
+                ? "" : basePackage.replace('.', '/') + "/";
+        MethodGraph baseGraph = MethodGraph.load(List.of(baseClasses), pkgPrefix);
+        MethodGraph headGraph = MethodGraph.load(headClasses, pkgPrefix);
+
+        Map<String, Map<String, ClassInfo>> baseByOuter = groupByOuter(baseGraph.classes);
+        Map<String, Map<String, ClassInfo>> headByOuter = groupByOuter(headGraph.classes);
+        Set<String> impactedOuters = new HashSet<>();
+        Set<String> allOuters = new TreeSet<>();
+        allOuters.addAll(baseByOuter.keySet());
+        allOuters.addAll(headByOuter.keySet());
+
+        for (String outer : allOuters) {
+            Map<String, ClassInfo> bm = baseByOuter.get(outer);
+            Map<String, ClassInfo> hm = headByOuter.get(outer);
+            if (bm == null || hm == null || !bm.keySet().equals(hm.keySet()) || familyCoreChanged(bm, hm)) {
+                impactedOuters.add(outer);
+            }
+        }
+
+        // Fixed-point: if any <init> or <clinit> of an outer family has a changed transitive signature or reaches a
+        // whole-class-impacted outer, the whole outer family is impacted.
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (String outer : allOuters) {
+                if (impactedOuters.contains(outer)) {
+                    continue;
+                }
+                Map<String, ClassInfo> hm = headByOuter.get(outer);
+                if (hm == null) {
+                    continue;
+                }
+                if (familyInitTransitivelyImpacted(hm, baseGraph, headGraph, impactedOuters)) {
+                    impactedOuters.add(outer);
+                    changed = true;
+                }
+            }
+        }
+
+        List<String> unchanged = new ArrayList<>();
+        for (ClassInfo hc : headGraph.classes.values()) {
+            if (!matchesTarget(hc.name, targetPatterns) || impactedOuters.contains(outerOf(hc.name))) {
+                continue;
+            }
+            ClassInfo bc = baseGraph.classes.get(hc.name);
+            if (bc == null) {
+                continue;
+            }
+            for (MethodInfo hm : hc.methods.values()) {
+                if (!hm.hasCode) {
+                    continue;
+                }
+                MethodInfo bm = bc.methods.get(hm.name + hm.desc);
+                if (bm == null || !bm.hasCode || !bm.ownHash.equals(hm.ownHash)) {
+                    continue;
+                }
+                MethodKey mk = new MethodKey(hc.name, hm.name, hm.desc);
+                MethodSig headSig = headGraph.methodSignature(mk);
+                MethodSig baseSig = baseGraph.methodSignature(mk);
+                if (headSig == null || baseSig == null || !headSig.hash.equals(baseSig.hash)) {
+                    continue;
+                }
+                if (reachesImpactedOuter(headSig.visitedClasses, impactedOuters)
+                        || reachesImpactedOuter(baseSig.visitedClasses, impactedOuters)) {
+                    continue;
+                }
+                unchanged.add(hc.name + "\t" + hm.name + "\t" + hm.desc);
+            }
+        }
+        unchanged.sort(String::compareTo);
+        return unchanged;
+    }
+
+    private static Map<String, Map<String, ClassInfo>> groupByOuter(Map<String, ClassInfo> classes) {
+        Map<String, Map<String, ClassInfo>> grouped = new TreeMap<>();
+        for (ClassInfo ci : classes.values()) {
+            grouped.computeIfAbsent(outerOf(ci.name), k -> new TreeMap<>()).put(ci.name, ci);
+        }
+        return grouped;
+    }
+
+    private static boolean familyCoreChanged(Map<String, ClassInfo> bm, Map<String, ClassInfo> hm) {
+        for (Map.Entry<String, ClassInfo> entry : hm.entrySet()) {
+            ClassInfo hc = entry.getValue();
+            ClassInfo bc = bm.get(entry.getKey());
+            if (bc == null || !bc.headerHash.equals(hc.headerHash) || !bc.fieldsHash.equals(hc.fieldsHash)) {
+                return true;
+            }
+            Set<String> baseInits = initSignatures(bc);
+            Set<String> headInits = initSignatures(hc);
+            if (!baseInits.equals(headInits)) {
+                return true;
+            }
+            for (String sig : headInits) {
+                if (!bc.methods.get(sig).ownHash.equals(hc.methods.get(sig).ownHash)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Set<String> initSignatures(ClassInfo ci) {
+        Set<String> sigs = new TreeSet<>();
+        for (Map.Entry<String, MethodInfo> e : ci.methods.entrySet()) {
+            String name = e.getValue().name;
+            if ("<init>".equals(name) || "<clinit>".equals(name)) {
+                sigs.add(e.getKey());
+            }
+        }
+        return sigs;
+    }
+
+    private static boolean familyInitTransitivelyImpacted(Map<String, ClassInfo> hm, MethodGraph baseGraph,
+                                                          MethodGraph headGraph, Set<String> impactedOuters) {
+        for (ClassInfo hc : hm.values()) {
+            for (MethodInfo mi : hc.methods.values()) {
+                if (!"<init>".equals(mi.name) && !"<clinit>".equals(mi.name)) {
+                    continue;
+                }
+                MethodKey mk = new MethodKey(hc.name, mi.name, mi.desc);
+                MethodSig hSig = headGraph.methodSignature(mk);
+                MethodSig bSig = baseGraph.methodSignature(mk);
+                if (hSig == null || bSig == null || !hSig.hash.equals(bSig.hash)
+                        || reachesImpactedOuter(hSig.visitedClasses, impactedOuters)
+                        || reachesImpactedOuter(bSig.visitedClasses, impactedOuters)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean reachesImpactedOuter(Set<String> visitedClasses, Set<String> impactedOuters) {
+        for (String cls : visitedClasses) {
+            if (impactedOuters.contains(outerOf(cls))) {
+                return true;
+            }
+        }
+        return false;
+    }
+    record MethodKey(String owner, String name, String desc) implements Comparable<MethodKey> {
+        @Override
+        public int compareTo(MethodKey o) {
+            int c = owner.compareTo(o.owner);
+            if (c != 0) {
+                return c;
+            }
+            c = name.compareTo(o.name);
+            return c != 0 ? c : desc.compareTo(o.desc);
+        }
+    }
+
+    record FieldKey(String owner, String name, String desc) implements Comparable<FieldKey> {
+        @Override
+        public int compareTo(FieldKey o) {
+            int c = owner.compareTo(o.owner);
+            if (c != 0) {
+                return c;
+            }
+            c = name.compareTo(o.name);
+            return c != 0 ? c : desc.compareTo(o.desc);
+        }
+    }
+
+    record MethodSig(String hash, Set<String> visitedClasses) {
+    }
+
+    static final class MethodGraph {
+        final Map<String, ClassInfo> classes;
+        final Map<String, Set<String>> directSubtypes = new HashMap<>();
+        final Map<FieldKey, Set<MethodKey>> fieldWriters = new HashMap<>();
+        final Map<MethodKey, MethodSig> sigCache = new HashMap<>();
+
+        MethodGraph(Map<String, ClassInfo> classes) {
+            this.classes = classes;
+            for (ClassInfo c : classes.values()) {
+                if (c.superName != null) {
+                    directSubtypes.computeIfAbsent(c.superName, k -> new TreeSet<>()).add(c.name);
+                }
+                for (String itf : c.interfaces) {
+                    directSubtypes.computeIfAbsent(itf, k -> new TreeSet<>()).add(c.name);
+                }
+            }
+            for (ClassInfo c : classes.values()) {
+                for (MethodInfo m : c.methods.values()) {
+                    MethodKey writer = new MethodKey(c.name, m.name, m.desc);
+                    for (FieldKey wf : m.fieldWrites) {
+                        FieldKey target = resolveField(wf);
+                        if (target != null) {
+                            fieldWriters.computeIfAbsent(target, k -> new TreeSet<>()).add(writer);
+                        }
+                    }
+                }
+            }
+        }
+
+        static MethodGraph load(List<Path> dirs, String pkgPrefix) throws IOException {
+            Map<String, ClassInfo> map = new TreeMap<>();
+            for (Path dir : dirs) {
+                if (!Files.isDirectory(dir)) {
+                    continue;
+                }
+                List<Path> classFiles;
+                try (Stream<Path> s = Files.walk(dir)) {
+                    classFiles = s.filter(p -> p.toString().endsWith(".class") && Files.isRegularFile(p))
+                            .sorted().toList();
+                }
+                for (Path cf : classFiles) {
+                    ClassInfo info = parseClass(Files.readAllBytes(cf), cf.toString());
+                    if (pkgPrefix.isEmpty() || info.name.startsWith(pkgPrefix)) {
+                        map.putIfAbsent(info.name, info);
+                    }
+                }
+            }
+            return new MethodGraph(map);
+        }
+
+        MethodSig methodSignature(MethodKey root) {
+            MethodSig cached = sigCache.get(root);
+            if (cached != null) {
+                return cached;
+            }
+            ClassInfo rootClass = classes.get(root.owner);
+            if (rootClass == null || !rootClass.methods.containsKey(root.name + root.desc)) {
+                return null;
+            }
+            MessageDigest md = sha256();
+            Set<MethodKey> seenMethods = new HashSet<>();
+            Set<FieldKey> seenFields = new HashSet<>();
+            Set<String> seenTypes = new TreeSet<>();
+            Deque<MethodKey> mQueue = new ArrayDeque<>();
+            Deque<FieldKey> fQueue = new ArrayDeque<>();
+            Set<String> objectHooksChecked = new HashSet<>();
+            boolean hasExternalCall = false;
+            mQueue.add(root);
+            while (!mQueue.isEmpty() || !fQueue.isEmpty()) {
+                while (!mQueue.isEmpty()) {
+                    MethodKey mk = mQueue.removeFirst();
+                    for (MethodKey resolved : resolveMethods(mk)) {
+                        if (!seenMethods.add(resolved)) {
+                            continue;
+                        }
+                        ClassInfo ci = classes.get(resolved.owner);
+                        MethodInfo mi = ci.methods.get(resolved.name + resolved.desc);
+                        addClassAndSigTypes(ci.name, seenTypes);
+                        update(md, "M:" + ci.name + "." + mi.name + mi.desc + "=" + mi.ownHash + "\n");
+                        for (MethodKey call : mi.calls) {
+                            if (!classes.containsKey(call.owner)
+                                    && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
+                                hasExternalCall = true;
+                            }
+                        }
+                        mQueue.addAll(mi.calls);
+                        fQueue.addAll(mi.fieldReads);
+                        for (FieldKey wf : mi.fieldWrites) {
+                            FieldKey target = resolveField(wf);
+                            if (target != null) {
+                                addClassAndSigTypes(target.owner, seenTypes);
+                                FieldInfo fi = classes.get(target.owner).fields.get(target.name + ":" + target.desc);
+                                addTypeSet(fi.types, seenTypes);
+                            }
+                        }
+                        addTypeSet(mi.types, seenTypes);
+                    }
+                }
+                while (!fQueue.isEmpty()) {
+                    FieldKey fk = fQueue.removeFirst();
+                    FieldKey resolved = resolveField(fk);
+                    if (resolved == null || !seenFields.add(resolved)) {
+                        continue;
+                    }
+                    ClassInfo ci = classes.get(resolved.owner);
+                    FieldInfo fi = ci.fields.get(resolved.name + ":" + resolved.desc);
+                    addClassAndSigTypes(ci.name, seenTypes);
+                    addTypeSet(fi.types, seenTypes);
+                    update(md, "F:" + ci.name + "." + fi.name + ":" + fi.desc + "=" + fi.ownHash + "\n");
+                    mQueue.addAll(fieldWriters.getOrDefault(resolved, Set.of()));
+                }
+                if (hasExternalCall) {
+                    for (String t : new ArrayList<>(seenTypes)) {
+                        if (!objectHooksChecked.add(t)) {
+                            continue;
+                        }
+                        Set<String> family = new TreeSet<>();
+                        family.add(t);
+                        collectSubtypes(t, family);
+                        for (String member : family) {
+                            ClassInfo mc = classes.get(member);
+                            if (mc == null) {
+                                continue;
+                            }
+                            boolean includeAll = hasExternalCallbackContract(member) || !member.equals(root.owner);
+                            for (MethodInfo hm : mc.methods.values()) {
+                                if (hm.isStatic() || (hm.flags & 0x0002) != 0
+                                        || "<init>".equals(hm.name) || "<clinit>".equals(hm.name)) {
+                                    continue;
+                                }
+                                if (includeAll || hm.hasAnnotations || isObjectHook(hm.name, hm.desc)) {
+                                    mQueue.add(new MethodKey(member, hm.name, hm.desc));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (String t : seenTypes) {
+                ClassInfo tc = classes.get(t);
+                update(md, "C:" + t + "=" + tc.headerHash + "|" + tc.fieldsHash + "\n");
+            }
+            MethodSig sig = new MethodSig(hex(md), Set.copyOf(seenTypes));
+            sigCache.put(root, sig);
+            return sig;
+        }
+        void addClassAndSigTypes(String typeName, Set<String> out) {
+            ClassInfo ci = classes.get(typeName);
+            if (ci == null) {
+                return;
+            }
+            if (out.add(typeName)) {
+                addSupertypes(typeName, out);
+                addTypeSet(ci.sigTypes, out);
+            }
+        }
+
+        void addTypeSet(Set<String> types, Set<String> out) {
+            for (String t : types) {
+                if (classes.containsKey(t)) {
+                    addClassAndSigTypes(t, out);
+                }
+            }
+        }
+
+        static boolean isObjectHook(String name, String desc) {
+            return ("equals".equals(name) && "(Ljava/lang/Object;)Z".equals(desc))
+                    || ("hashCode".equals(name) && "()I".equals(desc))
+                    || ("toString".equals(name) && "()Ljava/lang/String;".equals(desc));
+        }
+
+        boolean hasExternalCallbackContract(String typeName) {
+            return hasExternalCallbackContract(typeName, new HashSet<>());
+        }
+
+        boolean hasExternalCallbackContract(String typeName, Set<String> visited) {
+            if (typeName == null || !visited.add(typeName)) {
+                return false;
+            }
+            ClassInfo ci = classes.get(typeName);
+            if (ci == null) {
+                return false;
+            }
+            if (ci.superName != null && !"java/lang/Object".equals(ci.superName)) {
+                if (!classes.containsKey(ci.superName) || hasExternalCallbackContract(ci.superName, visited)) {
+                    return true;
+                }
+            }
+            for (String itf : ci.interfaces) {
+                if (!classes.containsKey(itf) || hasExternalCallbackContract(itf, visited)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void addSupertypes(String typeName, Set<String> out) {
+            ClassInfo ci = classes.get(typeName);
+            if (ci == null) {
+                return;
+            }
+            if (ci.superName != null && classes.containsKey(ci.superName) && out.add(ci.superName)) {
+                addSupertypes(ci.superName, out);
+                addTypeSet(classes.get(ci.superName).sigTypes, out);
+            }
+            for (String itf : ci.interfaces) {
+                if (classes.containsKey(itf) && out.add(itf)) {
+                    addSupertypes(itf, out);
+                    addTypeSet(classes.get(itf).sigTypes, out);
+                }
+            }
+        }
+
+        List<MethodKey> resolveMethods(MethodKey ref) {
+            Set<MethodKey> found = new TreeSet<>();
+            if (!classes.containsKey(ref.owner)) {
+                if ("<init>".equals(ref.name) || "<clinit>".equals(ref.name)) {
+                    return List.of();
+                }
+                Set<String> candidates = new TreeSet<>();
+                collectSubtypes(ref.owner, candidates);
+                for (String sub : candidates) {
+                    List<MethodKey> subFound = new ArrayList<>();
+                    collectSuperMethods(sub, ref.name, ref.desc, new HashSet<>(), subFound);
+                    for (MethodKey mk : subFound) {
+                        ClassInfo sc = classes.get(mk.owner);
+                        MethodInfo sm = sc == null ? null : sc.methods.get(mk.name + mk.desc);
+                        if (sm != null && !sm.isStatic() && (sm.flags & 0x0002) == 0) {
+                            found.add(mk);
+                        }
+                    }
+                }
+                return new ArrayList<>(found);
+            }
+            List<MethodKey> decls = new ArrayList<>();
+            collectSuperMethods(ref.owner, ref.name, ref.desc, new HashSet<>(), decls);
+            found.addAll(decls);
+            if (!"<init>".equals(ref.name) && !"<clinit>".equals(ref.name)) {
+                boolean anyNonStatic = decls.isEmpty() || decls.stream().anyMatch(d -> {
+                    MethodInfo dm = classes.get(d.owner).methods.get(d.name + d.desc);
+                    return dm == null || !dm.isStatic();
+                });
+                if (anyNonStatic) {
+                    Set<String> subs = new TreeSet<>();
+                    collectSubtypes(ref.owner, subs);
+                    for (String sub : subs) {
+                        List<MethodKey> subFound = new ArrayList<>();
+                        collectSuperMethods(sub, ref.name, ref.desc, new HashSet<>(), subFound);
+                        found.addAll(subFound);
+                    }
+                }
+            }
+            return new ArrayList<>(found);
+        }
+
+        void collectSuperMethods(String owner, String name, String desc, Set<String> visited, List<MethodKey> out) {
+            if (owner == null || !visited.add(owner)) {
+                return;
+            }
+            ClassInfo ci = classes.get(owner);
+            if (ci == null) {
+                return;
+            }
+            if (ci.methods.containsKey(name + desc)) {
+                out.add(new MethodKey(owner, name, desc));
+            }
+            collectSuperMethods(ci.superName, name, desc, visited, out);
+            for (String itf : ci.interfaces) {
+                collectSuperMethods(itf, name, desc, visited, out);
+            }
+        }
+
+        void collectSubtypes(String owner, Set<String> out) {
+            for (String sub : directSubtypes.getOrDefault(owner, Set.of())) {
+                if (out.add(sub)) {
+                    collectSubtypes(sub, out);
+                }
+            }
+        }
+
+        FieldKey resolveField(FieldKey ref) {
+            return findSuperField(ref.owner, ref.name, ref.desc, new HashSet<>());
+        }
+
+        FieldKey findSuperField(String owner, String name, String desc, Set<String> visited) {
+            if (owner == null || !visited.add(owner)) {
+                return null;
+            }
+            ClassInfo ci = classes.get(owner);
+            if (ci == null) {
+                return null;
+            }
+            if (ci.fields.containsKey(name + ":" + desc)) {
+                return new FieldKey(owner, name, desc);
+            }
+            FieldKey sup = findSuperField(ci.superName, name, desc, visited);
+            if (sup != null) {
+                return sup;
+            }
+            for (String itf : ci.interfaces) {
+                FieldKey f = findSuperField(itf, name, desc, visited);
+                if (f != null) {
+                    return f;
+                }
+            }
+            return null;
+        }
+    }
+    record RawMember(int flags, String name, String desc, List<AttrBytes> attrs) {
+    }
+
+    record AttrBytes(String name, byte[] data) {
+    }
+
+    record CpClass(int nameIdx) {
+    }
+
+    record CpString(int utf8Idx) {
+    }
+
+    record CpRef(int tag, int classIdx, int natIdx) {
+    }
+
+    record CpNat(int nameIdx, int descIdx) {
+    }
+
+    record CpHandle(int kind, int refIdx) {
+    }
+
+    record CpMethodType(int descIdx) {
+    }
+
+    record CpIndy(int tag, int bsmIdx, int natIdx) {
+    }
+
+    record Bsm(int mhIdx, List<Integer> args) {
+    }
+
+    record CodeDigest(String hash, List<MethodKey> calls, List<FieldKey> fieldReads, List<FieldKey> fieldWrites,
+                      Set<String> types, boolean hasTypeAnnotations) {
+    }
+
+    record FieldInfo(int flags, String name, String desc, String ownHash, Set<String> types) {
+    }
+
+    record MethodInfo(int flags, String name, String desc, boolean hasCode, boolean hasAnnotations, String ownHash,
+                      List<MethodKey> calls, List<FieldKey> fieldReads, List<FieldKey> fieldWrites, Set<String> types) {
+        boolean isStatic() {
+            return (flags & 0x0008) != 0;
+        }
+    }
+
+    record ClassInfo(String name, String superName, List<String> interfaces, String headerHash, String fieldsHash,
+                     Set<String> sigTypes, Map<String, FieldInfo> fields, Map<String, MethodInfo> methods) {
+    }
+
+    static ClassInfo parseClass(byte[] bytes, String where) throws IOException {
+        try {
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
+            if (in.readInt() != 0xCAFEBABE) {
+                throw new IOException("not a class file");
+            }
+            skip(in, 4);
+            Object[] cp = new Object[in.readUnsignedShort()];
+            for (int i = 1; i < cp.length; i++) {
+                int tag = in.readUnsignedByte();
+                switch (tag) {
+                    case 1 -> cp[i] = in.readUTF();
+                    case 3 -> cp[i] = in.readInt();
+                    case 4 -> cp[i] = Float.floatToRawIntBits(in.readFloat());
+                    case 5 -> {
+                        cp[i] = in.readLong();
+                        i++;
+                    }
+                    case 6 -> {
+                        cp[i] = Double.doubleToRawLongBits(in.readDouble());
+                        i++;
+                    }
+                    case 7, 19, 20 -> cp[i] = new CpClass(in.readUnsignedShort());
+                    case 8 -> cp[i] = new CpString(in.readUnsignedShort());
+                    case 9, 10, 11 -> cp[i] = new CpRef(tag, in.readUnsignedShort(), in.readUnsignedShort());
+                    case 12 -> cp[i] = new CpNat(in.readUnsignedShort(), in.readUnsignedShort());
+                    case 15 -> cp[i] = new CpHandle(in.readUnsignedByte(), in.readUnsignedShort());
+                    case 16 -> cp[i] = new CpMethodType(in.readUnsignedShort());
+                    case 17, 18 -> cp[i] = new CpIndy(tag, in.readUnsignedShort(), in.readUnsignedShort());
+                    default -> throw new IOException("unknown constant pool tag " + tag);
+                }
+            }
+            int classFlags = in.readUnsignedShort();
+            String thisClass = cpClass(cp, in.readUnsignedShort());
+            int superIdx = in.readUnsignedShort();
+            String superClass = superIdx == 0 ? null : cpClass(cp, superIdx);
+            List<String> interfaces = new ArrayList<>();
+            for (int n = in.readUnsignedShort(); n > 0; n--) {
+                interfaces.add(cpClass(cp, in.readUnsignedShort()));
+            }
+            List<RawMember> rawFields = readRawMembers(in, cp);
+            List<RawMember> rawMethods = readRawMembers(in, cp);
+            List<AttrBytes> classAttrs = readRawAttrs(in, cp);
+            List<Bsm> bsms = new ArrayList<>();
+            Map<String, String> classAnns = new TreeMap<>();
+            List<String> classTypeAnns = new ArrayList<>();
+            List<String> extraClassAttrs = new ArrayList<>();
+            String classSig = "";
+            Set<String> classSigTypes = new TreeSet<>();
+            for (AttrBytes attr : classAttrs) {
+                switch (attr.name) {
+                    case "BootstrapMethods" -> {
+                        DataInputStream a = new DataInputStream(new ByteArrayInputStream(attr.data));
+                        for (int n = a.readUnsignedShort(); n > 0; n--) {
+                            int mh = a.readUnsignedShort();
+                            List<Integer> bsmArgs = new ArrayList<>();
+                            for (int k = a.readUnsignedShort(); k > 0; k--) {
+                                bsmArgs.add(a.readUnsignedShort());
+                            }
+                            bsms.add(new Bsm(mh, bsmArgs));
+                        }
+                    }
+                    case "Signature" -> {
+                        classSig = readSignatureAttr(attr.data, cp);
+                        addDescriptorTypes(classSig, classSigTypes);
+                    }
+                    case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                            readAnnotations(attr.data, cp, classAnns);
+                    case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                            readTypeAnnotations(attr.data, cp, classTypeAnns, classSigTypes);
+                    case "Record" -> extraClassAttrs.add("Record:" + readRecordAttr(attr.data, cp, classSigTypes));
+                    case "PermittedSubclasses" ->
+                            extraClassAttrs.add("Permitted:" + readClassListAttr(attr.data, cp));
+                    case "NestHost" -> {
+                        DataInputStream a = new DataInputStream(new ByteArrayInputStream(attr.data));
+                        extraClassAttrs.add("NestHost:" + cpClass(cp, a.readUnsignedShort()));
+                    }
+                    case "NestMembers" -> extraClassAttrs.add("NestMembers:" + readClassListAttr(attr.data, cp));
+                    default -> {
+                    }
+                }
+            }
+            classTypeAnns.sort(String::compareTo);
+            extraClassAttrs.sort(String::compareTo);
+            Map<String, FieldInfo> fields = new LinkedHashMap<>();
+            MessageDigest fieldsMd = sha256();
+            List<String> fieldEntries = new ArrayList<>();
+            for (RawMember rf : rawFields) {
+                Map<String, String> anns = new TreeMap<>();
+                List<String> typeAnns = new ArrayList<>();
+                String sig = "";
+                String constVal = "";
+                Set<String> fTypes = new TreeSet<>();
+                addDescriptorTypes(rf.desc, fTypes);
+                for (AttrBytes attr : rf.attrs) {
+                    switch (attr.name) {
+                        case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                                readAnnotations(attr.data, cp, anns);
+                        case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                                readTypeAnnotations(attr.data, cp, typeAnns, fTypes);
+                        case "Signature" -> {
+                            sig = readSignatureAttr(attr.data, cp);
+                            addDescriptorTypes(sig, fTypes);
+                        }
+                        case "ConstantValue" -> {
+                            DataInputStream a = new DataInputStream(new ByteArrayInputStream(attr.data));
+                            constVal = cpSymbolic(cp, bsms, a.readUnsignedShort(), new ArrayList<>(),
+                                    new ArrayList<>(), new ArrayList<>(), new TreeSet<>());
+                        }
+                        default -> {
+                        }
+                    }
+                }
+                typeAnns.sort(String::compareTo);
+                MessageDigest fmd = sha256();
+                update(fmd, (rf.flags & FIELD_FLAGS_MASK) + "|" + rf.name + "|" + rf.desc + "|" + sig
+                        + "|" + anns + "|" + typeAnns + "|" + constVal);
+                String fHash = hex(fmd);
+                fields.put(rf.name + ":" + rf.desc, new FieldInfo(rf.flags, rf.name, rf.desc, fHash, fTypes));
+                fieldEntries.add(rf.name + ":" + rf.desc + "=" + fHash);
+            }
+            fieldEntries.sort(String::compareTo);
+            for (String fe : fieldEntries) {
+                update(fieldsMd, fe + "\n");
+            }
+            Map<String, MethodInfo> methods = new LinkedHashMap<>();
+            for (RawMember rm : rawMethods) {
+                Map<String, String> anns = new TreeMap<>();
+                List<String> paramAnns = new ArrayList<>();
+                List<String> typeAnns = new ArrayList<>();
+                List<String> exceptions = new ArrayList<>();
+                String sig = "";
+                String annDefault = "";
+                byte[] codeAttr = null;
+                boolean hasParamAnns = false;
+                Set<String> mTypes = new TreeSet<>();
+                addDescriptorTypes(rm.desc, mTypes);
+                for (AttrBytes attr : rm.attrs) {
+                    switch (attr.name) {
+                        case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                                readAnnotations(attr.data, cp, anns);
+                        case "RuntimeVisibleParameterAnnotations", "RuntimeInvisibleParameterAnnotations" -> {
+                            String pa = readParameterAnnotations(attr.data, cp);
+                            paramAnns.add(pa);
+                            if (pa.contains("=")) {
+                                hasParamAnns = true;
+                            }
+                        }
+                        case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                                readTypeAnnotations(attr.data, cp, typeAnns, mTypes);
+                        case "Signature" -> {
+                            sig = readSignatureAttr(attr.data, cp);
+                            addDescriptorTypes(sig, mTypes);
+                        }
+                        case "Exceptions" -> exceptions = readClassListAttr(attr.data, cp);
+                        case "AnnotationDefault" ->
+                                annDefault = readElementValue(new DataInputStream(new ByteArrayInputStream(attr.data)), cp);
+                        case "Code" -> codeAttr = attr.data;
+                        default -> {
+                        }
+                    }
+                }
+                typeAnns.sort(String::compareTo);
+                CodeDigest cd = codeAttr == null
+                        ? new CodeDigest("NO_CODE", List.of(), List.of(), List.of(), new TreeSet<>(), false)
+                        : decodeMethodCode(codeAttr, cp, bsms);
+                mTypes.addAll(cd.types);
+                boolean hasAnns = !anns.isEmpty() || hasParamAnns || !typeAnns.isEmpty() || cd.hasTypeAnnotations;
+                MessageDigest mmd = sha256();
+                update(mmd, (rm.flags & METHOD_FLAGS_MASK) + "|" + rm.name + "|" + rm.desc + "|" + sig + "|" + anns
+                        + "|" + paramAnns + "|" + typeAnns + "|" + exceptions + "|" + annDefault + "|" + cd.hash);
+                methods.put(rm.name + rm.desc, new MethodInfo(rm.flags, rm.name, rm.desc, codeAttr != null, hasAnns,
+                        hex(mmd), cd.calls, cd.fieldReads, cd.fieldWrites, mTypes));
+            }
+            MessageDigest hmd = sha256();
+            update(hmd, (classFlags & CLASS_FLAGS_MASK) + "|" + thisClass + "|" + Objects.toString(superClass, "")
+                    + "|" + interfaces + "|" + classSig + "|" + classAnns + "|" + classTypeAnns + "|" + extraClassAttrs);
+            return new ClassInfo(thisClass, superClass, interfaces, hex(hmd), hex(fieldsMd),
+                    classSigTypes, fields, methods);
+        } catch (IOException | RuntimeException e) {
+            throw new IOException("cannot parse class " + where + ": " + e.getMessage(), e);
+        }
+    }
+    private static CodeDigest decodeMethodCode(byte[] codeAttr, Object[] cp, List<Bsm> bsms) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(codeAttr));
+        skip(a, 4);
+        byte[] code = readBytes(a, a.readInt());
+        int[] pcToInsn = new int[code.length + 1];
+        java.util.Arrays.fill(pcToInsn, -1);
+        int insnCount = 0;
+        for (int pc = 0; pc < code.length; ) {
+            pcToInsn[pc] = insnCount++;
+            pc += instructionLength(code, pc);
+        }
+        pcToInsn[code.length] = insnCount;
+
+        MessageDigest md = sha256();
+        List<MethodKey> calls = new ArrayList<>();
+        List<FieldKey> fieldReads = new ArrayList<>();
+        List<FieldKey> fieldWrites = new ArrayList<>();
+        Set<String> types = new TreeSet<>();
+        int idx = 0;
+        for (int pc = 0; pc < code.length; ) {
+            int op = code[pc] & 0xFF;
+            int len = instructionLength(code, pc);
+            switch (op) {
+                case 0x12 -> update(md, idx + ":ldc:"
+                        + cpSymbolic(cp, bsms, code[pc + 1] & 0xFF, calls, fieldReads, fieldWrites, types) + ";");
+                case 0x13, 0x14 -> update(md, idx + ":ldc:"
+                        + cpSymbolic(cp, bsms, u2(code, pc + 1), calls, fieldReads, fieldWrites, types) + ";");
+                case 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8,
+                        0xC6, 0xC7 -> update(md, idx + ":br" + op + ":" + targetInsn(pcToInsn, pc + s2(code, pc + 1)) + ";");
+                case 0xC8, 0xC9 -> update(md, idx + ":brw" + op + ":"
+                        + targetInsn(pcToInsn, pc + s4(code, pc + 1)) + ";");
+                case 0xAA -> {
+                    int p = pc + 1 + ((4 - ((pc + 1) & 3)) & 3);
+                    int def = targetInsn(pcToInsn, pc + s4(code, p));
+                    int low = s4(code, p + 4);
+                    int high = s4(code, p + 8);
+                    update(md, idx + ":tsw:" + def + ":" + low + ":" + high);
+                    int count = high - low + 1;
+                    for (int i = 0; i < count; i++) {
+                        update(md, "," + targetInsn(pcToInsn, pc + s4(code, p + 12 + i * 4)));
+                    }
+                    update(md, ";");
+                }
+                case 0xAB -> {
+                    int p = pc + 1 + ((4 - ((pc + 1) & 3)) & 3);
+                    int def = targetInsn(pcToInsn, pc + s4(code, p));
+                    int npairs = s4(code, p + 4);
+                    update(md, idx + ":lsw:" + def + ":" + npairs);
+                    for (int i = 0; i < npairs; i++) {
+                        update(md, "," + s4(code, p + 8 + i * 8) + "->"
+                                + targetInsn(pcToInsn, pc + s4(code, p + 12 + i * 8)));
+                    }
+                    update(md, ";");
+                }
+                case 0xB2, 0xB3, 0xB4, 0xB5 -> {
+                    CpRef ref = (CpRef) cp[u2(code, pc + 1)];
+                    String owner = cpClass(cp, ref.classIdx);
+                    CpNat nat = (CpNat) cp[ref.natIdx];
+                    String name = cpUtf8(cp, nat.nameIdx);
+                    String desc = cpUtf8(cp, nat.descIdx);
+                    FieldKey fk = new FieldKey(owner, name, desc);
+                    if (op == 0xB2 || op == 0xB4) {
+                        fieldReads.add(fk);
+                    } else {
+                        fieldWrites.add(fk);
+                    }
+                    addDescriptorTypes(desc, types);
+                    update(md, idx + ":f" + op + ":" + owner + "." + name + ":" + desc + ";");
+                }
+                case 0xB6, 0xB7, 0xB8, 0xB9 -> {
+                    CpRef ref = (CpRef) cp[u2(code, pc + 1)];
+                    String owner = cpClass(cp, ref.classIdx);
+                    CpNat nat = (CpNat) cp[ref.natIdx];
+                    String name = cpUtf8(cp, nat.nameIdx);
+                    String desc = cpUtf8(cp, nat.descIdx);
+                    calls.add(new MethodKey(owner, name, desc));
+                    addDescriptorTypes(desc, types);
+                    update(md, idx + ":m" + op + ":" + owner + "." + name + desc + ";");
+                }
+                case 0xBA -> {
+                    CpIndy indy = (CpIndy) cp[u2(code, pc + 1)];
+                    CpNat nat = (CpNat) cp[indy.natIdx];
+                    String name = cpUtf8(cp, nat.nameIdx);
+                    String desc = cpUtf8(cp, nat.descIdx);
+                    addDescriptorTypes(desc, types);
+                    Bsm bsm = bsms.get(indy.bsmIdx);
+                    StringBuilder sb = new StringBuilder();
+                    sb.append(idx).append(":indy:").append(name).append(desc).append(':')
+                            .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fieldReads, fieldWrites, types)).append('[');
+                    for (int argIdx : bsm.args) {
+                        sb.append(cpSymbolic(cp, bsms, argIdx, calls, fieldReads, fieldWrites, types)).append(',');
+                    }
+                    sb.append("];");
+                    update(md, sb.toString());
+                }
+                case 0xBB, 0xBD, 0xC0, 0xC1 -> {
+                    String cls = cpClass(cp, u2(code, pc + 1));
+                    addInternalType(cls, types);
+                    update(md, idx + ":t" + op + ":" + cls + ";");
+                }
+                case 0xC5 -> {
+                    String cls = cpClass(cp, u2(code, pc + 1));
+                    addInternalType(cls, types);
+                    update(md, idx + ":multi:" + cls + ":" + (code[pc + 3] & 0xFF) + ";");
+                }
+                default -> {
+                    update(md, idx + ":raw:");
+                    md.update(code, pc, len);
+                    update(md, ";");
+                }
+            }
+            pc += len;
+            idx++;
+        }
+        update(md, "|exc:");
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            int spc = targetInsn(pcToInsn, a.readUnsignedShort());
+            int epc = targetInsn(pcToInsn, a.readUnsignedShort());
+            int hpc = targetInsn(pcToInsn, a.readUnsignedShort());
+            int ctype = a.readUnsignedShort();
+            String cname = ctype == 0 ? "*" : cpClass(cp, ctype);
+            if (ctype != 0) {
+                types.add(cname);
+            }
+            update(md, spc + "-" + epc + "->" + hpc + ":" + cname + ";");
+        }
+        List<String> codeTypeAnns = new ArrayList<>();
+        for (AttrBytes attr : readRawAttrs(a, cp)) {
+            switch (attr.name) {
+                case "LocalVariableTable", "LocalVariableTypeTable" -> readLocalVarTypes(attr.data, cp, types);
+                case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                        readTypeAnnotations(attr.data, cp, codeTypeAnns, types);
+                default -> {
+                }
+            }
+        }
+        codeTypeAnns.sort(String::compareTo);
+        if (!codeTypeAnns.isEmpty()) {
+            update(md, "|tann:" + codeTypeAnns);
+        }
+        return new CodeDigest(hex(md), calls, fieldReads, fieldWrites, types, !codeTypeAnns.isEmpty());
+    }
+
+    private static int targetInsn(int[] pcToInsn, int pc) {
+        return (pc >= 0 && pc < pcToInsn.length && pcToInsn[pc] >= 0) ? pcToInsn[pc] : -1000 - pc;
+    }
+    private static int instructionLength(byte[] code, int pc) throws IOException {
+        int op = code[pc] & 0xFF;
+        return switch (op) {
+            case 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+                    0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29,
+                    0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35,
+                    0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A,
+                    0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A,
+                    0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A,
+                    0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A,
+                    0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83,
+                    0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91, 0x92, 0x93, 0x94,
+                    0x95, 0x96, 0x97, 0x98, 0xAC, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xBE, 0xBF, 0xC2, 0xC3 -> 1;
+            case 0x10, 0x12, 0x15, 0x16, 0x17, 0x18, 0x19, 0x36, 0x37, 0x38, 0x39, 0x3A, 0xA9, 0xBC -> 2;
+            case 0x11, 0x13, 0x14, 0x84, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4,
+                    0xA5, 0xA6, 0xA7, 0xA8, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xBB, 0xBD, 0xC0, 0xC1,
+                    0xC6, 0xC7 -> 3;
+            case 0xC5 -> 4;
+            case 0xB9, 0xBA, 0xC8, 0xC9 -> 5;
+            case 0xC4 -> (code[pc + 1] & 0xFF) == 0x84 ? 6 : 4;
+            case 0xAA -> {
+                int pad = (4 - ((pc + 1) & 3)) & 3;
+                int p = pc + 1 + pad;
+                long count = (long) s4(code, p + 8) - (long) s4(code, p + 4) + 1L;
+                yield 1 + pad + 12 + Math.toIntExact(count * 4L);
+            }
+            case 0xAB -> {
+                int pad = (4 - ((pc + 1) & 3)) & 3;
+                int p = pc + 1 + pad;
+                long npairs = s4(code, p + 4);
+                yield 1 + pad + 8 + Math.toIntExact(npairs * 8L);
+            }
+            default -> throw new IOException("unknown JVM opcode 0x" + Integer.toHexString(op));
+        };
+    }
+
+    private static String cpSymbolic(Object[] cp, List<Bsm> bsms, int idx, List<MethodKey> calls,
+                                     List<FieldKey> fieldReads, List<FieldKey> fieldWrites,
+                                     Set<String> types) throws IOException {
+        Object entry = cp[idx];
+        if (entry instanceof String s) {
+            return "U:" + s;
+        }
+        if (entry instanceof Integer n) {
+            return "I:" + n;
+        }
+        if (entry instanceof Long l) {
+            return "J:" + l;
+        }
+        if (entry instanceof CpString s) {
+            return "S:" + cpUtf8(cp, s.utf8Idx);
+        }
+        if (entry instanceof CpClass c) {
+            String cls = cpUtf8(cp, c.nameIdx);
+            addInternalType(cls, types);
+            return "C:" + cls;
+        }
+        if (entry instanceof CpMethodType mt) {
+            String desc = cpUtf8(cp, mt.descIdx);
+            addDescriptorTypes(desc, types);
+            return "MT:" + desc;
+        }
+        if (entry instanceof CpHandle mh) {
+            CpRef ref = (CpRef) cp[mh.refIdx];
+            String owner = cpClass(cp, ref.classIdx);
+            CpNat nat = (CpNat) cp[ref.natIdx];
+            String name = cpUtf8(cp, nat.nameIdx);
+            String desc = cpUtf8(cp, nat.descIdx);
+            addDescriptorTypes(desc, types);
+            if (mh.kind == 1 || mh.kind == 2) {
+                fieldReads.add(new FieldKey(owner, name, desc));
+            } else if (mh.kind == 3 || mh.kind == 4) {
+                fieldWrites.add(new FieldKey(owner, name, desc));
+            } else {
+                calls.add(new MethodKey(owner, name, desc));
+            }
+            return "MH:" + mh.kind + ":" + owner + "." + name + desc;
+        }
+        if (entry instanceof CpIndy dyn) {
+            CpNat nat = (CpNat) cp[dyn.natIdx];
+            Bsm bsm = bsms.get(dyn.bsmIdx);
+            StringBuilder sb = new StringBuilder("DYN:").append(cpUtf8(cp, nat.nameIdx))
+                    .append(cpUtf8(cp, nat.descIdx)).append(':')
+                    .append(cpSymbolic(cp, bsms, bsm.mhIdx, calls, fieldReads, fieldWrites, types)).append('[');
+            for (int a : bsm.args) {
+                sb.append(cpSymbolic(cp, bsms, a, calls, fieldReads, fieldWrites, types)).append(',');
+            }
+            return sb.append(']').toString();
+        }
+        throw new IOException("unexpected constant pool entry at " + idx + ": " + entry);
+    }
+    private static List<RawMember> readRawMembers(DataInputStream in, Object[] cp) throws IOException {
+        List<RawMember> list = new ArrayList<>();
+        for (int count = in.readUnsignedShort(); count > 0; count--) {
+            int flags = in.readUnsignedShort();
+            String name = cpUtf8(cp, in.readUnsignedShort());
+            String desc = cpUtf8(cp, in.readUnsignedShort());
+            list.add(new RawMember(flags, name, desc, readRawAttrs(in, cp)));
+        }
+        return list;
+    }
+
+    private static List<AttrBytes> readRawAttrs(DataInputStream in, Object[] cp) throws IOException {
+        List<AttrBytes> attrs = new ArrayList<>();
+        for (int count = in.readUnsignedShort(); count > 0; count--) {
+            String name = cpUtf8(cp, in.readUnsignedShort());
+            byte[] data = readBytes(in, in.readInt());
+            attrs.add(new AttrBytes(name, data));
+        }
+        return attrs;
+    }
+
+    private static List<String> readClassListAttr(byte[] data, Object[] cp) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        List<String> names = new ArrayList<>();
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            names.add(cpClass(cp, a.readUnsignedShort()));
+        }
+        names.sort(String::compareTo);
+        return names;
+    }
+
+    private static String readSignatureAttr(byte[] data, Object[] cp) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        return cpUtf8(cp, a.readUnsignedShort());
+    }
+
+    private static void readLocalVarTypes(byte[] data, Object[] cp, Set<String> types) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            skip(a, 6); // start_pc, length, name_index
+            addDescriptorTypes(cpUtf8(cp, a.readUnsignedShort()), types);
+            skip(a, 2); // index
+        }
+    }
+
+    private static void readTypeAnnotations(byte[] data, Object[] cp, List<String> out,
+                                            Set<String> types) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            int tt = a.readUnsignedByte();
+            String targetNorm = switch (tt) {
+                case 0x00, 0x01, 0x16 -> String.valueOf(a.readUnsignedByte());
+                case 0x10, 0x17, 0x42 -> String.valueOf(a.readUnsignedShort());
+                case 0x11, 0x12 -> a.readUnsignedByte() + "," + a.readUnsignedByte();
+                case 0x13, 0x14, 0x15 -> "";
+                case 0x40, 0x41 -> {
+                    int cnt = a.readUnsignedShort();
+                    for (int k = 0; k < cnt; k++) {
+                        skip(a, 6); // start_pc, length, index (PC-independent normalization)
+                    }
+                    yield "lv";
+                }
+                case 0x43, 0x44, 0x45, 0x46 -> {
+                    skip(a, 2); // offset (PC-independent normalization)
+                    yield "off";
+                }
+                case 0x47, 0x48, 0x49, 0x4A, 0x4B -> {
+                    skip(a, 2); // offset
+                    yield "ta" + a.readUnsignedByte();
+                }
+                default -> throw new IOException("unknown type annotation target_type 0x" + Integer.toHexString(tt));
+            };
+            int pathLen = a.readUnsignedByte();
+            StringBuilder tp = new StringBuilder();
+            for (int k = 0; k < pathLen; k++) {
+                tp.append(a.readUnsignedByte()).append(':').append(a.readUnsignedByte()).append(';');
+            }
+            String annType = cpUtf8(cp, a.readUnsignedShort());
+            addDescriptorTypes(annType, types);
+            String pairs = readElementValuePairs(a, cp);
+            out.add(tt + ":" + targetNorm + "|" + tp + "|" + annType + pairs);
+        }
+    }
+
+    private static String readRecordAttr(byte[] data, Object[] cp, Set<String> types) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        StringBuilder sb = new StringBuilder();
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            String name = cpUtf8(cp, a.readUnsignedShort());
+            String desc = cpUtf8(cp, a.readUnsignedShort());
+            addDescriptorTypes(desc, types);
+            Map<String, String> anns = new TreeMap<>();
+            List<String> typeAnns = new ArrayList<>();
+            String sig = "";
+            for (AttrBytes attr : readRawAttrs(a, cp)) {
+                switch (attr.name) {
+                    case "RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations" ->
+                            readAnnotations(attr.data, cp, anns);
+                    case "RuntimeVisibleTypeAnnotations", "RuntimeInvisibleTypeAnnotations" ->
+                            readTypeAnnotations(attr.data, cp, typeAnns, types);
+                    case "Signature" -> {
+                        sig = readSignatureAttr(attr.data, cp);
+                        addDescriptorTypes(sig, types);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            typeAnns.sort(String::compareTo);
+            sb.append(name).append(':').append(desc).append('|').append(sig)
+                    .append(anns).append(typeAnns).append(';');
+        }
+        return sb.toString();
+    }
+
+    private static void readAnnotations(byte[] data, Object[] cp, Map<String, String> out) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        for (int n = a.readUnsignedShort(); n > 0; n--) {
+            String type = cpUtf8(cp, a.readUnsignedShort());
+            out.put(type, readElementValuePairs(a, cp));
+        }
+    }
+
+    private static String readParameterAnnotations(byte[] data, Object[] cp) throws IOException {
+        DataInputStream a = new DataInputStream(new ByteArrayInputStream(data));
+        int params = a.readUnsignedByte();
+        StringBuilder sb = new StringBuilder();
+        for (int p = 0; p < params; p++) {
+            Map<String, String> map = new TreeMap<>();
+            for (int n = a.readUnsignedShort(); n > 0; n--) {
+                map.put(cpUtf8(cp, a.readUnsignedShort()), readElementValuePairs(a, cp));
+            }
+            sb.append(p).append(':').append(map).append(';');
+        }
+        return sb.toString();
+    }
+
+    private static String readElementValuePairs(DataInputStream a, Object[] cp) throws IOException {
+        Map<String, String> pairs = new TreeMap<>();
+        for (int count = a.readUnsignedShort(); count > 0; count--) {
+            String name = cpUtf8(cp, a.readUnsignedShort());
+            pairs.put(name, readElementValue(a, cp));
+        }
+        return pairs.toString();
+    }
+
+    private static String readElementValue(DataInputStream a, Object[] cp) throws IOException {
+        int tag = a.readUnsignedByte();
+        return switch (tag) {
+            case 'B', 'C', 'D', 'F', 'I', 'J', 'S', 'Z', 's', 'c' ->
+                    (char) tag + ":" + cpConstValue(cp, a.readUnsignedShort());
+            case 'e' -> "e:" + cpUtf8(cp, a.readUnsignedShort()) + "." + cpUtf8(cp, a.readUnsignedShort());
+            case '@' -> "@" + cpUtf8(cp, a.readUnsignedShort()) + readElementValuePairs(a, cp);
+            case '[' -> {
+                List<String> items = new ArrayList<>();
+                for (int n = a.readUnsignedShort(); n > 0; n--) {
+                    items.add(readElementValue(a, cp));
+                }
+                yield items.toString();
+            }
+            default -> throw new IOException("unknown annotation element tag " + tag);
+        };
+    }
+    private static String cpConstValue(Object[] cp, int idx) throws IOException {
+        Object entry = cp[idx];
+        if (entry instanceof String || entry instanceof Integer || entry instanceof Long) {
+            return entry.toString();
+        }
+        if (entry instanceof CpString s) {
+            return cpUtf8(cp, s.utf8Idx);
+        }
+        if (entry instanceof CpClass c) {
+            return cpUtf8(cp, c.nameIdx);
+        }
+        throw new IOException("unexpected annotation constant at " + idx);
+    }
+
+    private static String cpUtf8(Object[] cp, int idx) throws IOException {
+        if (idx > 0 && idx < cp.length && cp[idx] instanceof String s) {
+            return s;
+        }
+        throw new IOException("expected UTF-8 at cp[" + idx + "]");
+    }
+
+    private static String cpClass(Object[] cp, int idx) throws IOException {
+        if (idx > 0 && idx < cp.length && cp[idx] instanceof CpClass c) {
+            return cpUtf8(cp, c.nameIdx);
+        }
+        throw new IOException("expected Class at cp[" + idx + "]");
+    }
+
+    private static void addInternalType(String internal, Set<String> types) {
+        if (internal.startsWith("[")) {
+            addDescriptorTypes(internal, types);
+        } else {
+            types.add(internal);
+        }
+    }
+
+    private static void addDescriptorTypes(String desc, Set<String> types) {
+        if (desc == null || desc.isEmpty()) {
+            return;
+        }
+        int len = desc.length();
+        Deque<String> outerStack = new ArrayDeque<>();
+        int i = 0;
+        while (i < len) {
+            char c = desc.charAt(i);
+            if (c == 'L') {
+                int j = i + 1;
+                while (j < len) {
+                    char ch = desc.charAt(j);
+                    if (ch == ';' || ch == '<' || ch == ':' || ch == '>' || ch == '(' || ch == ')') {
+                        break;
+                    }
+                    j++;
+                }
+                if (j > i + 1 && j < len && (desc.charAt(j) == ';' || desc.charAt(j) == '<')) {
+                    String name = desc.substring(i + 1, j);
+                    types.add(name);
+                    if (desc.charAt(j) == '<') {
+                        outerStack.push(name);
+                    }
+                    i = j + 1;
+                    continue;
+                }
+            } else if (c == '>' && !outerStack.isEmpty()) {
+                String outer = outerStack.pop();
+                if (i + 1 < len && desc.charAt(i + 1) == '.') {
+                    int j = i + 2;
+                    while (j < len) {
+                        char ch = desc.charAt(j);
+                        if (ch == ';' || ch == '<' || ch == ':' || ch == '>' || ch == '(' || ch == ')') {
+                            break;
+                        }
+                        j++;
+                    }
+                    if (j > i + 2 && j < len && (desc.charAt(j) == ';' || desc.charAt(j) == '<')) {
+                        String inner = outer + "$" + desc.substring(i + 2, j);
+                        types.add(inner);
+                        if (desc.charAt(j) == '<') {
+                            outerStack.push(inner);
+                        }
+                        i = j + 1;
+                        continue;
+                    }
+                }
+            } else if (c == 'T') {
+                int j = i + 1;
+                while (j < len) {
+                    char ch = desc.charAt(j);
+                    if (ch == ';' || ch == ':' || ch == '<' || ch == '>' || ch == '(' || ch == ')' || ch == '/') {
+                        break;
+                    }
+                    j++;
+                }
+                if (j > i + 1 && j < len && desc.charAt(j) == ';') {
+                    i = j + 1;
+                    continue;
+                }
+            }
+            i++;
+        }
+    }
+
+    private static void skip(DataInputStream in, int n) throws IOException {
+        int remaining = n;
+        while (remaining > 0) {
+            int skipped = in.skipBytes(remaining);
+            if (skipped <= 0) {
+                throw new EOFException("unexpected EOF skipping " + remaining + " bytes");
+            }
+            remaining -= skipped;
+        }
+    }
+
+    private static byte[] readBytes(DataInputStream in, int n) throws IOException {
+        byte[] buf = new byte[n];
+        in.readFully(buf);
+        return buf;
+    }
+
+    private static int u2(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
+    }
+
+    private static int s2(byte[] b, int off) {
+        return (short) (((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF));
+    }
+
+    private static int s4(byte[] b, int off) {
+        return ((b[off] & 0xFF) << 24) | ((b[off + 1] & 0xFF) << 16)
+                | ((b[off + 2] & 0xFF) << 8) | (b[off + 3] & 0xFF);
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static void update(MessageDigest md, String text) {
+        md.update(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String hex(MessageDigest md) {
+        return HexFormat.of().formatHex(md.digest());
+    }
+}
+
+===== END FILE gauntlet/tools/pit/PitImpact.java =====
 
 ===== BEGIN FILE gauntlet/tools/prose_check.py =====
 #!/usr/bin/env python3

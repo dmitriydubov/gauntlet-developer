@@ -497,7 +497,11 @@ def card_gaps(text):
 
 
 REVIEWER_DIGEST_RE = re.compile(
-    r"\(\s*sha256=([0-9a-f]{16})\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--list)?\s*\)"
+    r"\(\s*sha256=([0-9a-f]{16})(?:"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?"
+    r"|,\s*since=(?!-)[A-Za-z0-9._/@^~-]+:\s*(\d+)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?)?"
+    r")\s*\)"
 )
 UNREAD_MARKER_RE = re.compile(
     r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
@@ -544,7 +548,8 @@ def reviewer_gaps(text):
                     "(или компактного sha256 при M > 15 и N == M)")
     else:
         n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        has_digest = bool(REVIEWER_DIGEST_RE.search(tail))
+        digest_m = REVIEWER_DIGEST_RE.search(tail)
+        has_digest = bool(digest_m and (digest_m.group(2) is None or int(digest_m.group(2)) <= m_total))
         has_any_sha = "sha256=" in tail
         dash_m = re.search(r"—\s*(.+)$", tail)
         has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
@@ -559,10 +564,11 @@ def reviewer_gaps(text):
         elif m_total > 15:
             if has_any_sha and not has_digest:
                 gaps.append("некорректная компактная форма «Осмотрено»: ожидается "
-                            "«(sha256=<16 hex> по stop_gate.py --diff-digest <base>)»")
+                            "«(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» или "
+                            "«(sha256=<16 hex>, since=<rev>: K изменено)»")
             elif not (has_digest or has_paths):
                 gaps.append("при M > 15 и полном покрытии укажите «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» "
-                            "или перечислите все N путей после «—»")
+                            "(или «(sha256=<16 hex>, since=<rev>: K изменено)» во 2-м раунде) или перечислите все N путей после «—»")
         elif m_total > 0:
             if has_any_sha and not has_paths:
                 gaps.append(f"при M <= 15 ({m_total}) компактный sha256 без перечня путей не допускается: "

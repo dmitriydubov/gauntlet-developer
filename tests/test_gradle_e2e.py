@@ -2499,6 +2499,37 @@ class GateRan(GradleCase):
         r = self.stops()
         self.assertEqual(r.code, 0, r)
 
+    def test_fast_failfast_skips_acceptance_on_quick_failure_and_stamps_on_green(self):
+        self.project(example=True)
+        r_start = self.hook({"session_id": "s1", "hook_event_name": "SessionStart"},
+                            'python3 "$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py" --record-start')
+        self.assertEqual(r_start.code, 0, r_start)
+        # 1. Stage 1 failure (integrityCheck: @Disabled test) stops before acceptanceTest ever starts
+        skipped = DOMAIN_TEST + "DisabledQuickTest.java"
+        self.file(skipped, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Disabled;\n"
+                  "import org.junit.jupiter.api.Test;\n\nclass DisabledQuickTest {\n    @Disabled(\"x\")\n"
+                  "    @Test\n    void skip() {\n    }\n}\n")
+        r_quick = self.stops()
+        self.assertEqual(r_quick.code, 2, r_quick)
+        self.assertIn("integrityCheck FAILED", r_quick.out)
+        quick_log = kit.read(os.path.join(self.lab, "build/gauntlet/gauntletFast-hook.log"))
+        self.assertNotIn("> Task :acceptanceTest", quick_log)
+
+        # 2. Fix quick failure, break acceptance step -> stage 1 passes and stage 2 reports acceptanceTest failure
+        os.remove(os.path.join(self.lab, skipped))
+        self.file(GLUE + "DiscountSteps.java", DISCOUNT_STEPS % "assertEquals(expected + 1, total)")
+        r_acc = self.stops()
+        self.assertEqual(r_acc.code, 2, r_acc)
+        self.assertIn("acceptanceTest FAILED", r_acc.out)
+
+        # 3. Fix acceptance step (keeping a real change vs SessionStart) -> both stages pass and --verify-green succeeds
+        self.file(GLUE + "DiscountSteps.java", "// verified\n" + (DISCOUNT_STEPS % "assertEquals(expected, total)"))
+        r_ok = self.stops()
+        self.assertEqual(r_ok.code, 0, r_ok)
+        r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
+                         "--verify-green", "gauntletFast"], cwd=self.lab)
+        self.assertEqual(r_ver.code, 0, r_ver)
+
 
 class PairedEquivalenceAndGaps(GradleCase):
     """Paired verdict equivalence across fast/cached/sharded paths vs full/fresh/single-JVM baselines."""
@@ -2925,6 +2956,148 @@ class GherkinAotCache(GradleCase):
         log_txt = kit.read(aot_log)
         self.assertIn("Opened AOT cache", log_txt)
         self.assertIn("Using AOT-linked classes: true", log_txt)
+
+
+class PitMethodImpact(GradleCase):
+    """Method-level PIT bytecode impact via MutationInterceptorFactory SPI."""
+
+    VALIDATOR_V1 = (
+        "package com.example.service.domain;\n\npublic class OrderValidator {\n"
+        "    public static boolean check(int amount) {\n        return amount > 0;\n    }\n}\n"
+    )
+    VALIDATOR_V2 = VALIDATOR_V1.replace("return amount > 0;", "return amount >= 1;")
+
+    def order_service(self, field="", init_extra="", pad_lines="", cancel_ret="amount - 1"):
+        return (
+            "package com.example.service.domain;\n\npublic class OrderService {\n"
+            f"{field}"
+            "    public OrderService() {\n"
+            f"{init_extra}"
+            "    }\n\n"
+            f"{pad_lines}"
+            "    public int placeOrder(int amount) {\n"
+            "        if (OrderValidator.check(amount) && amount > 0) {\n            return amount + 5;\n        }\n"
+            "        return 0;\n    }\n\n"
+            "    public int cancelOrder(int amount) {\n"
+            f"        if (amount > 0) {{\n            return {cancel_ret};\n        }}\n"
+            "        return 0;\n    }\n}\n"
+        )
+
+    SERVICE_TEST = (
+        "package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+        "import org.junit.jupiter.api.Test;\n\nclass OrderServiceTest {\n"
+        "    @Test\n    void placeOrderPositiveAndNegative() {\n"
+        "        OrderService s = new OrderService();\n"
+        "        assertEquals(15, s.placeOrder(10));\n"
+        "        assertEquals(0, s.placeOrder(-5));\n"
+        "    }\n\n"
+        "    @Test\n    void cancelOrderBoundaries() {\n"
+        "        OrderService s = new OrderService();\n"
+        "        assertEquals(0, s.cancelOrder(0));\n"
+        "        assertEquals(18, s.cancelOrder(20));\n"
+        "    }\n}\n"
+    )
+
+    def test_method_impact_narrows_unchanged_methods_tracks_callees_fields_and_disables_in_ci_all_flag(self):
+        self.project(example=False)
+        kit.set_property(self.lab, "pit.coverageThreshold", "0")
+        self.file(DOMAIN + "OrderValidator.java", self.VALIDATOR_V1)
+        self.file(DOMAIN + "OrderService.java", self.order_service(cancel_ret="amount - 2"))
+        self.file(DOMAIN_TEST + "OrderServiceTest.java", self.SERVICE_TEST)
+        self.commit("base order service")
+        self.git("push", "-q", "origin", "HEAD:main")
+        self.git("fetch", "-q", "origin")
+
+        # 1. Edit only cancelOrder + shift placeOrder's line numbers: placeOrder is skipped, cancelOrder is mutated
+        self.file(DOMAIN + "OrderService.java",
+                  self.order_service(pad_lines="\n\n\n// shifted lines\n", cancel_ret="amount - 1 - 1"))
+        r_narrow = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_narrow, True)
+        self.assertIn("gauntlet: PIT method impact - skipping", r_narrow.out)
+        xml_narrow = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("<mutatedMethod>cancelOrder</mutatedMethod>", xml_narrow)
+        self.assertNotIn("<mutatedMethod>placeOrder</mutatedMethod>", xml_narrow)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        narrow_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(narrow_bins), 1, narrow_bins)
+
+        # 2. Edit transitive callee OrderValidator#check: placeOrder is pulled back in and its boundary survivor fails
+        self.file(DOMAIN + "OrderValidator.java", self.VALIDATOR_V2)
+        r_callee = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_callee, False)
+        self.assertIn("placeOrder", r_callee.out)
+        self.assertIn("SURVIVED", r_callee.out)
+
+        # 3. Revert OrderValidator; add a field/init change to OrderService: whole class is mutated -> survivor caught
+        self.file(DOMAIN + "OrderValidator.java", self.VALIDATOR_V1)
+        self.file(DOMAIN + "OrderService.java",
+                  self.order_service(field="    private final int tag;\n", init_extra="        this.tag = 1;\n",
+                                     cancel_ret="amount - 1 - 1"))
+        r_field = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_field, False)
+        self.assertIn("placeOrder", r_field.out)
+        self.assertIn("SURVIVED", r_field.out)
+
+        # 4. Back to cancelOrder-only edit: CI=true, scope=all, and -Pgauntlet.pitMethodImpact=false all disable narrowing
+        self.file(DOMAIN + "OrderService.java",
+                  self.order_service(pad_lines="\n\n\n// shifted lines\n", cancel_ret="amount - 1 - 1"))
+        for label, extra_args, extra_env in (
+                ("CI=true", [], {"CI": "true"}),
+                ("scope=all", ["-Pgauntlet.scope=all"], None),
+                ("pitMethodImpact=false", ["-Pgauntlet.pitMethodImpact=false"], None),
+        ):
+            with self.subTest(mode=label):
+                r_off = self.gradle("mutationGate", "--continue", *extra_args, env=extra_env)
+                self.assert_build(r_off, False)
+                self.assertIn("placeOrder", r_off.out)
+                self.assertIn("SURVIVED", r_off.out)
+        # Verify pitEnvStamp rotated when pitMethodImpact=false ran (different stamp from narrow run)
+        off_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(off_bins), 1, off_bins)
+        self.assertNotEqual(narrow_bins, off_bins, "full run must not share pitEnvStamp with narrowed run")
+
+    def test_method_impact_distinguishes_overloads_and_same_name_across_classes(self):
+        self.project(example=False)
+        kit.set_property(self.lab, "pit.coverageThreshold", "0")
+        foo_v1 = (
+            "package com.example.service.domain;\n\npublic class Foo {\n"
+            "    public int save(int x) { return x > 0 ? x + 1 : 0; }\n"
+            "    public int save(String s) { return s.length() > 1 ? 2 : 0; }\n"
+            "}\n"
+        )
+        bar_v1 = (
+            "package com.example.service.domain;\n\npublic class Bar {\n"
+            "    public int save(int x) { return x > 0 ? x + 2 : 0; }\n"
+            "}\n"
+        )
+        test_src = (
+            "package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n"
+            "import org.junit.jupiter.api.Test;\n\nclass FooBarTest {\n"
+            "    @Test void testFooIntWeak() { assertEquals(11, new Foo().save(10)); assertEquals(0, new Foo().save(-1)); }\n"
+            "    @Test void testFooStr() { assertEquals(2, new Foo().save(\"ab\")); assertEquals(0, new Foo().save(\"a\")); }\n"
+            "    @Test void testBarIntWeak() { assertEquals(12, new Bar().save(10)); assertEquals(0, new Bar().save(-1)); }\n"
+            "}\n"
+        )
+        self.file(DOMAIN + "Foo.java", foo_v1)
+        self.file(DOMAIN + "Bar.java", bar_v1)
+        self.file(DOMAIN_TEST + "FooBarTest.java", test_src)
+        self.commit("base foo bar")
+        self.git("push", "-q", "origin", "HEAD:main")
+        self.git("fetch", "-q", "origin")
+
+        # Change ONLY Foo#save(String) and Bar#save(int); Foo#save(int) stays unchanged.
+        # Bar#save(int) has a weak boundary test (no x=0), so it MUST still be mutated and fail,
+        # while unchanged Foo#save(int) is excluded without hiding Foo#save(String) or Bar#save(int).
+        self.file(DOMAIN + "Foo.java", foo_v1.replace("s.length() > 1 ? 2 : 0", "s.length() >= 2 ? 2 : 0"))
+        self.file(DOMAIN + "Bar.java", bar_v1.replace("x + 2", "x + 1 + 1"))
+        r = self.gradle("mutationGate", "--continue")
+        self.assert_build(r, False)
+        xml = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("<mutatedClass>com.example.service.domain.Foo</mutatedClass>", xml)
+        self.assertIn("<methodDescription>(Ljava/lang/String;)I</methodDescription>", xml)
+        self.assertNotIn("<mutatedClass>com.example.service.domain.Foo</mutatedClass><mutatedMethod>save</mutatedMethod><methodDescription>(I)I</methodDescription>", xml)
+        self.assertIn("SURVIVED    com.example.service.domain.Bar:", r.out)
+        self.assertNotIn("SURVIVED    com.example.service.domain.Foo:", r.out)
 
 
 if __name__ == "__main__":

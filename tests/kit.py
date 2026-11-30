@@ -60,7 +60,8 @@ def compile_tools(kit, classes):
     sources = [s for s in (os.path.join(tools_dir, t + ".java") for t in TOOLS) if os.path.isfile(s)]
     for directory, _, names in sorted(os.walk(tools_dir)):
         if directory != tools_dir:
-            sources.extend(os.path.join(directory, n) for n in sorted(names) if n.endswith(".java"))
+            sources.extend(os.path.join(directory, n) for n in sorted(names)
+                           if n.endswith(".java") and n != "GauntletPitImpactInterceptorFactory.java")
     r = subprocess.run(["javac", "-nowarn", "-d", classes, *sources], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, env=java_env())
     assert r.returncode == 0, "javac failed:\n" + r.stdout

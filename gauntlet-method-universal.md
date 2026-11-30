@@ -1,7 +1,7 @@
 # Метод Gauntlet: разработка «не читая код»
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 4.13.0, 2026-11-29. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 4.14.0, 2026-11-30. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
 4.13.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
@@ -923,7 +923,10 @@ gauntlet/
                           symbol_map.py — остальные помечает «не перезапускалась» и выходит с кодом 3, а не 0;
                           prose_check.py (Python 3, read-only проверка документации контура по правилу 15, относительных
                           Markdown-ссылок и опционального readme.maxChars); symbol_map.py (Python 3, read-only индекс
-                          пакетов, символов, вызовов и точек входа Java/Kotlin)
+                          пакетов, символов, вызовов и точек входа Java/Kotlin); docs_registry.py (Python 3, read-only
+                          сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies);
+                          в Java-эталоне также tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java (SPI
+                          пометодного сужения мутаций PIT)
   archtest/               ArchUnit-тест | import-linter контракты | dependency-cruiser config
   hooks/                  guard.py, stop_gate.py, session_start.sh, docker_pause_shim.py, host_sizing.py, selftest.py (Python 3). В эталоне в них
                           зашиты ./gradlew, пути src/main, src/test, src/acceptanceTest, build/ и BUILD_FILES
@@ -934,7 +937,7 @@ gauntlet/
 ```
 
 Что меняется от стека к стеку: `run.sh`, конфиги инструментов, `tools/` (порты одних и тех же алгоритмов, кроме
-`report_check.py`, `prose_check.py` и, для JVM-проектов, `symbol_map.py`), `archtest/`, шаблоны приёмки, правила integrity (маркеры пропуска и подавления стека),
+`report_check.py`, `prose_check.py`, `docs_registry.py` и, для JVM-проектов, `symbol_map.py`), `archtest/`, шаблоны приёмки, правила integrity (маркеры пропуска и подавления стека),
 фрагменты `CLAUDE.md` о структуре проекта и документации, строки стека в `SOURCES.md`, команды сборки в `subagents.md`, пути и раннер в хуках.
 Что не меняется: пороги, процесс, смысл ролей, логика хуков, формат отчёта, правило тщательности и приёмка
 отчётов сабагентов, семантика четырёх команд.
@@ -1007,7 +1010,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 нейтральные шаблоны (`com.example.service`, `adapter`, `shared-lib`, пример фичи про скидку).
 
 1. Скопировать из распакованного бандла `hooks/`, `install.sh`, `subagents.md`, `tools/report_check.py`, `tools/prose_check.py`,
-   `tools/symbol_map.py`,
+   `tools/symbol_map.py`, `tools/docs_registry.py`,
    `.claude/settings.json` и `.claude/agents/*.md` (в новом наборе — в `gauntlet/claude/`),
    `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` (в `gauntlet/ci/`), структуру `config/` и пустые
    allowlist'ы — и адаптировать: как есть они привязаны к Gradle.
@@ -1029,19 +1032,19 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    - `stop_gate.py`: `GATE_TASKS` и `TASK_LINE` — под задачи гейта стека и строку, которой сборщик называет
      выполненную задачу; без такой строки — маркер, который печатает последний шаг `run.sh`.
    - `install.sh`: проверку Gradle-проекта и `gauntlet.gradle` заменить на манифест стека и `run.sh` (сохраняя
-     preflight для `report_check.py`/`prose_check.py`/`symbol_map.py` и распознавание `gauntlet/tools/report_check.py --hook` без
+     preflight для `report_check.py`/`prose_check.py`/`symbol_map.py`/`docs_registry.py` и распознавание `gauntlet/tools/report_check.py --hook` без
      масштабирования его 60-секундного таймаута).
    - `settings.json`: `Bash(./gradlew:*)` и statusMessage — на `gauntlet/run.sh`; `SubagentStop` для `^checker$`
      (`report_check.py --hook`) остаётся без изменений.
    - `subagents.md`: команды и пути Gradle (`./gradlew gauntletInfo`, `dependencies`, `mutationGate`, `--tests`,
-     `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py` и
-     `tools/symbol_map.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
+     `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py`,
+     `tools/symbol_map.py` и `tools/docs_registry.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
      под `paths.acceptance`) переносятся как есть.
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,
    `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`, `tools/*.java`, `tools/gherkin/*.java`,
-   `templates/acceptanceTest/java`) — только образец для порта.
+   `tools/pit/*.java`, `templates/acceptanceTest/java`) — только образец для порта.
 2. Написать `gauntlet/run.sh` — единственную точку входа гейтов. Контракт: `run.sh <gauntletFast|mutationGate|
    gherkinMutation|gauntlet> [--continue] [--skip-acceptance]`, прочие аргументы игнорируются. Вызывается из
    каталога модуля по пути `$CLAUDE_PROJECT_DIR/gauntlet/run.sh`. Делает то, что в Java делает
@@ -1318,7 +1321,8 @@ cp -r kit-src kit-clean` и правит только `kit-clean`. Список 
 kit-src kit-old kit-clean`, где `kit-old` — распакованный прежний бандл. Из него берутся обобщённые
 `README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties` и корневой `CLAUDE.md` (в эталоне эти
 файлы после установки стали проектными), и в них переносятся правки новой ревизии; остальные файлы (включая
-`gauntlet/CLAUDE.md`, `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle` и `gauntlet/tools/gherkin/*.java`)
+`gauntlet/CLAUDE.md`, `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
+`gauntlet/tools/gherkin/*.java`, `gauntlet/tools/pit/*.java` и `gauntlet/tools/docs_registry.py`)
 берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз, иначе скрипт останавливается:
 так устаревшая замена не проходит молча, когда набор изменился. После правок набора в эталоне скрипт
 правится вместе с ним.

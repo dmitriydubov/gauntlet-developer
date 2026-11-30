@@ -665,6 +665,187 @@ class VerifyGreenCli(HookCase):
         self.assertNotIn("Traceback", r_nogit.stderr)
         self.assertIn("cannot run git", r_nogit.stderr)
 
+    def test_diff_digest_since_delta_mode_tracks_uncommitted_edits_deletions_and_rejects_foreign_commits(self):
+        p = Project(self.tmp.name)
+        old_base_sha = p.git("rev-parse", "HEAD").strip()
+        for name in ("A.java", "B.java", "C.java", "D.java"):
+            kit.write(os.path.join(p.root, "src", name), f"class {name[:-5]} {{ int v = 1; }}\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "base files")
+        p.git("branch", "-M", "base-branch")
+
+        # Create a sibling branch off base-branch (foreign commit not on feat/r2)
+        p.git("checkout", "-q", "-b", "other-branch")
+        kit.write(os.path.join(p.root, "src", "Other.java"), "class Other {}\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "other")
+        other_sha = p.git("rev-parse", "HEAD").strip()
+
+        p.git("checkout", "-q", "-b", "feat/r2", "base-branch")
+        kit.write(os.path.join(p.root, "src", "A.java"), "class A { int v = 2; }\n")
+        kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 2; }\n")
+        kit.write(os.path.join(p.root, "src", "E.java"), "class E { int v = 1; }\n")
+        os.remove(os.path.join(p.root, "src", "D.java"))
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "round 1")
+        round1_sha = p.git("rev-parse", "HEAD").strip()
+
+        # At round1_sha: all 4 PR files are UNCHANGED since round1_sha
+        r_plain = self.cli(p, "--diff-digest", "base-branch")
+        self.assertEqual(r_plain.returncode, 0, r_plain.stderr)
+        r_zero = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha, "--list")
+        self.assertEqual(r_zero.returncode, 0, r_zero.stderr)
+        self.assertEqual(
+            r_zero.stdout.splitlines(),
+            [
+                f"{r_plain.stdout.strip()} changed_since=0 unchanged_since=4 since={round1_sha[:12]}",
+                "UNCHANGED\tsrc/A.java",
+                "UNCHANGED\tsrc/B.java",
+                "UNCHANGED\tsrc/D.java",
+                "UNCHANGED\tsrc/E.java",
+            ],
+        )
+
+        # Round 2 working-tree edits (uncommitted): edit B.java, delete C.java, add untracked F.java
+        kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 3; }\n")
+        os.remove(os.path.join(p.root, "src", "C.java"))
+        kit.write(os.path.join(p.root, "src", "F.java"), "class F {}\n")
+        with open(os.path.join(p.root, ".git", "index"), "rb") as f:
+            idx_before = f.read()
+        r_full = self.cli(p, "--diff-digest", "base-branch")
+        r_delta = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha)
+        r_delta_list = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha, "--list")
+        with open(os.path.join(p.root, ".git", "index"), "rb") as f:
+            self.assertEqual(f.read(), idx_before, "--diff-digest --since rewrote .git/index")
+        self.assertEqual(r_full.returncode, 0, r_full.stderr)
+        self.assertEqual(r_delta.returncode, 0, r_delta.stderr)
+        self.assertEqual(r_delta_list.returncode, 0, r_delta_list.stderr)
+        expected_hdr = f"{r_full.stdout.strip()} changed_since=3 unchanged_since=3 since={round1_sha[:12]}"
+        self.assertEqual(r_delta.stdout.strip(), expected_hdr)
+        self.assertEqual(
+            r_delta_list.stdout.splitlines(),
+            [
+                expected_hdr,
+                "UNCHANGED\tsrc/A.java",
+                "CHANGED\tsrc/B.java",
+                "CHANGED\tsrc/C.java",
+                "UNCHANGED\tsrc/D.java",
+                "UNCHANGED\tsrc/E.java",
+                "CHANGED\tsrc/F.java",
+            ],
+        )
+
+        # Fail-closed exit 2 on invalid --since args or commits outside branch [merge-base..HEAD]
+        for bad_args in (
+            ("--since", round1_sha),
+            ("--diff-digest", "base-branch", "--since", ""),
+            ("--diff-digest", "base-branch", "--since", "-bad"),
+            ("--diff-digest", "base-branch", "--since", "deadbeefdeadbeef"),
+            ("--diff-digest", "base-branch", "--since", old_base_sha),
+            ("--diff-digest", "base-branch", "--since", other_sha),
+        ):
+            with self.subTest(bad_args=bad_args):
+                r_bad = self.cli(p, *bad_args)
+                self.assertEqual(r_bad.returncode, 2, f"expected exit 2 for {bad_args}: {r_bad.stdout}{r_bad.stderr}")
+                self.assertTrue(r_bad.stderr.strip(), f"expected diagnostic on stderr for {bad_args}")
+
+
+class FastFailFast(HookCase):
+    """Two-stage fail-fast for gauntletFast: gauntletQuick runs before acceptanceTest / Testcontainers."""
+
+    def staged_gradlew(self, fail_quick=None, fail_acceptance=False):
+        gate = kit.stop_gate()
+        quick_names = " ".join(gate.gate_tasks("gauntletQuick"))
+        fast_names = " ".join(gate.gate_tasks("gauntletFast"))
+        return "\n".join([
+            "#!/usr/bin/env bash",
+            'echo "$*" >> gradle-calls',
+            'task=$1',
+            'if [ "$task" = "gauntletQuick" ]; then',
+            f'  for n in {quick_names}; do',
+            f'    if [ "$n" = "{fail_quick or ""}" ]; then',
+            '      echo "> Task :$n FAILED"',
+            '      echo "[ERROR] quick stage failed in $n"',
+            '      echo "BUILD FAILED in 1s"',
+            '      exit 1',
+            '    fi',
+            '    echo "> Task :$n"',
+            '  done',
+            '  echo "BUILD SUCCESSFUL in 1s"',
+            '  exit 0',
+            'fi',
+            f'for n in {fast_names}; do',
+            f'  if [ "{1 if fail_acceptance else 0}" = "1" ] && [ "$n" = "acceptanceTest" ]; then',
+            '    echo "> Task :acceptanceTest FAILED"',
+            '    echo "AssertionFailedError: scenario failed"',
+            '    echo "BUILD FAILED in 2s"',
+            '    exit 1',
+            '  fi',
+            '  echo "> Task :$n"',
+            'done',
+            'echo "BUILD SUCCESSFUL in 2s"',
+            'exit 0',
+            "",
+        ])
+
+    def test_quick_stage_failure_stops_before_acceptance_test(self):
+        for failing_task in ("checkstyleGate", "integrityCheck", "test"):
+            with self.subTest(failing_task=failing_task):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                p.gradlew(self.staged_gradlew(fail_quick=failing_task))
+                p.change()
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn(f"> Task :{failing_task} FAILED", r.stderr)
+                calls = kit.read(p.path("gradle-calls")).splitlines()
+                self.assertEqual(len(calls), 1, calls)
+                self.assertTrue(calls[0].startswith("gauntletQuick "), calls)
+                hook_log = kit.read(p.path("build/gauntlet/gauntletFast-hook.log"))
+                self.assertNotIn("> Task :acceptanceTest", hook_log)
+                # --run-logged gauntletFast also fail-fasts without leaving a stamp
+                log = os.path.join(p.root, "logged.log")
+                r_log = subprocess.run(
+                    [sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+                     "--run-logged", "gauntletFast", "--log", log],
+                    cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                )
+                self.assertEqual(r_log.returncode, 1)
+                self.assertFalse(os.path.exists(log + ".stamp.json"))
+                self.assertNotIn("> Task :acceptanceTest", kit.read(log))
+
+    def test_stage2_acceptance_failure_and_full_green_stamp_and_opt_out(self):
+        p = Project(self.tmp.name)
+        p.gradlew(self.staged_gradlew(fail_acceptance=True))
+        p.change()
+        r_acc = p.stop(first=True)
+        self.assertEqual(r_acc.returncode, 2, r_acc.stderr)
+        self.assertIn("> Task :acceptanceTest FAILED", r_acc.stderr)
+        calls = kit.read(p.path("gradle-calls")).splitlines()
+        self.assertEqual([c.split()[0] for c in calls], ["gauntletQuick", "gauntletFast"])
+
+        # Fix acceptanceTest and touch a file -> both stages pass and --verify-green gauntletFast succeeds
+        os.remove(p.path("gradle-calls"))
+        p.gradlew(self.staged_gradlew())
+        kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int v = 2; }\n")
+        r_ok = p.stop(first=True)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
+        calls_ok = kit.read(p.path("gradle-calls")).splitlines()
+        self.assertEqual([c.split()[0] for c in calls_ok], ["gauntletQuick", "gauntletFast"])
+        r_ver = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+             "--verify-green", "gauntletFast"],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_ver.returncode, 0, r_ver.stdout + r_ver.stderr)
+
+        # GAUNTLET_FAST_FAILFAST=0 runs single-stage gauntletFast directly
+        os.remove(p.path("gradle-calls"))
+        kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int v = 3; }\n")
+        r_off = p.stop(first=True, GAUNTLET_FAST_FAILFAST="0")
+        self.assertEqual(r_off.returncode, 0, r_off.stderr)
+        calls_off = kit.read(p.path("gradle-calls")).splitlines()
+        self.assertEqual([c.split()[0] for c in calls_off], ["gauntletFast"])
+
 
 if __name__ == "__main__":
     unittest.main()

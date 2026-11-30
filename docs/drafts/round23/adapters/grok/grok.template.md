@@ -250,7 +250,8 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
   инструментов правки — только чтение, поиск и shell; запись через shell отклонит guard;
 - SubagentStop hardener'а — тот же `mutationGate` (matcher `^hardener$` в `.grok/hooks/gauntlet.json`);
 - `reviewer` пишет в своём формате строку `Осмотрено: файлы диффа N из M — <path>, …` (или компактный
-  `sha256=<16 hex> по stop_gate.py --diff-digest <base>` при `M > 15` и `N == M`) и строку `Residual risks: …`
+  `sha256=<16 hex> по stop_gate.py --diff-digest <base>` либо во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`
+  при `M > 15` и `N == M`) и строку `Residual risks: …`
   (правило тщательности, ядро 4.5); форму проверяет хук `report`;
 - модель роли — модель родителя (`model: inherit`). Закрепить её можно без копии роли: `[subagents.models]
   reviewer = "grok-4.7"` в `~/.grok/config.toml`. Уровень рассуждений роли тоже от родителя; отдельный уровень роли

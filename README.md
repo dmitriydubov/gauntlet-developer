@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.14.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.14.1: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят и тестами не запускаются. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.14.0 (2026-11-30)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.14.1 (2026-11-30)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,20 @@
 
 ## Ревизии
 
+- **4.14.1 (2026-11-30)** — патч-релиз по итогам перекрёстного ревью 4.14.0 (Claude Opus + Codex на выкатке в `medius`
+  PR #84): в `pit.gradle` `<pitEnvStamp>` хеширует `.class` из `sourceSets.main.output.classesDirs` и все вложенные/анонимные
+  тестовые `.class` (`$`), а после `TIMED_OUT`/`MEMORY_ERROR` история PIT не переиспользуется; в `PitImpact.java` добавлено
+  отслеживание мутации ссылочных полей (кроме белого списка глубоко неизменяемых JDK value-типов, с учётом `*ASTORE`) и
+  декодирование `MethodParameters`; в `pit-impact.gradle` `launchClasspath` включает плагин только при `isEnabled()`,
+  `hasActiveImpactTsv` проверяет выполнение `gauntletPitImpact` в текущей сборке, `base.sha256` хеширует `.class` базы и
+  `git archive` захватывает `lombok.config` базовой ревизии; в `guard.py` (`selftest.py`: `5245` → `5317`) усилен разбор
+  флагов `docker run`, закрыта прямая запись в `build/gauntlet` / `<module>/build/gauntlet` для всех ролей и учтён
+  `long_opt("--repo", 4)` в `git push`; в `symbol_map.py` `build`/`target`/`gauntlet`/`node_modules` пропускаются только
+  вне `src/`, исправлены нумерация строк `--callers` (`split("\n")`), валидация вырожденных запросов, Kotlin `fun interface`
+  и generic-receiver extension-функции, классификация конструктора `Holder(val b: Foo)` и линейный разбор `<...>`;
+  `stop_gate.py --diff-digest --since` отклоняет неизменённый `HEAD`, проверка отчёта `reviewer` (`report_check.py --reviewer`,
+  `codex_hooks.py`, `grok_hooks.py`) отклоняет `since=HEAD`; `docs_registry.py` открывает блочные записи только с явного
+  `version_key:`.
 - **4.14.0 (2026-11-30)** — пометодное сужение мутаций PIT по байткоду, двухступенчатый fail-fast в `gauntletFast`,
   верифицированный реестр фактов документации по версиям сборки и дельта-режим 2-го раунда ревью:
   в `gauntlet/gradle/{pit-impact,pit}.gradle` и `gauntlet/tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java`

@@ -212,6 +212,44 @@ compileClasspath - Compile classpath for source set 'main'.
         self.assertTrue(data["ok"])
         self.assertEqual((data["total"], data["valid"], data["stale"], data["invalid"]), (2, 2, 0, 0))
 
+    def test_prose_with_date_or_source_prefix_does_not_open_false_invalid_block(self):
+        reg = kit.write(os.path.join(self.tmp.name, "prose-intro.md"), """\
+# Verified Documentation Facts
+
+Date: 2026-11-30
+Version: 4.14.1
+Source: generated during Card 4.2 verification.
+
+| version_key | topic | source | quote | verified_date |
+|---|---|---|---|---|
+| project.framework.springBoot.version=4.0.7 | Boot defaults | https://docs.spring.io/4.0.7/ | "Default pool size" | 2026-11-30 |
+
+### Jackson ObjectMapper
+- **version_key**: com.fasterxml.jackson.core:jackson-databind=2.19.0
+- **source**: https://javadoc.io/doc/com.fasterxml.jackson.core/jackson-databind/2.19.0/
+- **quote**: "thread-safe"
+- **verified_date**: 2026-11-30
+
+Additional notes after block.
+Date: 2026-12-01
+""")
+        r = self.run_cli("--verify", reg, "--gauntlet-info", self.info_file, "--dependencies", self.deps_file, "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertTrue(data["ok"])
+        self.assertEqual((data["total"], data["valid"], data["stale"], data["invalid"]), (2, 2, 0, 0))
+
+        # A real block starting with malformed version_key: is still caught as INVALID
+        bad_reg = kit.write(os.path.join(self.tmp.name, "bad-block.md"), """\
+### Broken block
+- **version_key**: malformed-no-equals
+- **source**: https://example.com
+- **quote**: "q"
+""")
+        r_bad = self.run_cli("--verify", bad_reg, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_bad.returncode, 1, r_bad.stdout + r_bad.stderr)
+        self.assertEqual(json.loads(r_bad.stdout)["invalid"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,81 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.14.1 — 2026-11-30
+
+Патч-релиз по итогам независимого перекрёстного ревью 4.14.0 (Claude Opus + Codex на выкатке в `medius` PR #84):
+закрыты краевые обходы локальной истории PIT, пометодного анализа `PitImpact` и `pit-impact.gradle`, защиты Docker и
+`build/gauntlet` в `guard.py`, индекса `symbol_map.py`, дельта-режима `--since` и парсера блоков `docs_registry.py`.
+
+### Что изменилось
+
+- **Локальная история PIT (`gauntlet/gradle/pit.gradle`, `tests/test_gradle_e2e.py`):**
+  - В `computePitEnvStamp` добавлено хеширование всех `.class`-файлов из `sourceSets.main.output.classesDirs`
+    (`updatePitDigestWithTree`), чтобы правка вызываемого production-класса (`B.scale()`) гарантированно меняла
+    `<pitEnvStamp>` (на повторных прогонах `hardener` `src/main` не меняется, поэтому hit-rate на неизменившихся
+    классах сохраняется).
+  - В `computePitEnvStamp` хешируются все вложенные и анонимные `.class`-файлы тестов (`rel.contains('$')` или
+    `internalName.contains('$')`), даже если внешний класс не попал в `sharedOuters` (`ATest$Check`), так как PIT
+    `DefaultHistory` хеширует только класс JUnit-теста.
+  - Исключено переиспользование вердиктов `TIMED_OUT` и `MEMORY_ERROR` из истории PIT: `pitSummary.doFirst` помечает
+    `<stamp>.bin.no-reuse`, а `pitest.doFirst` также проверяет предыдущий `reports/pitest/mutations.xml` до удаления и
+    не передаёт `historyInputLocation` после прогона с `TIMED_OUT`/`MEMORY_ERROR`.
+- **Пометодный анализ байткода и кэш (`gauntlet/tools/pit/PitImpact.java`, `gauntlet/gradle/pit-impact.gradle`,
+  `tests/test_pit_impact.py`, `tests/test_gradle_e2e.py`):**
+  - В `PitImpact.java` добавлено отслеживание мутации объектов в ссылочных полях: если метод читает поле
+    (`m.fieldReads`), дескриптор которого не примитив и не входит в узкий белый список глубоко неизменяемых JDK
+    value-типов (`String`, boxed-примитивы, `BigInteger`/`BigDecimal`, `UUID`, неизменяемые `java.time.*`), и содержит
+    вызов метода (`!m.calls.isEmpty()`), запись в массив (`hasArrayStore` по опкодам `*ASTORE` `0x4F..0x56`) или запись
+    поля, метод регистрируется в `fieldWriters` данного поля (`AtomicInteger count`, массивы `int[]`).
+  - В `PitImpact.java` декодируется атрибут `MethodParameters` (имена параметров из constant pool и access flags) и
+    включается в `ownHash` метода (переименование параметра при компиляции с `-parameters` инвалидирует метод).
+  - В `pit-impact.gradle`: `impactPluginJar` попадает в `launchClasspath` только при `isEnabled()`; `hasActiveImpactTsv`
+    требует `impactComputedInThisBuild = true` (исключает подхват старого `unchanged-methods.tsv` при
+    `./gradlew pitest -x gauntletPitImpact`); `baseStampFile` хранит `<inputStamp>:<classesDigest>` с хешем дерева
+    `.class` в `base-classes/`; `git archive` базы захватывает корневые, родительские и пакетные `lombok.config` из
+    `mergeBase` с `config.stopBubbling = true` в `build/gauntlet/pit-impact/lombok.config`.
+- **Усиление `guard.py` и `selftest.py` (`5245` → `5317` проверок):**
+  - `_docker_mounts` дополнен полным списком флагов `docker run` со значением (`--pids-limit` и др.), а при встрече
+    неизвестного длинного флага `--foo` без `=` перед не-флагом цикл продолжает сканировать оставшиеся аргументы до `--`
+    на наличие `-v`/`--volume`/`--mount`.
+  - Запрещена прямая запись/удаление/перезапись путей `build/gauntlet` и `<module>/build/gauntlet` (и содержащих их
+    каталогов `build`) для всех ролей через Edit/Write, shell-перенаправления, `cp`/`mv`/`rm`/`tee`/`python3 -c` и
+    Docker bind mounts, не блокируя `./gradlew` / `gradlew` и чтение логов.
+  - В `git push` используется `long_opt(a, "--repo", 4)` и при сборе опций со значением (`--rep origin main`), и в
+    `has_repo_opt` (`--rep=origin main`).
+- **Индекс символов (`gauntlet/tools/symbol_map.py`, `tests/test_symbol_map.py`):**
+  - Каталоги `build`, `target`, `gauntlet`, `node_modules` пропускаются только вне `src/` (пакеты вида
+    `src/main/java/.../build/BuildService.java` индексируются); `.git`, `.gradle`, `__pycache__`, `.venv`, `.idea`,
+    `.vscode` по-прежнему пропускаются везде.
+  - В `--callers` номера строк считаются через `split("\n")` (совпадая с `build_line_offsets` при `\f`/U+2028),
+    вырожденные запросы без буквенно-цифрового идентификатора (`--callers .` и др.) отклоняются с `UsageError` (код `2`),
+    поддержаны Kotlin `fun interface` и extension-функции с generic-receiver (`fun <T> Box<T>.ext()`), свойства
+    первичного конструктора `class Holder(val b: Foo)` классифицируются как `ref` (а не `implements`), убран
+    квадратичный откат на длинных цепочках `<` через линейный `build_generic_spans`.
+- **Дельта-режим ревью (`gauntlet/hooks/stop_gate.py`, `gauntlet/tools/report_check.py`, адаптеры `codex_hooks.py`,
+  `grok_hooks.py`, `codex.md`, `grok.md`):**
+  - `stop_gate.py --diff-digest <base> --since <rev>` завершается с кодом `2`, если `rev_sha == head_sha` и рабочее
+    дерево не отличается от `HEAD`.
+  - В проверке отчёта `reviewer` (`report_check.py --reviewer`, `codex_hooks.py`, `grok_hooks.py`) отклоняются литералы
+    `since=HEAD`, `since=@`, `--since HEAD`, `--since @`.
+- **Реестр фактов документации (`gauntlet/tools/docs_registry.py`, `tests/test_docs_registry.py`):**
+  - Блочная запись открывается только явным ключом `version_key:` (`- version_key:`, `**version_key**:`), поэтому обычная
+    проза с `Date:` / `Source:` / `Version:` во вводных и заключительных абзацах не даёт ложного `INVALID` на `--verify`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.14.0), байт | Стало (4.14.1), байт |
+|---|---:|---:|
+| `gauntlet/gradle/pit-impact.gradle` | 15280 | 18314 |
+| `gauntlet/gradle/pit.gradle` | 26651 | 28656 |
+| `gauntlet/hooks/guard.py` | 157293 | 159490 |
+| `gauntlet/hooks/selftest.py` | 201057 | 204729 |
+| `gauntlet/hooks/stop_gate.py` | 53645 | 54246 |
+| `gauntlet/tools/docs_registry.py` | 17876 | 18051 |
+| `gauntlet/tools/pit/PitImpact.java` | 63145 | 65945 |
+| `gauntlet/tools/report_check.py` | 100518 | 105686 |
+| `gauntlet/tools/symbol_map.py` | 44346 | 47530 |
+
 ## Ревизия 4.14.0 — 2026-11-30
 
 Пометодное сужение мутаций PIT по байткоду (`MutationInterceptorFactory` SPI), двухступенчатый `fail-fast` в

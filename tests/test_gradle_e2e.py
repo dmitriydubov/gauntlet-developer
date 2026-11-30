@@ -2427,6 +2427,105 @@ class HardenerStop(GradleCase):
         self.assertEqual(len(second_bins), 1, second_bins)
         self.assertNotEqual(first_bins, second_bins, "changing test.env variable must rotate pitEnvStamp")
 
+    def test_nested_test_class_change_invalidates_pit_history_and_catches_survivor(self):
+        nested_test = (
+            "package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+            "import org.junit.jupiter.api.Test;\n\nclass PricesTest {\n"
+            "    static class Check {\n        static int boundary() {\n            return %d;\n        }\n    }\n\n"
+            "    @Test\n    void noFeeAtBoundary() {\n        assertEquals(0, new Prices().fee(Check.boundary()));\n    }\n\n"
+            "    @Test\n    void feeAboveZero() {\n        assertEquals(5, new Prices().fee(10));\n    }\n}\n"
+        )
+        self.start_session()
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN_TEST + "PricesTest.java", nested_test % 0)
+        self.commit("prices with nested helper class")
+        self.assert_build(self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true"), True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first_bins), 1, first_bins)
+
+        # Changing only PricesTest$Check.class (outer PricesTest is not in sharedOuters) must rotate pitEnvStamp
+        self.file(DOMAIN_TEST + "PricesTest.java", nested_test % -1)
+        r = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true")
+        self.assert_build(r, False)
+        second_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(second_bins), 1, second_bins)
+        self.assertNotEqual(first_bins, second_bins, "nested PricesTest$Check change did not rotate pitEnvStamp")
+        self.assertIn("SURVIVED    com.example.service.domain.Prices:5 fee() - changed conditional boundary", r.out)
+
+    def test_called_production_class_change_invalidates_pit_history_and_catches_survivor(self):
+        scaled_prices = (
+            "package com.example.service.domain;\n\npublic class ScaledPrices {\n"
+            "    public int fee(int amount) {\n        if (amount > 0) {\n"
+            "            return Scaler.scale(amount);\n        }\n        return 0;\n    }\n}\n"
+        )
+        scaler_v1 = (
+            "package com.example.service.domain;\n\npublic class Scaler {\n"
+            "    public static int scale(int x) {\n        return 5;\n    }\n}\n"
+        )
+        scaler_v2 = scaler_v1.replace("return 5;", "return x;")
+        scaled_test = (
+            "package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+            "import org.junit.jupiter.api.Test;\n\nclass ScaledPricesTest {\n"
+            "    @Test\n    void zeroHasNoFee() {\n        assertEquals(0, new ScaledPrices().fee(0));\n    }\n\n"
+            "    @Test\n    void fiveHasFeeFive() {\n        assertEquals(5, new ScaledPrices().fee(5));\n    }\n}\n"
+        )
+        self.start_session()
+        self.file(DOMAIN + "ScaledPrices.java", scaled_prices)
+        self.file(DOMAIN + "Scaler.java", scaler_v1)
+        self.file(DOMAIN_TEST + "ScaledPricesTest.java", scaled_test)
+        self.commit("scaled prices calling scaler")
+        self.assert_build(self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true",
+                                      "-Pgauntlet.pitMethodImpact=false"), True)
+        hist_dir = os.path.join(self.lab, "build/gauntlet/pit-history")
+        first_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(first_bins), 1, first_bins)
+
+        # Changing only Scaler.scale() leaves ScaledPrices.class and ScaledPricesTest.class identical, yet turns a
+        # boundary mutant in ScaledPrices into a survivor: main classes hash must rotate pitEnvStamp and catch it
+        self.file(DOMAIN + "Scaler.java", scaler_v2)
+        r = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "-Pgauntlet.pitMethodImpact=false")
+        self.assert_build(r, False)
+        second_bins = sorted(os.listdir(hist_dir))
+        self.assertEqual(len(second_bins), 1, second_bins)
+        self.assertNotEqual(first_bins, second_bins, "called Scaler.scale() change did not rotate pitEnvStamp")
+        self.assertIn("SURVIVED    com.example.service.domain.ScaledPrices:5 fee() - changed conditional boundary", r.out)
+
+    def test_timed_out_verdict_is_not_reused_from_pit_history(self):
+        loop_cls = (
+            "package com.example.service.domain;\n\npublic class LoopCounter {\n"
+            "    public int count(int n) {\n        long left = n;\n        int total = 0;\n"
+            "        while (left > 0) {\n            left = left - 1;\n            total = total + 1;\n        }\n"
+            "        return total;\n    }\n}\n"
+        )
+        loop_test = (
+            "package com.example.service.domain;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n"
+            "import org.junit.jupiter.api.Test;\n\nclass LoopCounterTest {\n"
+            "    @Test\n    void countsZeroAndTwo() {\n"
+            "        assertEquals(0, new LoopCounter().count(0));\n"
+            "        assertEquals(2, new LoopCounter().count(2));\n    }\n}\n"
+        )
+        self.start_session()
+        build_gradle = kit.read(os.path.join(self.lab, "build.gradle"))
+        self.file("build.gradle", build_gradle + "\npitest {\n    timeoutConstInMillis = 200\n    timeoutFactor = 1.0\n}\n")
+        self.file(DOMAIN + "Prices.java", self.PRICES)
+        self.file(DOMAIN + "LoopCounter.java", loop_cls)
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 10)
+        self.file(DOMAIN_TEST + "LoopCounterTest.java", loop_test)
+        self.commit("loop counter with timeout mutant")
+        r1 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r1, True)
+        xml1 = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("TIMED_OUT", xml1)
+
+        # Leaf edit to PricesTest.java keeps the same pitEnvStamp, but TIMED_OUT must prevent reusing PIT history
+        self.file(DOMAIN_TEST + "PricesTest.java", self.LEAF_PRICES_TEST % 20)
+        r2 = self.gradle("mutationGate", "--continue", "-Pgauntlet.pitHistory=true", "--info")
+        self.assert_build(r2, True)
+        self.assertIn("previous PIT run recorded TIMED_OUT or MEMORY_ERROR - not reusing PIT history", r2.out)
+        self.assertIn("Incremental analysis reduced number of mutations by 0", r2.out)
+        self.assertNotRegex(r2.out, r"Incremental analysis reduced number of mutations by [1-9]")
+
 
 
 class GateRan(GradleCase):
@@ -3063,6 +3162,29 @@ class PitMethodImpact(GradleCase):
         self.assertNotIn("gauntlet: PIT method impact - skipping", r_res.out)
         self.assertIn("placeOrder", r_res.out)
         self.assertIn("SURVIVED", r_res.out)
+        os.remove(os.path.join(self.lab, "src/main/resources/app.properties"))
+
+        # 6. Running pitest -x gauntletPitImpact must NEVER reuse a stale unchanged-methods.tsv left on disk
+        r_fresh = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_fresh, True)
+        self.assertIn("gauntlet: PIT method impact - skipping", r_fresh.out)
+        r_excluded = self.gradle("pitest", "-x", "gauntletPitImpact", "--rerun-tasks")
+        self.assert_build(r_excluded, False)
+        self.assertIn("placeOrder", kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml")))
+
+        # 7. Tampering with base-classes/ is detected by base.sha256 (<inputStamp>:<classesDigest>) and rebuilt cleanly
+        base_cls_file = os.path.join(
+            self.lab, "build/gauntlet/pit-impact/base-classes/com/example/service/domain/OrderService.class"
+        )
+        head_cls_file = os.path.join(
+            self.lab, "build/classes/java/main/com/example/service/domain/OrderService.class"
+        )
+        shutil.copyfile(head_cls_file, base_cls_file)
+        r_tampered = self.gradle("mutationGate", "--continue")
+        self.assert_build(r_tampered, True)
+        xml_tampered = kit.read(os.path.join(self.lab, "build/reports/pitest/mutations.xml"))
+        self.assertIn("<mutatedMethod>cancelOrder</mutatedMethod>", xml_tampered)
+        self.assertNotIn("<mutatedMethod>placeOrder</mutatedMethod>", xml_tampered)
 
     def test_method_impact_distinguishes_overloads_and_same_name_across_classes(self):
         self.project(example=False)

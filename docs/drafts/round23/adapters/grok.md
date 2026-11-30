@@ -654,9 +654,9 @@ def card_gaps(text):
 
 REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?"
-    r"|,\s*since=(?!-)[A-Za-z0-9._/@^~-]+:\s*(\d+)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!-)\S+)?(?:\s+--list)?)?"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!(?:-|(?:(?i:HEAD)|@)(?=[\s)]|$)))\S+)?(?:\s+--list)?"
+    r"|,\s*since=(?!(?:-|(?:(?i:HEAD)|@)(?=[:\s)]|$)))[A-Za-z0-9._/@^~-]+:\s*(\d+)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+(?!(?:-|(?:(?i:HEAD)|@)(?=[\s)]|$)))\S+)?(?:\s+--list)?)?"
     r")\s*\)"
 )
 UNREAD_MARKER_RE = re.compile(

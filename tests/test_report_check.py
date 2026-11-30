@@ -1513,6 +1513,23 @@ class HookTest(Base):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("не в git", json.loads(r.stdout)["systemMessage"])
 
+    def test_reviewer_mode_rejects_since_head_literals_and_accepts_previous_commit(self):
+        for label, body, expect_rc in (
+            ("since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 0 изменено)\nResidual risks: нет\n", 1),
+            ("since-at", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@: 0 изменено)\nResidual risks: нет\n", 1),
+            ("cli-since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD --list)\nResidual risks: нет\n", 1),
+            ("since-sha", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n", 0),
+            ("since-HEAD~1", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~1: 2 изменено)\nResidual risks: нет\n", 0),
+        ):
+            with self.subTest(label=label):
+                rep = kit.write(os.path.join(self.tmp, f"rev-{label}.md"), body)
+                r = subprocess.run([sys.executable, tool(), "--reviewer", "--json", rep],
+                                   cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                self.assertEqual(r.returncode, expect_rc, r.stdout + r.stderr)
+                data = json.loads(r.stdout)
+                self.assertEqual(data["ok"], expect_rc == 0)
+
 
 if __name__ == "__main__":
     unittest.main()

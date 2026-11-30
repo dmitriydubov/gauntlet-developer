@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–4.14.0
+# Решения по правкам ревизий 4.2–4.14.1
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -18,7 +18,9 @@
 `stop_gate.py --diff-digest`, дифф-осмотр крупных `*.md` и `prose_check.py`; ревизия 4.13.0 — fail-closed локальная
 история PIT, JVM `AOTCache` (JEP 483) для шардов Gherkin, `symbol_map.py` и усиление `guard.py`/адаптеров; ревизия 4.14.0 —
 пометодное сужение мутаций PIT через SPI `MutationInterceptorFactory`, двухступенчатый fail-fast `gauntletQuick` →
-`gauntletFast`, реестр фактов `docs_registry.py` и дельта-режим `--diff-digest --since` для 2-го раунда ревью.
+`gauntletFast`, реестр фактов `docs_registry.py` и дельта-режим `--diff-digest --since` для 2-го раунда ревью; ревизия
+4.14.1 — патч-усиление истории PIT, мутаций ссылочных полей и `MethodParameters` в `PitImpact`, кэша `pit-impact.gradle`,
+защиты Docker/`build/gauntlet`/`git push --rep=` в `guard.py`, `symbol_map.py`, `--since` и `docs_registry.py`.
 
 ## Контекст: инцидент, который потребовал правок
 
@@ -3737,3 +3739,9 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 **Проблема.** Во 2-м раунде ревью после точечных исправлений ревьюер перечитывал весь PR заново, а без единой команды подсчёта дельты сверка `Осмотрено` в 2-м раунде расходилась с полным дайджестом PR.
 
 **Решение.** В `stop_gate.py --diff-digest <base>` добавлен `--since <rev>`: `<rev>` валидируется на коммит в родстве ветки (`merge-base <= rev <= HEAD`, иначе код `2`), полные `M` и `sha256` относительно `merge-base` сохраняются без изменений, а к строке добавляются `changed_since=<K> unchanged_since=<M-K> since=<rev[:12]>` и (при `--list`) метки `CHANGED\t<p>` / `UNCHANGED\t<p>` с учётом индекса, незакоммиченных правок, удалений и неотслеживаемых файлов (без записи в `.git/index`). Инструкции `.claude/agents/reviewer.md`, `gauntlet/CLAUDE.md` (`23 865` байт `< 24 000`), `gauntlet/subagents.md`, `install.sh` (`STOCK_SHA256` для `4.13.0`), парсеры `reviewer_gaps` в `codex_hooks.py`/`grok_hooks.py` (принимающие `(sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15` и `K <= M`) и все пять адаптеров синхронизированы.
+
+## Ревизия 4.14.1: закрытие находок перекрёстного ревью 4.14.0 (Opus + Codex на `medius` PR #84)
+
+- **Локальная история PIT (`gauntlet/gradle/pit.gradle`):** `<pitEnvStamp>` дополнен хешированием всех `.class` из `sourceSets.main.output.classesDirs` (правка вызываемого production-класса `B.scale()` гарантированно сдвигает штамп, при этом на повторных прогонах `hardener` `src/main` не меняется) и всех вложенных/анонимных тестовых `.class` с `$` (даже вне `sharedOuters`, так как `DefaultHistory` PIT хеширует лишь класс JUnit-теста). Прогон с `TIMED_OUT` или `MEMORY_ERROR` в `mutations.xml` помечается маркером `<stamp>.bin.no-reuse` в `pitSummary.doFirst` и дополнительно проверяется по предыдущему `mutations.xml` в `pitest.doFirst`, отключая `historyInputLocation` на следующем запуске.
+- **`PitImpact.java` и `pit-impact.gradle`:** методы, читающие ссылочное поле вне узкого белого списка глубоко неизменяемых JDK value-типов (`String`, boxed-примитивы, `BigInteger`/`BigDecimal`, `UUID`, неизменяемые `java.time.*`) и содержащие вызов метода, `*ASTORE` (`0x4F..0x56`) или запись поля, регистрируются в `fieldWriters` данного поля (`AtomicInteger`, массивы). Атрибут `MethodParameters` включается в `ownHash` метода. В `pit-impact.gradle` плагин попадает в `launchClasspath` только при `isEnabled()`, `hasActiveImpactTsv` требует `impactComputedInThisBuild = true`, `base.sha256` проверяет `<inputStamp>:<classesDigest>` дерева `base-classes/`, а `git archive` базы захватывает `lombok.config` базовой ревизии с `config.stopBubbling = true`.
+- **`guard.py`, `symbol_map.py`, `stop_gate.py`/`report_check.py`/адаптеры и `docs_registry.py`:** `_docker_mounts` дополнен стандартными value-флагами `docker run` и продолжает скан до `--` после неизвестного `--opt <val>`; закрыта прямая запись/удаление путей `build/gauntlet` и `<module>/build/gauntlet` (и содержащих их `build`) для всех ролей без блокировки `./gradlew`; `git push` использует `long_opt(a, "--repo", 4)` в обоих разборах. В `symbol_map.py` `build`/`target`/`gauntlet`/`node_modules` пропускаются только вне `src/`, `--callers` использует `split("\n")` и отклоняет вырожденные запросы без идентификатора, поддержаны Kotlin `fun interface` и generic-receiver extension-функции, свойства первичного конструктора не считаются `implements`, разбор `<...>` переведён в линейный `build_generic_spans`. `stop_gate.py --diff-digest --since` отклоняет неизменённый `HEAD` кодом `2`, `report_check.py --reviewer` и парсеры адаптеров отклоняют `since=HEAD`/`since=@`. В `docs_registry.py` блочные записи открываются только с явного `version_key:`.

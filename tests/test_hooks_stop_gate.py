@@ -690,21 +690,14 @@ class VerifyGreenCli(HookCase):
         p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "round 1")
         round1_sha = p.git("rev-parse", "HEAD").strip()
 
-        # At round1_sha: all 4 PR files are UNCHANGED since round1_sha
+        # At unchanged HEAD (round1_sha == HEAD and clean worktree): --since must fail closed with exit 2
         r_plain = self.cli(p, "--diff-digest", "base-branch")
         self.assertEqual(r_plain.returncode, 0, r_plain.stderr)
-        r_zero = self.cli(p, "--diff-digest", "base-branch", "--since", round1_sha, "--list")
-        self.assertEqual(r_zero.returncode, 0, r_zero.stderr)
-        self.assertEqual(
-            r_zero.stdout.splitlines(),
-            [
-                f"{r_plain.stdout.strip()} changed_since=0 unchanged_since=4 since={round1_sha[:12]}",
-                "UNCHANGED\tsrc/A.java",
-                "UNCHANGED\tsrc/B.java",
-                "UNCHANGED\tsrc/D.java",
-                "UNCHANGED\tsrc/E.java",
-            ],
-        )
+        for unchanged_ref in (round1_sha, "HEAD"):
+            with self.subTest(unchanged_ref=unchanged_ref):
+                r_same = self.cli(p, "--diff-digest", "base-branch", "--since", unchanged_ref, "--list")
+                self.assertEqual(r_same.returncode, 2, r_same.stdout + r_same.stderr)
+                self.assertIn("unchanged HEAD", r_same.stderr)
 
         # Round 2 working-tree edits (uncommitted): edit B.java, delete C.java, add untracked F.java
         kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 3; }\n")

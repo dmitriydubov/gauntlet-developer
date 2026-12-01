@@ -60,7 +60,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21996 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (186629 байт)
+- `gauntlet/README.md` (186671 байт)
 - `gauntlet/REFERENCE.md` (64777 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
@@ -117,9 +117,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (127615 байт)
+- `gauntlet/tools/report_check.py` (128378 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
-- `gauntlet/tools/turbo.py` (67378 байт)
+- `gauntlet/tools/turbo.py` (68951 байт)
 
 ## Файлы
 
@@ -2457,7 +2457,8 @@ protection базовой ветки и то, что любая попытка �
   отказ после двух возвратов, продолжение после `cancelled`, таймауты, fail-fast (вход, не тот набор инструментов,
   запись в копию, одна и та же ошибка у двух пунктов), полный набор флагов на каждом вызове, сверка каждого
   `available_commands`, завершение процесса на `use_tool` и на инструменте вне набора, извлечение отчёта из итоговой
-  реплики и поиск шапки вне цитат, расход без двойного счёта, каталог запуска вне временных, уборка и SIGTERM;
+  реплики и поиск шапки с начала строки вне блоков кода, расход без двойного счёта, каталог запуска вне временных,
+  уборка и SIGTERM;
 - guard: `turbo.py run` — только основному агенту (6 типов сабагентов × 16 форм команды — отказ; 20 соседних форм —
   разрешены, в том числе `turbo.py probe` и чтение скрипта, и через вложенную оболочку);
 - Stop-хук: зелёный `--run-logged` возвращает штампы связанных задач, красный и оборванный прогон — нет.
@@ -34592,7 +34593,7 @@ MAX_BLOCKS = 2             # hook: how many times one subagent is sent back to f
 TRANSCRIPT_RETRIES = 3     # hook: the transcript is written asynchronously and may lag the stop a little
 
 HEADING = re.compile(r"^##(?!#)\s*(.*?)\s*$")
-FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
 CLAIM = re.compile(r"^\s{0,3}(\d+)[.)]\s+(.*?)\s*$")
 EVIDENCE = re.compile(r"^\s*[-*]\s+(файл|команда|источник|опровергло бы)\s*:\s*(.*?)\s*$", re.I)
 BULLET = re.compile(r"^(\s*)[-*]\s+(.*?)\s*$")
@@ -34674,6 +34675,27 @@ class Report:
         self.errors.append((line, message))
 
 
+def fenced_lines(lines):
+    """The indexes (from 0) of the lines that open, fill or close a fenced code block, by the rules of CommonMark: a
+    fence is three or more backticks or tildes after at most three blanks; a backtick fence has no backtick in the
+    rest of its line (the info string), so inline ```code``` at the start of a line opens nothing; a block closes on a
+    line of the same character, at least as long as the opening one, with only blanks after it - a `~~~` inside a
+    ``` block is text of that block; a block never closed runs to the end. One reading for a card's report, the
+    reviewer's report and gauntlet/tools/turbo.py, which cuts a report out of a reply before this file checks it."""
+    inside, fence = set(), None
+    for n, line in enumerate(lines):
+        m = FENCE.match(line[:-1] if line.endswith("\r") else line)
+        if fence is None:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = (m.group(1)[0], len(m.group(1)))
+                inside.add(n)
+            continue
+        inside.add(n)
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not m.group(2).strip():
+            fence = None
+    return inside
+
+
 def split_groups(region):
     """«a» «b» → (pieces, separators); None when the region is not a sequence of «…» groups. A quote may contain
     guillemets itself: only "»" followed by "«" separates groups, and matching may merge pieces back (Groups)."""
@@ -34717,14 +34739,9 @@ def parse_location(content):
 def parse_report(text):
     report = Report(text)
     lines = report.lines
-    headings, fenced, in_fence = [], set(), False
+    headings, fenced = [], {n + 1 for n in fenced_lines(lines)}
     for n, line in enumerate(lines, 1):
-        if FENCE.match(line):
-            in_fence = not in_fence
-            fenced.add(n)
-            continue
-        if in_fence:
-            fenced.add(n)
+        if n in fenced:
             continue
         m = HEADING.match(line)
         if m:
@@ -36547,20 +36564,9 @@ def _split_reviewer_paths(text):
 
 
 def _strip_reviewer_fences(text):
-    out, fence = [], None
-    for line in text.splitlines():
-        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
-        if m:
-            marker = m.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-                continue
-            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
-                fence = None
-                continue
-        if fence is None:
-            out.append(line)
-    return "\n".join(out)
+    lines = text.splitlines()
+    fenced = fenced_lines(lines)
+    return "\n".join(line for n, line in enumerate(lines) if n not in fenced)
 
 
 def _is_valid_reviewer_path(item, was_ticked=False):
@@ -38575,12 +38581,20 @@ ID = re.compile(r"[A-Za-z0-9._-]+")
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 NO_TOOL_WARNING = re.compile(r"names no tool", re.I)
 NOT_SIGNED_IN = re.compile(r"not signed in", re.I)
-FENCE = re.compile(r"^\s{0,3}(```|~~~)")
-CODE_SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
-CARD_HEADER = re.compile(r"(?<!#)##(?!#)[ \t]*Карточка\b[^\n]*;[ \t]*ревизия[ \t]+\S[^\n]*")
-REVIEWER_HEADER = re.compile(r"(?<![\w])VERDICT: (?:APPROVED|CHANGES REQUESTED)[ \t]*$")
+# a header starts its line: at most three blanks before it (four are a code block), nothing else
+CARD_HEADER = re.compile(r"[ \t]{0,3}##(?!#)[ \t]*Карточка\b.*;[ \t]*ревизия[ \t]+\S")
+REVIEWER_HEADER = re.compile(r"[ \t]{0,3}VERDICT: (?:APPROVED|CHANGES REQUESTED)[ \t]*$")
 CARD_SECTIONS = (re.compile(r"(?m)^##(?!#)[ \t]*Итог\b"), re.compile(r"(?m)^##(?!#)[ \t]*Проверено\b"))
 REVIEWER_SECTIONS = (re.compile(r"(?m)^Осмотрено:"), re.compile(r"(?m)^Residual risks:"))
+# what the body of a report holds: a header found after one of these lies inside a report, it does not start one
+CARD_BODY = re.compile(r"(?m)^[ \t]{0,3}##(?!#)[ \t]*(?:Итог|Проверено)\b")
+REVIEWER_BODY = re.compile(r"(?m)^[ \t]{0,3}(?:\d+[.)][ \t]+\[|Осмотрено:|Residual risks:)")
+SEVERAL_HEADERS = {
+    "card": "в итоговой реплике несколько шапок «## Карточка …», и последняя стоит внутри отчёта (после «## Итог» или "
+            "«## Проверено»): какой отчёт твой, неясно - верни его один раз, целиком",
+    "reviewer": "в итоговой реплике несколько строк «VERDICT: …», и последняя стоит внутри отчёта (после находок или "
+                "строки «Осмотрено:»): какой вердикт твой, неясно - верни итог один раз, с одной строкой VERDICT",
+}
 TOKEN_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens",
               "reasoning_tokens", "total_tokens")
 PLAN_KEYS = {"vendor", "revision", "parallel", "call_timeout_s", "total_timeout_s", "max_returns", "owner_approved",
@@ -38998,54 +39012,49 @@ def read_plan(path, settings):
 
 # ---------------------------------------------------------------------------------------------- the report text
 
-def masked(line):
-    """The positions of a line that lie inside a quote «…» or a code span `…`: a header found there is quoted text."""
-    inside = set()
-    for m in CODE_SPAN.finditer(line):
-        inside.update(range(m.start(), m.end()))
-    depth = start = 0
-    for i, ch in enumerate(line):
-        if ch == "«":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif ch == "»" and depth:
-            depth -= 1
-            if depth == 0:
-                inside.update(range(start, i + 1))
-    if depth:                                       # never closed on this line: quoted to its end
-        inside.update(range(start, len(line)))
-    return inside
+def outside_fences(text):
+    """The text with every line of a fenced block blanked, offsets kept: what a fence holds is an example, not the
+    report. The blocks are read by report_check.py's own rule (fenced_lines), so the cut made here and the check that
+    follows see the same ones."""
+    lines = text.split("\n")
+    fenced = report_check().fenced_lines(lines)
+    return "\n".join(" " * len(line) if n in fenced else line for n, line in enumerate(lines))
 
 
 def header_starts(text, kind):
     """Where a full header starts in the text: `## Карточка …; ревизия …` of a card, the line `VERDICT: APPROVED` or
-    `VERDICT: CHANGES REQUESTED` of the reviewer. Normally at the start of a line; a missing line break is allowed
-    only right before the header itself (two replies glued together). Never inside a fenced block, a quote «…» or a
-    code span."""
+    `VERDICT: CHANGES REQUESTED` of the reviewer. Only at the start of a line - blanks alone before it: the stream sets
+    the final reply apart, nothing is glued to a header, and a header taken from the middle of a line let the tail of
+    a finding («... стоит VERDICT: APPROVED») stand for the verdict. A quote «…» or a code span that holds a header
+    starts its line with something else. Never inside a fenced block."""
     pattern = CARD_HEADER if kind == "card" else REVIEWER_HEADER
-    starts, offset, fenced = [], 0, False
-    for line in text.split("\n"):
-        if FENCE.match(line):
-            fenced = not fenced
-        elif not fenced:
-            inside = masked(line)
-            starts.extend(offset + m.start() for m in pattern.finditer(line) if m.start() not in inside)
+    starts, offset = [], 0
+    for line in outside_fences(text).split("\n"):
+        bare = line[:-1] if line.endswith("\r") else line
+        if pattern.match(bare):
+            starts.append(offset + len(bare) - len(bare.lstrip(" \t")))
         offset += len(line) + 1
     return starts
 
 
 def extract_report(text, kind):
-    """(report, the length cut before it) - the text from the last full header that the required sections follow
-    (## Итог and ## Проверено of a card, Осмотрено: and Residual risks: of the reviewer); when no header has them,
-    from the first header, so that the check names what is missing. (None, 0) without a header: not a report."""
+    """(report, the length cut before it, None) - the text from the last full header that the required sections
+    follow (## Итог and ## Проверено of a card, Осмотрено: and Residual risks: of the reviewer); when no header has
+    them, from the first header, so that the check names what is missing. (None, 0, None) without a header: not a
+    report. (None, 0, why) when that last header lies inside the body of an earlier report - after its sections or
+    findings: taking it would cut the reviewer's own verdict and findings off (a line VERDICT: APPROVED quoted from
+    the change), so the reply is ambiguous and goes back. A draft header or a verdict in the reasoning before the
+    report has no body after it and is skipped as before."""
     starts = header_starts(text, kind)
     if not starts:
-        return None, 0
+        return None, 0, None
+    seen = outside_fences(text)
     sections = CARD_SECTIONS if kind == "card" else REVIEWER_SECTIONS
-    whole = [s for s in starts if all(p.search(text, s) for p in sections)]
+    whole = [s for s in starts if all(p.search(seen, s) for p in sections)]
     start = whole[-1] if whole else starts[0]
-    return text[start:].strip() + "\n", (start if text[:start].strip() else 0)
+    if (CARD_BODY if kind == "card" else REVIEWER_BODY).search(seen, starts[0], start):
+        return None, 0, SEVERAL_HEADERS[kind]
+    return text[start:].strip() + "\n", (start if text[:start].strip() else 0), None
 
 
 # ----------------------------------------------------------------------------------------------------- the usage
@@ -39523,14 +39532,14 @@ class Run:
     def accept(self, item, text, copy):
         """The gaps of the final reply as a report ([] - accepted), or None when the item failed for a reason a
         return cannot mend."""
-        report, trimmed = extract_report(text, item.kind) if text.strip() else (None, 0)
+        report, trimmed, several = extract_report(text, item.kind) if text.strip() else (None, 0, None)
         path = self.path(item, ".report.md")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text if report is None else report)      # without a header: what came, for the one who reads
         if report is None:
-            gap = "отчёт пуст: последнее сообщение - отчёт целиком" if not text.strip() else "нет шапки отчёта: " + (
-                "«## Карточка <номер, название>; ревизия <коммит>; модель <…>; лимит среды: <…>»" if item.kind == "card"
-                else "первой строкой «VERDICT: APPROVED» или «VERDICT: CHANGES REQUESTED»")
+            gap = several or ("отчёт пуст: последнее сообщение - отчёт целиком" if not text.strip() else "нет шапки отчёта: " + (
+                "«## Карточка <номер, название>; ревизия <коммит>; модель <…>; лимит среды: <…>» с начала строки"
+                if item.kind == "card" else "с начала строки «VERDICT: APPROVED» или «VERDICT: CHANGES REQUESTED»"))
             with open(self.path(item, ".check.txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(gap + "\n[report_check.py не запускался]\n")
             item.check_code = None

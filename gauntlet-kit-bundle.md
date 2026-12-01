@@ -84,7 +84,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (208621 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (282576 байт)
+- `gauntlet/hooks/selftest.py` (283777 байт)
 - `gauntlet/hooks/session_start.sh` (7417 байт)
 - `gauntlet/hooks/stop_gate.py` (82629 байт)
 - `gauntlet/install.sh` (25360 байт)
@@ -2169,7 +2169,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (3026 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (3030 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2482,7 +2482,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 3026); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 3030); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2518,7 +2518,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3026 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3030 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -16525,6 +16525,24 @@ def review_round_3_guard_tests(repo):
         expect_deny(repo, f"container global option: {command}", "main", "Bash", command=command)
     expect_allow(repo, "container global option control: docker --debug build -t img:$(date +%s) .", "main", "Bash",
                  command="docker --debug build -t img:$(date +%s) .")
+    # --- three mutants of the base-branch rule that round 2 called equivalent and a run over a corpus told apart:
+    #     --refmap by a prefix with `=`, a refspec git itself rejects, a fetch into FETCH_HEAD under a base no ref places
+    for command in ("git fetch --refma=+refs/heads/main:refs/remotes/origin/main origin main", "git fetch origin a:b:c"):
+        expect_allow(repo, f"base branch control: {command}", "main", "Bash", command=command)
+    expect_reason(repo, "base branch: the refusal names the repository, not the value of --refmap",
+                  ("from origin:refs/heads/x,",), "main", "Bash",
+                  command="git fetch --refm +refs/heads/x:refs/remotes/origin/main origin x")
+    props = os.path.join(repo, "gauntlet/config/gauntlet.properties")
+    with open(props) as f:
+        original = f.read()
+    with open(props, "w") as f:
+        f.write(original.replace("baseRef=origin/main", "baseRef=nosuch"))
+    try:
+        expect_allow(repo, "base branch control: a base no ref places: git fetch origin main:", "main", "Bash",
+                     command="git fetch origin main:")
+    finally:
+        with open(props, "w") as f:
+            f.write(original)
 
 
 # Revision 4.5: what the other agent tools read as their own instructions, roles, settings, hooks and skills

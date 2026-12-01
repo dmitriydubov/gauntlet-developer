@@ -124,7 +124,10 @@ class BaseRefForms(unittest.TestCase):
         clone = os.path.join(self.tmp, name)
         git(self.tmp, "clone", "-q", "--single-branch", "--branch", "main", "--origin", remote,
             os.path.join(self.tmp, "origin.git"), clone)
-        git(clone, "remote", "add", "up", os.path.join(self.tmp, "decoy.git"))
+        # ... written into the configuration: `git remote add up` beside a remote up/stream is refused by a newer git
+        # ("remote name 'up' is a superset of existing remote"), while a clone made by an older one may hold both
+        git(clone, "config", "remote.up.url", os.path.join(self.tmp, "decoy.git"))
+        git(clone, "config", "remote.up.fetch", "+refs/heads/*:refs/remotes/up/*")
         git(clone, "checkout", "-q", "-b", "claude/task")
         kit.set_property(clone, "baseRef", base)
         self.assertEqual(git(clone, "branch", "-r", "--list", "*release*"), "")

@@ -132,12 +132,13 @@ class BundleContainer(unittest.TestCase):
                     self.assertEqual(rp.returncode, 0, rp.stdout)
 
     def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
-        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md must stay under that cap
-        # with every required section and all 15 hard rules intact, while gauntlet/REFERENCE.md holds the manual.
+        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md stays under 22,000 so that the
+        # sections `start` fills (Репозиторий, Предметная область) fit under that cap, with every required section and
+        # all 15 hard rules intact, while gauntlet/REFERENCE.md holds the manual.
         self.assertIn("gauntlet/CLAUDE.md", self.manifest)
         self.assertIn("gauntlet/REFERENCE.md", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
-        self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 24_000)
+        self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 22_000)
         claude = kit.read(self.files["gauntlet/CLAUDE.md"])
         reference = kit.read(self.files["gauntlet/REFERENCE.md"])
         sources = kit.read(self.files["gauntlet/SOURCES.md"])

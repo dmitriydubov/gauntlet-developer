@@ -143,7 +143,10 @@ Codex (адреса `developers.openai.com/codex/…` с ноября 2026 пе�
   контекста текст роли может потерять (D.4). `AGENTS.md` правил не дублирует: в нём краткий перечень с номерами правил,
   замены для Codex и запасной путь на случай, если хуки не сработали.
 - Роли: текст `.claude/agents/<роль>.md` (без frontmatter Claude Code) кладёт в контекст роли хук `SubagentStart`; в
-  `developer_instructions` агента Codex — только поправки для Codex, правило тщательности и форма итога.
+  `developer_instructions` агента Codex — только поправки для Codex, правило тщательности и форма итога. Проектные
+  правила ролей (`gauntlet/config/role-policy.md`, если он есть) роль читает сама: так велят текст роли и строка в
+  `developer_instructions` каждой роли и карточки (у карточек — общая часть `card-common.txt`); правила только ужесточают
+  набор, при конфликте действует более строгое.
 - Хуки: `.codex/hooks.json` вызывает `gauntlet/hooks/session_start.sh`, `guard.py` (через прослойку), `stop_gate.py` —
   те же файлы, что `.claude/settings.json`.
 - Ядро (правило тщательности, формат отчёта, карточки) — в `AGENTS.md` (разделы 4–5) и в файлах карточек.
@@ -476,15 +479,23 @@ Codex не запускалась.
                           review_repro/review-repro, checker) - компактную памятку по gauntlet/SOURCES.md вместо
                           повторной подачи всего gauntlet/CLAUDE.md.
   codex_hooks.py report   SubagentStop карточек и reviewer: проверяет форму отчёта (core.md, разделы 3 и 4.5, включая
-                          «доказательство:» и канонические строки «- файл:/команда:/источник:»).
+                          «доказательство:» и канонические строки «- файл:/команда:/источник:»). Отчёт reviewer
+                          проверяет gauntlet/tools/report_check.py проекта (reviewer_report_gaps - то же, что
+                          `report_check.py --reviewer` из корня репозитория: «Осмотрено» сверяется с git по
+                          настроенной базе); своей копии этой проверки здесь нет. Корень репозитория - верхний
+                          каталог рабочего дерева git, в котором лежит проект (CLAUDE_PROJECT_DIR или текущий
+                          каталог). Проект вне git, нет файла или он упал - отчёт не принят («отчёт не проверен:
+                          <причина>»): вне git report_check.py проверяет только форму.
                           Форма не та - возвращает субагента с перечнем недостающего (exit 2), не больше двух
                           раз на агента; дальше отпускает с предупреждением, а координатор ставит «не проверено».
+                          Где возвраты считать негде (проект вне git, .git только для чтения) - отпускает сразу с
+                          тем же предупреждением: возврат без счёта приходил бы снова и снова.
   codex_hooks.py selftest [<project>]
                           Самопроверка прослойки на синтетических событиях guard, context и report.
 
 Хук только проверяет. Как и guard.py, при испорченном входе он ничего не запрещает (fail open): опора - CI.
-Исключение одно: apply_patch из оболочки без видимого текста патча (см. выше). GAUNTLET_GUARD=off выключает
-guard и здесь (админ-окружение человека).
+Исключений два: apply_patch из оболочки без видимого текста патча и отчёт reviewer, который нечем проверить
+(см. выше). GAUNTLET_GUARD=off выключает guard и здесь (админ-окружение человека).
 """
 import contextlib
 import importlib.util
@@ -1027,238 +1038,45 @@ def card_gaps(text):
     return gaps
 
 
-REVIEWER_DIGEST_RE = re.compile(
-    r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base1>(?!-)\S+)(?:\s+--since\s+(?P<since1>[0-9a-fA-F]{7,40}))?(?:\s+--list)?"
-    r"|,\s*since=(?P<since2>[0-9a-f]{7,40}):\s*(?P<k>[1-9]\d*)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base2>(?!-)\S+)(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
-    r")\s*\)"
-)
-UNREAD_MARKER_RE = re.compile(
-    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
-    re.I,
-)
-REVIEWER_PATH_CHARS_RE = re.compile(r"^[^\x00-\x1f<>|*?\"`]+$")
-REVIEWER_EXT_RE = re.compile(r"\.[A-Za-z0-9_+-]{1,16}$")
-REVIEWER_ROOT_FILES = frozenset({
-    "Makefile", "Dockerfile", "Jenkinsfile", "Vagrantfile", "Procfile",
-    "Gemfile", "Rakefile", "Justfile", "Tiltfile", "Brewfile",
-    "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
-})
-REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
-    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
-    "ничего", "найдено", "пропущено",
-    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
-})
+REPORT_CHECK_REL = "gauntlet/tools/report_check.py"
+UNCHECKED = "отчёт не проверен"
 
 
-def _split_reviewer_paths(text):
-    items, buf, in_tick, esc, ticked = [], [], False, False, False
-    for ch in text:
-        if esc:
-            buf.append(ch)
-            esc = False
-        elif ch == "\\" and not in_tick:
-            esc = True
-        elif ch == "`":
-            in_tick = not in_tick
-            ticked = True
-        elif ch in (",", ";") and not in_tick:
-            part = "".join(buf).strip()
-            if part:
-                items.append((part, ticked))
-            buf, ticked = [], False
-        else:
-            buf.append(ch)
-    if esc:
-        buf.append("\\")
-    part = "".join(buf).strip()
-    if part:
-        items.append((part, ticked))
-    return items
+def git_top_level(directory):
+    """Верхний каталог рабочего дерева git, в котором лежит каталог; None, если он не в рабочем дереве git. Переменные
+    git из окружения не передаются, как и в report_check.py: с GIT_DIR git считает рабочим деревом любой каталог."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        done = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory, env=env, capture_output=True,
+                              text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = done.stdout.strip()
+    return top if done.returncode == 0 and top else None
 
 
-def _strip_reviewer_fences(text):
-    out, fence = [], None
-    for line in text.splitlines():
-        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
-        if m:
-            marker = m.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-                continue
-            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
-                fence = None
-                continue
-        if fence is None:
-            out.append(line)
-    return "\n".join(out)
-
-
-def _is_valid_reviewer_path(item, was_ticked=False):
-    if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
-        return False
-    if not any(ch.isalnum() for ch in item):
-        return False
-    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
-    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
-        return False
-    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
-
-
-def looks_like_path_list(after_dash, min_items=1):
-    cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
-        return False
-    cleaned = re.split(
-        r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
-        cleaned,
-        maxsplit=1,
-        flags=re.I,
-    )[0]
-    raw_items = _split_reviewer_paths(cleaned)
-    if len(raw_items) < min_items:
-        return False
-    valid = set()
-    for item, was_ticked in raw_items:
-        if not _is_valid_reviewer_path(item, was_ticked):
-            return False
-        valid.add(item)
-    return len(valid) >= min_items
-
-
-def _resolve_repo_base_ref(repo_path, explicit_base):
-    if explicit_base:
-        return explicit_base
-    cfg_base = ""
-    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
-    if os.path.isfile(props):
-        try:
-            with open(props, encoding="utf-8", errors="replace") as f:
-                for ln in f:
-                    s = ln.strip()
-                    if s and not s.startswith("#") and s.startswith("baseRef"):
-                        k, sep, v = s.partition("=")
-                        if sep and k.strip() == "baseRef" and v.strip():
-                            cfg_base = v.strip()
-                            break
-        except OSError:
-            pass
-    base = cfg_base or "origin/main"
-    if base == "origin/main":
-        chk = subprocess.run(
-            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        )
-        if chk.returncode != 0:
-            for alt in ("main", "master"):
-                ca = subprocess.run(
-                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-                )
-                if ca.returncode == 0:
-                    return alt
-    return base
-
-
-def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
-    stop_gate_py = os.path.join(repo_path, "gauntlet", "hooks", "stop_gate.py")
-    if not os.path.isfile(stop_gate_py):
-        return ["не найден stop_gate.py для git-сверки sha256 в «Осмотрено»"]
-    errs = []
-    if since_rev:
-        rc_anc = subprocess.run(
-            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        ).returncode
-        if rc_anc != 0:
-            errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD")
-            return errs
-    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
-    cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
-    if since_rev:
-        cmd.extend(["--since", since_rev])
-    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
-    if r.returncode != 0:
-        errs.append(
-            f"stop_gate.py --diff-digest {effective_base}"
-            + (f" --since {since_rev}" if since_rev else "")
-            + f" вернул ошибку {r.returncode}"
-        )
-        return errs
-    first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
-    mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
-    if not mm:
-        errs.append(f"не удалось разобрать вывод stop_gate.py --diff-digest {effective_base}")
-        return errs
-    real_m, real_sha = int(mm.group(1)), mm.group(2)
-    if real_m != m_total or real_sha != sha_hex:
-        errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
-    if since_rev and k_str is not None:
-        mk = re.search(r"\bchanged_since=(\d+)\b", first)
-        if not mk or int(mk.group(1)) != int(k_str):
-            errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1) if mk else '?'}")
-    return errs
-
-
-def reviewer_gaps(text, repo_path=None):
-    text = _strip_reviewer_fences(text)
-    gaps = []
-    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", text, re.M))
-    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
-    if len(verdict_all) > 1:
-        gaps.append("несколько строк «VERDICT: …» вне блоков кода")
-    elif not verdict_m:
-        gaps.append("нет строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", text, re.M))
-    if len(inspected_all) > 1:
-        gaps.append("несколько строк «Осмотрено: …» вне блоков кода")
-    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
-    line_body = inspected_m.group(1) if inspected_m else ""
-    counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
-    feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
-    if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
-        gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
-    if not counts_m:
-        gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
-                    "(или компактного sha256 при M > 15 и N == M)")
-    else:
-        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        digest_m = REVIEWER_DIGEST_RE.search(tail)
-        k_val = digest_m.group("k") if digest_m else None
-        has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
-        has_any_sha = "sha256=" in tail
-        dash_m = re.search(r"—\s*(.+)$", tail)
-        has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
-        if n_read > m_total:
-            gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
-        elif n_read < m_total:
-            if verdict_m and verdict_m.group(1) == "APPROVED":
-                gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
-            if not UNREAD_MARKER_RE.search(tail):
-                gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено» "
-                            "(например, «не прочитаны: <path>, …»)")
-        elif m_total > 15:
-            if has_any_sha and not has_digest:
-                gaps.append("некорректная компактная форма «Осмотрено»: ожидается "
-                            "«(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» или "
-                            "«(sha256=<16 hex>, since=<rev>: K изменено)»")
-            elif not (has_digest or has_paths):
-                gaps.append("при M > 15 и полном покрытии укажите «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» "
-                            "(или «(sha256=<16 hex>, since=<rev>: K изменено)» во 2-м раунде) или перечислите все N путей после «—»")
-            elif has_digest and repo_path:
-                base_ref = (digest_m.group("base1") or digest_m.group("base2") or "").rstrip(")")
-                since_rev = (digest_m.group("since1") or digest_m.group("since2") or "").lower()
-                gaps.extend(_verify_reviewer_digest_in_repo(repo_path, m_total, digest_m.group(1), base_ref, since_rev, k_val))
-        elif m_total > 0:
-            if has_any_sha and not has_paths:
-                gaps.append(f"при M <= 15 ({m_total}) компактный sha256 без перечня путей не допускается: "
-                            f"перечислите файлы после «—»")
-            elif not has_paths:
-                gaps.append("в «Осмотрено» при M <= 15 перечислите осмотренные файлы после «—»")
-    if not re.search(r"^Residual risks:", text, re.M):
-        gaps.append("нет строки «Residual risks: …»")
+def reviewer_gaps(text, project_dir):
+    """Проверка отчёта reviewer - та же, что `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` из корня
+    репозитория: reviewer_report_gaps() файла набора gauntlet/tools/report_check.py (сверка «Осмотрено» с git по
+    настроенной базе). Корень репозитория - верхний каталог рабочего дерева git, в котором лежит project_dir. Своей
+    копии проверки у прослойки нет, а вне git report_check.py проверяет только форму: project_dir не в рабочем дереве
+    git, файла нет, он не импортируется или проверка упала - отчёт не принят (fail-closed) с причиной «отчёт не
+    проверен: …»."""
+    root = git_top_level(project_dir)
+    if not root:
+        return [f"{UNCHECKED}: {project_dir} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)"]
+    path = os.path.join(root, *REPORT_CHECK_REL.split("/"))
+    if not os.path.isfile(path):
+        return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {root} (нечем проверить отчёт reviewer)"]
+    try:
+        spec = importlib.util.spec_from_file_location("gauntlet_report_check", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        gaps = module.reviewer_report_gaps(text, root)
+    except (Exception, SystemExit) as e:
+        return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(e).__name__}: {e})"]
+    if not isinstance(gaps, list) or not all(isinstance(g, str) for g in gaps):
+        return [f"{UNCHECKED}: {REPORT_CHECK_REL} вернул не список строк ({type(gaps).__name__})"]
     return gaps
 
 
@@ -1272,8 +1090,24 @@ def state_file(agent_id):
     if not git_dir:
         return None
     folder = os.path.join(project(), git_dir, "gauntlet-hook")
-    os.makedirs(folder, exist_ok=True)
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return None
     return os.path.join(folder, "report-" + re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id or "unknown"))
+
+
+def counted(path, returns):
+    """Возврат записан. False, когда записать его негде: каталога состояния нет (работа вне рабочего дерева git) или
+    в него не записать (песочница с .git только для чтения)."""
+    if not path:
+        return False
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(str(returns))
+    except OSError:
+        return False
+    return True
 
 
 def report(event):
@@ -1282,27 +1116,23 @@ def report(event):
         print(json.dumps({"systemMessage": "[gauntlet codex] итоговое сообщение субагента хуку не видно: форму "
                                            "отчёта проверит координатор"}))
         return 0
-    proj = project()
-    has_git_head = False
-    try:
-        has_git_head = subprocess.run(
-            ["git", "-C", proj, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        ).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        has_git_head = False
-    gaps = reviewer_gaps(text, repo_path=proj if has_git_head else None) if event.get("agent_type") == "reviewer" else card_gaps(text)
+    gaps = reviewer_gaps(text, project()) if event.get("agent_type") == "reviewer" else card_gaps(text)
     if not gaps:
         return 0
     path = state_file(event.get("agent_id"))
     returns = int(read_text(path).strip() or 0) if path else 0
     if returns >= MAX_RETURNS:
         print(json.dumps({"systemMessage": f"[gauntlet codex] отчёт {event.get('agent_type')} не принят по форме после "
-                                           f"{MAX_RETURNS} возвратов: координатор ставит его утверждениям «не проверено»"}))
+                                           f"{MAX_RETURNS} возвратов: координатор ставит его утверждениям «не проверено» "
+                                           f"({'; '.join(gaps)})"}))
         return 0
-    if path:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(str(returns + 1))
+    if not counted(path, returns + 1):
+        # считать возвраты негде: возврат без счёта приходил бы снова и снова
+        print(json.dumps({"systemMessage": f"[gauntlet codex] отчёт {event.get('agent_type')} не принят, а возвраты "
+                                           f"считать негде (нет каталога состояния хуков в git или в него не записать): "
+                                           f"возврата нет, координатор ставит его утверждениям «не проверено» "
+                                           f"({'; '.join(gaps)})"}))
+        return 0
     sys.stderr.write(f"[gauntlet] Отчёт не принят по форме (возврат {returns + 1} из {MAX_RETURNS}). Это доработка "
                      f"отчёта, а не новый круг работы: допишите недостающее и пришлите отчёт целиком заново.\n- "
                      + "\n- ".join(gaps) + "\n")
@@ -1527,123 +1357,155 @@ def selftest(target_project):
                    (r1, r2, r3) == (2, 2, 0) and "нет раздела" in e1 and "systemMessage" in o3,
                    f"codes={(r1, r2, r3)}")
 
+            # отчёт reviewer сверяется с git: изменение ниже - ровно эти 20 файлов относительно ветки main
+            changed = [f"f{idx:02d}.txt" for idx in range(20)]
+            valid_rev = ("VERDICT: APPROVED\nОсмотрено: файлы диффа 20 из 20, фичи 1 из 1 — " + ", ".join(changed)
+                         + "\nResidual risks: нет\n")
             sg_src = os.path.join(target_project, "gauntlet", "hooks", "stop_gate.py")
-            if os.path.isfile(sg_src):
+            rc_src = os.path.join(target_project, *REPORT_CHECK_REL.split("/"))
+            rc_dst = os.path.join(tmp, *REPORT_CHECK_REL.split("/"))
+            have_tools = os.path.isfile(sg_src) and os.path.isfile(rc_src)
+            record(f"report: target has gauntlet/hooks/stop_gate.py and {REPORT_CHECK_REL} (a reviewer report is not "
+                   f"accepted without them)", have_tools, f"missing {sg_src} or {rc_src}")
+            if have_tools:
+                for src, rel in ((sg_src, "gauntlet/hooks/stop_gate.py"), (rc_src, REPORT_CHECK_REL)):
+                    dst = os.path.join(tmp, *rel.split("/"))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    with open(src, "rb") as sf, open(dst, "wb") as df:
+                        df.write(sf.read())
                 sg_dst = os.path.join(tmp, "gauntlet", "hooks", "stop_gate.py")
-                os.makedirs(os.path.dirname(sg_dst), exist_ok=True)
-                with open(sg_src, "rb") as sf, open(sg_dst, "wb") as df:
-                    df.write(sf.read())
                 subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
                 subprocess.run(["git", "checkout", "-qb", "main"], cwd=tmp, check=True)
                 subprocess.run(["git", "add", "."], cwd=tmp, check=True)
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], cwd=tmp, check=True)
                 subprocess.run(["git", "checkout", "-qb", "feat"], cwd=tmp, check=True)
-                for idx in range(20):
-                    with open(os.path.join(tmp, f"f{idx:02d}.txt"), "w", encoding="utf-8") as tf:
+                for idx, name in enumerate(changed):
+                    with open(os.path.join(tmp, name), "w", encoding="utf-8") as tf:
                         tf.write(f"v{idx}\n")
                 dig_out = subprocess.check_output(
                     [sys.executable, "-I", "-B", sg_dst, "--diff-digest", "main", "--list"],
                     cwd=tmp, text=True,
                 ).splitlines()[0]
                 real_sha = re.search(r"sha256=([0-9a-f]{16})", dig_out).group(1)
-            else:
-                real_sha = "0123456789abcdef"
-            valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — src/A.java, src/B.java\nResidual risks: нет\n"
-            rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
-                                          "last_assistant_message": valid_rev})
-            no_paths_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
-            rc_rev_no_paths, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-paths",
-                                                "last_assistant_message": no_paths_rev})
-            valid_rev_digest = (
-                "VERDICT: APPROVED\n"
-                f"Осмотрено: файлы диффа 20 из 20 (sha256={real_sha} по stop_gate.py --diff-digest main --list)\n"
-                "Residual risks: нет\n"
-            )
-            rc_rev_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-dig",
-                                           "last_assistant_message": valid_rev_digest})
-            fake_rev_digest = (
-                "VERDICT: APPROVED\n"
-                "Осмотрено: файлы диффа 20 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest main --list)\n"
-                "Residual risks: нет\n"
-            )
-            rc_rev_fake_dig = 2
-            if os.path.isfile(sg_src):
+                rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
+                                              "last_assistant_message": valid_rev})
+                two_of_twenty = ("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — f00.txt, f01.txt\n"
+                                 "Residual risks: нет\n")
+                rc_rev_two, _, err_rev_two = run_report({"agent_type": "reviewer", "agent_id": "rev-two",
+                                                         "last_assistant_message": two_of_twenty})
+                no_paths_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
+                rc_rev_no_paths, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-paths",
+                                                    "last_assistant_message": no_paths_rev})
+                valid_rev_digest = (
+                    "VERDICT: APPROVED\n"
+                    f"Осмотрено: файлы диффа 20 из 20 (sha256={real_sha} по stop_gate.py --diff-digest main --list)\n"
+                    "Residual risks: нет\n"
+                )
+                rc_rev_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-dig",
+                                               "last_assistant_message": valid_rev_digest})
+                fake_rev_digest = (
+                    "VERDICT: APPROVED\n"
+                    "Осмотрено: файлы диффа 20 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest main --list)\n"
+                    "Residual risks: нет\n"
+                )
                 rc_rev_fake_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-fake-dig",
                                                     "last_assistant_message": fake_rev_digest})
-            small_digest_rev = (
-                "VERDICT: APPROVED\n"
-                "Осмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
-                "Residual risks: нет\n"
-            )
-            rc_rev_small_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-small-dig",
-                                                 "last_assistant_message": small_digest_rev})
-            partial_approved = (
-                "VERDICT: APPROVED\n"
-                "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
-                "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
-            )
-            rc_rev_part_app, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-part-app",
-                                                "last_assistant_message": partial_approved})
-            feat_first_partial = (
-                "VERDICT: APPROVED\n"
-                "Осмотрено: фичи 1 из 1, файлы диффа 19 из 20 — src/A.java\n"
-                "Residual risks: нет\n"
-            )
-            rc_rev_feat_first, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-feat-first",
-                                                  "last_assistant_message": feat_first_partial})
-            empty_unread_marker = (
-                "VERDICT: CHANGES REQUESTED\n"
-                "Осмотрено: файлы диффа 19 из 20 — не прочитаны:\n"
-                "Residual risks: исчерпан бюджет\n"
-            )
-            rc_rev_empty_unread, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-empty-unread",
-                                                    "last_assistant_message": empty_unread_marker})
-            prose_after_dash = (
-                "VERDICT: APPROVED\n"
-                "Осмотрено: файлы диффа 2 из 2 — все файлы проверены\n"
-                "Residual risks: нет\n"
-            )
-            rc_rev_prose_dash, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-prose-dash",
-                                                  "last_assistant_message": prose_after_dash})
-            partial_no_unread = (
-                "VERDICT: CHANGES REQUESTED\n"
-                "Осмотрено: файлы диффа 19 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
-                "Residual risks: исчерпан бюджет\n"
-            )
-            rc_rev_no_unread, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-unread",
-                                                 "last_assistant_message": partial_no_unread})
-            partial_with_unread = (
-                "VERDICT: CHANGES REQUESTED\n"
-                "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
-                "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
-            )
-            rc_rev_unread_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-unread-ok",
-                                                 "last_assistant_message": partial_with_unread})
-            rc_rev_jenkins, _, _ = run_report({
-                "agent_type": "reviewer", "agent_id": "rev-jenkins",
-                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n",
-            })
-            rc_rev_short16, _, _ = run_report({
-                "agent_type": "reviewer", "agent_id": "rev-short16",
-                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
-            })
-            rc_rev_short2, _, _ = run_report({
-                "agent_type": "reviewer", "agent_id": "rev-short2",
-                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
-            })
-            rc_rev_dash_unread, _, _ = run_report({
-                "agent_type": "reviewer", "agent_id": "rev-dash-unread",
-                "last_assistant_message": "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
-            })
-            rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
-                                           "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
-            got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_fake_dig, rc_rev_small_dig,
-                       rc_rev_part_app, rc_rev_feat_first, rc_rev_empty_unread, rc_rev_prose_dash,
-                       rc_rev_no_unread, rc_rev_unread_ok, rc_rev_jenkins, rc_rev_short16,
-                       rc_rev_short2, rc_rev_dash_unread, rc_rev_bad)
-            record("report: reviewer verdict check",
-                   got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2),
-                   f"codes={got_rev}")
+                small_digest_rev = (
+                    "VERDICT: APPROVED\n"
+                    "Осмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
+                    "Residual risks: нет\n"
+                )
+                rc_rev_small_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-small-dig",
+                                                     "last_assistant_message": small_digest_rev})
+                partial_approved = (
+                    "VERDICT: APPROVED\n"
+                    "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
+                    "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
+                )
+                rc_rev_part_app, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-part-app",
+                                                    "last_assistant_message": partial_approved})
+                feat_first_partial = (
+                    "VERDICT: APPROVED\n"
+                    "Осмотрено: фичи 1 из 1, файлы диффа 19 из 20 — src/A.java\n"
+                    "Residual risks: нет\n"
+                )
+                rc_rev_feat_first, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-feat-first",
+                                                      "last_assistant_message": feat_first_partial})
+                empty_unread_marker = (
+                    "VERDICT: CHANGES REQUESTED\n"
+                    "Осмотрено: файлы диффа 19 из 20 — не прочитаны:\n"
+                    "Residual risks: исчерпан бюджет\n"
+                )
+                rc_rev_empty_unread, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-empty-unread",
+                                                        "last_assistant_message": empty_unread_marker})
+                prose_after_dash = (
+                    "VERDICT: APPROVED\n"
+                    "Осмотрено: файлы диффа 2 из 2 — все файлы проверены\n"
+                    "Residual risks: нет\n"
+                )
+                rc_rev_prose_dash, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-prose-dash",
+                                                      "last_assistant_message": prose_after_dash})
+                partial_no_unread = (
+                    "VERDICT: CHANGES REQUESTED\n"
+                    "Осмотрено: файлы диффа 19 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
+                    "Residual risks: исчерпан бюджет\n"
+                )
+                rc_rev_no_unread, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-unread",
+                                                     "last_assistant_message": partial_no_unread})
+                partial_with_unread = (
+                    "VERDICT: CHANGES REQUESTED\n"
+                    "Осмотрено: файлы диффа 19 из 20 — не прочитаны: f19.txt\n"
+                    "Residual risks: f19.txt — исчерпан бюджет — не проверена логика\n"
+                )
+                rc_rev_unread_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-unread-ok",
+                                                     "last_assistant_message": partial_with_unread})
+                rc_rev_unread_wrong, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-unread-wrong",
+                    "last_assistant_message": partial_with_unread.replace("f19.txt", "src/Unread.java")})
+                rc_rev_jenkins, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-jenkins",
+                    "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n",
+                })
+                rc_rev_short16, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-short16",
+                    "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
+                })
+                rc_rev_short2, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-short2",
+                    "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
+                })
+                rc_rev_dash_unread, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-dash-unread",
+                    "last_assistant_message": "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
+                })
+                rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
+                                               "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
+                got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_fake_dig, rc_rev_small_dig,
+                           rc_rev_part_app, rc_rev_feat_first, rc_rev_empty_unread, rc_rev_prose_dash,
+                           rc_rev_no_unread, rc_rev_unread_ok, rc_rev_jenkins, rc_rev_short16,
+                           rc_rev_short2, rc_rev_dash_unread, rc_rev_bad)
+                record("report: reviewer verdict check",
+                       got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2),
+                       f"codes={got_rev}")
+                record("report: reviewer lists 2 of the 20 changed files as «2 из 2», or names an unread file that is "
+                       "not in the change -> 2",
+                       (rc_rev_two, rc_rev_unread_wrong) == (2, 2) and "M=2 не совпадает с фактом M=20" in err_rev_two,
+                       f"codes={(rc_rev_two, rc_rev_unread_wrong)}")
+
+            # fail-closed: without the project's report_check.py, or when it fails, a reviewer report is not accepted
+            if os.path.exists(rc_dst):
+                os.remove(rc_dst)
+            rc_missing, _, err_missing = run_report({"agent_type": "reviewer", "agent_id": "rev-no-report-check",
+                                                     "last_assistant_message": valid_rev})
+            record(f"report: reviewer without {REPORT_CHECK_REL} -> 2, «{UNCHECKED}»",
+                   rc_missing == 2 and UNCHECKED in err_missing, f"rc={rc_missing}")
+            os.makedirs(os.path.dirname(rc_dst), exist_ok=True)
+            with open(rc_dst, "w", encoding="utf-8") as bf:
+                bf.write("raise RuntimeError('broken kit')\n")
+            rc_broken, _, err_broken = run_report({"agent_type": "reviewer", "agent_id": "rev-broken-report-check",
+                                                   "last_assistant_message": valid_rev})
+            record(f"report: reviewer with a broken {REPORT_CHECK_REL} -> 2, «{UNCHECKED}»",
+                   rc_broken == 2 and UNCHECKED in err_broken and "broken kit" in err_broken, f"rc={rc_broken}")
     finally:
         if prev_proj is None:
             os.environ.pop("CLAUDE_PROJECT_DIR", None)
@@ -1754,6 +1616,16 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
   `apply_patch` из оболочки с патчем из файла, переменной или stdin хук отклоняет — он не видит, что тот
   меняет. Красный Stop-хук возвращает тебе падения новым сообщением — чини причины, а не спорь с хуком;
   после 3 попыток он отпускает, и тогда работа НЕ сделана — так и пиши.
+- **Прогон гейтов.** Гейт гоняй через `stop_gate.py --run-logged`, а не прямым `./gradlew` (`gauntlet/CLAUDE.md`,
+  «Гейты»): шаг 5 — `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast
+  --log /tmp/gauntlet-fast.log`, шаг 8 — `… --run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0`
+  — без лимита времени); `hardener` гоняет `… --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`.
+  Вердикт бери `grep` по логу (раздел 6). «Дольше предела Bash — в фоне» из `gauntlet/CLAUDE.md` — механика Claude Code; в
+  Codex прогон, который идёт в фоне (`exec_command` / `write_stdin`), дождись до конца и только потом заканчивай ход:
+  Stop-хук гоняет Gradle в тот же каталог сборки. Штамп в `.git/gauntlet-hook`, который Stop-хук засчитывает как свой
+  зелёный прогон, команда в песочнице Codex не оставит (`.git/` там только для чтения): Stop-хук и `SubagentStop`
+  hardener'а идут вне песочницы и прогонят гейт сами. Лог и штамп рядом с ним (его сверяет `reviewer` через
+  `--verify-green`) остаются.
 - **Роли.** `specifier`, `hardener`, `reviewer` — свои агенты Codex (`.codex/agents/*.toml`). Вызывай пишущие роли и (при
   маршруте ревьюера «свои») `reviewer` через `spawn_agent` с `agent_type` = имя роли и без истории родителя: `fork_turns:
   "none"` (в инструменте v2 по умолчанию `all` — вся история; хук отклонит такой вызов) или, в инструменте v1,
@@ -1763,6 +1635,10 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
   Если же в твоей среде (например, Codex Cloud или недоверенный проект без загрузки `.codex/agents/`) схема
   инструмента `spawn_agent` вообще не принимает `agent_type` или не видит эти роли, **не останавливайся с вопросом
   координатору** — см. раздел 3, п. 4. Других субагентов в сессии шага не создавай: процесс уже многоагентный.
+  Проектные правила ролей — `gauntlet/config/role-policy.md`, если он есть: каждая роль и карточка читает его сама и
+  соблюдает как дополнительные ограничения (ослабить правила набора он не может, при конфликте действует более строгое
+  правило). Правила для тебя (основной сессии) проект держит в своих `AGENTS.md` и `CLAUDE.md` (корневом и
+  `<модуль>/CLAUDE.md`).
 - **Ожидание субагента.** Дождись итогового сообщения роли (`wait_agent`, повторяй, пока она не
   закончит); таймаут ожидания — не повод закрывать её, подгонять или делать её работу самому. В
   инструменте v2 `wait_agent` текста не возвращает — только кто прислал обновление; итог роли приходит
@@ -1789,12 +1665,14 @@ Codex склеивает `AGENTS.md` от корня проекта до раб�
 
 Ничто не держит тебя на красном гейте и не охраняет набор, кроме тебя и CI. Поэтому:
 1. Перед каждым отчётом «готово» и перед открытием PR выполни сам
-   `./gradlew gauntletFast --continue --console=plain > /tmp/gauntlet-fast.log 2>&1` и приложи к отчёту
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log
+   /tmp/gauntlet-fast.log` (до конца прогона: раздел 2, «Прогон гейтов») и приложи к отчёту
    вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
    `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`,
    `archTest`, `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`,
    `cpdReport`, `dryGate`) и итог; рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`.
-   Для `hardener` то же с `mutationGate`, в финале — с `gauntlet` (поток сообщений Cucumber по завершении каждого
+   Для `hardener` то же с `--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`, в финале — с
+   `--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (поток сообщений Cucumber по завершении каждого
    тестового JVM переименовывается из `current.ndjson` в `jvm-1.ndjson`).
 2. Нет строки задачи, `FAILED` или прогон старше последней правки — гейт не пройден.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
@@ -1989,7 +1867,11 @@ model_reasoning_effort=<уровень> "$(cat coordinator-prompt.md)"`). Угл
   и в том же ходе без паузы пройди шаги 5–8 до открытого PR.
 - Отказ песочницы или хука на запись в набор, `.codex/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, workflow — так задумано: не
   проси эскалацию, остановись и опиши.
-- Не заканчивай ход, пока идёт фоновый прогон гейтов (`exec_command` / `write_stdin`): Stop-хук гоняет Gradle в тот же каталог сборки.
+- Гейты гоняй через `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged <задача> --log
+  <файл>`, а не прямым `./gradlew`: `gauntletFast` — с `--log /tmp/gauntlet-fast.log`, финал шага 8 — `gauntlet` с
+  `--log /tmp/gauntlet-full.log --timeout 0` (без лимита времени). Не заканчивай ход, пока идёт прогон гейтов, в том
+  числе фоновый (`exec_command` / `write_stdin`): Stop-хук гоняет Gradle в тот же каталог сборки. Штампа для Stop-хука
+  команда в песочнице не оставит (`.git/` только для чтения), и `gauntletFast` хук прогонит сам.
 - «Готово» — только с выводом своего прогона после последней правки: строки `> Task …` каждой задачи гейта, итог, `git
   rev-parse --short HEAD`. Сводка или ранний прогон — не доказательство.
 - Не запускай вложенный `codex`, интерактивную оболочку или REPL; каждая команда — отдельным вызовом.
@@ -2028,9 +1910,10 @@ model_reasoning_effort=<уровень> "$(cat coordinator-prompt.md)"`). Угл
 
 ## После мержа
 `git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии
-`./gradlew gauntlet --continue --console=plain` в режиме набора по умолчанию (Docker поднят) — строки `> Task …` и итог в
-план. Код смерженного PR — против его описания и спецификации; остатки (что не вошло, что отложено) — в план. Нарушения в
-файлах будущих шагов при `scope=all` — не дефект этого PR.
+`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+/tmp/gauntlet-check-<N>.log --timeout 0` в режиме набора по умолчанию (Docker поднят; лог — вне рабочей копии) —
+строки `> Task …` из лога и итог в план. Код смерженного PR — против его описания и спецификации; остатки (что не
+вошло, что отложено) — в план. Нарушения в файлах будущих шагов при `scope=all` — не дефект этого PR.
 ```
 
 ### B.3. Роли — свои агенты Codex
@@ -2050,6 +1933,10 @@ developer_instructions = """
 и gauntlet/CLAUDE.md в твой контекст блоками «# Роль набора gauntlet: specifier» и «# gauntlet/CLAUDE.md». Если
 этих блоков нет, сначала прочитай оба файла сами целиком (sed -n частями по 200 строк до конца) и первой строкой
 итога напиши «хук контекста не сработал».
+
+Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с текстом роли, поправками ниже,
+gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Поправки для Codex (главнее текста роли там, где расходятся):
 - Пиши только под <module>/src/acceptanceTest/resources/features/ охраняемых модулей. «A hook enforces it» в тексте
@@ -2081,9 +1968,19 @@ developer_instructions = """
 gauntlet/CLAUDE.md в твой контекст блоками «# Роль набора gauntlet: hardener» и «# gauntlet/CLAUDE.md». Если этих
 блоков нет, сначала прочитай оба файла сами целиком и первой строкой итога напиши «хук контекста не сработал».
 
+Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с текстом роли, поправками ниже,
+gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
+
 Поправки для Codex (главнее текста роли там, где расходятся):
 - Пишешь только src/test/** и src/acceptanceTest/java/** охраняемых модулей; guard (хук PreToolUse из
   .codex/hooks.json) отклоняет остальное, в том числе src/main.
+- Шаг 1 роли — та же команда: python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged
+  mutationGate --log /tmp/mutation-gate.log --timeout 3300. run_in_background и предел Bash в 10 минут в тексте роли —
+  механика Claude Code: в Codex прогон, который идёт в фоне (exec_command / write_stdin), дождись до конца и только
+  потом заканчивай ход — SubagentStop гоняет Gradle в тот же каталог сборки. Штамп, который SubagentStop засчитал бы
+  вместо своего прогона, твоя команда в песочнице Codex не оставит (.git/ там только для чтения): SubagentStop
+  прогонит mutationGate сам. Вердикт — grep по логу, как велит роль.
 - «SubagentStop hook (.claude/settings.json, matcher hardener)» в тексте роли — у Codex это SubagentStop из
   .codex/hooks.json с matcher ^hardener$: он гоняет ./gradlew mutationGate, когда ты заканчиваешь, и возвращает
   тебе падения. Чини причины; после двух красных попыток он отпускает, и тогда работа не сделана — так и пиши.
@@ -2114,6 +2011,10 @@ developer_instructions = """
 Ты — роль reviewer набора gauntlet. Текст роли целиком — .claude/agents/reviewer.md; хук SubagentStart кладёт его и
 gauntlet/CLAUDE.md в твой контекст блоками «# Роль набора gauntlet: reviewer» и «# gauntlet/CLAUDE.md». Если этих
 блоков нет, сначала прочитай оба файла сами целиком и в «Residual risks» напиши «хук контекста не сработал».
+
+Проектные правила роли: если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с текстом роли, поправками ниже,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
 
 Поправки для Codex (главнее текста роли там, где расходятся):
 - Ты только читаешь и запускаешь проверки. Guard (хук PreToolUse из .codex/hooks.json) отклоняет запись в файлы и
@@ -2184,6 +2085,9 @@ developer_instructions = """
   файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
+- Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+  дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этой карточкой,
+  gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Правило тщательности (одно для всех вендоров):
 1. Каждое утверждение — с доказательством: команда, которую ты выполнил сам, и её вывод (обрезанный до сути);
@@ -2251,6 +2155,9 @@ developer_instructions = """
   файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
+- Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+  дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этой карточкой,
+  gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Правило тщательности (одно для всех вендоров):
 1. Каждое утверждение — с доказательством: команда, которую ты выполнил сам, и её вывод (обрезанный до сути);
@@ -2317,6 +2224,9 @@ developer_instructions = """
   файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
+- Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+  дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этой карточкой,
+  gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Правило тщательности (одно для всех вендоров):
 1. Каждое утверждение — с доказательством: команда, которую ты выполнил сам, и её вывод (обрезанный до сути);
@@ -2382,6 +2292,9 @@ developer_instructions = """
   файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
+- Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+  дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этой карточкой,
+  gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Правило тщательности (одно для всех вендоров):
 1. Каждое утверждение — с доказательством: команда, которую ты выполнил сам, и её вывод (обрезанный до сути);
@@ -2446,6 +2359,9 @@ developer_instructions = """
   файла, не читая всю таблицу целиком), предметные — в разделе «Источники документации» gauntlet/CLAUDE.md.
 - Входы — в сообщении координатора. Чего не хватает, не придумывай: это «Вопросы и риски для координатора» и
   «Не проверено».
+- Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+  дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этой карточкой,
+  gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
 
 Правило тщательности (одно для всех вендоров):
 1. Каждое утверждение — с доказательством: команда, которую ты выполнил сам, и её вывод (обрезанный до сути);
@@ -2491,6 +2407,8 @@ developer_instructions = """
 | `SessionStart` → `session_start.sh` | `SessionStart` (`startup`, `resume`, `clear`, `compact`, `fork`); текст stdout — в контекст, но вывод, который начинается с «[» или «{», Codex разбирает как JSON | полностью с приставкой `gauntlet status: ` в команде хука (тот же скрипт; ветка облака Claude — Docker, base fetch — локально не срабатывает); без приставки строка статуса в контекст не попадает, снимок дерева для Stop-хука пишется всё равно | — |
 | `Stop` → `stop_gate.py` (`gauntletFast`) | `Stop`: exit 2 и причина в stderr — ход продолжается с причиной новым сообщением; `stop_hook_active`; таймаут без верхнего предела | полностью (контракт проверен на синтетических событиях) | без хуков: агент сам гоняет `gauntletFast` и прикладывает строки `> Task …` и итог (`AGENTS.md`, раздел 3); решает CI |
 | `SubagentStop` hardener → `mutationGate` | `SubagentStop` с matcher `^hardener$` по `agent_type` | полностью, если роль вызвана с `agent_type` | то же + CI |
+| Прогон гейта агентом: `stop_gate.py --run-logged <задача> --log <файл> [--timeout …]` (лог, штамп для `reviewer`; зелёный прогон Stop-хук и `SubagentStop` hardener'а засчитывают как свой); долгий прогон — в фоне (`run_in_background`), ход не кончается до его конца | та же команда через `exec_command`; фоновый прогон (`exec_command` / `write_stdin`) агент дожидается до конца хода (`AGENTS.md`, раздел 2; правила сессии шага) | частично: лог и штамп рядом с логом (`--verify-green` ревьюера) — да; штамп в `.git/gauntlet-hook` команда в песочнице не запишет (`.git/` только для чтения, A.2 п. 5), поэтому Stop-хук и `SubagentStop` гоняют гейт сами, как до 4.15.0 | — |
+| Проектные правила ролей `gauntlet/config/role-policy.md` | текст роли от `SubagentStart` + строка в `developer_instructions` ролей и карточек (A.5) | полностью (инструкция, как у Claude) | — |
 | `GAUNTLET_GUARD=off`, `GAUNTLET_STOP_HOOK=off` (админ-окружение) | хуки получают окружение сессии: те же переменные при запуске `codex` | полностью; у Codex ещё выключатели `[features] hooks = false`, `--disable hooks`, недоверенный хук | строка статуса первым сообщением; писать в `.codex/` и `~/.codex/` агенту не даёт песочница |
 | Доверие хукам | у Claude нет; у Codex обязательно (`/hooks`, по хэшу) | новое условие | `--dangerously-bypass-hook-trust` — только для автоматизации, где источник хуков проверен |
 | Координатор: многоагентная пред-проверка | v1: `spawn_agent`, `wait_agent`, `send_input`, `resume_agent`, `close_agent`; v2 (выбирает конфигурация или каталог моделей): `spawn_agent` (`task_name` обязателен), `wait_agent` (без текста итога), `send_message`, `followup_task`, `list_agents`, `interrupt_agent`; карточки — свои агенты; параллельно до `max_concurrent_threads_per_session` | полностью (запуск и ожидание); субагенты зовутся только по прямой просьбе или инструкции | — |
@@ -2528,6 +2446,9 @@ developer_instructions = """
    набора остановит только профиль Б (вложенный процесс внутри песочницы) и CI.
 6. **Хуки и Gradle вне песочницы.** Команды хуков Codex запускает обычным процессом пользователя (по коду
    `command_runner.rs`), поэтому Stop-хук гоняет Gradle — и тесты, написанные агентом, — без песочницы. У Claude так же.
+   Обратная сторона: `stop_gate.py --run-logged` агента идёт в песочнице, где `.git/` только для чтения, и штампа в
+   `.git/gauntlet-hook` не оставляет — Stop-хук и `SubagentStop` hardener'а не засчитывают такой прогон и гоняют гейт
+   сами (лог и штамп рядом с логом для `--verify-green` остаются).
 7. **Оркестрация между сессиями.** Координатор Codex не создаёт интерактивную сессию, не пишет в чужую идущую сессию и
    не подписывается на события PR: это делает владелец или `codex exec` / `exec resume` (A.6, B.2).
 8. **Форма — не истина.** Хук `report` проверяет разделы, «доказательство:» и покрытие, но не то, что команда
@@ -2585,6 +2506,8 @@ Codex здесь не запускался: нет учётной записи, 
   статуса, 67 KB контекста, возврат отчёта reviewer'а с exit 2.
 - `codex_hooks.py report`: полный отчёт карточки — пропуск; тонкий — exit 2 с перечнем, второй раз — exit 2, третий —
   exit 0 с предупреждением; пустой «Не проверено» при неполном покрытии — возврат; reviewer без «Осмотрено» — возврат.
+  Где возвраты считать негде (проект вне git, каталог состояния в `.git` не записать) — exit 0 с тем же
+  предупреждением сразу: счётчик живёт в каталоге git, и возврат без счёта приходил бы снова и снова.
 - Все `.toml` разобраны `tomllib`, `hooks.json` — `json`; `gauntlet.rules` разобран как Python (подмножество Starlark),
   примеры `match`/`not_match` (14 правил, ошибок 0) и решения для 13 команд посчитаны по документированной семантике
   собственным оценщиком, а не Codex: `git commit --amend …`, `git push --force …`, `git pull --rebase`, `git rebase …`,

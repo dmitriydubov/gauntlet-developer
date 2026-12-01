@@ -4,6 +4,7 @@ gauntlet.gradle loads the file with java.util.Properties, where `=`, `:` or blan
 it the same way. The SessionStart hook took only `baseRef=`: with `baseRef: origin/release` it fetched and reported
 origin/main, and a cloud session's scoped checks ran against a base branch the clone had never fetched.
 """
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -68,6 +69,203 @@ class BaseRef(unittest.TestCase):
                 r, fetched, _ = self.session_start(line)
                 self.assertIn("[gauntlet] active - scope: changed vs origin/main;", r.stdout)
                 self.assertFalse(fetched)
+
+
+def load_guard():
+    """guard.py of the unpacked kit as a module (no bytecode is left behind in the kit)."""
+    spec = importlib.util.spec_from_file_location("gauntlet_guard_under_test",
+                                                  os.path.join(kit.kit(), "gauntlet", "hooks", "guard.py"))
+    module = importlib.util.module_from_spec(spec)
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = before
+    return module
+
+
+class BaseRefForms(unittest.TestCase):
+    """Review of PR #24, round 3: the hook cut baseRef at its first `/` into a remote and a branch. Of
+    refs/remotes/origin/release it made the remote `refs`, of up/stream/release (a remote named up/stream) the remote
+    `up`: in a cloud session the fetch of the base fetched nothing, without a word, and the WARNING named a command
+    that could not work. The remote and the branch are now placed as guard.py places them (full_base_ref,
+    base_remote_branch): the longest configured remote that fits; a local branch has no remote and nothing to fetch."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        source = os.path.join(self.tmp, "source")
+        os.makedirs(source)
+        git(source, "init", "-q", "-b", "main")
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(source, "gauntlet"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        git(source, "add", "-A")
+        git(source, "commit", "-q", "-m", "base")
+        git(source, "branch", "release")
+        git(self.tmp, "clone", "-q", "--bare", source, "origin.git")
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", "decoy.git")       # a remote that holds no branch at all
+        # every `git fetch` of the hook, as it was called
+        self.fetches = os.path.join(self.tmp, "fetches")
+        wrapper = kit.write(os.path.join(self.tmp, "bin", "git"),
+                            f'#!/bin/sh\n[ "$1" != fetch ] || echo "$*" >> "{self.fetches}"\n'
+                            f'exec "{shutil.which("git")}" "$@"\n')
+        os.chmod(wrapper, 0o755)
+        # ... and every start of python3: `record-start` for the Stop hook's --record-start, `start` for any other
+        self.pythons = os.path.join(self.tmp, "pythons")
+        wrapper = kit.write(os.path.join(self.tmp, "bin", "python3"),
+                            f'#!/bin/sh\ncase " $* " in *" --record-start "*) echo record-start ;; *) echo start ;; esac '
+                            f'>> "{self.pythons}"\nexec "{shutil.which("python3")}" "$@"\n')
+        os.chmod(wrapper, 0o755)
+
+    def clone(self, name, base, remote="origin"):
+        """A single-branch clone of main from the remote named `remote`, on a branch of its own, with baseRef=`base`
+        and a second remote `up` beside it; the branch `release` of the remote is not fetched."""
+        clone = os.path.join(self.tmp, name)
+        git(self.tmp, "clone", "-q", "--single-branch", "--branch", "main", "--origin", remote,
+            os.path.join(self.tmp, "origin.git"), clone)
+        # ... written into the configuration: `git remote add up` beside a remote up/stream is refused by a newer git
+        # ("remote name 'up' is a superset of existing remote"), while a clone made by an older one may hold both
+        git(clone, "config", "remote.up.url", os.path.join(self.tmp, "decoy.git"))
+        git(clone, "config", "remote.up.fetch", "+refs/heads/*:refs/remotes/up/*")
+        git(clone, "checkout", "-q", "-b", "claude/task")
+        kit.set_property(clone, "baseRef", base)
+        self.assertEqual(git(clone, "branch", "-r", "--list", "*release*"), "")
+        return clone
+
+    def session_start(self, clone, cloud=True):
+        if os.path.exists(self.fetches):
+            os.remove(self.fetches)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GAUNTLET_", "CLAUDE_"))}
+        env.update(CLAUDE_PROJECT_DIR=clone, GAUNTLET_DOCKER="off",
+                   PATH=os.path.join(self.tmp, "bin") + os.pathsep + env.get("PATH", ""))
+        if cloud:
+            env.update(CLAUDE_CODE_REMOTE="true")
+        r = subprocess.run(["bash", os.path.join(clone, "gauntlet", "hooks", "session_start.sh")], cwd=clone,
+                           input='{"session_id": "s"}', stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        fetched = kit.read(self.fetches).splitlines() if os.path.exists(self.fetches) else []
+        return r.stdout, fetched
+
+    def merge_base(self, clone, ref):
+        return kit.run(["git", "merge-base", "HEAD", ref], cwd=clone).code == 0
+
+    FORMS = (("origin/release", "origin", "refs/remotes/origin/release"),
+             ("refs/remotes/origin/release", "origin", "refs/remotes/origin/release"),
+             ("up/stream/release", "up/stream", "refs/remotes/up/stream/release"),
+             ("refs/remotes/up/stream/release", "up/stream", "refs/remotes/up/stream/release"))
+
+    def test_a_cloud_session_fetches_the_base_from_its_remote_in_every_form_of_baseRef(self):
+        for number, (base, remote, full) in enumerate(self.FORMS):
+            with self.subTest(baseRef=base):
+                clone = self.clone(f"cloud-{number}", base, remote)
+                self.assertFalse(self.merge_base(clone, full))
+                out, fetched = self.session_start(clone)
+                self.assertEqual(fetched, [f"fetch --quiet {remote} +refs/heads/release:{full}"])
+                self.assertTrue(self.merge_base(clone, full), out)
+                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", out)
+
+    def test_the_warning_names_the_fetch_that_works(self):
+        for number, (base, remote, full) in enumerate(self.FORMS):
+            with self.subTest(baseRef=base):
+                clone = self.clone(f"local-{number}", base, remote)
+                out, fetched = self.session_start(clone, cloud=False)           # no cloud session: nothing is fetched
+                self.assertEqual(fetched, [])
+                self.assertIn(f"[gauntlet] WARNING: cannot find the merge base of HEAD and {base}, so the scoped "
+                              f"checks will fail. Run 'git fetch {remote} +refs/heads/release:{full}' (after 'git "
+                              f"fetch --unshallow {remote}' in a shallow clone) or use -Pgauntlet.scope=all.", out)
+                hint = out.split("Run '", 1)[1].split("'", 1)[0]
+                self.assertEqual(kit.run(hint.split(), cwd=clone).code, 0)      # the command as the hook wrote it
+                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", self.session_start(clone, cloud=False)[0])
+
+    def test_a_base_the_remote_does_not_have_is_a_warning_with_that_remote(self):
+        for number, (base, remote, full) in enumerate(self.FORMS):
+            with self.subTest(baseRef=base):
+                gone, full_gone = base.replace("release", "nowhere"), full.replace("release", "nowhere")
+                clone = self.clone(f"gone-{number}", gone, remote)
+                out, fetched = self.session_start(clone)
+                self.assertEqual(fetched[0], f"fetch --quiet {remote} +refs/heads/nowhere:{full_gone}")
+                self.assertIn(f"Run 'git fetch {remote} +refs/heads/nowhere:{full_gone}' (after 'git fetch "
+                              f"--unshallow {remote}' in a shallow clone)", out)
+
+    def test_a_local_base_has_nothing_to_fetch(self):
+        for number, base in enumerate(("main", "refs/heads/main")):
+            with self.subTest(baseRef=base):
+                clone = self.clone(f"main-{number}", base)
+                out, fetched = self.session_start(clone)
+                self.assertEqual(fetched, [])
+                self.assertIn(f"[gauntlet] active - scope: changed vs {base};", out)
+        for number, base in enumerate(("nowhere", "refs/heads/nowhere", "refs/tags/v1", "gone/main",
+                                       "refs/remotes/gone/main")):
+            with self.subTest(baseRef=base):                                    # no branch here, and no remote for it
+                clone = self.clone(f"none-{number}", base)
+                out, fetched = self.session_start(clone)
+                self.assertEqual(fetched, [])
+                self.assertIn(f"[gauntlet] WARNING: cannot find the merge base of HEAD and {base}, so the scoped "
+                              f"checks will fail. No configured remote holds {base} (a local branch, or a name git "
+                              f"cannot place here), so there is nothing to fetch: check baseRef in "
+                              f"gauntlet/config/gauntlet.properties and the remotes of this clone (in a shallow "
+                              f"clone run 'git fetch --unshallow' first) or use -Pgauntlet.scope=all.", out)
+                self.assertNotIn("+refs/heads/", out)
+
+    def test_a_tag_named_like_the_base_does_not_stand_in_for_it(self):
+        clone = self.clone("tagged", "origin/release")
+        git(clone, "tag", "origin/release", "HEAD")                             # git resolves origin/release to it first
+        out, fetched = self.session_start(clone)
+        self.assertEqual(fetched, ["fetch --quiet origin +refs/heads/release:refs/remotes/origin/release"])
+        self.assertTrue(self.merge_base(clone, "refs/remotes/origin/release"), out)
+        self.assertIn("[gauntlet] active - scope: changed vs origin/release;", out)
+
+    def test_one_python_start_reads_and_places_the_base(self):
+        for number, base in enumerate(("refs/remotes/origin/release", "up/stream/release", "main")):
+            with self.subTest(baseRef=base):
+                clone = self.clone(f"starts-{number}", base, "up/stream" if base.startswith("up/") else "origin")
+                os.path.exists(self.pythons) and os.remove(self.pythons)
+                self.session_start(clone)
+                starts = kit.read(self.pythons).splitlines()
+                self.assertEqual(starts[:starts.index("record-start")], ["start"])
+
+    def test_the_remote_and_the_branch_are_the_guard_s(self):
+        """stop_gate.py places the base as guard.py does: the same full name, the same remote and branch."""
+        guard, gate = load_guard(), kit.stop_gate()
+        clone = self.clone("table", "origin/main", "up/stream")
+        git(clone, "remote", "add", "origin", os.path.join(self.tmp, "origin.git"))
+        git(clone, "branch", "feature/x")
+        git(clone, "branch", "up/local")                    # a local branch under the name of a remote
+        git(clone, "tag", "v1")
+
+        def run_git(*args):
+            return subprocess.run(["git", "-C", clone, *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+        self.assertEqual(sorted(gate.configured_remotes(run_git)), ["origin", "up", "up/stream"])
+        self.assertEqual(sorted(gate.configured_remotes(run_git)), sorted(guard.configured_remotes(clone)))
+        for base, expected in (("origin/main", ("refs/remotes/origin/main", "origin", "main")),
+                               ("refs/remotes/origin/main", ("refs/remotes/origin/main", "origin", "main")),
+                               ("up/stream/main", ("refs/remotes/up/stream/main", "up/stream", "main")),
+                               ("refs/remotes/up/stream/main", ("refs/remotes/up/stream/main", "up/stream", "main")),
+                               ("up/stream/release/1.x", ("refs/remotes/up/stream/release/1.x", "up/stream", "release/1.x")),
+                               ("up/main", ("refs/remotes/up/main", "up", "main")),
+                               ("up/local", ("refs/remotes/up/local", "up", "local")),
+                               ("origin/feature/x", ("refs/remotes/origin/feature/x", "origin", "feature/x")),
+                               ("main", ("refs/heads/main", None, "main")),
+                               ("refs/heads/main", ("refs/heads/main", None, "main")),
+                               ("feature/x", ("refs/heads/feature/x", None, "feature/x")),
+                               ("refs/heads/feature/x", ("refs/heads/feature/x", None, "feature/x")),
+                               ("refs/remotes/gone/main", ("refs/remotes/gone/main", "gone", "main")),
+                               ("nowhere", ("nowhere", None, "nowhere")),
+                               ("gone/main", ("gone/main", None, "main")),
+                               ("v1", ("v1", None, "v1")),
+                               ("refs/tags/v1", ("refs/tags/v1", None, "tags/v1"))):
+            with self.subTest(baseRef=base):
+                remotes = gate.configured_remotes(run_git)
+                full = gate.full_base_ref(base, run_git, remotes)
+                self.assertEqual((full, *gate.base_remote_branch(full, base, remotes)), expected)
+                guard_remotes = guard.configured_remotes(clone)
+                guard_full = guard.full_base_ref(clone, base, guard_remotes)
+                self.assertEqual((full, *gate.base_remote_branch(full, base, remotes)),
+                                 (guard_full, *guard.base_remote_branch(guard_full, base, guard_remotes)))
+                self.assertEqual(gate.full_base_ref(base, run_git), guard.full_base_ref(clone, base))
 
 
 class DockerPauseShim(unittest.TestCase):

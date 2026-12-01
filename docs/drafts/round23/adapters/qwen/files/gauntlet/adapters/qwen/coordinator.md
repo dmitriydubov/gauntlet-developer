@@ -38,9 +38,10 @@
    шага пишет сессия шага; ты следишь, чтобы ни один не остался без ответа. Приёмка реализации — не больше двух
    раундов замечаний, каждое — «дефект» или «правило»; счёт раундов — в плане.
 7. После мержа — проверка результата (метод, раздел 1.1, п. 21): `git worktree add --detach ../<репозиторий>-main-check
-   origin/<основная>`, Docker поднят, там `./gradlew gauntlet --continue --console=plain > build/gauntlet.log 2>&1`, затем
-   `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntlet --log <путь к логу>`; код против описания PR и
-   спецификации; остатки — в план; worktree шага — `git worktree remove`, сессию шага закрывает владелец.
+   origin/<основная>`, Docker поднят, там `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
+   --run-logged gauntlet --log /tmp/gauntlet-main-check.log --timeout 0` (лог — вне рабочей копии), затем
+   `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntlet --log /tmp/gauntlet-main-check.log`; код против описания
+   PR и спецификации; остатки — в план; worktree шага — `git worktree remove`, сессию шага закрывает владелец.
 8. Правку замороженной спецификации и строки allowlist RUN_ERROR (метод, раздел 8.3, п. 8) охраняемая сессия сделать
    не может: guard закрывает эти пути. Их вносит владелец на GitHub или сессия, которую он сам запускает без охраны
    (`GAUNTLET_GUARD=off qwen` в своём терминале); ты готовишь точный текст правки и проверку.

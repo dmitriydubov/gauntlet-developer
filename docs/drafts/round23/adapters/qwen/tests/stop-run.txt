@@ -10,6 +10,12 @@ ok   Stop after a fix, gate green: the agent may stop: False
 ok   Stop after a spec-only change: no gate (the spec waits for the human): (False, 0)
 ok   SubagentStop hardener, mutationGate red: the hardener keeps working: (2, True, True)
 ok   SubagentStop hardener, mutationGate green: the hardener may finish: False
+ok   the agent's own run: stop_gate.py --run-logged gauntletFast is green: 0
+ok   Stop after a green --run-logged gauntletFast on the same code: taken as the hook's own, no Gradle: (False, 0)
+ok   --run-logged with a Gradle variable set only in the agent's command is green: 0
+ok     ... the hook's Gradle environment differs: Stop runs Gradle itself (green, the agent may stop): (False, True)
+ok   the hardener's own run: --run-logged mutationGate --timeout 3300 is green: 0
+ok   SubagentStop hardener after its green --run-logged mutationGate: taken as the hook's own, no Gradle: (False, 0)
 ok   evidence check: stop_gate.py --verify-ran on a saved gauntletFast log: 0
 ok   evidence check: a log with gate tasks missing is refused: True
 0 failure(s)

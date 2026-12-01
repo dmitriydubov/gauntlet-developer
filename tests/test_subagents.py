@@ -275,5 +275,117 @@ class Route(unittest.TestCase):
         self.assertEqual(named, values, "the route values item 27 of the method names are not the key's")
 
 
+
+class PreCheckByRisk(unittest.TestCase):
+    """Revision 4.15 (item 2.6 of the core, section 8.3 of the method): card 4.2 is skipped only when the registry of
+    verified facts covers every claim - `docs_registry.py --verify` exits 0 and `--query` finds the fact with the
+    coordinates the build resolved (`./gradlew dependencies`); `project.*` and `gate.java.version` of gauntletInfo are
+    values written in gauntlet.properties, not versions of the build, and never count. The low risk class runs the code
+    map (with symbol_map.py) and the critic as one checker card; the reviewer of the step checks the class."""
+
+    def item_2_6(self):
+        item = re.search(r"(?ms)^6\. \*\*Масштаб по риску\.\*\*(.*?)(?=^7\. )", core_section(2))
+        self.assertIsNotNone(item, "section 2 of the core has no item 6 «Масштаб по риску»")
+        return re.sub(r"\s+", " ", item.group(1))
+
+    def test_card_4_2_is_skipped_only_on_verified_registry_entries_of_the_build_s_coordinates(self):
+        item = self.item_2_6()
+        for text in ("`docs_registry.py --verify` с кодом `0`", "`--query`", "`./gradlew dependencies`",
+                     "`project.*` и `gate.java.version`", "не засчитываются", "в журнал приёмки"):
+            self.assertIn(text, item)
+        card = re.sub(r"\s+", " ", core_section(4).split("### 4.3.", 1)[0].split("### 4.2.", 1)[1])
+        self.assertIn("`--verify` с кодом `0`", card)
+        self.assertIn("`--dependencies` из `./gradlew dependencies`", card)
+        self.assertIn("`project.*` и `gate.java.version` не в счёт", card)
+        self.assertNotIn("подтверждённая через `docs_registry.py --query`, повторный запуск", card)
+
+    def test_the_low_class_runs_the_map_and_the_critic_as_one_checker_card(self):
+        item = self.item_2_6()
+        low = item.split("*низкий*", 1)[1].split("*средний*", 1)[0]
+        for text in ("без новых контрактов фреймворка", "не больше 5 файлов", "4.1 (с выводом `symbol_map.py`)",
+                     "критик 4.3 — одной карточкой `checker`"):
+            self.assertIn(text, low)
+        self.assertIn("ревьюер шага проверяет классификацию", item)
+        # the medium and the high class are as they were
+        self.assertIn("*средний* — поведение со спецификацией: одно опровержение списком для несущих гарантий;", item)
+        self.assertIn("плюс 4.9–4.11 по предмету, до трёх опровержений по группам.", item)
+
+    def test_the_class_reaches_the_reviewer_who_checks_it(self):
+        """The core says the reviewer of the step checks the classification: then the class and its reason must reach
+        the reviewer (the session prompt of appendix D, step 7 of the kit's CLAUDE.md) and the role must check it."""
+        reviewer = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
+        self.assertIn("**Risk class of the step** (given in your prompt with its reason", reviewer)
+        self.assertIn("more than 5 files is misclassified", reviewer)
+        prompt = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение D.", 1)[1])
+        self.assertIn("- Класс риска шага: <низкий | средний | высокий> — <причина", prompt)
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        step_7 = claude.split("7. **Ревью.**", 1)[1].split("8. **Финал.**", 1)[0]
+        self.assertIn("класс риска шага с причиной — в его промпт", step_7)
+        self.assertIn("координатор пишет класс и причину в промпт сессии", self.item_2_6())
+
+    def test_project_versions_are_reference_values_everywhere(self):
+        """project.* of gauntletInfo are values written in gauntlet.properties: rule 12 and the cards 4.2 and 4.9 say
+        so like item 2.6 does - none of them offers project.* as a version the build resolved."""
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        rule_12 = claude.split("12. **Сверяйся с официальной документацией версии из сборки**", 1)[1].split("13. **", 1)[0]
+        self.assertIn("разрешённые версии — `./gradlew dependencies`", rule_12)
+        self.assertIn("`project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`", rule_12)
+        cards = re.sub(r"\s+", " ", core_section(4))
+        card_4_2 = cards.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
+        self.assertIn("не `project.*` из `./gradlew gauntletInfo`: это ориентиры, записанные в `gauntlet.properties`", card_4_2)
+        self.assertNotIn("вывод `./gradlew gauntletInfo` (`project.*`) или", card_4_2)
+        card_4_9 = cards.split("### 4.9.", 1)[1].split("### 4.10.", 1)[0]
+        self.assertIn("`project.*` — только ориентиры из `gauntlet.properties`", card_4_9)
+
+    def test_the_method_names_the_same_rule(self):
+        item = re.sub(r"\s+", " ", method_item("8.3", 2) or "")
+        for text in ("`docs_registry.py`", "`--verify` с кодом 0", "`./gradlew dependencies`",
+                     "`project.*` и `gate.java.version`", "«низкий»", "одной карточкой `checker`",
+                     "ревьюер шага проверяет классификацию"):
+            self.assertIn(text, item)
+
+
+class RolePolicyAndLoggedRuns(unittest.TestCase):
+    """Revision 4.15: every role reads gauntlet/config/role-policy.md when the project has one - it only tightens the
+    kit's rules -, and the gate runs of the hardener and of step 8 go through stop_gate.py --run-logged."""
+
+    def test_every_role_reads_the_project_role_policy_and_the_stricter_rule_wins(self):
+        for name in sorted(os.listdir(os.path.join(kit.kit(), AGENTS))):
+            text = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, name)))
+            with self.subTest(role=name):
+                self.assertIn("If `gauntlet/config/role-policy.md` exists, read it", text)
+                self.assertIn("It can only tighten the kit's rules", text)
+                self.assertIn("the stricter rule wins", text)
+        reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
+        self.assertIn("Правила для кодера (основной сессии) проект держит в своих `CLAUDE.md`", reference)
+        self.assertNotIn("gauntlet/config/role-policy.md", kit.read(kit.BUNDLE).split("## Файлы", 1)[0])
+
+    def test_the_hardener_and_step_8_run_the_gate_through_run_logged(self):
+        hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
+        self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", hardener)
+        self.assertNotIn("./gradlew mutationGate > /tmp/mutation-gate.log", hardener)
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
+        self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", step_8)
+        self.assertIn("ход не заканчивай до конца прогона", step_8)
+        self.assertNotIn("./gradlew gauntlet --continue", step_8)
+        reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
+        self.assertIn("`run_in_background`", reference)
+        self.assertIn("Qwen Code, `QWEN.md`", reference)
+        self.assertIn("Лог — только файл вне репозитория", reference)
+        self.assertIn("`sizing:` в строке статуса `SessionStart`", reference)
+        core = re.sub(r"\s+", " ", kit_text(CORE))
+        self.assertIn("по своему прогону `mutationGate` через `stop_gate.py --run-logged`", core)
+        self.assertNotIn("по своему `./gradlew mutationGate`", core)
+        method = kit.read(kit.METHOD)
+        self.assertNotIn("< 24 КБ — без обрезки", method)
+        self.assertNotIn("строго до 24 000 байт**", method)
+
+    def test_the_boundary_of_what_goes_to_the_coordinator_is_as_it_was(self):
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        self.assertIn("«ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать координатору» "
+                      "(план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты;", claude)
+
+
 if __name__ == "__main__":
     unittest.main()

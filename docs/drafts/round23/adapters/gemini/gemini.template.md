@@ -97,6 +97,10 @@ JSON-объектов в `result.response` на многошаговом про�
   чтения (B.1, раздел 0).
 - **Роли.** Текст роли — те же `.claude/agents/<роль>.md`; `agent.md` в `.agents/agents/` содержит только настройки
   Antigravity и сопоставление инструментов и хуков, а первым действием заставляет сабагента прочитать файл роли.
+  Проектные правила ролей (`gauntlet/REFERENCE.md`, «Проектные правила ролей») — `gauntlet/config/role-policy.md`:
+  каждая роль и карточка читает его, если он есть, и соблюдает как ограничения сверх набора (при конфликте — более
+  строгое правило); форк `agent.md` ради них не нужен. Правила для основной сессии проект держит в корневом `GEMINI.md`
+  и `<модуль>/CLAUDE.md`.
 - **Хуки.** `guard.py`, `stop_gate.py`, `session_start.sh` не меняются. `agy_hooks.py` переводит событие agy в форму,
   которую они читают, и их ответ — в ответ agy. Человеческие пути Antigravity (`.agents/`, `.gemini/`, `GEMINI.md`,
   `AGENTS.md`, `~/.gemini/`, `~/.agents/` — оттуда agy 1.5.16 берёт навыки пользователя [S1: 1.5.16]) прослойка
@@ -223,6 +227,12 @@ Stop-хуки срабатывают и для беседы сабагента (
 ```json
 {{file:.agents/agents/hardener/hooks.json}}
 ```
+
+Гейт роль запускает так же, как набор (`gauntlet/REFERENCE.md`, раздел 1, «Запуск гейтов»): `stop_gate.py --run-logged
+mutationGate --log /tmp/mutation-gate.log --timeout 3300`. Зелёный прогон оставляет штамп в `.git/gauntlet-hook`;
+Stop роли (`agy_hooks.py stop --agent hardener --task mutationGate` → `stop_gate.py`, тот же каталог состояния)
+засчитывает его как свой прогон и PIT не повторяет, если содержимое и окружение Gradle с прогона те же. Фоновый режим
+из текста роли (`run_in_background` Claude Code) здесь не переносится: прогон идёт на переднем плане (D.2, #1044).
 
 #### reviewer — `.agents/agents/reviewer/agent.md`
 
@@ -612,6 +622,13 @@ discuss.ai.google.dev из этой сессии не открываются (EN
    `Cwd` в форме URI, `~/.agents`); команды из `hooks.json`, запущенные из каталогов этих файлов, — SessionStart, оба
    Stop; `GEMINI.md` — 16 951 байт (предел 24 000); JSON всех файлов и frontmatter агентов разбираются; `gemini.md`
    собран `render.py` из шаблона и файлов, обе копии `agy_hooks.py` и `coordinator.md` совпадают.
+9. **Набор 4.15.0.** Гейты — через `stop_gate.py --run-logged` вместо прямого `./gradlew` (`GEMINI.md`, разделы 2–3;
+   `hardener`, п. 3; промпт координатора, раздел 1, п. 8, и раздел 4), только на переднем плане; штамп зелёного прогона
+   засчитывают Stop рабочей области и Stop роли `hardener`, оба зовут `stop_gate.py --task …` через `agy_hooks.py`.
+   Проектные правила ролей (`gauntlet/config/role-policy.md`) — во всех восьми `agent.md` и в `GEMINI.md`, раздел 2.
+   Прослойка не менялась: `agy_hooks.py pre-tool` разрешает все три команды `--run-logged` (рабочая область, `main`,
+   `hardener`), разрешение `command(python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py")` в B.6
+   уже было.
 
 ### Что осталось не проверенным
 

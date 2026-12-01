@@ -293,6 +293,36 @@ class Bridge(unittest.TestCase):
         finally:
             run(["git", "checkout", "-q", "--", "src/main/java/App.java"], self.repo, self.env)
 
+    def test_green_run_logged_counts_as_the_stop_gate_run(self):
+        """The agent's own `stop_gate.py --run-logged gauntletFast` (AGENTS.md, section 4): the guard lets it through,
+        and its green stamp lets the main agent's Stop pass without Gradle - so Kimi's 560 s budget does not bound a
+        long gate. Once the code changes, the stamp no longer counts and the gate runs again."""
+        session = "session_run_logged"
+        cmd = ('python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast '
+               "--log /tmp/gauntlet-fast.log")
+        self.assertIsNone(self.denied(self.pre("Bash", {"command": cmd})))
+        self.hook("session-start", {"session_id": session, "hook_event_name": "SessionStart", "source": "startup"})
+        self.put("src/main/java/App.java", "class App { long w; }\n")
+        log = os.path.join(self.tmp, "gauntlet-fast.log")
+        try:
+            logged = run([sys.executable, "-B", os.path.join(self.repo, "gauntlet", "hooks", "stop_gate.py"),
+                          "--run-logged", "gauntletFast", "--log", log], self.repo, self.env)
+            self.assertEqual(logged.returncode, 0, logged.stdout + logged.stderr)
+            before = self.gradle_runs()
+            self.started(5, "user", session=session)
+            proc = self.stop(5, session=session)
+            self.assertEqual((proc.returncode, self.gradle_runs()), (0, before), proc.stdout + proc.stderr)
+            self.put("src/main/java/App.java", "class App { long v; }\n")
+            open(os.path.join(self.repo, ".fake-gradle-red"), "w").close()
+            self.started(6, "user", session=session)
+            changed = self.stop(6, session=session)
+            self.assertEqual(changed.returncode, 2, changed.stdout + changed.stderr)
+            self.assertGreater(self.gradle_runs(), before)
+        finally:
+            if os.path.exists(os.path.join(self.repo, ".fake-gradle-red")):
+                os.remove(os.path.join(self.repo, ".fake-gradle-red"))
+            run(["git", "checkout", "-q", "--", "src/main/java/App.java"], self.repo, self.env)
+
     def test_stop_passes_while_a_gauntlet_gradle_run_holds_the_build_lock(self):
         if not shutil.which("java"):
             self.skipTest("no java to hold a FileChannel lock")

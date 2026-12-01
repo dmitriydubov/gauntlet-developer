@@ -40,8 +40,8 @@
   `gauntlet/{subagents.md,install.sh}`):**
   - `symbol_map.py`: исправлены зацикливание на некорректном `@interface {}` и квадратичный откат `IMPORT_RE`, добавлено
     разрешение констант `Class.CONST` в мета-аннотациях контроллеров (`@InternalApi` → `@RequestMapping(path = InternalApi.BASE_PATH)`);
-    в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска на чужой ветке/PR только из доверенной
-    базовой копии с `--repo <копия>`.
+    в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска на чужой ветке/PR из доверенной
+    базовой копии (`<base>/gauntlet/hooks/stop_gate.py` из рабочего каталога `<head>`, `<base>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head>`).
   - `docs_registry.py`: пустой реестр (`0/0`) возвращает код `1` (`ok: False`), пунктуационные заглушки (`source: …`, `quote: ?`,
     `–`) отклоняются как `INVALID`; в `.claude/settings.json` добавлено разрешение `python3 -B gauntlet/tools/*`.
   - `report_check.py`: `--max-items` проверяется ASCII-регуляркой вместо `str.isdigit()`; режим `--reviewer` (и парсеры хуков
@@ -62,7 +62,7 @@
 
 | Файл | Было (4.14.1), байт | Стало (4.14.2), байт |
 |---|---:|---:|
-| `.claude/agents/reviewer.md` | 15652 | 15930 |
+| `.claude/agents/reviewer.md` | 15652 | 16033 |
 | `.claude/settings.json` | 3822 | 4067 |
 | `gauntlet/README.md` | 168286 | 168396 |
 | `gauntlet/REFERENCE.md` | 44509 | 44704 |

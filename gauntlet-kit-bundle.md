@@ -51,7 +51,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (15930 байт)
+- `.claude/agents/reviewer.md` (16033 байт)
 - `.claude/agents/specifier.md` (6484 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
@@ -347,9 +347,10 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   `gauntlet/CLAUDE.md`, «Предметная область». To map callers, packages or HTTP/listener/scheduler/`@Transactional`
   boundaries without scanning whole trees manually, you may run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`,
-  `--package`, `--module`; on an external PR review where `gauntlet/` may differ from the base branch, always run
-  `stop_gate.py`, `prose_check.py` and `symbol_map.py` from the trusted base checkout with `--repo <head_worktree>`,
-  falling back to `rg`/`git grep` if the base checkout predates the tool). When documentation files are touched (or files/headings referenced by docs
+  `--package`, `--module`; on an external PR review where `gauntlet/` may differ from the base branch, always invoke
+  `<base_worktree>/gauntlet/hooks/stop_gate.py` by path with the working directory set to `<head_worktree>`, and run
+  `<base_worktree>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head_worktree>`, falling back to `git diff` / `rg` /
+  `git grep` if the base checkout predates a tool). When documentation files are touched (or files/headings referenced by docs
   are renamed or deleted), run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base <base>` to check out-of-contour
   traces (rule 15), local relative Markdown links/anchors across contour docs and optional `readme.maxChars`.

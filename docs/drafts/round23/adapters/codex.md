@@ -488,6 +488,8 @@ Codex не запускалась.
                           <причина>»): вне git report_check.py проверяет только форму.
                           Форма не та - возвращает субагента с перечнем недостающего (exit 2), не больше двух
                           раз на агента; дальше отпускает с предупреждением, а координатор ставит «не проверено».
+                          Где возвраты считать негде (проект вне git, .git только для чтения) - отпускает сразу с
+                          тем же предупреждением: возврат без счёта приходил бы снова и снова.
   codex_hooks.py selftest [<project>]
                           Самопроверка прослойки на синтетических событиях guard, context и report.
 
@@ -1088,8 +1090,24 @@ def state_file(agent_id):
     if not git_dir:
         return None
     folder = os.path.join(project(), git_dir, "gauntlet-hook")
-    os.makedirs(folder, exist_ok=True)
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return None
     return os.path.join(folder, "report-" + re.sub(r"[^A-Za-z0-9_.-]", "_", agent_id or "unknown"))
+
+
+def counted(path, returns):
+    """Возврат записан. False, когда записать его негде: каталога состояния нет (работа вне рабочего дерева git) или
+    в него не записать (песочница с .git только для чтения)."""
+    if not path:
+        return False
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(str(returns))
+    except OSError:
+        return False
+    return True
 
 
 def report(event):
@@ -1108,9 +1126,13 @@ def report(event):
                                            f"{MAX_RETURNS} возвратов: координатор ставит его утверждениям «не проверено» "
                                            f"({'; '.join(gaps)})"}))
         return 0
-    if path:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(str(returns + 1))
+    if not counted(path, returns + 1):
+        # считать возвраты негде: возврат без счёта приходил бы снова и снова
+        print(json.dumps({"systemMessage": f"[gauntlet codex] отчёт {event.get('agent_type')} не принят, а возвраты "
+                                           f"считать негде (нет каталога состояния хуков в git или в него не записать): "
+                                           f"возврата нет, координатор ставит его утверждениям «не проверено» "
+                                           f"({'; '.join(gaps)})"}))
+        return 0
     sys.stderr.write(f"[gauntlet] Отчёт не принят по форме (возврат {returns + 1} из {MAX_RETURNS}). Это доработка "
                      f"отчёта, а не новый круг работы: допишите недостающее и пришлите отчёт целиком заново.\n- "
                      + "\n- ".join(gaps) + "\n")
@@ -2484,6 +2506,8 @@ Codex здесь не запускался: нет учётной записи, 
   статуса, 67 KB контекста, возврат отчёта reviewer'а с exit 2.
 - `codex_hooks.py report`: полный отчёт карточки — пропуск; тонкий — exit 2 с перечнем, второй раз — exit 2, третий —
   exit 0 с предупреждением; пустой «Не проверено» при неполном покрытии — возврат; reviewer без «Осмотрено» — возврат.
+  Где возвраты считать негде (проект вне git, каталог состояния в `.git` не записать) — exit 0 с тем же
+  предупреждением сразу: счётчик живёт в каталоге git, и возврат без счёта приходил бы снова и снова.
 - Все `.toml` разобраны `tomllib`, `hooks.json` — `json`; `gauntlet.rules` разобран как Python (подмножество Starlark),
   примеры `match`/`not_match` (14 правил, ошибок 0) и решения для 13 команд посчитаны по документированной семантике
   собственным оценщиком, а не Codex: `git commit --amend …`, `git push --force …`, `git pull --rebase`, `git rebase …`,

@@ -23,7 +23,8 @@ This bridge rewrites each event into the shape the kit's hooks read and runs tho
                                      keeps the agent working while its own subagents or a gate run still go on in
                                      the background (./gradlew, or the kit's stop_gate.py --run-logged)
   grok_hooks.py report               SubagentStop of the reviewer or a read-only card: the final message has the
-                                     sections of the report format; at most two returns, then it lets the agent go.
+                                     sections of the report format; at most two returns, then it lets the agent go
+                                     (at once, with the same note, where the returns cannot be counted: outside git).
                                      The reviewer's report is checked by gauntlet/tools/report_check.py of the
                                      repository the event names (reviewer_report_gaps: what `report_check.py
                                      --reviewer` prints there, with «Осмотрено» verified against git and the
@@ -310,18 +311,32 @@ def report(event):
             f"({'; '.join(gaps)}). Координатор не принимает его: пометка «не проверено» и вопрос владельцу.")},
             ensure_ascii=False))
         return 0
-    if counter:
-        try:
-            with open(counter, "w", encoding="utf-8") as f:
-                f.write(str(returns + 1))
-        except OSError:
-            pass
+    if not counted(counter, returns + 1):
+        # nowhere to count the returns: a return that cannot be counted would come back for ever
+        sys.stdout.write(json.dumps({"systemMessage": (
+            f"[gauntlet] Отчёт сабагента {event.get('subagentType')} не принят ({'; '.join(gaps)}), а возвраты считать "
+            f"негде: каталога состояния хуков нет (работа вне рабочего дерева git) или в него не записать. Возврата не "
+            f"будет. Координатор не принимает отчёт: пометка «не проверено» и вопрос владельцу.")}, ensure_ascii=False))
+        return 0
     sys.stdout.write(json.dumps({"decision": "block", "reason": (
         f"[gauntlet] Отчёт не по форме (возврат {returns + 1} из {MAX_RETURNS}): " + "; ".join(gaps) + ". "
         "Это доработка отчёта, не новый раунд работы: каждое утверждение - с доказательством (команда и вывод, "
         "файл:строка с цитатой или источник нужной версии), непроверенное - в «Не проверено». Верни отчёт целиком.")},
         ensure_ascii=False))
     return 0
+
+
+def counted(counter, returns):
+    """The return is written down. False when there is nowhere to write it: no state directory (the work is outside
+    a git work tree) or one that cannot be written."""
+    if not counter:
+        return False
+    try:
+        with open(counter, "w", encoding="utf-8") as f:
+            f.write(str(returns))
+    except OSError:
+        return False
+    return True
 
 
 def card_gaps(text):

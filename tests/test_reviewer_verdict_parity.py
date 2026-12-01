@@ -8,7 +8,8 @@ the listed paths, sha256, since, K, the unread paths). A report that is right in
 change of 19 files, or names a narrower base, is returned by all four alike.
 
 Outside git the entry points differ, and the difference is pinned here: the CLI checks the form only (by design: the
-coordinator then compares the digest himself), the adapters do not accept a reviewer's report - «отчёт не проверен».
+coordinator then compares the digest himself), the adapters do not accept a reviewer's report - «отчёт не проверен» -
+and, with no state directory to count returns in, let the subagent go at once with the note «не проверено».
 The same when the project's report_check.py is missing, does not import or lacks the function. The Grok adapter takes
 the repository from the event: the git work tree of workspaceRoot, else of cwd.
 """
@@ -30,6 +31,7 @@ GROK_HOOKS = os.path.join(ADAPTERS, "grok", "grok_hooks.py")
 REPORT_CHECK_REL = ("gauntlet", "tools", "report_check.py")
 STOP_GATE_REL = ("gauntlet", "hooks", "stop_gate.py")
 UNCHECKED = "отчёт не проверен"
+UNCOUNTED = "возвраты считать негде"              # the note of a report let go at once: no state directory to count in
 GROK_BLOCK = "[gauntlet] Отчёт не по форме (возврат 1 из 2): "
 CHANGES = "CHANGES REQUESTED"
 
@@ -380,11 +382,14 @@ class ParityTest(unittest.TestCase):
                 self.assertEqual(ok, by_form, f"report_check --reviewer: {gaps}")
                 self.assertEqual(self.module.reviewer_report_gaps(text, plain), gaps, "reviewer_report_gaps()")
                 by_cli.append((ok, in_work_tree))
-                # the adapters: no report is accepted, whatever its form
-                self.assertEqual(runner.codex(text), (False, [codex_gap]), "codex_hooks.py report")
-                accepted, reason = runner.grok(text)
-                self.assertFalse(accepted, "grok_hooks.py report")
-                self.assertTrue(reason.startswith(GROK_BLOCK + grok_gap + ". "), reason)
+                # the adapters: no report is accepted, whatever its form. Outside git there is no place to count the
+                # returns either, so the subagent is let go at once with the note for the coordinator
+                for adapter, (released, note), gap in (("codex_hooks.py", runner.codex(text), codex_gap),
+                                                       ("grok_hooks.py", runner.grok(text), grok_gap)):
+                    self.assertTrue(released and note, f"{adapter} report: {note}")
+                    self.assertIn(gap, note, adapter)
+                    self.assertIn(UNCOUNTED, note, adapter)
+                    self.assertIn("«не проверено»", note, adapter)
         # the difference in numbers: of the 59 reports the form alone passes 37, and 21 of those a work tree returns
         self.assertEqual((len(by_cli), sum(ok for ok, _ in by_cli), sum(ok and not git for ok, git in by_cli)),
                          (59, 37, 21))
@@ -439,18 +444,22 @@ class RepositoryTest(unittest.TestCase):
                 self.assertNotIn(UNCHECKED, reason)
 
     def test_grok_does_not_accept_a_report_when_neither_is_a_git_work_tree(self):
-        for label, places in (
-            ("both outside git", {"workspaceRoot": self.plain, "cwd": self.plain, "env": self.plain}),
-            ("both outside git, the environment names the work tree", {"workspaceRoot": self.plain, "cwd": self.empty}),
-            ("neither in the event, the hook started in the work tree", {"workspaceRoot": None, "cwd": None}),
-            ("directories that do not exist", {"workspaceRoot": os.path.join(self.tmp, "gone"), "cwd": ""}),
+        # returned while the returns can be counted (the hook was started in a work tree: its state directory counts),
+        # let go at once with the note where nothing can count them (everything outside git)
+        for label, places, counts in (
+            ("both outside git", {"workspaceRoot": self.plain, "cwd": self.plain, "env": self.plain}, False),
+            ("both outside git, the environment names the work tree", {"workspaceRoot": self.plain, "cwd": self.empty},
+             True),
+            ("neither in the event, the hook started in the work tree", {"workspaceRoot": None, "cwd": None}, True),
+            ("directories that do not exist", {"workspaceRoot": os.path.join(self.tmp, "gone"), "cwd": ""}, True),
         ):
             for text in (self.genuine, self.invented):
                 with self.subTest(label, genuine=text is self.genuine):
-                    accepted, reason = self.runner.grok(text, **places)
-                    self.assertFalse(accepted, reason)
+                    released, reason = self.runner.grok(text, **places)
+                    self.assertEqual(released, not counts, reason)
                     self.assertIn(f"{UNCHECKED}: ни workspaceRoot (", reason)
                     self.assertIn("не лежат в рабочем дереве git", reason)
+                    self.assertEqual(UNCOUNTED in reason and "«не проверено»" in reason, not counts, reason)
 
     def test_git_variables_of_the_environment_do_not_make_a_directory_a_work_tree(self):
         # with GIT_DIR set, git takes any current directory for the work tree of that repository: the copy outside git
@@ -489,8 +498,30 @@ class RepositoryTest(unittest.TestCase):
         for label, where in (("a copy outside git", self.plain), ("a directory without the kit", self.empty)):
             for text in (self.genuine, self.invented):
                 with self.subTest(label, genuine=text is self.genuine):
-                    self.assertEqual(Runner(self, self.project.root, self.tmp, where).codex(text), (False, [
-                        f"{UNCHECKED}: {where} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)"]))
+                    released, note = Runner(self, self.project.root, self.tmp, where).codex(text)
+                    self.assertTrue(released and note, note)          # not accepted, and nowhere to count a return
+                    self.assertIn(f"{UNCHECKED}: {where} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)",
+                                  note)
+                    self.assertIn(UNCOUNTED, note)
+                    self.assertIn("«не проверено»", note)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes into a read-only directory")
+    def test_a_state_directory_that_cannot_be_written_lets_the_report_go_with_the_note(self):
+        """A sandbox that keeps .git read-only: a return nobody can count would come back for ever (Grok), and the
+        Codex hook died on the write. Both let the subagent go at once, with the note for the coordinator."""
+        state = os.path.join(self.project.root, ".git", "gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        os.chmod(state, 0o555)
+        self.addCleanup(os.chmod, state, 0o755)
+        for adapter, run in (("codex", self.runner.codex), ("grok", self.runner.grok)):
+            with self.subTest(adapter=adapter):
+                for _ in range(2):                                      # the same answer every time: never a loop
+                    released, note = run(self.invented, f"read-only-{adapter}")
+                    self.assertTrue(released and note, note)
+                    self.assertIn(UNCOUNTED, note)
+                    self.assertIn("«не проверено»", note)
+                    self.assertIn(self.gap, note)
+                self.assertEqual(run(self.genuine, f"read-only-ok-{adapter}"), (True, None))    # a good report passes
 
 
 class FailClosedTest(unittest.TestCase):

@@ -182,6 +182,18 @@ if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=nowhere, capture_
     check("reviewer with workspaceRoot outside git and cwd in the work tree: accepted",
           run(["report"], dict(rev(genuine, "rev-cwd"), workspaceRoot=nowhere,
                                cwd=os.path.join(PROJ, "src")))[1] == "")
+    # ... and when the hook itself runs outside git there is no state directory to count returns in: the report is
+    # not returned for ever, the subagent is let go at once with the note for the coordinator
+    for attempt in (1, 2, 3):
+        gone = subprocess.run([sys.executable, "-B", BRIDGE, "report"], input=json.dumps(lost), capture_output=True,
+                              text=True, cwd=nowhere, timeout=600,
+                              env=dict(ENV, CLAUDE_PROJECT_DIR=nowhere, GROK_WORKSPACE_ROOT=nowhere))
+        answer = json.loads(gone.stdout or "{}")
+        check(f"reviewer when nothing lies in git, stop {attempt}: let go with the note «не проверено», no return",
+              gone.returncode == 0 and "decision" not in answer
+              and "возвраты считать негде" in answer.get("systemMessage", "")
+              and "«не проверено»" in answer.get("systemMessage", "")
+              and "отчёт не проверен: ни workspaceRoot" in answer.get("systemMessage", ""), gone.stdout[:300])
 check("reviewer 16 из 16 — README.md: returned",
       json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n", "rev-short-16"))[1]).get("decision") == "block")
 check("reviewer 2 из 2 — README.md: returned",

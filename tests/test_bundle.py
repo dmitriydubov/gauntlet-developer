@@ -36,7 +36,8 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 69)
+        self.assertEqual(len(self.manifest), 70)
+        self.assertIn("gauntlet/tools/turbo.py", self.manifest)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
         self.assertIn("gauntlet/tools/prose_check.py", self.manifest)

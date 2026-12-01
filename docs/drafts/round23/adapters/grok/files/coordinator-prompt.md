@@ -101,9 +101,11 @@ Grok Build. Ты ведёшь план, пишешь задачи для Jira, �
   плане. После второго круга с непогашенными находками новых не выдаёшь, остаток — владельцу; PR не готов.
 
 ## После мержа
-`git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии —
-`./gradlew gauntlet --continue --console=plain` в режиме набора по умолчанию (область — изменения относительно
-базовой ветки); в план — строки `> Task …` и итог, сверка кода с описанием PR и спецификацией, остатки. Копию —
+`git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии (`cd` в неё) —
+`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+/tmp/gauntlet-check-<N>.log --timeout 0` в режиме набора по умолчанию (область — изменения относительно базовой ветки;
+прогон дольше таймаута shell — в фоне, и не заканчивай ход до его конца: `.grok/rules/00-gauntlet-grok.md`, «Длинные
+команды»); в план — строки `> Task …` и итог из лога, сверка кода с описанием PR и спецификацией, остатки. Копию —
 `git worktree remove`. Сессию шага владелец закрывает сам (`/quit`; рабочую копию Grok — `grok worktree rm <id>`).
 
 ## Правки, которые сессия шага сделать не может (п. 23, 24)

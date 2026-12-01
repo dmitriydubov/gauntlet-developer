@@ -249,6 +249,13 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
 - права ролей держит `guard.py` через прослойку (`subagentType` → `agent_type`); у `reviewer` по заголовку нет
   инструментов правки — только чтение, поиск и shell; запись через shell отклонит guard;
 - SubagentStop hardener'а — тот же `mutationGate` (matcher `^hardener$` в `.grok/hooks/gauntlet.json`);
+- `hardener` запускает `mutationGate` так, как велит роль, — `stop_gate.py --run-logged mutationGate --log
+  /tmp/mutation-gate.log --timeout 3300`; зелёный прогон его SubagentStop засчитывает как свой (прослойка зовёт тот же
+  `stop_gate.py` в той же рабочей копии; условие — то же окружение Gradle, `REFERENCE.md`, раздел 1). Вместо
+  `run_in_background` Claude Code он гоняет прогон на переднем плане с `timeout` больше 3300 с: Stop-хук держит ход
+  только основного агента, у сабагента — SubagentStop (B.1, «Длинные команды»);
+- проектные правила ролей (`gauntlet/config/role-policy.md`, если есть) роли читают по своему тексту из набора;
+  карточки `gauntlet-card-*` (B.4) несут тот же абзац;
 - `reviewer` пишет в своём формате строку `Осмотрено: файлы диффа N из M — <path>, …` (или компактный
   `sha256=<16 hex> по stop_gate.py --diff-digest <base>` либо во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`
   при `M > 15` и `N == M`) и строку `Residual risks: …`
@@ -356,7 +363,10 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
 | `SessionStart` → `session_start.sh` | событие есть, но наблюдательное: вывод до модели не доходит | частично: скрипт работает, строка — через файл `grok-status.txt` | правило «первой командой прочитай статус» (B.1, раздел 0) |
 | `Stop` → `stop_gate.py` (`gauntletFast`) | `Stop`: exit 2 + stderr или `{"decision":"block"}`; до 8 продолжений за ход; не срабатывает при прерывании, `--max-turns`, «нет прогресса», ошибке API | полностью для нормального конца хода (по руководству, встроенному в 1.0.92, и исходникам 1.0.45; живьём не проверено) | без хука: агент сам гоняет `gauntletFast` и прикладывает строки `> Task …` (B.1, раздел 3); решает CI |
 | `SubagentStop` hardener → `mutationGate` | `SubagentStop` с matcher по типу сабагента; событие идёт со своим id сессии сабагента, прослойка добавляет `agent_id` = `subagentId` | полностью (отметки hardener'а и основного агента не смешиваются и без прослойки, D.3) | CI |
-| — (в Claude нет) | `Stop` держит ход, пока работают свои сабагенты или фоновый Gradle (прослойка, `backgroundTasks`) | новое | правило B.1 |
+| — (в Claude нет) | `Stop` держит ход, пока работают свои сабагенты или фоновый прогон гейта — `./gradlew` или `stop_gate.py --run-logged` (прослойка, `backgroundTasks`) | новое; сабагента не держит (у него SubagentStop) | правило B.1: `hardener` гоняет гейт на переднем плане |
+| Гейт через `stop_gate.py --run-logged`, зелёный прогон — свой для Stop и SubagentStop `hardener`'а | тот же скрипт из shell; прослойка зовёт `stop_gate.py` в той же рабочей копии (каталог состояния `git rev-parse --git-path gauntlet-hook`) | полностью при том же окружении Gradle: хук видит окружение запуска `grok`, не переменные одной команды shell | хук прогоняет гейт сам |
+| Bash: передний план не дольше 10 минут, дольше — `run_in_background` | таймаут shell по умолчанию 120 с (`toolset.bash.timeout_secs`), свой `timeout` команды — до `max_timeout_secs`; фоновая команда и ожидание `wait_commands_or_subagents` / `get_command_or_subagent_output` | полностью | — |
+| Проектные правила ролей: `gauntlet/config/role-policy.md` | роли — те же тексты набора; карточки `gauntlet-card-*` — тот же абзац | полностью | — |
 | `GAUNTLET_GUARD=off`, `GAUNTLET_STOP_HOOK=off` | хуки получают окружение сессии — те же переменные при запуске `grok`; у Grok ещё выключение хука в `/hooks` | полностью | строка статуса первым сообщением |
 | Доверие хукам | у Claude нет; у Grok обязательно для хуков и правил проекта и для хуков агентов (`--trust`, `/hooks-trust`), не по хэшу; для самих определений агентов проекта — не подтверждено | новое условие | `grok inspect` до работы |
 | Координатор: многоагентная пред-проверка | `spawn_subagent` (фон по умолчанию), `wait_commands_or_subagents` с `mode: "wait_all"`, `get_command_or_subagent_output` с `timeout_ms` > 0 (без него — снимок), `resume_from` | полностью | — |
@@ -438,11 +448,14 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
   (`cd`, цикл, конвейер, перенаправление, `git`, `./gradlew`): медиана 58 мс, максимум 84 мс за 10 запусков.
 - `round23/adapters/grok/test_grok_stop.py` — с поддельным `./gradlew`: строка статуса записана; красный `gauntletFast`
   — exit 2 с причинами три раза, на четвёртый — «work is NOT done»; то же с конвертом 1.0.45 (`stopHookActive` без
-  псевдонима); Stop в конце сессии — без прогона; свой сабагент или фоновый Gradle в `backgroundTasks` — ход
-  продолжается без прогона; зелёный — exit 0; SubagentStop hardener'а — `mutationGate` и отметка под его id; хук формы
-  — два возврата, затем записка координатору; отчёт по формату и ревьюер с покрытием — приняты; связанная рабочая
-  копия (`git worktree`, как у `grok --worktree`) пишет строку статуса в свой каталог git и не затирает строку
-  основной копии. Итог: 20 проверок, 0 расхождений.
+  псевдонима); Stop в конце сессии — без прогона; свой сабагент, фоновый Gradle или фоновый `stop_gate.py
+  --run-logged` в `backgroundTasks` — ход продолжается без прогона; зелёный — exit 0; SubagentStop hardener'а —
+  `mutationGate` и отметка под его id; хук формы — два возврата, затем записка координатору; отчёт по формату и
+  ревьюер с покрытием — приняты; зелёный `--run-logged gauntletFast` и `--run-logged mutationGate` — Stop основного
+  агента и SubagentStop hardener'а на том же коде проходят без прогона Gradle; связанная рабочая копия (`git worktree`,
+  как у `grok --worktree`) пишет строку статуса в свой каталог git и не затирает строку основной копии. Поддельный
+  `./gradlew` знает и `gauntletQuick`: с 4.15.0 `stop_gate.py` гоняет `gauntletFast` в две ступени (`REFERENCE.md`,
+  «Двухступенчатый fail-fast»), и ступень без строк `> Task` красная. Итог: 29 проверок, 0 расхождений.
 - `round23/adapters/grok/test_grok_compat.py` — режим совместимости без прослойки: зелёный `mutationGate` hardener'а,
   затем Stop основного агента на том же коде с красным `gauntletFast`. Тест подаёт SubagentStop hardener'а с id сессии
   основного агента — в ревизии 4.5 при такой предпосылке хук пропускал остановку, не запустив `gauntletFast` (с ревизии
@@ -452,7 +465,9 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
   `make_hook_envelope`: `session_id: self.session_id_string()`; `acp_session_impl/stop_gate.rs`:
   `subagent_id: self.session_id_string()`), и с ним ложного зелёного нет — `gauntletFast` запускается и без прослойки
   (проверка проверяющего, раздел «Проверка»). Настоящая ловушка режима совместимости — двойной `stop_gate.py` на
-  каждый Stop при включённых рядом хуках `.claude/settings.json` (там же).
+  каждый Stop при включённых рядом хуках `.claude/settings.json` (там же). Гейт `gauntletFast` с 4.15.0 начинается со
+  ступени `gauntletQuick`; поддельный `./gradlew` роняет её строкой CRAP (`crapGate` — задача этой ступени), поэтому
+  «гейт прогнан» в тесте — вызов `gauntletQuick` или `gauntletFast`.
 - Синтаксис: `.grok/hooks/gauntlet.json` — JSON, `.grok/config.toml` и `~/.grok/config.toml` — TOML (разобраны
   `json`/`tomllib`). Ключи конфигурации сверены со справочником настроек, встроенным в бинарник 1.0.92.
 - Не проверено запуском Grok: что хуки, правила и агенты реально грузятся, что Stop держит ход, как ведут себя

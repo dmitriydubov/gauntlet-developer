@@ -468,8 +468,8 @@ class WorkflowText(unittest.TestCase):
         self.assertEqual(scopes, [("contents", "read"), ("checks", "write")])
 
     def test_nothing_of_the_pull_request_is_checked_out(self):
-        self.assertEqual(re.findall(r"uses: (\S+)", self.text), ["actions/checkout@v4"])
-        checkout = re.search(r"uses: actions/checkout@v4[^\n]*\n((?:        [^\n]*\n)+)", self.text).group(1)
+        self.assertEqual(re.findall(r"uses: (\S+)", self.text), ["actions/checkout@v5"])
+        checkout = re.search(r"uses: actions/checkout@v5[^\n]*\n((?:        [^\n]*\n)+)", self.text).group(1)
         self.assertRegex(checkout, r"persist-credentials: false\b")
         self.assertRegex(checkout, r"fetch-depth: 0\b")
         self.assertNotIn("ref:", checkout)

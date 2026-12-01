@@ -240,6 +240,10 @@ Qwen Code советует держать `QWEN.md` коротким: длинн
   (`security.folderTrust.enabled`), одобрение хуков их не покрывает [S2, «Agent frontmatter scope»; S8]. Все хуки — в
   `.qwen/settings.json`.
 - `maxTurns` не задан: потолок ходов обрывал бы работу раньше чек-листа.
+- Проектные правила ролей: каждая роль и карточка читает `gauntlet/config/role-policy.md`, если он есть, и соблюдает его
+  как дополнительные ограничения проекта, которые только ужесточают правила набора (`gauntlet/REFERENCE.md`, раздел 2,
+  «Проектные правила ролей»). Файл лежит вне `.qwen/agents/`, так что форк агентов ради правил проекта не нужен; правила
+  для кодера проект держит в `QWEN.md` и `<модуль>/CLAUDE.md`.
 - `description` — в двойных кавычках: двоеточие с пробелом внутри строки без кавычек ломает YAML заголовка, и Qwen Code
   агента не загрузит (так было в первом черновике hardener'а — поймано проверкой D.5).
 - Объём: Qwen Code предупреждает о системном промпте агента длиннее 10 000 знаков и об описании длиннее 1 000 (мягкие
@@ -321,6 +325,13 @@ Qwen Code советует держать `QWEN.md` коротким: длинн
 - **`SubagentStop` с matcher `^hardener$` → `stop_gate.py --task mutationGate`.** Matcher сравнивается с `agent_type` =
   имя агента; блокировка продолжает сабагента с `reason` как заданием, до `stopHookBlockingCap` раз [S1:
   `runSubagentStopHookLoop`].
+- **Штамп `--run-logged`.** Оба хука зовут `stop_gate.py` набора напрямую, без прослойки, и его состояние —
+  `git rev-parse --git-path gauntlet-hook` рабочей копии — то же, куда пишет штамп `stop_gate.py --run-logged`, который
+  агент запускает сам (`QWEN.md`, раздел 5; hardener — `mutationGate`). Зелёный прогон на том же содержимом хук
+  засчитывает как свой и Gradle не запускает (`gauntlet/REFERENCE.md`, раздел 1) — если окружение Gradle то же: хуки
+  получают окружение процесса Qwen Code [S1: `commandInvocation` → `sanitizeChildEnv(process.env)`], и переменная
+  (`ORG_GRADLE_*`, `JAVA_HOME`, `GAUNTLET_GRADLE_ARGS`), заданная только в команде агента, хуку не видна — тогда он
+  гоняет Gradle сам (тест D.5).
 - **Таймауты.** У командных хуков — в секундах, но значение 1000 и больше читается как миллисекунды [S2, «Command Hooks»;
   S1: `LEGACY_MILLISECOND_TIMEOUT_THRESHOLD=1e3`]. Поэтому 30 минут Stop-хука записаны как `1800000`, 2 часа hardener'а —
   `7200000`, а `180` у SessionStart — секунды.
@@ -336,7 +347,11 @@ Qwen Code советует держать `QWEN.md` коротким: длинн
   "ask" falls back to "deny"»].
 - **`tools.approvalMode: "auto-edit"`**, **`tools.shell.defaultTimeoutMs: 3600000`**: без настройки команда на переднем
   плане обрывается через 120 000 мс, а `timeout` вызова — не больше 600 000 мс [S6, «tools»; S1: `ShellTool`,
-  `DEFAULT_FOREGROUND_TIMEOUT_MS=12e4`]; `gauntletFast` и `mutationGate` идут дольше.
+  `DEFAULT_FOREGROUND_TIMEOUT_MS=12e4`]; `gauntletFast` и `mutationGate` идут дольше. Прогоны гейтов
+  (`stop_gate.py --run-logged`) идут на переднем плане, а не в фоне, как в Claude Code: фоновый процесс ход не держит,
+  и Stop-хук запустил бы свой прогон в тот же `build/` (`QWEN.md`, разделы 1 и 6). `mutationGate` hardener'а с
+  `--timeout 3300` в 60 минут укладывается; финальный `gauntlet` с `--timeout 0` ограничен ими, оборванный прогон —
+  не результат.
 - **`context.fileName`** и **`memory`** — решения A.7, пп. 6 и 2.
 - **`Edit(~/.env)` и заглушка `.qwen/.env`.** Qwen Code при старте читает первый `.env` проекта (`.qwen/.env`, затем
   `.env`, от каталога запуска вверх), затем `~/.qwen/.env` и `~/.env`, и кладёт переменные в своё окружение, а оно
@@ -531,11 +546,14 @@ Qwen Code советует держать `QWEN.md` коротким: длинн
   `./gradlew gauntletFast`, но не запись и не `git commit`; агент `specifier-lookalike` — только чтение (запись SubagentStart
   важнее префикса); неизвестный сабагент — только чтение; битое событие — пропуск; `selftest` — ok. Итого 75 проверок, 0 сбоев.
 - **Хуки набора без прослойки** (`tests/test_qwen_stop.py`, поддельный `./gradlew`, печатающий `> Task` каждой задачи
-  гейта): SessionStart — строка статуса уходит в контекст; Stop без изменений — без гейта; красный `gauntletFast` — код 2,
+  гейта, в том числе первой ступени `gauntletQuick`): SessionStart — строка статуса уходит в контекст; Stop без
+  изменений — без гейта; красный `gauntletFast` — код 2,
   Qwen Code продолжает ход со строками гейта («attempt 1/3» … «3/3»), четвёртая остановка — отпуск с «work is NOT done»;
   зелёный — остановка; правка только фичи — без гейта; SubagentStop hardener'а — красный `mutationGate` возвращает
-  сабагента к работе, зелёный отпускает; `stop_gate.py --verify-ran` принимает полный лог и отвергает лог без задач гейта.
-  14 проверок, 0 сбоев.
+  сабагента к работе, зелёный отпускает; зелёный `--run-logged gauntletFast` агента Stop засчитывает без Gradle, а с
+  переменной `ORG_GRADLE_*` только в команде агента гоняет Gradle сам; зелёный `--run-logged mutationGate` hardener'а
+  SubagentStop засчитывает без Gradle; `stop_gate.py --verify-ran` принимает полный лог и отвергает лог без задач гейта.
+  20 проверок, 0 сбоев.
 - Хэши проверенных хуков набора (sha256, первые 16 знаков): `guard.py` e38cd2ed01f2d77a, `stop_gate.py` 6b0a3ffd6cd4ca8c,
   `session_start.sh` d6c05f9506eea66a.
 - `report.schema.json`: схема корректна (Draft 2020-12); правильный отчёт принят; без `not_checked`, с пустым

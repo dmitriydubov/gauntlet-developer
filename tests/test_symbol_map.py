@@ -565,6 +565,181 @@ class Holder(val b: CheckRule) : Comparable<Holder> {
             ]),
         )
 
+    REPO_JAVA = "core/src/main/java/com/example/billing/store/Repo.java"
+    ORDER_JAVA = "core/src/main/java/com/example/billing/store/OrderService.java"
+
+    def _seed_repo_calls(self):
+        # Repo.java: 4 and 8 declare save, 5 is a self-call
+        kit.write(os.path.join(self.repo, self.REPO_JAVA), """package com.example.billing.store;
+
+public class Repo {
+    public void save(String x) {
+        save(x, 1);
+    }
+
+    public void save(String x, int times) {}
+}
+""")
+        # OrderService.java: 11 field call, 12 call through this.field, 13 qualified method reference,
+        # 14 comment, 15 string, 16 a local variable named save (not a call)
+        kit.write(os.path.join(self.repo, self.ORDER_JAVA), """package com.example.billing.store;
+
+import java.util.function.BiConsumer;
+
+public class OrderService {
+    private final Repo repo;
+
+    OrderService(Repo repo) { this.repo = repo; }
+
+    void place(String x) {
+        repo.save(x);
+        this.repo.save(x);
+        BiConsumer<Repo, String> op = Repo::save;
+        // repo.save("ghost-comment"); purge(x);
+        String note = "repo.save(ghost-string) purge(x)";
+        int save = 0;
+    }
+}
+""")
+
+    def test_callers_type_member_reports_call_through_field_as_name_only(self):
+        self._seed_repo_calls()
+        code, out, err = self.run_tool("--callers", "Repo.save", "--json")
+        self.assertEqual(code, 0, err)
+        items = json.loads(out)["items"]
+        self.assertEqual(
+            [(i["file"], i["line"], i["qualified"]) for i in items],
+            [(self.ORDER_JAVA, 13, True),
+             (self.ORDER_JAVA, 11, False), (self.ORDER_JAVA, 12, False),
+             (self.REPO_JAVA, 5, False)],
+        )
+        by_line = {(i["file"], i["line"]): i for i in items}
+        self.assertEqual(by_line[(self.ORDER_JAVA, 11)]["kind"], "call")
+        self.assertEqual(by_line[(self.ORDER_JAVA, 11)]["context"], "repo.save(x);")
+        self.assertEqual(by_line[(self.ORDER_JAVA, 12)]["kind"], "call")
+        self.assertEqual(by_line[(self.ORDER_JAVA, 12)]["context"], "this.repo.save(x);")
+        _, out_again, _ = self.run_tool("--callers", "Repo.save", "--json")
+        self.assertEqual(out_again, out)
+
+        code_t, out_t, err_t = self.run_tool("--callers", "Repo.save")
+        self.assertEqual(code_t, 0, err_t)
+        lines = out_t.strip().splitlines()
+        self.assertIn(f"{self.ORDER_JAVA}:11 [main/call] [name-only] repo.save(x);", lines)
+        self.assertIn(f"{self.ORDER_JAVA}:12 [main/call] [name-only] this.repo.save(x);", lines)
+        self.assertNotIn("0 matches", out_t)
+
+    def test_callers_type_member_reports_self_call_as_name_only_but_not_declarations(self):
+        self._seed_repo_calls()
+        code, out, err = self.run_tool("--callers", "Repo.save", "--json")
+        self.assertEqual(code, 0, err)
+        repo_hits = [(i["line"], i["kind"], i["qualified"], i["context"])
+                     for i in json.loads(out)["items"] if i["file"] == self.REPO_JAVA]
+        self.assertEqual(repo_hits, [(5, "call", False, "save(x, 1);")])
+        _, out_t, _ = self.run_tool("--callers", "Repo.save")
+        self.assertIn(f"{self.REPO_JAVA}:5 [main/call] [name-only] save(x, 1);", out_t.splitlines())
+
+        # Kotlin: `fun consume(...) = fee(1)` inside KafkaConsumer is a self-call; `override fun fee` is not
+        code_kt, out_kt, err_kt = self.run_tool("--callers", "KafkaConsumer.fee", "--json")
+        self.assertEqual(code_kt, 0, err_kt)
+        kt_hits = [(i["line"], i["kind"], i["qualified"])
+                   for i in json.loads(out_kt)["items"] if i["file"].endswith("KafkaConsumer.kt")]
+        self.assertEqual(kt_hits, [(21, "call", False)])
+
+    def test_callers_qualified_call_keeps_text_format_and_is_marked_qualified(self):
+        code, out, err = self.run_tool("--callers", "AuditLog.record", "--json")
+        self.assertEqual(code, 0, err)
+        items = json.loads(out)["items"]
+        self.assertEqual(
+            [(i["file"], i["line"], i["kind"], i["qualified"]) for i in items],
+            [("core/src/main/java/com/example/billing/service/BillingService.java", 31, "call", True)],
+        )
+        self.assertEqual(sorted(items[0]), ["context", "file", "kind", "line", "location", "qualified", "source_set"])
+        code_t, out_t, err_t = self.run_tool("--callers", "AuditLog.record")
+        self.assertEqual(code_t, 0, err_t)
+        self.assertEqual(
+            out_t.strip(),
+            'core/src/main/java/com/example/billing/service/BillingService.java:31 [main/call] '
+            'com.example.billing.audit.AuditLog.record("ok");',
+        )
+
+        # A query without a dot matches the name itself: every hit stays qualified
+        code_b, out_b, err_b = self.run_tool("--callers", "fee", "--json")
+        self.assertEqual(code_b, 0, err_b)
+        self.assertTrue(all(i["qualified"] for i in json.loads(out_b)["items"]))
+        self.assertNotIn("[name-only]", self.run_tool("--callers", "fee")[1])
+
+    def test_callers_without_any_hit_prints_0_matches(self):
+        self._seed_repo_calls()
+        code, out, err = self.run_tool("--callers", "Repo.delete")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.strip(), "0 matches")
+        code_j, out_j, err_j = self.run_tool("--callers", "Repo.delete", "--json")
+        self.assertEqual(code_j, 0, err_j)
+        data = json.loads(out_j)
+        self.assertEqual((data["total"], data["items"]), (0, []))
+
+    def test_callers_member_name_in_comment_or_string_is_not_a_hit(self):
+        self._seed_repo_calls()
+        # purge(...) occurs only inside a comment and a string literal
+        code, out, err = self.run_tool("--callers", "Repo.purge")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.strip(), "0 matches")
+        code_j, out_j, err_j = self.run_tool("--callers", "Repo.save", "--json")
+        self.assertEqual(code_j, 0, err_j)
+        order_lines = [i["line"] for i in json.loads(out_j)["items"] if i["file"] == self.ORDER_JAVA]
+        for ghost in (14, 15, 16):
+            self.assertNotIn(ghost, order_lines)
+
+    def test_endpoints_mapping_with_several_paths_lists_every_path(self):
+        kit.write(os.path.join(self.repo, "core/src/main/java/com/example/billing/api/MultiPathController.java"),
+                  """package com.example.billing.api;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/multi")
+public class MultiPathController {
+    @GetMapping(value={"/a","/b"})
+    public String byValue() { return "ok"; }
+
+    @PostMapping(path = {"/c", "/d"}, consumes = "application/json")
+    public String byPath() { return "ok"; }
+
+    @PutMapping({"/e", "/f"})
+    public String bare() { return "ok"; }
+}
+""")
+        kit.write(os.path.join(self.repo, "adapter/src/main/kotlin/com/example/billing/adapter/KtMultiController.kt"),
+                  """package com.example.billing.adapter
+
+import org.springframework.web.bind.annotation.*
+
+@RestController
+@RequestMapping(path = ["/v1", "/v2"])
+class KtMultiController {
+    @GetMapping(value = ["/k1", "/k2"])
+    fun both(): String = "ok"
+}
+""")
+        code, out, err = self.run_tool("--endpoints", "--json")
+        self.assertEqual(code, 0, err)
+        got = [(i["http_method"], i["path"], i["target"]) for i in json.loads(out)["items"]
+               if i["category"] == "http" and i["target"].split(".")[0] in ("MultiPathController", "KtMultiController")]
+        self.assertEqual(got, [
+            ("GET", "/v1/k1", "KtMultiController.both"), ("GET", "/v1/k2", "KtMultiController.both"),
+            ("GET", "/v2/k1", "KtMultiController.both"), ("GET", "/v2/k2", "KtMultiController.both"),
+            ("GET", "/multi/a", "MultiPathController.byValue"), ("GET", "/multi/b", "MultiPathController.byValue"),
+            ("POST", "/multi/c", "MultiPathController.byPath"), ("POST", "/multi/d", "MultiPathController.byPath"),
+            ("PUT", "/multi/e", "MultiPathController.bare"), ("PUT", "/multi/f", "MultiPathController.bare"),
+        ])
+
+        code_t, out_t, err_t = self.run_tool("--endpoints")
+        self.assertEqual(code_t, 0, err_t)
+        loc = "core/src/main/java/com/example/billing/api/MultiPathController.java:9"
+        for path in ("/multi/a", "/multi/b"):
+            self.assertIn(f'[http] GET {path} -> MultiPathController.byValue ({loc}) @GetMapping(value={{"/a","/b"}})',
+                          out_t.splitlines())
+
 
 if __name__ == "__main__":
     unittest.main()

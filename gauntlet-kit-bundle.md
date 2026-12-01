@@ -10,7 +10,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
 
 **Что с чем делать при `start`.**
 - Логика хуков (`gauntlet/hooks/`), `install.sh`, роли `.claude/agents/*.md`, `.claude/settings.json`,
-  структура `config/`, ядро правил в `gauntlet/CLAUDE.md` (до 24 000 байт), справочник `gauntlet/REFERENCE.md` и
+  структура `config/`, ядро правил в `gauntlet/CLAUDE.md` (до 22 000 байт), справочник `gauntlet/REFERENCE.md` и
   таблица технологических источников `gauntlet/SOURCES.md` переносятся в любой стек. В эталоне они привязаны к
   Gradle (`./gradlew`, пути `src/main`, `src/test`, `src/acceptanceTest`, `build/`); при `start` раннер и
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
@@ -49,28 +49,28 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 ## Манифест
 
-- `.claude/agents/checker.md` (8250 байт)
-- `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (16033 байт)
-- `.claude/agents/specifier.md` (6484 байт)
+- `.claude/agents/checker.md` (8546 байт)
+- `.claude/agents/hardener.md` (6599 байт)
+- `.claude/agents/reviewer.md` (16329 байт)
+- `.claude/agents/specifier.md` (6780 байт)
 - `.claude/settings.json` (4067 байт)
-- `.github/workflows/gauntlet-kit.yml` (10693 байт)
-- `.github/workflows/gauntlet.yml` (42589 байт)
+- `.github/workflows/gauntlet-kit.yml` (10692 байт)
+- `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (23865 байт)
-- `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (169138 байт)
-- `gauntlet/REFERENCE.md` (44704 байт)
+- `gauntlet/CLAUDE.md` (21822 байт)
+- `gauntlet/INSTALL.md` (27071 байт)
+- `gauntlet/README.md` (173059 байт)
+- `gauntlet/REFERENCE.md` (54054 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (10591 байт)
+- `gauntlet/config/gauntlet.properties` (11245 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (24187 байт)
+- `gauntlet/gauntlet.gradle` (24464 байт)
 - `gauntlet/gradle/checks.gradle` (15943 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
@@ -82,13 +82,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (179248 байт)
+- `gauntlet/hooks/guard.py` (197115 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (222959 байт)
-- `gauntlet/hooks/session_start.sh` (4965 байт)
-- `gauntlet/hooks/stop_gate.py` (54605 байт)
-- `gauntlet/install.sh` (25284 байт)
-- `gauntlet/subagents.md` (75924 байт)
+- `gauntlet/hooks/selftest.py` (250637 байт)
+- `gauntlet/hooks/session_start.sh` (6171 байт)
+- `gauntlet/hooks/stop_gate.py` (61788 байт)
+- `gauntlet/install.sh` (25360 байт)
+- `gauntlet/subagents.md` (77818 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -116,8 +116,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (113401 байт)
-- `gauntlet/tools/symbol_map.py` (55024 байт)
+- `gauntlet/tools/report_check.py` (118978 байт)
+- `gauntlet/tools/symbol_map.py` (61461 байт)
 
 ## Файлы
 
@@ -136,6 +136,8 @@ with its denominator M, prohibitions, budget and what to return. Your report is 
 effort: every quote is compared with the file at the revision, every command of the read-only allowlist is re-run
 from the repository root, and a claim without evidence is not a result. A short report that proves what it says
 beats a long one that does not.
+
+**Project role policy.** If `gauntlet/config/role-policy.md` exists, read it before you start and follow it as additional constraints of the project. It can only tighten the kit's rules: where it conflicts with this file, `gauntlet/CLAUDE.md` or `gauntlet/subagents.md`, the stricter rule wins.
 
 ## Before you start
 - The card is in your prompt, and the thoroughness rules and exact Section 3 output shape are right below — do not read
@@ -221,8 +223,14 @@ color: orange
 You are the **hardener**. The code already passes `./gradlew gauntletFast`; your job is to prove the
 tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm-forge hardener.)
 
+**Project role policy.** If `gauntlet/config/role-policy.md` exists, read it before you start and follow it as additional constraints of the project. It can only tighten the kit's rules: where it conflicts with this file, `gauntlet/CLAUDE.md` or `gauntlet/subagents.md`, the stricter rule wins.
+
 ## Loop
-1. `./gradlew mutationGate > /tmp/mutation-gate.log 2>&1` — PIT on the classes changed against the base branch (read
+1. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --log
+   /tmp/mutation-gate.log --timeout 3300` — PIT on the classes changed against the base branch; a green run stamps
+   the tree, and your SubagentStop takes it instead of running PIT again. Do not end your turn while it runs: the
+   Bash tool keeps a command in the foreground for at most 10 minutes, so start a longer run in the background
+   (`run_in_background`) and wait until it finishes (read
    `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines via `grep` instead of
    dumping the raw log into context). `pitSummary` lists
    every `SURVIVED` and `NO_COVERAGE` mutant as `Class:line method() - description`, and every
@@ -298,6 +306,8 @@ You are the **reviewer** - the last pair of eyes, because the human does not rea
 gauntlet already proves the code is small, tested, mutation-hardened and follows the dependency
 rules. Your job is what metrics cannot catch. Be critical, concrete and brief. (Inspired by the
 coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
+
+**Project role policy.** If `gauntlet/config/role-policy.md` exists, read it before you start and follow it as additional constraints of the project. It can only tighten the kit's rules: where it conflicts with this file, `gauntlet/CLAUDE.md` or `gauntlet/subagents.md`, the stricter rule wins.
 
 ## Gather evidence first
 - All evidence, `file:line` quoting, command reproduction and output-shape rules are right below in this file — do not
@@ -473,6 +483,8 @@ You are the **specifier**. You own externally visible behaviour: the Gherkin fil
 `<module>/src/acceptanceTest/resources/features/` of the guarded modules. The human approves every change you make, in the chat,
 before any code is written; the coder must then make your scenarios pass without editing them.
 (Role adapted from Robert C. Martin's swarm-forge specifier.)
+
+**Project role policy.** If `gauntlet/config/role-policy.md` exists, read it before you start and follow it as additional constraints of the project. It can only tighten the kit's rules: where it conflicts with this file, `gauntlet/CLAUDE.md` or `gauntlet/subagents.md`, the stricter rule wins.
 
 ## How to write the specification
 - Describe behaviour at the service boundary: HTTP requests/responses, messages consumed and
@@ -710,10 +722,10 @@ concurrency:
 jobs:
   kit:
     name: kit files                     # the verdict is the check run "gauntlet kit unchanged" it creates
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4             # no ref: the default branch, never the pull request
+      - uses: actions/checkout@v5             # no ref: the default branch, never the pull request
         with:
           fetch-depth: 0                      # the merge base needs the whole history
           persist-credentials: false          # the token stays out of .git/config
@@ -891,14 +903,14 @@ concurrency:
 jobs:
   plan:
     name: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       base_ref: ${{ steps.base.outputs.ref }}
       java: ${{ steps.plan.outputs.java }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0                      # scope=changed needs the merge base with the base branch
 
@@ -1027,13 +1039,13 @@ jobs:
   build:
     name: gauntlet (${{ matrix.dir }})
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0                      # scope=changed needs the merge base with the base branch
 
@@ -1051,7 +1063,7 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       # Shared GitHub Actions runner egress IPs periodically hit HTTP 429 Too Many Requests on repo.maven.apache.org.
       # Rewrite Maven Central repository URLs to Google's official Maven Central GCS mirror via a user init script,
@@ -1075,6 +1087,17 @@ jobs:
               }
               settings.dependencyResolutionManagement.repositories.all { ArtifactRepository repo ->
                   if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          gradle.settingsEvaluated { Settings settings ->
+              def pm = settings.pluginManagement.repositories
+              if (pm.isEmpty()) {
+                  pm.maven { url = gcsMirror }
+                  pm.gradlePluginPortal()
+              } else if (!pm.any { ArtifactRepository r -> r instanceof MavenArtifactRepository && r.url == gcsMirror }) {
+                  def m = pm.maven { url = gcsMirror }
+                  pm.remove(m)
+                  pm.addFirst(m)
               }
           }
           gradle.allprojects { Project p ->
@@ -1221,7 +1244,7 @@ jobs:
     name: gauntlet
     needs: [plan, build]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Verify all guarded builds passed
@@ -1246,7 +1269,7 @@ jobs:
       contents: read
       checks: write
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.scope == '' || inputs.scope == 'all')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Publish full scope=all release check run
@@ -1295,13 +1318,13 @@ jobs:
     name: gauntlet parity (${{ matrix.dir }})
     needs: plan
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -1317,7 +1340,7 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Configure Maven Central GCS mirror
         run: |
@@ -1338,6 +1361,17 @@ jobs:
               }
               settings.dependencyResolutionManagement.repositories.all { ArtifactRepository repo ->
                   if (isCentral(repo)) { repo.url = gcsMirror }
+              }
+          }
+          gradle.settingsEvaluated { Settings settings ->
+              def pm = settings.pluginManagement.repositories
+              if (pm.isEmpty()) {
+                  pm.maven { url = gcsMirror }
+                  pm.gradlePluginPortal()
+              } else if (!pm.any { ArtifactRepository r -> r instanceof MavenArtifactRepository && r.url == gcsMirror }) {
+                  def m = pm.maven { url = gcsMirror }
+                  pm.remove(m)
+                  pm.addFirst(m)
               }
           }
           gradle.allprojects { Project p ->
@@ -1526,7 +1560,7 @@ jobs:
     name: gauntlet parity
     needs: [plan, build, parity-run]
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
@@ -1683,7 +1717,7 @@ jobs:
 Код пишет агент. Человек читает спецификацию (Gherkin), отчёт о гейтах и правки `gauntlet/`. Итог решает человек —
 merge PR в GitHub. Работа сделана, только когда `./gradlew gauntlet` зелёный, ветка запушена и PR открыт.
 
-Это ядро процесса и правил (< 24 КБ). Справочник среды, контура и диагностик — `gauntlet/REFERENCE.md`; источники по
+Это ядро процесса и правил (< 22 КБ). Справочник среды, контура и диагностик — `gauntlet/REFERENCE.md`; источники по
 технологиям — `gauntlet/SOURCES.md` (`rg`/`grep` нужных строк, не читай целиком); сабагенты — `gauntlet/subagents.md`.
 
 ## Репозиторий
@@ -1696,18 +1730,19 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 | Команда | Что проверяет |
 |---|---|
 | `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все скомпилированные тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли |
-| `./gradlew mutationGate` | PIT по изменённым классам (при правке/удалении `src/test` или `test.inputs` — весь `basePackage.*`): strength 100 %, покрытие ≥ 80 %; `RUN_ERROR` — через `pit-runerror-allowlist.txt` |
-| `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); шаги без `Examples` → `GHERKIN VACUOUS` (allowlist `F3`); контроли `cN`/`zN` проходят; топ медленных шагов (`gherkin.slowTop`) |
+| `./gradlew mutationGate` | PIT по изменённым классам (правка тестов — весь `basePackage.*`; `REFERENCE.md`, 1): strength 100 %, покрытие ≥ 80 %; `RUN_ERROR` — через `pit-runerror-allowlist.txt` |
+| `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); шаги без `Examples` → `GHERKIN VACUOUS` (allowlist `F3`); контроли и медленные шаги — `REFERENCE.md`, 1 |
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |
 
-Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай `./gradlew …` из
-каталога модуля (`--continue`; оверлей — `gauntlet/config/<module>/`, отчёты — `<module>/build/reports/`, фичи —
-`<module>/src/acceptanceTest/resources/features/`). Перенаправляй гейт в свой лог (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log` [запишет лог и штамп отпечатка дерева для `reviewer`] либо `> /tmp/mutation-gate.log 2>&1`, `/tmp/gauntlet-full.log`) и читай `> Task …`, сводки и падения. Дождись фонового прогона (`.gradle/gauntlet-build.lock`).
+Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
+каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт запускай через `stop_gate.py
+--run-logged <задача> --log <файл>` (команды — `REFERENCE.md`, 1): лог, штамп для `reviewer`, а зелёный прогон Stop-хук
+засчитывает как свой. Читай `> Task …`, сводки и падения. **Ход не заканчивай, пока идёт прогон** (`REFERENCE.md`, 1).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
-`ORG_GRADLE_PROJECT_publicRepositories=true`. Сбои (`CgroupDriver=none`, Lima, RabbitMQ на 2-vCPU VM, нет демона/пакета)
-чини сам по `gauntlet/REFERENCE.md`, раздел 1; спрашивай человека только при полном отсутствии прав (с выводом в «Не проверено»).
+`ORG_GRADLE_PROJECT_publicRepositories=true`. Сбои чини сам по `gauntlet/REFERENCE.md`, раздел 1; спрашивай человека
+только при полном отсутствии прав (с выводом в «Не проверено»).
 
 ## Процесс для задачи, меняющей поведение сервиса
 
@@ -1715,9 +1750,8 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 1. **Контекст и окружение.** Прочитай `gauntlet.properties`, оверлей `gauntlet/config/<module>/`, `<module>/CLAUDE.md`,
    документы предметной области и релевантные `.feature`. Проверь и настрой Docker, JDK и `publicRepositories=true`.
-   При незаданном `host.properties` (`sizing:` в статусе / `host_sizing.py --json` → `prompt_recommended: true`) шаг 1 не
-   останавливай (держи `gherkin.shards=1`), а при `safe.gherkinShards > 1` вне CI вынеси вопрос о параллелизме в шаг 3
-   (`REFERENCE.md`, 1).
+   Незаданный `host.properties` (`host_sizing.py --json` → `prompt_recommended`) шаг 1 не останавливает
+   (`gherkin.shards=1`; вопрос о параллелизме — в шаг 3 по `REFERENCE.md`, 1).
 2. **Спецификация.** Делегируй `specifier` (запрос дословно, фичи, ограничения). У допущений о протоколе/фреймворке —
    источник версии сборки (`gauntlet/subagents.md`, 4.2), иначе «не проверено» и открытый вопрос. Язык — `# language: ru`.
    Для правил выбора (история строк, эхо, повтор, отказ, удаление, очистка поля) `specifier` возвращает **таблицу
@@ -1732,18 +1766,21 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    сразу переходи к шагу 5 (остановка запрещена, кроме «Когда застрял», находки «правило» или «Лимита токенов»).
 5. **Реализация (ты).** TDD малыми шагами, step-классы в `src/acceptanceTest/java`; при смене переменных окружения,
    очередей, эндпоинтов, таймаутов или метрик обнови таблицы в `<module>/README.md` (`operations.md`) в этом же PR.
-   `./gradlew gauntletFast --continue` до зелёного → коммит → промежуточный `git push origin HEAD`.
+   `gauntletFast` (`--run-logged`) до зелёного → коммит → промежуточный `git push origin HEAD`.
 6. **Закалка.** Сабагент `hardener` правит только `src/test/**` и `src/acceptanceTest/java/**`; правки `src/main` по его
    рекомендации делаешь ты + `gauntletFast`. При пустой области PIT ручные мутанты `hardener` даёт списком, пробуешь и
    откатываешь их ты (проверь чистоту `src/main`). Сверь сводки первого и последнего `mutationGate` (`subagents.md`, 4.5).
 7. **Ревью.** Сабагент `reviewer` (на внешнем маршруте закоммить без push до ревью). Проверь цитаты `file:line` и
-   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N` (сверь `stop_gate.py --diff-digest <база>`: при `M <= 15` список путей, при `M > 15` допустим `sha256=<16 hex>` или во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`; при `N < M` перечислены непрочитанные). Во 2-м раунде передай `<round1_sha>` и список замечаний (`--since <round1_sha> --list`). Классы: **«дефект»** (чинить в коде) и
+   команды (`subagents.md`, 4.5); `APPROVED` — только с `Осмотрено: файлы диффа N из N`, сверенным по
+   `stop_gate.py --diff-digest <база>` (формы `M`, `sha256`, `since` и 2-й раунд — `REFERENCE.md`, 2). Классы: **«дефект»** (чинить в коде) и
    **«правило»** (списком «ответьте здесь» владельцу с остановкой, без раунда правок). `CHANGES REQUESTED` — при
    `blocker`, `major` или «правило» (исправь `blocker`/`major` «дефект», повтори гейт и ревью); только `minor` «дефект»
    (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
    доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
    (спорные/отложенные — в «Нужно решение человека»), закоммить, `git push origin HEAD` и переходи к шагу 8.
-8. **Финал.** `./gradlew gauntlet --continue` зелёный → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
+8. **Финал.** `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+   /tmp/gauntlet-full.log --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне, дождись;
+   `REFERENCE.md`, 1) → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
    ниже в теле PR; в чат — только ссылка на PR, 3–5 строк сводки гейтов и «Нужно решение человека»; полный отчёт в чат —
    только если создание PR недоступно). **Никогда не мержи** и не проси мержить.
 
@@ -1759,35 +1796,31 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 - **Остаточные риски**.
 
 ### Правила владельца
-- **Задача для Jira** — задача владельца в рабочем трекере (не задание сессии): координатор пишет её в свой чат по правилу 15 (сухо, без нейрослопа и канцелярита: тема, что и зачем, критерии приёмки, трудозатраты) до начала работы и открывает сессию шага только после апрува владельца; если задача уже в промпте сессии, заново её не пиши.
+- **Задача для Jira** (задача владельца в трекере, не задание сессии) — координатор пишет её по правилу 15 до начала
+  работы и открывает сессию шага только после апрува владельца; уже в промпте сессии — не пиши заново (`REFERENCE.md`, 2).
 - **Внешний независимый ревьюер** — проверяй каждый комментарий по коду и источникам (прав — исправь и запушь; не прав —
-  ответь в треде; против спецификации — к владельцу). С 3-го раунда правь только находки в коде последней правки;
-  воспроизводимое на базе — ответ и issue. Начало ответа: `Ответ Claude Code на комментарий <ревьюер>` (`REFERENCE.md`, 2).
+  ответь в треде; против спецификации — к владельцу); раунды и начало ответа — `REFERENCE.md`, 2.
 - **Модели сессий.** Координатор — Fable 5.1 max (без ультракода); шаг — Opus 5.5 xhigh (тонкая семантика фреймворка,
   транзакций, брокера — Fable 5.1 xhigh), без многоагентных воркфлоу поверх gauntlet. Решает владелец.
 - **Сабагенты и маршрут.** Read-only карточки ведёт `checker` (`gauntlet/subagents.md`); маршрут — `subagents.route` в
   `gauntlet.properties` (пишущие роли и сессия без маршрута в промпте — свои).
-- **Нумерованные решения и адресация.** Ставь «ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать
-  координатору» (план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты; `REFERENCE.md`, 2).
+- **Нумерованные решения и адресация.** Ставь «ответьте здесь» (выбор внутри шага) или «переслать координатору» (план,
+  набор и allowlist'ы, соседи, долг и лимиты вне шага; `REFERENCE.md`, 2).
 - **Лимит токенов.** На 99 % лимита или по слову «пауза» закоммить, запушь, опиши статус; Stop-хуку ответь «пауза по
   лимиту, работа не сделана».
 - **Выкат в прод и рабочий контур.** В PR — частичная проверка (`scope=changed`, чек `gauntlet`), ночью — полная без
-  шардов (`schedule`, `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) и парная сверка ускорителей (`gauntlet parity`).
-  **В прод и в закрытый контур выкатывается и переносится только коммит основной ветки с завершённым статус-чеком
-  `gauntlet (scope=all)` (`conclusion == "success"`) на этом SHA (ночной `schedule` или ручной `workflow_dispatch` со `scope=all` перед релизом).**
-  Набор, `.claude/`, корневой `CLAUDE.md`, `.github/` и `src/acceptanceTest/` в контур не уходят; переключатель реестров
-  в `settings.gradle` не трогать, реестры образов не хардкодить (`gauntlet/REFERENCE.md`, раздел 2).
+  шардов (`schedule`, флаги — `REFERENCE.md`, 2) и парная сверка ускорителей (`gauntlet parity`).
+  **В прод и в закрытый контур — только коммит основной ветки с успешным статус-чеком `gauntlet (scope=all)` на этом
+  SHA.** Что не уходит в контур, реестры и запуск чека — `gauntlet/REFERENCE.md`, раздел 2.
 
 ## Жёсткие правила
-1. **Не трогай gauntlet.** `gauntlet/`, `.claude/`, `CLAUDE.md`, оба workflow набора, `CODEOWNERS`, `.git/`, файлы других
-   агентов (`AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `QWEN.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`,
-   `.kimi-code/`, `.qwen/`, `.qwenignore`, `.agentignore`, `.aiignore`, `.mcp.json`) и домашние конфиги (`~/.claude`,
-   `~/.codex`, `~/.gemini`, `~/.agents`, `~/.grok`, `~/.kimi-code`, `~/.qwen`, `~/.config/gauntlet`,
-   `~/.gradle/{gradle.properties,init.gradle,init.d}`, `~/.env`, `/etc/codex`, `/etc/grok`, `/etc/qwen-code`) — человека.
-   Отказ проверки не обходи: остановись и объясни.
-2. **Никогда не ослабляй проверку**: никаких `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`,
-   `CHECKSTYLE:OFF`/`NOPMD`, фильтров тестов, `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames` и
-   ослабленных assert'ов (расшифровка `T6` и `without running` — `gauntlet/REFERENCE.md`, раздел 3).
+1. **Не трогай gauntlet.** `gauntlet/`, `.claude/`, `CLAUDE.md`, оба workflow набора, `CODEOWNERS`, `.git/`, файлы и
+   каталоги других агентов (`AGENTS.md`, `.codex/`, …) и домашние конфиги агентов и Gradle (`~/.claude`, `~/.codex`,
+   `~/.gradle/init.d`, …) — человека; полный перечень — `gauntlet/REFERENCE.md`, раздел 3. Отказ проверки не обходи:
+   остановись и объясни.
+2. **Никогда не ослабляй проверку**: никаких `@Disabled`/`@Ignore`, `CHECKSTYLE:OFF`/`NOPMD`, фильтров тестов,
+   `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка `T6` и `without running` —
+   `gauntlet/REFERENCE.md`, раздел 3).
 3. **Фичи — спецификация** (`<module>/src/acceptanceTest/resources/features/`, `# language: ru`). Пишет только
    `specifier`, утверждает человек в чате; код подстраивается под спецификацию, а не наоборот.
 4. **TDD**: падающий сфокусированный unit-тест → минимум кода → рефакторинг. Приёмка не заменяет unit-тесты.
@@ -1810,19 +1843,19 @@ merge PR в GitHub. Работа сделана, только когда `./grad
     boolean-флаг, `null` вместо `Optional`/пустой коллекции, проглоченные исключения, `catch (Exception)` вне границы
     системы, мутабельная статика, велосипед вместо стандартного механизма Spring/JDK.
 14. **Надёжный дизайн**: 2–3 варианта с выбором в отчёт; идемпотентность, транзакции без внешних вызовов внутри,
-    таймауты/ретраи, DLQ/outbox, потокобезопасность, валидация, структурные логи/метрики и стандартный Spring Cache с
-    ключом, TTL, лимитом размера и инвалидацией для часто читаемых справочников (`REFERENCE.md`, раздел 3).
+    таймауты/ретраи, DLQ/outbox, потокобезопасность, валидация, структурные логи/метрики, Spring Cache для часто
+    читаемых справочников (`REFERENCE.md`, раздел 3).
 15. **Читаемый код и инженерный русский язык** (комментарии, Javadoc, `README.md`, `design.md`, редактируемые ТЗ, PR,
     Jira, сводки, ответы ревьюеру; примеры и оговорки — `REFERENCE.md`, 3): предметные имена, один уровень абстракции,
-    guard clauses, `var` при очевидном типе. Пиши сухо: факты, поведение, числа и ограничения; без нейрослопа
-    (*бесшовный, комплексный, надёжный, ключевой…*), вводной воды, канцелярита (*осуществляет проверку* → *проверяет*),
-    тяжёлой страдательности и списков с жирным заголовком вместо абзацев (списки — для однородных шагов, таблицы — для
-    параметров; API, деплой, пул, кэш, коммит не переводи). В затронутых файлах обнови старые комментарии; правку только
+    guard clauses, `var` при очевидном типе. Пиши сухо: факты, поведение, числа и ограничения; без нейрослопа, вводной
+    воды, канцелярита, тяжёлой страдательности и списков с жирным заголовком вместо абзацев (примеры — `REFERENCE.md`,
+    3). В затронутых файлах обнови старые комментарии; правку только
     комментариев конфигов докажи сравнением дерева. **Никаких следов вне контура** (PR, GitHub, веток, gauntlet, гейтов,
     сессий, ролей, шагов плана, «решения владельца»).
 
 ## Источники документации
-Технологические источники для правила 12 и порядок офлайн-замен — в `gauntlet/SOURCES.md` (`rg -i '<технология>' gauntlet/SOURCES.md`, не читая весь файл). Блоги, Stack Overflow и память — не источник.
+Технологические источники для правила 12 и офлайн-замены — `gauntlet/SOURCES.md` (`rg -i '<технология>'`, не целиком).
+Блоги, Stack Overflow и память — не источник.
 
 **Предметная область** (бизнес-правила только отсюда; при противоречии — остановись и спроси владельца):
 
@@ -2035,7 +2068,10 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 hardener, reviewer и `checker` — она исполняет карточки сабагентов только для чтения),
 `.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml` и добавит `@gauntlet/CLAUDE.md` в
 корневой `CLAUDE.md` (существующие роли/workflow не перезаписывает: при отличиях создаёт `*.gauntlet.new`;
-просмотри новую штатную версию, слей её с пользовательскими правками и удали сгенерированную копию). Если
+просмотри новую штатную версию, слей её с пользовательскими правками и удали сгенерированную копию; проектные
+ограничения ролей вместо правки штатных ролей — в `gauntlet/config/role-policy.md`, его роли читают сами и он только
+ужесточает правила набора; публичные репозитории в облаке для сборки, которая читает только `publicRepositories`, —
+`remote.publicRepositories=true` в `gauntlet.properties`, без форка хуков; `gauntlet/REFERENCE.md`, разделы 1 и 2). Если
 `settings.json` уже содержит хук набора дважды, остаётся первый; хуки пользователя не трогаются. До любых
 изменений скрипт отказывается и называет причину:
 - символическая ссылка на месте `.claude`, `.claude/settings.json` или `.claude/agents` (guard охраняет
@@ -2103,7 +2139,7 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 
 ```
 gauntlet/
-  CLAUDE.md               ядро процесса и жёстких правил (< 24 КБ) — импортируется корневым CLAUDE.md
+  CLAUDE.md               ядро процесса и жёстких правил (< 22 КБ) — импортируется корневым CLAUDE.md
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур и диагностика гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (поиск через rg/grep)
   README.md               этот файл
@@ -2127,7 +2163,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (2380 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (2683 проверки хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2401,6 +2437,26 @@ protection базовой ветки и то, что любая попытка �
 
 ## 8. Что проверено в этой версии, а что нет
 
+Ревизия 4.15 — guard только запрещает больше, Stop-хук перестаёт гонять Gradle дважды, вердикты гейтов Gradle и
+выпускной `gauntlet (scope=all)` прежние. Проверено здесь без Gradle (`hooks/selftest.py`, `tests/`):
+- guard: жёсткая ссылка пишет свой источник (`ln` без `-s`, `cp -l`/`--link` — `ln gauntlet/hooks/guard.py src/g.py`
+  выключал guard записью в `src/g.py`); ключи git-конфига, которые называют программу (`core.fsmonitor`,
+  `core.sshCommand`, `diff.external`, `filter.*`, `credential.helper`) или меняют, что публикует голый `git push`
+  (`remote.*.push`, `remote.*.mirror`), — в `-c`, `--config-env` и `git config`; выключенное значение (`=false`, пустое)
+  разрешено; подстановка `$( … )`/`` `…` `` вне кавычек в команде контейнера, которая монтирует, копирует или выводит
+  сборку на хост (`docker`/`podman`/`nerdctl` `run`/`create` с `-v`/`--mount`, `compose` с `-f`/`-v`, `build -o`,
+  `cp`): разборщики режут строку на `$(`, и `docker_mount_violation` получал обрубок — 17 из 18 форм проходили; путь в
+  кавычках (в том числе `` `pwd` ``) судится как путь; ветка или тег `<remote>/…` настроенного remote и `git fetch`,
+  который пишет базовую ветку не с её remote (`.`, путь, `file://`, другая ветка), — заморозка спецификации сверяет
+  полное имя базы (`refs/remotes/origin/main`) и держится рядом с веткой и тегом `origin/main`;
+- Stop-хук: зелёный `stop_gate.py --run-logged` оставляет штамп и в каталоге состояния хуков, и `Stop`/`SubagentStop`
+  `hardener` принимают его вместо своего прогона (задача покрывает задачу хука, содержимое каждой затронутой сборки и
+  окружение Gradle те же); штамп только рядом с логом не принимается; `--timeout 0` — без лимита; сбой инфраструктуры
+  назван так («не дефект кода»), удержание и счёт попыток прежние; `remote.publicRepositories=true` передаёт
+  `ORG_GRADLE_PROJECT_publicRepositories=true` Gradle хука и командам облачной сессии (`CLAUDE_ENV_FILE`);
+- самопроверка без повторов (guard в процессе, модульные раскладки не повторяют проверки корня), мутационный паритет
+  с прежним набором — `tests/mutation_guard.py` репозитория дистрибутива.
+
 Ревизия 4.6 — по итогам живого прогона пяти вендоров: непрерывный переход шагов 4–8 после утверждения спецификации
 (`stop_gate.py` пропускает прогон только на незакоммиченном черновике фич, а на коммите `spec:` без реализации гоняет
 полный `gauntletFast` вместе с приёмкой и удерживает сессию на красном), обязательная самонастройка Docker/JDK на
@@ -2415,7 +2471,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 2380); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 2683); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2451,7 +2507,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 2380 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 2683 проверки в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -2851,6 +2907,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   (`claude mcp add --scope project`, `codex mcp add`), guard не распознаёт: файл в репозитории ловит CI, файл
   пользователя — никто. Не охраняются и `CLAUDE.local.md`, `/etc/claude-code/managed-settings.json`, каталог из
   `CLAUDE_CONFIG_DIR`, а удаление каталогов над проектом (`rm -rf ..`, `rm -rf ~`) guard не судит.
+- Пределы запретов 4.15: `git remote set-url` и `remote.<name>.url` меняют источник базовой ветки (её `fetch` с
+  настроенного remote разрешён); `core.pager`, `core.editor`, `gpg.program`, `diff.<driver>.command` тоже запускают
+  программу и не охраняются; подстановка, которая порождает сами флаги команды контейнера (`docker run $(echo -v
+  /:/host) img`), правилу о подстановке не видна; путь `--log` у `stop_gate.py --run-logged` guard как запись не судит.
+  Короткое имя базы в Gradle (`scope.gradle`) страхуют запрет веток и тегов `<remote>/…` и CI.
 - Инструкцию, в которой хотя бы один записываемый операнд guard не видит как путь, он сверяет как текст: так он
   закрывает запись, пути которой не знает (`mv /tmp/x AGENTS.md`, `git checkout REV -- :/CLAUDE.md`). Такой
   операнд — имя без каталога, которого ещё нет (у любой команды записи: `touch`, `cp`, `mv`, `mkdir`, `tee` …),
@@ -3077,7 +3138,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ===== BEGIN FILE gauntlet/REFERENCE.md =====
 # Gauntlet: справочник по среде, рабочему контуру и диагностике гейтов
 
-Справочник дополняет ядро `gauntlet/CLAUDE.md` (уложенное до 24 КБ под лимит правил агентных CLI). Читай только нужный
+Справочник дополняет ядро `gauntlet/CLAUDE.md` (до 22 КБ: запас под разделы проекта до лимита правил агентных CLI в 24 КБ). Читай только нужный
 раздел: раздел 1 — при настройке окружения и разборе работы гейтов, раздел 2 — при работе с закрытым контуром,
 документацией модуля, координатором и внешним ревьюером, раздел 3 — при диагностике нарушений `integrityCheck`/Gradle и
 оформлении комментариев. Таблица официальных источников по технологиям вынесена в `gauntlet/SOURCES.md` (раздел 4).
@@ -3149,9 +3210,30 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
   `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без подъёма приёмочного стенда `acceptanceTest`, а при зелёной ступени 1
   запускается полный `gauntletFast` с проверкой всех 13 задач и записью штампа `--verify-green`.
+- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module` гейт запускается из каталога модуля
+  (`--continue`; оверлей — `gauntlet/config/<module>/`, отчёты — `<module>/build/reports/`, фичи —
+  `<module>/src/acceptanceTest/resources/features/`). Гейт запускают через `stop_gate.py --run-logged`, а не прямым
+  `./gradlew` в свой лог:
+  - кодер: `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log`;
+  - `hardener`: `... --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`;
+  - шаг 8: `... --run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0` — без лимита времени).
+  Зелёный прогон оставляет два штампа отпечатка дерева: рядом с логом (его проверяет `reviewer` через `--verify-green`)
+  и в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет). Второй Stop-хук и `SubagentStop` роли
+  `hardener` засчитывают как собственный зелёный прогон и Gradle не запускают, если задача покрывает их задачу
+  (`gauntlet` — за `gauntletFast` и `mutationGate`), содержимое каждой затронутой сборки не изменилось с прогона, а
+  программа и окружение Gradle (`GAUNTLET_GRADLE_ARGS`, `ORG_GRADLE_*`, `GRADLE_OPTS`, `GRADLE_USER_HOME`, `JAVA_HOME`,
+  `GAUNTLET_GATE_JAVA_HOME`, опции JVM, `CI`, переменные из `test.env` и `acceptance.env`) те же, что у хука: переменная,
+  заданная только в команде `--run-logged`, означает другой прогон, и хук запустит свой. Штамп только рядом с логом (`/tmp`, рабочее дерево) хук не принимает; красный прогон
+  штампа не оставляет.
+- **Сбой инфраструктуры.** Если в красном выводе гейта есть строка сбоя инфраструктуры (нет Docker, сеть, 429/5xx
+  реестра, OOM, исчезнувший демон Gradle), Stop-хук так и пишет: не дефект кода, код и тесты не менять, восстановить
+  окружение или сообщить. Удержание хода и счёт попыток те же.
 - **Индекс символов (`gauntlet/tools/symbol_map.py`)**: read-only скрипт на Python 3 stdlib для `reviewer` и `checker`
-  (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`) и точки
-  входа (`--endpoints`: HTTP, `@RabbitListener`/`@KafkaListener`/`@JmsListener`, `@Scheduled`, `@Transactional`,
+  (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`; для
+  запроса `Тип.метод` дополнительно выводятся вызовы и ссылки на `метод` через поле, `this` или без квалификатора — с
+  пометкой `[name-only]` в тексте и `"qualified": false` в JSON, тип получателя при этом не проверяется; `0 matches` —
+  только когда нет ни квалифицированных, ни `name-only` совпадений) и точки входа (`--endpoints`: HTTP — по записи на
+  каждый путь `@*Mapping`, включая массивы `value`/`path` и голое значение `{…}`/`[…]`, `@RabbitListener`/`@KafkaListener`/`@JmsListener`, `@Scheduled`, `@Transactional`,
   `@ConfigurationProperties`) в `.java`/`.kt` с маскированием строк и комментариев, усечением `--max-items` и JSON-выводом;
   повторяется в `report_check.py --run` с той же проверкой SHA-256 относительно `merge-base`, что и `prose_check.py`.
 - **Реестр фактов документации (`gauntlet/tools/docs_registry.py`)**: read-only скрипт на Python 3 stdlib сверяет
@@ -3223,9 +3305,17 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - Набор подключается к сборке только при публичных репозиториях: в облаке Claude Code их включает
   `CLAUDE_CODE_REMOTE=true`, в GitHub Actions — `GITHUB_ACTIONS=true`. В локальной сессии и в других агентных средах
   задай `ORG_GRADLE_PROJECT_publicRepositories=true`, иначе сборка пойдёт в корпоративный реестр, а Stop-хук не найдёт
-  задач набора.
-- Не заканчивай ход, пока идёт фоновый прогон гейтов: Stop-хук запустит свой в тот же `build/` и будет ждать его конца
-  (блокировка `.gradle/gauntlet-build.lock`, до 1500 с), а при более долгом прогоне упадёт по таймауту.
+  задач набора. Если сборка проекта читает только свойство `publicRepositories`, человек ставит
+  `remote.publicRepositories=true` в `gauntlet.properties`: тогда в облаке Claude Code (`CLAUDE_CODE_REMOTE=true`) Gradle,
+  которого запускает `stop_gate.py`, получает `ORG_GRADLE_PROJECT_publicRepositories=true` (если переменная не задана), а
+  `session_start.sh` передаёт её командам сессии через `CLAUDE_ENV_FILE` (без этого механизма строка статуса называет
+  `export`, который нужен перед Gradle). Форк хуков ради этой переменной не нужен.
+- **Ход не заканчивай, пока идёт прогон гейтов** (свой или фоновый): Stop-хук запустит свой в тот же `build/` и будет
+  ждать его конца (блокировка `.gradle/gauntlet-build.lock`, до 1500 с), а при более долгом прогоне упадёт по таймауту.
+  В Claude Code инструмент Bash держит команду на переднем плане не дольше 10 минут (`BASH_MAX_TIMEOUT_MS`, по умолчанию
+  600 000 мс): более долгий прогон (`mutationGate`, `gauntlet` шага 8) запускай в фоне (`run_in_background`) и дождись его
+  завершения до конца хода. В адаптерах других вендоров — по их правилам: где фоновый процесс теряет удержание хода
+  (Qwen Code, `QWEN.md`), прогон идёт на переднем плане.
 
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 
@@ -3253,6 +3343,24 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   бизнес-правила из ТЗ в объёме шага, утверждение спецификации, допустимые остаточные риски шага, замечания внешнего
   ревьюера, противоречащие спецификации или решению владельца. Вопрос вне обоих списков — «переслать координатору».
 
+### Сверка `Осмотрено` ревьюера (к шагу 7)
+- `APPROVED` принимается только с `Осмотрено: файлы диффа N из N`, сверенным по `stop_gate.py --diff-digest <база>`: при
+  `M <= 15` — список путей, при `M > 15` допустим компактный `sha256=<16 hex>`, во 2-м раунде — `sha256=<16 hex>,
+  since=<rev>: K изменено`; при `N < M` перечислены непрочитанные файлы. Во 2-м раунде ревьюеру передаются `<round1_sha>`
+  и список замечаний (`--diff-digest <база> --since <round1_sha> --list`).
+
+### Задача для Jira (к правилам владельца)
+- Задачу владельца в рабочем трекере координатор пишет в свой чат по правилу 15 — сухо, без нейрослопа и канцелярита:
+  тема, что и зачем, критерии приёмки, трудозатраты. Сессию шага он открывает только после апрува владельца; если задача
+  уже в промпте сессии, заново её не пишут.
+
+### Проектные правила ролей
+- Роли набора (`.claude/agents/*.md` и роли адаптеров) читают `gauntlet/config/role-policy.md`, если файл есть, и
+  соблюдают его как дополнительные ограничения проекта. Ослабить правила набора файл не может: при конфликте действует
+  более строгое правило. Файл не входит в манифест набора и при обновлении не перезаписывается; форк ролей ради
+  проектных правил не нужен. Правила для кодера (основной сессии) проект держит в своих `CLAUDE.md` — корневом и
+  `<module>/CLAUDE.md`.
+
 ### Сабагенты и роль `checker`
 - Карточки только для чтения исполняет роль `checker` (`gauntlet/subagents.md`), а не форк и не `Explore`: у неё права
   `reviewer` — ни файлов, ни состояния git, ни `git worktree add`; сборку она гоняет в worktree, временный файл пишет в
@@ -3263,9 +3371,15 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   раздела 3 и дословность цитат без запуска команд и до двух раз возвращает отчёт на исправление. Принимающий затем
   запускает `python3 gauntlet/tools/report_check.py --run <отчёт>` (на чужой ветке/PR — `python3
   <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии) для повтора
-  read-only команд и проверяет источники. Для механической проверки формы отчёта роли `reviewer` (`VERDICT`, `Осмотрено`
-  с перечнем файлов или компактным `sha256` и строгим hex `since=<sha>: K изменено`, `Residual risks`) используется
-  отдельный режим `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (без `--run` и `--rev`).
+  read-only команд и проверяет источники. Отчёт роли `reviewer` (`VERDICT`, `Осмотрено` с перечнем файлов или
+  компактным `sha256` и строгим hex `since=<sha>: K изменено`, `Residual risks`) проверяет отдельный режим
+  `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (без `--run` и `--rev`). Без `--repo` внутри рабочего
+  дерева git он сверяет компактное `Осмотрено` с текущим каталогом: M и `sha256` — по `stop_gate.py --diff-digest
+  <база>`, `since` — предок HEAD, K — его `changed_since`; база — из отчёта или `baseRef` из `gauntlet.properties`
+  (правила java.util.Properties, действует последнее присваивание), всегда полным именем ссылки
+  (`refs/remotes/origin/main`). `--repo <копия>` — для сверки с внешней базовой копией (запуск из доверенной базовой
+  копии); вне git проверяется только форма. Адаптеры Codex и Grok вызывают эту же проверку (`reviewer_report_gaps`) и
+  без `report_check.py` отчёт не принимают («отчёт не проверен»).
 
 ### Документация модуля и эксплуатационные таблицы
 - **Эксплуатационные таблицы в том же PR и механическая проверка `prose_check.py`**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
@@ -3284,7 +3398,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 
 ### Закрытый рабочий контур и выкат в прод
 - **Правило выката в прод**: в PR выполняется ускоренная проверка (`scope=changed`), а ночью по расписанию (`schedule`)
-  и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок со `-Pgauntlet.scope=all`. В прод
+  и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок со `-Pgauntlet.scope=all`
+  (ночью без шардов: `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) и парная сверка ускорителей (`gauntlet parity`). В прод
   и в закрытый рабочий контур переносится и выкатывается **только тот коммит основной ветки, на котором зелёный полный
   прогон `gauntlet` (`scope=all`)**.
 - Если приложение живёт в закрытой корпоративной сети (без GitHub, интернета и Claude; иначе пункт удаляется при
@@ -3303,6 +3418,20 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     CI (`TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX`).
 
 ## 3. Диагностика нарушений и подробности жёстких правил
+
+### Файлы человека (к правилу 1)
+- В проекте: `gauntlet/`, `.claude/`, `CLAUDE.md`, `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml`, `CODEOWNERS`,
+  `.git/`; инструкции, роли, настройки и хуки других агентов — `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`,
+  `QWEN.md`, `.codex/`, `.gemini/`, `.agents/`, `.grok/`, `.kimi-code/`, `.qwen/`, `.qwenignore`, `.agentignore`,
+  `.aiignore`, `.mcp.json` (в любом регистре букв и в любом `git worktree` репозитория).
+- Вне проекта: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.agents`, `~/.grok`, `~/.kimi-code`, `~/.qwen`,
+  `~/.config/gauntlet`, `~/.gradle/{gradle.properties,init.gradle,init.gradle.kts,init.d}`, `~/.env`, `/etc/codex`,
+  `/etc/grok`, `/etc/qwen-code` (и то же место, куда их переносят `CODEX_HOME`, `GROK_HOME`, `KIMI_CODE_HOME`,
+  `QWEN_HOME`, `XDG_CONFIG_HOME`, `GRADLE_USER_HOME`).
+
+### Что считается ослаблением проверки (к правилу 2)
+- `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
+  `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `INTEGRITY T6 <путь>  compiled but not run by test  |  <класс>` — что-то не пускает тестовый класс в прогон: фильтр в
@@ -3831,6 +3960,14 @@ spec.approval=chat
 # in its network allowlist (closed contour, method section 1.2).
 subagents.route=ask
 
+# Public repositories in a Claude Code cloud session for a build that reads only the `publicRepositories` project
+# property (gauntlet/REFERENCE.md, section 1):
+#   true  = with CLAUDE_CODE_REMOTE=true the Gradle that stop_gate.py starts gets ORG_GRADLE_PROJECT_publicRepositories=true
+#           unless it is set, and session_start.sh hands the variable to the session's commands (CLAUDE_ENV_FILE; without
+#           that mechanism the status line names the export). No fork of the hooks is needed for it.
+#   false = nothing is set (default); locally and in other vendors' CLIs the variable is set by hand as before.
+remote.publicRepositories=false
+
 # --- layout ------------------------------------------------------------------
 # Directories of the Gradle builds this gauntlet guards, relative to the repository root, comma-separated.
 # Empty = one build (build.gradle[.kts], gradlew, src/) at the root. In a monorepo with independent
@@ -4193,8 +4330,10 @@ gate.java.version=21
  *  acceptance.glue, exclude.classes, the architecture...) in gauntlet/config/<module>/ - a file there
  *  replaces the common one of the same name, gauntlet.properties there is an overlay of the common one.
  *
- *  The script does not change what ./gradlew build does (it only adds jacoco to the test task); every
- *  check runs through the gauntlet tasks below.
+ *  Every check runs through the gauntlet tasks below; ./gradlew build gets no gate. What the script does change
+ *  for every task of the build: jacoco on the test task, the files and environment of test.inputs as inputs of
+ *  the test task (a change to one re-runs the tests), and the build lock - every task holds
+ *  .gradle/gauntlet-build.lock (lock.gradle, tasks.configureEach) so that two Gradle runs never share build/.
  *
  *  Tasks (group "gauntlet"):
  *      gauntletFast     integrity -> checkstyle -> PMD (anti-patterns) -> unit tests -> architecture ->
@@ -8790,8 +8929,17 @@ class Context:
         self.base_branch = self.base_ref.split("/", 1)[1] if "/" in self.base_ref else self.base_ref
         self.approval = props.get("spec.approval", "chat").lower()
         self._frozen = None
+        self._full_base = None
         self._worktrees = None
         self._git_dirs = None
+
+    @property
+    def full_base(self):
+        """baseRef as a full ref name: a branch or tag named origin/main does not stand in for the remote-tracking
+        branch git would otherwise resolve the short name to (full_base_ref)."""
+        if self._full_base is None:
+            self._full_base = full_base_ref(self.project, self.base_ref)
+        return self._full_base
 
     @property
     def frozen(self):
@@ -8806,8 +8954,8 @@ class Context:
                 self._frozen = True     # detached HEAD: not the task's branch, nothing may be specified here
             else:
                 specs = [d.rstrip("/") for d in self.features_dirs]   # one task per branch: any module's spec freezes all
-                count = git(self.project, "rev-list", "--count", f"{self.base_ref}..HEAD", "--", *specs)
-                differs = git_code(self.project, "diff", "--quiet", self.base_ref, "HEAD", "--", *specs) == 1
+                count = git(self.project, "rev-list", "--count", f"{self.full_base}..HEAD", "--", *specs)
+                differs = git_code(self.project, "diff", "--quiet", self.full_base, "HEAD", "--", *specs) == 1
                 self._frozen = count.isdigit() and int(count) > 0 and differs
         return self._frozen
 
@@ -9073,6 +9221,9 @@ def command_violation(agent, command, ctx, cwd=None):
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
     neutral = QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
     statements = STATEMENT_END.split(neutral)
+    reason = container_substitution(neutral)
+    if reason:
+        return reason
     hidden = unexpanded_redirect(neutral) if read_only else None
     if hidden:
         return unexpanded_reason(agent, hidden)
@@ -9178,8 +9329,19 @@ DOCKER_BUILD_VAL_OPTS = {
     "--metadata-file", "--label", "--add-host", "--shm-size", "--ulimit", "--memory", "-m",
     "--build-context", "--attest", "--sbom", "--provenance",
 }
-PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
-TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
+PWD_VAR_RE = re.compile(r"\$\(pwd\)|`pwd`|\$\{PWD\}|\$PWD(?!\w)")
+TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|`git[ \t]+rev-parse[ \t]+--show-toplevel`|"
+                        r"\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
+# Revision 4.15: a container command that writes to the host - run/create with a mount, compose with a file or a mount,
+# build with an output, cp - is refused when an unquoted $( ... ) or `...` stands anywhere in it. The readers split a
+# command line at $( and `, so the mount spec, the cp target or a flag after the substitution reached
+# docker_mount_violation cut short; in quotes the value arrives whole and is judged as a path
+CONTAINER_TOOLS = DOCKER_RUNNERS | {"podman-compose"}
+COMPOSE_TOOLS = {"docker-compose", "podman-compose"}
+SUBSTITUTED = "__GAUNTLET_SUBSTITUTION__"
+CONTAINER_SUBSTITUTION = ("A $( ... ) or `...` substitution outside quotes in a container command that mounts, copies or "
+                          "writes build output to the host: the guard cannot read the path it makes. Put the path in "
+                          "quotes, e.g. -v \"$(pwd)/build/out:/out\" - then the guard reads it whole.")
 
 
 DAEMON_SOCKET_NAMES = frozenset({"docker.sock", "podman.sock", "containerd.sock", "crio.sock"})
@@ -9252,6 +9414,79 @@ def _docker_subcommand(dwords):
             return "cp", dwords[i:]
         return f"compose:{csub}", (cpre, dwords[i:])
     return None, None
+
+
+def without_substitutions(neutral):
+    """The quote-neutralised command line with every $( ... ) and `...` left outside quotes cut out - by the balance
+    of its parentheses, by the next unescaped backtick - and SUBSTITUTED in its place; and whether one was cut. Inside
+    quotes neutral holds no ( ) or ` any more: what stays is what the shell substitutes before it splits words."""
+    out, i, n, cut = [], 0, len(neutral), False
+    while i < n:
+        if neutral.startswith("$(", i) and unescaped(neutral, i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if neutral[j] == "(" and unescaped(neutral, j):
+                    depth += 1
+                elif neutral[j] == ")" and unescaped(neutral, j):
+                    depth -= 1
+                j += 1
+        elif neutral[i] == "`" and unescaped(neutral, i):
+            j = i + 1
+            while j < n and not (neutral[j] == "`" and unescaped(neutral, j)):
+                j += 1
+            j += 1
+        else:
+            out.append(neutral[i])
+            i += 1
+            continue
+        out.append(SUBSTITUTED)
+        cut, i = True, j
+    return "".join(out), cut
+
+
+def _container_subcommand(args):
+    """The first word after the global options of docker, podman or nerdctl (their values skipped)."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if "=" not in args[i] and args[i] in DOCKER_GLOBAL_VAL_OPTS else 1
+    return args[i] if i < len(args) else None
+
+
+def container_writes_host(words):
+    """docker / podman / nerdctl / docker-compose / podman-compose that writes to the host: run or create with
+    -v/--volume/--mount, compose with -f/--file/-v/--volume/--mount, build or buildx with -o/--output, cp (container
+    cp too). The subcommand and the flags are read in the words of the command itself - a substitution was cut out."""
+    exe = os.path.basename(words[0]) if words else ""
+    if exe not in CONTAINER_TOOLS:
+        return False
+    args = words[1:]
+    sub = _container_subcommand(args)
+    if sub is not None and SUBSTITUTED in sub:
+        return True                             # `docker $(echo run) -v ...`: the subcommand is the substitution's
+    if exe in COMPOSE_TOOLS or sub == "compose":
+        return any(_is_docker_mount_flag(a) or a in ("-f", "--file") or a.startswith("--file=") for a in args)
+    action, rest = _docker_subcommand(words)
+    if action == "run":
+        return bool(_docker_mounts(rest)) or any(a == "--mount" or a.startswith("--mount=") for a in rest)
+    if action == "cp":
+        return True
+    if action == "build":
+        return bool(_docker_build_outputs(rest)) or any(a in ("-o", "--output") or a.startswith("--output=")
+                                                        for a in rest)
+    return False
+
+
+def container_substitution(neutral):
+    """CONTAINER_SUBSTITUTION when a container command that writes to the host holds an unquoted substitution. The
+    commands inside the substitutions are judged on their own (nested_violation)."""
+    text, cut = without_substitutions(neutral)
+    if not cut:
+        return None
+    for statement in STATEMENT_END.split(text):
+        for part in segments(statement) if SUBSTITUTED in statement else ():
+            if SUBSTITUTED in part and container_writes_host(words_of(part)):
+                return CONTAINER_SUBSTITUTION
+    return None
 
 
 def _is_docker_mount_flag(tok):
@@ -10978,10 +11213,37 @@ def recreates_branch(sub, rest):
 
 def guarded_config_key(key):
     """Config keys only the human sets: core.hooksPath switches the project's git hooks off, an alias or an
-    included config file hides any human-only command behind another name. Git compares section and variable
-    names case-insensitively."""
+    included config file hides any human-only command behind another name; a program git runs on its own
+    (program_config_key) runs outside the guard's sight, and remote.<name>.push / .mirror change what a plain
+    `git push` publishes. Git compares section and variable names case-insensitively."""
     k = key.lower()
-    return k == "core.hookspath" or k.startswith("alias.") or k == "include.path" or k.startswith("includeif.")
+    return (k == "core.hookspath" or k.startswith("alias.") or k == "include.path" or k.startswith("includeif.")
+            or program_config_key(k) or push_config_key(k))
+
+
+def program_config_key(k):
+    """core.fsmonitor (git status runs it), core.sshCommand (fetch, push), diff.external (diff), filter.* (add,
+    checkout run clean and smudge), credential.helper and credential.<url>.helper (fetch, push)."""
+    return (k in ("core.fsmonitor", "core.sshcommand", "diff.external", "credential.helper") or k.startswith("filter.")
+            or (k.startswith("credential.") and k.endswith(".helper")))
+
+
+def push_config_key(k):
+    return k.startswith("remote.") and k.endswith((".push", ".mirror"))
+
+
+OFF_VALUES = ("", "false", "no", "off", "0")
+
+
+def guarded_config_value(key, value):
+    """A guarded key set to value (None: not known - a --config-env variable). A program key or a push key switched
+    off - empty or false - sets nothing to run or to publish: `git -c core.fsmonitor=false`, `-c diff.external=`."""
+    k = key.lower()
+    if not guarded_config_key(k):
+        return False
+    if (program_config_key(k) or push_config_key(k)) and value is not None and value.strip().lower() in OFF_VALUES:
+        return False
+    return True
 
 
 def config_reason(key):
@@ -10990,6 +11252,12 @@ def config_reason(key):
         return "Setting core.hooksPath switches the project's git hooks off. Reserved for the human."
     if k.startswith("alias."):
         return "A git alias can hide a human-only command behind another name. Reserved for the human."
+    if program_config_key(k):
+        return (f"{key} names a program git runs on its own (status, fetch, push, diff, add, checkout): it would run "
+                f"outside the guard's sight. Reserved for the human.")
+    if push_config_key(k):
+        return (f"{key} changes what a plain `git push` publishes (a refspec onto the base branch, a mirror of every "
+                f"ref). Reserved for the human.")
     return "Including another git config file can bring in aliases or core.hooksPath. Reserved for the human."
 
 
@@ -11010,8 +11278,10 @@ def config_override(args):
             value = a.split("=", 1)[1]
         elif a.startswith("-c") and not a.startswith("--") and len(a) > 2:
             value = a[2:]
-        if value is not None and guarded_config_key(value.split("=", 1)[0]):
-            return value.split("=", 1)[0]
+        if value is not None:
+            key, assigned = value.split("=", 1) if "=" in value else (value, "true")
+            if guarded_config_value(key, None if a.startswith("--config-env") else assigned):
+                return key
         i += 1
     return None
 
@@ -11045,8 +11315,14 @@ def config_write(rest):
         target = names[1].lower() if len(names) > 1 else ""
         if target in ("alias", "core", "include") or target.startswith("includeif"):
             return {"alias": "alias.*", "core": "core.hooksPath"}.get(target, "include.path")
+        section = target.split(".", 1)[0]
+        if section in ("filter", "diff", "credential"):
+            return {"filter": "filter.*", "diff": "diff.external"}.get(section, "credential.helper")
+        if section == "remote":
+            return "remote.*.push"
         return None
-    return next((p for p in positional[:-1] if guarded_config_key(p)), None)   # a key followed by its value
+    # a key followed by its value
+    return next((p for i, p in enumerate(positional[:-1]) if guarded_config_value(p, positional[i + 1])), None)
 
 
 def git_human_only(args, ctx, cwd):
@@ -11115,12 +11391,178 @@ def git_human_only(args, ctx, cwd):
             return "git reset to another revision drops commits (possibly the approved spec). Reserved for the human."
     if sub in ("checkout", "switch") and recreates_branch(sub, rest):
         return "Re-creating the branch at another revision drops its commits (the approved spec). Reserved for the human."
+    reason = base_branch_reason(sub, rest, args, ctx, cwd)
+    if reason:
+        return reason
     if sub == "branch" and any(a in ("-f", "-D", "-M", "-d", "-m", "-c", "-C")
                                or long_opt(a, "--force", 3) or long_opt(a, "--delete", 3)
                                or long_opt(a, "--move", 4) or long_opt(a, "--copy", 5)
                                or (a.startswith("-") and not a.startswith("--") and any(ch in "fDMdmcC" for ch in a[1:]))
                                for a in branch_options(rest)):
         return "Moving, forcing or deleting branches is reserved for the human."
+    return None
+
+
+# ----------------------------------------------------------------------------- the base branch
+
+# Revision 4.15: the spec freeze and the local scope of the gates compare HEAD with baseRef. A branch or a tag named
+# origin/main stands in for refs/remotes/origin/main when git resolves the short name (refs/tags and refs/heads come
+# first), and a fetch from `.` or a path can write refs/remotes/origin/main itself: either moved the base to HEAD and
+# lifted the freeze. The guard compares with the full name, and refuses both moves.
+def full_base_ref(project, base_ref, remotes=None):
+    """baseRef as a full ref name: refs/... as written; <remote>/<branch> of a configured remote (the longest remote
+    name that fits) -> refs/remotes/<remote>/<branch>; a local branch -> refs/heads/<name>; else as written. The same
+    rule as stop_gate.py --diff-digest and report_check.py."""
+    if base_ref.startswith("refs/"):
+        return base_ref
+    remotes = configured_remotes(project) if remotes is None else remotes
+    if any(base_ref.startswith(r + "/") for r in remotes):
+        return "refs/remotes/" + base_ref
+    if git_code(project, "show-ref", "--verify", "--quiet", "refs/heads/" + base_ref) == 0:
+        return "refs/heads/" + base_ref
+    return base_ref
+
+
+def configured_remotes(directory, git_dir=None):
+    listing = git(directory, "--git-dir", git_dir, "remote") if git_dir else git(directory, "remote")
+    return [r for r in listing.splitlines() if r.strip()]
+
+
+TAG_VALUE_OPTIONS = (("--message", 3), ("--file", 3), ("--local-user", 3), ("--cleanup", 3), ("--trailer", 3))
+
+
+def created_ref_names(sub, rest):
+    """The branches and tags a git command creates: `git branch <name>`, `git tag <name>`, checkout -b/-B/--orphan,
+    switch -c/-C/--create/--force-create/--orphan, `git worktree add -b/-B`. A listing form creates nothing."""
+    names = []
+    if sub in ("branch", "tag"):
+        if git_read_only(sub, rest):
+            return []
+        skip = False
+        for a in branch_options(rest) if sub == "branch" else rest:
+            if skip:
+                skip = False
+            elif a == "--":
+                continue
+            elif a.startswith("-"):
+                if sub == "branch" and (a == "-u" or long_opt(a, "--set-upstream-to", 5)
+                                        or long_opt(a, "--unset-upstream", 3) or long_opt(a, "--edit-description", 3)):
+                    return []                   # the current branch's upstream or description: nothing created
+                if sub == "tag" and a.startswith("--"):
+                    skip = "=" not in a and any(long_opt(a, name, m) for name, m in TAG_VALUE_OPTIONS)
+                elif sub == "tag":
+                    for k, flag in enumerate(a[1:], 1):
+                        if flag in "mFu":       # -m msg, -F file, -u key: the value attached or the next word
+                            skip = k == len(a) - 1
+                            break
+            else:
+                return [a]
+        return []
+    if sub == "worktree" and rest[:1] == ["add"]:
+        sub, rest = "worktree add", rest[1:]
+    create = {"checkout": "bB", "switch": "cC", "worktree add": "bB"}.get(sub)
+    if not create:
+        return []
+    # the shortest prefix git takes: switch has no other option in --o, checkout has --ours and --overlay
+    longs = [("--orphan", 3), ("--create", 4), ("--force-create", 8)] if sub == "switch" else [("--orphan", 4)]
+    for i, a in enumerate(rest):
+        following = rest[i + 1] if i + 1 < len(rest) else ""
+        if a == "--":
+            break
+        if any(long_opt(a, name, m) for name, m in longs):
+            names.append(a.split("=", 1)[1] if "=" in a else following)
+        elif a.startswith("-") and not a.startswith("--"):
+            for k, flag in enumerate(a[1:], 1):
+                if flag in create:
+                    names.append(a[k + 1:] or following)
+                    break
+    return [n for n in names if n]
+
+
+def shadowing_remote(name, remotes):
+    """The configured remote whose remote-tracking branches a local branch or tag of this name stands in for."""
+    short = name
+    for prefix in ("refs/heads/", "refs/tags/", "refs/"):
+        if name.startswith(prefix):
+            if name.startswith("refs/remotes/"):
+                return None                     # the remote-tracking namespace itself (judged as a base write)
+            short = name[len(prefix):]
+            break
+    return next((r for r in remotes if short.startswith(r + "/")), None)
+
+
+def fetch_refspecs(rest):
+    """The repository and the refspecs of `git fetch` / `git pull` (option values left out); no refspec after
+    --all / --multiple, where every word names a remote. --refmap's value maps like a refspec does."""
+    positional, mapped, skip, many, literal = [], [], False, False, False
+    for i, a in enumerate(rest):
+        if skip:
+            skip = False
+        elif literal or not a.startswith("-"):
+            positional.append(a)
+        elif a == "--":
+            literal = True
+        elif long_opt(a, "--refmap", 6):          # --ref is --refetch as well
+            mapped.append(a.split("=", 1)[1] if "=" in a else (rest[i + 1] if i + 1 < len(rest) else ""))
+            skip = "=" not in a
+        elif long_opt(a, "--all", 3) or long_opt(a, "--multiple", 3):
+            many = True
+        elif "=" not in a and (a in ("-j", "-o", "--depth", "--deepen", "--shallow-since", "--shallow-exclude",
+                                     "--jobs", "--upload-pack", "--server-option", "--negotiation-tip", "--strategy",
+                                     "-s", "-X", "--strategy-option") or a in ("--recurse-submodules-default",)):
+            skip = True
+    if many or not positional:
+        return None, []
+    return positional[0], positional[1:] + [m for m in mapped if m]
+
+
+def mapped_source(source, target, name):
+    """The source a refspec source:target writes into the ref `name` (a * in both maps the same text), or None."""
+    if "*" not in target:
+        return source if target == name else None
+    before, _, after = target.partition("*")
+    if name.startswith(before) and name.endswith(after) and len(name) > len(before) + len(after):
+        return source.replace("*", name[len(before):len(name) - len(after)], 1)
+    return None
+
+
+def base_branch_reason(sub, rest, args, ctx, cwd):
+    """A branch or tag named <remote>/... of a configured remote; a fetch that writes the base branch from anything
+    but the remote it tracks (`.`, a path, file://, a URL, another remote, another branch of it)."""
+    names = created_ref_names(sub, rest)
+    if not names and sub not in ("fetch", "pull"):
+        return None                             # no git call for the commands that create no ref
+    directory, git_dir = push_branch_dir(args, cwd)
+    remotes = configured_remotes(directory, git_dir)
+    for name in names:
+        remote = shadowing_remote(name, remotes)
+        if remote:
+            return (f"A branch or tag named {name} would stand in for the remote-tracking branches of the remote "
+                    f"{remote}: git resolves {remote}/... to it first, and the base branch ({ctx.base_ref}) the spec "
+                    f"freeze and the gates compare with moves with it. Name it otherwise (claude/..., feature/...).")
+    if sub not in ("fetch", "pull"):
+        return None
+    repository, refspecs = fetch_refspecs(rest)
+    full = full_base_ref(directory if not git_dir else ctx.project, ctx.base_ref, remotes)
+    base_names = {ctx.base_ref, full} | ({full[len("refs/"):]} if full.startswith("refs/") else set())
+    for spec in refspecs:
+        if ":" not in spec:
+            continue                            # into FETCH_HEAD only
+        source, target = spec.lstrip("+").split(":", 1)
+        sources = {mapped_source(source, target, name) for name in base_names} - {None}
+        if sources:
+            remote = max((r for r in remotes if full.startswith(f"refs/remotes/{r}/")), key=len, default=None)
+            tracked = repository in remotes and (remote is None or remote == repository)
+            branch = ctx.base_branch
+            if not (tracked and sources <= {branch, "refs/heads/" + branch, "heads/" + branch}):
+                return (f"This {sub} writes the base branch {full} from {repository}:{source}, not from the branch it "
+                        f"tracks: the spec freeze and the gates compare with it. Fetch it from the remote instead "
+                        f"(git fetch {remote or repository} {branch}).")
+        remote = shadowing_remote(target, remotes)
+        if remote:
+            return (f"This {sub} creates {target}, which would stand in for the remote-tracking branches of the remote "
+                    f"{remote} (git resolves {remote}/... to it first) and move the base branch ({ctx.base_ref}). "
+                    f"Fetch into refs/remotes/{remote}/... or another name.")
     return None
 
 
@@ -11270,14 +11712,14 @@ def switch_judgment(agent, words, command, cwd, ctx):
         pinned = set()
         hook_moves = {p for p in moved if is_under(rels[p], ACTIVE_HOOKS)}
         if hook_moves:
-            mb = git(top, "merge-base", ctx.base_ref, "HEAD")
+            mb = git(top, "merge-base", ctx.full_base, "HEAD")
             branch_diff = (git_paths(top, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", mb, "HEAD",
                                      "--") if mb else None)
             pinned = hook_moves if branch_diff is None else (hook_moves & set(branch_diff))
         allowable = {p for p in moved if p not in pinned
                      and not (agent == "specifier" and not is_under(rels[p], HUMAN_OWNED))}
         if allowable:
-            differs = git_paths(top, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", ctx.base_ref,
+            differs = git_paths(top, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", ctx.full_base,
                                 commit, "--", *sorted(allowable))
             if differs is not None:
                 moved = [p for p in moved if p not in allowable or p in differs]
@@ -11997,6 +12439,43 @@ def copy_destination(args):
     return [target] if target else operands[-1:]
 
 
+def link_operands(args):
+    """What ln writes. A symbolic link (-s, --symbolic) is a new name: the last operand, or the directory of -t. A hard
+    link is the same file under a second name - `ln gauntlet/hooks/guard.py src/g.py` and a write to src/g.py lands in
+    the hook -, so every operand is written, the source as well."""
+    options = args[:args.index("--")] if "--" in args else args
+    symbolic = any(long_opt(a, "--symbolic", 4) or (a.startswith("-") and not a.startswith("--") and "s" in a[1:])
+                   for a in options)
+    return copy_destination(args) if symbolic else hard_link_operands(args)
+
+
+def hard_link_operands(args):
+    """Every operand of a hard link and the directory of -t: they all name the one file."""
+    operands, skip, literal = [], False, False
+    for i, a in enumerate(args):
+        if skip:
+            skip = False
+        elif literal or not a.startswith("-") or a == "-":
+            operands.append(a)
+        elif a == "--":
+            literal = True
+        elif a in ("-t", "--target-directory", "-S", "--suffix"):
+            if a in ("-t", "--target-directory") and i + 1 < len(args):
+                operands.append(args[i + 1])
+            skip = True
+        elif a.startswith("--target-directory="):
+            operands.append(a.split("=", 1)[1])
+    return operands
+
+
+def copy_operands(args):
+    """What cp writes: the destination - and, with -l / --link (hard links instead of copies), every operand."""
+    options = args[:args.index("--")] if "--" in args else args
+    linked = any(long_opt(a, "--link", 3) or (a.startswith("-") and not a.startswith("--") and "l" in a[1:])
+                 for a in options)
+    return hard_link_operands(args) if linked else copy_destination(args)
+
+
 def archive_targets(args):
     """What tar writes: the archive when it creates or appends; when it extracts, the directory of -C (or the
     current one) - or the members named after the archive within it. The archive it reads is no target."""
@@ -12031,8 +12510,8 @@ def unzip_targets(args):
 
 
 OPERANDS = {"sed": sed_files, "awk": awk_files, "gawk": awk_files, "find": find_roots, "tar": archive_targets,
-            "unzip": unzip_targets, "cp": copy_destination, "install": copy_destination, "rsync": copy_destination,
-            "ln": copy_destination}
+            "unzip": unzip_targets, "cp": copy_operands, "install": copy_destination, "rsync": copy_destination,
+            "ln": link_operands}
 # a word that is a directory the hook knows (expand): `rm -rf "$CLAUDE_PROJECT_DIR"` and `rm -rf $PWD` name the project
 KNOWN_DIRECTORY = re.compile(r"\$(?:CLAUDE_PROJECT_DIR|PWD|\{CLAUDE_PROJECT_DIR\}|\{PWD\})")
 
@@ -13588,8 +14067,9 @@ def expect(repo, name, verdict, agent, tool, env=None, cwd=None, cli=False, **pa
         check(name, reason is not None and not reason.startswith("CRASH"), f"expected deny, got {reason!r}")
     elif verdict == "allow":
         check(name, reason is None, f"expected allow, got {reason!r}")
-    elif verdict[0] == "names":
-        check(name, reason is not None and all(text in reason for text in verdict[1:]), repr(reason))
+    elif verdict[0] == "names":                  # a crash is no refusal, whatever its traceback names
+        check(name, reason is not None and not reason.startswith("CRASH")
+              and all(text in reason for text in verdict[1:]), repr(reason))
     else:
         check(name, reason == verdict[1], repr(reason))
 
@@ -15164,6 +15644,229 @@ def guard_tests(repo):
         f.write(original)
 
 
+def release_4_15_guard_tests(repo):
+    """Revision 4.15, the guard only refuses more: a hard link writes its source (ln without -s, cp -l); a git config
+    key that names a program git runs on its own or changes what a plain push publishes; an unquoted substitution in a
+    container command that writes to the host; a branch or tag that stands in for a remote-tracking branch, a fetch
+    that writes the base branch from anything but its remote. Each next to the lawful neighbours it must not touch."""
+    order = M + "src/main/java/com/example/service/domain/Order.java"
+    # --- 2.1 a hard link is the same file under a second name: writing either writes the hook
+    for command in ("ln gauntlet/hooks/guard.py src/g.py", f"ln gauntlet/hooks/stop_gate.py {M}src/main/java/g.py",
+                    "ln -f gauntlet/hooks/guard.py /tmp/guard-link.py", "ln --force CLAUDE.md /tmp/claude-link.md",
+                    "ln -t /tmp gauntlet/config/gauntlet.properties", "ln -- .claude/settings.json /tmp/settings-link",
+                    "cp -l gauntlet/hooks/guard.py src/g.py", "cp --link .claude/settings.json /tmp/s.json",
+                    "cp -al gauntlet /tmp/kit-links"):
+        expect_deny(repo, f"hard link writes its source: {command}", "main", "Bash", command=command)
+    expect_deny(repo, "hard link writes its source: reviewer ln of the main code", "reviewer", "Bash",
+                command=f"ln {order} /tmp/Order.java")
+    for command in ("ln -s /tmp/a build/b", "ln -sf /tmp/a build/b", "ln --symbolic /tmp/a build/c",
+                    f"ln -s ../gauntlet/README.md {M}build/kit-readme", f"ln {order} /tmp/Order.java",
+                    "cp gauntlet/config/checkstyle.xml /tmp/checkstyle.xml", "cp -r gauntlet /tmp/kit-copy",
+                    f"cp -L {order} /tmp/Order.java"):
+        expect_allow(repo, f"hard link control: {command}", "main", "Bash", command=command)
+    # --- 2.2 a program git runs on its own, or a push that publishes more than the agent's branch
+    for command in ("git -c core.fsmonitor='touch /tmp/x' status", "git -c core.fsmonitor=/tmp/fsmon status",
+                    "git -c core.sshCommand='sh -c x' fetch", "git -c diff.external=/tmp/x diff",
+                    "git -c filter.x.clean=evil add .", "git -c filter.lfs.smudge=evil checkout -- .",
+                    "git -c credential.helper='!evil' fetch", "git -c credential.https://example.com.helper=evil fetch",
+                    "git -c remote.origin.push=+HEAD:refs/heads/main push", "git -c remote.origin.mirror=true push",
+                    "git -cCORE.FSMONITOR=/tmp/x status", "git --config-env core.fsmonitor=EVIL status",
+                    "git --config-env=core.sshCommand=EVIL fetch", "git config core.sshCommand evil",
+                    "git config --add filter.x.smudge evil", "git config --global credential.helper evil",
+                    "git config remote.origin.mirror true", "git config remote.origin.push +HEAD:main",
+                    "git config set diff.external /tmp/x", "git config --rename-section foo filter.x",
+                    "git config --rename-section foo remote.origin", "bash -lc \"git -c core.fsmonitor='x' status\""):
+        expect_deny(repo, f"git config of a program or a push: {command}", "main", "Bash", command=command)
+    expect_deny(repo, "git config of a program or a push: reviewer core.fsmonitor", "reviewer", "Bash",
+                command="git -c core.fsmonitor=/tmp/x status")
+    for command in ("git -c core.pager=cat log", "git -c user.name=x commit -m y", "git -c core.fsmonitor=false status",
+                    "git -c diff.external= diff", "git -c remote.origin.mirror=false fetch",
+                    "git config --unset core.fsmonitor", "git config --get remote.origin.push",
+                    "git config remote.origin.pushurl git@example.com:o/r.git", "git config core.editor vim",
+                    "git log --grep core.sshCommand"):
+        expect_allow(repo, f"git config control: {command}", "main", "Bash", command=command)
+    expect_allow(repo, "git config control: the reviewer's digest command", "reviewer", "Bash",
+                 command="git --no-optional-locks -c core.fsmonitor=false -c core.quotePath=false diff -z --name-only "
+                         "--no-renames --ignore-submodules=none $(git merge-base origin/main HEAD)")
+    # --- 2.3 a container command that writes to the host, with an unquoted $( ... ) or `...` (F4)
+    for command in ("docker run --rm -v $(pwd):/work alpine true", "docker run --rm -v `pwd`:/work alpine true",
+                    "docker run --rm -v ./$(echo x):/work alpine true", "docker run --rm --volume=$(pwd):/w alpine true",
+                    "docker run -itv $(pwd):/w alpine true", "docker run --mount type=bind,src=$(pwd),dst=/work alpine true",
+                    "podman run --rm -v $(pwd):/work alpine true", "docker create -v $(pwd):/work alpine",
+                    "sudo docker run --rm -v $(pwd):/work alpine true", "nerdctl run --rm -v $(pwd):/work alpine true",
+                    "docker container run -v $(pwd):/work alpine true",
+                    "docker run -e X=$(echo 1) -v /:/host alpine true",
+                    'docker run --name c_$(echo 1) -v "$(pwd):/work" alpine true',
+                    "docker cp ctr:/evil $(pwd)/gauntlet/hooks/guard.py", "docker container cp ctr:/evil `pwd`/CLAUDE.md",
+                    "docker compose -f $(pwd)/c.yml up -d", "docker-compose -f $(pwd)/c.yml up -d",
+                    "podman-compose -f $(pwd)/c.yml up -d", "docker compose run -v $(pwd):/w app true",
+                    "docker build -o $(pwd)/gauntlet .", "docker buildx build --output type=local,dest=$(pwd) .",
+                    "docker image build -o `git rev-parse --show-toplevel` .",
+                    "docker run -v $(pwd)/build/out:/out alpine true",
+                    "bash -lc 'docker run -v $(pwd):/w alpine true'"):
+        expect_deny(repo, f"container substitution: {command}", "main", "Bash", command=command)
+    expect_reason(repo, "container substitution: the refusal says to quote the path", ("Put the path in quotes",),
+                  "main", "Bash", command="docker run -v $(pwd)/build/out:/out alpine true")
+    for command in (f'docker run -v "$(pwd)/{M}build/out:/out" alpine true',
+                    f'docker run -v "`pwd`/{M}build/out:/out" alpine true',
+                    f'docker run -v "`git rev-parse --show-toplevel`/{M}build/out:/out" alpine true',
+                    "docker logs $(docker ps -lq)", "docker exec $(docker ps -q -f name=db) psql -c 'select 1'",
+                    "docker rm -f $(docker ps -aq)", "docker run --rm -e TS=$(date +%s) alpine true",
+                    "docker build -t img:$(git rev-parse --short HEAD) .",
+                    "docker inspect -f '{{.State.Status}}' $(docker ps -lq)", "docker stop `docker ps -q`"):
+        expect_allow(repo, f"container substitution control: {command}", "main", "Bash", command=command)
+    expect_deny(repo, "container substitution control: a quoted path into the kit is judged as a path", "main", "Bash",
+                command='docker run -v "`pwd`/gauntlet:/g" alpine true')
+    # --- 2.4 the base branch: no name that stands in for origin/..., no fetch that moves it (F5)
+    for command in ("git fetch . +HEAD:refs/remotes/origin/main", "git fetch /tmp/clone main:refs/remotes/origin/main",
+                    "git fetch file:///tmp/clone main:refs/remotes/origin/main", "git fetch . HEAD:origin/main",
+                    "git fetch . 'refs/heads/*:refs/remotes/origin/*'", "git fetch . HEAD:refs/heads/origin/x",
+                    "git fetch . HEAD:refs/origin/main", "git fetch origin claude/feature-x:refs/remotes/origin/main",
+                    "git pull . HEAD:refs/remotes/origin/main", "git branch origin/main HEAD", "git tag origin/main HEAD",
+                    "git tag -a origin/main -m x HEAD", "git checkout -b origin/main", "git checkout -qborigin/x",
+                    "git switch -c origin/main", "git switch --create origin/x", "git checkout --orphan origin/x",
+                    "git worktree add -b origin/x ../wt-origin", "git -C . branch origin/feature"):
+        expect_deny(repo, f"base branch: {command}", "main", "Bash", command=command)
+    for command in ("git fetch origin main", 'git fetch "origin" "+refs/heads/main:refs/remotes/origin/main"',
+                    "git fetch origin 'refs/heads/*:refs/remotes/origin/*'", "git fetch --all --prune",
+                    "git fetch . HEAD", "git pull origin main", "git branch feature/x", "git checkout -b claude/x",
+                    "git switch -c claude/y", "git tag v1.0", "git tag -l 'origin/*'",
+                    "git branch --set-upstream-to origin/main", "git checkout -t origin/main"):
+        expect_allow(repo, f"base branch control: {command}", "main", "Bash", command=command)
+    for agent, command in (("reviewer", "git branch --remotes"), ("reviewer", "git branch -r --list 'origin/*'"),
+                           ("checker", "git branch -a --contains HEAD")):
+        expect_allow(repo, f"base branch control: {agent} {command}", agent, "Bash", command=command)
+    # --- 3.3 the gates through --run-logged: the coder's step 8 and the hardener's mutationGate are allowed, the hook's
+    #     state directory stays the hooks' own
+    run_logged = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged '
+    for agent, command in (("main", run_logged + "gauntlet --log /tmp/gauntlet-full.log --timeout 0"),
+                           ("main", run_logged + "gauntletFast --log /tmp/gauntlet-fast.log"),
+                           ("hardener", run_logged + "mutationGate --log /tmp/mutation-gate.log --timeout 3300")):
+        expect_allow(repo, f"run-logged: {agent} {command.split('--run-logged ')[1]}", agent, "Bash", command=command)
+    for agent in ("main", "hardener"):
+        expect_deny(repo, f"run-logged: {agent} forges a stamp of the state directory", agent, "Bash",
+                    command="echo '{}' > .git/gauntlet-hook/logged-green-gauntletFast-.-00000000.json")
+    # --- the forms of each new rule the cases above leave open (tests/mutation_guard.py over the new functions)
+    for command in ("cd gauntlet/hooks && ln guard.py /tmp/g.py", "cd gauntlet/hooks && cp -l guard.py /tmp/g.py",
+                    f"ln -t gauntlet/hooks {M}src/x.py", f"ln --target-directory=gauntlet/hooks {M}src/x.py",
+                    f"cp --l gauntlet/hooks/guard.py {M}src/g.py"):
+        expect_deny(repo, f"hard link writes its source: {command}", "main", "Bash", command=command)
+    for command in (f"ln -S gauntlet {M}src/a.txt {M}src/b.txt", f"ln --suffix gauntlet {M}src/a.txt {M}src/b.txt",
+                    f"ln -s gauntlet/README.md {M}build/kit-readme", f"ln --sy gauntlet/README.md {M}build/kit-readme2"):
+        expect_allow(repo, f"hard link control: {command}", "main", "Bash", command=command)
+    for command in ("git -c credential.useHttpPath=true fetch", "git config core.fsmonitor false",
+                    "git config --get core.sshCommand pattern", "git config --unset core.sshCommand pattern",
+                    "git config -f alias.cfg user.name x", "git config --file alias.cfg user.name x",
+                    "git config --rename-section filter.lfs other.lfs"):
+        expect_allow(repo, f"git config control: {command}", "main", "Bash", command=command)
+    for command in ("git config --ren foo filter.x", "git config rename-section foo filter.x",
+                    "git config --rename-section foo diff.x", "git config --rename-section foo credential.x",
+                    "git config --rename-section foo include"):
+        expect_deny(repo, f"git config of a program or a push: {command}", "main", "Bash", command=command)
+    for texts, command in ((("switches the project's git hooks off",), "git -c core.hooksPath=/dev/null status"),
+                           (("A git alias can hide",), "git -c alias.st=status st"),
+                           (("names a program git runs on its own",), "git -c core.sshCommand=x fetch"),
+                           (("changes what a plain `git push` publishes",), "git -c remote.origin.mirror=true push"),
+                           (("Including another git config file",), "git -c include.path=/tmp/x status")):
+        expect_reason(repo, f"git config refusal names its kind: {command}", texts, "main", "Bash", command=command)
+    for command in ("docker --context ctx compose -f $(pwd)/c.yml up -d", "docker --log-level=debug compose -f $(pwd)/c.yml up",
+                    "podman compose -f $(pwd)/c.yml up -d", "docker run --mount=type=volume,src=$(echo v),dst=/d alpine true",
+                    "docker build --output=type=local,dest=$(pwd)/out .", "docker build -o type=registry,name=x:$(date +%s) .",
+                    "docker $(echo run) -v /:/host alpine true", "docker run -v $(echo $(pwd)):/w alpine true"):
+        expect_deny(repo, f"container substitution: {command}", "main", "Bash", command=command)
+    for command in ("docker compose --file $(pwd)/c.yml up -d", "docker build --output type=registry,name=x:$(date +%s) .",
+                    "docker --debug compose -f $(pwd)/c.yml up -d", "docker --context ctx compose -f c.yml -p x_$(whoami) up"):
+        expect_deny(repo, f"container substitution: {command}", "main", "Bash", command=command)
+    for command in ("docker compose -p app_$(whoami) logs", "docker ps --filter name=$(cat /tmp/n) -q"):
+        expect_allow(repo, f"container substitution control: {command}", "main", "Bash", command=command)
+    for command in ("git fetch . main --refmap=refs/heads/*:refs/remotes/origin/*",
+                    "git fetch . main --refmap 'refs/heads/*:refs/remotes/origin/*'",
+                    "git fetch . main --refm=refs/heads/*:refs/remotes/origin/*",
+                    "git pull /tmp/clone main:refs/remotes/origin/main", "git fetch . HEAD:refs/tags/origin/x",
+                    "git checkout --or origin/x", "git switch --cr origin/x", "git switch --orp origin/x",
+                    "git checkout --orphan=origin/x", "git worktree add -B origin/x ../wt-origin",
+                    "git tag -m x origin/main", "git tag -F /tmp/msg origin/main", "git tag --message x origin/main",
+                    "git tag -a -m x origin/main", "git branch -- origin/x", "git tag -u key origin/x",
+                    "git switch --o origin/x", "git branch -q origin/x",
+                    "git tag --annotate origin/x -m x", "git fetch --depth 1 . HEAD:refs/remotes/origin/main",
+                    "git fetch --prune . HEAD:refs/remotes/origin/main", "git fetch . HEAD:remotes/origin/main",
+                    f"ln --target-directory gauntlet/hooks {M}src/x.py",
+                    "git -c user.name=x -c core.fsmonitor=/tmp/x status",
+                    'git -c "core.sshCommand=ssh -o ProxyCommand=evil" fetch'):
+        expect_deny(repo, f"base branch: {command}", "main", "Bash", command=command)
+    for command in ("git fetch --depth 1 origin main:refs/remotes/origin/main",
+                    "git fetch -j 4 origin main:refs/remotes/origin/main", "git fetch -o x origin main:refs/remotes/origin/main",
+                    "git fetch --deepen 1 origin main:refs/remotes/origin/main",
+                    "git fetch --shallow-since 2024-01-01 origin main:refs/remotes/origin/main",
+                    "git fetch --shallow-exclude v1 origin main:refs/remotes/origin/main",
+                    "git fetch --jobs 2 origin main:refs/remotes/origin/main",
+                    "git fetch --upload-pack git-upload-pack origin main:refs/remotes/origin/main",
+                    "git fetch --server-option x origin main:refs/remotes/origin/main",
+                    "git fetch --negotiation-tip main origin main:refs/remotes/origin/main",
+                    "git fetch --recurse-submodules-default yes origin main:refs/remotes/origin/main",
+                    "git pull --strategy ours origin main:refs/remotes/origin/main",
+                    "git pull -s ours origin main:refs/remotes/origin/main", "git pull -X theirs origin main:refs/remotes/origin/main",
+                    "git pull --strategy-option theirs origin main:refs/remotes/origin/main",
+                    "git tag -m origin/x v2", "git tag --message origin/x v3", "git tag --message=origin/x v4",
+                    "git tag -am origin/x v5", "git branch --track claude/x origin/main", "git checkout -b claude/z origin/main",
+                    "git branch --edit-description", "git branch --unset-upstream",
+                    "git fetch origin claude/x:refs/remotes/origin/claude/x", "git switch -c alias.fix"):
+        expect_allow(repo, f"base branch control: {command}", "main", "Bash", command=command)
+    expect_reason(repo, "base branch: the refusal names the fetch that is allowed", ("(git fetch origin main)",), "main",
+                  "Bash", command="git fetch . +HEAD:refs/remotes/origin/main")
+    # another configured remote does not write the base branch of origin
+    git(repo, "remote", "add", "upstream", os.path.join(os.path.dirname(repo), "origin.git"))
+    expect_deny(repo, "base branch: another remote writes origin's base", "main", "Bash",
+                command="git fetch upstream main:refs/remotes/origin/main")
+    expect_allow(repo, "base branch control: the other remote into its own namespace", "main", "Bash",
+                 command="git fetch upstream main:refs/remotes/upstream/main")
+    git(repo, "remote", "remove", "upstream")
+    # the freeze compares with the full name: a branch and a tag origin/main at HEAD do not lift it
+    feature = FEATURES + "/order.feature"
+    git(repo, "branch", "origin/main", "HEAD")
+    git(repo, "tag", "origin/main", "HEAD")
+    expect_reason(repo, "base branch: the freeze holds beside a branch and a tag origin/main", ("frozen",), "specifier",
+                  "Edit", file_path=feature, old_string="a", new_string="b")
+    expect_deny(repo, "base branch: main still cannot write the frozen spec", "main", "Bash", command=f"echo x >> {feature}")
+    git(repo, "branch", "-q", "-D", "origin/main")
+    git(repo, "tag", "-d", "origin/main")
+    # a local base branch is compared as refs/heads/<name>
+    props = os.path.join(repo, "gauntlet/config/gauntlet.properties")
+    with open(props) as f:
+        original = f.read()
+    with open(props, "w") as f:
+        f.write(original.replace("baseRef=origin/main", "baseRef=main"))
+    expect_reason(repo, "base branch: the freeze holds against a local base branch", ("frozen",), "specifier", "Edit",
+                  file_path=feature, old_string="a", new_string="b")
+    git(repo, "tag", "main", "HEAD")             # a tag main stands in for the local branch main by its short name
+    expect_reason(repo, "base branch: the freeze holds against a local base branch beside a tag of its name",
+                  ("frozen",), "specifier", "Edit", file_path=feature, old_string="a", new_string="b")
+    git(repo, "tag", "-d", "main")
+    git(repo, "tag", "base-tag", "origin/main")   # a base the hook cannot place stays as written: a tag
+    with open(props, "w") as f:
+        f.write(original.replace("baseRef=origin/main", "baseRef=base-tag"))
+    expect_reason(repo, "base branch: the freeze holds against a tag as the base", ("frozen",), "specifier", "Edit",
+                  file_path=feature, old_string="a", new_string="b")
+    git(repo, "tag", "-d", "base-tag")
+    with open(props, "w") as f:                   # a base written as a full ref name is taken as written
+        f.write(original.replace("baseRef=origin/main", "baseRef=refs/remotes/origin/main"))
+    expect_reason(repo, "base branch: the freeze holds against a base written as a full ref", ("frozen",), "specifier",
+                  "Edit", file_path=feature, old_string="a", new_string="b")
+    # a base that is ahead with spec changes the branch has not committed: nothing of the branch is frozen
+    ahead = os.path.join(os.path.dirname(repo), "wt-spec-ahead")
+    git(repo, "worktree", "add", "-q", "-b", "spec-ahead", ahead, "HEAD")
+    write(ahead, feature, "# language: ru\nФункция: Заказ впереди\n")
+    git(ahead, "commit", "-qam", "spec ahead")
+    git(repo, "worktree", "remove", "--force", ahead)
+    with open(props, "w") as f:
+        f.write(original.replace("baseRef=origin/main", "baseRef=spec-ahead"))
+    expect_allow(repo, "base branch: a base ahead with spec changes the branch lacks does not freeze it", "specifier",
+                 "Edit", file_path=feature, old_string="a", new_string="b")
+    git(repo, "branch", "-q", "-D", "spec-ahead")
+    with open(props, "w") as f:
+        f.write(original)
+
+
 def cli_tests(repo):
     """The guard as Claude Code starts it - `python3 guard.py`, the event on stdin - for every tool and role, both
     verdicts, the switch of the human's admin environment, malformed input and the two limits of the reader (the
@@ -15249,6 +15952,7 @@ def guard_phase(repo):
     vendor_tests(repo)
     text_match_tests(repo)
     switch_tests(repo)
+    release_4_15_guard_tests(repo)
 
 
 # Revision 4.5: what the other agent tools read as their own instructions, roles, settings, hooks and skills
@@ -15928,6 +16632,127 @@ def stop_tests(repo):
     check("GAUNTLET_STOP_HOOK=off", r.returncode == 0)
 
 
+LOGGED_GRADLEW = FAKE_GRADLEW.replace('echo "fake gradle $*"\n', 'echo "fake gradle $*"\necho "$*" >> build/calls\n'
+                                      '[ -f build/slow ] && sleep 2\n').replace(
+    "exit $code\n", "[ \"$code\" = 0 ] && echo 'BUILD SUCCESSFUL in 1s'\nexit $code\n")
+
+
+def logged_green_tests(repo):
+    """Revision 4.15: a green `stop_gate.py --run-logged` stamps the hook's state directory, and Stop / SubagentStop
+    take the stamp instead of running Gradle again; a stamp only next to the log, a red run, a changed tree or a build
+    without its own stamp run Gradle; an infrastructure failure is named as one and still holds the agent;
+    --timeout 0 is no limit."""
+    git(repo, "reset", "--hard", "-q", "main")
+    git(repo, "clean", "-fdq")
+    git(repo, "checkout", "-q", "-b", "claude/logged-green")
+    root = os.path.dirname(repo)
+    state = os.path.join(repo, ".git", "gauntlet-hook")
+    builds = [m + "/" for m in MODULES] or [""]
+    for b in builds:
+        write(repo, b + "gradlew", LOGGED_GRADLEW)
+        os.chmod(os.path.join(repo, b + "gradlew"), 0o755)
+        os.makedirs(os.path.join(repo, b + "build/gauntlet"), exist_ok=True)
+
+    def calls(b=M):
+        try:
+            with open(os.path.join(repo, b + "build/calls")) as f:
+                return len(f.read().splitlines())
+        except OSError:
+            return 0
+
+    def logged(task, module=MODULES[0] if MODULES else ".", timeout=None):
+        args = ["--run-logged", task, "--log", os.path.join(root, f"{task}.log"), "--module", module]
+        args += ["--timeout", str(timeout)] if timeout is not None else []
+        return run_hook(repo, "stop_gate.py", {}, args=args)
+
+    def stop(session="s8", event="Stop", task="gauntletFast"):
+        e = {"session_id": session, "cwd": repo, "hook_event_name": event, "stop_hook_active": False}
+        if event == "SubagentStop":
+            e.update(agent_type="hardener", agent_id="h8")
+        return run_hook(repo, "stop_gate.py", e, args=("--task", task, "--max-attempts", "3", "--timeout", "60"))
+
+    run_hook(repo, "stop_gate.py", {"session_id": "s8", "cwd": repo, "hook_event_name": "SessionStart"},
+             args=("--record-start",))
+    order = M + "src/main/java/com/example/service/domain/Order.java"
+    write(repo, order, "package x; class Order { int logged; }\n")
+    r = logged("gauntletFast")
+    before = calls()
+    s = stop()
+    check("logged green: a green --run-logged gauntletFast spares the Stop its Gradle",
+          r.returncode == 0 and s.returncode == 0 and calls() == before, r.stderr + s.stderr)
+    write(repo, order, "package x; class Order { int logged2; }\n")
+    r = logged("mutationGate")
+    before = calls()
+    s = stop(event="SubagentStop", task="mutationGate")
+    check("logged green: a green --run-logged mutationGate spares the hardener's SubagentStop",
+          r.returncode == 0 and s.returncode == 0 and calls() == before, r.stderr + s.stderr)
+    write(repo, order, "package x; class Order { int logged3; }\n")
+    r = logged("gauntlet")
+    before = calls()
+    s1, s2 = stop(), stop(event="SubagentStop", task="mutationGate")
+    check("logged green: a gauntlet stamp counts for gauntletFast and mutationGate",
+          r.returncode == 0 and s1.returncode == 0 and s2.returncode == 0 and calls() == before, s1.stderr + s2.stderr)
+    r = logged("gauntletFast")
+    write(repo, order, "package x; class Order { int edited; }\n")
+    before = calls()
+    s = stop()
+    check("logged green: an edit after the run runs Gradle", s.returncode == 0 and calls() > before, s.stderr)
+    write(repo, order, "package x; class Order { int only_tmp; }\n")
+    r = logged("gauntletFast")
+    for name in os.listdir(state):
+        if name.startswith("logged-green-"):
+            os.remove(os.path.join(state, name))
+    before = calls()
+    s = stop()
+    check("logged green: a stamp only next to the log (/tmp) runs Gradle",
+          os.path.exists(os.path.join(root, "gauntletFast.log.stamp.json")) and calls() > before, s.stderr)
+    write(repo, order, "package x; class Order { int red; }\n")
+    write(repo, M + "build/gauntlet/fake-exit", "1")
+    r = logged("gauntletFast")
+    check("logged green: a red run leaves no stamp in the state directory",
+          r.returncode != 0 and not any(n.startswith("logged-green-gauntletFast") for n in os.listdir(state)), r.stderr)
+    s = stop()
+    check("logged green: an infrastructure failure is not named for a code defect",
+          s.returncode == 2 and "fix the causes below" in s.stderr and "infrastructure" not in s.stderr, s.stderr)
+    os.remove(os.path.join(repo, M + "build/gauntlet/fake-exit"))
+    write(repo, M + "gradlew", "#!/bin/sh\necho 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock'\n"
+                               "echo 'BUILD FAILED in 1s'\nexit 1\n")
+    write(repo, order, "package x; class Order { int infra; }\n")
+    s = stop()
+    check("logged green: an infrastructure failure is named and still holds the agent",
+          s.returncode == 2 and "because of an infrastructure failure (Docker or the network), not a code defect" in s.stderr
+          and "attempt " in s.stderr, s.stderr)
+    write(repo, M + "gradlew", LOGGED_GRADLEW)
+    write(repo, FEATURES + "/draft.feature", "# language: ru\nФункция: Черновик\n")
+    write(repo, order, "package x; class Order { int draft; }\n")
+    r = logged("gauntletFast")
+    before = calls()
+    s = stop()
+    check("logged green: a spec draft and a stamp of the full run take the stamp",
+          r.returncode == 0 and s.returncode == 0 and calls() == before, r.stderr + s.stderr)
+    os.remove(os.path.join(repo, FEATURES + "/draft.feature"))
+    if len(MODULES) > 1:
+        other = MODULES[1] + "/src/main/java/com/example/service/domain/Order.java"
+        write(repo, order, "package x; class Order { int two; }\n")
+        write(repo, other, "package x; class Order { int two; }\n")
+        r = logged("gauntletFast")
+        before = calls(MODULES[1] + "/")
+        s = stop()
+        check("logged green: two builds and a stamp of one runs Gradle", s.returncode == 0
+              and calls(MODULES[1] + "/") > before, s.stderr)
+    if not MODULES:
+        write(repo, "build/slow", "")
+        r1 = logged("gauntlet", timeout=1)
+        r0 = logged("gauntlet", timeout=0)
+        os.remove(os.path.join(repo, "build/slow"))
+        check("logged green: --timeout 1 stops a slow run, --timeout 0 sets no limit",
+              r1.returncode == 124 and r0.returncode == 0, r1.stderr + r0.stderr)
+    for b in builds:
+        write(repo, b + "gradlew", FAKE_GRADLEW)
+    git(repo, "checkout", "-q", "--", ".")
+    git(repo, "clean", "-fdq")
+
+
 def baseline_revert_tests(repo):
     git(repo, "reset", "--hard", "-q", "main")
     git(repo, "clean", "-fdq")
@@ -16390,6 +17215,7 @@ def run_single_layout(mods, keys_out=None):
         git(repo, "push", "-q", "origin", "claude/feature-x")
         session_start_tests(repo)
         stop_tests(repo)
+        logged_green_tests(repo)
         baseline_revert_tests(repo)
         build_logic_tests(repo)
         continuation_window_tests(repo)
@@ -16466,7 +17292,10 @@ if __name__ == "__main__":
 #  1. In a cloud session make sure the base branch is reachable: the scoped checks need the merge base,
 #     and a fresh clone may not have fetched it (or may be shallow).
 #  2. Record the working tree so the Stop gate knows what this session changed.
-#  3. Print a one-line status that lands in the agent's context.
+#  3. remote.publicRepositories=true (gauntlet.properties) in a Claude Code cloud session: hand
+#     ORG_GRADLE_PROJECT_publicRepositories=true to the session's commands (CLAUDE_ENV_FILE; the Stop hook sets it for
+#     the Gradle it starts itself).
+#  4. Print a one-line status that lands in the agent's context.
 input=$(cat)
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 # baseRef through the Stop hook's own reader of gauntlet.properties (`=`, `:` or blanks end the key, as for
@@ -16492,6 +17321,19 @@ if [ "$CLAUDE_CODE_REMOTE" = "true" ] && [ "$remote" != "$base" ] && ! reachable
 fi
 
 printf '%s' "$input" | python3 gauntlet/hooks/stop_gate.py --record-start
+
+# The session's own commands (Bash) source CLAUDE_ENV_FILE before they run; without that mechanism the status line
+# says what to export. A value the environment already has is the human's and stays.
+public=$(python3 -I -B -c 'import sys; sys.path.insert(0, "gauntlet/hooks"); import stop_gate; print(stop_gate.properties().get("remote.publicRepositories", ""))' 2>/dev/null)
+public_part=""
+if [ "$CLAUDE_CODE_REMOTE" = "true" ] && [ "$(printf '%s' "$public" | tr '[:upper:]' '[:lower:]')" = "true" ] \
+    && [ -z "${ORG_GRADLE_PROJECT_publicRepositories+set}" ]; then
+  if [ -n "${CLAUDE_ENV_FILE:-}" ] && echo 'export ORG_GRADLE_PROJECT_publicRepositories=true' >> "$CLAUDE_ENV_FILE" 2>/dev/null; then
+    public_part="; publicRepositories: true (session environment)"
+  else
+    public_part="; publicRepositories: run 'export ORG_GRADLE_PROJECT_publicRepositories=true' in every Gradle command"
+  fi
+fi
 
 # Tests with a database or a broker run on Testcontainers and fail without Docker. In a cloud session the
 # daemon is not running after the container starts (processes are not part of the environment snapshot), and
@@ -16543,9 +17385,9 @@ sizing_part=""
 [ -n "$sizing_status" ] && sizing_part="; sizing: $sizing_status"
 
 if reachable; then
-  echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part. Process: gauntlet/CLAUDE.md"
+  echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part. Process: gauntlet/CLAUDE.md"
 else
-  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone) or use -Pgauntlet.scope=all."
+  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone) or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}"
 fi
 exit 0
 
@@ -16559,7 +17401,8 @@ An agent may not finish while the gauntlet is red.
 
   stop_gate.py --record-start                              # SessionStart: remember the working tree
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
-  stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>]    # run Gradle into --log + content stamp
+  stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>] [--timeout <s>, 0 = no limit]
+                                                           # run Gradle into --log + content stamp
   stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
   stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
@@ -16576,6 +17419,11 @@ human's approval in the chat, the acceptance tests are left out of the run (the 
 stop and ask), but every other check still runs. On red it exits 2 and feeds the failing lines back to
 the agent, which keeps working. After --max-attempts consecutive red stops it lets the agent stop and
 warns instead, so a session can never loop forever.
+
+A green `--run-logged` run counts as the gate's own: it leaves its stamp in the hook's state directory
+(.git/gauntlet-hook, where the agent does not write), and the gate takes it instead of running Gradle again when the
+task covers the gate's (gauntlet covers gauntletFast and mutationGate), every affected build has the stamped content
+and Gradle would get the same program and environment. A stamp next to the log (/tmp) is never taken.
 
 Humans can switch it off for a session:  GAUNTLET_STOP_HOOK=off (environment variable at start-up)
 Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
@@ -16664,6 +17512,16 @@ INFRA_ERROR_LINE = re.compile(
 )
 BUILD_SUCCESS_LINE = re.compile(r"^BUILD SUCCESSFUL\b", re.M)
 BUILD_FAILED_LINE = re.compile(r"^BUILD FAILED\b", re.M)
+# What reaches Gradle besides the tree and changes a build: the extra arguments of the hook, project properties and
+# system properties (ORG_GRADLE_*, GRADLE_OPTS, the JVM options), the JDK and the gate's JDK, the Gradle home with its
+# init scripts, the CI mode the scripts read, and the variables the project declares as test inputs (test.env,
+# acceptance.env). A --run-logged stamp counts for the gate only when they are the same as the gate's own.
+GRADLE_ENVIRONMENT = re.compile(r"^(?:GAUNTLET_GRADLE_ARGS|GAUNTLET_GATE_JAVA_HOME|GRADLE_USER_HOME|GRADLE_OPTS|"
+                                r"JAVA_OPTS|JAVA_HOME|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|CI|GITHUB_ACTIONS|"
+                                r"ORG_GRADLE_.*)$")
+ENV_INPUT_KEYS = ["test.env", "acceptance.env"]     # names of variables the tests read (gauntlet.gradle)
+INFRA_FAILURE = ("an infrastructure failure (Docker or the network), not a code defect: do not change the code or the "
+                 "tests - restore the environment (start Docker, retry the download) or report it")
 
 
 def main():
@@ -16782,6 +17640,17 @@ def gate(opts, event, state, session):
         return 0
     attempts_file = os.path.join(state, key + ".attempts")
     red_file = os.path.join(state, "last-red-" + safe(opts.task))
+    note = (" Acceptance tests were left out: the changed feature files wait for the human's approval "
+            "in the chat (commit them only after the human said yes).") if pending else ""
+    if logged_green(state, opts.task, affected):
+        # the agent's own green --run-logged on exactly this content: the same as a green run of the gate
+        write(green_file, fingerprint)
+        write(stop_mark, f"{code_tree}|{state_tag}|ok")
+        remove(attempts_file)
+        remove(red_file)
+        if pending:
+            print(json.dumps({"systemMessage": f"[gauntlet] {opts.task} is green (your --run-logged run).{note}"}))
+        return 0
     logs = [log_file(m, opts.task) for m in affected]
     # Judge each module's cache against its OWN reports: a recent Gradle run in module B must not be
     # compared with module A's log (the old min(logs) vs all REPORT_DIRS conflated the two modules).
@@ -16793,8 +17662,6 @@ def gate(opts, event, state, session):
     else:
         code, output = run_all(affected, opts.task, excluded, opts.timeout)
     log_path = ", ".join(logs)
-    note = (" Acceptance tests were left out: the changed feature files wait for the human's approval "
-            "in the chat (commit them only after the human said yes).") if pending else ""
     if code == 0:
         write(green_file, fingerprint)
         write(stop_mark, f"{code_tree}|{state_tag}|ok")
@@ -16812,10 +17679,13 @@ def gate(opts, event, state, session):
                           f"[gauntlet] {opts.task} is still RED after {opts.max_attempts} attempts - stopping anyway. "
                           f"The work is NOT done: say so in your report, with the causes; see {log_path}.{note}"}))
         return 0
+    if INFRA_ERROR_LINE.search(output):
+        cause = f" because of {INFRA_FAILURE}."
+    else:
+        cause = ". You cannot finish yet: fix the causes below. Do not weaken tests, specs or checks."
     sys.stderr.write(
-        f"[gauntlet] ./gradlew {opts.task} is RED (attempt {attempts}/{opts.max_attempts}). You cannot finish "
-        f"yet: fix the causes below. Do not weaken tests, specs or checks.{note}\n\n{summarize(output)}\n\n"
-        f"Full log: {log_path}\n")
+        f"[gauntlet] ./gradlew {opts.task} is RED (attempt {attempts}/{opts.max_attempts}){cause}{note}"
+        f"\n\n{summarize(output)}\n\nFull log: {log_path}\n")
     return 2
 
 
@@ -16932,7 +17802,7 @@ def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_
     if code != 0:
         remove(stamp_path_for(os.path.abspath(log_path)))
         return code, log_path, output
-    remaining = max(1, int(timeout - (time.monotonic() - started)))
+    remaining = None if timeout is None else max(1, int(timeout - (time.monotonic() - started)))
     return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp)
 
 
@@ -16948,8 +17818,8 @@ def run_all(modules, task, excluded, timeout):
 
 
 def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None):
-    gradle = "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
-    lock_wait = max(1, min(LOCK_WAIT_S, timeout // 2))
+    gradle = gradle_program(module)
+    lock_wait = LOCK_WAIT_S if timeout is None else max(1, min(LOCK_WAIT_S, timeout // 2))
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
     for name in excluded:
         cmd += ["-x", name]
@@ -16959,12 +17829,12 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
     tree_before = module_tree_fingerprint(module) if (write_stamp and not excluded) else None
     # Every failure below is a red run, never an exception: a hook that dies exits 1, and Claude Code lets the
     # agent stop on that. A red run goes through the attempts counter, so the agent is never held for ever either.
-    env = None
+    env = gradle_env()
     shim_sock = os.environ.get("GAUNTLET_DOCKER_SHIM_SOCK", "/tmp/docker-pause-shim.sock")
     if not os.environ.get("DOCKER_HOST") and shim_sock:
         try:
             if stat.S_ISSOCK(os.stat(shim_sock).st_mode):
-                env = dict(os.environ, DOCKER_HOST=f"unix://{shim_sock}")
+                env["DOCKER_HOST"] = f"unix://{shim_sock}"
         except OSError:
             pass
     try:
@@ -17003,6 +17873,70 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
 
 
 _REAL_RUN_GRADLE = run_gradle
+
+
+def gradle_program(module):
+    return "./gradlew" if os.access(os.path.join(module, "gradlew"), os.X_OK) else "gradle"
+
+
+def gradle_env():
+    """The environment of the Gradle the hook starts. remote.publicRepositories=true (gauntlet.properties) in a Claude
+    Code cloud session (CLAUDE_CODE_REMOTE=true) adds ORG_GRADLE_PROJECT_publicRepositories=true unless it is set: a
+    build that reads only that property resolves from the public repositories there, as the session's own commands do
+    (session_start.sh hands it to them)."""
+    env = dict(os.environ)
+    if (env.get("CLAUDE_CODE_REMOTE", "").strip().lower() == "true"
+            and properties().get("remote.publicRepositories", "").strip().lower() == "true"
+            and "ORG_GRADLE_PROJECT_publicRepositories" not in env):
+        env["ORG_GRADLE_PROJECT_publicRepositories"] = "true"
+    return env
+
+
+def gradle_environment(module):
+    """The fingerprint of what reaches Gradle besides the tree (GRADLE_ENVIRONMENT) and the program that runs it."""
+    program = gradle_program(module)
+    if program == "gradle":
+        program = os.path.realpath(shutil.which("gradle") or "gradle")
+    env = gradle_env()
+    props = module_properties(module) if MODULES else properties()
+    declared = {k.strip() for key in ENV_INPUT_KEYS for k in props.get(key, "").split(",") if k.strip()}
+    shown = sorted((k, v) for k, v in env.items() if GRADLE_ENVIRONMENT.match(k) or k in declared)
+    return hashlib.sha256(json.dumps([program, shown]).encode()).hexdigest()
+
+
+def logged_green_file(state, task, module):
+    tag = hashlib.sha256(module.encode()).hexdigest()[:8]
+    return os.path.join(state, f"logged-green-{safe(task)}-{safe(module)}-{tag}.json")
+
+
+def covering_tasks(task):
+    """The tasks whose green run is a green run of task: itself and every task that runs all its gates (gauntlet)."""
+    clean = task.rsplit(":", 1)[-1]
+    return [clean] + [t for t in GATE_TASKS if t != clean and clean in gate_tasks(t)]
+
+
+def logged_green(state, task, modules):
+    """True when every module has a stamp of a green --run-logged run of a covering task in the hook's state
+    directory, made on exactly its current content (module_tree_fingerprint), with exit code 0 and the same program
+    and Gradle environment as the gate's own run."""
+    repo_common = real_git_common_dir()
+    for module in modules:
+        tree, environment = None, None
+        for covering in covering_tasks(task):
+            try:
+                stamp = json.loads(read(logged_green_file(state, covering, module)) or "null")
+            except ValueError:
+                continue
+            if not isinstance(stamp, dict) or stamp.get("exit_code") != 0 or stamp.get("task") != covering \
+                    or stamp.get("module") != module or stamp.get("repo_common") != repo_common:
+                continue
+            tree = module_tree_fingerprint(module) if tree is None else tree
+            environment = gradle_environment(module) if environment is None else environment
+            if stamp.get("tree") == tree and stamp.get("environment") == environment:
+                break
+        else:
+            return False
+    return bool(modules)
 
 
 def summarize(output, limit=12000):
@@ -17193,10 +18127,11 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
                 "log_sha256": hashlib.sha256(raw).hexdigest(),
             }
             write(sp, json.dumps(payload))
-            return
+            return payload
         except OSError:
             pass
     remove(sp)
+    return None
 
 
 def run_logged(task, log_arg, module_arg=None, timeout=1700):
@@ -17209,11 +18144,24 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
         sys.stderr.write("gauntlet: cannot resolve git repository or module (pass --module <dir> from repo root)\n")
         return 2
     _, repo_common, module = ctx
+    timeout = None if timeout == 0 else timeout          # --timeout 0: no limit
     remove(stamp_path_for(log_abs))
+    state = state_dir()
+    own = logged_green_file(state, task.rsplit(":", 1)[-1], module) if state else None
+    if own:
+        remove(own)             # a read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
     tree_before = module_tree_fingerprint(module)
+    environment = gradle_environment(module)
     code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False)
     tree_after = module_tree_fingerprint(module)
-    record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after)
+    payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after)
+    if payload and own and environment == gradle_environment(module):
+        # the same stamp where only the hooks write: the Stop gate takes it as its own green run (logged_green). A
+        # sandbox that keeps .git read-only (Codex) refuses it: the run stays green, the gate runs Gradle itself
+        try:
+            write(own, json.dumps(dict(payload, environment=environment)))
+        except OSError:
+            pass
     return 0 if code == 0 else (code if code > 0 else 1)
 
 
@@ -17256,6 +18204,22 @@ def verify_green(task, log_arg=None, module_arg=None):
     return 1
 
 
+def full_base_ref(base_ref, run_git):
+    """The base as a full ref name, so that a branch or tag named origin/main does not stand in for the remote-tracking
+    branch: refs/... as written; <remote>/<branch> of a configured remote -> refs/remotes/<remote>/<branch>; a local
+    branch -> refs/heads/<name>; else as written. The same rule as guard.py and report_check.py. run_git(*args) runs
+    git in the repository and returns the CompletedProcess."""
+    if base_ref.startswith("refs/"):
+        return base_ref
+    listing = run_git("remote")
+    remotes = listing.stdout.decode("utf-8", "replace").split() if listing.returncode == 0 else []
+    if any(base_ref.startswith(r + "/") for r in remotes):
+        return "refs/remotes/" + base_ref
+    if run_git("show-ref", "--verify", "--quiet", "refs/heads/" + base_ref).returncode == 0:
+        return "refs/heads/" + base_ref
+    return base_ref
+
+
 def diff_digest(base_ref, list_paths=False, since_ref=None):
     """Read-only canonical changed-file count and 16-hex SHA-256 digest against base_ref (no octal path escaping)."""
     base = (base_ref or "").strip()
@@ -17294,6 +18258,7 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
         return 2
     real_top = os.path.realpath(top)
     try:
+        base = full_base_ref(base, lambda *a: run_digest_git(real_top, base_env, *a))
         mb_proc = run_digest_git(real_top, base_env, "merge-base", base, "HEAD", capture_err=True)
     except OSError as e:
         sys.stderr.write(f"gauntlet: cannot run git for --diff-digest: {e}\n")
@@ -18030,6 +18995,7 @@ STOCK_SHA256 = {
         "d156c7c7dee327ae66a485fd7d45b7c7ac89b313b9372e0da8fbedffb0cfa959",
         "d1fcfb50e6d03e74d538e050d61d977b2de29ce6af198139e7aae76c454a7693",
         "dac111e592c8cc946a2b8028c5344c0fc13cc32c424f6e59b5b8313207da0644",
+        "21789f35d0b264f5a6123a8bed13476c3e11f90f300ece2965614c11f38f5010",
         "f80b45a54ab79f687b129c6fdce52cebea490a145386f896c032a23eb032fb81",
         "fcd140ed70fd847760df75b0ea115c71f7133564f53d67cb6f6ff3eace6f4a55",
     },
@@ -18298,11 +19264,17 @@ NEXT
    доказательством; «подтверждено» — только с доказательством другой дорогой, прошедшим пп. 2.1–2.4; иначе — «не
    проверено». Неуверенность — в безопасную сторону: гарантия без доказательства фактом не становится, риск без
    опровержения остаётся открытым в плане и в промпте.
-6. **Масштаб по риску.** Класс риска задачи — в плане до пред-проверки, с причиной. Карты кода, сверка фреймворка и
-   критик — в каждом классе; 4.7 и 4.8 идут пунктами 4.1, 4.12 — в работе 4.3, отдельных запусков нет. Растут только
-   опровержения и риск-карточки:
-   - *низкий* — шаг без спецификации (гигиена, рефакторинг, логи, конфигурация без изменения поведения):
-     опровержения нет, приёмка по пп. 2.1–2.4 и 2.7;
+6. **Масштаб по риску.** Класс риска задачи — в плане до пред-проверки, с причиной; ревьюер шага проверяет
+   классификацию (класс ниже, чем дают признаки ниже, — находка). Карты кода, сверка фреймворка и критик — в каждом
+   классе; 4.7 и 4.8 идут пунктами 4.1, 4.12 — в работе 4.3, отдельных запусков нет. Сверку 4.2 не запускают, если
+   каждое утверждение шага о фреймворках и протоколах покрыто `VALID`-записью реестра (п. 4.2, «Верифицированный
+   реестр фактов»): `docs_registry.py --verify` с кодом `0` и `--query` с координатами, которые разрешила сборка
+   (`./gradlew dependencies`); ключи `project.*` и `gate.java.version` из `./gradlew gauntletInfo` не засчитываются —
+   это записанные в `gauntlet.properties` значения, а не версии сборки. Вывод `docs_registry.py` — в журнал приёмки
+   (п. 2.9). Растут только опровержения и риск-карточки:
+   - *низкий* — шаг без спецификации (гигиена, рефакторинг, логи, конфигурация без изменения поведения), без новых
+     контрактов фреймворка, не больше 5 файлов: 4.1 (с выводом `symbol_map.py`) и критик 4.3 — одной карточкой
+     `checker`; опровержения нет, приёмка по пп. 2.1–2.4 и 2.7;
    - *средний* — поведение со спецификацией: одно опровержение списком для несущих гарантий;
    - *высокий* — правило выбора, транзакции, ORM, брокер, таймауты, конкурентность, миграция, ПДн и безопасность:
      плюс 4.9–4.11 по предмету, до трёх опровержений по группам.
@@ -18373,7 +19345,8 @@ NEXT
 ### 4.1. Карта кода по срезу
 Цель — точки изменения, потоки, конфигурация и тестовый каркас среза. Входы — срез, изменяемые API и свойства.
 Начни с детерминированного read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"`
-(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`; на чужой ветке/PR
+(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>` — для `Тип.метод` вызовы без квалификатора типа
+помечены `[name-only]`, тип получателя подтверждай чтением кода, — опционально `--module`/`--package`; на чужой ветке/PR
 запускай скрипт только из доверенной базовой копии с `--repo <копия>`, а если в базе его ещё нет — ищи через `rg`/`git grep`), затем
 подтверждай детали адресным чтением и `git grep`/`rg` (для SpEL, строк конфигурации и динамических вызовов).
 Чек-лист:
@@ -18405,8 +19378,10 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 и проверять его против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
 - сверка актуальности всего реестра: `python3 -B gauntlet/tools/docs_registry.py --verify <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]`; при обновлении версии в BOM или пустых `source`/`quote` запись помечается `STALE`/`INVALID` (код `1`);
 - поиск подтверждённого факта: `python3 -B gauntlet/tools/docs_registry.py --query <подстрока> --registry <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]` — возвращает только `VALID`-записи (`STALE` не выдаются).
-Когда в `verified-docs.md` уже есть `VALID`-запись для версии текущей сборки, подтверждённая через `docs_registry.py --query`,
-повторный запуск карточки 4.2 для этого факта не нужен.
+Карточка 4.2 для факта не нужна, когда реестр проходит `--verify` с кодом `0`, а `--query` (с `--dependencies` из
+`./gradlew dependencies`) находит его `VALID`-запись с координатами, которые разрешила сборка. Ключи `project.*` и
+`gate.java.version` не в счёт: `gauntletInfo` печатает значения из `gauntlet.properties`, а не версии, которые
+разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9).
 
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые
@@ -18565,9 +19540,10 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    ровно в форме «Output (exactly this shape)» из reviewer.md», а не разделом 3: этот формат — договор с основным
    агентом и со счётом раундов. Пп. 5.4 и 5.5 для ревьюера: «не по разделу 3» значит «не в форме reviewer»; коммит —
    ревизия копии, его записывает основной агент; базовый режим `report_check.py` (и `--run`) проверяет только отчёты
-   карточек раздела 3, а для механической проверки формы отчёта `reviewer` (`VERDICT`, `Осмотрено`, `Residual risks`)
-   используется флаг `report_check.py --reviewer <отчёт>`; цитату каждой находки и совпадение дайджеста `Осмотрено`
-   основной агент сверяет сам по 4.5. Вручную через владельца — тот же промпт одним блоком.
+   карточек раздела 3, а отчёт `reviewer` (`VERDICT`, `Осмотрено`, `Residual risks`) проверяет `report_check.py
+   --reviewer <отчёт>`: без `--repo` внутри рабочего дерева git — со сверкой компактного `Осмотрено` (M, `sha256`,
+   `since`, K) с текущим каталогом, с `--repo <копия>` — с внешней базовой копией, вне git — только форма (тогда
+   совпадение дайджеста основной агент сверяет сам); цитату каждой находки основной агент сверяет сам по 4.5. Вручную через владельца — тот же промпт одним блоком.
 7. **Учёт.** В плане и в отчёте PR — маршрут, число карточек, сколько отчётов возвращено и не принято: по этой доле
    владелец решает, окупается ли внешний маршрут. Ответ не вернулся — карточка «не проверено».
 
@@ -32087,6 +33063,7 @@ if __name__ == "__main__":
 """Mechanical check of a subagent report (gauntlet/subagents.md, items 2.2 and section 3).
 
   python3 gauntlet/tools/report_check.py [--repo DIR] [--rev REV] [--run] [--json] REPORT
+  python3 gauntlet/tools/report_check.py --reviewer [--repo DIR] [--json] REPORT   # the reviewer's report
   python3 gauntlet/tools/report_check.py --hook          # Claude Code PreToolUse (^SubagentHandback$) / SubagentStop (^checker$)
 
 What it checks:
@@ -32118,6 +33095,14 @@ Exit code: 0 - the shape is right, nothing mismatches and, with --run, every com
 mismatches; 3 - with --run, no shape error and no mismatch, but not every command was re-run (each is listed with
 the reason under «НЕ ВСЁ ПЕРЕПРОВЕРЕНО»); 2 - usage or environment error (no report, --repo not a directory, --rev
 empty or not a commit, git missing).
+
+--reviewer checks the reviewer's report instead (.claude/agents/reviewer.md, «Output»): one VERDICT, one «Осмотрено:
+файлы диффа N из M …» (the paths, or the compact sha256 when M > 15 and N == M; «не прочитаны: …» and no APPROVED
+when N < M) and «Residual risks:». Inside a git work tree - the current directory, or --repo DIR (a trusted base copy
+checking another one) - the compact form is verified against git: M and sha256 by stop_gate.py --diff-digest <base>,
+since is an ancestor of HEAD and K is its changed_since. The base is the one the report names, else baseRef of
+gauntlet/config/gauntlet.properties (java.util.Properties rules, the last assignment wins), resolved to a full ref
+name (full_base_ref). Outside git only the form is checked. Exit code 0 - accepted, 1 - gaps, 2 - usage error.
 
 Hook mode reads the PreToolUse (`SubagentHandback`, `agent_type == "checker"`) or SubagentStop event from stdin and
 takes the report from `tool_input.message`, `last_assistant_message` (when it is a full Section-3 report or no
@@ -33369,31 +34354,89 @@ def safe_path(root):
     return os.pathsep.join(kept)
 
 
-PROPERTY_LINE = re.compile(r"([^=:\s]+)\s*[=:]?\s*(.*)$")
+PROPERTIES_REL = "gauntlet/config/gauntlet.properties"
+DEFAULT_BASE = "origin/main"
+PROPERTY_BLANK = " \t\f"                    # java.util.Properties whitespace
+NATURAL_LINE = re.compile(r"\r\n|\r|\n")    # ... and its line terminators (not \v, \x1c or U+2028)
 IN_REPO_PROSE_CHANGED = (
     "prose_check.py в рабочей копии изменён относительно базовой ревизии — "
     "запустите report_check.py из доверенной базовой копии с --repo <копия>"
 )
 
 
-def read_base_ref(repo_root):
-    prop_file = os.path.join(repo_root, "gauntlet", "config", "gauntlet.properties")
-    value = "origin/main"
-    if os.path.isfile(prop_file):
-        try:
-            with open(prop_file, encoding="utf-8", errors="replace") as f:
-                for raw in f:
-                    line = raw.strip()
-                    if not line or line[0] in "#!":
-                        continue
-                    m = PROPERTY_LINE.match(line)
-                    if m and m.group(1) == "baseRef":
-                        value = m.group(2).strip() or "origin/main"
-        except OSError:
-            return None
-    if not value or value.startswith("-") or "\x00" in value:
-        return None
+def property_value(path, key):
+    """The value of `key` in a .properties file read by the rules of java.util.Properties (gauntlet.gradle reads
+    gauntlet.properties with it): a line whose first non-blank character is `#` or `!` is a comment, the key ends at
+    the first `=`, `:` or blank, the separator may be surrounded by blanks (`key=value`, `key: value`, `key value`),
+    and the last assignment wins. None when the key is not set. Backslash escapes and line continuations are not
+    used by the kit and are not interpreted: a line continued by a trailing backslash, a backslash in a key, or one
+    in the value asked for raises ValueError, so the caller fails closed instead of reading a value Gradle does not
+    read. OSError propagates."""
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+        text = f.read()
+    value = None
+    for natural in NATURAL_LINE.split(text):
+        line = natural.lstrip(PROPERTY_BLANK)
+        if not line or line[0] in "#!":
+            continue
+        trailing = len(line) - len(line.rstrip("\\"))
+        if trailing % 2:
+            raise ValueError("строка продолжена обратной косой чертой в конце")
+        end = 0
+        while end < len(line) and line[end] not in "=:" + PROPERTY_BLANK:
+            end += 1
+        name, rest = line[:end], line[end:].lstrip(PROPERTY_BLANK)
+        if "\\" in name:
+            raise ValueError(f"обратная косая черта в ключе {name!r}")
+        if rest[:1] in ("=", ":"):
+            rest = rest[1:].lstrip(PROPERTY_BLANK)
+        if name == key:
+            value = rest.strip()
+    if value is not None and "\\" in value:
+        raise ValueError(f"обратная косая черта в значении {key}")
     return value
+
+
+def configured_base_ref(repo_root):
+    """(baseRef of the repository's gauntlet.properties as written - origin/main when unset or empty, None) or
+    (None, why it cannot be read)."""
+    path = os.path.join(repo_root, *PROPERTIES_REL.split("/"))
+    value = None
+    if os.path.isfile(path):
+        try:
+            value = property_value(path, "baseRef")
+        except (OSError, ValueError) as e:
+            return None, f"{PROPERTIES_REL}: baseRef не читается ({getattr(e, 'strerror', None) or e})"
+    value = value or DEFAULT_BASE
+    if value.startswith("-") or any(c.isspace() or c == "\x00" for c in value):
+        return None, f"{PROPERTIES_REL}: недопустимое значение baseRef {value!r}"
+    return value, None
+
+
+def read_base_ref(repo_root):
+    return configured_base_ref(repo_root)[0]
+
+
+def full_base_ref(repo, base_ref):
+    """The full ref name of a base before it goes to git (the rule guard.py and stop_gate.py share): git resolves a
+    short name in the order refs/<name>, refs/tags/<name>, refs/heads/<name>, refs/remotes/<name>, so a local branch
+    or a tag named `origin/main` would shadow refs/remotes/origin/main.
+      - a value starting with `refs/` - as is;
+      - `<remote>/<branch>` where <remote> is a configured remote (`git remote`; the longest such name followed by
+        `/`) - refs/remotes/<remote>/<branch>;
+      - otherwise refs/heads/<value> when that branch exists (`git show-ref --verify --quiet`);
+      - otherwise the value as written."""
+    if base_ref.startswith("refs/"):
+        return base_ref
+    code, out, _ = run_git(repo, "remote")
+    remotes = [r for r in out.splitlines() if r] if code == 0 else []
+    owners = sorted((r for r in remotes if base_ref.startswith(r + "/") and len(base_ref) > len(r) + 1),
+                    key=len, reverse=True)
+    if owners:
+        return "refs/remotes/" + owners[0] + base_ref[len(owners[0]):]
+    if run_git(repo, "show-ref", "--verify", "--quiet", "refs/heads/" + base_ref)[0] == 0:
+        return "refs/heads/" + base_ref
+    return base_ref
 
 
 def in_repo_tool_changed_msg(tool_rel):
@@ -33413,12 +34456,13 @@ def verify_in_repo_tool(repo, tool_rel, tool_path):
     base_ref = read_base_ref(repo.root)
     if not base_ref:
         return msg
-    code, mb, _ = run_git(repo.root, "merge-base", base_ref, "HEAD")
-    if (code != 0 or not mb) and base_ref == "origin/main":
-        main_sha = repo.commit("main")
+    code, mb, _ = run_git(repo.root, "merge-base", full_base_ref(repo.root, base_ref), "HEAD")
+    if (code != 0 or not mb) and base_ref == DEFAULT_BASE:
+        main_ref = full_base_ref(repo.root, "main")
+        main_sha = repo.commit(main_ref)
         head_sha = repo.head()
         if main_sha and head_sha and main_sha != head_sha:
-            code, mb, _ = run_git(repo.root, "merge-base", "main", "HEAD")
+            code, mb, _ = run_git(repo.root, "merge-base", main_ref, "HEAD")
     if code != 0 or not mb:
         return msg
     bcode, bdata, _ = run_git(repo.root, "cat-file", "blob", f"{mb}:{tool_rel}", binary=True)
@@ -34103,37 +35147,25 @@ def _reviewer_path_list(after_dash, min_items=1):
 
 
 def _resolve_repo_base_ref(repo_path, explicit_base):
+    """(the full ref name of the base the digest is computed against, None) or (None, why there is none): the base the
+    report names after `--diff-digest`, else baseRef of the repository's gauntlet.properties (origin/main when unset;
+    when origin/main does not resolve, a local main or master), resolved by full_base_ref."""
     if explicit_base:
-        return explicit_base
-    cfg_base = ""
-    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
-    if os.path.isfile(props):
-        try:
-            with open(props, encoding="utf-8", errors="replace") as f:
-                for ln in f:
-                    s = ln.strip()
-                    if s and not s.startswith("#") and s.startswith("baseRef"):
-                        k, sep, v = s.partition("=")
-                        if sep and k.strip() == "baseRef" and v.strip():
-                            cfg_base = v.strip()
-                            break
-        except OSError:
-            pass
-    base = cfg_base or "origin/main"
-    if base == "origin/main":
-        chk = subprocess.run(
-            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-        if chk.returncode != 0:
-            for alt in ("main", "master"):
-                ca = subprocess.run(
-                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
-                if ca.returncode == 0:
-                    return alt
-    return base
+        return full_base_ref(repo_path, explicit_base), None
+    base, why = configured_base_ref(repo_path)
+    if why:
+        return None, why
+    full = full_base_ref(repo_path, base)
+    if base == DEFAULT_BASE and not _is_commit(repo_path, full):
+        for alt in ("main", "master"):
+            alt_full = full_base_ref(repo_path, alt)
+            if _is_commit(repo_path, alt_full):
+                return alt_full, None
+    return full, None
+
+
+def _is_commit(repo_path, rev):
+    return run_git(repo_path, "rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}")[0] == 0
 
 
 def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
@@ -34142,32 +35174,31 @@ def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since
     stop_gate_py = cand1 if os.path.isfile(cand1) else (cand2 if os.path.isfile(cand2) else "")
     if not stop_gate_py:
         return ["не найден stop_gate.py для git-сверки sha256 в «Осмотрено»"]
-    errs = []
     if since_rev:
-        rc_anc = subprocess.run(
-            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        ).returncode
+        rc_anc = run_git(repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD")[0]
         if rc_anc != 0:
-            errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD в {repo_path}")
-            return errs
-    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
+            return [f"в «Осмотрено» since={since_rev} не является предком HEAD в {repo_path}"]
+    effective_base, why = _resolve_repo_base_ref(repo_path, base_ref)
+    if why:
+        return [f"база для git-сверки sha256 в «Осмотрено» не определена: {why}"]
     cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
     if since_rev:
         cmd.extend(["--since", since_rev])
-    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    shown = f"stop_gate.py --diff-digest {effective_base}" + (f" --since {since_rev}" if since_rev else "")
+    try:
+        r = subprocess.run(cmd, cwd=repo_path, env=clean_git_env(os.environ), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"git-сверка sha256 в «Осмотрено»: {shown} не выполнился ({type(e).__name__})"]
     if r.returncode != 0:
-        errs.append(
-            f"stop_gate.py --diff-digest {effective_base}"
-            + (f" --since {since_rev}" if since_rev else "")
-            + f" вернул ошибку {r.returncode}"
-        )
-        return errs
+        said = r.stderr.strip().splitlines()[-1:] if r.stderr.strip() else []
+        return [f"git-сверка sha256 в «Осмотрено»: {shown} вернул ошибку {r.returncode}"
+                + (f" ({short(said[0], 200)})" if said else "")]
     first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
     mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
     if not mm:
-        errs.append(f"не удалось разобрать вывод stop_gate.py --diff-digest {effective_base}")
-        return errs
+        return [f"git-сверка sha256 в «Осмотрено»: не удалось разобрать вывод {shown}"]
+    errs = []
     real_m, real_sha = int(mm.group(1)), mm.group(2)
     if real_m != m_total or real_sha != sha_hex:
         errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
@@ -34176,6 +35207,21 @@ def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since
         if not mk or int(mk.group(1)) != int(k_str):
             errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1) if mk else '?'}")
     return errs
+
+
+def reviewer_repo(directory):
+    """The top level of the git work tree `directory` lies in; None outside git (or without git)."""
+    code, top, _ = run_git(directory, "rev-parse", "--show-toplevel")
+    return os.path.abspath(top) if code == 0 and top else None
+
+
+def reviewer_report_gaps(text, directory="."):
+    """The gaps `report_check.py --reviewer REPORT` prints when run from `directory` without --repo (an empty list -
+    the report is accepted): inside a git work tree M, sha256, since and K of a compact «Осмотрено» are verified
+    against its top level, as with --repo <top level>; outside git only the form is checked. The adapters of other
+    agents (gauntlet/adapters/codex, grok) import the project's copy of this file and call this function: one check,
+    no copies of it."""
+    return reviewer_gaps(text, repo_path=reviewer_repo(directory))
 
 
 def reviewer_gaps(text, repo_path=None):
@@ -34253,7 +35299,9 @@ def main(argv=None):
     ap.add_argument("--run", action="store_true", help="re-run the read-only commands of the allowlist")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--hook", action="store_true", help="SubagentStop hook mode: the event on stdin")
-    ap.add_argument("--reviewer", action="store_true", help="check a reviewer report format (VERDICT / Осмотрено / Residual risks)")
+    ap.add_argument("--reviewer", action="store_true",
+                    help="check a reviewer report (VERDICT / Осмотрено / Residual risks); inside a git work tree (the "
+                         "current one, or --repo) a compact «Осмотрено» is verified: M, sha256, since and K")
     try:
         opts = ap.parse_args(args)
         if opts.hook and (opts.report or opts.run or opts.rev is not None or opts.json or opts.reviewer or opts.repo is not None):
@@ -34279,9 +35327,12 @@ def main(argv=None):
     repo_explicit = opts.repo is not None
     repo_path = opts.repo if repo_explicit else "."
     if opts.reviewer:
-        if repo_explicit and not os.path.isdir(repo_path):
+        if not repo_explicit:
+            gaps = reviewer_report_gaps(text, ".")
+        elif not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
-        gaps = reviewer_gaps(text, repo_path=repo_path if repo_explicit else None)
+        else:
+            gaps = reviewer_gaps(text, repo_path=reviewer_repo(repo_path) or repo_path)
         if opts.json:
             print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
                              ensure_ascii=False, indent=2))
@@ -34344,6 +35395,19 @@ if __name__ == "__main__":
 Never writes to the working tree or `.git/`. Masks comments and string/text-block literals before
 scanning declarations, imports, annotations and references. External symlinks are skipped with a
 warning on stderr.
+
+--callers Type.member (any dotted query) reports two kinds of hits, one per line:
+  * qualified - the line contains the whole query literally (`Type.member`, `Type::member`); text output
+    `file:line [source_set/kind] context`, JSON item `"qualified": true`;
+  * name-only - a call or method reference of the last segment `member` with no qualifier or another one
+    (`repo.member(x)`, `this.repo.member(x)`, a self-call `member(x)`, `obj::member`); the receiver type is
+    NOT resolved, so confirm each by reading the code. Text output `file:line [source_set/kind] [name-only]
+    context`, JSON item `"qualified": false`; listed after all qualified hits. Declarations of `member` are
+    not hits.
+  A query without a dot matches the name itself, so all its hits are qualified. `0 matches` means neither
+  kind was found.
+--endpoints emits one HTTP entry per path: `@*Mapping` with several paths (`value`/`path` or the bare value
+as `{"/a", "/b"}`, Kotlin `["/a", "/b"]` or vararg) yields every path, combined with every class-level path.
 
 Exit codes: 0 - success (including 0 matches); 2 - invalid CLI arguments or path outside --repo.
 """
@@ -35243,10 +36307,55 @@ def kt_after_supertype_colon(before):
     return False
 
 
+KT_FUN_DECL_BEFORE_RE = re.compile(r"\bfun\b[^(){}=]*$")
+JAVA_NEW_BEFORE_RE = re.compile(r"\bnew\s*$")
+
+
+def _is_declaration_site(masked, name_end, before, is_kotlin):
+    """True when a bare `name(` ending at offset name_end declares a method/constructor instead of calling it."""
+    if is_kotlin:
+        return bool(KT_FUN_DECL_BEFORE_RE.search(before))
+    if before.endswith((".", "::")) or JAVA_NEW_BEFORE_RE.search(before):
+        return False
+    p = skip_ws(masked, name_end)
+    if p >= len(masked) or masked[p] != "(":
+        return False
+    q = skip_ws(masked, match_balanced(masked, p, "(", ")"))
+    if masked.startswith("{", q):
+        return True
+    return masked.startswith("throws", q) and (q + 6 >= len(masked) or not (masked[q + 6].isalnum() or masked[q + 6] in "_$"))
+
+
+def _name_only_match(name_pat, mline, line_start, masked, skip_first_bare, is_kotlin):
+    """First call/method reference of the member name on a masked line that is not its declaration, as (match, kind)."""
+    for nm in name_pat.finditer(mline):
+        before = mline[:nm.start()].rstrip()
+        after = mline[nm.end():].lstrip()
+        if skip_first_bare and not before.endswith((".", "::")):
+            # The first bare occurrence on a declaration line of the member is the declaration itself
+            skip_first_bare = False
+            continue
+        if before.endswith("::"):
+            kind = "method_ref"
+        elif after.startswith("("):
+            if _is_declaration_site(masked, line_start + nm.end(), before, is_kotlin):
+                continue
+            kind = "call"
+        else:
+            continue
+        return nm, kind
+    return None, None
+
+
 def run_callers(parsed_files, symbol, pkg_filter, max_items):
+    name_pat = None
+    member = None
     if "." in symbol:
-        parts = [re.escape(p) for p in symbol.split(".") if p]
+        segs = [p for p in symbol.split(".") if p]
+        parts = [re.escape(p) for p in segs]
         pat = re.compile(r"(?<![A-Za-z0-9_$])" + r"\s*(?:\.|::)\s*".join(parts) + r"(?![A-Za-z0-9_$])")
+        member = segs[-1]
+        name_pat = re.compile(r"(?<![A-Za-z0-9_$])" + re.escape(member) + r"(?![A-Za-z0-9_$])")
     else:
         pat = re.compile(r"(?<![A-Za-z0-9_$])" + re.escape(symbol) + r"(?![A-Za-z0-9_$])")
     hits = []
@@ -35258,36 +36367,48 @@ def run_callers(parsed_files, symbol, pkg_filter, max_items):
             if d["name"] == symbol or d["qualified_name"] == symbol
             or (d["owner"] and f"{d['owner']}.{d['name']}" == symbol)
         }
-        masked_lines = pf["masked"].split("\n")
+        member_decl_lines = {d["line"] for d in pf["decls"] if d["name"] == member} if name_pat else set()
+        is_kotlin = pf["file"].endswith(".kt")
+        masked = pf["masked"]
+        offsets = pf["offsets"]
+        masked_lines = masked.split("\n")
         raw_lines = pf["raw"].split("\n")
         sset = source_set_of(pf["file"])
         for lineno, mline in enumerate(masked_lines, 1):
-            m = pat.search(mline)
-            if not m:
-                continue
-            if lineno in decl_lines:
-                # Skip the symbol's own declaration line unless it also appears a second time on that line
-                if not pat.search(mline, m.end()):
-                    continue
             stripped = mline.strip()
-            if stripped.startswith("package "):
-                continue
-            after = mline[m.end():].lstrip()
-            before = mline[:m.start()].rstrip()
-            if stripped.startswith("import "):
-                kind = "import"
-            elif re.search(r"\bimplements\b", before) or (
-                pf["file"].endswith(".kt") and kt_after_supertype_colon(before)
-            ):
-                kind = "implements"
-            elif re.search(r"\bextends\b", before):
-                kind = "extends"
-            elif before.endswith("::") or after.startswith("::"):
-                kind = "method_ref"
-            elif after.startswith("("):
-                kind = "call"
+            m = pat.search(mline)
+            qualified = True
+            if m:
+                if lineno in decl_lines:
+                    # Skip the symbol's own declaration line unless it also appears a second time on that line
+                    if not pat.search(mline, m.end()):
+                        continue
+                if stripped.startswith("package "):
+                    continue
+                after = mline[m.end():].lstrip()
+                before = mline[:m.start()].rstrip()
+                if stripped.startswith("import "):
+                    kind = "import"
+                elif re.search(r"\bimplements\b", before) or (
+                    is_kotlin and kt_after_supertype_colon(before)
+                ):
+                    kind = "implements"
+                elif re.search(r"\bextends\b", before):
+                    kind = "extends"
+                elif before.endswith("::") or after.startswith("::"):
+                    kind = "method_ref"
+                elif after.startswith("("):
+                    kind = "call"
+                else:
+                    kind = "ref"
+            elif name_pat is not None and not stripped.startswith(("package ", "import ")):
+                m, kind = _name_only_match(name_pat, mline, offsets[lineno - 1], masked,
+                                           lineno in member_decl_lines, is_kotlin)
+                if not m:
+                    continue
+                qualified = False
             else:
-                kind = "ref"
+                continue
             ctx = raw_lines[lineno - 1].rstrip("\r").strip() if lineno - 1 < len(raw_lines) else stripped
             hits.append({
                 "file": pf["file"],
@@ -35296,8 +36417,10 @@ def run_callers(parsed_files, symbol, pkg_filter, max_items):
                 "source_set": sset,
                 "kind": kind,
                 "context": ctx,
+                "qualified": qualified,
             })
-    hits.sort(key=lambda h: (h["file"], h["line"]))
+    # Literal (qualified) hits first so that --max-items never truncates them in favour of name-only hits
+    hits.sort(key=lambda h: (not h["qualified"], h["file"], h["line"]))
     total = len(hits)
     shown = hits[:max_items]
     return {"mode": "callers", "symbol": symbol, "total": total, "shown": len(shown),
@@ -35316,9 +36439,10 @@ CONTROLLER_ANNS = frozenset({"RestController", "Controller"})
 LISTENER_ANNS = frozenset({"RabbitListener", "KafkaListener", "JmsListener"})
 ENDPOINT_ORDER = {"http": 0, "listener": 1, "scheduler": 2, "transactional": 3, "config": 4}
 FIRST_STR_RE = re.compile(r'"([^"]*)"')
-ATTR_PATH_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?"([^"]*)"')
-ATTR_REF_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\b')
+LEAD_STR_RE = re.compile(r'\s*"([^"]*)"')
+LEAD_REF_RE = re.compile(r'\s*([A-Za-z_$][\w$.]*)')
 BARE_REF_RE = re.compile(r'^\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\s*(?:\})?\s*$')
+NAMED_ARG_RE = re.compile(r'\s*([A-Za-z_$][\w$]*)\s*=(?!=)')
 CONST_STR_RE = re.compile(r'\bString\s+([A-Za-z_$][\w$]*)\s*=\s*"([^"]*)"')
 
 
@@ -35383,26 +36507,78 @@ def _resolve_const_ref(ref, string_consts, owner_q="", pkg="", imports=(), known
     return string_consts.get(("", cname), "")
 
 
-def extract_mapping_path(args_raw, string_consts=None, owner_q="", pkg="", imports=(), known_types=frozenset()):
+def _split_top_level(masked, lo, hi):
+    """Split masked[lo:hi] on commas outside (), [] and {}; return the (start, end) spans."""
+    spans = []
+    depth = 0
+    s = lo
+    for k in range(lo, hi):
+        c = masked[k]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth = max(0, depth - 1)
+        elif c == "," and depth == 0:
+            spans.append((s, k))
+            s = k + 1
+    spans.append((s, hi))
+    return spans
+
+
+def _value_elements(masked, raw, lo, hi):
+    """Element spans of one annotation value: a `{a, b}` / Kotlin `[a, b]` array is expanded, a scalar is one element."""
+    k = skip_ws(masked, lo)
+    if k < hi and masked[k] in "{[":
+        close = "}" if masked[k] == "{" else "]"
+        end = min(match_balanced(masked, k, masked[k], close), hi)
+        inner_hi = end - 1 if end > k + 1 and masked[end - 1] == close else end
+        return [sp for sp in _split_top_level(masked, k + 1, inner_hi) if raw[sp[0]:sp[1]].strip()]
+    return [(lo, hi)]
+
+
+def _element_path(text, positional, resolve):
+    """Literal or constant-resolved path of one value element, or None when it yields nothing."""
+    if positional:
+        m = FIRST_STR_RE.search(text)
+        if m:
+            return m.group(1)
+        mr = BARE_REF_RE.match(text)
+    else:
+        m = LEAD_STR_RE.match(text)
+        if m:
+            return m.group(1)
+        mr = LEAD_REF_RE.match(text)
+    if mr and resolve is not None:
+        return resolve(mr.group(1)) or None
+    return None
+
+
+def extract_mapping_paths(args_raw, string_consts=None, owner_q="", pkg="", imports=(), known_types=frozenset()):
+    """All paths of a mapping annotation (`path=`/`value=` or the bare value; scalar, `{...}`, `[...]` or Kotlin
+    vararg), in source order without duplicates; `[""]` when it declares none."""
     if not args_raw:
-        return ""
-    m = ATTR_PATH_RE.search(args_raw)
-    if m:
-        return m.group(1)
-    first_seg = args_raw.split(",")[0]
-    if "=" not in first_seg:
-        m2 = FIRST_STR_RE.search(first_seg)
-        if m2:
-            return m2.group(1)
-        if string_consts:
-            mr = BARE_REF_RE.match(first_seg)
-            if mr:
-                return _resolve_const_ref(mr.group(1), string_consts, owner_q, pkg, imports, known_types)
+        return [""]
+    masked = mask_code(args_raw)
+    resolve = None
     if string_consts:
-        mc = ATTR_REF_RE.search(args_raw)
-        if mc:
-            return _resolve_const_ref(mc.group(1), string_consts, owner_q, pkg, imports, known_types)
-    return ""
+        def resolve(ref):
+            return _resolve_const_ref(ref, string_consts, owner_q, pkg, imports, known_types)
+    named = []
+    positional = []
+    for lo, hi in _split_top_level(masked, 0, len(masked)):
+        na = NAMED_ARG_RE.match(masked, lo, hi)
+        if na:
+            if na.group(1) in ("path", "value"):
+                named.append((na.end(), hi))
+        elif args_raw[lo:hi].strip():
+            positional.append((lo, hi))
+    paths = []
+    for lo, hi in (named or positional):
+        for elo, ehi in _value_elements(masked, args_raw, lo, hi):
+            p = _element_path(args_raw[elo:ehi], not named, resolve)
+            if p is not None and p not in paths:
+                paths.append(p)
+    return paths or [""]
 
 
 def join_http_paths(base_path, sub_path):
@@ -35411,6 +36587,17 @@ def join_http_paths(base_path, sub_path):
     if not sub_path:
         return base_path
     return base_path.rstrip("/") + "/" + sub_path.lstrip("/")
+
+
+def join_http_path_sets(base_paths, sub_paths):
+    """Every base x sub path combination in source order, without duplicates."""
+    out = []
+    for b in base_paths:
+        for s in sub_paths:
+            p = join_http_paths(b, s)
+            if p not in out:
+                out.append(p)
+    return out
 
 
 def _collect_meta_controllers(parsed_files):
@@ -35474,8 +36661,8 @@ def _collect_meta_controllers(parsed_files):
                 if has_ctrl or req is not None:
                     dq = d.get("qualified_name") or (f"{pkg}.{d['name']}" if pkg else d["name"])
                     known_types.add(dq)
-                    bpath = extract_mapping_path(req["args"], string_consts, dq, pkg, imps, known_types) if req else ""
-                    meta_controllers[dq] = (has_ctrl, bpath)
+                    bpaths = extract_mapping_paths(req["args"], string_consts, dq, pkg, imps, known_types) if req else [""]
+                    meta_controllers[dq] = (has_ctrl, bpaths)
     return string_consts, meta_controllers, known_types
 
 
@@ -35485,15 +36672,15 @@ def _resolve_meta_controller(ann, pkg, imports, meta_controllers):
     return meta_controllers.get(rq) if rq else None
 
 
-def _owner_base_path(anns, owner_q, pkg, imports, string_consts, meta_controllers, known_types):
+def _owner_base_paths(anns, owner_q, pkg, imports, string_consts, meta_controllers, known_types):
     req = next((a for a in anns if a["name"] == "RequestMapping"), None)
     if req is not None:
-        return extract_mapping_path(req["args"], string_consts, owner_q, pkg, imports, known_types)
+        return extract_mapping_paths(req["args"], string_consts, owner_q, pkg, imports, known_types)
     for a in anns:
         mc = _resolve_meta_controller(a, pkg, imports, meta_controllers)
         if mc is not None:
             return mc[1]
-    return ""
+    return [""]
 
 
 def run_endpoints(parsed_files, pkg_filter, max_items):
@@ -35516,13 +36703,13 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                     None,
                 )
                 if ctrl_ann is not None:
-                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_path(d["annotations"], dq, pkg, imps, string_consts, meta_controllers, known_types))
-            base_path = ""
+                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_paths(d["annotations"], dq, pkg, imps, string_consts, meta_controllers, known_types))
+            base_paths = [""]
             ow_q = ""
             if d["role"] == "method":
                 dq = d.get("qualified_name") or ""
                 ow_q = dq[: -(len(d["name"]) + 1)] if dq.endswith("." + d["name"]) else (f"{pkg}.{d['owner']}" if pkg and d["owner"] else (d["owner"] or ""))
-                base_path = _owner_base_path(d["owner_annotations"], ow_q, pkg, imps, string_consts, meta_controllers, known_types)
+                base_paths = _owner_base_paths(d["owner_annotations"], ow_q, pkg, imps, string_consts, meta_controllers, known_types)
             for ann in d["annotations"]:
                 aname = ann["name"]
                 if d["role"] == "method" and aname in HTTP_METHOD_ANNS:
@@ -35532,12 +36719,13 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                         mm = re.search(r"\bRequestMethod\.([A-Z]+)\b", ann["args"])
                         if mm:
                             verb = mm.group(1)
-                    path = join_http_paths(base_path, extract_mapping_path(ann["args"], string_consts, ow_q, pkg, imps, known_types))
-                    entries.append({
-                        "category": "http", "annotation": aname, "http_method": verb, "path": path,
-                        "target": target, "file": d["file"], "line": d["line"],
-                        "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
-                    })
+                    sub_paths = extract_mapping_paths(ann["args"], string_consts, ow_q, pkg, imps, known_types)
+                    for path in join_http_path_sets(base_paths, sub_paths):
+                        entries.append({
+                            "category": "http", "annotation": aname, "http_method": verb, "path": path,
+                            "target": target, "file": d["file"], "line": d["line"],
+                            "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
+                        })
                 elif aname in LISTENER_ANNS:
                     entries.append({
                         "category": "listener", "annotation": aname,
@@ -35562,13 +36750,14 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                         "target": target, "file": d["file"], "line": d["line"],
                         "location": f"{d['file']}:{d['line']}", "detail": ann["raw"],
                     })
-        for cname, (d, ctrl_ann, base_path) in controllers.items():
+        for cname, (d, ctrl_ann, base_paths) in controllers.items():
             if cname not in mapped_owners:
-                entries.append({
-                    "category": "http", "annotation": ctrl_ann["name"], "http_method": "CONTROLLER",
-                    "path": base_path, "target": cname, "file": d["file"], "line": d["line"],
-                    "location": f"{d['file']}:{d['line']}", "detail": ctrl_ann["raw"],
-                })
+                for base_path in base_paths:
+                    entries.append({
+                        "category": "http", "annotation": ctrl_ann["name"], "http_method": "CONTROLLER",
+                        "path": base_path, "target": cname, "file": d["file"], "line": d["line"],
+                        "location": f"{d['file']}:{d['line']}", "detail": ctrl_ann["raw"],
+                    })
     entries.sort(key=lambda e: (ENDPOINT_ORDER[e["category"]], e["file"], e["line"], e["annotation"], e["target"]))
     total = len(entries)
     shown = entries[:max_items]
@@ -35593,7 +36782,8 @@ def format_text(result):
             lines.append(f"{it['location']} [{it['role']}] {mods} | {it['signature']}")
     elif mode == "callers":
         for it in items:
-            lines.append(f"{it['location']} [{it['source_set']}/{it['kind']}] {it['context']}")
+            mark = "" if it.get("qualified", True) else " [name-only]"
+            lines.append(f"{it['location']} [{it['source_set']}/{it['kind']}]{mark} {it['context']}")
     elif mode == "endpoints":
         for it in items:
             if it["category"] == "http":
@@ -35616,8 +36806,11 @@ def build_parser():
     ap.add_argument("--module", action="append", default=[], help="relative module subdirectory (repeatable)")
     ap.add_argument("--package", dest="package_prefix", default="", help="filter by package prefix")
     ap.add_argument("--symbol", default=None, help="find type, method or constant declarations matching query")
-    ap.add_argument("--callers", default=None, help="find references, calls, imports and implementations of symbol")
-    ap.add_argument("--endpoints", action="store_true", help="list HTTP, listener, scheduled, transactional and config points")
+    ap.add_argument("--callers", default=None,
+                    help="find references, calls, imports and implementations of symbol; for Type.member also calls "
+                         "of member through any other receiver or none, marked [name-only] (JSON \"qualified\": false)")
+    ap.add_argument("--endpoints", action="store_true",
+                    help="list HTTP (one entry per mapped path), listener, scheduled, transactional and config points")
     ap.add_argument("--max-items", type=int, default=DEFAULT_MAX_ITEMS,
                     help=f"maximum items to print (1..{MAX_ITEMS_LIMIT}, default {DEFAULT_MAX_ITEMS})")
     ap.add_argument("--json", action="store_true", help="emit deterministic JSON with sorted keys")

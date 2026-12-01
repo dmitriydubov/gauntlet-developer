@@ -847,5 +847,53 @@ class SymbolicLinks(InstallCase):
                 self.assertTrue(os.access(os.path.join(proj, "gauntlet/tools/docs_registry.py"), os.X_OK))
 
 
+    def test_clean_upgrade_from_released_4_14_2_updates_workflows_and_roles_in_place(self):
+        import subprocess
+        released_4_14_2 = "d7b57189eec0820120c6f3df8a8373a2e6f32b28"
+        r_git = subprocess.run(["git", "-C", kit.REPO, "show", f"{released_4_14_2}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(0, r_git.returncode, "the released 4.14.2 bundle is read from git history: "
+                         + r_git.stderr.decode("utf-8", "replace"))
+        self.assertTrue(r_git.stdout.startswith("# Бандл эталонного набора gauntlet (ревизия 4.14.2 ".encode("utf-8")))
+        old_bundle = os.path.join(self.tmp.name, "bundle-4142.md")
+        with open(old_bundle, "wb") as f:
+            f.write(r_git.stdout)
+        old_kit = kit.unpack(old_bundle, os.path.join(self.tmp.name, "kit-4142"))
+
+        for keep_manifest in (True, False):
+            with self.subTest(keep_manifest=keep_manifest):
+                proj = os.path.join(self.tmp.name, f"proj-4142-{keep_manifest}")
+                shutil.copytree(os.path.join(old_kit, "gauntlet"), os.path.join(proj, "gauntlet"))
+                os.makedirs(os.path.join(proj, "gauntlet", "claude"))
+                shutil.copy(os.path.join(old_kit, ".claude", "settings.json"),
+                            os.path.join(proj, "gauntlet", "claude", "settings.json"))
+                shutil.copytree(os.path.join(old_kit, ".claude", "agents"),
+                                os.path.join(proj, "gauntlet", "claude", "agents"))
+                os.makedirs(os.path.join(proj, "gauntlet", "ci"))
+                for wf in ("gauntlet.yml", "gauntlet-kit.yml"):
+                    shutil.copy(os.path.join(old_kit, ".github", "workflows", wf),
+                                os.path.join(proj, "gauntlet", "ci", wf))
+                kit.set_property(proj, "module", "")
+                kit.write(os.path.join(proj, "build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
+                self.assertEqual(kit.run(["bash", "gauntlet/install.sh"], cwd=proj).code, 0)
+                if not keep_manifest:
+                    os.remove(os.path.join(proj, ".claude", ".gauntlet-manifest.json"))
+
+                shutil.rmtree(os.path.join(proj, "gauntlet"))
+                staged_new = kit.copy_kit(os.path.join(self.tmp.name, f"staged-4150-{keep_manifest}"))
+                shutil.move(os.path.join(staged_new, "gauntlet"), os.path.join(proj, "gauntlet"))
+                kit.set_property(proj, "module", "")
+
+                r2 = kit.run(["bash", "gauntlet/install.sh"], cwd=proj)
+                self.assertEqual(r2.code, 0, r2)
+                for managed in (".github/workflows/gauntlet.yml", ".github/workflows/gauntlet-kit.yml",
+                                ".claude/agents/specifier.md", ".claude/agents/hardener.md",
+                                ".claude/agents/reviewer.md", ".claude/agents/checker.md"):
+                    self.assertEqual(kit.read(os.path.join(proj, managed)),
+                                     kit.read(os.path.join(kit.kit(), managed)), managed)
+                    self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
+                self.assertTrue(os.access(os.path.join(proj, "gauntlet/tools/docs_registry.py"), os.X_OK))
+
+
 if __name__ == "__main__":
     unittest.main()

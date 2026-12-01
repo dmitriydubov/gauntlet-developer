@@ -7,7 +7,11 @@ agent_id, agent_type, agent_transcript_path, last_assistant_message}. How Qwen C
 @qwen-code/qwen-code@0.28.4, commandResult / convertPlainTextToHookOutput / isBlockingDecision): exit 2 = decision
 "deny" with stderr as the reason, which keeps the agent working with that reason as its next prompt; exit 0 with a
 JSON object = that object (systemMessage is shown); exit 0 with plain text on SessionStart = model context.
-A fake ./gradlew prints a '> Task' line for every gate task and fails while FAKE_RED exists.
+A fake ./gradlew prints a '> Task' line for every gate task and fails while FAKE_RED exists. It knows gauntletQuick too:
+stop_gate.py runs gauntletFast in two stages (gauntletQuick first, then the full gauntletFast), and a Gradle that ran no
+gate task of the stage is a red run. The agent's own stop_gate.py --run-logged (QWEN.md, section 5; the hardener) leaves
+a stamp where the hooks keep their state, and the hook takes a green one instead of running Gradle - only when the
+Gradle environment is the same as the hook's.
 Usage: python3 -I test_qwen_stop.py <fixture repo>
 """
 import json
@@ -15,6 +19,7 @@ import os
 import stat
 import subprocess
 import sys
+import tempfile
 
 PROJ = os.path.abspath(sys.argv[1])
 HOOKS = os.path.join(PROJ, "gauntlet", "hooks")
@@ -26,7 +31,9 @@ RED = os.path.join(PROJ, "FAKE_RED")
 SESSION = "5b1e2a77-qwen-stop"
 failures = 0
 
-TASKS = {"gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+TASKS = {"gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+                           "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
+         "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                           "testCensus", "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate",
                           "cpdReport", "dryGate"],
          "mutationGate": ["gauntletScope", "pitest", "pitSummary"]}
@@ -162,6 +169,48 @@ with open(os.path.join(PROJ, "src/test/java/com/example/service/AppTest.java"), 
 code, out, err = run(HARDENER, subagent_stop("hardener", True))
 check("SubagentStop hardener, mutationGate green: the hardener may finish", qwen_reads("SubagentStop", code, out, err)[0],
       False)
+
+
+
+def calls():
+    with open(os.path.join(PROJ, ".fake-gradle-calls")) as f:
+        return f.read().count("\n")
+
+
+def run_logged(task, log, *extra, env=ENV):
+    return subprocess.run([sys.executable, "-B", os.path.join(HOOKS, "stop_gate.py"), "--run-logged", task, "--log", log,
+                           *extra], capture_output=True, text=True, cwd=PROJ, env=env, timeout=900).returncode
+
+
+LOGS = tempfile.TemporaryDirectory(prefix="qwen-run-logged-")   # outside the repository, like /tmp
+logs = LOGS.name
+with open(os.path.join(PROJ, "src/main/java/com/example/service/App.java"), "a") as f:
+    f.write("// change 3\n")
+check("the agent's own run: stop_gate.py --run-logged gauntletFast is green",
+      run_logged("gauntletFast", os.path.join(logs, "gauntlet-fast.log")), 0)
+before = calls()
+code, out, err = run(STOP, stop(False))
+check("Stop after a green --run-logged gauntletFast on the same code: taken as the hook's own, no Gradle",
+      (qwen_reads("Stop", code, out, err)[0], calls() - before), (False, 0))
+
+with open(os.path.join(PROJ, "src/main/java/com/example/service/App.java"), "a") as f:
+    f.write("// change 4\n")
+check("--run-logged with a Gradle variable set only in the agent's command is green",
+      run_logged("gauntletFast", os.path.join(logs, "gauntlet-fast.log"),
+                 env=dict(ENV, ORG_GRADLE_PROJECT_qwenProbe="1")), 0)
+before = calls()
+code, out, err = run(STOP, stop(False))
+check("  ... the hook's Gradle environment differs: Stop runs Gradle itself (green, the agent may stop)",
+      (qwen_reads("Stop", code, out, err)[0], calls() - before > 0), (False, True))
+
+with open(os.path.join(PROJ, "src/test/java/com/example/service/AppTest.java"), "a") as f:
+    f.write("// hardened 3\n")
+check("the hardener's own run: --run-logged mutationGate --timeout 3300 is green",
+      run_logged("mutationGate", os.path.join(logs, "mutation-gate.log"), "--timeout", "3300"), 0)
+before = calls()
+code, out, err = run(HARDENER, subagent_stop("hardener"))
+check("SubagentStop hardener after its green --run-logged mutationGate: taken as the hook's own, no Gradle",
+      (qwen_reads("SubagentStop", code, out, err)[0], calls() - before), (False, 0))
 
 log = os.path.join(PROJ, "build", "gauntlet-fast.log")
 os.makedirs(os.path.dirname(log), exist_ok=True)

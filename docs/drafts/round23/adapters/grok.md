@@ -353,12 +353,18 @@ This bridge rewrites each event into the shape the kit's hooks read and runs tho
                                      configuration count as human-owned too; a cut shell command or patch, or an
                                      input that is not an object, is refused
   grok_hooks.py stop ARGS...         Stop / SubagentStop: stop_gate.py ARGS on the rewritten event. On Stop it first
-                                     keeps the agent working while its own subagents or a Gradle run still go on
+                                     keeps the agent working while its own subagents or a gate run still go on in
+                                     the background (./gradlew, or the kit's stop_gate.py --run-logged)
   grok_hooks.py report               SubagentStop of the reviewer or a read-only card: the final message has the
-                                     sections of the report format; at most two returns, then it lets the agent go
+                                     sections of the report format; at most two returns, then it lets the agent go.
+                                     The reviewer's report is checked by the project's gauntlet/tools/report_check.py
+                                     (reviewer_report_gaps: what `report_check.py --reviewer` prints, in a git work
+                                     tree with M/sha256/since/K verified); the bridge keeps no copy of that check
 
 Like the kit's hooks it fails open on input it cannot read: a broken hook must not brick a session. CI stays the
-judge. Humans switch it off with the kit's own variables (GAUNTLET_GUARD=off, GAUNTLET_STOP_HOOK=off).
+judge. One exception: a reviewer's report that report_check.py cannot check (the file is missing, does not import or
+fails) is not accepted - «отчёт не проверен: <why>». Humans switch it off with the kit's own variables
+(GAUNTLET_GUARD=off, GAUNTLET_STOP_HOOK=off).
 """
 import importlib.util
 import io
@@ -388,10 +394,15 @@ GROK_OWNED = ("AGENTS.md", ".grok/")
 GROK_USER = ("config.toml", "managed_config.toml", "requirements.toml", "sandbox.toml", "trusted_folders.toml",
              "hooks", "hooks-paths", "disabled-hooks", "agents", "rules", "personas", "roles", "plugins", "skills")
 REPORT_SECTIONS = ("## Итог", "## Проверено", "## Не проверено", "## Вопросы и риски")
+REPORT_CHECK_REL = "gauntlet/tools/report_check.py"     # the kit's own check of the reviewer's report
+UNCHECKED = "отчёт не проверен"
 COVERAGE = re.compile(r"покрытие:[^\n]*?\d+\s*из\s*\d+", re.I)
 EVIDENCE = re.compile(r"доказательство:", re.I)
 CLIPPED = re.compile(r"\[\+\d+ chars\]\s*$")
 MAX_RETURNS = 2
+# A background shell task that runs a gate: Gradle itself, or the kit's stop_gate.py --run-logged (the way the kit's
+# rules start a gate). The Stop gate runs its own Gradle into the same build/, so the turn waits for either.
+GATE_RUN = re.compile(r"\bgradlew?\b|\bstop_gate\.py\b.*\s--run-logged\b")
 # Grok cuts a tool input whose JSON passes 128 KiB (toolInputTruncated): 1.0.45 sends the whole input as one string,
 # 1.0.92 keeps the keys and cuts long strings. Its hooks guide: a guard that checks a string's text should deny then.
 CUT = ("[gauntlet guard] Grok cut this call's input for the hooks (over 128 KiB), so the guard cannot read all of it. "
@@ -598,7 +609,7 @@ def still_running(event):
             continue
         if task.get("type") == "subagent":
             found.append(f"сабагент {task.get('agentType') or ''} {task.get('id')} «{task.get('description') or ''}»")
-        elif task.get("type") == "shell" and re.search(r"\bgradlew?\b", task.get("command") or ""):
+        elif task.get("type") == "shell" and GATE_RUN.search(task.get("command") or ""):
             found.append(f"фоновый прогон Gradle {task.get('id')} «{task.get('command')}»")
     return found
 
@@ -610,17 +621,9 @@ def report(event):
         return 0
     text = event.get("lastAssistantMessage") or event.get("last_assistant_message") or ""
     proj = event.get("workspaceRoot") or event.get("cwd") or ROOT
-    has_git_head = False
-    try:
-        has_git_head = subprocess.run(
-            ["git", "-C", proj, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        ).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        has_git_head = False
     is_rev = (event.get("subagentType") or event.get("agent_type")) == "reviewer"
-    missing = reviewer_gaps(text, repo_path=proj if has_git_head else None) if is_rev else card_gaps(text)
-    if not missing:
+    gaps = reviewer_gaps(text, proj) if is_rev else card_gaps(text)
+    if not gaps:
         return 0
     folder = state_dir()
     counter = os.path.join(folder, "grok-report-" + safe(event.get("subagentId") or "unknown")) if folder else None
@@ -633,7 +636,7 @@ def report(event):
     if returns >= MAX_RETURNS:
         sys.stdout.write(json.dumps({"systemMessage": (
             f"[gauntlet] Отчёт сабагента {event.get('subagentType')} всё ещё не по форме после {MAX_RETURNS} возвратов "
-            f"(нет: {', '.join(missing)}). Координатор не принимает его: пометка «не проверено» и вопрос владельцу.")},
+            f"({'; '.join(gaps)}). Координатор не принимает его: пометка «не проверено» и вопрос владельцу.")},
             ensure_ascii=False))
         return 0
     if counter:
@@ -643,7 +646,7 @@ def report(event):
         except OSError:
             pass
     sys.stdout.write(json.dumps({"decision": "block", "reason": (
-        f"[gauntlet] Отчёт не по форме (возврат {returns + 1} из {MAX_RETURNS}): нет " + "; ".join(missing) + ". "
+        f"[gauntlet] Отчёт не по форме (возврат {returns + 1} из {MAX_RETURNS}): " + "; ".join(gaps) + ". "
         "Это доработка отчёта, не новый раунд работы: каждое утверждение - с доказательством (команда и вывод, "
         "файл:строка с цитатой или источник нужной версии), непроверенное - в «Не проверено». Верни отчёт целиком.")},
         ensure_ascii=False))
@@ -653,241 +656,34 @@ def report(event):
 def card_gaps(text):
     clipped = bool(CLIPPED.search(text))          # Grok clips the field at 32 768 characters: the tail may be cut
     required = REPORT_SECTIONS[:2] if clipped else REPORT_SECTIONS
-    missing = [f"раздела «{s}»" for s in required if s not in text]
+    gaps = [f"нет раздела «{s}»" for s in required if s not in text]
     if "## Проверено" in text:
         if not COVERAGE.search(text):
-            missing.append("числа покрытия «покрытие: N из M»")
+            gaps.append("нет числа покрытия «покрытие: N из M»")
         if not EVIDENCE.search(text):
-            missing.append("ни одного утверждения с «доказательство: …»")
-    return missing
+            gaps.append("нет ни одного утверждения с «доказательство: …»")
+    return gaps
 
 
-REVIEWER_DIGEST_RE = re.compile(
-    r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base1>(?!-)\S+)(?:\s+--since\s+(?P<since1>[0-9a-fA-F]{7,40}))?(?:\s+--list)?"
-    r"|,\s*since=(?P<since2>[0-9a-f]{7,40}):\s*(?P<k>[1-9]\d*)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base2>(?!-)\S+)(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
-    r")\s*\)"
-)
-UNREAD_MARKER_RE = re.compile(
-    r"\b(?:не\s+прочитан[аыо]?|непрочитан\w*|unread)\b\s*[:—-]\s*`?(?:[^\W_]|[._/-])*[^\W_](?:[^\W_]|[._/-])*`?",
-    re.I,
-)
-REVIEWER_PATH_CHARS_RE = re.compile(r"^[^\x00-\x1f<>|*?\"`]+$")
-REVIEWER_EXT_RE = re.compile(r"\.[A-Za-z0-9_+-]{1,16}$")
-REVIEWER_ROOT_FILES = frozenset({
-    "Makefile", "Dockerfile", "Jenkinsfile", "Vagrantfile", "Procfile",
-    "Gemfile", "Rakefile", "Justfile", "Tiltfile", "Brewfile",
-    "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
-})
-REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
-    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
-    "ничего", "найдено", "пропущено",
-    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
-})
-
-
-def _split_reviewer_paths(text):
-    items, buf, in_tick, esc, ticked = [], [], False, False, False
-    for ch in text:
-        if esc:
-            buf.append(ch)
-            esc = False
-        elif ch == "\\" and not in_tick:
-            esc = True
-        elif ch == "`":
-            in_tick = not in_tick
-            ticked = True
-        elif ch in (",", ";") and not in_tick:
-            part = "".join(buf).strip()
-            if part:
-                items.append((part, ticked))
-            buf, ticked = [], False
-        else:
-            buf.append(ch)
-    if esc:
-        buf.append("\\")
-    part = "".join(buf).strip()
-    if part:
-        items.append((part, ticked))
-    return items
-
-
-def _strip_reviewer_fences(text):
-    out, fence = [], None
-    for line in text.splitlines():
-        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
-        if m:
-            marker = m.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-                continue
-            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
-                fence = None
-                continue
-        if fence is None:
-            out.append(line)
-    return "\n".join(out)
-
-
-def _is_valid_reviewer_path(item, was_ticked=False):
-    if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
-        return False
-    if not any(ch.isalnum() for ch in item):
-        return False
-    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
-    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
-        return False
-    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
-
-
-def looks_like_path_list(after_dash, min_items=1):
-    cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
-        return False
-    cleaned = re.split(
-        r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
-        cleaned,
-        maxsplit=1,
-        flags=re.I,
-    )[0]
-    raw_items = _split_reviewer_paths(cleaned)
-    if len(raw_items) < min_items:
-        return False
-    valid = set()
-    for item, was_ticked in raw_items:
-        if not _is_valid_reviewer_path(item, was_ticked):
-            return False
-        valid.add(item)
-    return len(valid) >= min_items
-
-
-def _resolve_repo_base_ref(repo_path, explicit_base):
-    if explicit_base:
-        return explicit_base
-    cfg_base = ""
-    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
-    if os.path.isfile(props):
-        try:
-            with open(props, encoding="utf-8", errors="replace") as f:
-                for ln in f:
-                    s = ln.strip()
-                    if s and not s.startswith("#") and s.startswith("baseRef"):
-                        k, sep, v = s.partition("=")
-                        if sep and k.strip() == "baseRef" and v.strip():
-                            cfg_base = v.strip()
-                            break
-        except OSError:
-            pass
-    base = cfg_base or "origin/main"
-    if base == "origin/main":
-        chk = subprocess.run(
-            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        )
-        if chk.returncode != 0:
-            for alt in ("main", "master"):
-                ca = subprocess.run(
-                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-                )
-                if ca.returncode == 0:
-                    return alt
-    return base
-
-
-def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
-    stop_gate_py = os.path.join(repo_path, "gauntlet", "hooks", "stop_gate.py")
-    if not os.path.isfile(stop_gate_py):
-        return ["наличия stop_gate.py для git-сверки sha256 в «Осмотрено»"]
-    errs = []
-    if since_rev:
-        rc_anc = subprocess.run(
-            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-        ).returncode
-        if rc_anc != 0:
-            errs.append(f"корректного предка HEAD (since={since_rev} не является предком HEAD)")
-            return errs
-    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
-    cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
-    if since_rev:
-        cmd.extend(["--since", since_rev])
-    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
-    if r.returncode != 0:
-        errs.append(
-            f"успешного выполнения stop_gate.py --diff-digest {effective_base}"
-            + (f" --since {since_rev}" if since_rev else "")
-            + f" (код {r.returncode})"
-        )
-        return errs
-    first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
-    mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
-    if not mm:
-        errs.append(f"разбираемого вывода stop_gate.py --diff-digest {effective_base}")
-        return errs
-    real_m, real_sha = int(mm.group(1)), mm.group(2)
-    if real_m != m_total or real_sha != sha_hex:
-        errs.append(f"совпадения M={m_total}/sha256={sha_hex} с фактом M={real_m}/sha256={real_sha}")
-    if since_rev and k_str is not None:
-        mk = re.search(r"\bchanged_since=(\d+)\b", first)
-        if not mk or int(mk.group(1)) != int(k_str):
-            errs.append(f"совпадения K={k_str} с changed_since={mk.group(1) if mk else '?'}")
-    return errs
-
-
-def reviewer_gaps(text, repo_path=None):
-    text = _strip_reviewer_fences(text)
-    missing = []
-    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", text, re.M))
-    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
-    if len(verdict_all) > 1:
-        missing.append("ровно одной строки «VERDICT: …» вне блоков кода")
-    elif not verdict_m:
-        missing.append("строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", text, re.M))
-    if len(inspected_all) > 1:
-        missing.append("ровно одной строки «Осмотрено: …» вне блоков кода")
-    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
-    line_body = inspected_m.group(1) if inspected_m else ""
-    counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
-    feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
-    if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
-        missing.append(f"запрета APPROVED при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
-    if not counts_m:
-        missing.append("строки «Осмотрено: файлы диффа N из M — <path>, …»")
-    else:
-        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        digest_m = REVIEWER_DIGEST_RE.search(tail)
-        k_val = digest_m.group("k") if digest_m else None
-        has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
-        has_any_sha = "sha256=" in tail
-        dash_m = re.search(r"—\s*(.+)$", tail)
-        has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
-        if n_read > m_total:
-            missing.append(f"корректного числа файлов в «Осмотрено» (N={n_read} > M={m_total})")
-        elif n_read < m_total:
-            if verdict_m and verdict_m.group(1) == "APPROVED":
-                missing.append(f"запрета APPROVED при неполном осмотре ({n_read} из {m_total})")
-            if not UNREAD_MARKER_RE.search(tail):
-                missing.append("перечня непрочитанных путей «не прочитаны: <path>, …» при N < M")
-        elif m_total > 15:
-            if has_any_sha and not has_digest:
-                missing.append("корректной компактной формы «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» или "
-                               "«(sha256=<16 hex>, since=<rev>: K изменено)»")
-            elif not (has_digest or has_paths):
-                missing.append("компактного sha256 по stop_gate.py --diff-digest (или since=<rev>: K изменено во 2-м раунде) "
-                               "или перечня всех N путей после «—»")
-            elif has_digest and repo_path:
-                base_ref = (digest_m.group("base1") or digest_m.group("base2") or "").rstrip(")")
-                since_rev = (digest_m.group("since1") or digest_m.group("since2") or "").lower()
-                missing.extend(_verify_reviewer_digest_in_repo(repo_path, m_total, digest_m.group(1), base_ref, since_rev, k_val))
-        elif m_total > 0 and not has_paths:
-            missing.append("перечня осмотренных файлов после «—» при M <= 15")
-    if not re.search(r"^Residual risks:", text, re.M) and not CLIPPED.search(text):
-        missing.append("строки «Residual risks: …»")
-    return missing
+def reviewer_gaps(text, directory):
+    """The reviewer's report is checked by the project's gauntlet/tools/report_check.py: its reviewer_report_gaps(),
+    what `python3 gauntlet/tools/report_check.py --reviewer <report>` prints run from `directory` (inside a git work
+    tree M, sha256, since and K of a compact «Осмотрено» are verified against git). The bridge keeps no copy of that
+    check: when the file is missing, does not import or fails, the report is not accepted (fail-closed) and the reason
+    starts with «отчёт не проверен»."""
+    path = os.path.join(ROOT, *REPORT_CHECK_REL.split("/"))
+    if not os.path.isfile(path):
+        return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {ROOT} (нечем проверить отчёт reviewer)"]
+    try:
+        spec = importlib.util.spec_from_file_location("gauntlet_report_check", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        gaps = module.reviewer_report_gaps(text, directory)
+    except (Exception, SystemExit) as e:
+        return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(e).__name__}: {e})"]
+    if not isinstance(gaps, list) or not all(isinstance(g, str) for g in gaps):
+        return [f"{UNCHECKED}: {REPORT_CHECK_REL} вернул не список строк ({type(gaps).__name__})"]
+    return gaps
 
 
 if __name__ == "__main__":
@@ -1168,9 +964,11 @@ Grok Build. Ты ведёшь план, пишешь задачи для Jira, �
   плане. После второго круга с непогашенными находками новых не выдаёшь, остаток — владельцу; PR не готов.
 
 ## После мержа
-`git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии —
-`./gradlew gauntlet --continue --console=plain` в режиме набора по умолчанию (область — изменения относительно
-базовой ветки); в план — строки `> Task …` и итог, сверка кода с описанием PR и спецификацией, остатки. Копию —
+`git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии (`cd` в неё) —
+`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+/tmp/gauntlet-check-<N>.log --timeout 0` в режиме набора по умолчанию (область — изменения относительно базовой ветки;
+прогон дольше таймаута shell — в фоне, и не заканчивай ход до его конца: `.grok/rules/00-gauntlet-grok.md`, «Длинные
+команды»); в план — строки `> Task …` и итог из лога, сверка кода с описанием PR и спецификацией, остатки. Копию —
 `git worktree remove`. Сессию шага владелец закрывает сам (`/quit`; рабочую копию Grok — `grok worktree rm <id>`).
 
 ## Правки, которые сессия шага сделать не может (п. 23, 24)
@@ -1190,6 +988,13 @@ GitHub. Отдельный коммит `spec:` или PR координатор
 - права ролей держит `guard.py` через прослойку (`subagentType` → `agent_type`); у `reviewer` по заголовку нет
   инструментов правки — только чтение, поиск и shell; запись через shell отклонит guard;
 - SubagentStop hardener'а — тот же `mutationGate` (matcher `^hardener$` в `.grok/hooks/gauntlet.json`);
+- `hardener` запускает `mutationGate` так, как велит роль, — `stop_gate.py --run-logged mutationGate --log
+  /tmp/mutation-gate.log --timeout 3300`; зелёный прогон его SubagentStop засчитывает как свой (прослойка зовёт тот же
+  `stop_gate.py` в той же рабочей копии; условие — то же окружение Gradle, `REFERENCE.md`, раздел 1). Вместо
+  `run_in_background` Claude Code он гоняет прогон на переднем плане с `timeout` больше 3300 с: Stop-хук держит ход
+  только основного агента, у сабагента — SubagentStop (B.1, «Длинные команды»);
+- проектные правила ролей (`gauntlet/config/role-policy.md`, если есть) роли читают по своему тексту из набора;
+  карточки `gauntlet-card-*` (B.4) несут тот же абзац;
 - `reviewer` пишет в своём формате строку `Осмотрено: файлы диффа N из M — <path>, …` (или компактный
   `sha256=<16 hex> по stop_gate.py --diff-digest <base>` либо во 2-м раунде `sha256=<16 hex>, since=<rev>: K изменено`
   при `M > 15` и `N == M`) и строку `Residual risks: …`
@@ -1491,9 +1296,11 @@ model: inherit
   маршруту (`gauntlet/subagents.md`, п. 5.6), не вызывая локального `reviewer`. Спорное замечание внешнего ревьюера на PR
   проверяй карточкой `gauntlet-card-review-repro`; не заканчивай ход, пока сабагент или фоновый Gradle работают. Отчёт
   обрезан (`[output truncated: …]`) — дочитай полный вывод.
-- Gradle-гейты дольше таймаута shell: перенаправляй вывод в конкретный лог (`> /tmp/gauntlet-fast.log 2>&1`,
-  `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`) с достаточным `timeout` или в фоне и дождись конца. Оборванный прогон
-  — не прогнан.
+- Гейты — через `stop_gate.py --run-logged` в свой лог (`gauntletFast` → `/tmp/gauntlet-fast.log`, у `hardener`
+  `mutationGate` → `/tmp/mutation-gate.log --timeout 3300`, шаг 8 `gauntlet` → `/tmp/gauntlet-full.log --timeout 0`;
+  команды — `.grok/rules/00-gauntlet-grok.md`, «Длинные команды»). Прогон дольше таймаута shell: с `timeout` больше
+  прогона или в фоне, и дождись конца до конца хода (`hardener` — только на переднем плане). Оборванный прогон — не
+  прогнан.
 - ЛИМИТ: сообщение владельца или координатора «пауза по лимиту» — пауза до сброса: закоммить и запушь свою ветку,
   напиши статус (что сделано, что красное, что дальше). Красный гейт на паузе не чини; Stop-хуку отвечай одной
   строкой «пауза по лимиту, работа не сделана». Расход в сессии — `/usage`.
@@ -1544,7 +1351,10 @@ model: inherit
 | `SessionStart` → `session_start.sh` | событие есть, но наблюдательное: вывод до модели не доходит | частично: скрипт работает, строка — через файл `grok-status.txt` | правило «первой командой прочитай статус» (B.1, раздел 0) |
 | `Stop` → `stop_gate.py` (`gauntletFast`) | `Stop`: exit 2 + stderr или `{"decision":"block"}`; до 8 продолжений за ход; не срабатывает при прерывании, `--max-turns`, «нет прогресса», ошибке API | полностью для нормального конца хода (по руководству, встроенному в 1.0.92, и исходникам 1.0.45; живьём не проверено) | без хука: агент сам гоняет `gauntletFast` и прикладывает строки `> Task …` (B.1, раздел 3); решает CI |
 | `SubagentStop` hardener → `mutationGate` | `SubagentStop` с matcher по типу сабагента; событие идёт со своим id сессии сабагента, прослойка добавляет `agent_id` = `subagentId` | полностью (отметки hardener'а и основного агента не смешиваются и без прослойки, D.3) | CI |
-| — (в Claude нет) | `Stop` держит ход, пока работают свои сабагенты или фоновый Gradle (прослойка, `backgroundTasks`) | новое | правило B.1 |
+| — (в Claude нет) | `Stop` держит ход, пока работают свои сабагенты или фоновый прогон гейта — `./gradlew` или `stop_gate.py --run-logged` (прослойка, `backgroundTasks`) | новое; сабагента не держит (у него SubagentStop) | правило B.1: `hardener` гоняет гейт на переднем плане |
+| Гейт через `stop_gate.py --run-logged`, зелёный прогон — свой для Stop и SubagentStop `hardener`'а | тот же скрипт из shell; прослойка зовёт `stop_gate.py` в той же рабочей копии (каталог состояния `git rev-parse --git-path gauntlet-hook`) | полностью при том же окружении Gradle: хук видит окружение запуска `grok`, не переменные одной команды shell | хук прогоняет гейт сам |
+| Bash: передний план не дольше 10 минут, дольше — `run_in_background` | таймаут shell по умолчанию 120 с (`toolset.bash.timeout_secs`), свой `timeout` команды — до `max_timeout_secs`; фоновая команда и ожидание `wait_commands_or_subagents` / `get_command_or_subagent_output` | полностью | — |
+| Проектные правила ролей: `gauntlet/config/role-policy.md` | роли — те же тексты набора; карточки `gauntlet-card-*` — тот же абзац | полностью | — |
 | `GAUNTLET_GUARD=off`, `GAUNTLET_STOP_HOOK=off` | хуки получают окружение сессии — те же переменные при запуске `grok`; у Grok ещё выключение хука в `/hooks` | полностью | строка статуса первым сообщением |
 | Доверие хукам | у Claude нет; у Grok обязательно для хуков и правил проекта и для хуков агентов (`--trust`, `/hooks-trust`), не по хэшу; для самих определений агентов проекта — не подтверждено | новое условие | `grok inspect` до работы |
 | Координатор: многоагентная пред-проверка | `spawn_subagent` (фон по умолчанию), `wait_commands_or_subagents` с `mode: "wait_all"`, `get_command_or_subagent_output` с `timeout_ms` > 0 (без него — снимок), `resume_from` | полностью | — |
@@ -1626,11 +1436,14 @@ model: inherit
   (`cd`, цикл, конвейер, перенаправление, `git`, `./gradlew`): медиана 58 мс, максимум 84 мс за 10 запусков.
 - `round23/adapters/grok/test_grok_stop.py` — с поддельным `./gradlew`: строка статуса записана; красный `gauntletFast`
   — exit 2 с причинами три раза, на четвёртый — «work is NOT done»; то же с конвертом 1.0.45 (`stopHookActive` без
-  псевдонима); Stop в конце сессии — без прогона; свой сабагент или фоновый Gradle в `backgroundTasks` — ход
-  продолжается без прогона; зелёный — exit 0; SubagentStop hardener'а — `mutationGate` и отметка под его id; хук формы
-  — два возврата, затем записка координатору; отчёт по формату и ревьюер с покрытием — приняты; связанная рабочая
-  копия (`git worktree`, как у `grok --worktree`) пишет строку статуса в свой каталог git и не затирает строку
-  основной копии. Итог: 20 проверок, 0 расхождений.
+  псевдонима); Stop в конце сессии — без прогона; свой сабагент, фоновый Gradle или фоновый `stop_gate.py
+  --run-logged` в `backgroundTasks` — ход продолжается без прогона; зелёный — exit 0; SubagentStop hardener'а —
+  `mutationGate` и отметка под его id; хук формы — два возврата, затем записка координатору; отчёт по формату и
+  ревьюер с покрытием — приняты; зелёный `--run-logged gauntletFast` и `--run-logged mutationGate` — Stop основного
+  агента и SubagentStop hardener'а на том же коде проходят без прогона Gradle; связанная рабочая копия (`git worktree`,
+  как у `grok --worktree`) пишет строку статуса в свой каталог git и не затирает строку основной копии. Поддельный
+  `./gradlew` знает и `gauntletQuick`: с 4.15.0 `stop_gate.py` гоняет `gauntletFast` в две ступени (`REFERENCE.md`,
+  «Двухступенчатый fail-fast»), и ступень без строк `> Task` красная. Итог: 29 проверок, 0 расхождений.
 - `round23/adapters/grok/test_grok_compat.py` — режим совместимости без прослойки: зелёный `mutationGate` hardener'а,
   затем Stop основного агента на том же коде с красным `gauntletFast`. Тест подаёт SubagentStop hardener'а с id сессии
   основного агента — в ревизии 4.5 при такой предпосылке хук пропускал остановку, не запустив `gauntletFast` (с ревизии
@@ -1640,7 +1453,9 @@ model: inherit
   `make_hook_envelope`: `session_id: self.session_id_string()`; `acp_session_impl/stop_gate.rs`:
   `subagent_id: self.session_id_string()`), и с ним ложного зелёного нет — `gauntletFast` запускается и без прослойки
   (проверка проверяющего, раздел «Проверка»). Настоящая ловушка режима совместимости — двойной `stop_gate.py` на
-  каждый Stop при включённых рядом хуках `.claude/settings.json` (там же).
+  каждый Stop при включённых рядом хуках `.claude/settings.json` (там же). Гейт `gauntletFast` с 4.15.0 начинается со
+  ступени `gauntletQuick`; поддельный `./gradlew` роняет её строкой CRAP (`crapGate` — задача этой ступени), поэтому
+  «гейт прогнан» в тесте — вызов `gauntletQuick` или `gauntletFast`.
 - Синтаксис: `.grok/hooks/gauntlet.json` — JSON, `.grok/config.toml` и `~/.grok/config.toml` — TOML (разобраны
   `json`/`tomllib`). Ключи конфигурации сверены со справочником настроек, встроенным в бинарник 1.0.92.
 - Не проверено запуском Grok: что хуки, правила и агенты реально грузятся, что Stop держит ход, как ведут себя

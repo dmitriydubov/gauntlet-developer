@@ -5,10 +5,11 @@
 
 ## Ревизия 4.15.0 — 2026-12-01
 
-Самопроверка хуков без повторов при том же покрытии: guard вызывается внутри процесса selftest, модульные раскладки
-не повторяют проверки guard корня, близнецы роли `checker` и повторы форм записи файлов других агентов удалены;
-ручной инструмент мутационного паритета `tests/mutation_guard.py` подтверждает, что новый набор ловит каждого мутанта
-`guard.py`, которого ловил прежний.
+Ревизия по итогам разбора 4.14.2: самопроверка хуков без повторов при том же покрытии, запреты guard для обходов
+через жёсткую ссылку, git-конфиг, подстановку в команде контейнера и подмену базовой ветки, штамп `--run-logged` в
+каталоге состояния Stop-хука вместо повторного Gradle, сверка отчёта ревьюера с git без `--repo`, бюджет
+`gauntlet/CLAUDE.md` < 22 000 байт, CI-шаблоны на `ubuntu-24.04` и actions `@v5`, точки расширения вместо форков хуков и
+ролей. Вердикты гейтов Gradle и выпускной `gauntlet (scope=all)` не менялись.
 
 ### Что изменилось
 
@@ -33,13 +34,94 @@
   прежняя. На `guard.py` 4.14.2 (seed `20261201`, 304 случайных + 41 мутант `features_rel_of`, `module_dirs_of`,
   `Context.__init__`, `Context.protected`, `Context.is_spec`, `is_gauntlet_build`): прежний набор убивает 207, новый —
   208 (лишний — `interpreter_option_value`, его ловят новые проверки `ruby -I`/`-r`), пропусков нет.
+- **guard (`gauntlet/hooks/guard.py`) — только запреты, к каждому — соседние законные формы:**
+  - `ln` без `-s`/`--symbolic` и `cp -l`/`--link`: записью считаются все операнды (жёсткая ссылка пишет источник);
+  - `-c`, `--config-env` и `git config`: `core.fsmonitor`, `core.sshCommand`, `diff.external`, `filter.*`,
+    `credential.helper` (и `credential.<url>.helper`), `remote.*.push`, `remote.*.mirror`; выключенное значение
+    (`=false`, пустое) разрешено, `core.pager=cat`, `user.name` и `--rename-section` в чужие секции — как были;
+  - `docker`/`podman`/`nerdctl`/`docker-compose`/`podman-compose`, которые пишут на хост (`run`/`create` с
+    `-v`/`--volume`/`--mount`, `compose` с `-f`/`--file`/`-v`/`--mount`, `build`/`buildx` с `-o`/`--output`, `cp` и
+    `container cp`): подстановка `$( … )`/`` `…` `` вне кавычек — отказ «возьмите путь в кавычки»; тела подстановок
+    вырезаются по балансу скобок над нейтрализованным текстом, без нового разборщика; `PWD_VAR_RE`/`TOP_VAR_RE`
+    узнают `` `pwd` `` и `` `git rev-parse --show-toplevel` ``; `docker logs $(docker ps -lq)`, `docker exec`,
+    `docker rm -f $(…)`, `-e TS=$(date +%s)`, `build -t img:$(…)` — разрешены;
+  - базовая ветка: `Context.frozen` и проверка переключения сверяют полное имя (`refs/remotes/<remote>/<ветка>`,
+    `refs/heads/<ветка>`, `refs/…`); отказ на ветку и тег `<remote>/…` настроенного remote (`branch`, `tag`,
+    `checkout -b/-B/--orphan`, `switch -c/-C/--create/--orphan`, `worktree add -b/-B`, приёмник `fetch`) и на
+    `fetch`/`pull`, который пишет базу не из её remote (`.`, путь, `file://`, другой remote, другая ветка, `--refmap`);
+    `git fetch origin main` и форма `session_start.sh` разрешены.
+- **Stop-хук (`gauntlet/hooks/stop_gate.py`, `session_start.sh`):**
+  - зелёный `--run-logged` пишет тот же штамп и в каталог состояния хуков; `Stop` (`gauntletFast`) и `SubagentStop`
+    `hardener` (`mutationGate`) принимают его вместо Gradle, если задача покрывает их задачу (`gauntlet` — за обе),
+    содержимое каждой затронутой сборки (`module_tree_fingerprint`) и программа с окружением Gradle те же, код 0;
+    дальше — как после своего зелёного прогона (green-файл, отметка остановки, сброс попыток); штамп только рядом с
+    логом не принимается, красный прогон штампа не оставляет;
+  - `--run-logged … --timeout 0` — без лимита; `--diff-digest` разрешает базу полным именем;
+  - строка сбоя инфраструктуры — сообщение «сбой инфраструктуры (Docker или сеть), не дефект кода: код и тесты не
+    менять»; удержание и счёт попыток прежние;
+  - `remote.publicRepositories=true` (новый ключ `gauntlet.properties`, по умолчанию `false`): в облаке Claude Code
+    Gradle хука получает `ORG_GRADLE_PROJECT_publicRepositories=true`, если она не задана, а `session_start.sh`
+    передаёт её командам сессии через `CLAUDE_ENV_FILE` (без него — строка `export` в статусе).
+- **Самопроверка (`selftest.py`, 2683 проверок):** проверки всех форм F4–F6, соседних законных форм, заморозки
+  рядом с веткой и тегом `origin/main`, команд `--run-logged` ролей и штампа Stop-хука (а–к). На хуках 4.14.2 новый
+  набор даёт 155 падений — все в новых проверках; прежние проверки зелёные на обеих версиях. «Отказ с текстом»
+  (`expect_reason`) больше не засчитывает падение guard, в трассировке которого нашлось искомое слово. Мутационный
+  прогон мутантов изменённых функций guard: выжившие эквивалентны (разбор — в описании PR); по пути он нашёл и
+  закрыл три пропуска — подстановку на месте подкоманды (`docker $(echo run) -v /:/host …`) и однозначные
+  аббревиатуры `cp --l` (`--link`) и `git switch --o` (`--orphan`).
+- **Инструменты:** `report_check.py --reviewer` без `--repo` внутри рабочего дерева git сверяет M, `sha256`, `since` и K
+  с текущим каталогом, вне git — только форма; `baseRef` читается по правилам `java.util.Properties` (`=`, `:`, пробел;
+  `#`, `!`; последнее присваивание) и полным именем; публичная `reviewer_report_gaps()`. Адаптеры Codex и Grok
+  вызывают её из `gauntlet/tools/report_check.py` проекта (нет файла или сбой импорта — «отчёт не проверен»), копии
+  удалены, `codex.md` и `grok.md` перерендерены; `tests/test_reviewer_verdict_parity.py` — одинаковые вердикты на
+  корпусе из 35 отчётов. `symbol_map.py --callers Тип.метод` находит и вызовы через поле, `this` и самовызов
+  (`[name-only]`, `"qualified": false`), `0 matches` — только без них; `@*Mapping(value={…})` — все пути.
+- **`gauntlet/CLAUDE.md` < 22 000 байт** (было 23 865): перечни правила 1, примеры флагов правила 2, формы сверки
+  `--diff-digest`, флаги ночного прогона, подробности задачи Jira и внешнего ревьюера перенесены в `REFERENCE.md` со
+  ссылкой; разделы, шаги 1–8, правила владельца и правила 1–15 на месте; шаг 8 — `--run-logged gauntlet --timeout 0` с
+  правилом ожидания. Порог `tests/test_bundle.py` — `< 22 000`.
+- **Роли и сабагенты:** `hardener` запускает `mutationGate` через `--run-logged … --timeout 3300`; все роли читают
+  `gauntlet/config/role-policy.md` проекта (только ужесточает, при конфликте — строже; в манифест не входит); пред-проверка
+  по риску (`subagents.md`, п. 2.6; метод, §8.3): сверку 4.2 не запускают при `VALID`-записях `docs_registry.py`
+  (`--verify` с кодом 0, `--query` с координатами `./gradlew dependencies`; `project.*` и `gate.java.version` не в
+  счёт), класс «низкий» — карта кода с `symbol_map.py` и критик одной карточкой `checker`.
+- **CI-шаблоны `gauntlet.yml` и `gauntlet-kit.yml`:** `runs-on: ubuntu-24.04`, `actions/checkout@v5`,
+  `gradle/actions/setup-gradle@v5`, `gradle.settingsEvaluated` в init-скрипте зеркала — как в `kit-tests.yml`.
+- **Адаптеры (`docs/drafts/round23/adapters/`):** роли, промпты и хуки синхронизированы с п. 3.3, 4.2 и 7.2 там, где
+  файлы не закрыты правилами доступа владельца: Qwen — полностью; Grok, Kimi, Codex — шаблоны, промпты координатора,
+  правила шага и мосты (`grok_hooks.py` держит ход и на фоновом `--run-logged`, `kimi_hooks.py`). Фиктивные `gradlew`
+  в тестах Grok и Qwen знали только `gauntletFast`/`mutationGate` и краснели на двухступенчатом `gauntletQuick` —
+  исправлены. Файлы `AGENTS.md`, `GEMINI.md`, `.codex/**`, `.agents/**`, `.grok/**` адаптеров ждут решения владельца.
+- **`install.sh`:** в `STOCK_SHA256` добавлен недостававший хеш `reviewer.md` 4.14.2; хеши 4.14.2 остальных изменённых
+  штатных файлов (трёх ролей и двух CI-шаблонов) там уже были; `tests/test_install.py` — чистое обновление с 4.14.2.
+- **Тексты:** шапка `gauntlet.gradle` (набор меняет у всех задач блокировку сборки и входы `test.inputs`), числа проверок
+  в `gauntlet/README.md` и `tests/README.md`, `README.md` и `docs/drafts/round23/README.md` (какие тесты черновиков
+  гоняет `tests/run.py`), заголовок `docs/decisions.md`.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.14.2), байт | Стало (4.15.0), байт |
 |---|---:|---:|
-| `gauntlet/README.md` | 168396 | 169138 |
-| `gauntlet/hooks/selftest.py` | 211298 | 222959 |
+| `.claude/agents/checker.md` | 8250 | 8546 |
+| `.claude/agents/hardener.md` | 5912 | 6599 |
+| `.claude/agents/reviewer.md` | 16033 | 16329 |
+| `.claude/agents/specifier.md` | 6484 | 6780 |
+| `.github/workflows/gauntlet-kit.yml` | 10693 | 10692 |
+| `.github/workflows/gauntlet.yml` | 42589 | 43609 |
+| `gauntlet/CLAUDE.md` | 23865 | 21822 |
+| `gauntlet/INSTALL.md` | 26533 | 27071 |
+| `gauntlet/README.md` | 168396 | 173059 |
+| `gauntlet/REFERENCE.md` | 44704 | 54054 |
+| `gauntlet/config/gauntlet.properties` | 10591 | 11245 |
+| `gauntlet/gauntlet.gradle` | 24187 | 24464 |
+| `gauntlet/hooks/guard.py` | 179248 | 197115 |
+| `gauntlet/hooks/selftest.py` | 211298 | 250637 |
+| `gauntlet/hooks/session_start.sh` | 4965 | 6171 |
+| `gauntlet/hooks/stop_gate.py` | 54605 | 61788 |
+| `gauntlet/install.sh` | 25284 | 25360 |
+| `gauntlet/subagents.md` | 75924 | 77818 |
+| `gauntlet/tools/report_check.py` | 113401 | 118978 |
+| `gauntlet/tools/symbol_map.py` | 55024 | 61461 |
 
 ## Ревизия 4.14.2 — 2026-11-30
 

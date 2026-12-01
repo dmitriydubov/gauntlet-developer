@@ -856,5 +856,277 @@ class FastFailFast(HookCase):
         self.assertEqual([c.split()[0] for c in calls_off], ["gauntletFast"])
 
 
+
+class LoggedGreenStamp(HookCase):
+    """Revision 4.15: a green `--run-logged` run is the gate's own. It leaves its stamp in the hook's state directory
+    (.git/gauntlet-hook, where the guard lets no agent write), and Stop / SubagentStop take it instead of starting
+    Gradle again - when the stamped task covers the gate's task (gauntlet covers gauntletFast and mutationGate), every
+    affected build still has the stamped content, and Gradle would get the same program and environment. A stamp
+    next to the log (/tmp, the work tree) is never taken; a red run leaves none."""
+
+    def logged(self, p, task, module=None, timeout=None, **env):
+        args = ["--run-logged", task, "--log", os.path.join(self.tmp.name, f"{task}-{module or 'root'}.log")]
+        args += ["--module", module] if module else []
+        args += ["--timeout", str(timeout)] if timeout is not None else []
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean.update(PYTHONDONTWRITEBYTECODE="1", **env)
+        return subprocess.run([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+                              cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+
+    def subdir(self, name):
+        path = os.path.join(self.tmp.name, name)
+        os.makedirs(path)
+        return path
+
+    def calls(self, p, module_prefix=None):
+        path = os.path.join(p.root, (p.prefix if module_prefix is None else module_prefix) + "gradle-calls")
+        return kit.read(path).splitlines() if os.path.exists(path) else []
+
+    def stamps(self, p):
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        return sorted(n for n in os.listdir(state) if n.startswith("logged-green-")) if os.path.isdir(state) else []
+
+    def project(self, module=""):
+        p = Project(self.tmp.name, module=module)
+        p.gradlew(green_gradlew(":"))
+        p.change()
+        return p
+
+    def hardener(self, p):
+        event = {"session_id": "s", "hook_event_name": "SubagentStop", "agent_type": "hardener", "agent_id": "h1",
+                 "stop_hook_active": False}
+        return p.hook(event, "--task", "mutationGate", "--max-attempts", "2", "--timeout", "60")
+
+    def test_a_green_gauntlet_fast_run_spares_the_stop_its_gradle(self):                       # (a)
+        p = self.project()
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        before = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
+        self.assertEqual(p.stop().returncode, 0)                    # the gate's own green mark from now on
+        self.assertEqual(len(self.calls(p)), before)
+
+    def test_a_green_mutation_gate_run_spares_the_hardener_s_subagent_stop(self):              # (b)
+        p = self.project()
+        self.assertEqual(self.logged(p, "mutationGate").returncode, 0)
+        before = len(self.calls(p))
+        r = self.hardener(p)
+        self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
+
+    def test_a_gauntlet_run_counts_for_gauntlet_fast_and_mutation_gate_not_the_other_way(self):  # (c)
+        p = self.project()
+        self.assertEqual(self.logged(p, "gauntlet").returncode, 0)
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertEqual(self.hardener(p).returncode, 0)
+        self.assertEqual(len(self.calls(p)), before)
+        q = Project(self.subdir("q"))
+        q.gradlew(green_gradlew(":"))
+        q.change()
+        self.assertEqual(self.logged(q, "gauntletFast").returncode, 0)
+        before = len(self.calls(q))
+        self.assertEqual(self.hardener(q).returncode, 0)            # gauntletFast is no mutationGate: Gradle runs
+        self.assertEqual(self.calls(q)[before:][0].split()[0], "mutationGate")
+
+    def test_any_change_of_the_stamped_content_runs_gradle_again(self):                         # (d)
+        for name, edit in (("main code", lambda p: kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int a; }\n")),
+                           ("build script", lambda p: kit.write(p.path("build.gradle.kts"), "plugins { java }\n// x\n")),
+                           ("a new file", lambda p: kit.write(p.path("src/test/java/x/OrderTest.java"), "package x; class OrderTest {}\n")),
+                           ("a removed file", lambda p: os.remove(p.path("src/main/java/x/Order.java")))):
+            with self.subTest(change=name):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+                edit(p)
+                before = len(self.calls(p))
+                self.assertEqual(p.stop(first=True).returncode, 0)
+                self.assertGreater(len(self.calls(p)), before, name)
+
+    def test_a_stamp_only_next_to_the_log_is_not_taken(self):                                    # (e)
+        p = self.project()
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp.name, "gauntletFast-root.log.stamp.json")))
+        for name in self.stamps(p):
+            os.remove(os.path.join(p.root, ".git", "gauntlet-hook", name))
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertGreater(len(self.calls(p)), before)
+
+    def test_a_red_run_leaves_no_stamp_in_the_state_directory(self):                            # (f)
+        p = self.project()
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        self.assertEqual(len(self.stamps(p)), 1)
+        p.gradlew(RED_GRADLEW)
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 1)
+        self.assertEqual(self.stamps(p), [])
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_two_builds_and_a_stamp_of_one_runs_gradle(self):                                   # (g)
+        p = Project(self.tmp.name, module="core")
+        p.gradlew(green_gradlew(":"))
+        kit.write(os.path.join(p.root, "adapter", "build.gradle.kts"), "plugins { java }\n")
+        kit.write(os.path.join(p.root, "adapter", "src/main/java/x/Port.java"), "package x; class Port {}\n")
+        os.chmod(kit.write(os.path.join(p.root, "adapter", "gradlew"), green_gradlew(":")), 0o755)
+        kit.set_property(p.root, "module", "core,adapter")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "two builds")
+        p.hook({"session_id": "s2", "hook_event_name": "SessionStart"}, "--record-start")
+        p.change()
+        kit.write(os.path.join(p.root, "adapter", "src/main/java/x/Port.java"), "package x; class Port { int a; }\n")
+        self.assertEqual(self.logged(p, "gauntletFast", module="core").returncode, 0)
+        before_core, before_adapter = len(self.calls(p, "core/")), len(self.calls(p, "adapter/"))
+        event = {"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False}
+        r = p.hook(event, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreater(len(self.calls(p, "adapter/")), before_adapter)
+        self.assertGreater(len(self.calls(p, "core/")), before_core)       # the gate runs every affected build
+        # with a stamp of each build the next change spares both
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int b; }\n")
+        self.assertEqual(self.logged(p, "gauntletFast", module="core").returncode, 0)
+        self.assertEqual(self.logged(p, "gauntletFast", module="adapter").returncode, 0)
+        before_core, before_adapter = len(self.calls(p, "core/")), len(self.calls(p, "adapter/"))
+        r = p.hook(event, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((len(self.calls(p, "core/")), len(self.calls(p, "adapter/"))), (before_core, before_adapter))
+
+    def test_another_gradle_environment_is_not_the_gate_s_run(self):
+        for name, env in (("extra Gradle arguments", dict(GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=none")),
+                          ("a project property", {"ORG_GRADLE_PROJECT_gauntlet.scope": "none"}),
+                          ("another Gradle home", dict(GRADLE_USER_HOME=os.path.join(self.tmp.name, "gh"))),
+                          ("another gate JVM", dict(GAUNTLET_GATE_JAVA_HOME="/opt/jdk")),
+                          ("a declared test variable", dict(SPRING_PROFILES_ACTIVE="lax"))):
+            with self.subTest(env=name):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                kit.set_property(p.root, "test.env", "SPRING_PROFILES_ACTIVE")
+                p.git("add", "-A")
+                p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "test.env")
+                p.change()
+                kit.write(p.path("src/main/java/x/Fee.java"), "package x; class Fee {}\n")
+                self.assertEqual(self.logged(p, "gauntletFast", **env).returncode, 0)
+                before = len(self.calls(p))
+                self.assertEqual(p.stop(first=True).returncode, 0)
+                self.assertGreater(len(self.calls(p)), before, name)
+
+    def test_an_infrastructure_failure_is_named_and_still_holds(self):                         # (h)
+        p = Project(self.tmp.name)
+        p.gradlew("#!/bin/sh\necho 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock'\n"
+                  "echo 'BUILD FAILED in 1s'\nexit 1\n")
+        p.change()
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("is RED (attempt 1/3) because of an infrastructure failure (Docker or the network), not a code "
+                      "defect: do not change the code or the tests", r.stderr)
+        self.assertNotIn("fix the causes below", r.stderr)
+        self.assert_held_then_released(p, "infrastructure failure")
+        q = Project(self.subdir("q"))
+        q.change()
+        r = q.stop(first=True)                                      # a code defect keeps its message
+        self.assertIn("You cannot finish yet: fix the causes below.", r.stderr)
+        self.assertNotIn("infrastructure", r.stderr)
+
+    def test_a_spec_draft_and_a_stamp_of_the_full_run_take_the_stamp(self):                    # (i)
+        p = self.project()
+        kit.write(p.path("src/acceptanceTest/resources/features/draft.feature"), "# language: ru\nФункция: Черновик\n")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        before = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
+        self.assertIn("is green (your --run-logged run)", json.loads(r.stdout)["systemMessage"])
+
+    def test_a_read_only_state_directory_keeps_the_run_green_and_the_gate_runs_its_own(self):
+        p = self.project()
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        os.chmod(state, 0o555)                                      # a sandbox with .git read-only (Codex)
+        self.addCleanup(os.chmod, state, 0o755)
+        r = self.logged(p, "gauntletFast")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp.name, "gauntletFast-root.log.stamp.json")))
+        self.assertEqual(self.stamps(p), [])
+        os.chmod(state, 0o755)
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertGreater(len(self.calls(p)), before)
+
+    def test_timeout_0_sets_no_limit(self):                                                      # (k)
+        p = self.project()
+        slow = green_gradlew(":").replace('echo "$*" >> gradle-calls', 'echo "$*" >> gradle-calls\nsleep 2')
+        p.gradlew(slow)
+        r = self.logged(p, "gauntlet", timeout=1)
+        self.assertEqual(r.returncode, 124, r.stderr)
+        r = self.logged(p, "gauntlet", timeout=0)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("-Pgauntlet.lockWaitSeconds=1500", self.calls(p)[-1])
+
+
+class PublicRepositoriesInTheCloud(HookCase):
+    """remote.publicRepositories=true in gauntlet.properties: in a Claude Code cloud session (CLAUDE_CODE_REMOTE=true)
+    the Gradle the Stop hook starts gets ORG_GRADLE_PROJECT_publicRepositories=true unless it is set, and
+    session_start.sh hands the variable to the session's commands through CLAUDE_ENV_FILE."""
+
+    def project(self, value):
+        p = Project(self.tmp.name)
+        if value is not None:
+            kit.set_property(p.root, "remote.publicRepositories", value)
+        p.gradlew(green_gradlew(":").replace('echo "$*" >> gradle-calls',
+                                             'echo "$*" >> gradle-calls\n'
+                                             'echo "${ORG_GRADLE_PROJECT_publicRepositories-unset}" > gradle-public'))
+        p.change()
+        return p
+
+    def session_start(self, p, env_file, **env):
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("GAUNTLET_", "CLAUDE_", "ORG_GRADLE_"))}
+        clean.update(CLAUDE_PROJECT_DIR=p.root, GAUNTLET_DOCKER="off", **env)
+        if env_file:
+            clean["CLAUDE_ENV_FILE"] = env_file
+        return subprocess.run(["bash", os.path.join(p.root, "gauntlet", "hooks", "session_start.sh")], cwd=p.root,
+                              input='{"session_id": "s"}', stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              env=clean)
+
+    def test_true_in_the_cloud(self):
+        p = self.project("true")
+        r = self.run_stop(p, CLAUDE_CODE_REMOTE="true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(kit.read(p.path("gradle-public")).strip(), "true")
+        env_file = os.path.join(self.tmp.name, "claude-env.sh")
+        r = self.session_start(p, env_file, CLAUDE_CODE_REMOTE="true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("export ORG_GRADLE_PROJECT_publicRepositories=true", kit.read(env_file))
+        self.assertIn("publicRepositories: true (session environment)", r.stdout)
+        r = self.session_start(p, None, CLAUDE_CODE_REMOTE="true")      # no CLAUDE_ENV_FILE: the status says it
+        self.assertIn("export ORG_GRADLE_PROJECT_publicRepositories=true", r.stdout)
+
+    def run_stop(self, p, **env):
+        clean = {k: v for k, v in os.environ.items() if k != "ORG_GRADLE_PROJECT_publicRepositories"}
+        clean.update(CLAUDE_PROJECT_DIR=p.root, PYTHONDONTWRITEBYTECODE="1", **env)
+        return subprocess.run([sys.executable, os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), "--task",
+                               "gauntletFast", "--max-attempts", "3", "--timeout", "60"], cwd=p.root,
+                              input=json.dumps({"session_id": "s", "hook_event_name": "Stop"}), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, env=clean)
+
+    def test_false_absent_or_local_sets_nothing(self):
+        for value, remote in (("false", "true"), (None, "true"), ("true", "")):
+            with self.subTest(value=value, remote=remote):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project(value)
+                r = self.run_stop(p, CLAUDE_CODE_REMOTE=remote)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(kit.read(p.path("gradle-public")).strip(), "unset")
+                env_file = os.path.join(self.tmp.name, "claude-env.sh")
+                kit.write(env_file, "")
+                r = self.session_start(p, env_file, CLAUDE_CODE_REMOTE=remote)
+                self.assertEqual(kit.read(env_file), "")
+                self.assertNotIn("publicRepositories", r.stdout)
+
+    def test_a_value_the_environment_has_stays(self):
+        p = self.project("true")
+        r = self.run_stop(p, CLAUDE_CODE_REMOTE="true", ORG_GRADLE_PROJECT_publicRepositories="false")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(kit.read(p.path("gradle-public")).strip(), "false")
+
 if __name__ == "__main__":
     unittest.main()

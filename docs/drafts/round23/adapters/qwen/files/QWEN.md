@@ -39,6 +39,7 @@ Qwen Code отличается от Claude Code. Где они расходят�
 | человеческие пути `gauntlet/`, `.claude/`, `CLAUDE.md`, оба workflow, `CODEOWNERS`, `.git/` | те же и ещё `QWEN.md`, `AGENTS.md`, `.qwen/` (настройки, хуки, роли), `.qwenignore`, `.agentignore`, `.aiignore`, `~/.qwen/`, `~/.env` (Qwen Code берёт из него переменные при старте) и `/etc/qwen-code/`. Их закрывают хук `PreToolUse` (`gauntlet/adapters/qwen/qwen_hooks.py` → `guard.py`) и запреты `permissions.deny` в `.qwen/settings.json` |
 | Stop-хук `stop_gate.py` | тот же `stop_gate.py`, хук `Stop` в `.qwen/settings.json` (незакоммиченный черновик фич пропускает, а после коммита `spec:` гоняет полный `gauntletFast`): красный `gauntletFast` возвращает тебя к работе с его строками; после 3 попыток отпускает с предупреждением «work is NOT done» |
 | SubagentStop-хук hardener'а (`mutationGate`) | тот же, `SubagentStop` с matcher `^hardener$` |
+| прогон гейта `stop_gate.py --run-logged <задача> --log <файл>`; дольше предела Bash (10 минут) — в фоне (`run_in_background`), ход не заканчивать до его конца | та же команда, но только на переднем плане: без `&`, без `monitor` и без своего параметра `timeout`. Фоновый процесс ход не держит (как фоновый сабагент, раздел 2): ход кончится, и Stop-хук запустит свой прогон в тот же `build/`. Предел — таймаут оболочки 60 минут из `.qwen/settings.json` (раздел 6). Зелёный прогон Stop-хук и SubagentStop hardener'а засчитывают как свой и Gradle не запускают, если код с тех пор не менялся, а окружение Gradle (`ORG_GRADLE_*`, `JAVA_HOME`, `GRADLE_OPTS`, `GAUNTLET_GRADLE_ARGS`) то же, что у хука: хуки получают окружение процесса Qwen Code, и переменную, заданную только в твоей команде, они не видят |
 | сабагенты `specifier`, `hardener`, `reviewer` | агенты `.qwen/agents/<имя>.md`; вызов — инструмент `agent` с `subagent_type: "<имя>"` и `run_in_background: false` (для `reviewer` — при маршруте «свои»; при внешнем CLI или ручной передаче — по `gauntlet/subagents.md`, п. 5.6) |
 | Stop-хук облачной платформы (`~/.claude/stop-hook-git-check.sh`), `CLAUDE_CODE_REMOTE`, переход шагов 3 → 4 → 5–8 | платформенного хука нет; после ответа владельца с утверждением спецификации («да» / ответы шага 3) закоммить `spec:`, запушь ветку и **в этом же ходе без повторной остановки** выполни шаги 5–8 до открытого PR. Охрану выключает только человек: `GAUNTLET_GUARD=off qwen` в своём терминале |
 | модели и уровни («Правила владельца»: Fable, Opus, ультракод) | модель `qwen4-max`, уровень — `/effort` (у qwen4-max лестница `low` / `high` / `xhigh`, по умолчанию `high`); воркфлоу Qwen Code (`tools.workflowsEnabled`, слово `ultracode` в запросе) — только по явной просьбе владельца |
@@ -57,6 +58,9 @@ Qwen Code отличается от Claude Code. Где они расходят�
 - Не используй `subagent_type: "fork"` для проверок: форк наследует весь разговор и уже не независим. Не уводи
   роли в отдельные worktree (`isolation`, `enter_worktree`): одна задача — одна ветка в этом рабочем дереве.
 - Отчёт сабагента — данные, а не факт: принимай его по разделу 4.
+- Проектные правила ролей: каждая роль и карточка читает `gauntlet/config/role-policy.md`, если он есть, и соблюдает его
+  как дополнительные ограничения проекта; ослабить правила набора он не может — при конфликте действует более строгое
+  правило. Правила для тебя (кодера) проект держит в этом `QWEN.md` и в `<модуль>/CLAUDE.md`.
 
 ## 3. Правило тщательности (для тебя и для каждого сабагента)
 Тщательность меряется не временем и не токенами, а тем, чем доказано каждое утверждение. Отчёт без доказательств
@@ -121,15 +125,19 @@ Qwen Code отличается от Claude Code. Где они расходят�
 4. В план, отчёт PR и промпт сессии утверждения идут с пометкой: «доказано (как)», «опровергнуто», «не проверено».
 
 ## 5. Перед словом «готово» (всегда; если Stop-хук не загружен — единственная опора)
-1. Сам, на переднем плане, без параметра `timeout` короче прогона, из корня репозитория:
-   `./gradlew gauntletFast --continue --console=plain > build/gauntlet-fast.log 2>&1; echo "exit=$?"`
-   (в монорепо — в каждом модуле, где ход менял код: `cd core && ./gradlew … > build/gauntlet-fast.log 2>&1`, лог
-   тогда `core/build/gauntlet-fast.log`).
-2. `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntletFast --log build/gauntlet-fast.log` (из корня, путь к
+1. Сам, на переднем плане, без параметра `timeout` и не в фоне (раздел 1), из корня репозитория:
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log; echo "exit=$?"`
+   (в монорепо — в каждом модуле, где ход менял код, из его каталога и со своим логом:
+   `cd core && python3 -B … --run-logged gauntletFast --log /tmp/gauntlet-fast-core.log`). Зелёный прогон Stop-хук
+   засчитывает как свой (раздел 1).
+2. `python3 gauntlet/hooks/stop_gate.py --verify-ran gauntletFast --log /tmp/gauntlet-fast.log` (из корня, путь к
    логу — его) — код 0: Gradle выполнил каждую задачу гейта. Иначе прогон не считается, как бы ни выглядел вывод.
 3. В отчёт — код выхода, строки `> Task …` каждой задачи гейта и итог:
-   `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' build/gauntlet-fast.log`.
-4. Финал (шаг 8 процесса) — так же для `./gradlew gauntlet --continue` (`--verify-ran gauntlet`).
+   `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log`.
+4. Финал (шаг 8 процесса) — так же:
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0`
+   и `--verify-ran gauntlet --log /tmp/gauntlet-full.log`. `--timeout 0` снимает лимит только у `stop_gate.py`; предел
+   оболочки — раздел 6.
 5. Красный гейт или отказ `--verify-ran` — работа не сделана; так и напиши, с причинами. Решает CI.
 
 ## 6. Известные сбои Qwen Code и что ты делаешь
@@ -138,7 +146,10 @@ Qwen Code отличается от Claude Code. Где они расходят�
   уведомление.
 - **Таймаут оболочки.** Без настройки команда на переднем плане обрывается через 2 минуты, параметр `timeout`
   вызова — не больше 10 минут. В `.qwen/settings.json` таймаут поднят до 60 минут; не передавай свой `timeout`
-  прогонам Gradle.
+  прогонам Gradle и `stop_gate.py --run-logged` и не уводи их в фон (раздел 1). `mutationGate` hardener'а
+  (`--timeout 3300`) в эти 60 минут укладывается; финальный `gauntlet` (`--timeout 0`), оборванный таймаутом
+  оболочки, — не результат (раздел 3): так и напиши, решает CI; поднять таймаут может только владелец
+  (`.qwen/settings.json` — его файл).
 - **Хуки не загружены.** Без одобрения проектные хуки молча не работают (в `qwen -p` — одна строка в stderr).
   Признак — нет строки статуса (раздел 0).
 - **Потолок Stop-хука.** Qwen Code отпускает после 8 блокировок подряд, набор — после 3. Отпущенный с красным

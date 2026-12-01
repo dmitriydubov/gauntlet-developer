@@ -1515,6 +1515,13 @@ class HookTest(Base):
         self.assertIn("не в git", json.loads(r.stdout)["systemMessage"])
 
     def test_reviewer_mode_enforces_hex_since_utf8_paths_and_rejects_incompatible_flags(self):
+        # the form alone: run outside git (inside a work tree a compact «Осмотрено» is verified against it, see
+        # ReviewerGitTest), so the invented sha256 and since of these reports are not looked up
+        outside = os.path.join(self.tmp, "outside")
+        os.makedirs(outside)
+        if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=outside, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            self.skipTest(f"{outside} lies inside a git work tree")
         for label, body, expect_rc in (
             ("since-HEAD", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 1 изменено)\nResidual risks: нет\n", 1),
             ("since-HEAD~0", "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~0: 1 изменено)\nResidual risks: нет\n", 1),
@@ -1540,7 +1547,7 @@ class HookTest(Base):
             with self.subTest(label=label):
                 rep = kit.write(os.path.join(self.tmp, f"rev-{label}.md"), body)
                 r = subprocess.run([sys.executable, tool(), "--reviewer", "--json", rep],
-                                   cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                   cwd=outside, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                    env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
                 self.assertEqual(r.returncode, expect_rc, r.stdout + r.stderr)
                 data = json.loads(r.stdout)
@@ -1610,6 +1617,212 @@ class HookTest(Base):
                                        cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
                 self.assertEqual(r_err.returncode, 2, r_err.stdout + r_err.stderr)
+
+
+class ReviewerGitTest(unittest.TestCase):
+    """--reviewer against git. Without --repo, inside a git work tree the compact «Осмотрено» is verified against the
+    current one (M, sha256, since, K) exactly as with --repo <top level>; outside git only the form is checked.
+    baseRef is read by the rules of java.util.Properties and resolved to its full ref name, so a local branch or a
+    tag named origin/main does not change the verdict.
+
+    History: base (README) <- side (3 files, refs/remotes/origin/x) <- round 1 (16 files) <- round 2 (one of them
+    changed, HEAD of feat); refs/remotes/origin/main is base. Against origin/main M = 19, against origin/x M = 16."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="report-check-reviewer-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, "repo")
+        self.reports = os.path.join(self.tmp, "reports")
+        self.outside = os.path.join(self.tmp, "outside")
+        for d in (self.repo, self.reports, self.outside):
+            os.makedirs(d)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.base = self.commit({"README.md": "base\n"}, "base")
+        self.git("remote", "add", "origin", os.path.join(self.tmp, "no-such-remote.git"))
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.git("checkout", "-q", "-b", "feat")
+        self.side = self.commit({f"src/G{i}.java": f"class G{i} {{}}\n" for i in range(3)}, "side")
+        self.git("update-ref", "refs/remotes/origin/x", self.side)
+        self.r1 = self.commit({f"src/F{i}.java": f"class F{i} {{}}\n" for i in range(16)}, "round 1")[:12]
+        self.commit({"src/F0.java": "class F0 { int x = 1; }\n"}, "round 2")
+        # gauntlet/config/gauntlet.properties of the tests below stays out of the diff
+        exclude = self.git("rev-parse", "--git-path", "info/exclude").strip()
+        kit.write(os.path.join(self.repo, exclude), "gauntlet/\n")
+        self.main_m, self.main_sha = self.digest("refs/remotes/origin/main")
+        self.x_m, self.x_sha = self.digest("refs/remotes/origin/x")
+        self.assertEqual((self.main_m, self.x_m), (19, 16))
+        self.counter = 0
+
+    def git(self, *args):
+        r = subprocess.run(["git", *args], cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return r.stdout
+
+    def commit(self, files, message):
+        for rel, text in files.items():
+            kit.write(os.path.join(self.repo, rel), text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD").strip()
+
+    def digest(self, base):
+        out = subprocess.run([sys.executable, "-I", "-B", os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                              "--diff-digest", base], cwd=self.repo, stdout=subprocess.PIPE, text=True, check=True)
+        m, sha = out.stdout.split()[0], out.stdout.split()[1]
+        return int(m.split("=")[1]), sha.split("=")[1]
+
+    def properties(self, text):
+        kit.write(os.path.join(self.repo, "gauntlet", "config", "gauntlet.properties"), text)
+
+    def check(self, body, *args, cwd=None):
+        """(exit code, gaps) of report_check.py --reviewer --json on the report, run from cwd (the repository)."""
+        self.counter += 1
+        path = kit.write(os.path.join(self.reports, f"rev-{self.counter}.md"),
+                         f"VERDICT: APPROVED\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n")
+        r = subprocess.run([sys.executable, tool(), "--reviewer", "--json", *args, path], cwd=cwd or self.repo,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
+        data = json.loads(r.stdout)
+        self.assertEqual(data["ok"], r.returncode == 0, r.stdout)
+        return r.returncode, data["gaps"]
+
+    def by_base(self, m, sha, base="origin/main"):
+        return f"{m} из {m} (sha256={sha} по stop_gate.py --diff-digest {base})"
+
+    def by_config(self, m, sha, k=1):
+        """The round-2 form: no base in the report, so it is baseRef of gauntlet.properties."""
+        return f"{m} из {m} (sha256={sha}, since={self.r1}: {k} изменено)"
+
+    def test_without_repo_inside_a_work_tree_verifies_m_sha256_since_and_k(self):
+        true = self.by_base(self.main_m, self.main_sha)
+        self.assertEqual(self.check(true), (0, []))
+        self.assertEqual(self.check(true, cwd=os.path.join(self.repo, "src")), (0, []), "from a subdirectory")
+        code, gaps = self.check(self.by_base(self.main_m + 1, self.main_sha))
+        self.assertEqual(code, 1)
+        self.assertIn(f"M={self.main_m + 1}/sha256={self.main_sha} не совпадает с фактом M={self.main_m}", gaps[0])
+        code, gaps = self.check(self.by_base(self.main_m, "deadbeefdeadbeef"))
+        self.assertEqual(code, 1)
+        self.assertIn("sha256=deadbeefdeadbeef не совпадает с фактом", gaps[0])
+        self.assertEqual(self.check(self.by_config(self.main_m, self.main_sha)), (0, []))
+        code, gaps = self.check(self.by_config(self.main_m, self.main_sha, k=2))
+        self.assertEqual(code, 1)
+        self.assertIn("K=2 не совпадает с changed_since=1", gaps[0])
+        code, gaps = self.check(f"{self.main_m} из {self.main_m} (sha256={self.main_sha}, since=deadbeefdead: 1 изменено)")
+        self.assertEqual(code, 1)
+        self.assertIn("since=deadbeefdead не является предком HEAD", gaps[0])
+        # --repo still verifies against another copy (a trusted base copy checking this one), from anywhere
+        self.assertEqual(self.check(true, "--repo", self.repo, cwd=self.outside), (0, []))
+        self.assertEqual(self.check(self.by_base(self.main_m + 1, self.main_sha), "--repo", self.repo,
+                                    cwd=self.outside)[0], 1)
+
+    def test_without_repo_outside_git_checks_the_form_only(self):
+        if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.outside, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            self.skipTest(f"{self.outside} lies inside a git work tree")
+        self.assertEqual(self.check(self.by_base(self.main_m + 1, "deadbeefdeadbeef"), cwd=self.outside), (0, []))
+        self.assertEqual(self.check(self.by_config(self.main_m, self.main_sha, k=2), cwd=self.outside), (0, []))
+        code, gaps = self.check(f"{self.main_m} из {self.main_m}", cwd=self.outside)
+        self.assertEqual(code, 1)
+        self.assertTrue(gaps[0].startswith("при M > 15"), gaps)
+
+    def test_base_ref_is_read_by_java_properties_rules(self):
+        x_report, main_report = self.by_config(self.x_m, self.x_sha), self.by_config(self.main_m, self.main_sha)
+        for label, text, base in (
+            ("colon", "baseRef: origin/x\n", "x"),
+            ("blank", "baseRef origin/x\n", "x"),
+            ("spaced equals", "baseRef = origin/x\n", "x"),
+            ("tab, comment with leading blanks", "  # baseRef=origin/y\nbaseRef\torigin/x\n", "x"),
+            ("! comment", "baseRef=origin/x\n! baseRef=origin/y\n", "x"),
+            ("indented ! comment", "baseRef=origin/x\n   ! baseRef=origin/y\n", "x"),
+            ("the last assignment wins", "baseRef=origin/main\nbaseRef: origin/x\n", "x"),
+            ("the last assignment wins back", "baseRef origin/x\nbaseRef=origin/main\n", "main"),
+            ("CRLF", "baseRef=origin/main\r\nbaseRef=origin/x\r\n", "x"),
+            ("empty value - the default", "baseRef=origin/x\nbaseRef=\n", "main"),
+            ("unset - the default", "pitThreads=2\n", "main"),
+        ):
+            with self.subTest(label):
+                self.properties(text)
+                good, bad = (x_report, main_report) if base == "x" else (main_report, x_report)
+                self.assertEqual(self.check(good), (0, []), text)
+                code, gaps = self.check(bad)
+                self.assertEqual(code, 1, text)
+                self.assertIn("не совпадает с фактом", gaps[0])
+
+    def test_unsupported_properties_syntax_fails_closed(self):
+        for label, text in (
+            ("continuation", "baseRef=origin/\\\n    x\n"),
+            ("continuation of another key", "note=a \\\nbaseRef=origin/x\n"),
+            ("escape in a key", "base\\Ref=origin/x\n"),
+            ("escape in the value", "baseRef=origin/\\x\n"),
+            ("blank inside the value", "baseRef=origin/x # base\n"),
+        ):
+            with self.subTest(label):
+                self.properties(text)
+                for report_text in (self.by_config(self.x_m, self.x_sha), self.by_config(self.main_m, self.main_sha)):
+                    code, gaps = self.check(report_text)
+                    self.assertEqual(code, 1, text)
+                    self.assertIn("база для git-сверки sha256 в «Осмотрено» не определена", gaps[0])
+                    self.assertIn("gauntlet/config/gauntlet.properties", gaps[0])
+        # an escaped backslash at the end is not a continuation, and a backslash in another key's value is its own
+        self.properties("pattern=a\\\\\nbaseRef=origin/x\n")
+        self.assertEqual(self.check(self.by_config(self.x_m, self.x_sha)), (0, []))
+
+    def test_a_local_branch_or_tag_named_like_the_base_does_not_change_the_verdict(self):
+        for kind in ("heads", "tags"):
+            with self.subTest(kind):
+                shadow = f"refs/{kind}/origin/main"
+                self.git("update-ref", shadow, self.side)
+                try:
+                    # git itself now reads origin/main as the shadow (and warns that the name is ambiguous)
+                    seen = subprocess.run(["git", "rev-parse", "origin/main"], cwd=self.repo, stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL, text=True).stdout.strip()
+                    self.assertEqual(seen, self.side)
+                    for body in (self.by_config(self.main_m, self.main_sha), self.by_base(self.main_m, self.main_sha)):
+                        self.assertEqual(self.check(body), (0, []), body)
+                    for body in (self.by_config(self.x_m, self.x_sha), self.by_base(self.x_m, self.x_sha)):
+                        code, gaps = self.check(body)
+                        self.assertEqual(code, 1, body)
+                        self.assertIn(f"не совпадает с фактом M={self.main_m}/sha256={self.main_sha}", gaps[0])
+                    self.properties("baseRef=origin/main\n")
+                    self.assertEqual(self.check(self.by_config(self.main_m, self.main_sha)), (0, []))
+                finally:
+                    self.git("update-ref", "-d", shadow)
+                    shutil.rmtree(os.path.join(self.repo, "gauntlet"), ignore_errors=True)
+
+    def test_full_base_ref_rule(self):
+        m = module()
+        self.git("branch", "upstream/main", self.base)
+        self.git("branch", "topic", self.base)
+        for value, full in (
+            ("refs/remotes/origin/main", "refs/remotes/origin/main"),
+            ("refs/heads/topic", "refs/heads/topic"),
+            ("origin/main", "refs/remotes/origin/main"),
+            ("origin/x", "refs/remotes/origin/x"),
+            ("origin/no-such", "refs/remotes/origin/no-such"),     # a configured remote: its namespace, never a branch
+            ("upstream/main", "refs/heads/upstream/main"),        # no remote `upstream`: the local branch
+            ("topic", "refs/heads/topic"),
+            ("main", "refs/heads/main"),
+            ("no-such", "no-such"),
+            ("v1.0", "v1.0"),
+        ):
+            with self.subTest(value):
+                self.assertEqual(m.full_base_ref(self.repo, value), full)
+        self.git("remote", "add", "upstream", os.path.join(self.tmp, "no-such-upstream.git"))
+        self.assertEqual(m.full_base_ref(self.repo, "upstream/main"), "refs/remotes/upstream/main")
+
+    def test_reviewer_report_gaps_is_what_the_cli_prints(self):
+        m = module()
+        for body in (self.by_base(self.main_m, self.main_sha), self.by_base(self.main_m + 1, self.main_sha),
+                     self.by_config(self.main_m, self.main_sha, k=3), f"{self.main_m} из {self.main_m}"):
+            with self.subTest(body):
+                text = f"VERDICT: APPROVED\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n"
+                code, gaps = self.check(body)
+                self.assertEqual(m.reviewer_report_gaps(text, self.repo), gaps)
+                self.assertEqual(m.reviewer_report_gaps(text, os.path.join(self.repo, "src")), gaps)
+                self.assertEqual(code, 1 if gaps else 0)
 
 
 if __name__ == "__main__":

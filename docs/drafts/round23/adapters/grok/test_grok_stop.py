@@ -1,6 +1,8 @@
 """Synthetic check of grok_hooks.py session-start / stop / report against the kit's session_start.sh and stop_gate.py.
 
-A fake ./gradlew in the fixture prints a '> Task' line for every gate task and fails while FAKE_RED exists.
+A fake ./gradlew in the fixture prints a '> Task' line for every gate task and fails while FAKE_RED exists. It knows
+gauntletQuick as well: the kit's stop_gate.py runs gauntletFast in two stages (gauntletQuick first, REFERENCE.md,
+«Двухступенчатый fail-fast»), and a stage that prints no '> Task' lines is red.
 Usage: python3 -I test_grok_stop.py <fixture repo>
 """
 import json
@@ -17,7 +19,9 @@ for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "CLAUDE_CODE_REMOTE"):
 RED = os.path.join(PROJ, "FAKE_RED")
 failures = 0
 
-TASKS = {"gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+TASKS = {"gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
+                           "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
+         "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                           "testCensus", "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate",
                           "cpdReport", "dryGate"],
          "mutationGate": ["gauntletScope", "pitest", "pitSummary"]}
@@ -119,6 +123,11 @@ check("running subagent: blocked, no Gradle run", doc.get("decision") == "block"
 tasks = [{"id": "bg-1", "type": "shell", "status": "running", "command": "./gradlew gauntletFast --continue"}]
 code, out, err = run(GATE, stop_event(tasks=tasks))
 check("running background Gradle: blocked", '"block"' in out and len(calls()) == before)
+tasks = [{"id": "bg-2", "type": "shell", "status": "running", "command": 'python3 -B "$(git rev-parse --show-toplevel)'
+          '/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300'}]
+code, out, err = run(GATE, stop_event(tasks=tasks))
+check("running background stop_gate.py --run-logged: blocked", '"block"' in out and len(calls()) == before,
+      out[:110])
 
 print("== Stop with a green gate")
 os.remove(RED)
@@ -163,6 +172,32 @@ check("reviewer 2 из 2 — README.md: returned",
       json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n", "rev-short-2"))[1]).get("decision") == "block")
 check("reviewer не прочитаны: —: returned",
       json.loads(run(["report"], rev("VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: исчерпан бюджет\n", "rev-unread-dash"))[1]).get("decision") == "block")
+
+print("== a green stop_gate.py --run-logged run counts as the hook's own (the same state dir and environment)")
+
+
+def run_logged(task, log):
+    return subprocess.run([sys.executable, "-B", os.path.join(PROJ, "gauntlet", "hooks", "stop_gate.py"), "--run-logged",
+                           task, "--log", os.path.join(os.path.dirname(PROJ), log)], cwd=PROJ, env=ENV,
+                          capture_output=True, text=True, timeout=600).returncode
+
+
+with open(os.path.join(PROJ, "src/main/java/com/example/service/App.java"), "a") as f:
+    f.write("// change 4\n")
+check("--run-logged gauntletFast: green", run_logged("gauntletFast", "gauntlet-fast.log") == 0)
+before = len(calls())
+code, out, err = run(GATE, stop_event())
+check("main Stop on the same code: exit 0 without a Gradle run", code == 0 and len(calls()) == before,
+      f"exit {code}, calls {calls()[before:]}")
+with open(os.path.join(PROJ, "src/test/java/com/example/service/AppTest.java"), "a") as f:
+    f.write("// hardened 2\n")
+check("--run-logged mutationGate: green", run_logged("mutationGate", "mutation-gate.log") == 0)
+before = len(calls())
+ev = envelope("subagent_stop", "SubagentStop", phase="gate", subagentId="sub-10", subagentType="hardener",
+              stopHookActive=False, lastAssistantMessage="killed 1 of 1")
+code, out, err = run(["stop", "--task", "mutationGate", "--max-attempts", "2", "--timeout", "120"], ev)
+check("hardener's SubagentStop on the same code: exit 0 without a Gradle run", code == 0 and len(calls()) == before,
+      f"exit {code}, calls {calls()[before:]}")
 
 print("== a linked worktree (grok --worktree) keeps its own status line")
 wt = os.path.join(os.path.dirname(PROJ), "wt-step-2")

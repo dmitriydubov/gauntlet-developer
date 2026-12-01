@@ -45,6 +45,8 @@ class CodexHooksTest(unittest.TestCase):
         unpacked = kit.kit()
         for rel in (
             ("gauntlet", "hooks", "guard.py"),
+            ("gauntlet", "hooks", "stop_gate.py"),
+            ("gauntlet", "tools", "report_check.py"),      # the reviewer's report: the adapter delegates to it
             ("gauntlet", "CLAUDE.md"),
             ("gauntlet", "SOURCES.md"),
             (".claude", "agents", "reviewer.md"),
@@ -56,6 +58,17 @@ class CodexHooksTest(unittest.TestCase):
             dst = os.path.join(self.project, *rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
+
+    def plain_project(self):
+        """A copy of the project outside git: report_check.py checks only the form of a reviewer's report there (in a
+        git work tree it verifies the compact «Осмотрено» against git, and invented sha256/since are rejected)."""
+        plain = os.path.join(self.tmp.name, "plain")
+        if not os.path.isdir(plain):
+            shutil.copytree(self.project, plain, ignore=shutil.ignore_patterns(".git"))
+        if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=plain, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            self.skipTest(f"{plain} lies inside a git work tree")
+        return plain
 
     def hook_env(self, extra=None):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.project)
@@ -440,7 +453,9 @@ class CodexHooksTest(unittest.TestCase):
                 )
                 self.assertEqual(rc, 0)
 
-        # Compact sha256 accepted for M > 15 when N == M (including round-2 --since delta forms), rejected for M <= 15
+        # Compact sha256 accepted for M > 15 when N == M (including round-2 --since delta forms), rejected for M <= 15.
+        # Its form alone: outside git. In the git work tree of the project the invented sha256/since are looked up.
+        plain = {"CLAUDE_PROJECT_DIR": self.plain_project()}
         for rev_id, compact in (
             ("rev-big-ok", "(sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)"),
             ("rev-big-list-ok", "(sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --list)"),
@@ -449,10 +464,15 @@ class CodexHooksTest(unittest.TestCase):
         ):
             rev_big_ok = f"VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 {compact}\nResidual risks: нет\n"
             self.assertEqual(
-                self.run_hook("report", {"agent_type": "reviewer", "agent_id": rev_id, "last_assistant_message": rev_big_ok})[0],
+                self.run_hook("report", {"agent_type": "reviewer", "agent_id": rev_id, "last_assistant_message": rev_big_ok},
+                              env_extra=plain)[0],
                 0,
                 rev_id,
             )
+            rc_git, _, err_git = self.run_hook(
+                "report", {"agent_type": "reviewer", "agent_id": rev_id + "-git", "last_assistant_message": rev_big_ok})
+            self.assertEqual(rc_git, 2, rev_id)
+            self.assertIn("«Осмотрено»", err_git)
         for bad_id, bad_msg, expected_substr in (
             ("rev-small-no-list",
              "VERDICT: APPROVED\nОсмотрено: файлы диффа 3 из 3, фичи 1 из 1\nResidual risks: нет\n",
@@ -543,18 +563,26 @@ class CodexHooksTest(unittest.TestCase):
                     0,
                 )
 
-        # Also verify grok_hooks.py reviewer_gaps directly on all cases
-        import importlib.util
-        grok_path = os.path.join(os.path.dirname(CODEX_DIR), "grok", "grok_hooks.py")
-        grok_spec = importlib.util.spec_from_file_location("grok_hooks_test", grok_path)
-        grok_mod = importlib.util.module_from_spec(grok_spec)
-        grok_spec.loader.exec_module(grok_mod)
+        # grok_hooks.py report on the same cases (form only, outside git): it delegates to report_check.py as well
+        grok_bridge = os.path.join(os.path.dirname(CODEX_DIR), "grok", "grok_hooks.py")
+
+        def grok_report(text, sid):
+            root = plain["CLAUDE_PROJECT_DIR"]
+            ev = {"hookEventName": "subagent_stop", "hook_event_name": "SubagentStop", "subagentType": "reviewer",
+                  "subagentId": sid, "lastAssistantMessage": text, "workspaceRoot": root, "cwd": root}
+            r = subprocess.run([sys.executable, "-I", "-B", grok_bridge, "report"], input=json.dumps(ev),
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=root,
+                               env=self.hook_env({"CLAUDE_PROJECT_DIR": root, "GROK_WORKSPACE_ROOT": root}))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return json.loads(r.stdout).get("decision") if r.stdout.strip() else "accept"
+
         for root_name in ("Jenkinsfile", "Justfile", "Tiltfile", "Brewfile", "docs/Оплата.md", "`Release Notes`"):
             self.assertEqual(
-                grok_mod.reviewer_gaps(f"VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — {root_name}\nResidual risks: нет\n"),
-                [],
+                grok_report(f"VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — {root_name}\nResidual risks: нет\n",
+                            f"g-root-{root_name}"),
+                "accept",
             )
-        for bad_grok in (
+        for idx, bad_grok in enumerate((
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md, README.md\nResidual risks: нет\n",
@@ -568,13 +596,13 @@ class CodexHooksTest(unittest.TestCase):
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@^0: 1 изменено)\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 0 изменено)\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD~0 --list)\nResidual risks: нет\n",
-        ):
-            self.assertTrue(grok_mod.reviewer_gaps(bad_grok), f"grok_hooks accepted invalid report: {bad_grok!r}")
-        for ok_grok in (
+        )):
+            self.assertEqual(grok_report(bad_grok, f"g-bad-{idx}"), "block", f"grok_hooks accepted invalid report: {bad_grok!r}")
+        for idx, ok_grok in enumerate((
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n",
             "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n",
-        ):
-            self.assertEqual(grok_mod.reviewer_gaps(ok_grok), [], f"grok_hooks rejected valid delta report: {ok_grok!r}")
+        )):
+            self.assertEqual(grok_report(ok_grok, f"g-ok-{idx}"), "accept", f"grok_hooks rejected valid delta report: {ok_grok!r}")
 
         rev_partial_ok = (
             "VERDICT: CHANGES REQUESTED\n"
@@ -984,8 +1012,11 @@ class CodexHooksTest(unittest.TestCase):
             ws_git = os.path.join(tmp, "ws-codex-git")
             sg_src = os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py")
             sg_dst = os.path.join(ws_git, "gauntlet", "hooks", "stop_gate.py")
+            rc_dst = os.path.join(ws_git, "gauntlet", "tools", "report_check.py")
             os.makedirs(os.path.dirname(sg_dst), exist_ok=True)
+            os.makedirs(os.path.dirname(rc_dst), exist_ok=True)
             shutil.copy2(sg_src, sg_dst)
+            shutil.copy2(os.path.join(kit.kit(), "gauntlet", "tools", "report_check.py"), rc_dst)
             subprocess.run(["git", "init", "-q"], cwd=ws_git, check=True)
             subprocess.run(["git", "checkout", "-qb", "main"], cwd=ws_git, check=True)
             subprocess.run(["git", "add", "."], cwd=ws_git, check=True)
@@ -1017,6 +1048,15 @@ class CodexHooksTest(unittest.TestCase):
             p_missing = subprocess.run([sys.executable, "-I", CODEX_HOOKS, "report"], input=json.dumps(ok_ev, ensure_ascii=False),
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
             self.assertEqual(p_missing.returncode, 2, p_missing.stderr)
+            self.assertIn("не найден stop_gate.py", p_missing.stderr)
+            # without the project's report_check.py the reviewer's report is not accepted either (fail-closed)
+            shutil.copy2(sg_src, sg_dst)
+            os.remove(rc_dst)
+            p_no_check = subprocess.run([sys.executable, "-I", CODEX_HOOKS, "report"],
+                                        input=json.dumps(dict(ok_ev, agent_id="rev-git-no-check"), ensure_ascii=False),
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
+            self.assertEqual(p_no_check.returncode, 2, p_no_check.stderr)
+            self.assertIn("отчёт не проверен", p_no_check.stderr)
 
 
 if __name__ == "__main__":

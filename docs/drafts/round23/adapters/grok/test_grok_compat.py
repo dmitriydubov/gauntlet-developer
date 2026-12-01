@@ -1,8 +1,11 @@
 """What the kit's stop_gate.py does when Grok runs it straight from .claude/settings.json (no bridge).
 
 Grok's SubagentStop carries subagentId, not agent_id, so the hardener's green mutationGate is recorded under the main
-agent's stop mark; the main agent's next Stop on the same code then passes without running gauntletFast. Through the
-bridge the two marks stay apart and gauntletFast runs.
+agent's stop mark; before kit 4.6 the main agent's next Stop on the same code then passed without running gauntletFast.
+Since 4.6 the green mark is per task, so the main Stop runs the gate in both modes; through the bridge the two stop
+marks also stay apart. The gate runs gauntletFast in two stages (gauntletQuick first, REFERENCE.md, «Двухступенчатый
+fail-fast»): the fake ./gradlew fails stage 1 on the CRAP line (crapGate is a gauntletQuick task), so «the gate ran» is
+a gauntletQuick or gauntletFast call.
 Usage: python3 -I test_grok_compat.py <fresh fixture repo>
 """
 import json
@@ -21,6 +24,9 @@ failures = 0
 
 with open(os.path.join(PROJ, "gradlew"), "w") as f:
     f.write("#!/bin/sh\ntask=$1\necho \"$task\" >> \"$(dirname \"$0\")/.fake-gradle-calls\"\n"
+            "if [ \"$task\" = gauntletQuick ]; then for t in gauntletScope integrityCheck checkstyleGate pmdGate test "
+            "archTest testCensus jacocoTestReport crapGate cpdReport dryGate gauntletQuick; do echo \"> Task :$t\"; "
+            "done; echo 'CRAP FAIL com.example.service.App#run 12.0'; echo 'BUILD FAILED'; exit 1; fi\n"
             "if [ \"$task\" = gauntletFast ]; then for t in gauntletScope integrityCheck checkstyleGate pmdGate test "
             "archTest testCensus acceptanceTest acceptanceCheck jacocoTestReport crapGate cpdReport dryGate "
             "gauntletFast; do echo \"> Task :$t\"; done; echo 'CRAP FAIL com.example.service.App#run 12.0'; "
@@ -66,11 +72,12 @@ def scenario(cmd_stop, cmd_sub, label):
     sub = event("SubagentStop", "subagent_stop", phase="gate", subagentId=f"hardener-{label}",
                 subagentType="hardener", stopHookActive=False, lastAssistantMessage="done")
     code_sub, _, _ = run(cmd_sub + ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "120"], sub)
-    before = calls().count("gauntletFast")
+    gate_runs = lambda: sum(calls().count(t) for t in ("gauntletQuick", "gauntletFast"))
+    before = gate_runs()
     stop = event("Stop", "stop", reason="end_turn", stopHookActive=False, lastAssistantMessage="done",
                  backgroundTasks=[], sessionCrons=[])
     code, out, err = run(cmd_stop + ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"], stop)
-    ran = calls().count("gauntletFast") > before
+    ran = gate_runs() > before
     return code_sub, code, ran
 
 
@@ -78,12 +85,13 @@ print("== kit's stop_gate.py run straight from .claude/settings.json (Grok compa
 code_sub, code, ran = scenario([sys.executable, "-B", GATE], [sys.executable, "-B", GATE], "compat")
 check("hardener's mutationGate green", code_sub == 0)
 check("main Stop on the same code: 4.6 checks task-specific green_file, so gauntletFast runs and blocks (red)",
-      code == 2 and ran, f"exit {code}, gauntletFast ran: {ran}")
+      code == 2 and ran, f"exit {code}, gauntletQuick/gauntletFast ran: {ran}")
 
 print("== the same through grok_hooks.py")
 code_sub, code, ran = scenario([sys.executable, "-B", BRIDGE, "stop"], [sys.executable, "-B", BRIDGE, "stop"], "bridge")
 check("hardener's mutationGate green", code_sub == 0)
-check("main Stop: gauntletFast runs and blocks (red)", code == 2 and ran, f"exit {code}, gauntletFast ran: {ran}")
+check("main Stop: gauntletFast runs and blocks (red)", code == 2 and ran,
+      f"exit {code}, gauntletQuick/gauntletFast ran: {ran}")
 
 print(f"\n{failures} failure(s)")
 sys.exit(1 if failures else 0)

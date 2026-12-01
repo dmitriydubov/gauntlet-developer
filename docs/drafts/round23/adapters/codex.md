@@ -481,9 +481,11 @@ Codex не запускалась.
   codex_hooks.py report   SubagentStop карточек и reviewer: проверяет форму отчёта (core.md, разделы 3 и 4.5, включая
                           «доказательство:» и канонические строки «- файл:/команда:/источник:»). Отчёт reviewer
                           проверяет gauntlet/tools/report_check.py проекта (reviewer_report_gaps - то же, что
-                          `report_check.py --reviewer` из корня проекта, в git-дереве со сверкой M/sha256/since/K);
-                          своей копии этой проверки здесь нет: без файла или при его сбое отчёт не принят
-                          («отчёт не проверен: <причина>»).
+                          `report_check.py --reviewer` из корня репозитория: «Осмотрено» сверяется с git по
+                          настроенной базе); своей копии этой проверки здесь нет. Корень репозитория - верхний
+                          каталог рабочего дерева git, в котором лежит проект (CLAUDE_PROJECT_DIR или текущий
+                          каталог). Проект вне git, нет файла или он упал - отчёт не принят («отчёт не проверен:
+                          <причина>»): вне git report_check.py проверяет только форму.
                           Форма не та - возвращает субагента с перечнем недостающего (exit 2), не больше двух
                           раз на агента; дальше отпускает с предупреждением, а координатор ставит «не проверено».
   codex_hooks.py selftest [<project>]
@@ -1038,11 +1040,29 @@ REPORT_CHECK_REL = "gauntlet/tools/report_check.py"
 UNCHECKED = "отчёт не проверен"
 
 
-def reviewer_gaps(text, root):
+def git_top_level(directory):
+    """Верхний каталог рабочего дерева git, в котором лежит каталог; None, если он не в рабочем дереве git. Переменные
+    git из окружения не передаются, как и в report_check.py: с GIT_DIR git считает рабочим деревом любой каталог."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        done = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory, env=env, capture_output=True,
+                              text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = done.stdout.strip()
+    return top if done.returncode == 0 and top else None
+
+
+def reviewer_gaps(text, project_dir):
     """Проверка отчёта reviewer - та же, что `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` из корня
-    проекта: reviewer_report_gaps() файла набора gauntlet/tools/report_check.py проекта (в git-дереве - и сверка M,
-    sha256, since и K компактного «Осмотрено» с git). Своей копии проверки у прослойки нет: файла нет, он не
-    импортируется или проверка упала - отчёт не принят (fail-closed) с причиной «отчёт не проверен: …»."""
+    репозитория: reviewer_report_gaps() файла набора gauntlet/tools/report_check.py (сверка «Осмотрено» с git по
+    настроенной базе). Корень репозитория - верхний каталог рабочего дерева git, в котором лежит project_dir. Своей
+    копии проверки у прослойки нет, а вне git report_check.py проверяет только форму: project_dir не в рабочем дереве
+    git, файла нет, он не импортируется или проверка упала - отчёт не принят (fail-closed) с причиной «отчёт не
+    проверен: …»."""
+    root = git_top_level(project_dir)
+    if not root:
+        return [f"{UNCHECKED}: {project_dir} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)"]
     path = os.path.join(root, *REPORT_CHECK_REL.split("/"))
     if not os.path.isfile(path):
         return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {root} (нечем проверить отчёт reviewer)"]
@@ -1315,7 +1335,10 @@ def selftest(target_project):
                    (r1, r2, r3) == (2, 2, 0) and "нет раздела" in e1 and "systemMessage" in o3,
                    f"codes={(r1, r2, r3)}")
 
-            valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — src/A.java, src/B.java\nResidual risks: нет\n"
+            # отчёт reviewer сверяется с git: изменение ниже - ровно эти 20 файлов относительно ветки main
+            changed = [f"f{idx:02d}.txt" for idx in range(20)]
+            valid_rev = ("VERDICT: APPROVED\nОсмотрено: файлы диффа 20 из 20, фичи 1 из 1 — " + ", ".join(changed)
+                         + "\nResidual risks: нет\n")
             sg_src = os.path.join(target_project, "gauntlet", "hooks", "stop_gate.py")
             rc_src = os.path.join(target_project, *REPORT_CHECK_REL.split("/"))
             rc_dst = os.path.join(tmp, *REPORT_CHECK_REL.split("/"))
@@ -1334,8 +1357,8 @@ def selftest(target_project):
                 subprocess.run(["git", "add", "."], cwd=tmp, check=True)
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], cwd=tmp, check=True)
                 subprocess.run(["git", "checkout", "-qb", "feat"], cwd=tmp, check=True)
-                for idx in range(20):
-                    with open(os.path.join(tmp, f"f{idx:02d}.txt"), "w", encoding="utf-8") as tf:
+                for idx, name in enumerate(changed):
+                    with open(os.path.join(tmp, name), "w", encoding="utf-8") as tf:
                         tf.write(f"v{idx}\n")
                 dig_out = subprocess.check_output(
                     [sys.executable, "-I", "-B", sg_dst, "--diff-digest", "main", "--list"],
@@ -1344,6 +1367,10 @@ def selftest(target_project):
                 real_sha = re.search(r"sha256=([0-9a-f]{16})", dig_out).group(1)
                 rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
                                               "last_assistant_message": valid_rev})
+                two_of_twenty = ("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — f00.txt, f01.txt\n"
+                                 "Residual risks: нет\n")
+                rc_rev_two, _, err_rev_two = run_report({"agent_type": "reviewer", "agent_id": "rev-two",
+                                                         "last_assistant_message": two_of_twenty})
                 no_paths_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1\nResidual risks: нет\n"
                 rc_rev_no_paths, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-no-paths",
                                                     "last_assistant_message": no_paths_rev})
@@ -1405,11 +1432,14 @@ def selftest(target_project):
                                                      "last_assistant_message": partial_no_unread})
                 partial_with_unread = (
                     "VERDICT: CHANGES REQUESTED\n"
-                    "Осмотрено: файлы диффа 19 из 20 — не прочитаны: src/Unread.java\n"
-                    "Residual risks: src/Unread.java — исчерпан бюджет — не проверена логика\n"
+                    "Осмотрено: файлы диффа 19 из 20 — не прочитаны: f19.txt\n"
+                    "Residual risks: f19.txt — исчерпан бюджет — не проверена логика\n"
                 )
                 rc_rev_unread_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-unread-ok",
                                                      "last_assistant_message": partial_with_unread})
+                rc_rev_unread_wrong, _, _ = run_report({
+                    "agent_type": "reviewer", "agent_id": "rev-unread-wrong",
+                    "last_assistant_message": partial_with_unread.replace("f19.txt", "src/Unread.java")})
                 rc_rev_jenkins, _, _ = run_report({
                     "agent_type": "reviewer", "agent_id": "rev-jenkins",
                     "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n",
@@ -1433,8 +1463,12 @@ def selftest(target_project):
                            rc_rev_no_unread, rc_rev_unread_ok, rc_rev_jenkins, rc_rev_short16,
                            rc_rev_short2, rc_rev_dash_unread, rc_rev_bad)
                 record("report: reviewer verdict check",
-                       got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2),
+                       got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2),
                        f"codes={got_rev}")
+                record("report: reviewer lists 2 of the 20 changed files as «2 из 2», or names an unread file that is "
+                       "not in the change -> 2",
+                       (rc_rev_two, rc_rev_unread_wrong) == (2, 2) and "M=2 не совпадает с фактом M=20" in err_rev_two,
+                       f"codes={(rc_rev_two, rc_rev_unread_wrong)}")
 
             # fail-closed: without the project's report_check.py, or when it fails, a reviewer report is not accepted
             if os.path.exists(rc_dst):

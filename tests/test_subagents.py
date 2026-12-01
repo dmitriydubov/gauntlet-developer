@@ -310,6 +310,33 @@ class PreCheckByRisk(unittest.TestCase):
         self.assertIn("*средний* — поведение со спецификацией: одно опровержение списком для несущих гарантий;", item)
         self.assertIn("плюс 4.9–4.11 по предмету, до трёх опровержений по группам.", item)
 
+    def test_the_class_reaches_the_reviewer_who_checks_it(self):
+        """The core says the reviewer of the step checks the classification: then the class and its reason must reach
+        the reviewer (the session prompt of appendix D, step 7 of the kit's CLAUDE.md) and the role must check it."""
+        reviewer = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
+        self.assertIn("**Risk class of the step** (given in your prompt with its reason", reviewer)
+        self.assertIn("more than 5 files is misclassified", reviewer)
+        prompt = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение D.", 1)[1])
+        self.assertIn("- Класс риска шага: <низкий | средний | высокий> — <причина", prompt)
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        step_7 = claude.split("7. **Ревью.**", 1)[1].split("8. **Финал.**", 1)[0]
+        self.assertIn("класс риска шага с причиной — в его промпт", step_7)
+        self.assertIn("координатор пишет класс и причину в промпт сессии", self.item_2_6())
+
+    def test_project_versions_are_reference_values_everywhere(self):
+        """project.* of gauntletInfo are values written in gauntlet.properties: rule 12 and the cards 4.2 and 4.9 say
+        so like item 2.6 does - none of them offers project.* as a version the build resolved."""
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        rule_12 = claude.split("12. **Сверяйся с официальной документацией версии из сборки**", 1)[1].split("13. **", 1)[0]
+        self.assertIn("разрешённые версии — `./gradlew dependencies`", rule_12)
+        self.assertIn("`project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`", rule_12)
+        cards = re.sub(r"\s+", " ", core_section(4))
+        card_4_2 = cards.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
+        self.assertIn("не `project.*` из `./gradlew gauntletInfo`: это ориентиры, записанные в `gauntlet.properties`", card_4_2)
+        self.assertNotIn("вывод `./gradlew gauntletInfo` (`project.*`) или", card_4_2)
+        card_4_9 = cards.split("### 4.9.", 1)[1].split("### 4.10.", 1)[0]
+        self.assertIn("`project.*` — только ориентиры из `gauntlet.properties`", card_4_9)
+
     def test_the_method_names_the_same_rule(self):
         item = re.sub(r"\s+", " ", method_item("8.3", 2) or "")
         for text in ("`docs_registry.py`", "`--verify` с кодом 0", "`./gradlew dependencies`",
@@ -345,6 +372,19 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
         self.assertIn("`run_in_background`", reference)
         self.assertIn("Qwen Code, `QWEN.md`", reference)
+        self.assertIn("Лог — только файл вне репозитория", reference)
+        self.assertIn("`sizing:` в строке статуса `SessionStart`", reference)
+        core = re.sub(r"\s+", " ", kit_text(CORE))
+        self.assertIn("по своему прогону `mutationGate` через `stop_gate.py --run-logged`", core)
+        self.assertNotIn("по своему `./gradlew mutationGate`", core)
+        method = kit.read(kit.METHOD)
+        self.assertNotIn("< 24 КБ — без обрезки", method)
+        self.assertNotIn("строго до 24 000 байт**", method)
+
+    def test_the_boundary_of_what_goes_to_the_coordinator_is_as_it_was(self):
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        self.assertIn("«ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать координатору» "
+                      "(план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты;", claude)
 
 
 if __name__ == "__main__":

@@ -1620,10 +1620,11 @@ class HookTest(Base):
 
 
 class ReviewerGitTest(unittest.TestCase):
-    """--reviewer against git. Without --repo, inside a git work tree the compact «Осмотрено» is verified against the
-    current one (M, sha256, since, K) exactly as with --repo <top level>; outside git only the form is checked.
-    baseRef is read by the rules of java.util.Properties and resolved to its full ref name, so a local branch or a
-    tag named origin/main does not change the verdict.
+    """--reviewer against git. Without --repo, inside a git work tree «Осмотрено» is verified against the current one
+    exactly as with --repo <top level>; outside git only the form is checked. The reference is always the configured
+    base - baseRef, read by the rules of java.util.Properties and resolved to its full ref name, so a local branch or
+    a tag named origin/main does not change the verdict - and never a base the report names: M in every form, sha256,
+    since and K of the compact form, the paths of «N из N — …», the unread paths of N < M.
 
     History: base (README) <- side (3 files, refs/remotes/origin/x) <- round 1 (16 files) <- round 2 (one of them
     changed, HEAD of feat); refs/remotes/origin/main is base. Against origin/main M = 19, against origin/x M = 16."""
@@ -1673,14 +1674,21 @@ class ReviewerGitTest(unittest.TestCase):
         m, sha = out.stdout.split()[0], out.stdout.split()[1]
         return int(m.split("=")[1]), sha.split("=")[1]
 
+    def paths(self, base="refs/remotes/origin/main"):
+        """The changed paths against the base, as stop_gate.py --diff-digest <base> --list prints them."""
+        out = subprocess.run([sys.executable, "-I", "-B", os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                              "--diff-digest", base, "--list"], cwd=self.repo, stdout=subprocess.PIPE, text=True,
+                             check=True)
+        return out.stdout.splitlines()[1:]
+
     def properties(self, text):
         kit.write(os.path.join(self.repo, "gauntlet", "config", "gauntlet.properties"), text)
 
-    def check(self, body, *args, cwd=None):
+    def check(self, body, *args, cwd=None, verdict="APPROVED"):
         """(exit code, gaps) of report_check.py --reviewer --json on the report, run from cwd (the repository)."""
         self.counter += 1
         path = kit.write(os.path.join(self.reports, f"rev-{self.counter}.md"),
-                         f"VERDICT: APPROVED\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n")
+                         f"VERDICT: {verdict}\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n")
         r = subprocess.run([sys.executable, tool(), "--reviewer", "--json", *args, path], cwd=cwd or self.repo,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
@@ -1727,6 +1735,193 @@ class ReviewerGitTest(unittest.TestCase):
         code, gaps = self.check(f"{self.main_m} из {self.main_m}", cwd=self.outside)
         self.assertEqual(code, 1)
         self.assertTrue(gaps[0].startswith("при M > 15"), gaps)
+        # ... and so are a list of paths and «не прочитаны»: there is no diff to compare them with
+        self.assertEqual(self.check("3 из 3 — src/G0.java, src/G1.java, src/Nope.java", cwd=self.outside), (0, []))
+        self.assertEqual(self.check("2 из 3 — не прочитаны: src/Nope.java", cwd=self.outside,
+                                    verdict="CHANGES REQUESTED"), (0, []))
+
+    def test_the_base_a_report_names_is_not_the_reference(self):
+        # HEAD is round 1 and HEAD~1 is side: 16 files against HEAD~1, 19 against the configured origin/main
+        self.git("checkout", "-q", "--detach", self.r1)
+        (narrow_m, narrow_sha), (wide_m, wide_sha) = self.digest("HEAD~1"), self.digest("refs/remotes/origin/main")
+        self.assertEqual((narrow_m, wide_m), (16, 19))
+        configured = "настроенной базе refs/remotes/origin/main (baseRef из gauntlet/config/gauntlet.properties)"
+        for named in ("HEAD~1", "origin/x", "refs/remotes/origin/x", self.side):
+            with self.subTest(named=named):
+                # numbers that are true for the base the report names
+                for where in ((), ("--repo", self.repo)):
+                    code, gaps = self.check(self.by_base(narrow_m, narrow_sha, named), *where,
+                                            cwd=self.outside if where else None)
+                    self.assertEqual(code, 1, gaps)
+                    self.assertEqual(len(gaps), 2, gaps)
+                    self.assertIn(f"названа база {named}, а сверка идёт по {configured}: у названной другой "
+                                  f"merge-base с HEAD", gaps[0])
+                    self.assertIn(f"M={narrow_m}/sha256={narrow_sha} не совпадает с фактом M={wide_m}/"
+                                  f"sha256={wide_sha} (stop_gate.py --diff-digest refs/remotes/origin/main)", gaps[1])
+                # the numbers of the configured base under the wrong name: the name alone is the gap
+                code, gaps = self.check(self.by_base(wide_m, wide_sha, named))
+                self.assertEqual((code, len(gaps)), (1, 1), gaps)
+                self.assertIn(f"названа база {named}, а сверка идёт по {configured}", gaps[0])
+        code, gaps = self.check(self.by_base(wide_m, wide_sha, "nosuchref"))
+        self.assertEqual((code, len(gaps)), (1, 1), gaps)
+        self.assertIn(f"названа база nosuchref, а сверка идёт по {configured}: у названной нет merge-base с HEAD",
+                      gaps[0])
+        # another name of the configured base, or of its merge-base with HEAD, starts the same diff: not a gap
+        for named in ("origin/main", "refs/remotes/origin/main", "main", self.base, self.base[:12]):
+            with self.subTest(same=named):
+                self.assertEqual(self.check(self.by_base(wide_m, wide_sha, named)), (0, []))
+                self.assertEqual(self.check(self.by_base(narrow_m, narrow_sha, named))[0], 1)
+        # the round-2 form names a base too: `since=…: K изменено по stop_gate.py --diff-digest <base>`
+        self.git("checkout", "-q", "feat")
+        tail = f"since={self.r1}: 1 изменено по stop_gate.py --diff-digest"
+        self.assertEqual(self.check(f"19 из 19 (sha256={self.main_sha}, {tail} origin/main --since {self.r1})"), (0, []))
+        code, gaps = self.check(f"16 из 16 (sha256={self.x_sha}, {tail} origin/x --since {self.r1})")
+        self.assertEqual((code, len(gaps)), (1, 2), gaps)
+        self.assertIn("названа база origin/x", gaps[0])
+        self.assertIn(f"M=16/sha256={self.x_sha} не совпадает с фактом M=19/sha256={self.main_sha}", gaps[1])
+        # the configured base is what the settings say: with baseRef=origin/x the same report is the true one
+        self.properties("baseRef=origin/x\n")
+        self.assertEqual(self.check(self.by_base(self.x_m, self.x_sha, "origin/x")), (0, []))
+        code, gaps = self.check(self.by_base(self.main_m, self.main_sha, "origin/main"))
+        self.assertEqual((code, len(gaps)), (1, 2), gaps)
+        self.assertIn("названа база origin/main, а сверка идёт по настроенной базе refs/remotes/origin/x", gaps[0])
+
+    def test_the_listed_paths_are_the_changed_paths_of_the_configured_base(self):
+        paths = self.paths()
+        self.assertEqual(len(paths), self.main_m)
+        shown = "(stop_gate.py --diff-digest refs/remotes/origin/main --list)"
+        full = f"{self.main_m} из {self.main_m} — " + ", ".join(paths)
+        self.assertEqual(self.check(full), (0, []))
+        self.assertEqual(self.check(full, cwd=os.path.join(self.repo, "src")), (0, []), "from a subdirectory")
+        self.assertEqual(self.check(full, "--repo", self.repo, cwd=self.outside), (0, []))
+        self.assertEqual(self.check(f"{self.main_m} из {self.main_m}, фичи 1 из 1 — "
+                                    + ", ".join(f"`./{p}`" for p in reversed(paths)) + "; фичи 1 из 1"), (0, []))
+        # three real paths of a diff of 19
+        for where in ((), ("--repo", self.repo)):
+            code, gaps = self.check("3 из 3 — src/G0.java, src/G1.java, src/G2.java", *where,
+                                    cwd=self.outside if where else None)
+            self.assertEqual(code, 1)
+            self.assertEqual(gaps, [
+                f"в «Осмотрено» M=3 не совпадает с фактом M=19 {shown}",
+                "в «Осмотрено» не названы пути диффа (16): " + ", ".join(paths[:10]) + " … и ещё 6"])
+        # the right M, one path that is not in the diff
+        code, gaps = self.check(f"{self.main_m} из {self.main_m} — " + ", ".join(paths[:-1] + ["src/Nope.java"]))
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, ["в «Осмотрено» названы пути вне диффа (1): src/Nope.java",
+                                f"в «Осмотрено» не названы пути диффа (1): {paths[-1]}"])
+        # more paths than the diff has
+        code, gaps = self.check(f"{self.main_m + 1} из {self.main_m + 1} — " + ", ".join(paths + ["`docs/a, b.md`"]))
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, [f"в «Осмотрено» M=20 не совпадает с фактом M=19 {shown}",
+                                "в «Осмотрено» названы пути вне диффа (1): `docs/a, b.md`"])
+        # an uncommitted and an untracked file are in the diff, as in stop_gate.py --diff-digest
+        kit.write(os.path.join(self.repo, "README.md"), "edited\n")
+        kit.write(os.path.join(self.repo, "notes.txt"), "new\n")
+        code, gaps = self.check(full)
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, [f"в «Осмотрено» M=19 не совпадает с фактом M=21 {shown}",
+                                "в «Осмотрено» не названы пути диффа (2): README.md, notes.txt"])
+        self.assertEqual(self.check("21 из 21 — README.md, notes.txt, " + ", ".join(paths)), (0, []))
+        os.remove(os.path.join(self.repo, "notes.txt"))
+        self.git("checkout", "-q", "--", "README.md")
+        # M <= 15: the list is the only form, and it is compared the same way
+        self.git("update-ref", "refs/remotes/origin/r1", self.r1)
+        self.properties("baseRef=origin/r1\n")
+        self.assertEqual(self.paths("refs/remotes/origin/r1"), ["src/F0.java"])
+        self.assertEqual(self.check("1 из 1 — src/F0.java"), (0, []))
+        code, gaps = self.check("1 из 1 — src/F1.java")
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, ["в «Осмотрено» названы пути вне диффа (1): src/F1.java",
+                                "в «Осмотрено» не названы пути диффа (1): src/F0.java"])
+        code, gaps = self.check("2 из 2 — src/F0.java, src/F1.java")
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, ["в «Осмотрено» M=2 не совпадает с фактом M=1 (stop_gate.py --diff-digest "
+                                "refs/remotes/origin/r1 --list)",
+                                "в «Осмотрено» названы пути вне диффа (1): src/F1.java"])
+        # a form that is already a gap still gets its M compared
+        code, gaps = self.check(f"5 из 5 (sha256={self.main_sha} по stop_gate.py --diff-digest origin/r1)")
+        self.assertEqual(code, 1)
+        self.assertEqual(gaps, ["при M <= 15 перечислите осмотренные файлы после «—»",
+                                "в «Осмотрено» M=5 не совпадает с фактом M=1 (stop_gate.py --diff-digest "
+                                "refs/remotes/origin/r1 --list)"])
+
+    def test_a_partial_review_names_exactly_the_unread_changed_paths(self):
+        paths = self.paths()
+        unread = ["src/G0.java", "src/G1.java"]
+        read = [p for p in paths if p not in unread]
+
+        def partial(body, *args, **kwargs):
+            return self.check(body, *args, verdict="CHANGES REQUESTED", **kwargs)
+
+        # the right unread list, with and without the list of the read paths
+        self.assertEqual(partial("18 из 19 — не прочитаны: src/G0.java"), (0, []))
+        self.assertEqual(partial("18 из 19 — не прочитаны: src/G0.java", "--repo", self.repo, cwd=self.outside), (0, []))
+        self.assertEqual(partial("17 из 19 — не прочитаны: `src/G0.java`, ./src/G1.java — исчерпан бюджет"), (0, []))
+        self.assertEqual(partial(f"17 из 19 — {', '.join(read)}; не прочитаны: {', '.join(unread)}"), (0, []))
+        self.assertEqual(partial(f"17 из 19, фичи 1 из 1 — {', '.join(read)} (не прочитаны: {', '.join(unread)})."),
+                         (0, []))
+        self.assertEqual(partial("0 из 19 — не прочитаны: " + ", ".join(paths)), (0, []))
+        # APPROVED stays forbidden
+        code, gaps = self.check("18 из 19 — не прочитаны: src/G0.java")
+        self.assertEqual(gaps, ["VERDICT: APPROVED запрещён при неполном осмотре (18 из 19)"])
+        # an invented M
+        code, gaps = partial("2 из 3 — не прочитаны: src/G0.java")
+        self.assertEqual(gaps, ["в «Осмотрено» M=3 не совпадает с фактом M=19 (stop_gate.py --diff-digest "
+                                "refs/remotes/origin/main --list)"])
+        # an unread path that is not in the diff
+        code, gaps = partial("18 из 19 — не прочитаны: src/Nope.java")
+        self.assertEqual(gaps, ["в «не прочитаны» названы пути вне диффа (1): src/Nope.java"])
+        # fewer unread paths than M - N
+        code, gaps = partial("17 из 19 — не прочитаны: src/G0.java")
+        self.assertEqual(gaps, ["в «Осмотрено» 17 из 19: непрочитанных путей должно быть 2, а в «не прочитаны» "
+                                "названо 1"])
+        # the read paths are listed, and one changed path is in neither list
+        code, gaps = partial(f"17 из 19 — {', '.join(read[:-1])}; не прочитаны: {', '.join(unread)}")
+        self.assertEqual(gaps, ["в «Осмотрено» не названы ни прочитанными, ни непрочитанными пути диффа (1): "
+                                + read[-1]])
+        # ... a path in both lists, a read path that is not in the diff
+        code, gaps = partial(f"17 из 19 — {', '.join(read[:-1])}, src/G0.java, src/Nope.java; "
+                             f"не прочитаны: {', '.join(unread)}")
+        self.assertEqual(gaps, ["в «Осмотрено» пути названы и прочитанными, и непрочитанными (1): src/G0.java",
+                                "в «Осмотрено» прочитанными названы пути вне диффа (1): src/Nope.java",
+                                "в «Осмотрено» не названы ни прочитанными, ни непрочитанными пути диффа (1): "
+                                + read[-1]])
+
+    def test_only_the_default_base_falls_back_to_a_local_main_or_master(self):
+        compact = self.by_config(self.main_m, self.main_sha)
+        listed = f"{self.main_m} из {self.main_m} — " + ", ".join(self.paths())
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        for label, setup in (
+            ("unset: the local main", lambda: None),
+            ("the default written out: the local main", lambda: self.properties("baseRef=origin/main\n")),
+            ("no main: the local master", lambda: self.git("branch", "-m", "main", "master")),
+        ):
+            with self.subTest(label):
+                setup()
+                self.assertEqual(self.check(compact), (0, []))
+                self.assertEqual(self.check(listed), (0, []))
+                self.assertEqual(self.check(self.by_config(self.x_m, self.x_sha))[0], 1)
+        # neither branch: there is no base, and no report is accepted
+        self.git("branch", "-m", "master", "trunk")
+        for body in (compact, listed, "18 из 19 — не прочитаны: src/G0.java"):
+            with self.subTest(body=body[:24]):
+                code, gaps = self.check(body, verdict="CHANGES REQUESTED")
+                self.assertEqual(code, 1)
+                self.assertEqual(gaps, [
+                    "база для git-сверки «Осмотрено» не определена: настроенная база origin/main "
+                    "(refs/remotes/origin/main; baseRef из gauntlet/config/gauntlet.properties, без него - "
+                    f"origin/main) не указывает на коммит в {self.repo}, локальных веток main и master тоже нет"])
+        # a base of the settings that is not a commit never falls back, whatever the report names
+        self.git("branch", "-m", "trunk", "main")
+        self.properties("baseRef=origin/gone\n")
+        for body in (compact, listed, self.by_base(self.main_m, self.main_sha, "main")):
+            with self.subTest(body=body[:24]):
+                code, gaps = self.check(body)
+                self.assertEqual(code, 1)
+                self.assertEqual(gaps, [
+                    "база для git-сверки «Осмотрено» не определена: настроенная база origin/gone "
+                    "(refs/remotes/origin/gone; baseRef из gauntlet/config/gauntlet.properties, без него - "
+                    f"origin/main) не указывает на коммит в {self.repo}"])
 
     def test_base_ref_is_read_by_java_properties_rules(self):
         x_report, main_report = self.by_config(self.x_m, self.x_sha), self.by_config(self.main_m, self.main_sha)
@@ -1764,7 +1959,7 @@ class ReviewerGitTest(unittest.TestCase):
                 for report_text in (self.by_config(self.x_m, self.x_sha), self.by_config(self.main_m, self.main_sha)):
                     code, gaps = self.check(report_text)
                     self.assertEqual(code, 1, text)
-                    self.assertIn("база для git-сверки sha256 в «Осмотрено» не определена", gaps[0])
+                    self.assertIn("база для git-сверки «Осмотрено» не определена", gaps[0])
                     self.assertIn("gauntlet/config/gauntlet.properties", gaps[0])
         # an escaped backslash at the end is not a continuation, and a backslash in another key's value is its own
         self.properties("pattern=a\\\\\nbaseRef=origin/x\n")
@@ -1815,8 +2010,11 @@ class ReviewerGitTest(unittest.TestCase):
 
     def test_reviewer_report_gaps_is_what_the_cli_prints(self):
         m = module()
+        listed = ", ".join(self.paths())
         for body in (self.by_base(self.main_m, self.main_sha), self.by_base(self.main_m + 1, self.main_sha),
-                     self.by_config(self.main_m, self.main_sha, k=3), f"{self.main_m} из {self.main_m}"):
+                     self.by_config(self.main_m, self.main_sha, k=3), f"{self.main_m} из {self.main_m}",
+                     self.by_base(self.x_m, self.x_sha, "origin/x"), f"{self.main_m} из {self.main_m} — {listed}",
+                     "3 из 3 — src/G0.java, src/G1.java, src/Nope.java", "18 из 19 — не прочитаны: src/Nope.java"):
             with self.subTest(body):
                 text = f"VERDICT: APPROVED\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n"
                 code, gaps = self.check(body)

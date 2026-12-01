@@ -223,20 +223,21 @@ class ProseCheckTest(unittest.TestCase):
         self.assertEqual(r_abbrev.returncode, 2)
 
     def test_base_sees_a_same_size_edit_made_in_the_second_of_the_last_index_write(self):
-        """--base lists the changed documents with a copy of the index; a copy stamped now dropped git's re-read of
-        racily clean entries, and a same-size edit made in the second of the last index write was not checked."""
-        import time
+        """--base lists the changed documents with a copy of the index; a copy stamped now (copyfile) dropped git's
+        re-read of racily clean entries, and an edit that kept the size and the mtime the index recorded was not
+        checked. Deterministic: one fixed second for the file and the index (os.utime), core.trustctime=false."""
+        second = (1_700_000_000, 1_700_000_000)
+        git(self.repo, "config", "core.trustctime", "false")
         doc = kit.write(os.path.join(self.repo, "docs", "notes.md"), "# Заметки\n\nСм. ветку aaaaaa/bbbb.\n")
+        os.utime(doc, second)
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "docs")
         git(self.repo, "checkout", "-q", "-b", "feat/docs")
-        git(self.repo, "reset", "-q", "--hard", "HEAD")
-        stamp = os.stat(doc)
+        size = os.stat(doc).st_size
         kit.write(doc, "# Заметки\n\nСм. ветку origin/main.\n")       # the same size in bytes, a trace of rule 15
-        self.assertEqual(os.stat(doc).st_size, stamp.st_size)
-        os.utime(doc, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
-        os.utime(os.path.join(self.repo, ".git", "index"), ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
-        time.sleep(1.1)
+        self.assertEqual(os.stat(doc).st_size, size)
+        os.utime(doc, second)
+        os.utime(os.path.join(self.repo, ".git", "index"), second)
         r = self.run_prose("--base", "main")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("docs/notes.md", r.stdout)

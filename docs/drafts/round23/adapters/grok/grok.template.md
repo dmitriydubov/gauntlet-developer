@@ -451,7 +451,8 @@ Claude читает `.claude/`, Grok — `.grok/` и, по совместимо�
   псевдонима); Stop в конце сессии — без прогона; свой сабагент, фоновый Gradle или фоновый `stop_gate.py
   --run-logged` в `backgroundTasks` — ход продолжается без прогона; зелёный — exit 0; SubagentStop hardener'а —
   `mutationGate` и отметка под его id; хук формы — два возврата, затем записка координатору; отчёт по формату и
-  ревьюер с покрытием — приняты; зелёный `--run-logged gauntletFast` и `--run-logged mutationGate` — Stop основного
+  ревьюер с перечнем путей изменения — приняты, перечень не из изменения — возврат, вне git — «отчёт не проверен»;
+  зелёный `--run-logged gauntletFast` и `--run-logged mutationGate` — Stop основного
   агента и SubagentStop hardener'а на том же коде проходят без прогона Gradle; связанная рабочая копия (`git worktree`,
   как у `grok --worktree`) пишет строку статуса в свой каталог git и не затирает строку основной копии. Поддельный
   `./gradlew` знает и `gauntletQuick`: с 4.15.0 `stop_gate.py` гоняет `gauntletFast` в две ступени (`REFERENCE.md`,

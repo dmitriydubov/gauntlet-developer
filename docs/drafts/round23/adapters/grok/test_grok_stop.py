@@ -162,10 +162,26 @@ rev = lambda text, sid="rev-1": envelope("subagent_stop", "SubagentStop", phase=
                                          subagentType="reviewer", stopHookActive=False, lastAssistantMessage=text)
 check("reviewer without coverage line: returned",
       json.loads(run(["report"], rev("VERDICT: APPROVED\nResidual risks: none", "rev-no-cov"))[1]).get("decision") == "block")
-check("reviewer with verdict, Осмотрено and Residual risks: accepted",
-      run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — src/A.java, src/B.java\nResidual risks: нет\n", "rev-ok-2"))[1] == "")
-check("reviewer 1 из 1 — Jenkinsfile: accepted",
-      run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n", "rev-jenkins"))[1] == "")
+# «Осмотрено» is verified against git: the paths are the change itself, as stop_gate.py --diff-digest --list prints it
+changed = subprocess.run([sys.executable, "-B", os.path.join(PROJ, "gauntlet", "hooks", "stop_gate.py"), "--diff-digest",
+                          "origin/main", "--list"], cwd=PROJ, env=ENV, capture_output=True, text=True,
+                         timeout=60).stdout.splitlines()[1:]
+inspected = f"{len(changed)} из {len(changed)} — " + ", ".join(f"`{p}`" for p in changed)
+genuine = f"VERDICT: APPROVED\nОсмотрено: файлы диффа {inspected}\nResidual risks: нет\n"
+check("reviewer with verdict, Осмотрено (the changed paths) and Residual risks: accepted",
+      len(changed) > 0 and run(["report"], rev(genuine, "rev-ok-2"))[1] == "", f"{len(changed)} changed paths")
+check("reviewer 2 из 2 — src/A.java, src/B.java, which is not the change: returned",
+      json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — src/A.java, src/B.java\nResidual risks: нет\n", "rev-not-the-change"))[1]).get("decision") == "block")
+check("reviewer 1 из 1 — Jenkinsfile, which is not the change: returned",
+      json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — Jenkinsfile\nResidual risks: нет\n", "rev-jenkins"))[1]).get("decision") == "block")
+nowhere = os.path.dirname(PROJ)       # the folder of the fixture: outside git unless the fixture was built inside a repository
+if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=nowhere, capture_output=True).returncode != 0:
+    lost = dict(rev(genuine, "rev-outside-git"), workspaceRoot=nowhere, cwd=nowhere)
+    check("reviewer when neither workspaceRoot nor cwd lies in a git work tree: «отчёт не проверен»",
+          "отчёт не проверен: ни workspaceRoot" in json.loads(run(["report"], lost)[1] or "{}").get("reason", ""))
+    check("reviewer with workspaceRoot outside git and cwd in the work tree: accepted",
+          run(["report"], dict(rev(genuine, "rev-cwd"), workspaceRoot=nowhere,
+                               cwd=os.path.join(PROJ, "src")))[1] == "")
 check("reviewer 16 из 16 — README.md: returned",
       json.loads(run(["report"], rev("VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n", "rev-short-16"))[1]).get("decision") == "block")
 check("reviewer 2 из 2 — README.md: returned",

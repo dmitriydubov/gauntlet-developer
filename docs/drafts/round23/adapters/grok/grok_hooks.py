@@ -24,14 +24,16 @@ This bridge rewrites each event into the shape the kit's hooks read and runs tho
                                      the background (./gradlew, or the kit's stop_gate.py --run-logged)
   grok_hooks.py report               SubagentStop of the reviewer or a read-only card: the final message has the
                                      sections of the report format; at most two returns, then it lets the agent go.
-                                     The reviewer's report is checked by the project's gauntlet/tools/report_check.py
-                                     (reviewer_report_gaps: what `report_check.py --reviewer` prints, in a git work
-                                     tree with M/sha256/since/K verified); the bridge keeps no copy of that check
+                                     The reviewer's report is checked by gauntlet/tools/report_check.py of the
+                                     repository the event names (reviewer_report_gaps: what `report_check.py
+                                     --reviewer` prints there, with «Осмотрено» verified against git and the
+                                     configured base); the bridge keeps no copy of that check. The repository is the
+                                     git work tree of the event's workspaceRoot, else of its cwd
 
 Like the kit's hooks it fails open on input it cannot read: a broken hook must not brick a session. CI stays the
-judge. One exception: a reviewer's report that report_check.py cannot check (the file is missing, does not import or
-fails) is not accepted - «отчёт не проверен: <why>». Humans switch it off with the kit's own variables
-(GAUNTLET_GUARD=off, GAUNTLET_STOP_HOOK=off).
+judge. One exception: a reviewer's report that report_check.py cannot check (neither workspaceRoot nor cwd lies in a
+git work tree, the file is missing, does not import or fails) is not accepted - «отчёт не проверен: <why>». Humans
+switch it off with the kit's own variables (GAUNTLET_GUARD=off, GAUNTLET_STOP_HOOK=off).
 """
 import importlib.util
 import io
@@ -125,16 +127,18 @@ def claude_event(event, **changes):
     return out
 
 
-def state_dir():
-    """The folder stop_gate.py keeps its state in: per working copy, so parallel Grok worktrees do not share it."""
+def state_dir(root=None):
+    """The folder stop_gate.py keeps its state in: per working copy, so parallel Grok worktrees do not share it. The
+    working copy is `root`, else the project the hook was started for."""
+    root = root or ROOT
     try:
-        path = subprocess.run(["git", "rev-parse", "--git-path", "gauntlet-hook"], cwd=ROOT, capture_output=True,
+        path = subprocess.run(["git", "rev-parse", "--git-path", "gauntlet-hook"], cwd=root, capture_output=True,
                               text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
     if not path:
         return None
-    path = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    path = path if os.path.isabs(path) else os.path.join(root, path)
     try:
         os.makedirs(path, exist_ok=True)
     except OSError:
@@ -287,12 +291,12 @@ def report(event):
     if event.get("hook_event_name") != "SubagentStop":
         return 0
     text = event.get("lastAssistantMessage") or event.get("last_assistant_message") or ""
-    proj = event.get("workspaceRoot") or event.get("cwd") or ROOT
+    root = repository(event)
     is_rev = (event.get("subagentType") or event.get("agent_type")) == "reviewer"
-    gaps = reviewer_gaps(text, proj) if is_rev else card_gaps(text)
+    gaps = reviewer_gaps(text, root, event) if is_rev else card_gaps(text)
     if not gaps:
         return 0
-    folder = state_dir()
+    folder = state_dir(root)
     counter = os.path.join(folder, "grok-report-" + safe(event.get("subagentId") or "unknown")) if folder else None
     returns = 0
     if counter and os.path.exists(counter):
@@ -332,20 +336,47 @@ def card_gaps(text):
     return gaps
 
 
-def reviewer_gaps(text, directory):
-    """The reviewer's report is checked by the project's gauntlet/tools/report_check.py: its reviewer_report_gaps(),
-    what `python3 gauntlet/tools/report_check.py --reviewer <report>` prints run from `directory` (inside a git work
-    tree M, sha256, since and K of a compact «Осмотрено» are verified against git). The bridge keeps no copy of that
-    check: when the file is missing, does not import or fails, the report is not accepted (fail-closed) and the reason
-    starts with «отчёт не проверен»."""
-    path = os.path.join(ROOT, *REPORT_CHECK_REL.split("/"))
+def git_top_level(directory):
+    """The top level of the git work tree the directory lies in; None when it lies in none (or is not a directory).
+    Git's own variables are left out, as report_check.py leaves them out: with GIT_DIR set git takes any directory for
+    a work tree."""
+    if not isinstance(directory, str) or not os.path.isdir(directory):
+        return None
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    try:
+        done = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory, env=env, capture_output=True,
+                              text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    top = done.stdout.strip()
+    return top if done.returncode == 0 and top else None
+
+
+def repository(event):
+    """The repository a report of this event is about: the top level of the git work tree the event's workspaceRoot
+    lies in, else of the one its cwd lies in (a session opened in a subdirectory, a subagent in its own working copy).
+    None when neither lies in a git work tree."""
+    return git_top_level(event.get("workspaceRoot")) or git_top_level(event.get("cwd"))
+
+
+def reviewer_gaps(text, root, event):
+    """The reviewer's report is checked by gauntlet/tools/report_check.py of the repository `root` (repository(event)):
+    its reviewer_report_gaps(), what `python3 gauntlet/tools/report_check.py --reviewer <report>` prints run there
+    («Осмотрено» is verified against git and the configured base). The bridge keeps no copy of that check, and the
+    check outside git is the form only: when neither workspaceRoot nor cwd of the event lies in a git work tree, or the
+    file is missing, does not import or fails, the report is not accepted (fail-closed) and the reason starts with
+    «отчёт не проверен»."""
+    if not root:
+        return [f"{UNCHECKED}: ни workspaceRoot ({event.get('workspaceRoot')!r}), ни cwd ({event.get('cwd')!r}) "
+                f"события не лежат в рабочем дереве git («Осмотрено» не с чем сверить)"]
+    path = os.path.join(root, *REPORT_CHECK_REL.split("/"))
     if not os.path.isfile(path):
-        return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {ROOT} (нечем проверить отчёт reviewer)"]
+        return [f"{UNCHECKED}: нет {REPORT_CHECK_REL} в {root} (нечем проверить отчёт reviewer)"]
     try:
         spec = importlib.util.spec_from_file_location("gauntlet_report_check", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        gaps = module.reviewer_report_gaps(text, directory)
+        gaps = module.reviewer_report_gaps(text, root)
     except (Exception, SystemExit) as e:
         return [f"{UNCHECKED}: сбой {REPORT_CHECK_REL} ({type(e).__name__}: {e})"]
     if not isinstance(gaps, list) or not all(isinstance(g, str) for g in gaps):

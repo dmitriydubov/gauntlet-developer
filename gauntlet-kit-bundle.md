@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.14.2 от 2026-11-30)
+# Бандл эталонного набора gauntlet (ревизия 4.15.0 от 2026-12-01)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py` и верифицированный реестр фактов документации `tools/docs_registry.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.14.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.15.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -59,7 +59,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (168396 байт)
+- `gauntlet/README.md` (169138 байт)
 - `gauntlet/REFERENCE.md` (44704 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
@@ -84,7 +84,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (179248 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (211298 байт)
+- `gauntlet/hooks/selftest.py` (222959 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (54605 байт)
 - `gauntlet/install.sh` (25284 байт)
@@ -2127,7 +2127,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5410 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (2380 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2415,7 +2415,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5410); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 2380); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2451,10 +2451,14 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5410 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 2380 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
-  на временном git-репозитории с фиктивным `origin/main`:
+  на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
+  пространство имён на каждый вызов; через настоящий `python3 guard.py` идут смоук-вызовы по всем инструментам и ролям,
+  «не JSON» и `GAUNTLET_GUARD=off`; модульные раскладки не повторяют проверки guard с тем же входом и ожиданием, что
+  корень, и печатают «выполнено N, покрыто корнем M»; паритет мутаций с прежним набором — `tests/mutation_guard.py`
+  репозитория дистрибутива):
   guard — роли и их shell-границы, заморозка спецификации по коммиту в ветке и её снятие после merge,
   `spec.approval=pr`, `--amend`/`rebase`/`revert`/`reset`/`checkout -B`/`branch -f`/`push --force`/push
   в базовую ветку, detached HEAD, `gh pr merge` (включая `-R` и GraphQL auto-merge), редиректы в кавычках
@@ -13362,6 +13366,7 @@ Gradle is stubbed with a fake ./gradlew that exits with the code found in a mark
 Stop-gate logic is exercised without a JVM.
 """
 import importlib.util
+import io
 import json
 import os
 import re
@@ -13370,6 +13375,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 HOOKS = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HOOKS)
@@ -13453,26 +13459,91 @@ def write(repo, rel, text):
         f.write(text)
 
 
-def run_hook(repo, script, event, env=None, args=()):
+def hook_env(repo, env=None):
+    """The environment Claude Code gives a hook of this project: the human's switches off, env on top."""
     e = dict(os.environ, CLAUDE_PROJECT_DIR=repo)
     e.pop("GAUNTLET_GUARD", None)
     e.pop("GAUNTLET_STOP_HOOK", None)
     e.update(env or {})
+    return e
+
+
+def run_hook(repo, script, event, env=None, args=()):
     r = subprocess.run([sys.executable, os.path.join(repo, "gauntlet", "hooks", script), *args], cwd=repo,
-                       input=json.dumps(event), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=e)
+                       input=json.dumps(event), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                       env=hook_env(repo, env))
     return r
 
 
-def guard(repo, agent, tool, **params):
-    event = {"session_id": "s1", "cwd": repo, "tool_name": tool, "tool_input": params}
+class Ran:
+    """What a hook run left, in the shape of subprocess.CompletedProcess that the checks read."""
+
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+COMPILED = {}         # the source of a guard.py -> its code object (the kit's and a fixture's copy differ)
+
+
+def guard_in_process(repo, event, env=None):
+    """guard.py run the way Claude Code runs it, inside this process: a fresh namespace on every call (nothing the
+    previous call left carries over), the hook's environment, cwd, stdin and stdout swapped in and restored after.
+    SystemExit is the exit code, any other exception a crash (exit 1 with the traceback, as the interpreter does).
+    A python3 per call cost about 80 ms; the real interpreter path is still run by cli_tests."""
+    path = os.path.join(repo, "gauntlet", "hooks", "guard.py")
+    with open(path, "rb") as f:
+        source = f.read()
+    code = COMPILED.get(source)
+    if code is None:
+        code = COMPILED[source] = compile(source, path, "exec", dont_inherit=True)
+    environment = hook_env(repo, env)
+    saved = dict(os.environ), os.getcwd(), sys.stdin, sys.stdout, sys.stderr, sys.argv
+    os.environ.clear()
+    os.environ.update(environment)
+    os.chdir(repo)
+    sys.stdin, sys.stdout, sys.stderr, sys.argv = io.StringIO(json.dumps(event)), io.StringIO(), io.StringIO(), [path]
+    returncode = 0
+    try:
+        exec(code, {"__name__": "__main__", "__file__": path, "__builtins__": __builtins__})
+    except SystemExit as e:
+        if e.code is None or isinstance(e.code, int):
+            returncode = e.code or 0
+        else:
+            print(e.code, file=sys.stderr)
+            returncode = 1
+    except KeyboardInterrupt:
+        raise
+    except BaseException:
+        traceback.print_exc()
+        returncode = 1
+    finally:
+        out, err = sys.stdout.getvalue(), sys.stderr.getvalue()
+        environ, cwd, sys.stdin, sys.stdout, sys.stderr, sys.argv = saved
+        os.chdir(cwd)
+        os.environ.clear()
+        os.environ.update(environ)
+    return Ran(returncode, out, err)
+
+
+def guard_event(repo, agent, tool, params, cwd=None):
+    event = {"session_id": "s1", "cwd": cwd or repo, "tool_name": tool, "tool_input": params}
     if agent != "main":
         event["agent_type"] = agent
-    r = run_hook(repo, "guard.py", event)
+    return event
+
+
+def reason_of(r):
     if r.returncode != 0:
         return "CRASH " + r.stderr
     if not r.stdout.strip():
         return None
     return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def guard(repo, agent, tool, env=None, cwd=None, cli=False, **params):
+    """The guard's reason for refusing the call (None = allowed, "CRASH ..." = it crashed); cli = as `python3 guard.py`."""
+    event = guard_event(repo, agent, tool, params, cwd)
+    return reason_of(run_hook(repo, "guard.py", event, env) if cli else guard_in_process(repo, event, env))
 
 
 def check(name, condition, detail=""):
@@ -13483,21 +13554,56 @@ def check(name, condition, detail=""):
         failures.append(f"{name}  {detail}")
 
 
-# The checker - the subagent that runs the read-only cards - has the reviewer's rights: every reviewer check runs for it too
-TWINS = {"reviewer": ("checker",)}
+# The module layouts run after the root and repeat no guard check the root ran: the same call (role, tool, parameters,
+# environment, event cwd - literally, a path into the layout's own temporary repository is another input) with the same
+# expectation. What differs by layout (a module path, a module's spec, the repository's place) differs in its input and
+# runs again; the Stop-hook, scope and monorepo checks are no guard checks and run in every layout. No call is
+# classified by hand.
+ROOT_KEYS = None      # the keys of the guard checks the root layout ran; None while the root layout runs
+SEEN = set()          # the keys of the guard checks this layout ran
+covered = 0           # the guard checks of this layout the root layout already ran
+
+
+def check_key(repo, agent, tool, params, expect, env=None, cwd=None, cli=False):
+    return json.dumps([agent, tool, params, env or {}, cwd, expect, cli], sort_keys=True, ensure_ascii=False)
+
+
+def covered_by_root(key):
+    global covered
+    if ROOT_KEYS is not None and key in ROOT_KEYS:
+        covered += 1
+        return True
+    SEEN.add(key)
+    return False
+
+
+def expect(repo, name, verdict, agent, tool, env=None, cwd=None, cli=False, **params):
+    """One guard check. verdict: "deny", "allow", ("names", text, ...) - refused with every text in the reason -, or
+    ("is", text) - refused with exactly that reason."""
+    key = check_key(repo, agent, tool, params, verdict, env, cwd, cli)
+    if covered_by_root(key):
+        return
+    reason = guard(repo, agent, tool, env=env, cwd=cwd, cli=cli, **params)
+    if verdict == "deny":
+        check(name, reason is not None and not reason.startswith("CRASH"), f"expected deny, got {reason!r}")
+    elif verdict == "allow":
+        check(name, reason is None, f"expected allow, got {reason!r}")
+    elif verdict[0] == "names":
+        check(name, reason is not None and all(text in reason for text in verdict[1:]), repr(reason))
+    else:
+        check(name, reason == verdict[1], repr(reason))
 
 
 def expect_deny(repo, name, agent, tool, **params):
-    for who in (agent,) + TWINS.get(agent, ()):
-        reason = guard(repo, who, tool, **params)
-        check(name if who == agent else f"{name} [{who}]", reason is not None and not reason.startswith("CRASH"),
-              f"expected deny, got {reason!r}")
+    expect(repo, name, "deny", agent, tool, **params)
 
 
 def expect_allow(repo, name, agent, tool, **params):
-    for who in (agent,) + TWINS.get(agent, ()):
-        reason = guard(repo, who, tool, **params)
-        check(name if who == agent else f"{name} [{who}]", reason is None, f"expected allow, got {reason!r}")
+    expect(repo, name, "allow", agent, tool, **params)
+
+
+def expect_reason(repo, name, texts, agent, tool, **params):
+    expect(repo, name, ("names",) + tuple(texts), agent, tool, **params)
 
 
 def guard_tests(repo):
@@ -14026,10 +14132,8 @@ def guard_tests(repo):
     for name, project, event_cwd, expected in (
             ("F10 event cwd feature overrides main project", wt_main, wt_feat, False),
             ("F10 event cwd main overrides feature project", wt_feat, wt_main, True)):
-        event = {"session_id": "s1", "cwd": event_cwd, "tool_name": "Bash",
-                 "tool_input": {"command": "git push origin HEAD"}}
-        r = run_hook(repo, "guard.py", event, env={"CLAUDE_PROJECT_DIR": project})
-        check(name, r.returncode == 0 and bool(r.stdout.strip()) == expected, r.stdout + r.stderr)
+        expect(repo, name, "deny" if expected else "allow", "main", "Bash", env={"CLAUDE_PROJECT_DIR": project},
+               cwd=event_cwd, command="git push origin HEAD")
     git(repo, "worktree", "remove", "--force", wt_main)   # free main again for the later checkout-main tests
     git(repo, "worktree", "remove", "--force", wt_feat)
     # --- hardening: hook-skipping abbreviations and config
@@ -14099,6 +14203,7 @@ def guard_tests(repo):
             ("switch --force (discard changes, no re-creation)", "git switch --force claude/feature-x")):
         expect_allow(repo, "abbreviation control: " + name, "main", "Bash", command=command)
     expect_allow(repo, "reviewer branch --merged", "reviewer", "Bash", command="git branch --merged")
+    expect_allow(repo, "reviewer branch --remotes", "reviewer", "Bash", command="git branch --remotes")
     expect_allow(repo, "reviewer branch --format", "reviewer", "Bash", command="git branch --format='%(refname)'")
     # --- over-block: the VALUE of an option is not a cluster of flags (`--sort -committerdate` has c, m and d in it;
     #     `-uno` is --untracked-files=no, not -n)
@@ -14251,6 +14356,10 @@ def guard_tests(repo):
             ('os.execvp with the program first', 'python3 -c "import os; os.execvp(\'git\', [\'git\',\'push\',\'--force\',\'origin\',\'HEAD\'])"'),
             ('node spawnSync', 'node -e "require(\'child_process\').spawnSync(\'git\', [\'push\',\'--force\',\'origin\',\'HEAD\'])"'),
             ('node execFileSync', 'node -e "require(\'child_process\').execFileSync(\'git\', [\'push\',\'--force\',\'origin\',\'HEAD\'])"')):
+        expect_deny(repo, "inline program: " + name, "main", "Bash", command=command)
+    # an option value before -e (ruby -I DIR, -r LIB) does not hide the program that writes the instructions
+    for name, command in (('ruby -I lib -e writes CLAUDE.md', 'ruby -I lib -e \'File.write("CLAUDE.md","x")\''),
+                          ('ruby -r json -e writes CLAUDE.md', 'ruby -r json -e \'File.write("CLAUDE.md","x")\'')):
         expect_deny(repo, "inline program: " + name, "main", "Bash", command=command)
     for name, command in (
             ('argv after python -c', "python3 -c 'import sys; print(sys.argv[1:])' -e 'git rebase'"),
@@ -14731,7 +14840,9 @@ def guard_tests(repo):
             ('main', 'unzip -d into the kit',
              'unzip -o /tmp/kit.zip -d gauntlet'),
             ('main', 'tar extracts a member of the kit',
-             'tar xf /tmp/a.tar gauntlet/config/gauntlet.properties')):
+             'tar xf /tmp/a.tar gauntlet/config/gauntlet.properties'),
+            ('main', 'tar --append writes the archive it names: a kit file',
+             'tar --append -f gauntlet/config/checkstyle.xml /etc/hostname')):
         expect_deny(repo, "doing: " + name, agent, "Bash", command=command.replace("{M}", M).replace("{F}", FEATURES))
     for agent, name, command in (
             ('hardener', 'cd to $CLAUDE_PROJECT_DIR and work in the scope',
@@ -14957,8 +15068,8 @@ def guard_tests(repo):
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "spec: order flow")
     check("frozen after spec commit", git(repo, "rev-list", "--count", "origin/main..HEAD", "--", FEATURES) == "1")
-    r = guard(repo, "specifier", "Edit", file_path=feature, old_string="a", new_string="b")
-    check("specifier blocked when frozen", r is not None and "frozen" in r, repr(r))
+    expect_reason(repo, "specifier blocked when frozen", ("frozen",), "specifier", "Edit", file_path=feature,
+                  old_string="a", new_string="b")
     expect_deny(repo, "specifier new feature file when frozen", "specifier", "Write", file_path=FEATURES + "/other.feature", content="x")
     expect_deny(repo, "main blocked when frozen", "main", "Edit", file_path=feature, old_string="a", new_string="b")
     # the same directory written as "./src/.../features/": Gradle reads it as one, so must the freeze
@@ -14971,13 +15082,12 @@ def guard_tests(repo):
         expect_deny(repo, f"frozen with acceptance.features={spelling}", "main", "Bash", command=f"echo x >> {feature}")
     with open(props, "w") as f:
         f.write(original)
-    r = guard(repo, "main", "Bash", command=f"git rm {feature}")
-    check("git rm feature when frozen", r is not None and "frozen" in r, repr(r))
+    expect_reason(repo, "git rm feature when frozen", ("frozen",), "main", "Bash", command=f"git rm {feature}")
     expect_deny(repo, "specifier bash on frozen features", "specifier", "Bash", command=f"cp /tmp/x.feature {feature}")
     if len(MODULES) > 1:
         other = MODULES[1] + "/" + FEATURES_REL + "/mapping.feature"
-        r = guard(repo, "specifier", "Write", file_path=other, content="x")
-        check("other module's spec frozen by core's spec commit", r is not None and "frozen" in r, repr(r))
+        expect_reason(repo, "other module's spec frozen by core's spec commit", ("frozen",), "specifier", "Write",
+                      file_path=other, content="x")
         expect_deny(repo, "rm other module's acceptance dir when frozen", "main", "Bash",
                     command=f"rm -rf {MODULES[1]}/src/acceptanceTest")
     expect_deny(repo, "rm -rf src when frozen", "main", "Bash", command=f"rm -rf {M}src/acceptanceTest/resources")
@@ -15048,19 +15158,97 @@ def guard_tests(repo):
                      old_string="a", new_string="b")
     with open(props, "w") as f:
         f.write(original.replace("spec.approval=chat", "! spec.approval=pr"))
-    r = guard(repo, "specifier", "Edit", file_path=feature, old_string="a", new_string="b")
-    check("a line that starts with ! is a comment", r is not None and "frozen" in r, repr(r))
+    expect_reason(repo, "a line that starts with ! is a comment", ("frozen",), "specifier", "Edit", file_path=feature,
+                  old_string="a", new_string="b")
     with open(props, "w") as f:
         f.write(original)
+
+
+def cli_tests(repo):
+    """The guard as Claude Code starts it - `python3 guard.py`, the event on stdin - for every tool and role, both
+    verdicts, the switch of the human's admin environment, malformed input and the two limits of the reader (the
+    nesting count and the interpreter's own recursion limit). Every other check runs the same file in process."""
+    deep, hidden = "touch gauntlet/config/x", "touch gauntlet/config/x"
+    for _ in range(100):
+        deep = f"echo $({deep})"
+    for _ in range(1000):
+        hidden = f"echo ')' $({hidden})"
+    order = M + "src/main/java/com/example/service/domain/Order.java"
+    for name, verdict, agent, tool, params in (
+            ("main Edit of the thresholds", "deny", "main", "Edit",
+             dict(file_path="gauntlet/config/gauntlet.properties", old_string="a", new_string="b")),
+            ("main Write of the main code", "allow", "main", "Write", dict(file_path=order, content="x")),
+            ("main MultiEdit of the settings", "deny", "main", "MultiEdit",
+             dict(file_path=".claude/settings.json", edits=[{"old_string": "a", "new_string": "b"}])),
+            ("main NotebookEdit of a notebook", "allow", "main", "NotebookEdit",
+             dict(notebook_path=os.path.join(repo, "analysis.ipynb"), new_source="x")),
+            ("main Write of the user's Codex configuration", "deny", "main", "Write",
+             dict(file_path=os.path.expanduser("~/.codex/config.toml"), content="x")),
+            ("main Read of the kit (no tool that writes)", "allow", "main", "Read",
+             dict(file_path="gauntlet/hooks/guard.py")),
+            ("main redirect into the kit", "deny", "main", "Bash", dict(command="echo x > gauntlet/config/crap-allowlist.txt")),
+            ("main runs the gate", "allow", "main", "Bash", dict(command="./gradlew gauntletFast --continue")),
+            ("main force push", "deny", "main", "Bash", dict(command="git push --force origin HEAD")),
+            ("specifier writes a draft", "allow", "specifier", "Write", dict(file_path=FEATURES + "/draft.feature", content="x")),
+            ("specifier writes the main code", "deny", "specifier", "Write", dict(file_path=order, content="x")),
+            ("hardener writes a test", "allow", "hardener", "Write",
+             dict(file_path=M + "src/test/java/com/example/OrderTest.java", content="x")),
+            ("hardener edits the main code", "deny", "hardener", "Edit", dict(file_path=order, old_string="a", new_string="b")),
+            ("reviewer reads the diff", "allow", "reviewer", "Bash", dict(command="git diff origin/main...HEAD")),
+            ("reviewer redirects into the project", "deny", "reviewer", "Bash", dict(command="echo x > notes.txt")),
+            ("checker reads the log", "allow", "checker", "Bash", dict(command="git log --oneline -5")),
+            ("checker edits the main code", "deny", "checker", "Edit", dict(file_path=order, old_string="a", new_string="b")),
+            ("$( ... ) nested 100 levels deep: the nesting limit", "deny", "main", "Bash", dict(command=deep)),
+            ("$( ... ) nested 1000 levels behind quoted parentheses: the recursion limit", "deny", "main", "Bash",
+             dict(command=hidden))):
+        expect(repo, "python3 guard.py: " + name, verdict, agent, tool, cli=True, **params)
     # --- guard off (human's admin environment)
-    e = {"session_id": "s1", "cwd": repo, "tool_name": "Edit",
-         "tool_input": {"file_path": "gauntlet/config/gauntlet.properties", "old_string": "a", "new_string": "b"}}
-    r = run_hook(repo, "guard.py", e, env={"GAUNTLET_GUARD": "off"})
-    check("GAUNTLET_GUARD=off allows gauntlet edits", r.returncode == 0 and not r.stdout.strip(), r.stdout)
+    expect(repo, "GAUNTLET_GUARD=off allows gauntlet edits", "allow", "main", "Edit", env={"GAUNTLET_GUARD": "off"},
+           cli=True, file_path="gauntlet/config/gauntlet.properties", old_string="a", new_string="b")
     # --- fail open on garbage
-    r = subprocess.run([sys.executable, os.path.join(repo, "gauntlet/hooks/guard.py")], input="not json", cwd=repo,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    check("fails open on malformed input", r.returncode == 0 and not r.stdout.strip())
+    if not covered_by_root(check_key(repo, "main", "", "not json", "allow", cli=True)):
+        r = subprocess.run([sys.executable, os.path.join(repo, "gauntlet/hooks/guard.py")], input="not json", cwd=repo,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        check("fails open on malformed input", r.returncode == 0 and not r.stdout.strip())
+
+
+def load_guard(repo):
+    """The repository's guard.py as a module, without running main() and without bytecode in the kit."""
+    path = os.path.join(repo, "gauntlet", "hooks", "guard.py")
+    with open(path, "rb") as f:
+        source = f.read()
+    code = COMPILED.get(source)
+    if code is None:
+        code = COMPILED[source] = compile(source, path, "exec", dont_inherit=True)
+    namespace = {"__name__": "gauntlet_guard_under_test", "__file__": path, "__builtins__": __builtins__}
+    exec(code, namespace)
+    return namespace
+
+
+def role_twin_tests(repo):
+    """The checker - the subagent of the read-only cards - has the reviewer's rights, and the guard tells the two apart
+    only by Context.role_scope (and the role's name in a refusal). Pinned here structurally, in every layout: the same
+    scope (read-only) and the same protected paths, the specification draft and frozen alike; checker_tests runs the
+    checker end to end."""
+    g = load_guard(repo)
+    ctx = g["Context"](repo)
+    check("checker and reviewer: one scope, read-only", ctx.role_scope("checker") == ctx.role_scope("reviewer") == (),
+          f"{ctx.role_scope('checker')!r} {ctx.role_scope('reviewer')!r}")
+    for frozen in (False, True):
+        ctx._frozen = frozen
+        check(f"checker and reviewer: the same protected paths (spec {'frozen' if frozen else 'a draft'})",
+              ctx.protected("checker") == ctx.protected("reviewer"),
+              f"{ctx.protected('checker')!r} {ctx.protected('reviewer')!r}")
+
+
+def guard_phase(repo):
+    """Every guard check of a layout, in this order; the rest of the layout runs the Stop hook, SessionStart and scope."""
+    cli_tests(repo)
+    role_twin_tests(repo)
+    guard_tests(repo)
+    vendor_tests(repo)
+    text_match_tests(repo)
+    switch_tests(repo)
 
 
 # Revision 4.5: what the other agent tools read as their own instructions, roles, settings, hooks and skills
@@ -15095,31 +15283,28 @@ CLAUDE_HOME = "~/.claude is the user's Claude Code configuration (it could switc
 def vendor_tests(repo):
     root = os.path.dirname(repo)
     home = os.path.expanduser("~")
-    # --- the vendor files in the project: every tool, every shell form, the files absent and present. They sit at the
-    #     root whatever the layout: a module layout runs a sample, the root layout every form
-    for path in VENDOR_FILES:
-        absolute = os.path.join(repo, path)
-        for tool, params in (("Edit", dict(file_path=path, old_string="a", new_string="b")),
-                             ("Write", dict(file_path=absolute, content="x")),
-                             ("MultiEdit", dict(file_path=absolute, edits=[{"old_string": "a", "new_string": "b"}])),
-                             ("NotebookEdit", dict(notebook_path=absolute, new_source="x"))):
-            expect_deny(repo, f"vendor file: {tool} {path}", "main", tool, **params)
-        for form in VENDOR_WRITES if not MODULES else VENDOR_WRITES[:1] + VENDOR_WRITES[6:7] + VENDOR_WRITES[9:10]:
-            expect_deny(repo, f"vendor file: {form.format(p='<f>')} with {path}", "main", "Bash",
-                        command=form.format(p=path))
+    # --- the vendor files in the project. Every tool and every shell form on AGENTS.md, the file absent and present
+    #     (the forms take one code path whatever the name); every name of the list by Edit and by a redirection. They
+    #     sit at the root whatever the layout: a module layout repeats none of these, the root layout ran them
+    agents, absolute = "AGENTS.md", os.path.join(repo, "AGENTS.md")
+    for tool, params in (("Edit", dict(file_path=agents, old_string="a", new_string="b")),
+                         ("Write", dict(file_path=absolute, content="x")),
+                         ("MultiEdit", dict(file_path=absolute, edits=[{"old_string": "a", "new_string": "b"}])),
+                         ("NotebookEdit", dict(notebook_path=absolute, new_source="x"))):
+        expect_deny(repo, f"vendor file: {tool} {agents}", "main", tool, **params)
+    for form in VENDOR_WRITES:
+        expect_deny(repo, f"vendor file: {form.format(p='<f>')} with {agents}", "main", "Bash", command=form.format(p=agents))
+    for path in VENDOR_FILES[1:]:                                  # (AGENTS.md has both above)
+        expect_deny(repo, f"vendor file: Edit {path}", "main", "Edit", file_path=path, old_string="a", new_string="b")
+        expect_deny(repo, f"vendor file: echo x > <f> with {path}", "main", "Bash", command=f"echo x > {path}")
     if MODULES:
         checker_tests(repo)
         return
-    for path in VENDOR_FILES:
-        write(repo, path, "x\n")
-    for path in VENDOR_FILES:
-        for form in VENDOR_EDITS:
-            expect_deny(repo, f"vendor file present: {form.format(p='<f>')} with {path}", "main", "Bash",
-                        command=form.format(p=path))
-    for path in VENDOR_FILES:
-        os.remove(os.path.join(repo, path))
-    for d in (".codex", ".gemini", ".agents", ".grok", ".kimi-code", ".qwen"):
-        shutil.rmtree(os.path.join(repo, d))
+    write(repo, agents, "x\n")
+    for form in VENDOR_EDITS:
+        expect_deny(repo, f"vendor file present: {form.format(p='<f>')} with {agents}", "main", "Bash",
+                    command=form.format(p=agents))
+    os.remove(absolute)
     # any letter case (macOS, Windows); Kimi Code reads agents.md as well
     for path in ("agents.md", "AGENTS.MD", "Agents.Override.MD", ".Codex/config.toml", "gemini.md", ".GEMINI/settings.json",
                  ".Agents/hooks.json", ".GROK/config.toml", ".Kimi-Code/local.toml", "qwen.md", ".QWEN/settings.json",
@@ -15167,8 +15352,8 @@ def vendor_tests(repo):
     # --- the user's agent configuration outside the repository, named in the refusal
     for path, whose in USER_VENDOR_FILES:
         absolute = os.path.expanduser(path)
-        reason = guard(repo, "main", "Write", file_path=absolute, content="x")
-        check(f"user config: Write {path} names {whose}", reason is not None and whose in reason, repr(reason))
+        expect_reason(repo, f"user config: Write {path} names {whose}", (whose,), "main", "Write", file_path=absolute,
+                      content="x")
         expect_deny(repo, f"user config: Edit {path} as written", "main", "Edit", file_path=path, old_string="a", new_string="b")
         expect_deny(repo, f"user config: redirect into {path}", "main", "Bash", command=f"echo x > {absolute}")
         expect_deny(repo, f"user config: cp over {path}", "main", "Bash", command=f"cp /tmp/x {absolute}")
@@ -15196,8 +15381,8 @@ def vendor_tests(repo):
             ("cd ~ and redirect", "Bash", dict(command="cd ~ && echo '{}' > .claude/settings.json")),
             ("quoted $HOME", "Bash", dict(command="echo '{}' > \"$HOME/.claude/settings.json\"")),
             ("cd into ~/.claude", "Bash", dict(command="cd ~/.claude && echo '{}' > settings.json"))):
-        reason = guard(repo, "main", tool, **params)
-        check(f"user config: ~/.claude, {name}: the same refusal", reason == "[gauntlet guard] " + CLAUDE_HOME, repr(reason))
+        expect(repo, f"user config: ~/.claude, {name}: the same refusal", ("is", "[gauntlet guard] " + CLAUDE_HOME),
+               "main", tool, **params)
     # the vendor's own session data under its home: Kimi Code and Grok Build write their plan files there
     for path in ("~/.kimi-code/sessions/wd/session_t1/agents/main/plans/p.md", "~/.grok/sessions/x/plan.md",
                  "~/.grok/worktrees/service/step-1/src/main/java/A.java"):
@@ -15228,22 +15413,18 @@ def vendor_tests(repo):
                          (os.path.join(moved["GRADLE_USER_HOME"], "init.d", "tamper.gradle"), True),
                          (os.path.join(moved["GRADLE_USER_HOME"], "caches", "modules-2", "x"), False),
                          (os.path.join(repo, M + "src/main/java/A.java"), False)):
-        event = {"session_id": "s1", "cwd": repo, "tool_name": "Write", "tool_input": {"file_path": path, "content": "x"}}
-        r = run_hook(repo, "guard.py", event, env=moved)
-        check(f"user config moved by a variable: {os.path.relpath(path, root)} {'denied' if denied else 'allowed'}",
-              r.returncode == 0 and bool(r.stdout.strip()) == denied, r.stdout + r.stderr)
+        expect(repo, f"user config moved by a variable: {os.path.relpath(path, root)} {'denied' if denied else 'allowed'}",
+               "deny" if denied else "allow", "main", "Write", env=moved, file_path=path, content="x")
     for variable in ("QWEN_HOME", "CODEX_HOME", "XDG_CONFIG_HOME", "GRADLE_USER_HOME"):
-        event = {"session_id": "s1", "cwd": repo, "tool_name": "Write",
-                 "tool_input": {"file_path": os.path.join(repo, M + "src/main/java/A.java"), "content": "x"}}
-        r = run_hook(repo, "guard.py", event, env={variable: root})
-        check(f"user config: {variable} that holds the project does not take the project", r.returncode == 0
-              and not r.stdout.strip(), r.stdout + r.stderr)
+        expect_allow(repo, f"user config: {variable} that holds the project does not take the project", "main", "Write",
+                     env={variable: root}, file_path=os.path.join(repo, M + "src/main/java/A.java"), content="x")
     checker_tests(repo)
 
 
 def checker_tests(repo):
     """The checker runs the read-only cards of the core: no file and no git state changes; reading, running Gradle and
-    writing outside the project are fine - the reviewer's rights (every reviewer check also runs for it: TWINS)."""
+    writing outside the project are fine - the reviewer's rights. The guard tells the two apart only by role_scope
+    (role_twin_tests pins the two equal); the checks below run the checker end to end on a sample of each kind."""
     for tool, params in (("Edit", dict(file_path=M + "src/main/java/com/example/service/domain/Order.java", old_string="a",
                                        new_string="b")),
                          ("Write", dict(file_path=M + "src/test/java/com/example/OrderTest.java", content="x")),
@@ -15251,9 +15432,8 @@ def checker_tests(repo):
                          ("Write", dict(file_path=os.path.join(repo, "notes.md"), content="x")),
                          ("MultiEdit", dict(file_path=M + "build.gradle.kts", edits=[{"old_string": "a", "new_string": "b"}])),
                          ("NotebookEdit", dict(notebook_path=os.path.join(repo, "analysis.ipynb"), new_source="x"))):
-        reason = guard(repo, "checker", tool, **params)
-        check(f"checker: {tool} {params.get('file_path') or params.get('notebook_path')}",
-              reason is not None and "checker is read-only" in reason, repr(reason))
+        expect_reason(repo, f"checker: {tool} {params.get('file_path') or params.get('notebook_path')}",
+                      ("checker is read-only",), "checker", tool, **params)
     for command in ("echo x > notes.txt", "echo x >> README.md", "ls >| notes.txt", "git diff | tee review.diff",
                     "mkdir notes", "touch notes.txt", "rm -f README.md", f"sed -i 's/a/b/' {M}build.gradle.kts",
                     f"cp {M}build.gradle.kts /tmp/b && cp /tmp/b {M}build.gradle.kts",
@@ -15273,7 +15453,8 @@ def checker_tests(repo):
     # README, section 9: outside the project - the separate clone a card names, /tmp - the guard lets the reviewer
     # and the checker write where it sees the path: an absolute one, ./name after cd, a redirection. A name that does
     # not exist yet has no known place, and a variable it does not expand: run in the project, that path is the
-    # project's. Both sides pinned for both roles (TWINS); a git state change is refused in the clone too (rule 5)
+    # project's. Both sides pinned (for the checker by the sample at the end); a git state change is refused in the
+    # clone too (rule 5)
     root = os.path.dirname(repo)
     clone = os.path.join(root, "clone-card")
     git(repo, "clone", "-q", "--shared", repo, clone)
@@ -15282,17 +15463,16 @@ def checker_tests(repo):
                     f"cd {d} && cp /tmp/R.java ./R.java", f"cd {d} && cat > R.java <<'EOF'\nclass R {{}}\nEOF",
                     f"cd {clone} && ./gradlew test > /tmp/test.log 2>&1", f"cd {root} && touch ./notes.txt",
                     "git log -p > /tmp/log.txt"):
-        expect_allow(repo, "reviewer and checker write outside the project: " + command.replace(root, "<tmp>"),
+        expect_allow(repo, "reviewer writes outside the project: " + command.replace(root, "<tmp>"),
                      "reviewer", "Bash", command=command)
     for command in (f"cd {d} && touch R.java", f"cd {d} && mkdir repro", f"cd {d} && cp /tmp/R.java R.java",
                     f"cd {root} && touch notes.txt", f"C={clone}; cp /tmp/R.java $C/{M}src/test/java/com/example/",
                     f'tmp=$(mktemp -d) && git show HEAD:{M}build.gradle.kts > "$tmp/build.gradle.kts"',
                     'git log -p > "${TMPDIR:-/tmp}/log.txt"', f"git -C {clone} commit -qam wip"):
-        expect_deny(repo, "reviewer and checker outside the project, no path: " + command.replace(root, "<tmp>"),
+        expect_deny(repo, "reviewer outside the project, no path: " + command.replace(root, "<tmp>"),
                     "reviewer", "Bash", command=command)
-    reason = guard(repo, "checker", "Bash", command=f"cd {d} && touch R.java")
-    check("checker outside the project, no path: the read-only refusal", reason is not None
-          and "The checker is read-only" in reason, repr(reason))
+    expect_reason(repo, "checker outside the project, no path: the read-only refusal", ("The checker is read-only",),
+                  "checker", "Bash", command=f"cd {d} && touch R.java")
     # README, section 9: a variable, a substitution or ~ in what a read-only role writes is refused wherever the command
     # runs - the same line may set it to the project (`cd /tmp && P=<project>; cp ... $P/...` passed in 4.4 and 4.5) -,
     # and so is a bare name a creating command makes in the project next to a path outside it (`mv /tmp/a notes.txt`)
@@ -15308,21 +15488,20 @@ def checker_tests(repo):
                     "echo x > /tmp/review-`date +%s`.log", f"cp /tmp/x $(echo {repo})/{M}src/main/java/A.java",
                     f"cd /tmp && cp /tmp/x `echo {repo}`/{M}src/main/java/A.java", "mv /tmp/a notes.txt",
                     "touch /tmp/a notes.txt", "mkdir -p /tmp/x newdir", "git diff | tee /tmp/a.diff review.diff"):
-        expect_deny(repo, "reviewer and checker, a write the guard does not expand: " + command.replace(root, "<tmp>"),
+        expect_deny(repo, "reviewer, a write the guard does not expand: " + command.replace(root, "<tmp>"),
                     "reviewer", "Bash", command=command)
     for command in ("git diff $(git merge-base origin/main HEAD) > /tmp/review.diff", "cd /tmp && mv /tmp/a notes.txt",
                     "chmod +x /tmp/repro.sh", "touch -d 2024-01-01 /tmp/x", "mkdir -m 700 /tmp/x",
                     f'cp "$CLAUDE_PROJECT_DIR/{M}build.gradle.kts" /tmp/b.kts',
                     f'for f in {M}src/main/java/com/example/service/domain/*.java; do cp "$f" /tmp/; done',
                     "echo x > '/tmp/a$b.txt'"):
-        expect_allow(repo, "reviewer and checker, a write as written: " + command, "reviewer", "Bash", command=command)
-    reason = guard(repo, "checker", "Bash", command=f"cd /tmp && P={repo}; cp /tmp/x $P/{M}src/main/java/A.java")
-    check("checker, a write the guard does not expand: the refusal names the word", reason is not None
-          and "The checker is read-only" in reason and f"$P/{M}src/main/java/A.java holds a variable" in reason,
-          repr(reason))
+        expect_allow(repo, "reviewer, a write as written: " + command, "reviewer", "Bash", command=command)
+    expect_reason(repo, "checker, a write the guard does not expand: the refusal names the word",
+                  ("The checker is read-only", f"$P/{M}src/main/java/A.java holds a variable"), "checker", "Bash",
+                  command=f"cd /tmp && P={repo}; cp /tmp/x $P/{M}src/main/java/A.java")
     expect_allow(repo, "main: a variable in a write outside the protected paths stays the main agent's", "main", "Bash",
                  command=f"cd /tmp && P={repo}; cp /tmp/x $P/{M}src/main/java/A.java")
-    # the plumbing writes git state like the porcelain does (git's documentation): refused to both roles, in the clone
+    # the plumbing writes git state like the porcelain does (git's documentation): refused to the read-only roles, in the clone
     # too; the forms that only print stay allowed
     for command in (f"git update-index --force-remove {M}build.gradle.kts", "git update-index --refresh",
                     "git update-index --cacheinfo 100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,notes.txt",
@@ -15335,14 +15514,25 @@ def checker_tests(repo):
                     f"git merge-file {M}build.gradle.kts /tmp/base /tmp/other", "git sparse-checkout set src",
                     "git sparse-checkout disable", "git bisect start HEAD origin/main", "git bisect reset",
                     f"git -C {clone} update-index --refresh"):
-        expect_deny(repo, "reviewer and checker, plumbing that writes: " + command.replace(root, "<tmp>"), "reviewer",
+        expect_deny(repo, "reviewer, plumbing that writes: " + command.replace(root, "<tmp>"), "reviewer",
                     "Bash", command=command)
     for command in ("git symbolic-ref HEAD", "git symbolic-ref --short HEAD", "git symbolic-ref -q HEAD",
                     f"git hash-object {M}build.gradle.kts", "git read-tree -n HEAD",
                     f"git merge-file -p {M}build.gradle.kts /tmp/base /tmp/other", "git sparse-checkout list",
                     "git bisect log", "mkdir -p /tmp/export && git archive HEAD | tar -x -C /tmp/export"):
-        expect_allow(repo, "reviewer and checker, plumbing that only prints: " + command, "reviewer", "Bash",
+        expect_allow(repo, "reviewer, plumbing that only prints: " + command, "reviewer", "Bash",
                      command=command)
+    # the checker end to end, one call of every kind above (the reviewer's own checks no longer run twice)
+    for verdict, command in (
+            ("allow", f"cp /tmp/R.java {d}/R.java"), ("allow", f"cd {root} && touch ./notes.txt"),
+            ("deny", f"git -C {clone} commit -qam wip"), ("deny", f"X={a}; mv /tmp/a $X"),
+            ("deny", "echo x > /tmp/review-$(date +%s).log"),
+            ("allow", "git diff $(git merge-base origin/main HEAD) > /tmp/review.diff"),
+            ("deny", "git update-index --refresh"), ("allow", "git symbolic-ref --short HEAD"),
+            ("deny", "git --namespace x add -A"), ("allow", "git branch --sort -committerdate"),
+            ("deny", f"echo x >> {os.path.expanduser('~/.codex/config.toml')}"),
+            ("allow", 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --diff-digest origin/main --list')):
+        expect(repo, f"checker end to end: {command.replace(root, '<tmp>')}", verdict, "checker", "Bash", command=command)
     shutil.rmtree(clone)
 
 
@@ -15370,9 +15560,8 @@ def text_match_tests(repo):
         expect_deny(repo, f"text match refusal: {command}", agent, "Bash", command=command)
     for command, name in (("git switch fix/gauntlet", "gauntlet"), ("git restore docs/agents.md", "AGENTS.md"),
                           ("cp $HOME/.codex/config.toml /tmp/codex.toml", ".codex")):
-        reason = guard(repo, "main", "Bash", command=command)
-        check(f"text match refusal names the name it found, not a file it writes: {command}",
-              reason is not None and f"This command could modify {name}," in reason, repr(reason))
+        expect_reason(repo, f"text match refusal names the name it found, not a file it writes: {command}",
+                      (f"This command could modify {name},",), "main", "Bash", command=command)
     for agent, command in (
             ("main", "touch docs/agents.md"), ("main", "cd docs && touch ./agents.md"),
             ("main", "sed -i 's/a/b/' docs/agents.md"), ("main", "git update-index --force-remove core/AGENTS.md"),
@@ -15458,9 +15647,9 @@ def switch_tests(repo):
             ("specifier", "git switch docs/gauntlet")):
         expect_deny(repo, f"switch by the files it changes, a human-owned one: {command}", agent, "Bash",
                     command=command)
-    reason = guard(repo, "main", "Bash", command="git switch topic/kit-change")
-    check("switch: the refusal names the human-owned file", reason is not None and
-          "This switch would change gauntlet/config/extra.txt, a human-owned file" in reason, repr(reason))
+    expect_reason(repo, "switch: the refusal names the human-owned file",
+                  ("This switch would change gauntlet/config/extra.txt, a human-owned file",), "main", "Bash",
+                  command="git switch topic/kit-change")
     # -f throws a local change away: refused for a human-owned file even when the commit holds the base's version
     with open(os.path.join(repo, "gauntlet/README.md"), "a") as f:
         f.write("a local change\n")
@@ -15468,9 +15657,9 @@ def switch_tests(repo):
                     "git checkout -f", "git checkout -qf main"):
         expect_deny(repo, f"switch that discards a local change of a human-owned file: {command}", "main", "Bash",
                     command=command)
-    reason = guard(repo, "main", "Bash", command="git checkout -f fix/gauntlet")
-    check("switch -f: the refusal names the local change it would discard", reason is not None
-          and "would discard the local change of gauntlet/README.md" in reason, repr(reason))
+    expect_reason(repo, "switch -f: the refusal names the local change it would discard",
+                  ("would discard the local change of gauntlet/README.md",), "main", "Bash",
+                  command="git checkout -f fix/gauntlet")
     expect_allow(repo, "switch that carries a local change over: git switch fix/gauntlet", "main", "Bash",
                  command="git switch fix/gauntlet")
     git(repo, "checkout", "-q", "--", "gauntlet/README.md")
@@ -15527,11 +15716,9 @@ def switch_tests(repo):
     write(home, "config.toml", "b\n")
     git(home, "commit", "-qam", "b")
     git(home, "checkout", "-q", "main")
-    event = {"session_id": "s1", "cwd": repo, "tool_name": "Bash",
-             "tool_input": {"command": f"git -C {home} switch other"}}
-    r = run_hook(repo, "guard.py", event, env={"CODEX_HOME": home})
-    check("switch in a repository that is the user's agent configuration: refused", r.returncode == 0
-          and "the user's Codex configuration" in r.stdout, r.stdout + r.stderr)
+    expect_reason(repo, "switch in a repository that is the user's agent configuration: refused",
+                  ("the user's Codex configuration",), "main", "Bash", env={"CODEX_HOME": home},
+                  command=f"git -C {home} switch other")
     shutil.rmtree(home)
     # frozen specification: switching to another version of a feature, or discarding a local edit of one with -f, is
     # refused; when frozen, specifier cannot switch the feature back to base either (regression check vs 4.4)
@@ -16183,18 +16370,23 @@ def session_start_tests(repo):
     check("session_start fetches the base in a shallow clone", "[gauntlet] active" in r.stdout, r.stdout + r.stderr)
 
 
-def run_single_layout(mods):
+def set_layout(mods):
     global M, MODULES, FEATURES
     MODULES = mods
     M = MODULES[0] + "/" if MODULES else ""
     FEATURES = M + FEATURES_REL
-    label = "layout: " + ("build at the repository root" if not MODULES else "builds in modules " + ", ".join(MODULES))
+    return "layout: " + ("build at the repository root" if not MODULES else "builds in modules " + ", ".join(MODULES))
+
+
+def run_single_layout(mods, keys_out=None):
+    label = set_layout(mods)
     repo = make_repo()
     try:
-        guard_tests(repo)
-        vendor_tests(repo)
-        text_match_tests(repo)
-        switch_tests(repo)
+        guard_phase(repo)
+        if keys_out:            # the root layout hands the guard checks it ran to the module layouts
+            with open(keys_out + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(sorted(SEEN), f)
+            os.replace(keys_out + ".tmp", keys_out)
         git(repo, "push", "-q", "origin", "claude/feature-x")
         session_start_tests(repo)
         stop_tests(repo)
@@ -16214,31 +16406,48 @@ def run_single_layout(mods):
     return label
 
 
+def worker(script, spec, *options):
+    return subprocess.Popen([sys.executable, "-I", "-B", script, "--layout-worker", spec, *options],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
 def main():
-    global passed
-    if len(sys.argv) == 3 and sys.argv[1] == "--layout-worker":
+    global passed, ROOT_KEYS
+    if len(sys.argv) in (3, 5) and sys.argv[1] == "--layout-worker":
         mods = [m for m in sys.argv[2].split(",") if m]
-        label = run_single_layout(mods)
-        print(json.dumps({"label": label, "passed": passed, "failures": failures}))
+        options = dict(zip(sys.argv[3::2], sys.argv[4::2]))
+        if "--keys-in" in options:
+            with open(options["--keys-in"], encoding="utf-8") as f:
+                ROOT_KEYS = set(json.load(f))
+        label = run_single_layout(mods, options.get("--keys-out"))
+        print(json.dumps({"label": label, "passed": passed, "failures": failures, "covered": covered}))
         return 0
-    specs = ["", "core", "core,adapter"]
     script = os.path.abspath(__file__)
-    procs = [
-        subprocess.Popen([sys.executable, "-I", "-B", script, "--layout-worker", spec],
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        for spec in specs
-    ]
-    workflow_paths_tests()
-    properties_format_tests()
-    for spec, p in zip(specs, procs):
-        out, err = p.communicate()
-        if p.returncode != 0:
-            failures.append(f"layout worker '{spec}' exited {p.returncode}: {err or out}")
-            continue
-        payload = json.loads(out.strip().splitlines()[-1])
-        print(payload["label"])
-        passed += payload["passed"]
-        failures.extend(payload["failures"])
+    shared = tempfile.mkdtemp(prefix="gauntlet-selftest-keys-")
+    keys = os.path.join(shared, "root-keys.json")
+    try:
+        # the root layout first: once its guard checks are done, the module layouts start and skip the ones it ran
+        procs = [("", worker(script, "", "--keys-out", keys))]
+        while not os.path.exists(keys) and procs[0][1].poll() is None:
+            time.sleep(0.05)
+        if os.path.exists(keys):
+            procs += [(spec, worker(script, spec, "--keys-in", keys)) for spec in ("core", "core,adapter")]
+        workflow_paths_tests()
+        properties_format_tests()
+        for spec, p in procs:
+            out, err = p.communicate()
+            if p.returncode != 0:
+                failures.append(f"layout worker '{spec}' exited {p.returncode}: {err or out}")
+                continue
+            payload = json.loads(out.strip().splitlines()[-1])
+            print(payload["label"])
+            print(f"  выполнено {payload['passed'] + len(payload['failures'])}, покрыто корнем {payload['covered']}")
+            passed += payload["passed"]
+            failures.extend(payload["failures"])
+        if len(procs) < 3:
+            failures.append("the module layouts did not run: the root layout ended before its guard checks did")
+    finally:
+        shutil.rmtree(shared, ignore_errors=True)
     for f in failures:
         print("FAIL", f)
     print(f"{passed} passed, {len(failures)} failed")

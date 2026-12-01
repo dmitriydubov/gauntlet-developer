@@ -27,6 +27,14 @@ class HooksSelftest(unittest.TestCase):
     def test_kit_readme_states_the_real_number_of_checks(self):
         readme = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
         self.assertIn(f"`hooks/selftest.py`, {self.summary.group(1)} провер", readme)
+        tests_readme = kit.read(os.path.join(kit.REPO, "tests", "README.md"))
+        self.assertIn(f"`gauntlet/hooks/selftest.py` из распакованной копии — {self.summary.group(1)} провер", tests_readme)
+
+    def test_module_layouts_name_what_the_root_covered(self):
+        counts = re.findall(r"^  выполнено (\d+), покрыто корнем (\d+)$", self.result.out, re.M)
+        self.assertEqual(len(counts), 3, self.result.out[-3000:])
+        self.assertEqual(counts[0][1], "0")                     # the root layout runs first and skips nothing
+        self.assertTrue(all(int(covered) > 0 for _, covered in counts[1:]), counts)
 
     def test_selftest_leaves_the_kit_untouched(self):
         leftovers = [d for d, _, _ in os.walk(kit.kit()) if os.path.basename(d) == "__pycache__"]

@@ -498,6 +498,18 @@ class ReportText(Fixture):
         self.assertEqual(got["tool_calls"]["total"], 2)
         self.assertEqual(got["tool_calls"]["completed"], 2)
 
+    def test_a_late_tool_call_update_does_not_wipe_the_report(self):
+        # review of PR #25: an update of an earlier call that arrives after the final reply reset the text, and the
+        # report came out empty. Only a tool_call starts the report over
+        self.scenario(any=[{"events": [available(), text("Смотрю файл.\n"), tool_call(1, "read_file"),
+                                       tool_update(1, "in_progress"), *chunks(card(self.sha)), tool_update(1, "completed"),
+                                       end()]}])
+        _, summary, directory = self.run_plan([item("map")], code=0, max_returns=0)
+        got = self.of(summary, "map")
+        self.assertEqual((got["status"], got["trimmed_prefix_chars"]), ("accepted", 0))
+        self.assertEqual(kit.read(os.path.join(directory, "map.report.md")), card(self.sha))
+        self.assertEqual(got["tool_calls"]["completed"], 1)
+
     def test_without_tool_calls_the_report_is_every_text_of_the_stream(self):
         self.scenario(any=[{"events": [available(), *chunks(card(self.sha), size=7), end()]}])
         _, summary, directory = self.run_plan([item("map")], code=0)
@@ -790,6 +802,31 @@ class Stream(Fixture):
         self.assertIn("scheduler_create", self.of(summary, "map")["reason"])
         self.assertFalse(os.path.exists(os.path.join(self.state, "went-on")))
 
+    def test_a_first_call_that_names_no_set_of_tools_is_not_accepted(self):
+        # review of PR #25: a card whose inputs are all in its prompt calls no tool, and a call without a tool_call
+        # was accepted with the set of tools never compared
+        self.scenario(bare=[{"events": [*chunks(card(self.sha)), end()]}], good=[reply(card(self.sha))])
+        _, summary, _ = self.run_plan([item("bare"), item("good")], code=1, parallel=1)
+        self.assertEqual(self.of(summary, "bare")["status"], "failed")
+        self.assertIn("набор инструментов не тот", self.of(summary, "bare")["reason"])
+        self.assertIn("available_commands", self.of(summary, "bare")["reason"])
+        self.assertEqual(self.of(summary, "good")["status"], "skipped")           # a setting: fail-fast
+        self.assertIn("набор инструментов не тот", summary["fail_fast"])
+
+    def test_a_continuation_and_a_return_that_name_no_set_of_tools_are_not_accepted(self):
+        silent = {"events": [*chunks(card(self.sha)), end("s-1")]}
+        for name, first in (("continuation", {"events": [available(), end("s-1", stop="cancelled")]}),
+                            ("return", reply(card(self.sha, quote="нет такой строки"), session="s-1"))):
+            with self.subTest(call=name):
+                shutil.rmtree(self.state)
+                os.makedirs(self.state)
+                self.scenario(any=[first, silent])
+                _, summary, _ = self.run_plan([item("map")], code=1)
+                got = self.of(summary, "map")
+                self.assertEqual((got["status"], got["calls"]), ("failed", 2))
+                self.assertIn("набор инструментов не тот", got["reason"])
+                self.assertIn("набор инструментов не тот", summary["fail_fast"])
+
     def test_a_tool_call_before_the_first_available_commands_ends_the_first_call(self):
         self.scenario(any=[{"events": [tool_call(1), {"_sleep": 3}, {"_touch": "went-on"}, tool_update(1), available(),
                                        *chunks(card(self.sha)), end()]}])
@@ -827,12 +864,28 @@ class Stream(Fixture):
                 self.assertEqual(self.of(summary, "good")["status"], "accepted")
                 self.assertIsNone(summary["fail_fast"])
 
-    def test_search_tool_and_the_names_the_tools_flag_takes_do_not_end_the_process(self):
-        self.scenario(any=[{"events": [available(), tool_call(1, "search_tool"), tool_update(1), tool_call(2, "Bash"),
-                                       tool_update(2), tool_call(3, "grep"), tool_update(3), tool_call(4, "list_dir"),
-                                       tool_update(4), *chunks(card(self.sha)), end()]}])
+    def test_search_tool_and_the_tools_of_the_set_do_not_end_the_process(self):
+        self.scenario(any=[{"events": [available(), tool_call(1, "search_tool"), tool_update(1),
+                                       tool_call(2, "run_terminal_command"), tool_update(2), tool_call(3, "grep"),
+                                       tool_update(3), tool_call(4, "list_dir"), tool_update(4), tool_call(5, "read_file"),
+                                       tool_update(5), *chunks(card(self.sha)), end()]}])
         _, summary, _ = self.run_plan([item("map")], code=0)
-        self.assertEqual(self.of(summary, "map")["tool_calls"]["total"], 4)
+        self.assertEqual(self.of(summary, "map")["tool_calls"]["total"], 5)
+
+    def test_a_call_is_judged_by_the_names_of_the_stream_not_by_the_aliases_of_the_tools_flag(self):
+        # the owner's decision on the review of PR #25: Bash, WebSearch and WebFetch are names the --tools argument
+        # takes; a tool_call names the tool as the stream does (the live run: run_terminal_command)
+        for name, number in (("Bash", "4.1"), ("WebSearch", "4.2"), ("WebFetch", "4.9")):
+            with self.subTest(tool=name):
+                shutil.rmtree(self.state)
+                os.makedirs(self.state)
+                tools = WEB if number != "4.1" else AVAILABLE
+                self.scenario(any=[{"events": [available(tools), tool_call(1, name), {"_sleep": 3}, {"_touch": "went-on"},
+                                               tool_update(1), *chunks(card(self.sha)), end()]}])
+                _, summary, _ = self.run_plan([item("map", number=number)], code=1)
+                self.assertIn("вызов вне набора", self.of(summary, "map")["reason"])
+                self.assertIn(name, self.of(summary, "map")["reason"])
+                self.assertFalse(os.path.exists(os.path.join(self.state, "went-on")))
 
     def test_web_search_is_a_tool_of_cards_4_2_and_4_9_only(self):
         self.scenario(any=[{"events": [available(WEB), tool_call(1, "web_search"), tool_update(1),
@@ -1244,11 +1297,11 @@ class Housekeeping(Fixture):
                 subprocess.run(["git", "worktree", "remove", "--force", os.path.join(directory, "item-x", "repo")],
                                cwd=self.repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def start(self, items, **more):
+    def start(self, items, session=False, **more):
         """Starts a run and returns it once its first line - the run directory - is out."""
         proc = subprocess.Popen([sys.executable, "-B", os.path.join(self.repo, TURBO), "run", "--plan",
                                  self.plan(items, **more)], cwd=self.repo, env=self.env(), stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+                                stderr=subprocess.PIPE, text=True, start_new_session=session)
         directory = proc.stdout.readline().rstrip("\n")
         self.assertTrue(os.path.isdir(directory), directory)
         return proc, directory
@@ -1299,6 +1352,85 @@ class Housekeeping(Fixture):
         finally:
             os.close(fd)
 
+    def slow_check(self, body):
+        """The repository's report_check.py with `body` run before its main(): a slow or deaf check of a report."""
+        path = os.path.join(self.repo, "gauntlet", "tools", "report_check.py")
+        original = kit.read(path)
+        self.addCleanup(kit.write, path, original)
+        tail = 'if __name__ == "__main__":\n    sys.exit(main())\n'
+        self.assertTrue(original.endswith(tail))
+        kit.write(path, original[:-len(tail)] + 'if __name__ == "__main__":\n' + body + "    sys.exit(main())\n")
+
+    def started_check(self):
+        marker = os.path.join(self.state, "check-started")
+        self.wait_for(lambda: os.path.exists(marker) and kit.read(marker).strip(), "the check of the report")
+        return int(kit.read(marker))
+
+    def end_of(self, proc, seconds):
+        """(exit code, stdout + stderr, seconds it took) of a run that must end by itself within `seconds`."""
+        started = time.time()
+        try:
+            out, err = proc.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            self.fail(f"the run did not end within {seconds} s")
+        return proc.returncode, out + err, time.time() - started
+
+    SLEEPS = ('    with open(os.environ["FAKE_GROK_STATE"] + "/check-started", "w") as mark:\n'
+              '        mark.write(str(os.getpid()))\n    time.sleep(600)\n')
+
+    def test_sigterm_ends_a_run_that_is_checking_a_report(self):
+        # review of PR #25 (Codex, P2): report_check.py ran outside the list of live processes, and a run that was
+        # told to stop waited for it - up to 900 s - before it wrote its summary
+        self.slow_check(self.SLEEPS)
+        self.scenario(any=[reply(card(self.sha))])
+        proc, directory = self.start([item("map"), item("next")], parallel=1, session=True)
+        pid = self.started_check()
+        self.assertFalse(os.path.exists(os.path.join(directory, "summary.json")))
+        proc.send_signal(signal.SIGTERM)
+        code, said, took = self.end_of(proc, 30)
+        self.assertLess(took, turbo().KILL_GRACE, "the summary came later than the grace of a kill")
+        self.assertEqual(code, 1, said)
+        summary = json.loads(kit.read(os.path.join(directory, "summary.json")))
+        self.assertEqual(self.of(summary, "map")["status"], "failed")
+        self.assertIn("SIGTERM", self.of(summary, "map")["reason"])
+        self.assertEqual(self.of(summary, "next")["status"], "skipped")
+        self.assertEqual(len(self.worktrees()), 1)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)                                          # the check went with the run
+
+    def test_the_total_timeout_ends_a_run_that_is_checking_a_report(self):
+        self.slow_check(self.SLEEPS)
+        self.scenario(any=[reply(card(self.sha))])
+        proc, directory = self.start([item("map")], total_timeout_s=3, session=True)
+        pid = self.started_check()
+        code, said, took = self.end_of(proc, 3 + 2 * turbo().KILL_GRACE)
+        self.assertEqual(code, 1, said)
+        summary = json.loads(kit.read(os.path.join(directory, "summary.json")))
+        self.assertEqual(self.of(summary, "map")["status"], "failed")
+        self.assertIn("общий таймаут", self.of(summary, "map")["reason"])
+        self.assertEqual(summary["stopped"], "общий таймаут")
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_a_run_that_stops_accepts_nothing_more_and_does_not_exit_with_zero(self):
+        # the check is deaf to SIGTERM and ends by itself, the report is right: the run was told to stop before the
+        # check said so, and the item is not accepted
+        self.slow_check('    import signal as _signal\n    _signal.signal(_signal.SIGTERM, _signal.SIG_IGN)\n'
+                        '    with open(os.environ["FAKE_GROK_STATE"] + "/check-started", "w") as mark:\n'
+                        '        mark.write(str(os.getpid()))\n    time.sleep(1.5)\n')
+        self.scenario(any=[reply(card(self.sha))])
+        proc, directory = self.start([item("map")], session=True)
+        self.started_check()
+        proc.send_signal(signal.SIGTERM)
+        code, said, _ = self.end_of(proc, 30)
+        self.assertEqual(code, 1, said)
+        summary = json.loads(kit.read(os.path.join(directory, "summary.json")))
+        self.assertEqual(self.of(summary, "map")["status"], "failed")
+        self.assertEqual(summary["counts"]["accepted"], 0)
+        self.assertEqual(summary["exit_code"], 1)
+
     def test_the_first_line_is_the_run_directory_before_any_call_ends(self):
         self.scenario(any=[{"events": [available(), {"_sleep": 1.5}, *chunks(card(self.sha)), end()]}])
         proc, directory = self.start([item("map")])
@@ -1343,7 +1475,7 @@ class Probe(Fixture):
         self.assertEqual(self.probe(), (0, "turbo: grok 1.0.97, ask\n"))
         self.set("subagents.turbo", "on")
         self.assertEqual(self.probe(), (0, "turbo: grok 1.0.97, on\n"))
-        self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 1.0.92 (b06756fd6256)"), (0, "turbo: grok 1.0.92, on\n"))
+        self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 1.0.98 (b06756fd6256)"), (0, "turbo: grok 1.0.98, on\n"))
 
     def test_off_and_own_answer_from_the_properties_and_never_start_the_cli(self):
         for key, value in (("subagents.turbo", "off"), ("subagents.route", "own")):
@@ -1398,8 +1530,11 @@ class Probe(Fixture):
         nowhere = os.path.join(self.durable, "empty-bin")
         os.makedirs(nowhere)
         self.assertEqual(self.probe(PATH=nowhere), (1, "turbo: unavailable (grok not found in PATH)\n"))
-        self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 1.0.91 (abc)"),
-                         (1, "turbo: unavailable (grok 1.0.91 is older than 1.0.92)\n"))
+        # the owner's decision: the version the pilot and the live run were made on is the minimum
+        self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 1.0.96 (abc)"),
+                         (1, "turbo: unavailable (grok 1.0.96 is older than 1.0.97)\n"))
+        self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 1.0.92 (b06756fd6256)"),
+                         (1, "turbo: unavailable (grok 1.0.92 is older than 1.0.97)\n"))
         self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 0.9.200")[0], 1)
         self.assertEqual(self.probe(FAKE_GROK_VERSION="grok 2.0.0"), (0, "turbo: grok 2.0.0, ask\n"))
         code, said = self.probe(FAKE_GROK_VERSION_EXIT="3")
@@ -1421,6 +1556,27 @@ class Probe(Fixture):
         code, said = self.probe()
         self.assertEqual(code, 0)
         self.assertTrue(said.startswith("turbo: grok 1.0.97, ask (subagents.turbo=yes"), said)
+
+    def test_a_wrong_value_of_a_key_is_unavailable_in_probe_and_a_refusal_in_run(self):
+        # review of PR #25: probe said `turbo: grok ..., ask` and the owner was asked, though run would refuse the
+        # value. Both read the keys the same way
+        self.scenario(any=[reply(card(self.sha))])
+        for key, value, said in (("subagents.turbo.parallel", "many", "subagents.turbo.parallel=many: a whole number from 1"),
+                                 ("subagents.turbo.parallel", "0", "subagents.turbo.parallel=0: a whole number from 1"),
+                                 ("subagents.turbo.reviewer", "maybe", "subagents.turbo.reviewer=maybe: on or off"),
+                                 ("subagents.turbo.vendor", "codex", "subagents.turbo.vendor=codex: only grok runs Turbo")):
+            with self.subTest(key=key, value=value):
+                kit.write(os.path.join(self.repo, PROPERTIES), self.properties)
+                self.set(key, value)
+                self.assertEqual(self.probe(), (1, f"turbo: unavailable ({said})\n"))
+                r = self.turbo("run", "--plan", self.plan([item("map")]))            # a card alone: no reviewer in the plan
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(said, r.stderr)
+                self.assertEqual(self.runs(), [])
+                self.assertEqual(self.calls(), [])
+        # off and own still answer first, whatever the other keys hold
+        self.set("subagents.turbo", "off")
+        self.assertEqual(self.probe(), (1, "turbo: off\n"))
 
     def test_the_keys_are_read_by_the_rules_of_java_util_properties(self):
         text = self.properties + "\nsubagents.turbo : off\n"

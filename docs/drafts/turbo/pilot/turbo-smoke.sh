@@ -2,7 +2,8 @@
 # Пробный живой запуск режима Турбо: gauntlet/tools/turbo.py на настоящем Grok Build.
 # Одноразовый репозиторий в ~/turbo-smoke-<время>: набор из gauntlet-kit-bundle.md этого репозитория и один учебный
 # файл. В xAI уходят только они (набор открыт, файл - пять строк). Три пункта: карточка 4.1, карточка 4.1 с намеренным
-# пробелом формы в первом ответе (проверка возврата) и второй ревьюер. Около 4-6 вызовов Grok на grok-4.7, xhigh.
+# пробелом формы в первом ответе (проверка возврата) и второй ревьюер. Около 4-6 вызовов Grok на grok-4.7, xhigh
+# (живой прогон 2026-12-01 на 1.0.97: 27 обращений к модели, 933 тыс. токенов, $1,16, четыре минуты).
 # Запуск владельцем - это и есть его «да» на Турбо: план идёт с "owner_approved": true.
 #   bash docs/drafts/turbo/pilot/turbo-smoke.sh              # из корня репозитория дистрибутива
 #   BUNDLE=/путь/gauntlet-kit-bundle.md bash turbo-smoke.sh  # если скрипт лежит отдельно
@@ -124,9 +125,10 @@ for i in s["items"]:
           + (f"; причина: {i['reason']}" if i["reason"] else ""))
     for gap in i["gaps"][:5]:
         print(f"    пробел: {gap[:200]}")
-want = {"map-ok": ("accepted", 0), "map-gap": ("accepted", 1), "review-2": ("accepted", None)}
-ok = all(i["status"] == want[i["id"]][0] and (want[i["id"]][1] is None or i["returns"] >= want[i["id"]][1])
-         for i in s["items"] if i["id"] in want)
+# map-ok - принят без возвратов, map-gap - принят после хотя бы одного, review-2 - принят
+want = {"map-ok": lambda i: i["returns"] == 0, "map-gap": lambda i: i["returns"] >= 1, "review-2": lambda i: True}
+ok = len(s["items"]) == len(want) and all(i["id"] in want and i["status"] == "accepted" and want[i["id"]](i)
+                                         for i in s["items"])
 print("ИТОГ: " + ("все три пункта приняты, возврат на карточке с пробелом сработал" if ok
                   else "ожидалось: map-ok принят сразу, map-gap принят после возврата, review-2 принят - см. пункты выше"))
 PY

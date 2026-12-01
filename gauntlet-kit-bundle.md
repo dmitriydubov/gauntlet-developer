@@ -60,14 +60,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21996 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (186671 байт)
-- `gauntlet/REFERENCE.md` (64777 байт)
+- `gauntlet/README.md` (186672 байт)
+- `gauntlet/REFERENCE.md` (65782 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (12689 байт)
+- `gauntlet/config/gauntlet.properties` (12825 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
@@ -89,7 +89,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (86929 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (91514 байт)
+- `gauntlet/subagents.md` (91939 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -119,7 +119,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/prose_check.py` (46507 байт)
 - `gauntlet/tools/report_check.py` (128378 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
-- `gauntlet/tools/turbo.py` (68951 байт)
+- `gauntlet/tools/turbo.py` (72898 байт)
 
 ## Файлы
 
@@ -2277,7 +2277,7 @@ JVM, на которой пошла бы, и падает. На JVM проект
 | Изменить пороги, allowlist'ы, архитектуру, роли, CLAUDE.md, файлы других агентных инструментов (`AGENTS.md`, `.mcp.json` и др., ниже), замороженную спеку | (а) отредактировать файл на GitHub в ветке; (б) **админ-окружение**: на claude.ai/code создайте второе cloud environment «gauntlet-admin» с переменной `GAUNTLET_GUARD=off` (и при желании `GAUNTLET_STOP_HOOK=off`); сессия, запущенная в нём, работает без guard-хука — просите Claude менять что угодно, изменения всё равно пройдут через PR и CI |
 | Принять изменение самого набора или файлов других агентных инструментов: обновление набора, порог, allowlist, роль, `CLAUDE.md`, `AGENTS.md`, `.mcp.json` и т. п., изменённые в ветке PR | CI-проверка `gauntlet kit unchanged` на таком PR красная намеренно и перечисляет файлы в логе и в сводке job. Изменение ваше — мержите всё равно (с защитой ветки — админ-обходом). Не ваше — агент поменял свои ограничения: не мержите. Метки или комментария, выключающих проверку, нет: их мог бы поставить агент, действующий с вашими учётными данными GitHub |
 | Решить, кто исполняет карточки сабагентов только для чтения (карты кода, сверка фреймворка, критик, опровергатель, ревьюер) | ответить на вопрос о маршруте: при `subagents.route=ask` в `config/gauntlet.properties` (по умолчанию) он приходит один раз на задачу пунктом списка решений вместе с задачей для Jira, с рекомендацией и тем, что уйдёт наружу; пред-проверка ждёт ответа, и он действует и для ревьюера сессии. Постоянный ответ — `subagents.route=own` (только свои сабагенты) или имя CLI вендора (`codex`, `agy`, `grok`, `kimi`, `qwen`; `agy` — только с адаптером Antigravity, которого в наборе пока нет), одним из способов выше. Пишущие роли всегда свои. Ключ записывает решение, а код внутри держит окружение: без ключа вендора и его адреса в сети внешний маршрут не работает (`gauntlet/subagents.md`, раздел 5) |
-| Включить режим Турбо: карточки только для чтения и второй ревьюер идут параллельно в Grok Build, отчёты принимает инструмент | ответить на вопрос о Турбо — он приходит тем же пунктом, что вопрос о маршруте, и только когда CLI установлен, не старше 1.0.92 и вход выполнен (строка статуса `turbo: grok <версия>, ask`). В пункте — какие карточки, будет ли второй ревьюер, что уходит xAI. Постоянный ответ — `subagents.turbo=on` или `off` в `config/gauntlet.properties`; `subagents.route=own` выключает Турбо. Агент сам его не включает; при любом сбое пункты доделывают свои сабагенты (`gauntlet/subagents.md`, раздел 5, «Режим Турбо»; пределы — раздел 9) |
+| Включить режим Турбо: карточки только для чтения и второй ревьюер идут параллельно в Grok Build, отчёты принимает инструмент | ответить на вопрос о Турбо — он приходит тем же пунктом, что вопрос о маршруте, и только когда CLI установлен, версии не ниже 1.0.97 и вход выполнен (строка статуса `turbo: grok <версия>, ask`). В пункте — какие карточки, будет ли второй ревьюер, что уходит xAI. Постоянный ответ — `subagents.turbo=on` или `off` в `config/gauntlet.properties`; `subagents.route=own` выключает Турбо. Агент сам его не включает; при любом сбое пункты доделывают свои сабагенты (`gauntlet/subagents.md`, раздел 5, «Режим Турбо»; пределы — раздел 9) |
 | Исключения: эквивалентный мутант, большой `switch`, легитимный `@Generated`, RUN_ERROR-мутант, который тесты убили бы, беспараметровый приёмочный сценарий (F3) | агент остановится и опишет (для RUN_ERROR — назовёт тест и ассерт, который упал бы на мутанте); вы проверяете и добавляете строку в `config/*-allowlist.txt` одним из способов выше |
 
 Переменные окружения cloud environment попадают в процессы сессии, хуки их читают при запуске.
@@ -3082,7 +3082,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     есть MCP-серверы с записью, включайте Турбо с учётом этого.
   - Linux. Пилот шёл на macOS; что профиль `read-only` на Linux читает весь диск и закрывает сеть командам, взято из
     исходников CLI. Сеть у команд копии там закрыта: карточка, которой нужен `gh` или `curl`, не выполнится.
-  - Версия CLI. Минимум — 1.0.92 (флаги сверены по её справке), полный набор флагов вживую шёл на 1.0.97. Изменение
+  - Версия CLI. Минимум — 1.0.97: на ней шли пилот и живой прогон, более раннюю `probe` не принимает. Изменение
     набора инструментов в новой версии поймает сверка `available_commands`; изменение формата потока — нет, пункты
     уйдут в `failed` и к своим сабагентам.
   - Тексты ошибок квоты и лимита частоты не собраны: запуск на них останавливает правило «одна и та же ошибка у
@@ -3512,10 +3512,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `subagents.route=own` выключает Турбо при любых значениях. При `off`, `own` и недоступном CLI набор работает как
   без Турбо: свои сабагенты.
 - **Строка статуса `SessionStart`** получает часть `turbo: …` — вывод `python3 -B gauntlet/tools/turbo.py probe`:
-  - `turbo: grok <версия>, ask` или `…, on` — CLI найден, версия не ниже 1.0.92, вход есть;
+  - `turbo: grok <версия>, ask` или `…, on` — CLI найден, версия не ниже 1.0.97 (на ней шли пилот и живой прогон),
+    вход есть, значения ключей верны;
   - `turbo: off` — `subagents.turbo=off` или `subagents.route=own`; CLI при этом не запускается;
-  - `turbo: unavailable (<причина>)` — например `grok not found in PATH`, `grok 1.0.80 is older than 1.0.92`,
-    `grok --version did not answer in 10 s`, `grok not signed in, run grok login`. Турбо не предлагается.
+  - `turbo: unavailable (<причина>)` — например `grok not found in PATH`, `grok 1.0.92 is older than 1.0.97`,
+    `grok --version did not answer in 10 s`, `grok not signed in, run grok login`, а при неверном значении ключа —
+    `subagents.turbo.parallel=0: a whole number from 1` или `subagents.turbo.reviewer=maybe: on or off`: `probe`
+    читает ключи так же, как `run`, и вопрос о режиме, который не запустится, не задаётся. Турбо не предлагается.
 
   Вход ищется без сети: файл `$GROK_AUTH_PATH` (без переменной — `${GROK_HOME:-~/.grok}/auth.json`) с записью входа,
   непустая `XAI_API_KEY`, `GROK_CODE_XAI_API_KEY` или `GROK_AUTH_PROVIDER_COMMAND`, либо `auth_provider_command` или
@@ -3542,12 +3545,14 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `status` (`accepted`, `rejected`, `failed`, `skipped`), `reason`, `returns`, `continuations`, `calls`,
   `stop_reason` (последний `stopReason` CLI), `seconds`, `gaps` (что не принято), `check_code` (код
   `report_check.py`: 0 или 3 у принятой карточки), `trimmed_prefix_chars` (сколько символов итоговой реплики
-  отрезано до шапки отчёта), `tool_calls` (`total`, `completed`, `failed`, `other`, `diff_proposed`,
+  отрезано до шапки отчёта; шапка считается только с начала строки и вне блоков кода), `tool_calls` (`total`, `completed`, `failed`, `other`, `diff_proposed`,
   `edits_applied`), `unparsed_lines` и `usage` — сумма по всем вызовам пункта: `input_tokens`,
   `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens`, `reasoning_tokens`, `total_tokens`,
   `total_cost_usd`, `num_turns`, `modelUsage`. Расход вызова берётся из одного источника: строка `end`, иначе
   строка `error`, иначе сумма промежуточных событий `usage`. Код выхода `run`: 0 — всё принято, 1 — есть
-  непринятые, 2 — ошибка вызова.
+  непринятые или запуск остановлен (сигнал, общий таймаут, fail-fast), 2 — ошибка вызова. Остановленный запуск
+  завершает и вызовы CLI, и идущую проверку отчёта `report_check.py` и пишет `summary.json` в пределах нескольких
+  секунд; пункт, чья проверка закончилась уже после остановки, принятым не становится.
 
 ### Документация модуля и эксплуатационные таблицы
 - **Эксплуатационные таблицы в том же PR и механическая проверка `prose_check.py`**: если шаг меняет переменные окружения, свойства конфигурации, очереди,
@@ -4136,8 +4141,9 @@ subagents.route=ask
 #                            on  = Turbo without the question, noted in the plan;  off = never offered.
 #                            subagents.route=own switches Turbo off whatever is written here. A value not in this
 #                            list = ask.
-#   subagents.turbo.vendor   grok - the only vendor that runs Turbo (Grok Build 1.0.92 or newer, signed in).
-#   subagents.turbo.parallel how many items run at once; a plan may ask for fewer, never for more.
+#   subagents.turbo.vendor   grok - the only vendor that runs Turbo (Grok Build 1.0.97 or newer, signed in: the
+#                            version of the pilot and of the live run; an older CLI makes Turbo unavailable).
+#   subagents.turbo.parallel how many items run at once, a whole number from 1; a plan may ask for fewer, never for more.
 #   subagents.turbo.reviewer on = the main agent of a session may add a second, independent reviewer at step 7;
 #                            off = cards only.
 # With off, or where the CLI is missing or not signed in, the kit works as it did before Turbo: own subagents.
@@ -20947,7 +20953,7 @@ cd <копия> && agy -p "$(cat <карточка.md>)" --agent <агент к�
 разрешении (`denied_actions` — в «Не проверено»); 1 — неизвестный агент, 2 — ошибка вызова, 3 — сбой модели или
 истёк `--print-timeout`.
 
-**Grok Build** (`grok`, сверено на 1.0.92; флаги и поток — пилотом на 1.0.97):
+**Grok Build** (`grok`, сверено на 1.0.97: пилот и живой прогон режима Турбо):
 ```
 GROK_SANDBOX=read-only timeout 3600 grok -p - --cwd <копия> --sandbox read-only --always-approve --no-subagents \
   --no-memory --no-plan --tools Bash,read_file,list_dir,grep --disable-web-search --deny MCPTool -m grok-4.7 \
@@ -20960,11 +20966,11 @@ GROK_SANDBOX=read-only timeout 3600 grok -p - --cwd <копия> --sandbox read-
 остаётся без оболочки; на незнакомое имя CLI пишет «names no tool, so other tools stay available» и оставляет все
 инструменты). К списку CLI сам добавляет `search_tool` и `use_tool`: первое событие потока `available_commands`
 называет ровно `run_terminal_command`, `read_file`, `list_dir`, `grep`, `search_tool`, `use_tool` — иначе карточка не
-выполнена. `use_tool` достаёт только MCP-инструменты; `--deny MCPTool` отклоняет такой вызов. Карточкам 4.2 и 4.9 —
+выполнена. Этими же именами поток называет инструмент в `tool_call`; `Bash` — имя только для `--tools`. `use_tool` достаёт только MCP-инструменты; `--deny MCPTool` отклоняет такой вызов. Карточкам 4.2 и 4.9 —
 `--tools Bash,read_file,list_dir,grep,web_search,web_fetch` без `--disable-web-search`. Отчёт — при коде 0 и строке
 `end` с `stopReason == "end_turn"` — текст после последнего вызова инструмента: `jq -rs '([to_entries[] |
-select(.value.type == "tool_call" or .value.type == "tool_call_update") | .key] | last // -1) as $i | [.[$i + 1:][]
-| select(.type == "text") | .data] | join("")' <события.ndjson>`; поток — журнал вызовов (`tool_call`:
+select(.value.type == "tool_call") | .key] | last // -1) as $i | [.[$i + 1:][] | select(.type == "text") | .data] |
+join("")' <события.ndjson>`; поток — журнал вызовов (`tool_call`:
 `rawInput.command`). На ошибке — ненулевой код, `Error: …` в stderr и `{"type": "error", …}` в потоке.
 
 `cancelled` — одно продолжение в той же сессии, с тем же полным набором флагов и `sessionId` из строки `end` (без
@@ -21010,8 +21016,8 @@ cd <копия> && qwen -p "$(cat <карточка.md>)" --model qwen4-max --ap
    сильнее: при `subagents.route=own` Турбо выключен и не предлагается. Значение не из списка — как `ask`.
 2. **Доступность** проверяет `python3 -B gauntlet/tools/turbo.py probe`, без сети; его строку `SessionStart` ставит
    в строку статуса: `turbo: grok <версия>, ask|on`, `turbo: off` или `turbo: unavailable (<причина>)`. Нужны CLI
-   в `PATH` версии не ниже 1.0.92 и вход (`grok login`, ключ в окружении или в настройках CLI). При `off` и при
-   `own` CLI не запускается вовсе. `unavailable` — Турбо не предлагается.
+   в `PATH` версии не ниже 1.0.97, вход (`grok login`, ключ в окружении или в настройках CLI) и верные значения
+   ключей. При `off` и при `own` CLI не запускается вовсе. `unavailable` — Турбо не предлагается.
 3. **Вопрос при `ask`** — один раз на задачу, тем же пунктом, что вопрос о маршруте (п. 5.2): какие карточки и
    сколько, будет ли второй ревьюер, что уходит xAI (код задачи и входы карточек), что будет при сбое (пункты
    доделают свои сабагенты), рекомендация. Ответ действует до конца задачи, владелец меняет его в любой момент.
@@ -21034,10 +21040,11 @@ cd <копия> && qwen -p "$(cat <карточка.md>)" --model qwen4-max --ap
    завершения процесса и только потом читает там `summary.json` — то же правило, что у `--run-logged`.
 6. **Что делает `turbo.py`.** На пункт — своя копия `git worktree add --detach` на ревизии плана (удаляется по
    окончании пункта), промпт через stdin, команда раздела «Внешний маршрут» с полным набором флагов на каждом
-   вызове; каждое событие `available_commands` сверяется с ожидаемым набором на точное равенство, вызов `use_tool`
-   или инструмента вне набора завершает процесс. К промпту он сам дописывает ревизию копии и форму последнего
+   вызове; каждое событие `available_commands` сверяется с ожидаемым набором на точное равенство, и хотя бы одно
+   обязано прийти в каждом вызове; вызов `use_tool` или инструмента вне набора (по именам потока) завершает процесс. К промпту он сам дописывает ревизию копии и форму последнего
    сообщения, ревьюеру — ещё базу (`baseRef` полным именем, как её берёт `report_check.py --reviewer`) и merge base.
-   Отчёт — итоговая реплика потока, обрезанная до шапки. Приёмка: код 0 и `end_turn`; у карточки шапка называет
+   Отчёт — итоговая реплика потока (текст после последнего `tool_call`), обрезанная до шапки; шапка — только с
+   начала строки и вне блоков кода. Приёмка: код 0 и `end_turn`; у карточки шапка называет
    ревизию плана (сравниваются полные SHA, «рабочее дерево» не принимается); `report_check.py --run --repo <копия>`
    (у ревьюера — `--reviewer --repo <копия>`) из доверенной копии рядом с `turbo.py` без пробелов; копия чиста.
    Пробелы возвращаются в ту же сессию вендора, не больше двух раз; `cancelled` — одно продолжение.
@@ -38491,7 +38498,7 @@ the main agent sets it only after the owner said yes.
 probe prints `turbo: off`, `turbo: unavailable (<reason>)` or `turbo: grok <version>, ask|on` and exits 0 when Turbo
 may be offered, 1 otherwise. With subagents.turbo=off or subagents.route=own it answers from the properties alone and
 never starts the CLI. Otherwise the CLI must be on PATH, answer --version within 10 s with a version of at least
-1.0.92, and a login must exist in one of the CLI's sources (no network): the auth file ($GROK_AUTH_PATH, else
+1.0.97, and a login must exist in one of the CLI's sources (no network): the auth file ($GROK_AUTH_PATH, else
 ${GROK_HOME:-~/.grok}/auth.json) holding a login record, a non-empty XAI_API_KEY, GROK_CODE_XAI_API_KEY or
 GROK_AUTH_PROVIDER_COMMAND, or auth_provider_command / a model key in ${GROK_HOME:-~/.grok}/config.toml.
 
@@ -38554,17 +38561,17 @@ PROPERTIES = os.path.join(KIT, "config", "gauntlet.properties")
 REPORT_CHECK = os.path.join(HERE, "report_check.py")
 
 VENDOR = "grok"
-MIN_VERSION = (1, 0, 92)
+MIN_VERSION = (1, 0, 97)                # the pilot and the owner's live run; older ones never ran this set of flags
 VERSION_SECONDS = 10
 MODEL = "grok-4.7"
 EFFORT = "xhigh"
-# --tools takes the shell as `Bash`; the stream names it run_terminal_command. The CLI adds search_tool and use_tool
-# to any list (they reach MCP tools only). web_search / web_fetch are for the cards that read sources: 4.2 and 4.9.
+# --tools takes the shell as `Bash`; the stream names it run_terminal_command, in available_commands and in a
+# tool_call alike - `Bash`, `WebSearch` and `WebFetch` are names of the --tools argument only, and a call under one of
+# them is a call outside the set. The CLI adds search_tool and use_tool to any list (they reach MCP tools only).
+# web_search / web_fetch are for the cards that read sources: 4.2 and 4.9.
 TOOLS = ("Bash", "read_file", "list_dir", "grep")
 WEB_TOOLS = ("web_search", "web_fetch")
 EXPECTED = ("run_terminal_command", "read_file", "list_dir", "grep", "search_tool", "use_tool")
-# the names --tools itself takes for a tool of the expected set: the same tool under its other name
-ALIASES = {"Bash": "run_terminal_command", "WebSearch": "web_search", "WebFetch": "web_fetch"}
 FORBIDDEN_CALLS = ("use_tool",)        # in the set because the CLI adds it, never to be called: it reaches MCP servers
 WEB_CARDS = ("4.2", "4.9")
 CARDS = ("4.1", "4.2", "4.3", "4.4", "4.7", "4.8", "4.9", "4.11", "4.12", "4.13")   # read-only cards; 4.6 and 4.10 write
@@ -38646,6 +38653,17 @@ class Settings:
         raw = self.value("subagents.turbo.parallel", str(DEFAULT_PARALLEL))
         self.parallel = int(raw) if re.fullmatch(r"[1-9]\d{0,2}", raw) else None
         self.parallel_raw = raw
+
+    def problem(self):
+        """What is wrong with a key, in the words of the status line, or None. probe and run ask the same question:
+        a value run would refuse makes Turbo unavailable, and the owner is not asked about a mode that cannot start."""
+        if self.vendor != VENDOR:
+            return f"subagents.turbo.vendor={self.vendor}: only {VENDOR} runs Turbo"
+        if self.parallel is None:
+            return f"subagents.turbo.parallel={self.parallel_raw}: a whole number from 1"
+        if self.reviewer not in ("on", "off"):
+            return f"subagents.turbo.reviewer={self.reviewer}: on or off"
+        return None
 
     @staticmethod
     def value(key, default):
@@ -38749,8 +38767,8 @@ def signed_in(env):
 
 def availability(settings, env):
     """(program, version text, None) when the vendor's CLI can run a card here, else (None, None, why)."""
-    if settings.vendor != VENDOR:
-        return None, None, f"subagents.turbo.vendor={settings.vendor}: only {VENDOR} runs Turbo"
+    if settings.problem():
+        return None, None, settings.problem()
     if fcntl is None:
         return None, None, "no flock on this platform: Turbo runs on Linux and macOS"
     program = shutil.which(VENDOR, path=env.get("PATH"))
@@ -39130,15 +39148,79 @@ def tool_names(tools):
     return names
 
 
-class Call:
+class Child:
+    """A process of the run that the run can end - a call of the vendor's CLI, a check of a report: started in a
+    session of its own, so the whole group goes, and kept in the run's list of live ones while it works."""
+
+    proc = None
+    interrupted = None                   # "timeout" | the reason the whole run stops
+
+    def alive(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def send(self, sig):
+        try:
+            os.killpg(self.proc.pid, sig)
+        except OSError:
+            pass
+
+    def kill(self, until=None):
+        """Ends the process and what it started: the group, politely, then - at `until`, by default after the grace of
+        a kill - for good. True when there was something to end."""
+        if not self.alive():
+            return False
+        self.send(signal.SIGTERM)
+        try:
+            self.proc.wait(timeout=max(0.0, (time.monotonic() + KILL_GRACE if until is None else until) - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            self.send(signal.SIGKILL)
+            try:
+                self.proc.wait(timeout=KILL_GRACE)
+            except subprocess.TimeoutExpired:
+                pass
+        return True
+
+    def interrupt(self, reason, until=None):
+        """From another thread: the timer of a call, the run that stops. A process that has ended is left as it is."""
+        if self.alive() and self.interrupted is None:
+            self.interrupted = reason
+        self.kill(until)
+
+
+class Check(Child):
+    """The trusted report_check.py on one report. It re-runs the commands of the report - up to a minute each -, so
+    it is a child like a call: the run that stops, by a signal, a fail-fast or its deadline, ends it too."""
+
+    def __init__(self, run):
+        self.run = run
+
+    def execute(self, command, deadline):
+        """(exit code, stdout, stderr); the process is ended at the deadline."""
+        try:
+            self.proc = subprocess.Popen(command, cwd=self.run.directory, stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        except OSError as e:
+            return 2, "", f"report_check.py не запустился: {e.strerror or e}"
+        self.run.started(self)
+        try:
+            try:
+                out, err = self.proc.communicate(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                self.interrupt("timeout")
+                out, err = self.proc.communicate()
+        finally:
+            self.kill()
+            self.run.finished(self)
+        return self.proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+
+
+class Call(Child):
     """One run of the vendor's CLI for an item: the stream read line by line, the set of tools verified, the process
     ended on what a card never needs."""
 
     def __init__(self, run, item, mode, prompt_path, session):
         self.run, self.item, self.mode, self.prompt_path, self.session = run, item, mode, prompt_path, session
-        self.proc = None
         self.violation = None            # (kind, detail): "tools" | "call"
-        self.interrupted = None          # "timeout" | the reason the whole run stops
         self.texts, self.usage_events, self.journal = [], [], {}
         self.available_seen = False
         self.end = self.error = None
@@ -39161,32 +39243,10 @@ class Call:
                  "--no-auto-update"]
         return args
 
-    def kill(self):
-        """Ends the CLI and what it started: the process group, politely, then for good."""
-        proc = self.proc
-        if proc is None or proc.poll() is not None:
-            return False
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(proc.pid, sig)
-            except OSError:
-                break
-            try:
-                proc.wait(timeout=KILL_GRACE)
-                break
-            except subprocess.TimeoutExpired:
-                continue
-        return True
-
     def breach(self, kind, detail):
         if self.violation is None:
             self.violation = (kind, detail)
         self.kill()
-
-    def interrupt(self, reason):
-        """From another thread: the timer of the call, the run that stops. A call that has ended is left as it is."""
-        if self.kill() and self.interrupted is None:
-            self.interrupted = reason
 
     def execute(self, events, deadline):
         argv = self.argv()
@@ -39290,14 +39350,14 @@ class Call:
                     f"лишние {', '.join(extra) or 'нет'}; недостаёт {', '.join(missing) or 'нет'}"))
             self.available_seen = True
         elif kind in ("tool_call", "tool_call_update"):
-            self.texts = []                             # the report is what the model says after its last tool call
+            if kind == "tool_call":                     # the report is what the model says after its last tool call;
+                self.texts = []                         # an update of an earlier call may come after that reply
             name = event.get("toolName")
             call = self.journal.setdefault(str(event.get("toolCallId")), {"tool": None, "status": None, "diff": False})
             if kind == "tool_call" or name:
                 if kind == "tool_call" and self.mode == "first" and not self.available_seen:
                     self.breach("tools", "tool_call раньше первого available_commands")
-                canonical = ALIASES.get(name, name)
-                if canonical in FORBIDDEN_CALLS or canonical not in self.item.expected:
+                if name in FORBIDDEN_CALLS or name not in self.item.expected:
                     self.breach("call", f"{name!r}")
                 call["tool"] = name
             if event.get("status"):
@@ -39369,27 +39429,33 @@ class Run:
     def path(self, item, suffix):
         return os.path.join(self.directory, item.id + suffix)
 
-    def started(self, call):
+    def started(self, child):
         with self.lock:
-            self.live.add(call)
+            self.live.add(child)
             stop = self.stop
         if stop:                                        # the run stopped between the check and the start
-            call.interrupt(stop)
+            child.interrupt(stop)
 
-    def finished(self, call):
+    def finished(self, child):
         with self.lock:
-            self.live.discard(call)
+            self.live.discard(child)
 
     def halt(self, reason, fail_fast=False):
-        """No further call starts; the running ones are ended. Control goes back to the agent at once."""
+        """No further call starts; the running ones - calls of the CLI and checks of reports - are ended, all within
+        one grace of a kill. Control goes back to the agent at once."""
         with self.lock:
             if self.stop is None:
                 self.stop = reason
             if fail_fast and self.fail_fast is None:
                 self.fail_fast = reason
-            live = list(self.live)
-        for call in live:
-            call.interrupt(reason)
+            live = [child for child in self.live if child.alive()]
+        for child in live:                              # the word to all of them first, then one wait for all
+            if child.interrupted is None:
+                child.interrupted = reason
+            child.send(signal.SIGTERM)
+        until = time.monotonic() + KILL_GRACE
+        for child in live:
+            child.kill(until)
 
     def fatal(self, item, message):
         """An error of the CLI itself at an item that ended. Authorization stops the run at once. Any other one stops
@@ -39508,6 +39574,13 @@ class Run:
             return None
         if call.end is None:
             return self.fail(item, "в потоке нет строки end: вызов не завершён")
+        if not call.available_seen:
+            # a card with every input in its prompt calls no tool, a continuation may name its tools late: a call that
+            # ended without one available_commands ran with a set nobody compared
+            detail = "в вызове нет ни одного события available_commands: набор не сверен"
+            self.fail(item, f"{WRONG_TOOLS}: {detail}")
+            self.halt(f"{WRONG_TOOLS} ({item.id}: {detail})", fail_fast=True)
+            return None
         stop = call.end.get("stopReason")
         if stop == "cancelled":
             if item.continuations >= 1:
@@ -39520,6 +39593,8 @@ class Run:
         if gaps is None:
             return None
         item.gaps = gaps
+        if self.stop:                                   # a run that stops accepts nothing more
+            return self.fail(item, f"прерван: {self.stop}")
         if not gaps:
             item.status = "accepted"
             return None
@@ -39548,16 +39623,20 @@ class Run:
         gaps = self.header_gaps(report, copy) if item.kind == "card" else []
         mode = ["--run"] if item.kind == "card" else ["--reviewer", "--json"]
         command = [sys.executable, "-I", "-B", REPORT_CHECK, *mode, "--repo", copy, path]
-        try:
-            r = subprocess.run(command, cwd=self.directory, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, timeout=CHECK_SECONDS)
-            code, out, err = r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
-        except (OSError, subprocess.SubprocessError) as e:
-            code, out, err = 2, "", f"report_check.py не выполнился: {type(e).__name__}"
+        check = Check(self)
+        code, out, err = check.execute(command, min(time.monotonic() + CHECK_SECONDS, self.deadline))
         with open(self.path(item, ".check.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(f"$ report_check.py {' '.join(mode)} --repo <копия> {os.path.basename(path)}\n{out}"
-                    + (f"\n[stderr]\n{err}" if err.strip() else "") + f"\n[код выхода {code}]\n")
+                    + (f"\n[stderr]\n{err}" if err.strip() else "") + f"\n[код выхода {code}]"
+                    + (f"\n[прерван: {check.interrupted}]" if check.interrupted else "") + "\n")
         item.check_code = code
+        if check.interrupted == "timeout":
+            if time.monotonic() >= self.deadline:
+                self.halt("общий таймаут")
+                return self.fail(item, "общий таймаут (шла проверка отчёта)")
+            return self.fail(item, f"report_check.py не уложился в {CHECK_SECONDS} с")
+        if check.interrupted:
+            return self.fail(item, f"прерван: {check.interrupted} (шла проверка отчёта)")
         if self.dirty(item, copy):
             return None
         if item.kind == "reviewer":
@@ -39693,7 +39772,8 @@ class Run:
             add_numbers(usage, item.usage)
         counts = {status: sum(1 for i in self.items if i.status == status)
                   for status in ("accepted", "rejected", "failed", "skipped")}
-        code = 2 if self.error else (0 if counts["accepted"] == len(self.items) else 1)
+        # a run that was stopped never exits with 0, whatever it had accepted by then
+        code = 2 if self.error else (0 if counts["accepted"] == len(self.items) and not self.stop else 1)
         summary = {
             "run_dir": self.directory, "repository": PROJECT, "revision": self.revision,
             "vendor": VENDOR, "vendor_version": self.version, "model": MODEL, "effort": EFFORT,
@@ -39725,8 +39805,8 @@ def run(plan_path):
     settings = Settings()
     if settings.off:
         raise CallError(f"Турбо выключен ({settings.why_off()} в gauntlet.properties): запуск не выполняется")
-    if settings.parallel is None:
-        raise CallError(f"gauntlet.properties: subagents.turbo.parallel={settings.parallel_raw} - нужно целое от 1")
+    if settings.problem():
+        raise CallError(f"gauntlet.properties: {settings.problem()}")
     plan, items = read_plan(plan_path, settings)
     if settings.mode == "ask" and plan.get("owner_approved") is not True:
         raise CallError("subagents.turbo=ask, а в плане нет \"owner_approved\": true - Турбо включает только владелец "

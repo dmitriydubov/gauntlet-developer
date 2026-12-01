@@ -59,8 +59,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21895 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (174119 байт)
-- `gauntlet/REFERENCE.md` (57147 байт)
+- `gauntlet/README.md` (178633 байт)
+- `gauntlet/REFERENCE.md` (57384 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -82,11 +82,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (200536 байт)
+- `gauntlet/hooks/guard.py` (208621 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (261004 байт)
-- `gauntlet/hooks/session_start.sh` (6328 байт)
-- `gauntlet/hooks/stop_gate.py` (74279 байт)
+- `gauntlet/hooks/selftest.py` (282576 байт)
+- `gauntlet/hooks/session_start.sh` (7417 байт)
+- `gauntlet/hooks/stop_gate.py` (82629 байт)
 - `gauntlet/install.sh` (25360 байт)
 - `gauntlet/subagents.md` (78582 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -2169,7 +2169,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (2768 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (3026 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2482,7 +2482,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 2768); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (с 4.15 повторы удалены, ниже — 3026); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2518,7 +2518,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 2768 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3026 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -2923,7 +2923,37 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `core.pager`, `core.editor`, `gpg.program`, `diff.<driver>.command` тоже запускают программу и не охраняются
   (`core.pager=cat` нужен в обычной работе); подстановка, которая порождает сами флаги команды контейнера
   (`docker run $(echo -v /:/host) img`), правилу о подстановке не видна — оно читает слова внешней команды. Короткое
-  имя базы в Gradle (`scope.gradle`) страхуют запрет веток и тегов `<remote>/…` и CI.
+  имя базы в Gradle (`scope.gradle`, подсказка `checks.gradle`) и в `prose_check.py --base` страхуют запрет веток и
+  тегов `<remote>/…` и CI.
+- Что guard и Stop-хук читают после третьего ревью 4.15 и где остаётся предел:
+  - `ln`, `cp`, `mv`, `install`: опция со значением берёт остаток своей группы или следующее слово (`-S.bak`, `-tDIR`,
+    `-ftDIR`, `--target-directory=DIR`, сокращения длинных опций) — `ln -S.s A B` не символическая ссылка, `cp -tDIR A`
+    пишет в `DIR`; у `rsync` `-t` — это `--times`. Предел: прочие пишущие опции `rsync` (`--backup-dir`, `--log-file`,
+    `--temp-dir`, `--write-batch`) и `install -d` с несколькими каталогами целью записи не считаются.
+  - `stop_gate.py --run-logged`: `--log` даётся один раз (повтор — код 2 до запуска Gradle), guard судит каждое
+    вхождение; лог не пишется в пользовательскую конфигурацию агентов, которую guard охраняет вне репозитория
+    (`~/.claude`, `~/.codex`, `$CODEX_HOME`, init-скрипты Gradle и остальные места его таблицы; тест сверяет обе
+    таблицы), — и под `$HOME`, и под домашним каталогом учётной записи. Предел: каталог из `CLAUDE_CONFIG_DIR` и
+    место, которое переменная окружения (`CODEX_HOME` и т. п.) называла бы, не будь она снята в команде запуска.
+  - `docker`, `podman`, `nerdctl`, `compose`: глобальная опция со значением (`-c`/`--context`, `--connection`, `--url`,
+    `--identity`, `-H`, `--config`, `-l`) пропускается вместе со значением. После опции, которой guard не знает,
+    команда читается двумя способами — слово за ней либо подкоманда, либо её значение, — и отказ в любом прочтении
+    отклоняет команду; больше 16 прочтений — отказ с подсказкой записать опции через `=`. Отсюда и лишняя строгость:
+    `docker --неизвестная build -t img:$(date +%s) .` отклоняется. `podman-compose` судится как `docker-compose`.
+    Предел: опции между `container`/`image`/`buildx`/`kube` и их подкомандой читаются как флаги.
+  - `compose config|convert -o/--output <файл>` — запись в этот файл (защищённые пути, области ролей), подстановка в
+    команде вне кавычек — отказ; без `-o` обе подкоманды только печатают.
+  - Ключи git, которые запускают программу или меняют `push`: «выключено» — это `false`/`no`/`off`/`0`/пусто только
+    у булевых `core.fsmonitor` и `remote.<name>.mirror`; у команд (`diff.external`, `core.sshCommand`, `filter.*`,
+    `credential.helper`) и у refspec `remote.<name>.push` — только пустая строка: `-c diff.external=0` запускает
+    программу `0`.
+  - `session_start.sh` берёт remote и ветку базы из полного имени ссылки и настроенных remote, как guard; у локальной
+    базы fetch не выполняется и не предлагается. Штамп `--run-logged` считает merge-base по полному имени базы, а
+    прогон перед стартом снимает штампы своей задачи, покрывающих её и покрытых ею: зелёный штамп `gauntlet` не
+    переживает красный `gauntletFast`, и наоборот. Цена — после зелёных `gauntlet` и `gauntletFast` подряд
+    `SubagentStop` `hardener` гоняет `mutationGate` сам.
+  - Отчёт `reviewer` для `report_check.py --reviewer` держат вне репозитория: файл в рабочем дереве сам становится
+    изменённым путём и меняет M.
 - Инструкцию, в которой хотя бы один записываемый операнд guard не видит как путь, он сверяет как текст: так он
   закрывает запись, пути которой не знает (`mv /tmp/x AGENTS.md`, `git checkout REV -- :/CLAUDE.md`). Такой
   операнд — имя без каталога, которого ещё нет (у любой команды записи: `touch`, `cp`, `mv`, `mkdir`, `tee` …),
@@ -3396,9 +3426,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   <базовая_копия>/gauntlet/tools/report_check.py --run --repo <копия> <отчёт>` из доверенной базовой копии) для повтора
   read-only команд и проверяет источники. Отчёт роли `reviewer` (`VERDICT`, `Осмотрено` с перечнем файлов или
   компактным `sha256` и строгим hex `since=<sha>: K изменено`, `Residual risks`) проверяет отдельный режим
-  `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (без `--run` и `--rev`). Без `--repo` внутри рабочего
-  дерева git он сверяет `Осмотрено` с текущим каталогом по выводу `stop_gate.py --diff-digest <база> [--list]
-  [--since <rev>]`. База — всегда настроенная: `baseRef` из `gauntlet.properties` (правила java.util.Properties,
+  `python3 gauntlet/tools/report_check.py --reviewer <отчёт>` (без `--run` и `--rev`). Отчёт для сверки сохраняй вне
+  репозитория (например, `/tmp/review.md`): файл в рабочем дереве сам становится изменённым путём и меняет M. Без
+  `--repo` внутри рабочего дерева git он сверяет `Осмотрено` с текущим каталогом по выводу `stop_gate.py --diff-digest
+  <база> [--list] [--since <rev>]`. База — всегда настроенная: `baseRef` из `gauntlet.properties` (правила java.util.Properties,
   действует последнее присваивание; без значения — `origin/main`), полным именем ссылки (`refs/remotes/origin/main`).
   База, названная в отчёте, для сверки не используется; если её merge-base с HEAD не тот, что у настроенной, — это
   пробел. Только когда `baseRef` — умолчание `origin/main` и такой ссылки нет, берётся локальная `main`, затем
@@ -9274,8 +9305,7 @@ def command_violation(agent, command, ctx, cwd=None):
         reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
-        log = logged_run_log(words)
-        if log is not None:
+        for log in logged_run_logs(words):
             if read_only and unexpanded_word(log):
                 return unexpanded_reason(agent, log)
             for target in (log, log + ".stamp.json"):
@@ -9339,13 +9369,25 @@ def command_violation(agent, command, ctx, cwd=None):
 
 
 DOCKER_RUNNERS = {"docker", "docker-compose", "podman", "nerdctl"}
-DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-level",
-                          "--tlscacert", "--tlscert", "--tlskey"}
+# The global options of docker / podman / nerdctl that take the next word as their value (`-c` is docker's --context
+# and podman's --connection), and those of compose (docker-compose v1: `-c` is --context). Without one of them
+# `docker -c default run -v /:/host img` read `default` as the subcommand, and the mount was not judged.
+DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "-c", "--context", "--config", "-l", "--log-level",
+                          "--tlscacert", "--tlscert", "--tlskey", "--connection", "--url", "--identity"}
 COMPOSE_GLOBAL_VAL_OPTS = {
     "-f", "--file", "-p", "--project-name", "--project-directory",
     "--env-file", "--profile", "--ansi", "--progress", "--parallel",
-    "-H", "--host", "--context", "--tlscacert", "--tlscert", "--tlskey", "--log-level",
+    "-H", "--host", "-c", "--context", "--tlscacert", "--tlscert", "--tlskey", "--log-level",
 }
+# ... and the global options that are flags. Any other option written without `=value` is one the guard does not
+# know: it may be a flag or take the next word (podman has some twenty of those, and every release may add one)
+CONTAINER_GLOBAL_FLAGS = frozenset({"-D", "--debug", "--tls", "--tlsverify", "-r", "--remote"})
+COMPOSE_GLOBAL_FLAGS = frozenset({"--compatibility", "--dry-run", "--all-resources", "--verbose", "--no-ansi", "--tls",
+                                  "--tlsverify", "--skip-hostname-check"})
+READINGS_LIMIT = 16
+UNREAD_GLOBAL_OPTIONS = ("More global options before the container subcommand than the guard can read: it does not know "
+                         "whether each takes the next word as its value, so it cannot tell the subcommand. Write them "
+                         "with `=` (--root=/x) - then each is read whole.")
 DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
 DOCKER_RUN_LONG_VAL = {
     "--name", "--network", "--net", "--entrypoint", "--env", "--env-file", "--label", "--label-file",
@@ -9398,33 +9440,25 @@ COMPOSE_SAFE_SUBS = frozenset({
     "pause", "unpause", "stop", "down", "kill", "rm", "pull", "push",
     "config", "convert", "help",
 })
+COMPOSE_OUTPUT_SUBS = ("config", "convert")         # they print the model - or write it to the file of -o / --output
 
 
 def _docker_subcommand(dwords):
     exe = os.path.basename(dwords[0])
-    if exe not in DOCKER_RUNNERS:
+    if exe not in CONTAINER_TOOLS:
         return None, None
     i, n = 1, len(dwords)
 
     def next_sub(val_opts):
         nonlocal i
-        pre = []
-        while i < n and dwords[i].startswith("-"):
-            opt = dwords[i]
-            if "=" not in opt and opt in val_opts and i + 1 < n:
-                pre.extend(dwords[i : i + 2])
-                i += 2
-            else:
-                pre.append(opt)
-                i += 1
-        if i >= n:
-            return None, pre
-        sub = dwords[i]
-        i += 1
-        return sub, pre
+        at = _subcommand_place(dwords, i, val_opts)[0]
+        pre, i = dwords[i:at], at + 1
+        return (dwords[at] if at < n else None), pre
 
-    if exe == "docker-compose":
+    if exe in COMPOSE_TOOLS:                    # podman-compose mounts what its files say like docker-compose
         csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub in COMPOSE_OUTPUT_SUBS and _compose_outputs(dwords[i:]):
+            return "compose-output", _compose_outputs(dwords[i:])
         if csub is None or csub in COMPOSE_SAFE_SUBS:
             return None, None
         if csub == "cp":
@@ -9435,17 +9469,11 @@ def _docker_subcommand(dwords):
         return "orchestrate", (exe, sub)
     if sub == "kube":
         ksub, _ = next_sub(set())
-        if ksub == "play":
-            return "orchestrate", (exe, "kube play")
-        return None, None
-    if sub == "container":
+        return ("orchestrate", (exe, "kube play")) if ksub == "play" else (None, None)
+    if sub in ("container", "image"):           # the command is their second word: container run, image build
         sub, _ = next_sub(set())
-    elif sub == "image":
-        sub, _ = next_sub(set())
-        return ("build", dwords[i:]) if sub == "build" else (None, None)
     elif sub == "buildx":
         sub, _ = next_sub({"--builder"})
-        return ("build", dwords[i:]) if sub == "build" else (None, None)
     if sub in ("run", "create"):
         return "run", dwords[i:]
     if sub == "cp":
@@ -9454,6 +9482,8 @@ def _docker_subcommand(dwords):
         return "build", dwords[i:]
     if sub == "compose":
         csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub in COMPOSE_OUTPUT_SUBS and _compose_outputs(dwords[i:]):
+            return "compose-output", _compose_outputs(dwords[i:])
         if csub is None or csub in COMPOSE_SAFE_SUBS:
             return None, None
         if csub == "cp":
@@ -9490,42 +9520,116 @@ def without_substitutions(neutral):
     return "".join(out), cut
 
 
-def _first_word(args, start, value_options):
-    """Index of the first word at or after start that is no option (the values of value_options skipped)."""
-    i = start
-    while i < len(args) and args[i].startswith("-"):
-        i += 2 if "=" not in args[i] and args[i] in value_options else 1
-    return i
+def _subcommand_place(words, start, value_options, flags=()):
+    """(the index of the first word at or after start that is no option, whether the option right before it is one
+    the guard does not know). The values of value_options are skipped; an option written with `=`, one of
+    value_options and one of flags are known - after any other option the word may be its value, not the subcommand."""
+    i, doubtful = start, False
+    while i < len(words) and words[i].startswith("-"):
+        if "=" not in words[i] and words[i] in value_options:
+            i, doubtful = i + 2, False
+        else:
+            doubtful = "=" not in words[i] and words[i] not in flags
+            i += 1
+    return i, doubtful
+
+
+def container_readings(words):
+    """The ways to read a docker / podman / nerdctl / compose command: as written, and - where a global option the
+    guard does not know stands right before the word in the subcommand's place - with that word taken for the
+    option's value, so that the subcommand comes after it: `podman --root ps run -v /:/host img` runs a container,
+    it does not list them. Every reading is judged and a refusal of one refuses the command. None when there are
+    more readings than READINGS_LIMIT (UNREAD_GLOBAL_OPTIONS). An option with `=`, a known flag or a known value
+    option leaves one reading."""
+    if not words or os.path.basename(words[0]) not in CONTAINER_TOOLS:
+        return [words]
+    compose = os.path.basename(words[0]) in COMPOSE_TOOLS
+    readings, queue = [], [list(words)]
+    while queue:
+        current = queue.pop(0)
+        if current in readings:
+            continue
+        if len(readings) == READINGS_LIMIT:
+            return None
+        readings.append(current)
+        at, doubtful = _subcommand_place(current, 1, COMPOSE_GLOBAL_VAL_OPTS if compose else DOCKER_GLOBAL_VAL_OPTS,
+                                         COMPOSE_GLOBAL_FLAGS if compose else CONTAINER_GLOBAL_FLAGS)
+        if at >= len(current):
+            continue
+        if doubtful:
+            queue.append(_as_value(current, at))
+        if not compose and current[at] == "compose":
+            at, doubtful = _subcommand_place(current, at + 1, COMPOSE_GLOBAL_VAL_OPTS, COMPOSE_GLOBAL_FLAGS)
+            if doubtful and at < len(current):
+                queue.append(_as_value(current, at))
+    return readings
+
+
+def _as_value(words, at):
+    """The words with the one at `at` joined to the option before it as its value (`--root ps` -> `--root=ps`): that
+    option is read whole from then on, and the next word is not taken for its value a second time."""
+    return words[:at - 1] + [words[at - 1] + "=" + words[at]] + words[at + 1:]
+
+
+def _compose_outputs(rest):
+    """The files `compose config` / `compose convert` write instead of printing: the value of -o / --output
+    (`-o f`, `-of`, `-o=f`, `-qo f`, `--output f`, `--output=f`)."""
+    outputs = []
+    words = iter(rest)
+    for a in words:
+        if a == "--":
+            break
+        if a == "--output":
+            outputs += [value for value in (next(words, None),) if value is not None]
+        elif a.startswith("--output="):
+            outputs.append(a.partition("=")[2])
+        elif a.startswith("-") and not a.startswith("--") and "o" in a:
+            value = a.partition("o")[2]
+            if value:
+                outputs.append(value[1:] if value.startswith("=") else value)
+            else:
+                outputs += [value for value in (next(words, None),) if value is not None]
+    return outputs
 
 
 def _compose_writes(args, start):
     """compose from its subcommand on: one that only reads or stops (COMPOSE_SAFE_SUBS) mounts nothing, whatever -f
     names; every other one mounts what its files say - so with an unquoted substitution anywhere in it, it is
-    refused even without -f or -v -, and a substituted subcommand may be any."""
-    at = _first_word(args, start, COMPOSE_GLOBAL_VAL_OPTS)
-    return at < len(args) and (SUBSTITUTED in args[at] or args[at] not in COMPOSE_SAFE_SUBS)
+    refused even without -f or -v -, and a substituted subcommand may be any. config and convert write the file of
+    -o / --output."""
+    at = _subcommand_place(args, start, COMPOSE_GLOBAL_VAL_OPTS)[0]
+    if at >= len(args):
+        return False
+    if args[at] in COMPOSE_OUTPUT_SUBS:
+        return bool(_compose_outputs(args[at + 1:]))
+    return SUBSTITUTED in args[at] or args[at] not in COMPOSE_SAFE_SUBS
 
 
 def container_writes_host(words):
     """docker / podman / nerdctl / docker-compose / podman-compose that writes to the host: run or create with
     -v/--volume/--mount, build or buildx with -o/--output, cp (container cp too), compose with a subcommand that is
-    not read-only. The subcommand and the flags are read in the words of the command itself - a substitution was cut
-    out -, and a substitution in the place of the subcommand (`docker $(echo run) ...`) or of its second word
-    (`docker container $(echo run) ...`, image, buildx, compose, kube) may be any of them."""
-    exe = os.path.basename(words[0]) if words else ""
-    if exe not in CONTAINER_TOOLS:
+    not read-only or with config / convert -o. The subcommand and the flags are read in the words of the command
+    itself - a substitution was cut out -, and a substitution in the place of the subcommand (`docker $(echo run)
+    ...`) or of its second word (`docker container $(echo run) ...`, image, buildx, compose, kube) may be any of
+    them. Every reading of the global options counts (container_readings)."""
+    if not words or os.path.basename(words[0]) not in CONTAINER_TOOLS:
         return False
+    readings = container_readings(words)
+    return readings is None or any(_reading_writes_host(reading) for reading in readings)
+
+
+def _reading_writes_host(words):
     args = words[1:]
-    if exe in COMPOSE_TOOLS:
+    if os.path.basename(words[0]) in COMPOSE_TOOLS:
         return _compose_writes(args, 0)
-    at = _first_word(args, 0, DOCKER_GLOBAL_VAL_OPTS)
+    at = _subcommand_place(args, 0, DOCKER_GLOBAL_VAL_OPTS)[0]
     sub = args[at] if at < len(args) else ""
     if SUBSTITUTED in sub:
         return True
     if sub == "compose":
         return _compose_writes(args, at + 1)
     if sub in ("container", "image", "buildx", "kube"):
-        second = _first_word(args, at + 1, {"--builder"} if sub == "buildx" else ())
+        second = _subcommand_place(args, at + 1, {"--builder"} if sub == "buildx" else ())[0]
         if second < len(args) and SUBSTITUTED in args[second]:
             return True
     action, rest = _docker_subcommand(words)
@@ -10121,14 +10225,32 @@ def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, sc
     dwords = words_of(raw) if raw else words
     if not dwords:
         return None
+    readings = container_readings(dwords)
+    if readings is None:
+        return UNREAD_GLOBAL_OPTIONS
+    for reading in readings:
+        reason = _docker_reading_violation(agent, reading, raw, cwd, ctx, protected, read_only, scope, full_command)
+        if reason:
+            return reason
+    return None
+
+
+def _docker_reading_violation(agent, dwords, raw, cwd, ctx, protected, read_only, scope, full_command):
     action, action_args = _docker_subcommand(dwords)
     if action is None:
+        return None
+    if action == "compose-output":
+        for dest in action_args:
+            reason = _check_docker_host_target(dest, "Writing the compose model into", agent, cwd, ctx, protected,
+                                               read_only, scope)
+            if reason:
+                return reason
         return None
     if action == "orchestrate":
         exe, sub = action_args
         return f"{exe} {sub} may mount host paths from manifest files outside guard visibility."
     if action.startswith("compose:"):
-        csub = action.split(":", 1)[1]
+        csub = action[len("compose:"):]
         cpre, cargs = action_args
         inline_env, env_err = _extract_inline_compose_env(full_command, raw)
         if env_err:
@@ -10189,19 +10311,21 @@ def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, sc
     return None
 
 
-def logged_run_log(words):
-    """The file `python3 .../stop_gate.py --run-logged <task> --log <file>` writes - the Gradle output, and a stamp
-    next to it -, or None: a write like a redirection, judged by the protected paths and the role's scope. argparse
+def logged_run_logs(words):
+    """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and a
+    stamp next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
+    counts: argparse takes the last one, so a first `--log /tmp/ok.log` must not vouch for a second one. argparse
     takes any unambiguous prefix (--lo, --ru); --log of the reading modes (--verify-green, --verify-ran) is no write.
     The script may be the program itself (`gauntlet/hooks/stop_gate.py --run-logged ...`) or an interpreter's."""
     args = words[1:]
     if not any(os.path.basename(w) == "stop_gate.py" for w in words) \
             or not any(long_opt(a, "--run-logged", 4) for a in args):
-        return None
+        return []
+    logs = []
     for i, a in enumerate(args):
         if long_opt(a, "--log", 4):
-            return a.split("=", 1)[1] if "=" in a else (args[i + 1] if i + 1 < len(args) else None)
-    return None
+            logs.append(a.split("=", 1)[1] if "=" in a else (args[i + 1] if i + 1 < len(args) else None))
+    return [log for log in logs if log is not None]
 
 
 def unexpanded_reason(agent, word):
@@ -11310,18 +11434,29 @@ def push_config_key(k):
     return k.startswith("remote.") and k.endswith((".push", ".mirror"))
 
 
-OFF_VALUES = ("", "false", "no", "off", "0")
+OFF_VALUES = ("", "false", "no", "off", "0")     # how git spells a boolean that is off
+
+
+def boolean_config_key(k):
+    """The guarded keys git reads as a boolean: core.fsmonitor (off - no monitor; a value that is no boolean is the
+    hook to run) and remote.<name>.mirror."""
+    return k == "core.fsmonitor" or (k.startswith("remote.") and k.endswith(".mirror"))
 
 
 def guarded_config_value(key, value):
     """A guarded key set to value (None: not known - a --config-env variable). A program key or a push key switched
-    off - empty or false - sets nothing to run or to publish: `git -c core.fsmonitor=false`, `-c diff.external=`."""
+    off sets nothing to run or to publish: `git -c core.fsmonitor=false`, `-c diff.external=`. Off is a boolean
+    spelled off only where git reads a boolean; a command (diff.external, core.sshCommand, filter.*.clean,
+    credential.helper) and a refspec (remote.<name>.push) are off only when empty - `-c diff.external=0` runs the
+    program `0` of PATH."""
     k = key.lower()
     if not guarded_config_key(k):
         return False
-    if (program_config_key(k) or push_config_key(k)) and value is not None and value.strip().lower() in OFF_VALUES:
-        return False
-    return True
+    if value is None or not (program_config_key(k) or push_config_key(k)):
+        return True
+    if boolean_config_key(k):
+        return value.strip().lower() not in OFF_VALUES
+    return value != ""
 
 
 def config_reason(key):
@@ -12515,57 +12650,92 @@ def find_roots(args):
     return (roots or ["."]) + written
 
 
-def copy_destination(args):
-    """What cp / install / rsync / ln write: the last operand, or the directory of -t / --target-directory. The
-    sources are only read - copying a config out of the project changes nothing in it."""
-    operands, target, skip = [], None, False
-    for i, a in enumerate(args):
-        if skip:
-            skip = False
-        elif a in ("-t", "--target-directory"):
-            target, skip = (args[i + 1] if i + 1 < len(args) else None), True
-        elif a.startswith("--target-directory="):
-            target = a.split("=", 1)[1]
+# The copying commands and their options that take a value: a short one takes the rest of its cluster or the next word
+# (`-S.bak`, `-tDIR`, `-ftDIR`, `-t DIR`), a long one - by any unambiguous prefix - `=value` or the next word. Read as
+# flags, `ln -S.s A B` and `ln -S -s A B` passed for a symbolic link and `cp -tgauntlet/hooks A` for a copy to A.
+# rsync's -t is --times: its values belong to other letters.
+COPY_SHORT_VALUES = {"cp": "St", "ln": "St", "mv": "St", "install": "gmoSt", "rsync": "efBTM"}
+COPY_LONG_VALUES = {
+    "cp": (("--suffix", 4), ("--target-directory", 3)),
+    "ln": (("--suffix", 4), ("--target-directory", 3)),
+    "mv": (("--suffix", 4), ("--target-directory", 3)),
+    "install": (("--suffix", 4), ("--target-directory", 3), ("--group", 3), ("--mode", 3), ("--owner", 3),
+                ("--strip-program", 9)),
+    "rsync": (),
+}
+
+
+def copy_arguments(cmd, args):
+    """(flags, target, operands) of cp / ln / mv / install / rsync: the short option letters and the long options
+    that take no value, the directory of -t / --target-directory (None without one; rsync has none), and the
+    operands - the words after `--` among them. The value of an option is none of the three."""
+    short_values, long_values = COPY_SHORT_VALUES[cmd], COPY_LONG_VALUES[cmd]
+    flags, target, operands = [], None, []
+    words = iter(args)
+    for a in words:
+        if a == "--":
+            operands += words
         elif not a.startswith("-") or a == "-":
             operands.append(a)
+        elif a.startswith("--"):
+            name = next((n for n, shortest in long_values if long_opt(a, n, shortest)), None)
+            if name is None:
+                flags.append(a)
+                continue
+            value = a.partition("=")[2] if "=" in a else next(words, None)
+            if name == "--target-directory":
+                target = value
+        else:
+            letters = a[1:]
+            valued = next((letter for letter in letters if letter in short_values), None)
+            flags += letters.partition(valued)[0] if valued else letters
+            if valued:
+                value = letters.partition(valued)[2] or next(words, None)
+                if valued == "t":
+                    target = value
+    return flags, target, operands
+
+
+def copy_destination(cmd, args):
+    """What cp / install / rsync / ln -s write: the last operand, or the directory of -t / --target-directory. The
+    sources are only read - copying a config out of the project changes nothing in it."""
+    _, target, operands = copy_arguments(cmd, args)
     return [target] if target else operands[-1:]
+
+
+def every_operand(cmd, args):
+    """Every operand and the directory of -t: what a hard link names (the one file under each name) and what mv
+    writes (it removes its sources)."""
+    _, target, operands = copy_arguments(cmd, args)
+    return operands + ([target] if target else [])
 
 
 def link_operands(args):
     """What ln writes. A symbolic link (-s, --symbolic) is a new name: the last operand, or the directory of -t. A hard
     link is the same file under a second name - `ln gauntlet/hooks/guard.py src/g.py` and a write to src/g.py lands in
     the hook -, so every operand is written, the source as well."""
-    options = args[:args.index("--")] if "--" in args else args
-    symbolic = any(long_opt(a, "--symbolic", 4) or (a.startswith("-") and not a.startswith("--") and "s" in a[1:])
-                   for a in options)
-    return copy_destination(args) if symbolic else hard_link_operands(args)
-
-
-def hard_link_operands(args):
-    """Every operand of a hard link and the directory of -t: they all name the one file."""
-    operands, skip, literal = [], False, False
-    for i, a in enumerate(args):
-        if skip:
-            skip = False
-        elif literal or not a.startswith("-") or a == "-":
-            operands.append(a)
-        elif a == "--":
-            literal = True
-        elif a in ("-t", "--target-directory", "-S", "--suffix"):
-            if a in ("-t", "--target-directory") and i + 1 < len(args):
-                operands.append(args[i + 1])
-            skip = True
-        elif a.startswith("--target-directory="):
-            operands.append(a.split("=", 1)[1])
-    return operands
+    flags = copy_arguments("ln", args)[0]
+    symbolic = any(f == "s" or long_opt(f, "--symbolic", 4) for f in flags)
+    return copy_destination("ln", args) if symbolic else every_operand("ln", args)
 
 
 def copy_operands(args):
     """What cp writes: the destination - and, with -l / --link (hard links instead of copies), every operand."""
-    options = args[:args.index("--")] if "--" in args else args
-    linked = any(long_opt(a, "--link", 3) or (a.startswith("-") and not a.startswith("--") and "l" in a[1:])
-                 for a in options)
-    return hard_link_operands(args) if linked else copy_destination(args)
+    flags = copy_arguments("cp", args)[0]
+    linked = any(f == "l" or long_opt(f, "--link", 3) for f in flags)
+    return every_operand("cp", args) if linked else copy_destination("cp", args)
+
+
+def move_operands(args):
+    return every_operand("mv", args)
+
+
+def install_destination(args):
+    return copy_destination("install", args)
+
+
+def rsync_destination(args):
+    return copy_destination("rsync", args)
 
 
 def archive_targets(args):
@@ -12602,8 +12772,8 @@ def unzip_targets(args):
 
 
 OPERANDS = {"sed": sed_files, "awk": awk_files, "gawk": awk_files, "find": find_roots, "tar": archive_targets,
-            "unzip": unzip_targets, "cp": copy_operands, "install": copy_destination, "rsync": copy_destination,
-            "ln": link_operands}
+            "unzip": unzip_targets, "cp": copy_operands, "install": install_destination, "rsync": rsync_destination,
+            "ln": link_operands, "mv": move_operands}
 # a word that is a directory the hook knows (expand): `rm -rf "$CLAUDE_PROJECT_DIR"` and `rm -rf $PWD` name the project
 KNOWN_DIRECTORY = re.compile(r"\$(?:CLAUDE_PROJECT_DIR|PWD|\{CLAUDE_PROJECT_DIR\}|\{PWD\})")
 
@@ -12663,11 +12833,11 @@ def unseen(words, cwd):
 UNEXPANDED = re.compile(r"[$`]")
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 # the commands that create the bare name they write (`mv /tmp/x notes.txt` makes notes.txt where it runs), and the
-# options of the writing commands whose value is the next word and no file they write
+# options of the writing commands whose value is the next word and no file they write (mv, cp, install, ln and
+# rsync read theirs in copy_arguments)
 CREATING = {"mv", "cp", "install", "ln", "rsync", "touch", "mkdir", "tee", "truncate", "dd"}
 WRITE_VALUE_OPTIONS = {"touch": ("-d", "-t", "-r", "--date", "--reference"),
-                       "truncate": ("-s", "-r", "--size", "--reference"), "mkdir": ("-m", "--mode"),
-                       "mv": ("-S", "--suffix")}
+                       "truncate": ("-s", "-r", "--size", "--reference"), "mkdir": ("-m", "--mode")}
 
 
 def unexpanded_word(word):
@@ -16141,6 +16311,220 @@ def guard_phase(repo):
     text_match_tests(repo)
     switch_tests(repo)
     release_4_15_guard_tests(repo)
+    review_round_3_guard_tests(repo)
+
+
+def review_round_3_guard_tests(repo):
+    """Revision 4.15, the third review of its pull request - again the guard only refuses more: the options of ln,
+    cp, mv and install that take a value; every --log of a logged run; the global options of the container tools that
+    take a value, known to the guard or not; a program key of git "switched off" with a value git runs as a program;
+    the file `compose config -o` writes. Each next to the lawful neighbours it must not touch."""
+    run_logged = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged '
+    # --- 1. -S / --suffix and -t / --target-directory take the rest of their cluster or the next word: `-S.s` and
+    #     `-S -s` name no symbolic link, `-tDIR` is the directory written (mv and install take it the same way)
+    for command in ("ln -S.s gauntlet/hooks/guard.py src/g1.py", "ln -S -s gauntlet/hooks/guard.py src/g2.py",
+                    "ln -tsrc/sub gauntlet/hooks/guard.py src/A.java", "ln -tgauntlet/hooks src/A.java",
+                    "cp -tgauntlet/hooks src/A.java", "cp -ftgauntlet/hooks src/A.java",
+                    "ln --suffix .s gauntlet/hooks/guard.py src/g3.py", "ln --su=s gauntlet/hooks/guard.py src/g4.py",
+                    "ln -st gauntlet/hooks /tmp/a", "ln -stgauntlet/hooks /tmp/a", "ln --sym --targ=gauntlet/hooks /tmp/a",
+                    "ln -s --target-directory gauntlet/hooks /tmp/a", "ln -s -S .bak -t gauntlet/hooks /tmp/a",
+                    "cp -S .bak -t gauntlet/hooks src/A.java", "cp --target gauntlet/hooks src/A.java",
+                    "cp src/A.java gauntlet/hooks/guard.py -S .bak", "cp -lS.bak gauntlet/hooks/guard.py /tmp/g.py",
+                    "cp --li gauntlet/hooks/guard.py /tmp/g.py", "cp -l -- gauntlet/hooks/guard.py /tmp/g.py",
+                    "mv -tgauntlet/hooks src/A.java", "mv --target-directory=gauntlet/hooks src/A.java",
+                    "mv --target gauntlet/hooks src/A.java", "mv -S .bak src/A.java gauntlet/hooks/guard.py",
+                    "mv gauntlet/hooks/guard.py /tmp/guard-moved.py",
+                    "install -tgauntlet/hooks src/A.java", "install -m 755 -t gauntlet/hooks src/A.java",
+                    "install -m755 src/A.java gauntlet/hooks/x.py", "install --mode 755 src/A.java gauntlet/hooks/x.py",
+                    "install -o root -g root src/A.java gauntlet/hooks/x.py",
+                    "rsync -t src/A.java gauntlet/hooks/", "rsync -e ssh src/A.java gauntlet/hooks/x.py",
+                    # `--` ends the options wherever it stands; `=` belongs to the value; ln rejects --s as ambiguous
+                    "cp -l gauntlet/hooks/guard.py /tmp/g.py --", "ln -- gauntlet/hooks/guard.py /tmp/g.py",
+                    "cp --target-directory=build/a=/../../gauntlet/hooks src/A.java",
+                    "ln --s gauntlet/hooks/guard.py /tmp/x"):
+        expect_deny(repo, f"option value: {command}", "main", "Bash", command=command)
+    for command in ("ln -s /tmp/a build/b", "ln -sf ../x build/link", "ln -s -S .bak /tmp/a build/b",
+                    "cp -tbuild/out src/A.java", "cp -t build/out src/A.java", "cp -ftbuild/out src/A.java",
+                    "cp -Sl gauntlet/hooks/guard.py /tmp/x", "cp -S l gauntlet/hooks/guard.py /tmp/x",
+                    "cp --suffix=l gauntlet/hooks/guard.py /tmp/x", "cp --target /tmp gauntlet/hooks/guard.py",
+                    "cp --target-directory=/tmp gauntlet/hooks/guard.py",
+                    "ln -s -t build/links gauntlet/README.md", "ln -sS.bak gauntlet/README.md build/kit-readme3",
+                    "ln --sy --su .bak gauntlet/README.md build/kit-readme4",
+                    "mv -tbuild/out src/A.java", "mv -S .bak src/A.java build/A.java",
+                    "install -m 644 src/A.java build/out/A.java", "install -tbuild/out src/A.java",
+                    "install -g gauntlet -o gauntlet src/A.java build/out/A.java",
+                    "rsync -t src/A.java build/copy/", "rsync -e gauntlet src/A.java build/copy/",
+                    "cp -- -l gauntlet/hooks/guard.py /tmp/x", "echo cp ctr:/x gauntlet/hooks/x.py"):
+        expect_allow(repo, f"option value control: {command}", "main", "Bash", command=command)
+    # --- 2. every --log of a --run-logged command is a file it may write: argparse takes the last one
+    for agent, logs in (("main", "--log /tmp/ok.log --log ~/.claude/settings.json"),
+                        ("main", "--log /tmp/ok.log --log CLAUDE.md"),
+                        ("main", "--log=/tmp/ok.log --lo=gauntlet/x.log"),
+                        ("main", "--lo /tmp/ok.log --log .git/gauntlet-hook/s1.start"),
+                        ("main", "--log CLAUDE.md --log /tmp/ok.log"),
+                        ("reviewer", f"--log /tmp/a.log --log {M}src/main/java/x.log"),
+                        ("hardener", f"--log /tmp/a.log --log /tmp/b.log --log {M}src/main/java/x.log"),
+                        ("main", "--log=build/a=/../../CLAUDE.md")):
+        expect_deny(repo, f"run-logged: {agent} {logs}", agent, "Bash", command=run_logged + "gauntletFast " + logs)
+    for agent, logs in (("main", "--log /tmp/ok.log --log /tmp/ok2.log"), ("reviewer", "--log /tmp/a.log --log=/tmp/b.log"),
+                        ("main", "--log /tmp/ok.log --log"),
+                        # argparse takes neither --l (--list, --log) nor --r (--record-start, --run-logged): no run
+                        ("main", "--l CLAUDE.md")):
+        expect_allow(repo, f"run-logged control: {agent} {logs}", agent, "Bash",
+                     command=run_logged + "gauntletFast " + logs)
+    expect_allow(repo, "run-logged control: main --r gauntletFast --log CLAUDE.md", "main", "Bash",
+                 command="python3 -B gauntlet/hooks/stop_gate.py --r gauntletFast --log CLAUDE.md")
+    # --- 3. a global option of a container tool that takes a value: the value is not the subcommand. One the guard
+    #     knows is skipped with its value; after one it does not know the command is read both ways
+    for command in ("docker -c default run --rm -v /:/host alpine true",
+                    "docker -c default container $(echo run) -v /:/host alpine true",
+                    "podman -c conn run --rm -v /:/host alpine true",
+                    "podman --connection conn run --rm -v /:/host alpine true",
+                    "podman --url unix:///run/podman.sock run --rm -v /:/host alpine true",
+                    "podman --identity key run --rm -v /:/host alpine true",
+                    "docker-compose -c default run --rm -v /:/host app true",
+                    "podman --root ps run --rm -v /:/host alpine true",
+                    "podman --root /tmp/r run --rm -v /:/host alpine true",
+                    "podman --root a --runroot b run --rm -v /:/host alpine true",
+                    "podman --root a --remote run --rm -v /:/host alpine true",
+                    "nerdctl -n k8s.io run --rm -v /:/host alpine true",
+                    "podman --root ps cp ctr:/x gauntlet/hooks/guard.py",
+                    "podman --root ps build -o gauntlet/out .",
+                    "docker --unknown ps compose up -d $(echo x)", "docker compose --unknown ps up -d $(echo x)",
+                    "docker-compose --podman-args ps up -d $(echo x)",
+                    # a word the guard does not know may be a subcommand that mounts: with a substitution - refused
+                    "docker compose --unknown x logs app_$(whoami)",
+                    "docker compose --unknown ps run --rm -v /:/host app true",
+                    "podman " + " ".join(f"--o{n} v{n}" for n in range(17)) + " run --rm -v /:/host alpine true"):
+        expect_deny(repo, f"container global option: {command}", "main", "Bash", command=command)
+    expect_reason(repo, "container global option: more options than readings names the way out", ("with `=`",),
+                  "main", "Bash", command="podman " + " ".join(f"--o{n} v{n}" for n in range(17)) + " ps")
+    for command in ("docker -c default ps", "docker --context default ps", "docker -c default run --rm alpine true",
+                    "docker --context=default run --rm alpine true", "docker -D run --rm alpine true",
+                    "podman --root /tmp/r ps", "podman --root=/tmp/r run --rm alpine true",
+                    "podman --root /tmp/r run --rm alpine true",
+                    f'podman --remote run --rm -v "$(pwd)/{M}build/out:/out" alpine true',
+                    f'docker --unknown run --rm -v "$(pwd)/{M}build/out:/out" alpine cp /x /out',
+                    f'docker -c default run --rm -v "$(pwd)/{M}build/out:/out" alpine true',
+                    "podman " + " ".join(f"--o{n}=v{n}" for n in range(17)) + " ps",
+                    "podman " + " ".join(f"--o{n} v{n}" for n in range(14)) + " ps",
+                    "docker compose --dry-run ps", "docker-compose -c default ps",
+                    "docker-compose logs app_$(whoami)", "docker-compose -f $(pwd)/c.yml logs web",
+                    "podman-compose logs app_$(whoami)", "docker compose --unknown=x logs app_$(whoami)",
+                    # no subcommand at all; a command that is no container tool is not read for its options
+                    "docker --version", "podman --remote", "docker-compose --verbose", "docker compose -f $(pwd)/c.yml",
+                    "true " + " ".join(f"--o{n} v{n}" for n in range(17)),
+                    # an option the guard knows leaves one reading: its value and a flag's neighbour are no subcommand
+                    "docker -D run --rm alpine cp /x gauntlet/y", "docker-compose -p proj logs app_$(whoami)",
+                    "docker --config cp logs $(docker ps -lq)",
+                    # a reading reached by two ways counts once: ten readings here, twenty ways to reach them
+                    "docker --a 1 --b 2 --c 3 compose --d ps --e ps --f ps ps",
+                    "docker --a compose --d ps --e ps --f ps --g ps ps",
+                    "docker compose --unknown ps logs web", "docker compose --unknown ps logs app_$(whoami)",
+                    "podman --root a --runroot b run --rm alpine cp /x /out"):
+        expect_allow(repo, f"container global option control: {command}", "main", "Bash", command=command)
+    # --- 4. off is a boolean spelled off only where git reads a boolean; a command or a refspec is off when empty
+    for command in ("git -c diff.external=0 diff", "git -c core.sshCommand=0 fetch origin",
+                    "git config filter.x.clean 0", "git config remote.origin.push 0",
+                    "git -c credential.helper=false fetch", "git -c credential.https://example.com.helper=no fetch",
+                    "git -c filter.x.smudge=off checkout .", "git -c remote.origin.push=no push",
+                    "git -c diff.external=' ' diff", "git config core.sshCommand false",
+                    "git -c core.fsmonitor=/tmp/hook status", "git -c remote.origin.mirror=yes push"):
+        expect_deny(repo, f"git config off value: {command}", "main", "Bash", command=command)
+    for command in ("git -c core.fsmonitor=false status", "git -c core.fsmonitor=0 status",
+                    "git -c core.fsmonitor=' No ' status", "git -c diff.external= diff",
+                    "git -c remote.origin.mirror=false push", "git -c remote.origin.mirror=off push",
+                    "git -c credential.helper= fetch", "git -c core.sshCommand= fetch origin",
+                    "git config remote.origin.mirror false", "git -c remote.origin.push= push"):
+        expect_allow(repo, f"git config off value control: {command}", "main", "Bash", command=command)
+    # --- 8. compose config / convert only print - unless -o / --output names a file: that file is written
+    for agent, command in (("main", "docker compose config -o gauntlet/config/checkstyle.xml"),
+                           ("main", "docker compose config --output CLAUDE.md"),
+                           ("main", "docker compose config --output=CLAUDE.md"),
+                           ("main", "docker compose convert -ogauntlet/x.yml"),
+                           ("main", "docker compose convert -o=gauntlet/x.yml"),
+                           ("main", "docker compose config -qo gauntlet/x.yml"),
+                           ("main", "docker compose -f c.yml config --format json -o .claude/settings.json"),
+                           ("main", "docker-compose config -o gauntlet/x.yml"),
+                           ("main", "podman compose config -o gauntlet/x.yml"),
+                           ("main", "docker compose convert -o $(pwd)/x.yml"),
+                           ("main", "docker compose config --output $(mktemp)"),
+                           ("main", "docker compose -f $(pwd)/c.yml config -o /tmp/c.yml"),
+                           ("main", "podman-compose config -o $(pwd)/x.yml"),
+                           ("reviewer", f"docker compose config -o {M}build/c.yml"),
+                           ("hardener", f"docker compose config -o {M}src/main/resources/c.yml"),
+                           ("main", "docker compose config --output /tmp/c.yml -o gauntlet/x.yml"),
+                           ("main", "docker compose config -o /tmp/a.yml -o gauntlet/b.yml"),
+                           ("main", "docker compose config --output=build/a=/../../gauntlet/x.yml")):
+        expect_deny(repo, f"compose output: {agent} {command}", agent, "Bash", command=command)
+    for agent, command in (("main", "docker compose config"), ("main", "docker compose -f $(pwd)/c.yml config"),
+                           ("main", "docker compose config -o /tmp/c.yml"),
+                           ("main", f"docker compose config -o {M}build/c.yml"),
+                           ("main", "docker compose config --format json"), ("main", "docker compose config -q"),
+                           ("main", "docker compose -f $(pwd)/c.yml convert --no-interpolate"),
+                           ("main", "docker compose logs -o"),
+                           # after `--` and after the value of an option the words are services, not options
+                           ("main", "docker compose config -- -o gauntlet/x.yml"),
+                           ("main", "docker compose config --output -o gauntlet/x.yml"),
+                           ("main", "docker compose config -o -o gauntlet/x.yml"),
+                           ("main", "docker compose config -o -- gauntlet"),
+                           ("main", "docker compose config -o /tmp/c.yml gauntlet"),
+                           ("main", "docker compose config -o /tmp/a.yml -o /tmp/b.yml"),
+                           ("reviewer", "docker compose config -o /tmp/c.yml"),
+                           ("reviewer", "docker compose config")):
+        expect_allow(repo, f"compose output control: {agent} {command}", agent, "Bash", command=command)
+    # --- the mounts a compose file declares and the subcommands that name no file: what tests/mutation_guard.py found
+    #     unpinned in docker_mount_violation when round 3 split it (the old checks mount `/`, which the daemon-socket
+    #     rule refuses first). podman-compose is judged like docker-compose
+    service = "services:\n  web:\n    image: alpine\n    volumes:\n"
+    files = {"compose-kit.yml": service + "      - ./gauntlet:/kit\n",
+             "compose-kit-ro.yml": service + "      - ./gauntlet:/kit:ro\n",
+             "compose-out.yml": service + f"      - ./{M}build/out:/out\n",
+             "compose-ro-then-rw.yml": service + f"      - ./gauntlet:/kit:ro\n      - ./CLAUDE.md:/claude.md\n",
+             "compose-var.yml": service + "      - ${DATA_DIR}/x:/x\n",
+             "compose-sock.yml": service + "      - /var/run/docker.sock:/var/run/docker.sock\n",
+             "compose-include.yml": "include:\n  - other.yml\n" + service + f"      - ./{M}build/out:/out\n"}
+    for name, text in files.items():
+        write(repo, name, text)
+    try:
+        for command in ("docker compose -f compose-kit.yml up -d", "docker-compose -f compose-kit.yml up -d",
+                        "podman-compose -f compose-kit.yml up -d", "podman compose -f compose-kit.yml up -d",
+                        "docker compose -f compose-ro-then-rw.yml up -d",
+                        "docker compose -f compose-out.yml run --rm -v ./gauntlet:/kit web true",
+                        "podman-compose -f compose-out.yml run --rm -v ./gauntlet:/kit web true",
+                        # only config and convert write the file of -o: `up` still mounts what its file says
+                        "docker compose -f compose-kit.yml up -d --output /tmp/x.yml",
+                        "docker-compose -f compose-kit.yml up -d -o /tmp/x.yml",
+                        "docker compose cp web:/x gauntlet/hooks/x.py", "docker-compose cp web:/x gauntlet/hooks/x.py",
+                        "podman-compose cp web:/x gauntlet/hooks/x.py"):
+            expect_deny(repo, f"compose file: {command}", "main", "Bash", command=command)
+        for texts, command in ((("unexpanded variables",), "docker compose -f compose-var.yml up -d"),
+                               (("daemon socket",), "docker compose -f compose-sock.yml up -d"),
+                               (("include/extends",), "docker compose -f compose-include.yml up -d"),
+                               (("unexpanded shell syntax",), "COMPOSE_FILE=$X docker compose up -d"),
+                               (("docker stack may mount",), "docker stack deploy -c stack.yml app"),
+                               (("podman kube play may mount",), "podman kube play pod.yml"),
+                               (("docker kube play may mount",), "docker --config /tmp/c kube play pod.yml"),
+                               (("podman play may mount",), "podman play kube pod.yml")):
+            expect_reason(repo, f"compose file: {command} names its reason", texts, "main", "Bash", command=command)
+        for command in ("docker compose -f compose-kit-ro.yml up -d", "docker compose -f compose-out.yml up -d",
+                        "docker-compose -f compose-out.yml up -d", "podman-compose -f compose-out.yml up -d",
+                        "podman-compose -f compose-kit-ro.yml up -d", "podman-compose ps",
+                        "docker compose -f compose-out.yml run --rm web true",
+                        f"docker compose -f compose-out.yml run --rm -v ./{M}build/tmp:/t web true",
+                        f"docker compose cp web:/x {M}build/out/x", f"docker-compose cp web:/x {M}build/out/x",
+                        "podman kube down pod.yml", "podman kube generate web", "docker", "podman-compose",
+                        "docker-compose --debug rm -f $(docker ps -aq)"):
+            expect_allow(repo, f"compose file control: {command}", "main", "Bash", command=command)
+    finally:
+        for name in files:
+            os.remove(os.path.join(repo, name))
+    # an option the guard does not know before a word with a substitution: the word may be the subcommand
+    for command in ("docker -f c.yml $(echo run) -v /:/host alpine true",
+                    "docker --compatibility build -t img:$(date +%s) ."):
+        expect_deny(repo, f"container global option: {command}", "main", "Bash", command=command)
+    expect_allow(repo, "container global option control: docker --debug build -t img:$(date +%s) .", "main", "Bash",
+                 command="docker --debug build -t img:$(date +%s) .")
 
 
 # Revision 4.5: what the other agent tools read as their own instructions, roles, settings, hooks and skills
@@ -16956,6 +17340,38 @@ def logged_green_tests(repo):
         os.remove(os.path.join(repo, "build/slow"))
         check("logged green: --timeout 1 stops a slow run, --timeout 0 sets no limit",
               r1.returncode == 124 and r0.returncode == 0, r1.stderr + r0.stderr)
+    # The third review of the pull request. --log is given once (argparse keeps the last one, the guard judged the
+    # first) and names no file in the user's configuration of an agent tool - the Gradle output over
+    # ~/.claude/settings.json switched the hooks off
+    home = os.path.join(root, "home-of-the-run")
+    settings = os.path.join(home, ".claude", "settings.json")
+    os.makedirs(os.path.dirname(settings))
+    with open(settings, "w") as f:
+        f.write("{}")
+    first, module = os.path.join(root, "first.log"), MODULES[0] if MODULES else "."
+    before = calls()
+    for name, logs in (("--log twice", ("--log", first, "--log", settings)),
+                       ("--log= and --lo", ("--log=" + first, "--lo", os.path.join(root, "second.log"))),
+                       ("--log in ~/.claude", ("--log", settings)),
+                       ("--log next to the settings", ("--log", os.path.join(home, ".claude", "run.log")))):
+        r = run_hook(repo, "stop_gate.py", {}, env={"HOME": home},
+                     args=("--run-logged", "gauntletFast", "--module", module, *logs))
+        with open(settings) as f:
+            untouched = f.read() == "{}" and not os.path.exists(first) and os.listdir(os.path.dirname(settings)) == [
+                "settings.json"]
+        check(f"logged green: {name} is refused before Gradle", r.returncode == 2 and calls() == before and untouched,
+              r.stderr)
+    # ... and a red run takes with it the stamps of the tasks that cover its task and of those it covers
+    for green, red in (("gauntlet", "gauntletFast"), ("gauntletFast", "gauntlet")):
+        write(repo, order, f"package x; class Order {{ int {green}Then{red}; }}\n")
+        g = logged(green, timeout=0)
+        write(repo, M + "build/gauntlet/fake-exit", "1")
+        r = logged(red, timeout=0)
+        before = calls()
+        s = stop()
+        os.remove(os.path.join(repo, M + "build/gauntlet/fake-exit"))
+        check(f"logged green: a red {red} takes the stamp of the green {green} with it",
+              g.returncode == 0 and r.returncode != 0 and s.returncode == 2 and calls() > before, r.stderr + s.stderr)
     for b in builds:
         write(repo, b + "gradlew", FAKE_GRADLEW)
     git(repo, "checkout", "-q", "--", ".")
@@ -17511,21 +17927,27 @@ cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 # java.util.Properties in gauntlet.gradle and in CI): a reader of its own took only `=`, and `baseRef: origin/x`
 # fetched and reported the wrong branch. -I keeps modules of the project directory out of the import, -B keeps
 # bytecode out of gauntlet/.
-base=$(python3 -I -B -c 'import sys; sys.path.insert(0, "gauntlet/hooks"); import stop_gate; print(stop_gate.properties().get("baseRef", ""))' 2>/dev/null)
-base=${base:-origin/main}
-remote=${base%%/*}
-branch=${base#*/}
+# The same call places the base as guard.py and the Stop hook do (stop_gate.session_base): its full ref name, the
+# remote that holds it - the longest configured remote that fits - and the branch there. Cutting baseRef at its first
+# `/` made the remote `refs` of refs/remotes/origin/main and `up` of up/stream/main (a remote named up/stream): the
+# fetch below fetched nothing, and the WARNING named a command that could not work. No remote = a local branch, or a
+# name no configured remote holds: nothing to fetch.
+{ IFS= read -r base; IFS= read -r full; IFS= read -r remote; IFS= read -r branch; } < <(
+  python3 -I -B -c 'import sys; sys.path.insert(0, "gauntlet/hooks"); import stop_gate; print("\n".join(stop_gate.session_base()))' 2>/dev/null)
+# the reader failed (it printed nothing): the default base
+[ -n "$full" ] || { base=origin/main; full=$base; remote=origin; branch=main; }
 
 # The cloud flag is read in one way here and in stop_gate.py (strip, lower): true / TRUE / " true " alike.
 normal() { printf '%s' "$1" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]'; }
 cloud=$(normal "${CLAUDE_CODE_REMOTE:-}")
 
-reachable() { git merge-base HEAD "$base" >/dev/null 2>&1; }
+# by its full name: a branch or a tag named origin/main does not stand in for the remote-tracking branch
+reachable() { git merge-base HEAD "$full" >/dev/null 2>&1; }
 
 # An explicit refspec: a single-branch clone's configured refspec would not create origin/<base>.
 fetch_base() { git fetch --quiet "$remote" "+refs/heads/$branch:refs/remotes/$remote/$branch" >/dev/null 2>&1; }
 
-if [ "$cloud" = "true" ] && [ "$remote" != "$base" ] && ! reachable; then
+if [ "$cloud" = "true" ] && [ -n "$remote" ] && ! reachable; then
   fetch_base || true
   if ! reachable && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
     git fetch --quiet --unshallow "$remote" >/dev/null 2>&1 || git fetch --quiet --deepen=1000 "$remote" >/dev/null 2>&1 || true
@@ -17600,7 +18022,12 @@ sizing_part=""
 if reachable; then
   echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part. Process: gauntlet/CLAUDE.md"
 else
-  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone) or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}"
+  if [ -n "$remote" ]; then
+    hint="Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone)"
+  else
+    hint="No configured remote holds $base (a local branch, or a name git cannot place here), so there is nothing to fetch: check baseRef in gauntlet/config/gauntlet.properties and the remotes of this clone (in a shallow clone run 'git fetch --unshallow' first)"
+  fi
+  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}"
 fi
 exit 0
 
@@ -17636,7 +18063,8 @@ warns instead, so a session can never loop forever.
 A green `--run-logged` run counts as the gate's own: it leaves its stamp in the hook's state directory
 (.git/gauntlet-hook, where the agent does not write), and the gate takes it instead of running Gradle again when the
 task covers the gate's (gauntlet covers gauntletFast and mutationGate), every affected build has the stamped content
-and Gradle would get the same program and environment. A stamp next to the log (/tmp) is never taken.
+and Gradle would get the same program and environment. A stamp next to the log (/tmp) is never taken. --log is given
+once, and names a file outside the repository and outside the user's configuration of the agent tools (USER_CONFIG).
 
 Humans can switch it off for a session:  GAUNTLET_STOP_HOOK=off (environment variable at start-up)
 Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
@@ -17747,6 +18175,19 @@ ENVIRONMENT_FAILURE_LINE = re.compile(
 )
 
 
+class GivenOnce(argparse.Action):
+    """An option that may be given once, in every spelling argparse takes for it (--log x, --log=x, the prefix --lo).
+    Of several argparse keeps the last, and guard.py judges the first: `--log /tmp/ok.log --log <a protected file>`
+    passed the guard and wrote the second."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest, None) is not None:
+            name = self.option_strings[0]
+            parser.exit(2, f"gauntlet: {name} is given more than once (a prefix such as {name[:-1]} counts too): "
+                           f"name one file.\n")
+        setattr(namespace, self.dest, values)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--record-start", action="store_true")
@@ -17762,7 +18203,8 @@ def main():
     ap.add_argument("--verify-ran", metavar="TASK", help="judge the Gradle output in --log: did it run every gate task of TASK")
     ap.add_argument("--classify-run", metavar="TASK", help="classify the Gradle run in --log into pass, fail or infra_error")
     ap.add_argument("--exit-code", type=int, default=0, help="the exit code of Gradle for --classify-run")
-    ap.add_argument("--log", help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
+    ap.add_argument("--log", action=GivenOnce,
+                    help="the Gradle output that --run-logged / --verify-green / --verify-ran / --classify-run uses")
     opts = ap.parse_args()
     if opts.list and opts.diff_digest is None:
         sys.stderr.write("gauntlet: --list requires --diff-digest <base>\n")
@@ -17925,8 +18367,7 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 def fallback_baseline():
     """The commit a session without a recorded baseline is judged against: the merge base of HEAD and the base branch,
     named by its full ref (full_base_ref) - or the empty tree, so that every watched file counts as changed."""
-    base = full_base_ref(properties().get("baseRef", "").strip() or "origin/main",
-                         lambda *a: subprocess.run(["git", *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
+    base = full_base_ref(properties().get("baseRef", "").strip() or "origin/main", run_git)
     merge_base = git("merge-base", base, "HEAD")
     return merge_base or git("hash-object", "-t", "tree", os.devnull) or EMPTY_TREE
 
@@ -18218,6 +18659,14 @@ def covering_tasks(task):
     return [task] + [project + t for t in GATE_TASKS if t != clean and clean in gate_tasks(t)]
 
 
+def covered_tasks(task):
+    """The task paths a run of `task` runs all the gates of, in the same Gradle project: gauntletFast and mutationGate
+    for gauntlet."""
+    clean = task.rsplit(":", 1)[-1]
+    project = task[:len(task) - len(clean)]
+    return [project + t for t in GATE_TASKS if t != clean and t in gate_tasks(clean)]
+
+
 def logged_green(state, task, modules):
     """True when every module has a stamp of a green --run-logged run of a covering task in the hook's state
     directory, made on exactly its current content (module_tree_fingerprint), with exit code 0 and the same program
@@ -18401,9 +18850,12 @@ def module_tree_fingerprint(module):
 def module_tree_state(module):
     """(fingerprint, stampable). A symlink counts by where it points AND by the content there - the gate's own
     last-green fingerprint reads through links too -, so a change behind the link changes the fingerprint; a link
-    that leaves the repository makes the tree unstampable: its content is no part of the tree a stamp could bind."""
+    that leaves the repository makes the tree unstampable: its content is no part of the tree a stamp could bind.
+    The merge base is taken with the base by its full ref name (full_base_ref), as fallback_baseline and --diff-digest
+    take it: a branch or tag named origin/main stood in for the remote-tracking branch, and a move of the real base
+    left the fingerprint - and a stamp - as it was."""
     props = module_properties(module) if MODULES else properties()
-    base_ref = props.get("baseRef", "").strip() or "origin/main"
+    base_ref = full_base_ref(props.get("baseRef", "").strip() or "origin/main", run_git)
     merge_base = git("merge-base", base_ref, "HEAD")
     top = os.path.realpath(git("rev-parse", "--show-toplevel") or ".")
     stampable = True
@@ -18551,8 +19003,12 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
     remove(stamp_path_for(log_abs))
     state = state_dir()
     own = logged_green_file(state, task, module) if state else None
-    if own:
-        remove(own)             # a read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
+    # The stamps this run puts in question go before it: its own, those of the tasks that cover it - a green gauntlet
+    # stamped earlier answered for a gauntletFast that is red now on the same tree - and those of the tasks it covers:
+    # a red gauntlet is the newest word on its gauntletFast as well. A green run writes its own stamp again. A
+    # read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
+    for related in covering_tasks(task) + covered_tasks(task) if state else []:
+        remove(logged_green_file(state, related, module))
     started = clock_ns()
     tree_before, linked_inside = module_tree_state(module)
     environment = gradle_environment(module)
@@ -18575,9 +19031,10 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
 def unusable_log(log_abs):
     """Why --run-logged must not write its log (and the stamp next to it) there, or None. The log goes to a place of
     its own: not into a work tree of the repository or its git directory - the hook's state (<session>.start,
-    last-red-*, the stamps), a kit file, the code a role must not write -, not into a directory that does not exist
-    (none is created), not over anything that is no regular file of its own (a link, a hard link, a directory, a
-    device)."""
+    last-red-*, the stamps), a kit file, the code a role must not write -, not into the user's configuration of the
+    agent tools that the guard protects outside the repository (USER_CONFIG: the Gradle output over
+    ~/.claude/settings.json switched the hooks off), not into a directory that does not exist (none is created), not
+    over anything that is no regular file of its own (a link, a hard link, a directory, a device)."""
     real = os.path.realpath(log_abs)
     roots = []
     for line in git("worktree", "list", "--porcelain").splitlines():
@@ -18592,6 +19049,12 @@ def unusable_log(log_abs):
     for root in (os.path.realpath(r) for r in roots if r):
         if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
             return f"it is inside {root} (the repository or its git directory)"
+    for path in (log_abs, stamp_path_for(log_abs)):
+        place = user_config_holding(os.path.realpath(path))
+        if place:
+            return (f"{path} lies in {place}, the user's configuration outside the repository that the guard "
+                    f"protects (settings of an agent tool, of Gradle or of the Gauntlet: a write there could switch "
+                    f"the hooks off)")
     if not os.path.isdir(os.path.dirname(real)):
         return "its directory does not exist"
     for path in (log_abs, stamp_path_for(log_abs)):
@@ -18600,6 +19063,80 @@ def unusable_log(log_abs):
         if os.path.lexists(path) and os.lstat(path).st_nlink > 1:
             return f"{path} exists under another name too (a hard link)"
     return None
+
+
+# The user's configuration outside the repository that guard.py keeps every agent out of - its USER_CONFIG, the same
+# places in the same order (tests/test_hooks_stop_gate.py compares the two tables and what they decide): "~/..." or
+# "/etc/...", or "$NAME[/subpath]" for the place an environment variable moves it to, each with the subdirectories
+# that are the tool's own session data. The place itself and everything under it count, in any letter case.
+USER_CONFIG = (
+    ("~/.claude", ()), ("~/.codex", ()), ("$CODEX_HOME", ()), ("/etc/codex", ()), ("~/.gemini", ()), ("~/.agents", ()),
+    ("~/.grok", ("sessions", "worktrees")), ("$GROK_HOME", ("sessions", "worktrees")), ("/etc/grok", ()),
+    ("~/.kimi-code", ("sessions",)), ("$KIMI_CODE_HOME", ("sessions",)), ("~/.qwen", ()), ("$QWEN_HOME", ()),
+    ("/etc/qwen-code", ()), ("$QWEN_CODE_SYSTEM_SETTINGS_PATH", ()), ("$QWEN_CODE_SYSTEM_DEFAULTS_PATH", ()),
+    ("$QWEN_CODE_HOOK_APPROVALS_PATH", ()), ("~/.config/gauntlet", ()), ("$XDG_CONFIG_HOME/gauntlet", ()),
+    ("~/.gradle/gradle.properties", ()), ("~/.gradle/init.gradle", ()), ("~/.gradle/init.gradle.kts", ()),
+    ("~/.gradle/init.d", ()), ("$GRADLE_USER_HOME/gradle.properties", ()), ("$GRADLE_USER_HOME/init.gradle", ()),
+    ("$GRADLE_USER_HOME/init.gradle.kts", ()), ("$GRADLE_USER_HOME/init.d", ()), ("~/.env", ()),
+)
+
+
+def within(path, root):
+    """path relative to root when it is root or lies under it, the names compared in any letter case; else None."""
+    if not root:
+        return None
+    stripped = root.rstrip(os.sep)
+    if not stripped:
+        if not path.startswith(os.sep):
+            return None
+        rest = path.lstrip(os.sep)
+        return "." if not rest else rest
+    p, r = path.lower(), stripped.lower()
+    if p == r:
+        return "."
+    return path[len(r) + 1:] if p.startswith(r + os.sep) else None
+
+
+def user_config_place(entry, home=None):
+    """The real path of a place of USER_CONFIG, or None when its environment variable is not set or names what cannot
+    be held as configuration: a relative path, or a directory that holds the home directory or the project. `home`
+    stands for ~ instead of $HOME."""
+    if not entry.startswith("$"):
+        return os.path.realpath(os.path.expanduser(entry) if home is None else home + entry[1:])
+    name, _, suffix = entry[1:].partition("/")
+    value = os.environ.get(name, "")
+    expanded = os.path.expanduser(value)
+    if not value or not os.path.isabs(expanded):
+        return None
+    place = os.path.realpath(os.path.join(expanded, suffix) if suffix else expanded)
+    for inside in (os.path.expanduser("~"), os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()):
+        if within(os.path.realpath(inside), place) is not None:
+            return None
+    return place
+
+
+def user_config_holding(real):
+    """The place of USER_CONFIG that holds the real path `real`, or None: guard.py's user_config_violation - and the
+    same places under the home directory of the account, where $HOME names another one: the guard reads the path with
+    its own HOME, this run has the one of its command line (`HOME=/tmp/x stop_gate.py --run-logged ...`)."""
+    for entry, own_data in USER_CONFIG:
+        places = [user_config_place(entry)]
+        if entry.startswith("~") and account_home():
+            places.append(user_config_place(entry, account_home()))
+        for place in places:
+            inner = within(real, place) if place else None
+            if inner is not None and inner.split(os.sep, 1)[0].lower() not in own_data:
+                return entry
+    return None
+
+
+def account_home():
+    """The home directory the system records for the user of this process, or None (no such record, no pwd module)."""
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_dir or None
+    except (ImportError, KeyError, AttributeError):
+        return None
 
 
 def verify_green(task, log_arg=None, module_arg=None):
@@ -18642,20 +19179,58 @@ def verify_green(task, log_arg=None, module_arg=None):
     return 1
 
 
-def full_base_ref(base_ref, run_git):
+def run_git(*args):
+    """git in the current directory for full_base_ref: the CompletedProcess. A git that cannot be started answers like
+    one that failed - no exception ends the hook."""
+    try:
+        return subprocess.run(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return subprocess.CompletedProcess(args, 127, b"", b"")
+
+
+def configured_remotes(run_git):
+    listing = run_git("remote")
+    return listing.stdout.decode("utf-8", "replace").split() if listing.returncode == 0 else []
+
+
+def full_base_ref(base_ref, run_git, remotes=None):
     """The base as a full ref name, so that a branch or tag named origin/main does not stand in for the remote-tracking
     branch: refs/... as written; <remote>/<branch> of a configured remote -> refs/remotes/<remote>/<branch>; a local
     branch -> refs/heads/<name>; else as written. The same rule as guard.py and report_check.py. run_git(*args) runs
     git in the repository and returns the CompletedProcess."""
     if base_ref.startswith("refs/"):
         return base_ref
-    listing = run_git("remote")
-    remotes = listing.stdout.decode("utf-8", "replace").split() if listing.returncode == 0 else []
+    remotes = configured_remotes(run_git) if remotes is None else remotes
     if any(base_ref.startswith(r + "/") for r in remotes):
         return "refs/remotes/" + base_ref
     if run_git("show-ref", "--verify", "--quiet", "refs/heads/" + base_ref).returncode == 0:
         return "refs/heads/" + base_ref
     return base_ref
+
+
+def base_remote_branch(full, base_ref, remotes):
+    """(remote, branch) of the base branch from its full ref name: refs/remotes/<remote>/<branch> with the longest
+    configured remote that fits (a remote may be named up/stream), refs/heads/<branch> with no remote. A base the
+    repository cannot place keeps the old reading: what follows the first `/`. The same rule as guard.py."""
+    if full.startswith("refs/remotes/"):
+        rest = full[len("refs/remotes/"):]
+        remote = max((r for r in remotes if rest.startswith(r + "/")), key=len, default=None) or rest.split("/", 1)[0]
+        return remote, rest[len(remote) + 1:]
+    if full.startswith("refs/heads/"):
+        return None, full[len("refs/heads/"):]
+    return None, base_ref.split("/", 1)[1] if "/" in base_ref else base_ref
+
+
+def session_base():
+    """What session_start.sh needs of baseRef, a value per line: the base as written (origin/main when unset or
+    empty), its full ref name, the remote that holds it and its branch there. The remote is empty for a local branch
+    and for a base no configured remote places (refs/remotes/gone/main too): there is nothing to fetch it from, and
+    a name that is no remote would be fetched as a path."""
+    base = properties().get("baseRef", "").strip() or "origin/main"
+    remotes = configured_remotes(run_git)
+    full = full_base_ref(base, run_git, remotes)
+    remote, branch = base_remote_branch(full, base, remotes)
+    return [base, full, remote if remote in remotes else "", branch]
 
 
 def diff_digest(base_ref, list_paths=False, since_ref=None):

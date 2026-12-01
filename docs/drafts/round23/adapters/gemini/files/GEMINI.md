@@ -57,6 +57,8 @@
   с `TypeName` = имя роли (`Workspace: inherit` в облачной среде, где `branch` не поддерживается; `Workspace: branch` для
   reviewer локально, если инструмент её даёт; при внешнем CLI или ручной передаче шаг 7 идёт по `gauntlet/subagents.md`, п. 5.6).
   Других сабагентов в сессии шага не создавай (`define_subagent`, `run_workflow`, `/swarm`): процесс уже многоагентный (метод, п. 17).
+  Роли и карточки читают `gauntlet/config/role-policy.md`, если он есть (проектные правила ролей, только строже набора);
+  правила для тебя проект держит в этом `GEMINI.md` и в `<модуль>/CLAUDE.md`.
 - **Ожидание роли.** Дождись итогового сообщения роли и прочитай его целиком. Роль упала, вернула пустой или
   обрезанный итог — запусти её снова с тем же заданием; не делай её работу сам и не пересказывай за неё.
 - **Приёмка итога роли.** Имена файлов сверяй с `git status --short`, числа мутантов и статусы гейтов — с выводом
@@ -71,18 +73,25 @@
 - **Ответ внешнему ревьюеру** начинается строкой «Ответ Antigravity (Gemini 4 Carbon) на комментарий <ревьюер>»
   (с номером или датой) вместо «Ответ Claude Code …»; подставь свою модель, если она другая.
 - **Окружение.** agy запускают из корня репозитория с `ORG_GRADLE_PROJECT_publicRepositories=true`: иначе сборка
-  пойдёт в корпоративный реестр, а хуки не найдут задач набора. Гейты запускай на переднем плане с перенаправлением
-  в файл (`> /tmp/gauntlet-fast.log 2>&1`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`, без `| tee`): ход не должен кончиться, пока команда идёт, и лог не должен забивать контекст.
+  пойдёт в корпоративный реестр, а хуки не найдут задач набора.
+- **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3): он
+  пишет вывод Gradle в лог (`/tmp/gauntlet-fast.log`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`; в контекст —
+  только `grep` по логу) и на зелёном прогоне оставляет штамп. Stop-хук (`agy_hooks.py` → `stop_gate.py`) засчитывает
+  такой прогон как свой и Gradle не запускает, если содержимое с прогона не менялось, а окружение Gradle (`JAVA_HOME`,
+  `ORG_GRADLE_*`, `GRADLE_OPTS` …) то же, что у хука; `gauntlet` покрывает `gauntletFast` и `mutationGate`. Запускай
+  только на переднем плане (без `&`, `nohup`, `| tee`) и не заканчивай ход, пока прогон идёт: headless-ход agy
+  кончается и при ещё идущей команде (antigravity-cli #1044), а Stop-хук запустит свой Gradle в тот же `build/`.
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
 
-1. Выполни сам (из каталога модуля, если задан `module`)
-   `./gradlew gauntletFast --continue --console=plain > /tmp/gauntlet-fast.log 2>&1` и приложи к
-   отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка `> Task …`
-   у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
+1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log`
+   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
+   `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
    `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`, `cpdReport`, `dryGate`) и итог;
-   рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с `mutationGate`, в
-   финале — с `gauntlet`.
+   рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с `… --run-logged
+   mutationGate --log /tmp/mutation-gate.log --timeout 3300`, в финале (шаг 8) — с `… --run-logged gauntlet --log
+   /tmp/gauntlet-full.log --timeout 0` (`--timeout 0` — без лимита времени).
 2. Нет строки задачи, есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
 

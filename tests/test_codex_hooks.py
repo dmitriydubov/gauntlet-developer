@@ -810,6 +810,36 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertIn("symbol_map.py", text)
                 self.assertIn("--since", text)
 
+    def test_all_five_adapters_run_gates_logged_and_every_role_reads_role_policy(self):
+        """4.15.0: the gates run through stop_gate.py --run-logged (the hardener's mutationGate with --timeout 3300,
+        step 8 with --timeout 0), and every role and card an adapter defines reads gauntlet/config/role-policy.md."""
+        import glob
+        adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
+        mutation = "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300"
+        final = "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0"
+
+        def flat(path):
+            return " ".join(kit.read(path).split())     # a command wrapped over two lines is still the command
+
+        for adapter_doc in ("codex.md", "gemini.md", "grok.md", "kimi.md", "qwen.md"):
+            with self.subTest(doc=adapter_doc):
+                text = flat(os.path.join(adapters_root, adapter_doc))
+                for needle in (mutation, final, "gauntlet/config/role-policy.md"):
+                    self.assertTrue(needle in text, f"{adapter_doc}: no {needle!r}")
+        for hardener in ("codex/files/.codex/agents/hardener.toml", "gemini/files/.agents/agents/hardener/agent.md",
+                         "qwen/files/.qwen/agents/hardener.md"):
+            with self.subTest(hardener=hardener):
+                self.assertTrue(mutation in flat(os.path.join(adapters_root, hardener)), f"{hardener}: no {mutation!r}")
+        roles = {"codex": "files/.codex/agents/*.toml", "gemini": "files/.agents/agents/*/agent.md",
+                 "grok": "files/.grok/agents/*.md", "kimi": "files/agents/gauntlet-card-*.md",
+                 "qwen": "files/.qwen/agents/*.md"}
+        for adapter, pattern in roles.items():
+            paths = sorted(glob.glob(os.path.join(adapters_root, adapter, pattern)))
+            self.assertGreaterEqual(len(paths), 5, f"{adapter}: {pattern}")
+            for path in paths:
+                with self.subTest(role=os.path.relpath(path, adapters_root)):
+                    self.assertTrue("gauntlet/config/role-policy.md" in kit.read(path), f"{path}: no role-policy.md")
+
     def test_grok_hooks_blocks_direct_claude_tool_names(self):
         grok_bridge = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "grok", "grok_hooks.py")
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.project, GROK_WORKSPACE_ROOT=self.project)

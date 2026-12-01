@@ -154,6 +154,7 @@
 
 ## После мержа
 `git fetch origin && git worktree add /tmp/gauntlet-check-<N> origin/<основная>`; в этой копии
-`./gradlew gauntlet --continue --console=plain` в режиме набора по умолчанию (Docker поднят) — строки `> Task …` и итог в
-план. Код смерженного PR — против его описания и спецификации; остатки (что не вошло, что отложено) — в план. Нарушения в
-файлах будущих шагов при `scope=all` — не дефект этого PR.
+`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+/tmp/gauntlet-check-<N>.log --timeout 0` в режиме набора по умолчанию (Docker поднят; лог — вне рабочей копии) —
+строки `> Task …` из лога и итог в план. Код смерженного PR — против его описания и спецификации; остатки (что не
+вошло, что отложено) — в план. Нарушения в файлах будущих шагов при `scope=all` — не дефект этого PR.

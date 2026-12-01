@@ -56,6 +56,16 @@
   `apply_patch` из оболочки с патчем из файла, переменной или stdin хук отклоняет — он не видит, что тот
   меняет. Красный Stop-хук возвращает тебе падения новым сообщением — чини причины, а не спорь с хуком;
   после 3 попыток он отпускает, и тогда работа НЕ сделана — так и пиши.
+- **Прогон гейтов.** Гейт гоняй через `stop_gate.py --run-logged`, а не прямым `./gradlew` (`gauntlet/CLAUDE.md`,
+  «Гейты»): шаг 5 — `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast
+  --log /tmp/gauntlet-fast.log`, шаг 8 — `… --run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0`
+  — без лимита времени); `hardener` гоняет `… --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`.
+  Вердикт бери `grep` по логу (раздел 6). «Дольше предела Bash — в фоне» из `gauntlet/CLAUDE.md` — механика Claude Code; в
+  Codex прогон, который идёт в фоне (`exec_command` / `write_stdin`), дождись до конца и только потом заканчивай ход:
+  Stop-хук гоняет Gradle в тот же каталог сборки. Штамп в `.git/gauntlet-hook`, который Stop-хук засчитывает как свой
+  зелёный прогон, команда в песочнице Codex не оставит (`.git/` там только для чтения): Stop-хук и `SubagentStop`
+  hardener'а идут вне песочницы и прогонят гейт сами. Лог и штамп рядом с ним (его сверяет `reviewer` через
+  `--verify-green`) остаются.
 - **Роли.** `specifier`, `hardener`, `reviewer` — свои агенты Codex (`.codex/agents/*.toml`). Вызывай пишущие роли и (при
   маршруте ревьюера «свои») `reviewer` через `spawn_agent` с `agent_type` = имя роли и без истории родителя: `fork_turns:
   "none"` (в инструменте v2 по умолчанию `all` — вся история; хук отклонит такой вызов) или, в инструменте v1,
@@ -65,6 +75,10 @@
   Если же в твоей среде (например, Codex Cloud или недоверенный проект без загрузки `.codex/agents/`) схема
   инструмента `spawn_agent` вообще не принимает `agent_type` или не видит эти роли, **не останавливайся с вопросом
   координатору** — см. раздел 3, п. 4. Других субагентов в сессии шага не создавай: процесс уже многоагентный.
+  Проектные правила ролей — `gauntlet/config/role-policy.md`, если он есть: каждая роль и карточка читает его сама и
+  соблюдает как дополнительные ограничения (ослабить правила набора он не может, при конфликте действует более строгое
+  правило). Правила для тебя (основной сессии) проект держит в своих `AGENTS.md` и `CLAUDE.md` (корневом и
+  `<модуль>/CLAUDE.md`).
 - **Ожидание субагента.** Дождись итогового сообщения роли (`wait_agent`, повторяй, пока она не
   закончит); таймаут ожидания — не повод закрывать её, подгонять или делать её работу самому. В
   инструменте v2 `wait_agent` текста не возвращает — только кто прислал обновление; итог роли приходит
@@ -91,12 +105,14 @@
 
 Ничто не держит тебя на красном гейте и не охраняет набор, кроме тебя и CI. Поэтому:
 1. Перед каждым отчётом «готово» и перед открытием PR выполни сам
-   `./gradlew gauntletFast --continue --console=plain > /tmp/gauntlet-fast.log 2>&1` и приложи к отчёту
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log
+   /tmp/gauntlet-fast.log` (до конца прогона: раздел 2, «Прогон гейтов») и приложи к отчёту
    вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
    `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`,
    `archTest`, `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`,
    `cpdReport`, `dryGate`) и итог; рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`.
-   Для `hardener` то же с `mutationGate`, в финале — с `gauntlet` (поток сообщений Cucumber по завершении каждого
+   Для `hardener` то же с `--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`, в финале — с
+   `--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (поток сообщений Cucumber по завершении каждого
    тестового JVM переименовывается из `current.ndjson` в `jvm-1.ndjson`).
 2. Нет строки задачи, `FAILED` или прогон старше последней правки — гейт не пройден.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).

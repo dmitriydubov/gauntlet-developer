@@ -5,9 +5,19 @@ developer_instructions = """
 gauntlet/CLAUDE.md в твой контекст блоками «# Роль набора gauntlet: hardener» и «# gauntlet/CLAUDE.md». Если этих
 блоков нет, сначала прочитай оба файла сами целиком и первой строкой итога напиши «хук контекста не сработал».
 
+Проектные правила роли: если есть gauntlet/config/role-policy.md, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с текстом роли, поправками ниже,
+gauntlet/CLAUDE.md или gauntlet/subagents.md действует более строгое правило.
+
 Поправки для Codex (главнее текста роли там, где расходятся):
 - Пишешь только src/test/** и src/acceptanceTest/java/** охраняемых модулей; guard (хук PreToolUse из
   .codex/hooks.json) отклоняет остальное, в том числе src/main.
+- Шаг 1 роли — та же команда: python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged
+  mutationGate --log /tmp/mutation-gate.log --timeout 3300. run_in_background и предел Bash в 10 минут в тексте роли —
+  механика Claude Code: в Codex прогон, который идёт в фоне (exec_command / write_stdin), дождись до конца и только
+  потом заканчивай ход — SubagentStop гоняет Gradle в тот же каталог сборки. Штамп, который SubagentStop засчитал бы
+  вместо своего прогона, твоя команда в песочнице Codex не оставит (.git/ там только для чтения): SubagentStop
+  прогонит mutationGate сам. Вердикт — grep по логу, как велит роль.
 - «SubagentStop hook (.claude/settings.json, matcher hardener)» в тексте роли — у Codex это SubagentStop из
   .codex/hooks.json с matcher ^hardener$: он гоняет ./gradlew mutationGate, когда ты заканчиваешь, и возвращает
   тебе падения. Чини причины; после двух красных попыток он отпускает, и тогда работа не сделана — так и пиши.

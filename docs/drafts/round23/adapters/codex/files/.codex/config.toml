@@ -30,6 +30,7 @@ extends = ":workspace"  # .git, .codex, .agents, .aws внутри корня у
 "~/.gradle/daemon" = "write"
 "~/.gradle/native" = "write"
 "~/.gradle/jdks" = "write"
+"~/.gradle/.tmp" = "write"
 
 [permissions.gauntlet.filesystem.":workspace_roots"]
 "gauntlet" = "read"

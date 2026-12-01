@@ -27,7 +27,7 @@ if [ -f "$(dirname "$0")/.fake-gradle-red" ]; then
   echo "BUILD FAILED"
   exit 1
 fi
-for t in %s gauntletFast; do echo "> Task :$t"; done
+for t in %s gauntletQuick gauntletFast; do echo "> Task :$t"; done
 echo "BUILD SUCCESSFUL"
 """ % " ".join(GATE_TASKS)
 LOCK_HOLDER = """

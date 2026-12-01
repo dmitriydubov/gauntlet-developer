@@ -303,6 +303,83 @@ class PitImpactTest(unittest.TestCase):
         self.assertNotIn(f"{PKG_DIR}WrappedCounter\tput\t(I)V", unchanged)
         self.assertNotIn(f"{PKG_DIR}WrappedCounter\tvalue\t()I", unchanged)
 
+    def test_caller_modification_and_deletion_invalidate_callee_and_reflection_invalidates_caller(self):
+        calc_v1 = (
+            f"package {PKG};\npublic class Calculator {{\n"
+            "    public static int addOne(int x) { return x + 1; }\n"
+            "    public static int sum(int a, int b) { return a + b; }\n"
+            "    public static int stable(int x) { return x * 3; }\n"
+            "    public static int value() { return 1; }\n"
+            "}\n"
+        )
+        caller_v1 = (
+            f"package {PKG};\npublic class Caller {{\n"
+            "    public int total(int x) { return Calculator.addOne(x) * 2; }\n"
+            "    public int price(int a, int b) { return Calculator.sum(a, b); }\n"
+            "}\n"
+        )
+        caller_v2 = (
+            f"package {PKG};\npublic class Caller {{\n"
+            "    public int total(int x) { return Math.max(2, Calculator.addOne(x)); }\n"
+            "}\n"
+        )
+        unchanged_caller = self.run_impact(
+            {"Calculator.java": calc_v1, "Caller.java": caller_v1},
+            {"Calculator.java": calc_v1, "Caller.java": caller_v2},
+        )
+        self.assertNotIn(f"{PKG_DIR}Caller\ttotal\t(I)I", unchanged_caller)
+        self.assertNotIn(f"{PKG_DIR}Calculator\taddOne\t(I)I", unchanged_caller)
+        self.assertNotIn(f"{PKG_DIR}Calculator\tsum\t(II)I", unchanged_caller)
+        self.assertIn(f"{PKG_DIR}Calculator\tstable\t(I)I", unchanged_caller)
+
+        refl = (
+            f"package {PKG};\npublic class Reflector {{\n"
+            "    public int checked() throws Exception {\n"
+            "        return (Integer) Calculator.class.getMethod(\"value\").invoke(null);\n"
+            "    }\n"
+            "    public int plain(int x) { return x - 1; }\n"
+            "}\n"
+        )
+        calc_v2 = calc_v1.replace("value() { return 1; }", "value() { return 2; }")
+        unchanged_refl = self.run_impact(
+            {"Calculator.java": calc_v1, "Reflector.java": refl},
+            {"Calculator.java": calc_v2, "Reflector.java": refl},
+        )
+        self.assertNotIn(f"{PKG_DIR}Reflector\tchecked\t()I", unchanged_refl)
+        self.assertIn(f"{PKG_DIR}Reflector\tplain\t(I)I", unchanged_refl)
+
+        # Constructor modification across top-level classes in the same source file invalidates callee
+        pair_v1 = (
+            f"package {PKG};\n"
+            "public class PairHolder {\n"
+            "    public final int value;\n"
+            "    public PairHolder(int x) { this.value = PairMath.addOne(x); }\n"
+            "}\n"
+            "class PairMath {\n"
+            "    static int addOne(int x) { return x + 1; }\n"
+            "    static int untouched(int x) { return x * 5; }\n"
+            "}\n"
+        )
+        pair_v2 = pair_v1.replace("PairMath.addOne(x);", "Math.max(2, PairMath.addOne(x));")
+        unchanged_ctor = self.run_impact({"PairHolder.java": pair_v1}, {"PairHolder.java": pair_v2})
+        self.assertNotIn(f"{PKG_DIR}PairMath\taddOne\t(I)I", unchanged_ctor)
+        self.assertIn(f"{PKG_DIR}PairMath\tuntouched\t(I)I", unchanged_ctor)
+
+        # Field-coupled reader modification (isPositive: count > 0 -> count != 0) invalidates writer (add)
+        fc_v1 = (
+            f"package {PKG};\npublic class FieldCounter {{\n"
+            "    private int count;\n"
+            "    public void add(int n) { count += n; }\n"
+            "    public boolean isPositive() { return count > 0; }\n"
+            "    public int unrelated(int x) { return x + 7; }\n"
+            "}\n"
+        )
+        fc_v2 = fc_v1.replace("count > 0", "count != 0")
+        unchanged_fc = self.run_impact({"FieldCounter.java": fc_v1}, {"FieldCounter.java": fc_v2})
+        self.assertNotIn(f"{PKG_DIR}FieldCounter\tisPositive\t()Z", unchanged_fc)
+        self.assertNotIn(f"{PKG_DIR}FieldCounter\tadd\t(I)V", unchanged_fc)
+        self.assertIn(f"{PKG_DIR}FieldCounter\tunrelated\t(I)I", unchanged_fc)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.14.1 от 2026-11-30)
+# Бандл эталонного набора gauntlet (ревизия 4.14.2 от 2026-11-30)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py` и верифицированный реестр фактов документации `tools/docs_registry.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.14.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.14.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -51,16 +51,16 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (15652 байт)
+- `.claude/agents/reviewer.md` (16033 байт)
 - `.claude/agents/specifier.md` (6484 байт)
-- `.claude/settings.json` (3822 байт)
+- `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
 - `.github/workflows/gauntlet.yml` (42589 байт)
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (168286 байт)
-- `gauntlet/REFERENCE.md` (44509 байт)
+- `gauntlet/README.md` (168396 байт)
+- `gauntlet/REFERENCE.md` (44704 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -70,25 +70,25 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (24186 байт)
-- `gauntlet/gradle/checks.gradle` (15676 байт)
+- `gauntlet/gauntlet.gradle` (24187 байт)
+- `gauntlet/gradle/checks.gradle` (15943 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
-- `gauntlet/gradle/jvm.gradle` (25878 байт)
+- `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (28651 байт)
+- `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (159678 байт)
+- `gauntlet/hooks/guard.py` (179248 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (206543 байт)
+- `gauntlet/hooks/selftest.py` (211298 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (54605 байт)
-- `gauntlet/install.sh` (25056 байт)
-- `gauntlet/subagents.md` (75689 байт)
+- `gauntlet/install.sh` (25284 байт)
+- `gauntlet/subagents.md` (75924 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
-- `gauntlet/tools/docs_registry.py` (19617 байт)
+- `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -114,10 +114,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (73045 байт)
+- `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (107550 байт)
-- `gauntlet/tools/symbol_map.py` (47530 байт)
+- `gauntlet/tools/report_check.py` (113401 байт)
+- `gauntlet/tools/symbol_map.py` (55024 байт)
 
 ## Файлы
 
@@ -347,7 +347,10 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   `gauntlet/CLAUDE.md`, «Предметная область». To map callers, packages or HTTP/listener/scheduler/`@Transactional`
   boundaries without scanning whole trees manually, you may run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`,
-  `--package`, `--module`). When documentation files are touched (or files/headings referenced by docs
+  `--package`, `--module`; on an external PR review where `gauntlet/` may differ from the base branch, always invoke
+  `<base_worktree>/gauntlet/hooks/stop_gate.py` by path with the working directory set to `<head_worktree>`, and run
+  `<base_worktree>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head_worktree>`, falling back to `git diff` / `rg` /
+  `git grep` if the base checkout predates a tool). When documentation files are touched (or files/headings referenced by docs
   are renamed or deleted), run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base <base>` to check out-of-contour
   traces (rule 15), local relative Markdown links/anchors across contour docs and optional `readme.maxChars`.
@@ -628,7 +631,11 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
-      "Bash(python3 gauntlet/tools/docs_registry.py:*)"
+      "Bash(python3 gauntlet/tools/docs_registry.py:*)",
+      "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
+      "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
+      "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",
@@ -2120,7 +2127,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5347 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5410 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2408,7 +2415,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5347); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5410); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2444,7 +2451,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5347 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5410 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -2470,7 +2477,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `--no-verif` и `core.hooksPath`; регистронезависимые пути (`GAUNTLET/…`,
   `.Claude/…`); и отсутствие ложных срабатываний на `./gradlew gauntletFast`, `git add -A`,
   `git commit` (в том числе с heredoc-сообщением и словами `--no-verify`/`push --force`/`core.hooksPath` в тексте сообщения),
-  `git stash push -m`, `tee build/…`, `rm -rf build`, `git push -u origin HEAD` на своей ветке,
+  `git stash push -m`, `tee build/out/…`, `rm -rf build/tmp`, `git push -u origin HEAD` на своей ветке,
   `sudo ./gradlew`, `bash -c 'echo hello'`, Python-тесты с лямбдами через heredoc; stop_gate — ход только
   с незакоммиченной спецификацией не гоняет гейт (и после кодового хода тоже), закоммиченная спецификация (`spec:`)
   гоняет полный `gauntletFast` и блокирует остановку на красном, незакоммиченные фичи исключают приёмку,
@@ -3048,8 +3055,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `@Tag("no-mutate")` для тяжёлых тестов и управляемая набором локальная история PIT
   `build/gauntlet/pit-history/<pitEnvStamp>.bin` (`pit.history=true`, `-Pgauntlet.pitHistory=true|false`; всегда
   выключена в CI и при `scope=all`). В `<pitEnvStamp>` входят версия JVM, настройки PIT, `src/test/resources/**`,
-  `test.inputs`, `test.env` и все разделяемые `.class` в `src/test` (общие хелперы вроде `TestData`, базовые классы и
-  расширения JUnit, на которые ссылается другой класс в `src/test`), поэтому правка хелпера сбрасывает историю
+  `test.inputs`, `test.env` и разделяемые `.class` в `src/test` (`*TestConfiguration`/`*Configuration` и общие хелперы вроде `TestData`, базовые классы и
+  расширения JUnit, на которые по дескриптору ссылается другой класс в `src/test` или `META-INF/services`), поэтому правка такого хелпера сбрасывает историю
   fail-closed, а правка листового `*Test.java` переиспользует результаты неизменившихся классов `basePackage.*`.
   Историю, которую задаёт сборка проекта (`historyInputLocation`, `historyOutputLocation`,
   `enableDefaultIncrementalAnalysis`/`withHistory` в `pitest { }` или у задачи), гейт по-прежнему отклоняет до
@@ -3106,7 +3113,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`). На JDK 24+ параллельные шарды `gherkinMutantsRun`
   локально (вне CI) используют JVM `AOTCache` по JEP 483 (`gherkin.aot=auto|true|false`, `-Pgauntlet.gherkinAot`, по
   умолчанию `auto`): каталоги `-cp` упаковываются в детерминированные JAR `build/gauntlet/aot/cp/<idx>-<sha256>.jar`
-  без перезаписи существующих файлов (сохраняются порядок, `mtime` и записи каталогов для `ClassLoader.getResources`),
+  без перезаписи непустых JAR (сохраняются лексикографический порядок и записи каталогов для `ClassLoader.getResources` с фиксированным `mtime = 0`),
   первый шард записывает конфигурацию (`-XX:AOTMode=record`) без лишнего прогона, после пула собирается
   `build/gauntlet/aot/<aotStamp>.aot` (`-XX:AOTMode=create`), а последующие прогоны стартуют с `-XX:AOTMode=auto
   -XX:AOTCache=…`; на JDK 17–23 и при несовместимых флагах (`--add-opens`, `--add-exports`, `-javaagent:` и т. д.)
@@ -3116,9 +3123,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   отключена в CI, при `scope=all` и при `-Pgauntlet.pitHistory=false` с очисткой каталога; любая проектная настройка
   `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis` по-прежнему роняет `pitest` до
   подключения истории набора). В `<pitEnvStamp>` хешируются JVM, настройки и аргументы PIT, `test.env`, JAR
-  `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и все разделяемые `.class` в
-  `src/test` (типы, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
-  правка хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
+  `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и разделяемые `.class` в
+  `src/test` (конфигурации `*TestConfiguration`/`*Configuration` и типы с ASCII-дескрипторами, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
+  правка такого хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
   теста переиспользует историю неизменившихся классов `basePackage.*`.
 - **Пометодное сужение мутаций PIT (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`)**: при `scope=changed` локально
   (вне CI) и при отсутствии правок на тестовой стороне (`src/test`, `test.inputs`), в ресурсах `src/main/resources`,
@@ -3133,10 +3140,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   скомпилированный под `--release 17`). При ошибке компиляции базы анализ отключается (fail-open к полной мутации).
   SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому суженный и полный прогоны не делят файл
   истории.
-- **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 быстрых
-  безконтейнерных задач (без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
+- **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 доприёмочных
+  задач (`gauntletFast` без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
-  `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без старта Testcontainers, а при зелёной ступени 1
+  `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без подъёма приёмочного стенда `acceptanceTest`, а при зелёной ступени 1
   запускается полный `gauntletFast` с проверкой всех 13 задач и записью штампа `--verify-green`.
 - **Индекс символов (`gauntlet/tools/symbol_map.py`)**: read-only скрипт на Python 3 stdlib для `reviewer` и `checker`
   (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`) и точки
@@ -4599,7 +4606,7 @@ project.ext.__gauntlet = null
 
 tasks.register('gauntletQuick') {
     group = 'gauntlet'
-    description = 'Fast non-container checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
+    description = 'Pre-acceptance gate checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
             'crapGate', 'dryGate'
 }
@@ -4708,6 +4715,8 @@ def relativeTo = g.relativeTo
 
 // ------------------------------------------------------------------------------ cheap checks first
 
+boolean inCi = Boolean.TRUE == g.inCiEnv
+
 tasks.register('gauntletInfo') {
     group = 'gauntlet'
     description = 'Prints which gauntlet files and settings this build uses.'
@@ -4727,7 +4736,9 @@ tasks.register('gauntletInfo') {
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
             "parallelism  : gherkin.shards=${resolveGherkinShards()}, pit.threads=${resolvePitThreads()}",
-            "accelerators : pit.history=${resolvePitHistory()}, pit.methodImpact=${resolvePitMethodImpact()}, gherkin.aot=${resolveGherkinAot()}",
+            "accelerators : pit.history=${(!inCi && scope != 'all') ? resolvePitHistory() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
+                    "pit.methodImpact=${(!inCi && scope != 'all') ? resolvePitMethodImpact() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
+                    "gherkin.aot=${!inCi ? resolveGherkinAot() : 'false (CI)'}",
             "features     : ${featuresPath}",
             "acc. inputs  : ${acceptanceInputs ? acceptanceInputs.join(', ') : '(none)'}",
             "test inputs  : ${testInputs ? testInputs.join(', ') : '(none)'}",
@@ -6138,8 +6149,10 @@ def prepareAotJarClasspath = { List<File> cpEntries ->
         def md = java.security.MessageDigest.getInstance('SHA-256')
         files.each { p ->
             def rel = rootPath.relativize(p).toString().replace('\\', '/')
-            md.update("E:${rel}:".getBytes('UTF-8'))
-            md.update(Files.readAllBytes(p))
+            def relBytes = rel.getBytes('UTF-8')
+            def content = Files.readAllBytes(p)
+            md.update("E:${relBytes.length}:${rel}:${content.length}:".getBytes('UTF-8'))
+            md.update(content)
             md.update("\n".getBytes('UTF-8'))
         }
         def dirSha = md.digest().encodeHex().toString().take(24)
@@ -6177,11 +6190,15 @@ def prepareAotJarClasspath = { List<File> cpEntries ->
                         zos.closeEntry()
                     }
                 }
-                if (!outJar.isFile()) {
+                if (!outJar.isFile() || outJar.length() == 0L) {
                     try {
-                        Files.move(tmpJar.toPath(), outJar.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                        Files.move(tmpJar.toPath(), outJar.toPath(),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
                     } catch (Exception ignored) {
-                        if (!outJar.isFile()) Files.move(tmpJar.toPath(), outJar.toPath())
+                        if (!outJar.isFile() || outJar.length() == 0L) {
+                            Files.move(tmpJar.toPath(), outJar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
                     }
                 }
             } finally {
@@ -7492,14 +7509,21 @@ plugins.withId('info.solidsoft.pitest') {
             // all three properties so a project doFirst running later cannot override them.
             boolean pitHistoryOn = resolvePitHistory()
             boolean kitHistoryActive = !pitHistoryInCi && scope != 'all' && pitHistoryOn
-            def lateFlag = enableDefaultIncrementalAnalysis.getOrElse(false)
-            def lateMap = [historyInputLocation: historyInputLocation.present,
+            def rawIn = historyInputLocation.orNull
+            def rawOut = historyOutputLocation.orNull
+            def lateFlag = Boolean.TRUE == enableDefaultIncrementalAnalysis.orNull
+            // historyOutputLocation (@OutputFile) and enableDefaultIncrementalAnalysis (@Input) are already finalized
+            // by Gradle before doFirst runs; detach @Internal historyInputLocation unless whenReady already locked it.
+            if (!projectHistoryError) {
+                historyInputLocation.set((File) null)
+            }
+            def lateMap = [historyInputLocation: (rawIn != null),
                            'enableDefaultIncrementalAnalysis (withHistory)': lateFlag]
             if (!kitHistoryActive) {
-                lateMap['historyOutputLocation'] = historyOutputLocation.present
+                lateMap['historyOutputLocation'] = (rawOut != null)
             } else if (!projectHistoryError) {
                 def expectedOut = computeKitHistoryFile(task)
-                def actualOut = historyOutputLocation.orNull?.asFile
+                def actualOut = rawOut?.asFile
                 if (actualOut == null || actualOut.canonicalPath != expectedOut.canonicalPath) {
                     lateMap['historyOutputLocation'] = true
                 }
@@ -8904,10 +8928,18 @@ HOME_VARIABLE = re.compile(r"\$\{HOME\}|\$HOME(?!\w)")
 
 def within(path, root):
     """path relative to root when it is root or lies under it, the names compared in any letter case; else None."""
-    p, r = path.lower(), root.rstrip(os.sep).lower()
+    if not root:
+        return None
+    stripped = root.rstrip(os.sep)
+    if not stripped:
+        if not path.startswith(os.sep):
+            return None
+        rest = path.lstrip(os.sep)
+        return "." if not rest else rest
+    p, r = path.lower(), stripped.lower()
     if p == r:
         return "."
-    return path[len(r) + 1:] if r and p.startswith(r + os.sep) else None
+    return path[len(r) + 1:] if p.startswith(r + os.sep) else None
 
 
 def user_config_place(entry):
@@ -9047,7 +9079,7 @@ def command_violation(agent, command, ctx, cwd=None):
             if reason:
                 return reason
         raw = raw_of(segment, neutral, command)
-        reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope)
+        reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
         if read_only:
@@ -9108,8 +9140,11 @@ def command_violation(agent, command, ctx, cwd=None):
 DOCKER_RUNNERS = {"docker", "docker-compose", "podman", "nerdctl"}
 DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-level",
                           "--tlscacert", "--tlscert", "--tlskey"}
-COMPOSE_GLOBAL_VAL_OPTS = {"-f", "--file", "-p", "--project-name", "--project-directory",
-                           "--env-file", "--profile", "-H", "--host", "--context"}
+COMPOSE_GLOBAL_VAL_OPTS = {
+    "-f", "--file", "-p", "--project-name", "--project-directory",
+    "--env-file", "--profile", "--ansi", "--progress", "--parallel",
+    "-H", "--host", "--context", "--tlscacert", "--tlscert", "--tlskey", "--log-level",
+}
 DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
 DOCKER_RUN_LONG_VAL = {
     "--name", "--network", "--net", "--entrypoint", "--env", "--env-file", "--label", "--label-file",
@@ -9131,7 +9166,7 @@ DOCKER_RUN_LONG_VAL = {
 DOCKER_RUN_LONG_BOOL = {
     "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged", "--publish-all",
     "--read-only", "--oom-kill-disable", "--sig-proxy", "--no-healthcheck", "--disable-content-trust",
-    "--quiet", "--service-ports", "--use-api-socket", "--use-aliases", "--no-deps", "--build", "--remove-orphans",
+    "--quiet", "--service-ports", "--use-aliases", "--no-deps", "--build", "--remove-orphans",
 }
 DOCKER_BUILD_VAL_OPTS = {
     "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
@@ -9143,6 +9178,16 @@ PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
 TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
 
 
+DAEMON_SOCKET_NAMES = frozenset({"docker.sock", "podman.sock", "containerd.sock", "crio.sock"})
+COMPOSE_DEFAULT_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
+COMPOSE_OVERRIDE_FILES = ("compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml")
+COMPOSE_SAFE_SUBS = frozenset({
+    "ps", "ls", "logs", "top", "images", "version", "events", "port",
+    "pause", "unpause", "stop", "down", "kill", "rm", "pull", "push",
+    "config", "convert", "help",
+})
+
+
 def _docker_subcommand(dwords):
     exe = os.path.basename(dwords[0])
     if exe not in DOCKER_RUNNERS:
@@ -9151,25 +9196,43 @@ def _docker_subcommand(dwords):
 
     def next_sub(val_opts):
         nonlocal i
+        pre = []
         while i < n and dwords[i].startswith("-"):
             opt = dwords[i]
-            i += 2 if ("=" not in opt and opt in val_opts and i + 1 < n) else 1
+            if "=" not in opt and opt in val_opts and i + 1 < n:
+                pre.extend(dwords[i : i + 2])
+                i += 2
+            else:
+                pre.append(opt)
+                i += 1
         if i >= n:
-            return None
+            return None, pre
         sub = dwords[i]
         i += 1
-        return sub
+        return sub, pre
 
     if exe == "docker-compose":
-        return ("run", dwords[i:]) if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else (None, None)
-    sub = next_sub(DOCKER_GLOBAL_VAL_OPTS)
+        csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub is None or csub in COMPOSE_SAFE_SUBS:
+            return None, None
+        if csub == "cp":
+            return "cp", dwords[i:]
+        return f"compose:{csub}", (cpre, dwords[i:])
+    sub, _ = next_sub(DOCKER_GLOBAL_VAL_OPTS)
+    if sub in ("play", "stack"):
+        return "orchestrate", (exe, sub)
+    if sub == "kube":
+        ksub, _ = next_sub(set())
+        if ksub == "play":
+            return "orchestrate", (exe, "kube play")
+        return None, None
     if sub == "container":
-        sub = next_sub(set())
+        sub, _ = next_sub(set())
     elif sub == "image":
-        sub = next_sub(set())
+        sub, _ = next_sub(set())
         return ("build", dwords[i:]) if sub == "build" else (None, None)
     elif sub == "buildx":
-        sub = next_sub({"--builder"})
+        sub, _ = next_sub({"--builder"})
         return ("build", dwords[i:]) if sub == "build" else (None, None)
     if sub in ("run", "create"):
         return "run", dwords[i:]
@@ -9178,13 +9241,17 @@ def _docker_subcommand(dwords):
     if sub == "build":
         return "build", dwords[i:]
     if sub == "compose":
-        csub = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
-        return ("run", dwords[i:]) if csub == "run" else (None, None)
+        csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub is None or csub in COMPOSE_SAFE_SUBS:
+            return None, None
+        if csub == "cp":
+            return "cp", dwords[i:]
+        return f"compose:{csub}", (cpre, dwords[i:])
     return None, None
 
 
 def _is_docker_mount_flag(tok):
-    if tok in ("-v", "--volume", "--mount") or tok.startswith(("--volume=", "--mount=", "-v")):
+    if tok in ("-v", "--volume", "--mount", "--use-api-socket") or tok.startswith(("--volume=", "--mount=", "--use-api-socket=", "-v")):
         return True
     if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
         for ch in tok[1:]:
@@ -9209,7 +9276,16 @@ def _docker_mounts(run_args):
                 continue
             break                               # image/service operand reached: stop before container command args
         spec = kind = None
-        if a == "--volume" and i + 1 < n:
+        if a == "--use-api-socket":
+            mounts.append(("/var/run/docker.sock", False))
+            i += 1
+            continue
+        elif a.startswith("--use-api-socket="):
+            if a.split("=", 1)[1].strip().lower() not in ("false", "0"):
+                mounts.append(("/var/run/docker.sock", False))
+            i += 1
+            continue
+        elif a == "--volume" and i + 1 < n:
             spec, kind, i = run_args[i + 1], "vol", i + 2
         elif a.startswith("--volume="):
             spec, kind, i = a.split("=", 1)[1], "vol", i + 1
@@ -9349,9 +9425,14 @@ def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected
     real_src = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
     ctx.relative(real_src, cwd)
     roots = [os.path.realpath(ctx.project)] + [r for r in (ctx._worktrees or [])]
-    if any(within(r, real_src) is not None for r in roots):
-        return (f"{action_desc} targeting the repository root ({host_path}) exposes gauntlet/ and protected files "
-                f"to writes. Use :ro or a specific non-protected subdirectory.")
+    for r in roots:
+        try:
+            is_anc = os.path.commonpath([r, real_src]) == real_src
+        except ValueError:
+            is_anc = False
+        if is_anc or within(r, real_src) is not None:
+            return (f"{action_desc} targeting the repository root or its parent ({host_path}) exposes gauntlet/ and "
+                    f"protected files to writes. Use :ro or a specific non-protected subdirectory.")
     reason = write_violation(agent, real_src, cwd, ctx, protected, read_only, scope, f"{action_desc} {host_path}")
     if reason:
         return reason
@@ -9369,17 +9450,419 @@ def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected
     return None
 
 
-def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope):
-    """Refuse docker run/create/compose run writable bind mounts, docker cp into protected host paths, and
-    docker build/buildx --output writing into protected paths or the repository root."""
+def _daemon_socket_probe_paths():
+    probes = []
+    for rdir in ("/run", "/var/run"):
+        rr = os.path.realpath(rdir)
+        for sub in ("docker.sock", "podman/podman.sock", "containerd/containerd.sock", "crio/crio.sock"):
+            probes.append(os.path.join(rr, sub))
+        probes.append(os.path.join(rr, "user", "0", "docker.sock"))
+    try:
+        uid = os.getuid()
+        for rdir in ("/run", "/var/run"):
+            rr = os.path.realpath(rdir)
+            probes.append(os.path.join(rr, "user", str(uid), "docker.sock"))
+            probes.append(os.path.join(rr, "user", str(uid), "podman", "podman.sock"))
+    except AttributeError:
+        pass
+    xdg = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+    if xdg and os.path.isabs(xdg) and os.path.realpath(xdg) not in ("/tmp", os.path.realpath("/tmp")):
+        rx = os.path.realpath(xdg)
+        probes.extend([os.path.join(rx, "docker.sock"), os.path.join(rx, "podman", "podman.sock")])
+    dh = os.environ.get("DOCKER_HOST", "").strip()
+    if dh.startswith("unix://") and len(dh) > 7:
+        probes.append(os.path.realpath(dh[7:]))
+    return probes
+
+
+def _is_daemon_socket_mount(host_src, cwd, ctx):
+    if not host_src:
+        return False
+    base = os.path.basename(host_src.rstrip("/\\")).lower()
+    if base in DAEMON_SOCKET_NAMES:
+        return True
+    home = os.path.expanduser("~")
+    exp = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, host_src))
+    exp = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, exp))
+    if "$" not in exp and "`" not in exp and ("/" in exp or "\\" in exp or exp.startswith(".")):
+        real = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
+        if os.path.basename(real).lower() in DAEMON_SOCKET_NAMES:
+            return True
+        for rdir in ("/run", "/var/run"):
+            ru = os.path.join(os.path.realpath(rdir), "user")
+            if real == ru or real.startswith(ru + os.sep):
+                return True
+        for probe in _daemon_socket_probe_paths():
+            if real == probe or within(probe, real) is not None:
+                return True
+        if os.path.isdir(real) and any(os.path.lexists(os.path.join(real, s)) for s in DAEMON_SOCKET_NAMES):
+            return True
+    return False
+
+
+COMPOSE_INLINE_ENV_RE = re.compile(
+    r"""(?:^|[;&|()\s])(?:export\s+|env\s+)?(COMPOSE_FILE|COMPOSE_PATH_SEPARATOR|COMPOSE_PROJECT_DIRECTORY)=('[^']*'|"[^"]*"|[^\s;&|()]+)"""
+)
+
+
+def _extract_inline_compose_env(*texts):
+    found = {}
+    for t in texts:
+        if not t:
+            continue
+        for m in COMPOSE_INLINE_ENV_RE.finditer(t):
+            k, raw_v = m.group(1), m.group(2)
+            v = raw_v[1:-1] if len(raw_v) >= 2 and raw_v[0] == raw_v[-1] and raw_v[0] in "'\"" else raw_v
+            if "$" in v or "`" in v:
+                return None, f"docker compose inline {k}={raw_v} contains unexpanded shell syntax."
+            found[k] = v
+    return found, None
+
+
+def _read_dotenv_compose_vars(env_dir):
+    env_file = os.path.join(env_dir, ".env")
+    if not os.path.isfile(env_file):
+        return {}, None
+    try:
+        with open(env_file, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return None, f"docker compose .env in {env_dir} could not be read by guard."
+    vals = {}
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        m = re.match(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$", s)
+        if not m:
+            continue
+        k, raw_v = m.group(1), m.group(2).strip()
+        if raw_v and raw_v[0] in "'\"" and len(raw_v) >= 2 and raw_v[-1] == raw_v[0]:
+            v = raw_v[1:-1]
+        else:
+            v = raw_v.split("#", 1)[0].strip()
+        if k in ("COMPOSE_FILE", "COMPOSE_PATH_SEPARATOR", "COMPOSE_PROJECT_DIRECTORY"):
+            if "$" in v or "`" in v:
+                return None, f"docker compose .env variable {k} contains unexpanded syntax."
+            vals[k] = v
+    return vals, None
+
+
+def _resolve_compose_files(cpre, cwd, ctx, inline_env=None):
+    inline_env = inline_env or {}
+    cli_files = []
+    cli_proj_dir = None
+    i, n = 0, len(cpre)
+    while i < n:
+        a = cpre[i]
+        if a in ("-f", "--file") and i + 1 < n:
+            cli_files.append(cpre[i + 1])
+            i += 2
+        elif a.startswith("--file="):
+            cli_files.append(a.split("=", 1)[1])
+            i += 1
+        elif a.startswith("-f") and len(a) > 2:
+            cli_files.append(a[2:])
+            i += 1
+        elif a == "--project-directory" and i + 1 < n:
+            cli_proj_dir = cpre[i + 1]
+            i += 2
+        elif a.startswith("--project-directory="):
+            cli_proj_dir = a.split("=", 1)[1]
+            i += 1
+        elif a == "--env-file" or a.startswith("--env-file="):
+            return None, None, "docker compose --env-file may inject host paths into volume mounts outside guard visibility."
+        else:
+            i += 1
+    home = os.path.expanduser("~")
+    def _exp(p, base):
+        e = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, p))
+        e = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, e))
+        if "$" in e or "`" in e:
+            return None
+        return os.path.realpath(e if os.path.isabs(e) else os.path.join(base, e))
+    cwd_dotenv, derr = _read_dotenv_compose_vars(os.path.realpath(cwd))
+    if derr:
+        return None, None, derr
+    explicit_proj = (cli_proj_dir
+                     or inline_env.get("COMPOSE_PROJECT_DIRECTORY")
+                     or os.environ.get("COMPOSE_PROJECT_DIRECTORY", "").strip()
+                     or cwd_dotenv.get("COMPOSE_PROJECT_DIRECTORY"))
+    search_dir = _exp(explicit_proj, cwd) if explicit_proj else os.path.realpath(cwd)
+    if search_dir is None:
+        return None, None, f"docker compose --project-directory {explicit_proj} contains unexpanded shell syntax."
+    proj_dotenv, perr = (_read_dotenv_compose_vars(search_dir)
+                         if search_dir != os.path.realpath(cwd) else (cwd_dotenv, None))
+    if perr:
+        return None, None, perr
+    sep = (inline_env.get("COMPOSE_PATH_SEPARATOR")
+           or os.environ.get("COMPOSE_PATH_SEPARATOR", "").strip()
+           or proj_dotenv.get("COMPOSE_PATH_SEPARATOR")
+           or cwd_dotenv.get("COMPOSE_PATH_SEPARATOR")
+           or os.pathsep)
+    env_cf = (inline_env.get("COMPOSE_FILE")
+              or os.environ.get("COMPOSE_FILE", "").strip()
+              or proj_dotenv.get("COMPOSE_FILE")
+              or cwd_dotenv.get("COMPOSE_FILE")
+              or "")
+    resolved = []
+    if cli_files:
+        for f in cli_files:
+            if f == "-":
+                return None, None, "docker compose -f - reads compose configuration from stdin outside guard visibility."
+            rf = _exp(f, cwd)
+            if rf is None or not os.path.isfile(rf):
+                return None, None, f"docker compose file {f} cannot be verified statically by guard."
+            resolved.append(rf)
+    elif env_cf:
+        for f in [x for x in env_cf.split(sep) if x]:
+            if f == "-":
+                return None, None, "docker compose COMPOSE_FILE=- reads configuration from stdin outside guard visibility."
+            rf = _exp(f, search_dir)
+            if rf is None or not os.path.isfile(rf):
+                return None, None, f"docker compose COMPOSE_FILE entry {f} cannot be verified statically by guard."
+            resolved.append(rf)
+    else:
+        primary = None
+        for name in COMPOSE_DEFAULT_FILES:
+            cand = os.path.join(search_dir, name)
+            if os.path.isfile(cand):
+                primary = cand
+                break
+        if not primary:
+            return None, None, "docker compose invoked without a readable compose file to verify volume mounts."
+        resolved.append(primary)
+        for ov_name in COMPOSE_OVERRIDE_FILES:
+            ov = os.path.join(search_dir, ov_name)
+            if os.path.isfile(ov) and ov not in resolved:
+                resolved.append(ov)
+    effective_proj = search_dir if explicit_proj else os.path.dirname(resolved[0])
+    if effective_proj != search_dir:
+        eff_dotenv, eerr = _read_dotenv_compose_vars(effective_proj)
+        if eerr:
+            return None, None, eerr
+        if not cli_files and not env_cf and eff_dotenv.get("COMPOSE_FILE"):
+            return None, None, "docker compose .env in file directory redefines COMPOSE_FILE outside guard visibility."
+    return resolved, effective_proj, None
+
+
+def _strip_yaml_comment(raw_line):
+    out, quote, i, n = [], None, 0, len(raw_line)
+    while i < n:
+        ch = raw_line[i]
+        if quote:
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                out.append(raw_line[i : i + 2])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            out.append(ch)
+        else:
+            if ch in "'\"":
+                quote = ch
+                out.append(ch)
+            elif ch == "#" and (i == 0 or raw_line[i - 1] in " \t"):
+                break
+            else:
+                out.append(ch)
+        i += 1
+    return "".join(out).rstrip("\r\n").rstrip()
+
+
+def _parse_short_compose_vol(spec):
+    unq = spec.strip().strip("'\"")
+    parts = unq.split(":")
+    if len(parts) < 2 or not parts[0]:
+        return None
+    opts = [o.strip().lower() for o in parts[2].split(",")] if len(parts) >= 3 else []
+    is_ro = ("ro" in opts or "readonly" in opts) and ("rw" not in opts)
+    return parts[0], is_ro
+
+
+def _parse_flow_compose_volumes(rest):
+    inner = rest[1:-1].strip()
+    if not inner:
+        return [], None
+    items, buf, quote = [], [], None
+    for ch in inner:
+        if quote:
+            if ch == quote:
+                quote = None
+            else:
+                buf.append(ch)
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "{}[]":
+            return None, "docker compose flow mapping/nested sequence in volumes cannot be verified statically by guard."
+        elif ch == ",":
+            items.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    if quote is not None:
+        return None, "docker compose unclosed quote in flow volumes cannot be verified statically by guard."
+    items.append("".join(buf).strip())
+    mounts = []
+    for it in items:
+        if not it:
+            continue
+        if it.startswith("*"):
+            return None, "docker compose YAML alias in flow volumes cannot be verified statically by guard."
+        parsed = _parse_short_compose_vol(it)
+        if parsed:
+            mounts.append(parsed)
+    return mounts, None
+
+
+def _has_unexpanded_compose_var(src, base_dir, ctx):
+    home = os.path.expanduser("~")
+    e = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: base_dir, src))
+    e = HOME_VARIABLE.sub(lambda _: home, e)
+    return "$" in e or "`" in e
+
+
+def _extract_compose_mounts(compose_file):
+    try:
+        with open(compose_file, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return None, f"docker compose file {compose_file} could not be read by guard."
+    mounts = []
+    in_volumes = False
+    vol_indent = -1
+    cur_item = None
+    for raw_line in lines:
+        stripped = _strip_yaml_comment(raw_line)
+        if not stripped.strip():
+            continue
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        content = stripped.lstrip(" ")
+        if re.match(r"^(?:include|extends)\s*:", content):
+            return None, f"docker compose ({os.path.basename(compose_file)}) uses include/extends outside guard visibility."
+        if re.match(r"^<<\s*:", content):
+            return None, f"docker compose ({os.path.basename(compose_file)}) uses YAML merge (<<:) outside guard visibility."
+        if in_volumes and indent <= vol_indent and not content.startswith("-"):
+            if cur_item and cur_item.get("source"):
+                mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+            cur_item = None
+            in_volumes = False
+        if content == "volumes:" or content.startswith("volumes:"):
+            if content == "volumes:" or content[8] in " \t":
+                if cur_item and cur_item.get("source"):
+                    mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+                cur_item = None
+                rest = content[8:].strip()
+                if not rest:
+                    in_volumes = True
+                    vol_indent = indent
+                    continue
+                if rest.startswith("[") and rest.endswith("]"):
+                    flow_mounts, ferr = _parse_flow_compose_volumes(rest)
+                    if ferr:
+                        return None, ferr
+                    mounts.extend(flow_mounts)
+                    in_volumes = False
+                    continue
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses unsupported volumes syntax ({rest[:32]})."
+        m_dev = re.match(r"^(?:-\s*)?device\s*:\s*(.+)$", content)
+        if m_dev:
+            val = m_dev.group(1).strip().strip("'\"")
+            if val:
+                mounts.append((val, False))
+            continue
+        if not in_volumes:
+            continue
+        if content.startswith("-"):
+            if cur_item and cur_item.get("source"):
+                mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+            cur_item = None
+            item_body = content[1:].strip()
+            if not item_body:
+                cur_item = {}
+                continue
+            if item_body[0] in "{[*&":
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses complex YAML syntax in volumes."
+            if ":" in item_body and not re.match(r"^[A-Za-z_][A-Za-z0-9_-]*\s*:", item_body):
+                parsed = _parse_short_compose_vol(item_body)
+                if parsed:
+                    mounts.append(parsed)
+            else:
+                cur_item = {}
+                m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", item_body)
+                if m_kv:
+                    k, v = m_kv.group(1), m_kv.group(2).strip().strip("'\"")
+                    if k in ("source", "src"):
+                        cur_item["source"] = v
+                    elif k == "read_only" and v.lower() == "true":
+                        cur_item["ro"] = True
+        elif cur_item is not None:
+            if content[0] in "{[*":
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses complex YAML syntax in volumes."
+            m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", content)
+            if m_kv:
+                k, v = m_kv.group(1), m_kv.group(2).strip().strip("'\"")
+                if k in ("source", "src"):
+                    cur_item["source"] = v
+                elif k == "read_only" and v.lower() == "true":
+                    cur_item["ro"] = True
+                elif k == "read_only" and v.lower() in ("false", "0"):
+                    cur_item["ro"] = False
+    if cur_item and cur_item.get("source"):
+        mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+    return mounts, None
+
+
+def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=None):
+    """Refuse docker run/create/compose writable bind mounts, daemon socket mounts, podman play/docker stack,
+    docker cp into protected host paths, and docker build/buildx --output writing into protected paths or root."""
     dwords = words_of(raw) if raw else words
     if not dwords:
         return None
     action, action_args = _docker_subcommand(dwords)
     if action is None:
         return None
+    if action == "orchestrate":
+        exe, sub = action_args
+        return f"{exe} {sub} may mount host paths from manifest files outside guard visibility."
+    if action.startswith("compose:"):
+        csub = action.split(":", 1)[1]
+        cpre, cargs = action_args
+        inline_env, env_err = _extract_inline_compose_env(full_command, raw)
+        if env_err:
+            return env_err
+        cfiles, effective_proj, err = _resolve_compose_files(cpre, cwd, ctx, inline_env=inline_env)
+        if err:
+            return err
+        base_dir = effective_proj
+        for cf in cfiles:
+            cmounts, cerr = _extract_compose_mounts(cf)
+            if cerr:
+                return cerr
+            for host_src, is_ro in cmounts:
+                if _has_unexpanded_compose_var(host_src, base_dir, ctx):
+                    return (f"docker compose ({os.path.basename(cf)}) volume source {host_src} contains "
+                            "unexpanded variables outside guard visibility.")
+                if _is_daemon_socket_mount(host_src, base_dir, ctx):
+                    return (f"docker compose ({os.path.basename(cf)}) mounts daemon socket {host_src}, "
+                            "which exposes host bind mounts outside guard visibility.")
+                if is_ro:
+                    continue
+                reason = _check_docker_host_target(
+                    host_src, f"docker compose ({os.path.basename(cf)}) mounting without :ro",
+                    agent, base_dir, ctx, protected, read_only, scope, allow_named=True
+                )
+                if reason:
+                    return reason
+        if csub == "run":
+            action, action_args = "run", cargs
+        else:
+            return None
     if action == "run":
         for host_src, is_ro in _docker_mounts(action_args):
+            if _is_daemon_socket_mount(host_src, cwd, ctx):
+                return (f"Mounting container daemon socket ({host_src}) into a container lets inner commands "
+                        "mount protected host paths outside guard visibility.")
             if is_ro:
                 continue
             reason = _check_docker_host_target(
@@ -9932,7 +10415,7 @@ PYTHON_VERSIONED = re.compile(r"^python[23](?:\.\d+)?$")
 ARGV_EXEC = re.compile(r"(?:subprocess\.\w+|os\.exec\w*|os\.spawn\w*|os\.popen"
                        r"|\b(?:run|call|check_call|check_output|Popen|popen\w*|capture\w*|execv\w*|execFile\w*|spawn\w*)\b)\s*\(\s*"
                        r"(?:['\"]([^'\"]*)['\"]\s*,\s*)?"                     # execvp('git', [...]) / spawnSync('git', [...])
-                       r"(\[\s*(?:['\"][^'\"]*['\"]\s*,?\s*)+\])")
+                       r"(\[\s*['\"][^'\"]*['\"](?:(?:\s*,\s*|\s+)['\"][^'\"]*['\"])*\s*,?\s*\])")
 # an exec-style call that takes the program and its arguments as separate strings: perl / ruby
 # system("git", "push", "--force") and exec 'git', 'push'; python os.execlp('git', 'git', 'push'),
 # os.spawnlp(os.P_WAIT, 'git', 'git', 'push'); ruby Open3.capture2("git", "push")
@@ -13207,8 +13690,64 @@ def guard_tests(repo):
                 command='docker run --rm --future-docker-opt val --mount type=bind,source=.,target=/w alpine sh')
     expect_allow(repo, "docker run --pids-limit grep -v allowed", "main", "Bash",
                  command="docker run --rm --pids-limit 64 alpine grep -v foo /etc/hosts")
-    expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
-                 command='docker compose run --use-aliases web ls -v "$PWD:/x"')
+    safe_cf = os.path.join(repo, "compose-safe.yml")
+    evil_cf = os.path.join(repo, "compose-evil.yml")
+    flow_cf = os.path.join(repo, "compose-flow.yml")
+    def_cf = os.path.join(repo, "compose.yaml")
+    ov_cf = os.path.join(repo, "compose.override.yaml")
+    dotenv_cf = os.path.join(repo, ".env")
+    sub_dir = os.path.join(repo, "subcompose")
+    sub_cf = os.path.join(sub_dir, "docker-compose.yml")
+    os.makedirs(sub_dir, exist_ok=True)
+    with open(safe_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  web:\n    image: alpine\n")
+    with open(evil_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  web:\n    image: alpine\n    volumes:\n      - /:/host\n")
+    with open(flow_cf, "w", encoding="utf-8") as f:
+        f.write('services:\n  web:\n    image: alpine\n    volumes: ["/:/host"]\n')
+    with open(sub_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  seed:\n    image: alpine\n    volumes:\n      - ./stand:/stand:ro\n")
+    try:
+        expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
+                     command='docker compose -f compose-safe.yml run --use-aliases web ls -v "$PWD:/x"')
+        expect_allow(repo, "docker compose -f subcompose/docker-compose.yml relative :ro allowed", "main", "Bash",
+                     command="docker compose -f subcompose/docker-compose.yml up -d")
+        expect_deny(repo, "docker compose up with /:/host in compose file denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml up -d")
+        expect_deny(repo, "docker compose --ansi never before -f evil denied", "main", "Bash",
+                    command="docker compose --ansi never -f compose-evil.yml up -d")
+        expect_deny(repo, "docker compose watch with evil compose denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml watch")
+        expect_deny(repo, "docker compose scale with evil compose denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml scale web=2")
+        expect_deny(repo, "COMPOSE_FILE=compose-evil.yml inline env denied", "main", "Bash",
+                    command="COMPOSE_FILE=compose-evil.yml docker compose up -d")
+        expect_deny(repo, "docker compose flow volumes [/:/host] denied", "main", "Bash",
+                    command="docker compose -f compose-flow.yml up -d")
+        with open(def_cf, "w", encoding="utf-8") as f:
+            f.write("services:\n  web:\n    image: alpine\n")
+        with open(ov_cf, "w", encoding="utf-8") as f:
+            f.write("services:\n  web:\n    volumes:\n      - /:/host\n")
+        expect_deny(repo, "docker compose implicit compose.override.yaml /:/host denied", "main", "Bash",
+                    command="docker compose up -d")
+        os.remove(def_cf)
+        os.remove(ov_cf)
+        with open(dotenv_cf, "w", encoding="utf-8") as f:
+            f.write("COMPOSE_FILE=compose-evil.yml\n")
+        expect_deny(repo, "docker compose .env COMPOSE_FILE=compose-evil.yml denied", "main", "Bash",
+                    command="docker compose up -d")
+    finally:
+        for cf in (safe_cf, evil_cf, flow_cf, def_cf, ov_cf, dotenv_cf, sub_cf):
+            if os.path.exists(cf):
+                os.remove(cf)
+        if os.path.isdir(sub_dir):
+            os.rmdir(sub_dir)
+    expect_deny(repo, "docker run -v /var/run:/var/run exposes daemon socket denied", "main", "Bash",
+                command="docker run --rm -v /var/run:/var/run alpine sh")
+    expect_deny(repo, "docker run --use-api-socket denied", "main", "Bash",
+                command="docker run --rm --use-api-socket alpine sh")
+    expect_deny(repo, "docker run -v /run/crio/crio.sock denied", "main", "Bash",
+                command="docker run --rm -v /run/crio/crio.sock:/run/crio/crio.sock alpine sh")
     expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
     expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
                 command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
@@ -13241,7 +13780,16 @@ def guard_tests(repo):
                 command=f'docker run --rm -v "{M}build/gauntlet:/out" alpine sh')
     expect_allow(repo, "docker run mount build/out dir writable", "main", "Bash",
                  command=f'docker run --rm -v "{M}build/out:/out" alpine sh')
-    expect_allow(repo, "docker run mount docker.sock", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine ps")
+    expect_deny(repo, "docker run mount docker.sock denied", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine ps")
+    expect_deny(repo, "docker run mount docker.sock ro still denied", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro alpine ps")
+    expect_deny(repo, "docker run mount root / denied", "main", "Bash", command="docker run --rm -v /:/host alpine sh")
+    expect_deny(repo, "docker run --mount source=/ denied", "main", "Bash", command="docker run --rm --mount type=bind,source=/,target=/host alpine sh")
+    expect_deny(repo, "docker cp into / denied", "main", "Bash", command="docker cp cid:/x /")
+    expect_deny(repo, "docker build -o / denied", "main", "Bash", command="docker build -o / .")
+    expect_deny(repo, "podman play kube denied", "main", "Bash", command="podman play kube pod.yml")
+    expect_deny(repo, "docker compose up without compose file denied", "main", "Bash", command="docker compose up -d")
+    expect_allow(repo, "docker compose ps allowed", "main", "Bash", command="docker compose ps")
+    expect_allow(repo, "docker compose config allowed", "main", "Bash", command="docker compose config")
     expect_allow(repo, "docker run named volume", "main", "Bash", command="docker run --rm -v pgdata:/var/lib/postgresql/data postgres")
     expect_allow(repo, "docker run grep -v inside container", "main", "Bash", command="docker run --rm alpine grep -v foo /etc/hosts")
     expect_deny(repo, "reset --hard revision", "main", "Bash", command="git reset --hard origin/main")
@@ -17240,7 +17788,7 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
-# Stock SHA-256 digests shipped in releases through 4.13.0, so a clean upgrade from any unmodified prior release
+# Stock SHA-256 digests shipped in releases through 4.14.2, so a clean upgrade from any unmodified prior release
 # refreshes managed roles and workflows in place even if .claude/.gauntlet-manifest.json is absent.
 STOCK_SHA256 = {
     ".claude/agents/specifier.md": {
@@ -17266,10 +17814,12 @@ STOCK_SHA256 = {
         "166618ea062a8d8ca89827ad16fce4ee3bf6768cf7c4b4c04f1d27eb331aee30",
         "3d5a2680db4da0e46e0aca15add23ae9a868f22ac0c887f7a443b825df903bb2",
         "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
+        "a88998667ff1a07e1955a55ad007915d33d67e314c9be8bb1c2107166ce9a486",
         "b00e2e9bf808047c7330074af1ba31fb7b4d395ed839c4aa4ef11182e3ded178",
         "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
         "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
         "d156c7c7dee327ae66a485fd7d45b7c7ac89b313b9372e0da8fbedffb0cfa959",
+        "d1fcfb50e6d03e74d538e050d61d977b2de29ce6af198139e7aae76c454a7693",
         "dac111e592c8cc946a2b8028c5344c0fc13cc32c424f6e59b5b8313207da0644",
         "f80b45a54ab79f687b129c6fdce52cebea490a145386f896c032a23eb032fb81",
         "fcd140ed70fd847760df75b0ea115c71f7133564f53d67cb6f6ff3eace6f4a55",
@@ -17291,6 +17841,7 @@ STOCK_SHA256 = {
         "56deee84a1e1e4e6e2fa156d0f57575765c61f046d86af0c8eca86fa5036875b",
         "5ae4aa0607a1be784c6860e12b71af95d3f938b3d483d3e6ac4f6953f5459944",
         "83512b0a472fc5a0ea1b1dee82a1702299ed6de0b14a13b3b80538d9c604bc03",
+        "863a8ecc0d30b133f90437b606581d0a130cc651d2fd9622dc85908e529b4228",
         "8a0cf381d8ab8aaa8baa7b86187d4e1184ee87990eb30a506f923351e6ebed41",
         "afb9ac649051b979c7923f9277133b2dc2e5cda02b965581cee2bc7eb8d713c2",
         "ed78a5fe8e22dfa34ba78e91bf198e37ce9c6d993910b35ec94703d151ef4c08",
@@ -17613,7 +18164,8 @@ NEXT
 ### 4.1. Карта кода по срезу
 Цель — точки изменения, потоки, конфигурация и тестовый каркас среза. Входы — срез, изменяемые API и свойства.
 Начни с детерминированного read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"`
-(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`), затем
+(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`; на чужой ветке/PR
+запускай скрипт только из доверенной базовой копии с `--repo <копия>`, а если в базе его ещё нет — ищи через `rg`/`git grep`), затем
 подтверждай детали адресным чтением и `git grep`/`rg` (для SpEL, строк конфигурации и динамических вызовов).
 Чек-лист:
 1. точки входа среза (`файл:строка`);
@@ -21974,7 +22526,7 @@ def is_meaningful(raw):
     if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "«" and val[-1] == "»")
                           or (val[0] == "'" and val[-1] == "'")):
         val = val[1:-1].strip()
-    return val.lower() not in PLACEHOLDER_VALUES
+    return val.lower() not in PLACEHOLDER_VALUES and any(ch.isalnum() for ch in val)
 def parse_gauntlet_info(text):
     """Extract resolved version keys from `./gradlew gauntletInfo` output."""
     versions = {}
@@ -22309,9 +22861,10 @@ def format_entry_label(rec):
 def run_verify(evaluated, as_json):
     valid = [r for r in evaluated if r["status"] == "VALID"]
     bad = [r for r in evaluated if r["status"] != "VALID"]
+    is_ok = len(evaluated) > 0 and len(bad) == 0
     payload = {
         "mode": "verify",
-        "ok": len(bad) == 0,
+        "ok": is_ok,
         "total": len(evaluated),
         "valid": len(valid),
         "stale": sum(1 for r in bad if r["status"] == "STALE"),
@@ -22321,12 +22874,13 @@ def run_verify(evaluated, as_json):
     if as_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
+        suffix = " — empty registry (no entries parsed)" if not evaluated else ""
         print(f"docs_registry: {payload['valid']}/{payload['total']} VALID"
-              f" (stale={payload['stale']}, invalid={payload['invalid']})")
+              f" (stale={payload['stale']}, invalid={payload['invalid']}){suffix}")
         for rec in bad:
             print(f"  [{rec['status']}] line {rec['line']}: {rec['version_key'] or '(empty)'} | "
                   f"{format_entry_label(rec)} — {'; '.join(rec['reasons'])}")
-    return 0 if not bad else 1
+    return 0 if is_ok else 1
 
 
 def run_query(evaluated, query, as_json):
@@ -28659,38 +29213,96 @@ public final class PitImpact {
             }
         }
 
-        List<String> unchanged = new ArrayList<>();
+        Set<MethodKey> candidates = new HashSet<>();
+        Deque<MethodKey> downQueue = new ArrayDeque<>();
+        Set<MethodKey> downImpacted = new HashSet<>();
         for (ClassInfo hc : headGraph.classes.values()) {
-            if (!matchesTarget(hc.name, targetPatterns) || impactedOuters.contains(outerOf(hc.name))) {
-                continue;
-            }
             ClassInfo bc = baseGraph.classes.get(hc.name);
-            if (bc == null) {
-                continue;
-            }
+            boolean outerImpacted = impactedOuters.contains(outerOf(hc.name)) || bc == null;
             for (MethodInfo hm : hc.methods.values()) {
+                MethodKey mk = new MethodKey(hc.name, hm.name, hm.desc);
                 if (!hm.hasCode) {
                     continue;
                 }
-                MethodInfo bm = bc.methods.get(hm.name + hm.desc);
-                if (bm == null || !bm.hasCode || !bm.ownHash.equals(hm.ownHash)) {
-                    continue;
+                boolean isUnchanged = false;
+                if (!outerImpacted) {
+                    MethodInfo bm = bc.methods.get(hm.name + hm.desc);
+                    if (bm != null && bm.hasCode && bm.ownHash.equals(hm.ownHash)) {
+                        MethodSig headSig = headGraph.methodSignature(mk);
+                        MethodSig baseSig = baseGraph.methodSignature(mk);
+                        if (headSig != null && baseSig != null && headSig.hash.equals(baseSig.hash)
+                                && !reachesImpactedOuter(headSig.visitedClasses, impactedOuters)
+                                && !reachesImpactedOuter(baseSig.visitedClasses, impactedOuters)) {
+                            isUnchanged = true;
+                        }
+                    }
                 }
-                MethodKey mk = new MethodKey(hc.name, hm.name, hm.desc);
-                MethodSig headSig = headGraph.methodSignature(mk);
-                MethodSig baseSig = baseGraph.methodSignature(mk);
-                if (headSig == null || baseSig == null || !headSig.hash.equals(baseSig.hash)) {
-                    continue;
+                if (isUnchanged) {
+                    if (matchesTarget(hc.name, targetPatterns)) {
+                        candidates.add(mk);
+                    }
+                } else if (downImpacted.add(mk)) {
+                    downQueue.add(mk);
                 }
-                if (reachesImpactedOuter(headSig.visitedClasses, impactedOuters)
-                        || reachesImpactedOuter(baseSig.visitedClasses, impactedOuters)) {
-                    continue;
+            }
+        }
+        for (ClassInfo bc : baseGraph.classes.values()) {
+            ClassInfo hc = headGraph.classes.get(bc.name);
+            for (MethodInfo bm : bc.methods.values()) {
+                if (bm.hasCode && (hc == null || !hc.methods.containsKey(bm.name + bm.desc))) {
+                    MethodKey mk = new MethodKey(bc.name, bm.name, bm.desc);
+                    if (downImpacted.add(mk)) {
+                        downQueue.add(mk);
+                    }
                 }
-                unchanged.add(hc.name + "\t" + hm.name + "\t" + hm.desc);
+            }
+        }
+        while (!downQueue.isEmpty()) {
+            MethodKey mk = downQueue.removeFirst();
+            propagateDownwardFrom(mk, headGraph, downImpacted, downQueue);
+            propagateDownwardFrom(mk, baseGraph, downImpacted, downQueue);
+        }
+        List<String> unchanged = new ArrayList<>();
+        for (MethodKey mk : candidates) {
+            if (!downImpacted.contains(mk)) {
+                unchanged.add(mk.owner + "\t" + mk.name + "\t" + mk.desc);
             }
         }
         unchanged.sort(String::compareTo);
         return unchanged;
+    }
+
+    private static void propagateDownwardFrom(MethodKey mk, MethodGraph graph,
+                                              Set<MethodKey> downImpacted, Deque<MethodKey> downQueue) {
+        ClassInfo ci = graph.classes.get(mk.owner);
+        if (ci == null) {
+            return;
+        }
+        MethodInfo mi = ci.methods.get(mk.name + mk.desc);
+        if (mi == null) {
+            return;
+        }
+        for (MethodKey call : mi.calls) {
+            for (MethodKey resolved : graph.resolveMethods(call)) {
+                if (downImpacted.add(resolved)) {
+                    downQueue.add(resolved);
+                }
+            }
+        }
+        for (FieldKey rf : mi.fieldReads) {
+            FieldKey target = graph.resolveField(rf);
+            if (target == null) {
+                continue;
+            }
+            for (MethodKey writer : graph.fieldWriters.getOrDefault(target, Set.of())) {
+                if ("<init>".equals(writer.name) || "<clinit>".equals(writer.name)) {
+                    continue;
+                }
+                if (downImpacted.add(writer)) {
+                    downQueue.add(writer);
+                }
+            }
+        }
     }
 
     private static Map<String, Map<String, ClassInfo>> groupByOuter(Map<String, ClassInfo> classes) {
@@ -28794,6 +29406,7 @@ public final class PitImpact {
         final Map<FieldKey, Set<MethodKey>> fieldWriters = new HashMap<>();
         final Map<MethodKey, List<MethodKey>> resolvedMethodsCache = new HashMap<>();
         final Map<MethodKey, MethodSig> sigCache = new HashMap<>();
+        final String allClassesDigest;
 
         MethodGraph(Map<String, ClassInfo> classes) {
             this.classes = classes;
@@ -28826,7 +29439,8 @@ public final class PitImpact {
                             }
                         }
                     }
-                    if (!m.calls.isEmpty() || m.hasArrayStore || !m.fieldWrites.isEmpty()) {
+                    boolean hasMutatingCall = m.calls.stream().anyMatch(call -> !isPureScalarJdkQuery(call));
+                    if (hasMutatingCall || m.hasArrayStore || !m.fieldWrites.isEmpty()) {
                         for (FieldKey rf : m.fieldReads) {
                             if (!isDeeplyImmutableField(rf.desc)) {
                                 FieldKey target = resolveField(rf);
@@ -28912,6 +29526,7 @@ public final class PitImpact {
                     }
                 }
             }
+            this.allClassesDigest = computeAllClassesDigest(classes);
         }
 
         private Set<MethodKey> computePureGetters(Set<MethodKey> getters) {
@@ -28935,6 +29550,49 @@ public final class PitImpact {
                 }
             }
             return pure;
+        }
+
+        private static String computeAllClassesDigest(Map<String, ClassInfo> classes) {
+            MessageDigest md = sha256();
+            for (ClassInfo c : classes.values()) {
+                update(md, "C:" + c.name + "=" + c.headerHash + "|" + c.fieldsHash + "\n");
+                for (FieldInfo f : c.fields.values()) {
+                    update(md, "F:" + f.name + ":" + f.desc + "=" + f.ownHash + "\n");
+                }
+                for (MethodInfo m : c.methods.values()) {
+                    update(md, "M:" + m.name + m.desc + "=" + m.ownHash + "\n");
+                }
+            }
+            return hex(md);
+        }
+
+        private static boolean isReflectiveCall(MethodKey call) {
+            if (call.owner.startsWith("java/lang/reflect/")
+                    || call.owner.startsWith("java/lang/invoke/MethodHandle")
+                    || "java/lang/invoke/VarHandle".equals(call.owner)) {
+                return true;
+            }
+            return "java/lang/Class".equals(call.owner) && switch (call.name) {
+                case "forName", "getMethod", "getDeclaredMethod", "getMethods", "getDeclaredMethods",
+                        "getConstructor", "getDeclaredConstructor", "getConstructors", "getDeclaredConstructors",
+                        "getField", "getDeclaredField", "getFields", "getDeclaredFields", "newInstance" -> true;
+                default -> false;
+            };
+        }
+
+        private static boolean isPureScalarJdkQuery(MethodKey call) {
+            if ("java/lang/Object".equals(call.owner) && "<init>".equals(call.name)) {
+                return true;
+            }
+            return switch (call.owner) {
+                case "java/util/Collection", "java/util/List", "java/util/Set", "java/util/Map" ->
+                        ("size".equals(call.name) && "()I".equals(call.desc))
+                                || ("isEmpty".equals(call.name) && "()Z".equals(call.desc));
+                case "java/util/concurrent/atomic/AtomicInteger" -> "get".equals(call.name) && "()I".equals(call.desc);
+                case "java/util/concurrent/atomic/AtomicLong" -> "get".equals(call.name) && "()J".equals(call.desc);
+                case "java/util/concurrent/atomic/AtomicBoolean" -> "get".equals(call.name) && "()Z".equals(call.desc);
+                default -> false;
+            };
         }
 
         private boolean hasNonGetterCall(MethodInfo m, Set<MethodKey> getters) {
@@ -28990,6 +29648,7 @@ public final class PitImpact {
             Deque<FieldKey> fQueue = new ArrayDeque<>();
             Set<String> objectHooksChecked = new HashSet<>();
             boolean hasExternalCall = false;
+            boolean hasReflectiveCall = false;
             mQueue.add(root);
             while (!mQueue.isEmpty() || !fQueue.isEmpty()) {
                 while (!mQueue.isEmpty()) {
@@ -29003,6 +29662,9 @@ public final class PitImpact {
                         addClassAndSigTypes(ci.name, seenTypes);
                         update(md, "M:" + ci.name + "." + mi.name + mi.desc + "=" + mi.ownHash + "\n");
                         for (MethodKey call : mi.calls) {
+                            if (isReflectiveCall(call)) {
+                                hasReflectiveCall = true;
+                            }
                             if (!classes.containsKey(call.owner)
                                     && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
                                 hasExternalCall = true;
@@ -29064,6 +29726,9 @@ public final class PitImpact {
             for (String t : seenTypes) {
                 ClassInfo tc = classes.get(t);
                 update(md, "C:" + t + "=" + tc.headerHash + "|" + tc.fieldsHash + "\n");
+            }
+            if (hasReflectiveCall) {
+                update(md, "REFLECT:" + allClassesDigest + "\n");
             }
             MethodSig sig = new MethodSig(hex(md), Set.copyOf(seenTypes));
             sigCache.put(root, sig);
@@ -32387,7 +33052,7 @@ def _parse_symbol_map_args(raw_args):
                 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", val):
                     return None, f"недопустимое имя пакета «--package {val}» у symbol_map.py"
             elif matched == "--max-items":
-                if not val.isdigit() or not (1 <= int(val) <= 2000):
+                if not re.fullmatch(r"[0-9]{1,4}", val) or not (1 <= int(val) <= 2000):
                     return None, f"недопустимое значение «--max-items {val}» у symbol_map.py (ожидается 1..2000)"
             clean.extend([matched, val])
             continue
@@ -33129,9 +33794,9 @@ def release(message):
 
 REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?"
-    r"|,\s*since=[0-9a-f]{7,40}:\s*([1-9]\d*)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base1>(?!-)\S+)(?:\s+--since\s+(?P<since1>[0-9a-fA-F]{7,40}))?(?:\s+--list)?"
+    r"|,\s*since=(?P<since2>[0-9a-f]{7,40}):\s*(?P<k>[1-9]\d*)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base2>(?!-)\S+)(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
     r")\s*\)"
 )
 REVIEWER_UNREAD_RE = re.compile(
@@ -33146,8 +33811,10 @@ REVIEWER_ROOT_FILES = frozenset({
     "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
 })
 REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
-    "yes", "no", "ok", "all", "none",
+    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
+    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
+    "ничего", "найдено", "пропущено",
+    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
 })
 
 
@@ -33177,21 +33844,37 @@ def _split_reviewer_paths(text):
     return items
 
 
+def _strip_reviewer_fences(text):
+    out, fence = [], None
+    for line in text.splitlines():
+        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = (marker[0], len(marker))
+                continue
+            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
+                fence = None
+                continue
+        if fence is None:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _is_valid_reviewer_path(item, was_ticked=False):
     if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
         return False
     if not any(ch.isalnum() for ch in item):
         return False
-    if item.lower() in REVIEWER_STUB_WORDS:
+    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
+    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
         return False
-    if was_ticked:
-        return True
-    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
+    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
 
 
 def _reviewer_path_list(after_dash, min_items=1):
     cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
+    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
         return False
     cleaned = re.split(
         r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
@@ -33210,43 +33893,132 @@ def _reviewer_path_list(after_dash, min_items=1):
     return len(valid) >= min_items
 
 
-def reviewer_gaps(text):
+def _resolve_repo_base_ref(repo_path, explicit_base):
+    if explicit_base:
+        return explicit_base
+    cfg_base = ""
+    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
+    if os.path.isfile(props):
+        try:
+            with open(props, encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    s = ln.strip()
+                    if s and not s.startswith("#") and s.startswith("baseRef"):
+                        k, sep, v = s.partition("=")
+                        if sep and k.strip() == "baseRef" and v.strip():
+                            cfg_base = v.strip()
+                            break
+        except OSError:
+            pass
+    base = cfg_base or "origin/main"
+    if base == "origin/main":
+        chk = subprocess.run(
+            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if chk.returncode != 0:
+            for alt in ("main", "master"):
+                ca = subprocess.run(
+                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                if ca.returncode == 0:
+                    return alt
+    return base
+
+
+def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
+    cand1 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "stop_gate.py")
+    cand2 = os.path.join(repo_path, "gauntlet", "hooks", "stop_gate.py")
+    stop_gate_py = cand1 if os.path.isfile(cand1) else (cand2 if os.path.isfile(cand2) else "")
+    if not stop_gate_py:
+        return ["не найден stop_gate.py для git-сверки sha256 в «Осмотрено»"]
+    errs = []
+    if since_rev:
+        rc_anc = subprocess.run(
+            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode
+        if rc_anc != 0:
+            errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD в {repo_path}")
+            return errs
+    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
+    cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
+    if since_rev:
+        cmd.extend(["--since", since_rev])
+    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        errs.append(
+            f"stop_gate.py --diff-digest {effective_base}"
+            + (f" --since {since_rev}" if since_rev else "")
+            + f" вернул ошибку {r.returncode}"
+        )
+        return errs
+    first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
+    mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
+    if not mm:
+        errs.append(f"не удалось разобрать вывод stop_gate.py --diff-digest {effective_base}")
+        return errs
+    real_m, real_sha = int(mm.group(1)), mm.group(2)
+    if real_m != m_total or real_sha != sha_hex:
+        errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
+    if since_rev and k_str is not None:
+        mk = re.search(r"\bchanged_since=(\d+)\b", first)
+        if not mk or int(mk.group(1)) != int(k_str):
+            errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1) if mk else '?'}")
+    return errs
+
+
+def reviewer_gaps(text, repo_path=None):
     """Mechanical checks for a reviewer report (VERDICT, Осмотрено with strict --since != HEAD, Residual risks)."""
+    clean_text = _strip_reviewer_fences(text)
     gaps = []
-    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
-    if not verdict_m:
+    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", clean_text, re.M))
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", clean_text, re.M)
+    if len(verdict_all) > 1:
+        gaps.append("несколько строк «VERDICT: …» вне блоков кода")
+    elif not verdict_m:
         gaps.append("нет строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", clean_text, re.M))
+    if len(inspected_all) > 1:
+        gaps.append("несколько строк «Осмотрено: …» вне блоков кода")
+    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
     line_body = inspected_m.group(1) if inspected_m else ""
     counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
     feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
     if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
         gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
-    if not counts_m:
-        gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
-                    "(или компактного sha256 при M > 15 и N == M)")
-    else:
-        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        digest_m = REVIEWER_DIGEST_RE.search(tail)
-        has_digest = bool(digest_m and (digest_m.group(2) is None or int(digest_m.group(2)) <= m_total))
-        has_any_sha = "sha256=" in tail
-        dash_m = re.search(r"—\s*(.+)$", tail)
-        has_paths = bool(dash_m and _reviewer_path_list(dash_m.group(1), min_items=max(1, n_read)))
-        if n_read > m_total:
-            gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
-        elif n_read < m_total:
-            if verdict_m and verdict_m.group(1) == "APPROVED":
-                gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
-            if not REVIEWER_UNREAD_RE.search(tail):
-                gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено»")
-        elif m_total > 15:
-            if has_any_sha and not has_digest:
-                gaps.append("некорректная компактная форма «Осмотрено» (sha256/since; литерал since=HEAD запрещён)")
-            elif not (has_digest or has_paths):
-                gaps.append("при M > 15 и полном покрытии укажите компактный sha256 или перечислите все N путей после «—»")
-        elif m_total > 0 and not has_paths:
-            gaps.append("при M <= 15 перечислите осмотренные файлы после «—»")
-    if not re.search(r"^Residual risks:", text, re.M):
+    if inspected_m is not None or not inspected_all:
+        if not counts_m:
+            gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
+                        "(или компактного sha256 при M > 15 и N == M)")
+        else:
+            n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+            digest_m = REVIEWER_DIGEST_RE.search(tail)
+            k_val = digest_m.group("k") if digest_m else None
+            has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
+            has_any_sha = "sha256=" in tail
+            dash_m = re.search(r"—\s*(.+)$", tail)
+            has_paths = bool(dash_m and _reviewer_path_list(dash_m.group(1), min_items=max(1, n_read)))
+            if n_read > m_total:
+                gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
+            elif n_read < m_total:
+                if verdict_m and verdict_m.group(1) == "APPROVED":
+                    gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
+                if not REVIEWER_UNREAD_RE.search(tail):
+                    gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено»")
+            elif m_total > 15:
+                if has_any_sha and not has_digest:
+                    gaps.append("некорректная компактная форма «Осмотрено» (sha256/since; литерал since=HEAD запрещён)")
+                elif not (has_digest or has_paths):
+                    gaps.append("при M > 15 и полном покрытии укажите компактный sha256 или перечислите все N путей после «—»")
+                elif has_digest and repo_path:
+                    base_ref = (digest_m.group("base1") or digest_m.group("base2") or "").rstrip(")")
+                    since_rev = (digest_m.group("since1") or digest_m.group("since2") or "").lower()
+                    gaps.extend(_verify_reviewer_digest_in_repo(repo_path, m_total, digest_m.group(1), base_ref, since_rev, k_val))
+            elif m_total > 0 and not has_paths:
+                gaps.append("при M <= 15 перечислите осмотренные файлы после «—»")
+    if not re.search(r"^Residual risks:", clean_text, re.M):
         gaps.append("нет строки «Residual risks: …»")
     return gaps
 
@@ -33300,7 +34072,7 @@ def main(argv=None):
     if opts.reviewer:
         if repo_explicit and not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
-        gaps = reviewer_gaps(text)
+        gaps = reviewer_gaps(text, repo_path=repo_path if repo_explicit else None)
         if opts.json:
             print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
                              ensure_ascii=False, indent=2))
@@ -33713,8 +34485,8 @@ def parse_leading_annotations(masked, raw, offsets, pos, end):
     return anns, i
 
 
-PACKAGE_RE = re.compile(r"(?m)^\s*package\s+([A-Za-z_][\w.]*)\s*;?")
-IMPORT_RE = re.compile(r"(?m)^\s*import\s+(static\s+)?([A-Za-z_][\w.*]*)(?:\s+as\s+\w+)?\s*;?")
+PACKAGE_RE = re.compile(r"(?m)^[ \t]*package[ \t]+([A-Za-z_][\w.]*)[ \t]*;?")
+IMPORT_RE = re.compile(r"(?m)^[ \t]*import[ \t]+(static[ \t]+)?([A-Za-z_][\w.*]*)(?:[ \t]+as[ \t]+\w+)?[ \t]*;?")
 
 JAVA_MODS = frozenset({
     "public", "protected", "private", "abstract", "final", "static",
@@ -34070,7 +34842,8 @@ def _try_parse_java_member(masked, raw, offsets, rel_path, pkg, owner, owner_q, 
             scan = match_balanced(masked, scan, "[", "]")
             continue
         if c == "@":
-            _, scan = parse_leading_annotations(masked, raw, offsets, scan, n)
+            _, next_scan = parse_leading_annotations(masked, raw, offsets, scan, n)
+            scan = next_scan if next_scan > scan else scan + 1
             continue
         if c.isalpha() or c in "_$":
             t, ni = read_ident(masked, scan)
@@ -34335,18 +35108,91 @@ LISTENER_ANNS = frozenset({"RabbitListener", "KafkaListener", "JmsListener"})
 ENDPOINT_ORDER = {"http": 0, "listener": 1, "scheduler": 2, "transactional": 3, "config": 4}
 FIRST_STR_RE = re.compile(r'"([^"]*)"')
 ATTR_PATH_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?"([^"]*)"')
+ATTR_REF_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\b')
+BARE_REF_RE = re.compile(r'^\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\s*(?:\})?\s*$')
+CONST_STR_RE = re.compile(r'\bString\s+([A-Za-z_$][\w$]*)\s*=\s*"([^"]*)"')
 
 
-def extract_mapping_path(args_raw):
+def _resolve_type_qname(type_ref, pkg, imports, known_qnames):
+    ref = (type_ref or "").lstrip("@").strip()
+    if not ref:
+        return ""
+    if "." in ref:
+        if ref in known_qnames:
+            return ref
+        head, tail = ref.split(".", 1)
+        resolved_head = _resolve_type_qname(head, pkg, imports, known_qnames)
+        if resolved_head:
+            cand = f"{resolved_head}.{tail}"
+            if cand in known_qnames:
+                return cand
+    for imp in (imports or ()):
+        if imp.endswith("." + ref) and imp in known_qnames:
+            return imp
+    same = f"{pkg}.{ref}" if pkg else ref
+    if same in known_qnames:
+        return same
+    for imp in (imports or ()):
+        if imp.endswith(".*"):
+            cand = imp[:-2] + "." + ref
+            if cand in known_qnames:
+                return cand
+    matches = [q for q in known_qnames if q.rsplit(".", 1)[-1] == ref]
+    return matches[0] if len(matches) == 1 else ""
+
+
+def _resolve_const_ref(ref, string_consts, owner_q="", pkg="", imports=(), known_types=frozenset()):
+    parts = ref.split(".")
+    if len(parts) >= 2:
+        type_part = ".".join(parts[:-1])
+        cname = parts[-1]
+        if type_part in known_types and (type_part, cname) in string_consts:
+            return string_consts[(type_part, cname)]
+        rq = _resolve_type_qname(type_part, pkg, imports, known_types)
+        if rq and (rq, cname) in string_consts:
+            return string_consts[(rq, cname)]
+        val = string_consts.get((parts[-2], cname))
+        if val is not None:
+            return val
+    cname = parts[-1]
+    if owner_q and (owner_q, cname) in string_consts:
+        return string_consts[(owner_q, cname)]
+    for imp in (imports or ()):
+        if imp.endswith("." + cname):
+            owner_imp = imp[: -(len(cname) + 1)]
+            if (owner_imp, cname) in string_consts:
+                return string_consts[(owner_imp, cname)]
+        elif imp.endswith(".*"):
+            owner_imp = imp[:-2]
+            if (owner_imp, cname) in string_consts:
+                return string_consts[(owner_imp, cname)]
+    if owner_q:
+        simple_owner = owner_q.rsplit(".", 1)[-1]
+        val = string_consts.get((simple_owner, cname))
+        if val is not None:
+            return val
+    return string_consts.get(("", cname), "")
+
+
+def extract_mapping_path(args_raw, string_consts=None, owner_q="", pkg="", imports=(), known_types=frozenset()):
     if not args_raw:
         return ""
     m = ATTR_PATH_RE.search(args_raw)
     if m:
         return m.group(1)
-    if "=" not in args_raw.split(",")[0]:
-        m2 = FIRST_STR_RE.search(args_raw)
+    first_seg = args_raw.split(",")[0]
+    if "=" not in first_seg:
+        m2 = FIRST_STR_RE.search(first_seg)
         if m2:
             return m2.group(1)
+        if string_consts:
+            mr = BARE_REF_RE.match(first_seg)
+            if mr:
+                return _resolve_const_ref(mr.group(1), string_consts, owner_q, pkg, imports, known_types)
+    if string_consts:
+        mc = ATTR_REF_RE.search(args_raw)
+        if mc:
+            return _resolve_const_ref(mc.group(1), string_consts, owner_q, pkg, imports, known_types)
     return ""
 
 
@@ -34358,25 +35204,116 @@ def join_http_paths(base_path, sub_path):
     return base_path.rstrip("/") + "/" + sub_path.lstrip("/")
 
 
+def _collect_meta_controllers(parsed_files):
+    string_consts = {}
+    unambig_simple_owner = {}
+    unambig_bare = {}
+    known_types = set()
+
+    def _record_const(owner_q, owner_simple, cname, cval):
+        if owner_q:
+            string_consts[(owner_q, cname)] = cval
+            known_types.add(owner_q)
+        if owner_simple:
+            sk = (owner_simple, cname)
+            unambig_simple_owner[sk] = None if sk in unambig_simple_owner and unambig_simple_owner[sk] != cval else cval
+        unambig_bare[cname] = None if cname in unambig_bare and unambig_bare[cname] != cval else cval
+
+    for pf in parsed_files:
+        if is_test_path(pf["file"]):
+            continue
+        pkg = pf.get("package", "")
+        raw_text = pf.get("raw", "")
+        type_decls = [d for d in pf["decls"] if d["role"] in TYPE_ROLES]
+        for td in type_decls:
+            if td.get("qualified_name"):
+                known_types.add(td["qualified_name"])
+        primary_simple = type_decls[0]["name"] if type_decls else ""
+        primary_q = type_decls[0]["qualified_name"] if type_decls else ""
+        if raw_text:
+            for m in CONST_STR_RE.finditer(raw_text):
+                cname, cval = m.group(1), m.group(2)
+                _record_const(primary_q, primary_simple, cname, cval)
+        for d in pf["decls"]:
+            if d["role"] in ("field", "constant") and d.get("signature"):
+                m = re.search(r'=\s*"([^"]*)"', d["signature"])
+                if m:
+                    cval = m.group(1)
+                    ow_simple = d.get("owner") or ""
+                    dq = d.get("qualified_name") or ""
+                    ow_q = dq[: -(len(d["name"]) + 1)] if dq.endswith("." + d["name"]) else (f"{pkg}.{ow_simple}" if pkg and ow_simple else ow_simple)
+                    _record_const(ow_q, ow_simple, d["name"], cval)
+    for sk, cval in unambig_simple_owner.items():
+        if cval is not None and sk not in string_consts:
+            string_consts[sk] = cval
+    for cname, cval in unambig_bare.items():
+        if cval is not None:
+            string_consts[("", cname)] = cval
+
+    meta_controllers = {}
+    for pf in parsed_files:
+        if is_test_path(pf["file"]):
+            continue
+        pkg = pf.get("package", "")
+        imps = pf.get("imports", ())
+        for d in pf["decls"]:
+            if d["role"] in ("annotation", "interface") and (
+                "@interface" in d.get("signature", "") or "annotation" in d.get("modifiers", ())
+            ):
+                has_ctrl = any(a["name"] in CONTROLLER_ANNS for a in d["annotations"])
+                req = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
+                if has_ctrl or req is not None:
+                    dq = d.get("qualified_name") or (f"{pkg}.{d['name']}" if pkg else d["name"])
+                    known_types.add(dq)
+                    bpath = extract_mapping_path(req["args"], string_consts, dq, pkg, imps, known_types) if req else ""
+                    meta_controllers[dq] = (has_ctrl, bpath)
+    return string_consts, meta_controllers, known_types
+
+
+def _resolve_meta_controller(ann, pkg, imports, meta_controllers):
+    cand_ref = ann.get("full_name") or ann["name"]
+    rq = _resolve_type_qname(cand_ref, pkg, imports, meta_controllers)
+    return meta_controllers.get(rq) if rq else None
+
+
+def _owner_base_path(anns, owner_q, pkg, imports, string_consts, meta_controllers, known_types):
+    req = next((a for a in anns if a["name"] == "RequestMapping"), None)
+    if req is not None:
+        return extract_mapping_path(req["args"], string_consts, owner_q, pkg, imports, known_types)
+    for a in anns:
+        mc = _resolve_meta_controller(a, pkg, imports, meta_controllers)
+        if mc is not None:
+            return mc[1]
+    return ""
+
+
 def run_endpoints(parsed_files, pkg_filter, max_items):
+    string_consts, meta_controllers, known_types = _collect_meta_controllers(parsed_files)
     entries = []
     for pf in parsed_files:
         if is_test_path(pf["file"]) or not package_matches(pf["package"], pkg_filter):
             continue
+        pkg = pf.get("package", "")
+        imps = pf.get("imports", ())
         controllers = {}
         mapped_owners = set()
         for d in pf["decls"]:
             target = f"{d['owner']}.{d['name']}" if d["owner"] else d["name"]
             if d["role"] in TYPE_ROLES:
-                ctrl_ann = next((a for a in d["annotations"] if a["name"] in CONTROLLER_ANNS), None)
+                dq = d.get("qualified_name") or (f"{pkg}.{d['name']}" if pkg else d["name"])
+                ctrl_ann = next(
+                    (a for a in d["annotations"]
+                     if a["name"] in CONTROLLER_ANNS or (_resolve_meta_controller(a, pkg, imps, meta_controllers) or (False, ""))[0]),
+                    None,
+                )
                 if ctrl_ann is not None:
-                    req_ann = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
-                    controllers[d["name"]] = (d, ctrl_ann, extract_mapping_path(req_ann["args"]) if req_ann else "")
+                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_path(d["annotations"], dq, pkg, imps, string_consts, meta_controllers, known_types))
             base_path = ""
+            ow_q = ""
             if d["role"] == "method":
-                req_owner = next((a for a in d["owner_annotations"] if a["name"] == "RequestMapping"), None)
-                if req_owner is not None:
-                    base_path = extract_mapping_path(req_owner["args"])
+                dq = d.get("qualified_name") or ""
+                ow_q = dq[: -(len(d["name"]) + 1)] if dq.endswith("." + d["name"]) else (f"{pkg}.{d['owner']}" if pkg and d["owner"] else (d["owner"] or ""))
+                base_path = _owner_base_path(d["owner_annotations"], ow_q, pkg, imps, string_consts, meta_controllers, known_types)
             for ann in d["annotations"]:
                 aname = ann["name"]
                 if d["role"] == "method" and aname in HTTP_METHOD_ANNS:
@@ -34386,7 +35323,7 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                         mm = re.search(r"\bRequestMethod\.([A-Z]+)\b", ann["args"])
                         if mm:
                             verb = mm.group(1)
-                    path = join_http_paths(base_path, extract_mapping_path(ann["args"]))
+                    path = join_http_paths(base_path, extract_mapping_path(ann["args"], string_consts, ow_q, pkg, imps, known_types))
                     entries.append({
                         "category": "http", "annotation": aname, "http_method": verb, "path": path,
                         "target": target, "file": d["file"], "line": d["line"],

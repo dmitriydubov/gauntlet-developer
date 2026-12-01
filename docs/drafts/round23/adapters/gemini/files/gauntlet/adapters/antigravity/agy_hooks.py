@@ -39,6 +39,7 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 KIT_HOOKS = os.path.realpath(os.path.join(HERE, "..", "..", "hooks"))
 # The harness's own configuration is human-owned like .claude/ and CLAUDE.md: rules, agents, hooks, settings.
 EXTRA_OWNED = (".agents/", ".gemini/", "GEMINI.md", "AGENTS.md")
@@ -65,9 +66,11 @@ def main(argv):
             return answer(stop(event, project, rest))
         if command == "session-start":
             return answer(session_start(event, project))
-    except Exception as error:       # fail-open like guard.py, but say so in agy's hook log
+    except Exception as error:       # fail-closed on pre-tool; log in agy's hook stderr
         sys.stderr.write(f"[gauntlet agy] {command} failed: {error!r}\n")
-        return answer({"decision": "allow"} if command == "pre-tool" else {})
+        if command == "pre-tool":
+            return answer({"decision": "deny", "reason": f"[gauntlet agy] internal pre-tool error: {error!r}"})
+        return answer({})
     return answer({})
 
 
@@ -88,9 +91,35 @@ def option(args, name, default):
     return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
 
 
+def has_gauntlet_kit(path):
+    return bool(path) and (
+        os.path.isfile(os.path.join(path, "gauntlet", "config", "gauntlet.properties"))
+        or os.path.isfile(os.path.join(path, "gauntlet", "adapters", "antigravity", "agy_hooks.py"))
+    )
+
+
 def project_of(event):
-    paths = event.get("workspacePaths") or []
-    return (paths[0] if paths and isinstance(paths[0], str) else None) or event.get("cwd") or os.getcwd()
+    raw_paths = [plain_path(p) for p in (event.get("workspacePaths") or []) if isinstance(p, str) and p]
+    ecwd = plain_path(event.get("cwd") or "") if isinstance(event.get("cwd"), str) else ""
+    probe_cwd = os.path.realpath(ecwd or os.getcwd())
+    best_ws, best_len = None, -1
+    for p in raw_paths:
+        rp = os.path.realpath(p)
+        if not has_gauntlet_kit(rp):
+            continue
+        try:
+            if os.path.commonpath([probe_cwd, rp]) == rp and len(rp) > best_len:
+                best_ws, best_len = p, len(rp)
+        except ValueError:
+            pass
+    if best_ws:
+        return best_ws
+    for cand in (ecwd, *raw_paths, os.getcwd(), REPO_ROOT):
+        if isinstance(cand, str) and cand:
+            real = os.path.realpath(cand)
+            if has_gauntlet_kit(real):
+                return real
+    return (raw_paths[0] if raw_paths else None) or plain_path(event.get("cwd") or os.getcwd())
 
 
 def tool_args(event):

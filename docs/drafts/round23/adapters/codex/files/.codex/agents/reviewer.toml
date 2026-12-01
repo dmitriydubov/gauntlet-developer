@@ -15,7 +15,7 @@ gauntlet/CLAUDE.md в твой контекст блоками «# Роль на
   (во 2-м раунде, если переданы `<round1_sha>` и список замечаний раунда 1 — с `--since <round1_sha> --list`, читая
   целиком `CHANGED`-файлы и связанные интерфейсы/вызовы и проверяя закрытие замечаний раунда 1; `UNCHANGED`-файлы
   перечитывать целиком не обязан) и `git -c core.quotePath=false diff $(git merge-base <base> HEAD)`; для карты вызовов, пакетов и точек входа используй
-  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`). При `M <= 15` перечисли пути:
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (на внешнем ревью чужой ветки/PR — только из доверенной базовой копии с `--repo <head>`, иначе `rg`/`git grep`) (`--symbol`, `--callers`, `--endpoints`). При `M <= 15` перечисли пути:
   «Осмотрено: файлы диффа N из M, фичи K из L, политика архитектуры, сверка источников — <path>, …»; при `M > 15` и
   `N == M` допустима компактная форма
   «Осмотрено: файлы диффа M из M, фичи K из L, политика архитектуры, сверка источников (sha256=<16 hex> по stop_gate.py --diff-digest <base>)»

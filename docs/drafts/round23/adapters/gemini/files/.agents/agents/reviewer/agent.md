@@ -24,8 +24,9 @@ hooks:
    самодостаточен — `gauntlet/subagents.md` целиком не загружай) и выполняй его; блок между `---` в его начале —
    настройки Claude Code. Если в контексте нет разделов 4 и 5 `GEMINI.md`, прочитай и их. В итоге приведи `wc -l`
    прочитанных файлов.
-2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`,
-   `prose_check.py`, `symbol_map.py`, `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
+2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`
+   (на внешнем ревью чужой ветки/PR вызывай `<base>/gauntlet/hooks/stop_gate.py` из рабочего каталога `<head>`),
+   `prose_check.py` и `symbol_map.py` (на внешнем ревью — только из `<base>/gauntlet/tools/` с `--repo <head>`, иначе `rg`/`git grep`), `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и
    `./gradlew gauntletFast --continue` (он пишет только в `build/`). Хук роли отклоняет запись и команды, меняющие git;
    отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с воспроизведением (команда и вывод) или `файл:строка` и

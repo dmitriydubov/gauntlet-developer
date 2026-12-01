@@ -3745,3 +3745,37 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 - **Локальная история PIT (`gauntlet/gradle/pit.gradle`):** `<pitEnvStamp>` дополнен хешированием всех `.class` из `sourceSets.main.output.classesDirs` (правка вызываемого production-класса `B.scale()` гарантированно сдвигает штамп, при этом на повторных прогонах `hardener` `src/main` не меняется) и всех вложенных/анонимных тестовых `.class` с `$` (даже вне `sharedOuters`, так как `DefaultHistory` PIT хеширует лишь класс JUnit-теста). На задаче `pitest` добавлены `outputs.cacheIf { false }` и `outputs.upToDateWhen { !reportHasVolatileVerdict(staleReport) }`, а при наличии `TIMED_OUT` или `MEMORY_ERROR` в `mutations.xml` все `.bin` в `build/gauntlet/pit-history` немедленно удаляются в `pitest.doLast`, `pitSummary.doFirst` и (на случай прерванного прогона) в `pitest.doFirst` до запуска PIT.
 - **`PitImpact.java` и `pit-impact.gradle`:** в `MethodGraph` кэшируется `resolveMethods`; методы, читающие ссылочное поле вне узкого белого списка глубоко неизменяемых JDK value-типов (`String`, boxed-примитивы, `BigInteger`/`BigDecimal`, `UUID`, неизменяемые `java.time.*`) и содержащие вызов метода, `*ASTORE` (`0x4F..0x56`) или запись поля — а также транзитивные вызывающие явных байткод-писателей (кроме `<init>`/`<clinit>`) и геттеров, экспонирующих ссылку на мутабельное поле (с выделением строго чистых `pureGetters` отдельно от гибридных мутаторов вроде `setAndGet`), — регистрируются в `fieldWriters` данного поля. Атрибут `MethodParameters` включается в `ownHash` метода. В `pit-impact.gradle` плагин попадает в `launchClasspath` только при `isEnabled()`, `hasActiveImpactTsv` требует `impactComputedInThisBuild = true`, `base.sha256` проверяет `<inputStamp>:<classesDigest>` дерева `base-classes/`, а `git archive` базы захватывает все `lombok.config` модуля (включая `src/lombok.config`, `src/main/lombok.config`, пакетные и рекурсивные относительные `import`, с fail-closed откатом при внешних/неразрешимых `import`) и родительские конфиги до первого `config.stopBubbling = true`.
 - **`guard.py`, `symbol_map.py`, `stop_gate.py`/`report_check.py`/адаптеры и `docs_registry.py`:** `_docker_mounts` дополнен стандартными value-флагами `docker run` и `--use-aliases` и продолжает скан до `--` после неизвестного `--opt <val>`; закрыта прямая запись/удаление путей `build/gauntlet` и `<module>/build/gauntlet` (строго через `ctx.gauntlet_build_dirs`, не затрагивая пакеты `src/.../build/gauntlet/`, с проверкой `new_names` после `cd` для `cp`/`mv`/`ln`/`touch` новых файлов и без блокировки `./gradlew`); `git push` использует `long_opt(a, "--repo", 4)` в обоих разборах. В `symbol_map.py` `build`/`target`/`gauntlet`/`node_modules` пропускаются только вне `src/`, `--callers` использует `split("\n")` и отклоняет вырожденные запросы без идентификатора, поддержаны Kotlin `fun interface` и generic-receiver extension-функции, свойства первичного конструктора не считаются `implements`, разбор `<...>` переведён в линейный `build_generic_spans`. `stop_gate.py --diff-digest --since` требует hex SHA (7–40 символов) и `changed_since >= 1` (иначе код `2`); новый CLI-режим `report_check.py --reviewer` (описан в `REFERENCE.md` и `subagents.md`, отклоняет `--run`/`--rev`) и парсеры адаптеров (`codex_hooks.py`, `grok_hooks.py`) синхронизированы по проверке путей `Осмотрено` (UTF-8, пробелы, корневые файлы и обратные кавычки при отсечении прозы с точкой и заглушек) и требуют hex SHA с `K >= 1`. В `docs_registry.py` блочные записи открываются на структурированных полях (список, `**...**`, `version_key:` или плоский `Version: key=ver`) с поддержкой «свободных» списков с пустыми строками, алиаса `version:`, произвольного порядка полей, переноса длинных цитат и fail-closed `INVALID` для блоков без `version_key`, не реагируя на обычную прозу `Date:`/`Version: 4.14.1`.
+
+## Ревизия 4.14.2: закрытие находок 4-стороннего ревью выкатки 4.14.1 (`Codex`, `Astra`, `Grok`, `Claude Opus`)
+
+- **Нисходящая инвалидация callee/fieldWriters и учёт рефлексии в `PitImpact.java`:** если изменённый метод или конструктор
+  `caller` перестал проверять или использовать часть возвращаемого значения неизменившегося метода `callee` (либо перестал
+  зависеть от побочного эффекта писателя читаемого поля `fieldReads` → `fieldWriters`, или удалил вызов/сам `caller`), в связке
+  с локальной историей PIT старый вердикт `KILLED` на `callee` не перепроверялся бы при попадании в `unchanged-methods.tsv`.
+  Теперь `PitImpact` распространяет нисходящую инвалидацию (`propagateDownwardFrom` по графам вызовов и связям чтения/записи
+  полей базы и головы, включая `<init>`/`<clinit>` как источники и исключая ложную запись на чистых скалярных JDK-запросах
+  `isPureScalarJdkQuery`) от изменившихся и удалённых методов. Для методов с рефлексивными вызовами (`java.lang.reflect.*`,
+  `MethodHandle*`, `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/`getConstructor*`/`newInstance`) в сигнатуру
+  включается `REFLECT:<allClassesDigest>` по всем классам анализируемого пакета.
+- **Сброс ленивого `Provider` на `@Internal historyInputLocation` в `pit.gradle`, AOT JAR в `jvm.gradle` и `gauntletInfo` в `checks.gradle`:**
+  поскольку в Gradle 8.14+ `@OutputFile historyOutputLocation` и `@Input enableDefaultIncrementalAnalysis` замораживаются до
+  `doFirst`, при неактивной локальной истории в `pitest.doFirst` перед `finalizeValue()` принудительно отцепляется проектный
+  `Provider` только на мутабельном `@Internal historyInputLocation` (`historyInputLocation.set((File) null)`); дайджест AOT JAR
+  использует префиксы длин путей и файлов и пересоздаёт 0-байтовые JAR; `gauntletInfo` опирается на `g.inCiEnv` и выводит
+  эффективные состояния ускорителей (`false (CI)` / `false (scope=all)`).
+- **Корневой `/` и контейнерные обходы в `guard.py`:** `within(r, "/")` больше не возвращает `None`, когда монтируемый или
+  целевой путь контейнера является предком репозитория (`/` или родительский каталог); `_docker_mounts` fail-closed проверяет
+  все не-read-only подкоманды `docker compose` (с разбором глобальных флагов, `COMPOSE_FILE`/`.env`/override, flow-списков и
+  блокировкой `include:`/`extends:`/`<<:`/`$VAR`), `podman play kube`, `--use-api-socket` и проброс сокетов демонов
+  (`docker.sock`, `podman.sock`, `containerd.sock`, `crio.sock`, `$DOCKER_HOST` и родительских `/run`, `/var/run`,
+  `/run/user`, `$XDG_RUNTIME_DIR`), не затрагивая штатную работу Testcontainers.
+- **Доверенный запуск `symbol_map.py`, валидация `docs_registry.py` и `report_check.py --reviewer`, адаптеры Codex и Antigravity:**
+  устранены зацикливание `symbol_map.py` на `@interface {}` и квадратичный `IMPORT_RE`, константы и одноимённые мета-аннотации
+  Spring (`@InternalApi`) квалифицируются по пакету и импортам, во всех карточках и адаптерах закреплён запуск на чужой ветке
+  из базовой копии; `docs_registry.py` возвращает `1` на пустом реестре (`0/0`) и пунктуационных заглушках;
+  `report_check.py --reviewer` (и хуки Codex/Grok) фильтрует fenced-блоки, дубли `VERDICT:`/`Осмотрено:` и обратные кавычки
+  вокруг прозы и fail-closed сверяет обе формы `sha256`/`since`/`K` с git; в Codex добавлены `"~/.gradle/.tmp" = "write"`,
+  линейный разбор `ARGV_EXEC`, `signal.alarm(20)`, git-сверка `sha256` и перехват произвольных пайпов/редиректов оболочки, а в
+  Antigravity — многорепозиторный обход всех `workspacePaths` в `PreToolUse` (с fail-closed `deny` при сбое) и маршрутизация
+  `Stop` по `cwd`.
+

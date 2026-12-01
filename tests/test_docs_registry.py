@@ -341,6 +341,27 @@ Date: 2026-12-01
         self.assertEqual((d_loose["total"], d_loose["valid"], d_loose["invalid"]), (1, 1, 0))
         self.assertEqual(d_loose["entries"][0]["verified_date"], "2026-11-30")
 
+    def test_empty_registry_fails_verify_and_punctuation_placeholders_are_invalid(self):
+        for idx, body in enumerate(("", "# Verified docs\n\nNo entries yet.\n", "```markdown\n- **version_key**: pit.version=1.22.1\n```\n")):
+            with self.subTest(empty_case=idx):
+                reg_empty = kit.write(os.path.join(self.tmp.name, f"reg_empty_{idx}.md"), body)
+                r_empty = self.run_cli("--verify", reg_empty, "--gauntlet-info", self.info_file, "--json")
+                self.assertEqual(r_empty.returncode, 1, r_empty.stdout + r_empty.stderr)
+                d_empty = json.loads(r_empty.stdout)
+                self.assertFalse(d_empty["ok"])
+                self.assertEqual((d_empty["total"], d_empty["valid"]), (0, 0))
+
+        reg_punct = kit.write(os.path.join(self.tmp.name, "reg_punct.md"), """\
+| version_key | topic | claim | source | quote | verified_date |
+|---|---|---|---|---|---|
+| project.framework.springBoot.version=4.0.7 | – | ? | … | --- | 2026-11-30 |
+""")
+        r_punct = self.run_cli("--verify", reg_punct, "--gauntlet-info", self.info_file, "--json")
+        self.assertEqual(r_punct.returncode, 1, r_punct.stdout + r_punct.stderr)
+        d_punct = json.loads(r_punct.stdout)
+        self.assertFalse(d_punct["ok"])
+        self.assertEqual((d_punct["total"], d_punct["invalid"]), (1, 1))
+
 
 if __name__ == "__main__":
     unittest.main()

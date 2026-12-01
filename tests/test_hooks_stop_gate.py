@@ -16,9 +16,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -1838,6 +1840,130 @@ class PublicRepositoriesInTheCloud(HookCase):
         r = self.run_stop(p, CLAUDE_CODE_REMOTE="true", ORG_GRADLE_PROJECT_publicRepositories="false")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(kit.read(p.path("gradle-public")).strip(), "false")
+
+
+class StampsSetAside(StampCase):
+    """Revision 4.16: a --run-logged run takes the stamps of the covering and of the covered tasks out of the state
+    directory while it runs, and puts them back when it ends green on the same content and in the same environment.
+    Before, every run removed them for good: after a green `gauntlet` and a green `gauntletFast` in a row the
+    hardener's SubagentStop ran mutationGate again, although the stamp of `gauntlet` had answered for it. A red run and
+    a run cut short still leave them removed - the stamp of a green `gauntlet` must not outlive a red `gauntletFast`."""
+
+    SLOW = '#!/bin/sh\necho "$*" >> gradle-calls\nsleep 60\n'
+
+    def green_pair(self, p):
+        """A green gauntlet, then a green gauntletFast on the same tree: both stamps, the hardener's gate spared."""
+        self.assertEqual(self.logged(p, "gauntlet", timeout=0).returncode, 0)
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        self.assertEqual(len(self.stamps(p)), 2, "the stamp of gauntlet did not survive a green gauntletFast")
+        self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntlet", "gauntletFast"})
+
+    def hardener_runs_gradle(self, p):
+        before = len(self.calls(p))
+        r = self.hardener(p)
+        return r, self.calls(p)[before:]
+
+    def test_green_after_green_keeps_the_stamp_and_spares_the_hardener_s_gate(self):
+        p = self.project()
+        self.green_pair(p)
+        r, ran = self.hardener_runs_gradle(p)
+        self.assertEqual((r.returncode, ran), (0, []), "the hardener's gate ran Gradle again\n" + r.stderr)
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # ... and the covered ones come back the same way after a green gauntlet
+        self.assertEqual(self.logged(p, "mutationGate").returncode, 0)
+        self.assertEqual(self.logged(p, "gauntlet", timeout=0).returncode, 0)
+        self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntlet", "gauntletFast", "mutationGate"})
+
+    def test_a_red_run_removes_the_stamps_it_took_aside(self):
+        p = self.project()
+        self.green_pair(p)
+        # the wrapper is no watched file: the tree and the Gradle environment stay those of the stamps
+        p.gradlew('#!/bin/sh\necho "$*" >> gradle-calls\necho "CRAP FAIL com.example.X#y"\nexit 1\n')
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 1)
+        self.assertEqual(self.stamps(p), [])
+        r, ran = self.hardener_runs_gradle(p)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual([c.split()[0] for c in ran], ["mutationGate"])
+
+    def test_a_run_cut_short_removes_the_stamps_it_took_aside_and_nothing_brings_them_back(self):
+        for name, sig in (("killed", "SIGKILL"), ("terminated", "SIGTERM")):
+            with self.subTest(cut=name):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                self.green_pair(p)
+                green = kit.read(p.path("gradlew"))
+                p.gradlew(self.SLOW)
+                before = len(self.calls(p))
+                clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+                run = subprocess.Popen([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+                                        "--run-logged", "gauntletFast", "--log", os.path.join(self.tmp.name, "cut.log")],
+                                       cwd=p.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       env=dict(clean, PYTHONDONTWRITEBYTECODE="1"), start_new_session=True)
+                try:
+                    deadline = time.time() + 30
+                    while len(self.calls(p)) == before and time.time() < deadline:
+                        time.sleep(0.05)
+                    self.assertGreater(len(self.calls(p)), before, "Gradle did not start")
+                    self.assertEqual(self.stamps(p), [], "the stamps stay in the state directory while the run works")
+                finally:
+                    os.killpg(run.pid, getattr(signal, sig))
+                    run.wait(timeout=30)
+                self.assertEqual(self.stamps(p), [])
+                p.gradlew(green)
+                r, ran = self.hardener_runs_gradle(p)
+                self.assertEqual([c.split()[0] for c in ran], ["mutationGate"], r.stderr)
+                # the next green run writes its own stamp and brings nothing of the cut run back
+                self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+                self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntletFast"})
+
+    def test_a_stamp_of_another_content_or_environment_is_not_put_back(self):
+        p = self.project()
+        self.green_pair(p)
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int a; }\n")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntletFast"})
+        r, ran = self.hardener_runs_gradle(p)
+        self.assertEqual([c.split()[0] for c in ran], ["mutationGate"], r.stderr)
+        q = Project(self.subdir("q"))
+        q.gradlew(green_gradlew(":"))
+        q.change()
+        self.green_pair(q)
+        self.assertEqual(self.logged(q, "gauntletFast", GAUNTLET_GRADLE_ARGS="--offline").returncode, 0)
+        self.assertEqual({n.split("-")[2] for n in self.stamps(q)}, {"gauntletFast"})
+
+    def test_a_run_that_starts_meanwhile_takes_the_turn_and_the_older_run_puts_nothing_back(self):
+        # gauntletFast works (the stamp of gauntlet is with it); a gauntlet starts and ends red; then gauntletFast ends
+        # green - the stamp of the older green gauntlet must not come back over the newer red one
+        p = self.project()
+        self.green_pair(p)
+        green = kit.read(p.path("gradlew"))
+        slow_then_green = green.replace('echo "$*" >> gradle-calls',
+                                        'echo "$*" >> gradle-calls\n'
+                                        'case $1 in gauntlet) echo "CRAP FAIL com.example.X#y"; exit 1 ;; esac\n'
+                                        '[ "$1" != gauntletFast ] || { touch at-gauntlet-fast; sleep 3; }')
+        self.assertNotEqual(slow_then_green, green)
+        p.gradlew(slow_then_green)
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        older = subprocess.Popen([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+                                  "--run-logged", "gauntletFast", "--log", os.path.join(self.tmp.name, "older.log")],
+                                 cwd=p.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 env=dict(clean, PYTHONDONTWRITEBYTECODE="1"))
+        try:
+            deadline = time.time() + 30
+            while not os.path.exists(p.path("at-gauntlet-fast")) and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(os.path.exists(p.path("at-gauntlet-fast")))
+            self.assertEqual(self.logged(p, "gauntlet", timeout=0).returncode, 1)
+            self.assertEqual(older.wait(timeout=60), 0)
+        finally:
+            if older.poll() is None:
+                older.kill()
+        self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntletFast"})
+        r, ran = self.hardener_runs_gradle(p)
+        self.assertEqual([c.split()[0] for c in ran], ["mutationGate"], r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.15.0 от 2026-12-01)
+# Бандл эталонного набора gauntlet (ревизия 4.16.0 от 2026-12-01)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py` и верифицированный реестр фактов документации `tools/docs_registry.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.15.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.16.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -59,8 +59,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21895 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (178633 байт)
-- `gauntlet/REFERENCE.md` (57384 байт)
+- `gauntlet/README.md` (178960 байт)
+- `gauntlet/REFERENCE.md` (58316 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -86,7 +86,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (283777 байт)
 - `gauntlet/hooks/session_start.sh` (7417 байт)
-- `gauntlet/hooks/stop_gate.py` (82629 байт)
+- `gauntlet/hooks/stop_gate.py` (86929 байт)
 - `gauntlet/install.sh` (25360 байт)
 - `gauntlet/subagents.md` (78582 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -2950,8 +2950,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   - `session_start.sh` берёт remote и ветку базы из полного имени ссылки и настроенных remote, как guard; у локальной
     базы fetch не выполняется и не предлагается. Штамп `--run-logged` считает merge-base по полному имени базы, а
     прогон перед стартом снимает штампы своей задачи, покрывающих её и покрытых ею: зелёный штамп `gauntlet` не
-    переживает красный `gauntletFast`, и наоборот. Цена — после зелёных `gauntlet` и `gauntletFast` подряд
-    `SubagentStop` `hardener` гоняет `mutationGate` сам.
+    переживает красный `gauntletFast`, и наоборот. С 4.16 снятые штампы прогон держит у себя и возвращает при
+    зелёном итоге на том же дереве и в том же окружении: после зелёных `gauntlet` и `gauntletFast` подряд
+    `SubagentStop` `hardener` больше не гоняет `mutationGate` сам. При красном итоге и при обрыве прогона они
+    остаются удалёнными.
   - Отчёт `reviewer` для `report_check.py --reviewer` держат вне репозитория: файл в рабочем дереве сам становится
     изменённым путём и меняет M.
 - Инструкцию, в которой хотя бы один записываемый операнд guard не видит как путь, он сверяет как текст: так он
@@ -3274,6 +3276,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   только в команде `--run-logged`, означает другой прогон, и хук запустит свой. Штамп не пишется, если ссылка в дереве
   ведёт за пределы репозитория или если во время прогона менялся отслеживаемый файл (даже возвращённый назад). Штамп только рядом с логом (`/tmp`, рабочее дерево) хук не принимает; красный прогон
   штампа не оставляет.
+  На время прогона `--run-logged` штампы связанных задач — покрывающих его задачу и покрытых ею — уходят из каталога
+  состояния: зелёный `gauntlet` не должен отвечать за `gauntletFast`, который краснеет сейчас. Зелёный итог на том
+  же дереве и в том же окружении возвращает их, поэтому после зелёных `gauntlet` и `gauntletFast` подряд
+  `SubagentStop` `hardener` Gradle не запускает. Красный итог и оборванный прогон (сигнал, таймаут вызывающего)
+  оставляют их удалёнными; не возвращает их и прогон, во время которого стартовал другой `--run-logged` той же сборки.
 - **Сбой окружения.** Если в красном выводе гейта есть строка, которую код вызвать не может (Docker-демон недоступен,
   Testcontainers не нашёл Docker, реестр или репозиторий не отвечает: сеть, DNS, лимит запросов), Stop-хук приводит
   эту строку и пишет, что это похоже на сбой окружения: восстановить окружение или сообщить, а если причина в своих
@@ -18083,11 +18090,15 @@ A green `--run-logged` run counts as the gate's own: it leaves its stamp in the 
 task covers the gate's (gauntlet covers gauntletFast and mutationGate), every affected build has the stamped content
 and Gradle would get the same program and environment. A stamp next to the log (/tmp) is never taken. --log is given
 once, and names a file outside the repository and outside the user's configuration of the agent tools (USER_CONFIG).
+A --run-logged run takes the stamps of the tasks that cover its task and of those it covers out of the state
+directory while it runs: green on the same content and in the same environment it puts them back, red or cut short
+it leaves them removed (set_aside_stamps).
 
 Humans can switch it off for a session:  GAUNTLET_STOP_HOOK=off (environment variable at start-up)
 Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
 """
 import argparse
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -18099,6 +18110,11 @@ import subprocess
 import sys
 import tempfile
 import time
+
+try:
+    import fcntl
+except ImportError:                 # no flock: the stamps of related tasks are taken away and never put back
+    fcntl = None
 
 sys.dont_write_bytecode = True
 
@@ -19021,12 +19037,13 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
     remove(stamp_path_for(log_abs))
     state = state_dir()
     own = logged_green_file(state, task, module) if state else None
-    # The stamps this run puts in question go before it: its own, those of the tasks that cover it - a green gauntlet
-    # stamped earlier answered for a gauntletFast that is red now on the same tree - and those of the tasks it covers:
-    # a red gauntlet is the newest word on its gauntletFast as well. A green run writes its own stamp again. A
-    # read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
-    for related in covering_tasks(task) + covered_tasks(task) if state else []:
-        remove(logged_green_file(state, related, module))
+    # The stamps this run puts in question leave the state directory before it: its own, those of the tasks that cover
+    # it - a green gauntlet stamped earlier answered for a gauntletFast that is red now on the same tree - and those
+    # of the tasks it covers: a red gauntlet is the newest word on its gauntletFast as well. They are held by this
+    # process and come back only when this run is green on their content and in their environment (below): a run
+    # that is red, or cut short by a signal or a timeout of the caller, leaves them removed. A green run writes its
+    # own stamp again. A read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
+    turn, held = set_aside_stamps(state, task, module) if state else (None, {})
     started = clock_ns()
     tree_before, linked_inside = module_tree_state(module)
     environment = gradle_environment(module)
@@ -19043,7 +19060,88 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
             write(own, json.dumps(dict(payload, environment=environment)))
         except OSError:
             pass
+        restore_stamps(state, module, turn, held, own, payload["tree"], environment)
+    elif state:
+        end_turn(state, module, turn)
     return 0 if code == 0 else (code if code > 0 else 1)
+
+
+def stamp_turn_file(state, module):
+    """The mark of the --run-logged run that took the stamps of this build aside last: only that run puts them back."""
+    return os.path.join(state, f"logged-run-{safe(module)}-{hashlib.sha256(module.encode()).hexdigest()[:8]}.turn")
+
+
+@contextlib.contextmanager
+def stamp_lock(state):
+    """One --run-logged at a time takes stamps aside or puts them back (flock on a file of the state directory). Where
+    the lock cannot be had - no flock, a read-only directory - the body still runs: stamps are then only removed."""
+    handle = None
+    try:
+        if fcntl is not None:
+            handle = open(os.path.join(state, "logged-run.lock"), "a")
+            fcntl.flock(handle, fcntl.LOCK_EX)
+    except OSError:
+        if handle is not None:
+            handle.close()
+        handle = None
+    try:
+        yield handle is not None
+    finally:
+        if handle is not None:
+            handle.close()
+
+
+def set_aside_stamps(state, task, module):
+    """Takes the stamps this run puts in question out of the state directory - its own, those of the covering and of
+    the covered tasks - and returns (the turn mark of this run, {path: the stamp's text}). The stamps live in this
+    process only: whatever ends it before a green result leaves them removed. The turn mark tells a later run of the
+    same build from this one: a run that starts while this one works takes the turn, and this one then puts nothing
+    back - a gauntlet that went red meanwhile is the newer word on the stamp this run would restore."""
+    held = {}
+    with stamp_lock(state) as locked:
+        for related in covering_tasks(task) + covered_tasks(task):
+            path = logged_green_file(state, related, module)
+            text = read(path)
+            if text:
+                held[path] = text
+            remove(path)
+        turn = f"{os.getpid()}-{time.time_ns()}-{os.urandom(4).hex()}" if locked else None
+        try:
+            if turn:
+                write(stamp_turn_file(state, module), turn)
+        except OSError:
+            turn = None                 # the mark cannot be kept: nothing is put back
+    return turn, held
+
+
+def restore_stamps(state, module, turn, held, own, tree, environment):
+    """After a green, stamped run: the stamps taken aside come back when no other run took the turn meanwhile and the
+    stamp is a green one of exactly this content (tree) and environment - what the run just proved green again. The
+    run's own stamp is the fresh one already written. Anything else stays removed."""
+    with stamp_lock(state) as locked:
+        if not locked or not turn or read(stamp_turn_file(state, module)) != turn:
+            return
+        for path, text in held.items():
+            if path == own:
+                continue
+            try:
+                stamp = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(stamp, dict) and stamp.get("exit_code") == 0 and stamp.get("tree") == tree \
+                    and stamp.get("environment") == environment:
+                try:
+                    write(path, text)
+                except OSError:
+                    pass
+        remove(stamp_turn_file(state, module))
+
+
+def end_turn(state, module, turn):
+    """A run that puts nothing back gives its turn mark up, when it still holds it."""
+    with stamp_lock(state) as locked:
+        if locked and turn and read(stamp_turn_file(state, module)) == turn:
+            remove(stamp_turn_file(state, module))
 
 
 def unusable_log(log_abs):

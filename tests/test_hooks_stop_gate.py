@@ -1933,37 +1933,83 @@ class StampsSetAside(StampCase):
         self.assertEqual(self.logged(q, "gauntletFast", GAUNTLET_GRADLE_ARGS="--offline").returncode, 0)
         self.assertEqual({n.split("-")[2] for n in self.stamps(q)}, {"gauntletFast"})
 
-    def test_a_run_that_starts_meanwhile_takes_the_turn_and_the_older_run_puts_nothing_back(self):
-        # gauntletFast works (the stamp of gauntlet is with it); a gauntlet starts and ends red; then gauntletFast ends
-        # green - the stamp of the older green gauntlet must not come back over the newer red one
+    def overtaken(self, p, older, newer, slow_task, red_task):
+        """An older --run-logged `older` that works slowly and ends green, and a newer --run-logged `newer` that
+        starts meanwhile and ends red: the exit codes are as said, and the older run has ended when this returns."""
+        green = kit.read(p.path("gradlew"))
+        wrapper = green.replace('echo "$*" >> gradle-calls',
+                                'echo "$*" >> gradle-calls\n'
+                                f'case $1 in {red_task}) echo "CRAP FAIL com.example.X#y"; exit 1 ;; esac\n'
+                                f'[ "$1" != {slow_task} ] || [ -e at-slow ] || {{ touch at-slow; sleep 3; }}')
+        self.assertNotEqual(wrapper, green)
+        p.gradlew(wrapper)
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        run = subprocess.Popen([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+                                "--run-logged", older, "--log", os.path.join(self.tmp.name, "older.log"), "--timeout", "0"],
+                               cwd=p.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               env=dict(clean, PYTHONDONTWRITEBYTECODE="1"))
+        try:
+            deadline = time.time() + 30
+            while not os.path.exists(p.path("at-slow")) and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(os.path.exists(p.path("at-slow")), "the older run did not reach Gradle")
+            self.assertEqual(self.logged(p, newer, timeout=0).returncode, 1)
+            self.assertEqual(run.wait(timeout=60), 0)
+        finally:
+            if run.poll() is None:
+                run.kill()
+
+    def test_an_older_green_gauntlet_does_not_outlive_a_newer_red_gauntlet_fast(self):
+        # Review of PR #25: the run's own stamp was written outside the lock and without the turn mark. A slow green
+        # `--run-logged gauntlet` that ended after a newer red `--run-logged gauntletFast` left its stamp, and the
+        # Stop hook - gauntlet covers gauntletFast - let the agent go without Gradle (so it was in 4.15.0 as well)
+        p = self.project()
+        self.overtaken(p, older="gauntlet", newer="gauntletFast", slow_task="gauntlet", red_task="gauntletQuick|gauntletFast")
+        self.assertEqual(self.stamps(p), [], "the stamp of the older green run outlived the newer red one")
+        before = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 2, "the agent stops on the stamp of an overtaken run\n" + r.stdout + r.stderr)
+        self.assertIn("is RED (attempt 1/3)", r.stderr)
+        self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle itself")
+
+    def test_an_older_green_gauntlet_fast_does_not_outlive_a_newer_red_gauntlet(self):
+        # the symmetric case: a red gauntlet is the newer word on its gauntletFast as well. Neither the stamp of the
+        # older green gauntlet (taken aside by the gauntletFast run) nor the gauntletFast run's own stamp stays
         p = self.project()
         self.green_pair(p)
+        self.overtaken(p, older="gauntletFast", newer="gauntlet", slow_task="gauntletFast", red_task="gauntlet")
+        self.assertEqual(self.stamps(p), [])
+        before = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle itself\n" + r.stderr)
+        r, ran = self.hardener_runs_gradle(p)
+        self.assertEqual([c.split()[0] for c in ran], ["mutationGate"], r.stderr)
+
+    def test_a_newer_green_run_keeps_its_stamp_and_the_overtaken_one_writes_none(self):
+        # the control: the newer run is green - its stamp stays, the overtaken older run adds nothing
+        p = self.project()
         green = kit.read(p.path("gradlew"))
-        slow_then_green = green.replace('echo "$*" >> gradle-calls',
-                                        'echo "$*" >> gradle-calls\n'
-                                        'case $1 in gauntlet) echo "CRAP FAIL com.example.X#y"; exit 1 ;; esac\n'
-                                        '[ "$1" != gauntletFast ] || { touch at-gauntlet-fast; sleep 3; }')
-        self.assertNotEqual(slow_then_green, green)
-        p.gradlew(slow_then_green)
+        p.gradlew(green.replace('echo "$*" >> gradle-calls',
+                                'echo "$*" >> gradle-calls\n[ "$1" != gauntlet ] || [ -e at-slow ] || { touch at-slow; sleep 3; }'))
         clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
         older = subprocess.Popen([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
-                                  "--run-logged", "gauntletFast", "--log", os.path.join(self.tmp.name, "older.log")],
+                                  "--run-logged", "gauntlet", "--log", os.path.join(self.tmp.name, "older.log"), "--timeout", "0"],
                                  cwd=p.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  env=dict(clean, PYTHONDONTWRITEBYTECODE="1"))
         try:
             deadline = time.time() + 30
-            while not os.path.exists(p.path("at-gauntlet-fast")) and time.time() < deadline:
+            while not os.path.exists(p.path("at-slow")) and time.time() < deadline:
                 time.sleep(0.05)
-            self.assertTrue(os.path.exists(p.path("at-gauntlet-fast")))
-            self.assertEqual(self.logged(p, "gauntlet", timeout=0).returncode, 1)
+            self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+            self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntletFast"})
             self.assertEqual(older.wait(timeout=60), 0)
         finally:
             if older.poll() is None:
                 older.kill()
         self.assertEqual({n.split("-")[2] for n in self.stamps(p)}, {"gauntletFast"})
-        r, ran = self.hardener_runs_gradle(p)
-        self.assertEqual([c.split()[0] for c in ran], ["mutationGate"], r.stderr)
-
+        before = len(self.calls(p))
+        r = p.stop(first=True)
+        self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

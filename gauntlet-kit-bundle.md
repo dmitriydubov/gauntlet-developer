@@ -60,8 +60,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21996 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (186672 байт)
-- `gauntlet/REFERENCE.md` (65782 байт)
+- `gauntlet/README.md` (187076 байт)
+- `gauntlet/REFERENCE.md` (66047 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -87,7 +87,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (288442 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (86929 байт)
+- `gauntlet/hooks/stop_gate.py` (87574 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (91939 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -2975,7 +2975,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     переживает красный `gauntletFast`, и наоборот. С 4.16 снятые штампы прогон держит у себя и возвращает при
     зелёном итоге на том же дереве и в том же окружении: после зелёных `gauntlet` и `gauntletFast` подряд
     `SubagentStop` `hardener` больше не гоняет `mutationGate` сам. При красном итоге и при обрыве прогона они
-    остаются удалёнными.
+    остаются удалёнными. Свой штамп и возвращаемые прогон пишет под одной блокировкой и только пока держит
+    очередь: прогон, который обогнал другой `--run-logged` той же сборки, штампа не оставляет — старый зелёный
+    итог не переживает новый красный.
   - Отчёт `reviewer` для `report_check.py --reviewer` держат вне репозитория: файл в рабочем дереве сам становится
     изменённым путём и меняет M.
 - Инструкцию, в которой хотя бы один записываемый операнд guard не видит как путь, он сверяет как текст: так он
@@ -3330,7 +3332,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   состояния: зелёный `gauntlet` не должен отвечать за `gauntletFast`, который краснеет сейчас. Зелёный итог на том
   же дереве и в том же окружении возвращает их, поэтому после зелёных `gauntlet` и `gauntletFast` подряд
   `SubagentStop` `hardener` Gradle не запускает. Красный итог и оборванный прогон (сигнал, таймаут вызывающего)
-  оставляют их удалёнными; не возвращает их и прогон, во время которого стартовал другой `--run-logged` той же сборки.
+  оставляют их удалёнными. Прогон, во время которого стартовал другой `--run-logged` той же сборки, не пишет ничего —
+  ни чужие штампы, ни свой: медленный зелёный `gauntlet`, закончившийся после нового красного `gauntletFast`, штампа
+  не оставляет, и Stop-хук запускает Gradle сам.
 - **Сбой окружения.** Если в красном выводе гейта есть строка, которую код вызвать не может (Docker-демон недоступен,
   Testcontainers не нашёл Docker, реестр или репозиторий не отвечает: сеть, DNS, лимит запросов), Stop-хук приводит
   эту строку и пишет, что это похоже на сбой окружения: восстановить окружение или сообщить, а если причина в своих
@@ -18317,7 +18321,8 @@ and Gradle would get the same program and environment. A stamp next to the log (
 once, and names a file outside the repository and outside the user's configuration of the agent tools (USER_CONFIG).
 A --run-logged run takes the stamps of the tasks that cover its task and of those it covers out of the state
 directory while it runs: green on the same content and in the same environment it puts them back, red or cut short
-it leaves them removed (set_aside_stamps).
+it leaves them removed (set_aside_stamps). Its own stamp and theirs are written under one lock and only while the
+run still holds the turn: a run that another --run-logged of the same build overtook writes nothing (settle_stamps).
 
 Humans can switch it off for a session:  GAUNTLET_STOP_HOOK=off (environment variable at start-up)
 Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
@@ -19267,7 +19272,8 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
     # of the tasks it covers: a red gauntlet is the newest word on its gauntletFast as well. They are held by this
     # process and come back only when this run is green on their content and in their environment (below): a run
     # that is red, or cut short by a signal or a timeout of the caller, leaves them removed. A green run writes its
-    # own stamp again. A read-only state directory (a sandbox) keeps no stamp: the gate then runs its own
+    # own stamp again - while it still holds the turn. A read-only state directory (a sandbox) keeps no stamp: the
+    # gate then runs its own
     turn, held = set_aside_stamps(state, task, module) if state else (None, {})
     started = clock_ns()
     tree_before, linked_inside = module_tree_state(module)
@@ -19281,11 +19287,7 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
     if payload and own and environment == gradle_environment(module):
         # the same stamp where only the hooks write: the Stop gate takes it as its own green run (logged_green). A
         # sandbox that keeps .git read-only (Codex) refuses it: the run stays green, the gate runs Gradle itself
-        try:
-            write(own, json.dumps(dict(payload, environment=environment)))
-        except OSError:
-            pass
-        restore_stamps(state, module, turn, held, own, payload["tree"], environment)
+        settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
     elif state:
         end_turn(state, module, turn)
     return 0 if code == 0 else (code if code > 0 else 1)
@@ -19339,13 +19341,21 @@ def set_aside_stamps(state, task, module):
     return turn, held
 
 
-def restore_stamps(state, module, turn, held, own, tree, environment):
-    """After a green, stamped run: the stamps taken aside come back when no other run took the turn meanwhile and the
-    stamp is a green one of exactly this content (tree) and environment - what the run just proved green again. The
-    run's own stamp is the fresh one already written. Anything else stays removed."""
+def settle_stamps(state, module, turn, held, own, fresh):
+    """After a green, stamped run - under the lock, and only while this run still holds the turn: its own stamp
+    (`fresh`) is written, and the stamps taken aside come back when they are green ones of exactly the content (tree)
+    and environment the run just proved green again. A run that another --run-logged of the same build overtook
+    writes nothing, its own stamp neither: a slow green gauntlet that ends after a newer red gauntletFast would leave
+    a stamp that covers gauntletFast, and the Stop hook would let the agent go without Gradle. Without the lock (no
+    flock, a state directory that cannot be written) the turn cannot be told, and nothing is written either: the
+    gate then runs Gradle itself."""
     with stamp_lock(state) as locked:
         if not locked or not turn or read(stamp_turn_file(state, module)) != turn:
             return
+        try:
+            write(own, json.dumps(fresh))
+        except OSError:
+            pass
         for path, text in held.items():
             if path == own:
                 continue
@@ -19353,8 +19363,8 @@ def restore_stamps(state, module, turn, held, own, tree, environment):
                 stamp = json.loads(text)
             except ValueError:
                 continue
-            if isinstance(stamp, dict) and stamp.get("exit_code") == 0 and stamp.get("tree") == tree \
-                    and stamp.get("environment") == environment:
+            if isinstance(stamp, dict) and stamp.get("exit_code") == 0 and stamp.get("tree") == fresh["tree"] \
+                    and stamp.get("environment") == fresh["environment"]:
                 try:
                     write(path, text)
                 except OSError:
@@ -19363,7 +19373,7 @@ def restore_stamps(state, module, turn, held, own, tree, environment):
 
 
 def end_turn(state, module, turn):
-    """A run that puts nothing back gives its turn mark up, when it still holds it."""
+    """A run that writes no stamp - red, or one no stamp can bind - gives its turn mark up, when it still holds it."""
     with stamp_lock(state) as locked:
         if locked and turn and read(stamp_turn_file(state, module)) == turn:
             remove(stamp_turn_file(state, module))

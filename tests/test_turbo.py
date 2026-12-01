@@ -1601,15 +1601,53 @@ class Kit(Fixture):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"] if r.stdout.strip() else None
 
+    SUBAGENTS = ("checker", "reviewer", "specifier", "hardener", "general-purpose", "Explore")
+
     def test_the_guard_lets_only_the_main_agent_start_a_run(self):
         run = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/turbo.py" run --plan /tmp/plan.json'
         self.assertIsNone(self.guard("main", run))
-        for agent in ("checker", "reviewer", "specifier", "hardener", "general-purpose", "Explore"):
+        for agent in self.SUBAGENTS:
             with self.subTest(agent=agent):
                 reason = self.guard(agent, run)
                 self.assertIsNotNone(reason)
-                self.assertIn("turbo.py run", reason)
-                self.assertIsNone(self.guard(agent, "python3 -B gauntlet/tools/turbo.py probe"))
+                self.assertIn("gauntlet/tools/turbo.py", reason)
+                self.assertIn("main agent only", reason)
+
+    def test_the_guard_refuses_a_subagent_turbo_in_every_form_it_reads(self):
+        # review of PR #25: the refusal went by the file name alone - the module forms got through, and so did probe,
+        # which starts the vendor's CLI. A subagent runs turbo.py in no form; reading it stays
+        forms = ("python3 -m gauntlet.tools.turbo run --plan /tmp/plan.json",
+                 "PYTHONPATH=gauntlet/tools python3 -m turbo run --plan /tmp/plan.json",
+                 "cd gauntlet/tools && python3 -Bm turbo run --plan /tmp/plan.json",
+                 "python3 -mturbo run", "python3 -B gauntlet/tools/turbo.py probe", "gauntlet/tools/turbo.py probe",
+                 "python3 -c 'import runpy; runpy.run_module(\"gauntlet.tools.turbo\", run_name=\"__main__\")'")
+        for command in forms:
+            with self.subTest(command=command):
+                self.assertIsNone(self.guard("main", command))
+                for agent in ("checker", "Explore"):
+                    self.assertIn("main agent only", self.guard(agent, command) or "allowed")
+        for command in ("cat gauntlet/tools/turbo.py", "grep -n probe gauntlet/tools/turbo.py",
+                        "bash -c 'sed -n 1,40p gauntlet/tools/turbo.py'", "python3 -m json.tool /tmp/summary.json",
+                        "python3 gauntlet/tools/symbol_map.py --symbol turbo"):
+            with self.subTest(neighbour=command):
+                self.assertIsNone(self.guard("checker", command))
+
+    def test_the_guard_refuses_a_subagent_the_cli_of_another_vendor(self):
+        # ... and the CLIs of the external route themselves: a subagent that starts one hands the code to that vendor
+        # on its own. The main agent keeps the external route as it was
+        calls = ("grok -p - --cwd /tmp/copy --sandbox read-only", "grok --version", "/usr/bin/grok -r abc -p -",
+                 "codex exec --sandbox read-only -C /tmp/copy -", "agy -p x --mode accept-edits",
+                 "kimi --agent-file /tmp/card.md -p x", "qwen -p x --approval-mode default",
+                 "timeout 3600 grok -p -", "bash -lc 'codex exec -'", 'echo "$(qwen -p x)"', "cat /tmp/card.md | grok -p -")
+        for command in calls:
+            with self.subTest(command=command):
+                self.assertIsNone(self.guard("main", command))
+                for agent in self.SUBAGENTS:
+                    self.assertIn("CLI of another vendor", self.guard(agent, command) or "allowed")
+        for command in ("command -v grok", "which codex", "ls -l /usr/bin/grok", "grep -rn qwen docs",
+                        "git log --oneline --grep=kimi", "echo grok -p x", "cat docs/agy.md"):
+            with self.subTest(neighbour=command):
+                self.assertIsNone(self.guard("checker", command))
 
     def test_the_keys_are_commented_defaults_and_the_code_has_the_same_defaults(self):
         text = kit.read(os.path.join(kit.kit(), PROPERTIES))

@@ -58,10 +58,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21996 байт)
+- `gauntlet/CLAUDE.md` (21598 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (187076 байт)
-- `gauntlet/REFERENCE.md` (66047 байт)
+- `gauntlet/README.md` (188904 байт)
+- `gauntlet/REFERENCE.md` (66422 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -83,13 +83,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (210771 байт)
+- `gauntlet/hooks/guard.py` (213877 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (288442 байт)
+- `gauntlet/hooks/selftest.py` (292910 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (87574 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (91939 байт)
+- `gauntlet/subagents.md` (92209 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -1743,12 +1743,12 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
 каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт запускай через `stop_gate.py
---run-logged <задача> --log <файл>` (команды — `REFERENCE.md`, 1): лог, штамп для `reviewer`, а зелёный прогон Stop-хук
+--run-logged <задача> --log <файл>`: лог, штамп для `reviewer`, а зелёный прогон Stop-хук
 засчитывает как свой. Читай `> Task …`, сводки и падения. **Ход не заканчивай, пока идёт прогон** (`REFERENCE.md`, 1).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
-`ORG_GRADLE_PROJECT_publicRepositories=true`. Сбои чини сам по `gauntlet/REFERENCE.md`, раздел 1; спрашивай человека
+`ORG_GRADLE_PROJECT_publicRepositories=true`. Сбои чини сам по `REFERENCE.md`, 1; спрашивай человека
 только без прав (вывод — в «Не проверено»).
 
 ## Процесс для задачи, меняющей поведение сервиса
@@ -1760,7 +1760,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    Незаданный `host.properties` (`host_sizing.py --json` → `prompt_recommended`) шаг 1 не останавливает
    (`gherkin.shards=1`; вопрос о параллелизме — в шаг 3 по `REFERENCE.md`, 1).
 2. **Спецификация.** Делегируй `specifier` (запрос дословно, фичи, ограничения). У допущений о протоколе/фреймворке —
-   источник версии сборки (`gauntlet/subagents.md`, 4.2), иначе «не проверено» и открытый вопрос. Язык — `# language: ru`.
+   источник версии сборки (`subagents.md`, 4.2), иначе «не проверено» и открытый вопрос. Язык — `# language: ru`.
    Для правил выбора (история строк, эхо, повтор, отказ, удаление, очистка поля) `specifier` возвращает **таблицу
    решений** (тип события × наблюдаемый исход); каждая строка — сценарий с `Examples`.
 3. **Утверждение — остановись.** Покажи пути файлов, по строке на сценарий, вопросы, допущения и таблицу решений;
@@ -1787,12 +1787,12 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
    (спорные/отложенные — в «Нужно решение человека»), закоммить, `git push origin HEAD` и переходи к шагу 8.
 8. **Финал.** `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
-   /tmp/gauntlet-full.log --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне, дождись;
-   `REFERENCE.md`, 1) → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
+   /tmp/gauntlet-full.log --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне,
+   дождись) → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
    ниже в теле PR; в чат — только ссылка на PR, 3–5 строк сводки гейтов и «Нужно решение человека»; полный отчёт в чат —
    только если создание PR недоступно). **Никогда не мержи** и не проси мержить.
 
-### Отчёт (полностью в описании PR; в чат — ссылка, краткая сводка гейтов и решения)
+### Отчёт (в описании PR)
 - **Гейты**: статусы всех гейтов; max CRAP; PIT (убито / выжило / без покрытия); Gherkin-мутанты.
 - **Спецификация**: файлы и сценарии.
 - **Ревьюер**: вердикт, раунды, что исправлено; находки «правило» — отдельно (ждут владельца, без правок кода).
@@ -1810,7 +1810,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
   ответь в треде; против спецификации — к владельцу); раунды и начало ответа — `REFERENCE.md`, 2.
 - **Модели сессий.** Координатор — Fable 5.1 max (без ультракода); шаг — Opus 5.5 xhigh (тонкая семантика фреймворка,
   транзакций, брокера — Fable 5.1 xhigh), без многоагентных воркфлоу поверх gauntlet. Решает владелец.
-- **Сабагенты и маршрут.** Read-only карточки ведёт `checker` (`gauntlet/subagents.md`); маршрут — `subagents.route` в
+- **Сабагенты и маршрут.** Read-only карточки ведёт `checker` (`subagents.md`); маршрут — `subagents.route` в
   `gauntlet.properties` (пишущие роли и сессия без маршрута в промпте — свои).
   Вопрос о Турбо (`subagents.turbo`) — тем же пунктом (`subagents.md`, 5).
 - **Нумерованные решения и адресация.** Ставь «ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать
@@ -1820,16 +1820,16 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 - **Выкат в прод и рабочий контур.** В PR — частичная проверка (`scope=changed`, чек `gauntlet`), ночью — полная без
   шардов (`schedule`, флаги — `REFERENCE.md`, 2) и парная сверка ускорителей (`gauntlet parity`).
   **В прод и в закрытый контур — только коммит основной ветки с успешным статус-чеком `gauntlet (scope=all)` на этом
-  SHA.** Что не уходит в контур, реестры и запуск чека — `gauntlet/REFERENCE.md`, раздел 2.
+  SHA.** Что не уходит в контур, реестры и запуск чека — `REFERENCE.md`, 2.
 
 ## Жёсткие правила
 1. **Не трогай gauntlet.** `gauntlet/`, `.claude/`, `CLAUDE.md`, оба workflow набора, `CODEOWNERS`, `.git/`, файлы и
    каталоги других агентов (`AGENTS.md`, `.codex/`, …) и домашние конфиги агентов и Gradle (`~/.claude`, `~/.codex`,
-   `~/.gradle/init.d`, …) — человека; полный перечень — `gauntlet/REFERENCE.md`, раздел 3. Отказ проверки не обходи:
+   `~/.gradle/init.d`, …) — человека; полный перечень — `REFERENCE.md`, 3. Отказ проверки не обходи:
    остановись и объясни.
 2. **Никогда не ослабляй проверку**: никаких `@Disabled`/`@Ignore`, `CHECKSTYLE:OFF`/`NOPMD`, фильтров тестов,
    `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка `T6` и `without running` —
-   `gauntlet/REFERENCE.md`, раздел 3).
+   `REFERENCE.md`, 3).
 3. **Фичи — спецификация** (`<module>/src/acceptanceTest/resources/features/`, `# language: ru`). Пишет только
    `specifier`, утверждает человек в чате; код подстраивается под спецификацию, а не наоборот.
 4. **TDD**: падающий сфокусированный unit-тест → минимум кода → рефакторинг. Приёмка не заменяет unit-тесты.
@@ -1843,9 +1843,9 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 9. **Без секретов и ПДн** в логах, фикстурах и текстах исключений.
 10. **Git**: коммит заканчивается `By <role>.`; только новые коммиты в своей ветке — без `--amend`, `rebase`, `revert`,
     `reset` на другую ревизию, `checkout -B`, `push --force`, push в базу и `--no-verify`.
-11. **SOLID по каждому принципу** (SRP, OCP, LSP, ISP, DIP; детали — `gauntlet/REFERENCE.md`, раздел 3).
+11. **SOLID по каждому принципу** (SRP, OCP, LSP, ISP, DIP; детали — `REFERENCE.md`, 3).
 12. **Сверяйся с официальной документацией версии из сборки** (разрешённые версии — `./gradlew dependencies`;
-    `project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`) по `gauntlet/SOURCES.md`. Нет подтверждения — остановись.
+    `project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`) по `SOURCES.md`. Нет подтверждения — остановись.
     Обновлять версии языка, сборщика, фреймворков и библиотек приложения ради гейта без решения владельца и отдельной
     задачи запрещено.
 13. **Антипаттерны запрещены**: god class, логика в контроллере/листенере/планировщике, магические литералы,
@@ -1853,17 +1853,17 @@ merge PR в GitHub. Работа сделана, только когда `./grad
     системы, мутабельная статика, велосипед вместо стандартного механизма Spring/JDK.
 14. **Надёжный дизайн**: 2–3 варианта с выбором в отчёт; идемпотентность, транзакции без внешних вызовов внутри,
     таймауты/ретраи, DLQ/outbox, потокобезопасность, валидация, структурные логи/метрики, Spring Cache для часто
-    читаемых справочников (`REFERENCE.md`, раздел 3).
+    читаемых справочников (`REFERENCE.md`, 3).
 15. **Читаемый код и инженерный русский язык** (комментарии, Javadoc, `README.md`, `design.md`, редактируемые ТЗ, PR,
     Jira, сводки, ответы ревьюеру; примеры и оговорки — `REFERENCE.md`, 3): предметные имена, один уровень абстракции,
     guard clauses, `var` при очевидном типе. Пиши сухо: факты, поведение, числа и ограничения; без нейрослопа, вводной
-    воды, канцелярита, тяжёлой страдательности и списков с жирным заголовком вместо абзацев (примеры — `REFERENCE.md`,
-    3). В затронутых файлах обнови старые комментарии; правку только
+    воды, канцелярита, тяжёлой страдательности и списков с жирным заголовком вместо абзацев. В затронутых файлах
+    обнови старые комментарии; правку только
     комментариев конфигов докажи сравнением дерева. **Никаких следов вне контура** (PR, GitHub, веток, gauntlet, гейтов,
     сессий, ролей, шагов плана, «решения владельца»).
 
 ## Источники документации
-Источники для правила 12 и офлайн-замены — `gauntlet/SOURCES.md` (`rg -i '<технология>'`). Блоги, Stack Overflow и
+Источники для правила 12 и офлайн-замены — `SOURCES.md`. Блоги, Stack Overflow и
 память — не источник.
 
 **Предметная область** (бизнес-правила только отсюда; при противоречии — остановись и спроси владельца):
@@ -2174,7 +2174,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (3262 проверки хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (3732 проверки хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2459,12 +2459,20 @@ protection базовой ветки и то, что любая попытка �
   `available_commands`, завершение процесса на `use_tool` и на инструменте вне набора, извлечение отчёта из итоговой
   реплики и поиск шапки с начала строки вне блоков кода, расход без двойного счёта, каталог запуска вне временных,
   уборка и SIGTERM;
-- guard: `turbo.py run` — только основному агенту (6 типов сабагентов × 16 форм команды — отказ; 20 соседних форм —
-  разрешены, в том числе `turbo.py probe` и чтение скрипта, и через вложенную оболочку);
-- Stop-хук: зелёный `--run-logged` возвращает штампы связанных задач, красный и оборванный прогон — нет.
+- guard: код уходит другому вендору только через основного агента. Сабагенту — отказ на `turbo.py` в любой форме,
+  которую guard читает (путь, `-m gauntlet.tools.turbo`, `-m turbo`, inline-код; `run`, `probe` и запуск без
+  подкоманды — 6 типов сабагентов × 47 форм), и на прямой запуск CLI вендоров внешнего маршрута (`grok`, `codex`,
+  `agy`, `kimi`, `qwen` — × 19 форм); основному агенту те же команды разрешены; 40 соседних форм — чтение скрипта (и
+  через вложенную оболочку), другой модуль или скрипт Python, поиск CLI (`command -v`, `which`), текст с именем
+  команды — разрешены всем;
+- Stop-хук: зелёный `--run-logged` возвращает штампы связанных задач, красный и оборванный прогон — нет; прогон,
+  который обогнал другой `--run-logged` той же сборки, не оставляет и своего штампа.
 
-Не проверено: `turbo.py run` на настоящем Grok Build (скрипт пробного запуска — `docs/drafts/turbo/pilot/turbo-smoke.sh`
-репозитория дистрибутива); пределы режима — раздел 9.
+Живой прогон владельца (`docs/drafts/turbo/pilot/turbo-smoke.sh` репозитория дистрибутива, Grok Build 1.0.97, macOS,
+2026-12-01, до правок по ревью): `probe` — `turbo: grok 1.0.97, ask`; `run` — код 0, три пункта приняты (карточка 4.1 и
+второй ревьюер с первого раза, карточка с намеренным пробелом формы — после одного возврата); 250,8 с при сумме по
+пунктам 715,2 с (`parallel` 3); 933 270 токенов, $1,157; копии убраны, `git status` пуст. Не проверено: `--deny MCPTool`
+на настоящем вызове MCP, Linux, тексты ошибок квоты; пределы режима — раздел 9.
 
 Ревизия 4.15 — guard только запрещает больше, Stop-хук перестаёт гонять Gradle дважды, вердикты гейтов Gradle и
 выпускной `gauntlet (scope=all)` прежние. Проверено здесь без Gradle (`hooks/selftest.py`, `tests/`):
@@ -2540,7 +2548,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3262 проверки в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3732 проверки в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -3070,8 +3078,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   этих ролей не судит: `fetch`, `remote`, `config` (кроме ключей человека), `gc`, `prune`, `reflog expire`,
   `format-patch`, `bundle create`, `archive -o`, `diff --output`.
 - **Режим Турбо** (`tools/turbo.py`; `subagents.md`, раздел 5). Проверен тестами с поддельным CLI
-  (`tests/test_turbo.py` репозитория дистрибутива); флаги, песочницу и поток настоящего Grok Build проверил пилот на
-  1.0.97 (macOS), а `turbo.py` целиком на настоящем CLI здесь не запускался: первый запуск считайте пробным.
+  (`tests/test_turbo.py` репозитория дистрибутива), пилотом и одним живым прогоном владельца на Grok Build 1.0.97
+  (macOS; раздел 8). На Linux и на другой версии CLI первый запуск считайте пробным.
   Известные пределы:
   - «Только чтение» держат слои, а не один механизм: песочница ОС `read-only`, закрытый список инструментов со
     сверкой каждого `available_commands`, чистота копии после каждого вызова. Песочница оставляет записываемыми
@@ -3091,9 +3099,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     двух пунктов», то есть два пункта успеют упасть.
   - Команды доказательств, которые `report_check.py --run` не повторяет (`check_code: 3`), и каждое «ничего не
     найдено» агент перепроверяет сам: сверки с журналом вызовов пока нет.
-  - guard отказывает сабагентам в `turbo.py run` по форме команды; скрипт под другим именем он не узнает. Решение
-    о Турбо держит ключ владельца, а `owner_approved` при `ask` записывает его ответ — это запись решения, а не
-    замок, как и `subagents.route`. Код наружу не выпускает окружение без ключа и адреса вендора.
+  - guard отказывает сабагентам в запуске `turbo.py` и CLI вендоров (`grok`, `codex`, `agy`, `kimi`, `qwen`) по
+    тексту команды. Чего он не читает: глоб в пути (`python3 gauntlet/tools/turb*.py run`, `gro[k] -p …`), путь или
+    имя программы из переменной (`python3 $T run`, `$CLI -p …`), подстановку `{}` у `find -exec`, копию скрипта под
+    другим именем, запуск через другую программу (`npx grok …`, `strace grok …`). Эту эвристику так обойти можно.
+    Решение о Турбо держит ключ владельца, `owner_approved` при `ask` записывает его ответ — запись решения, а не
+    замок, как и `subagents.route`, — а код наружу не выпускает окружение владельца: без ключа и адреса вендора
+    внешний маршрут не работает.
   - Процесс CLI, переживший `kill -9` самого `turbo.py`, работает до своего конца; его копию убирает следующий
     запуск.
 - Внешний маршрут сабагентов (`subagents.md`, раздел 5) и списки файлов и настроек других агентных инструментов
@@ -3530,7 +3542,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   первый же вызов: запуск останавливается, пункты — своим сабагентам. Код выхода `probe`: 0 — Турбо можно
   предложить, 1 — нет.
 - **Запуск** — `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/turbo.py" run --plan <plan.json>`, только
-  основным агентом и в фоне; ждут завершения процесса. Параметра `--out` нет, повторный `--plan` — код 2. Поля плана:
+  основным агентом и в фоне; ждут завершения процесса. Сабагенту guard отказывает в запуске `turbo.py` в любой
+  форме (путь, `-m gauntlet.tools.turbo`, `-m turbo`; `run` и `probe`) и в прямом запуске CLI вендоров внешнего
+  маршрута (`grok`, `codex`, `agy`, `kimi`, `qwen`); читать скрипт и итоги запуска он может. Параметра `--out` нет, повторный `--plan` — код 2. Поля плана:
   `revision` (коммит копий), `items` (`id`, `kind` = `card` | `reviewer`, `card` — номер карточки, `prompt`),
   необязательные `vendor`, `parallel`, `call_timeout_s` (1800), `total_timeout_s` (3600), `max_returns` (0–2,
   умолчание 2), `owner_approved`. Неизвестный ключ, плохой `id` (не `[A-Za-z0-9._-]+`, с `..`, повтор), карточка не
@@ -8879,8 +8893,9 @@ Keeps agents from changing their own constraints:
      rebase, force push, reset/checkout -B/branch -f to another revision), pushing to the base branch,
      --no-verify, core.hooksPath, git aliases and config includes (they hide any of the above), switching
      the hooks, the CI gate or the branch protection off;
-  5. Turbo (gauntlet/tools/turbo.py run) is started by the main agent only: the owner's yes is given to it, and a
-     subagent that started it would hand the code to another vendor on its own.
+  5. the code leaves for another vendor through the main agent only, by the owner's decision: a subagent runs
+     neither Turbo (gauntlet/tools/turbo.py in any form the guard reads - the path, -m gauntlet.tools.turbo, -m turbo)
+     nor a CLI of the external route itself (grok, codex, agy, kimi, qwen).
 
 Shell commands are checked heuristically: every path-like token of a command that writes to the working
 tree is resolved (following `cd` and `git -C`, expanding globs) and compared with the protected paths; a git
@@ -9443,8 +9458,12 @@ def command_violation(agent, command, ctx, cwd=None):
         reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
-        if agent != "main" and turbo_run(words, segment, raw):
-            return TURBO_MAIN_ONLY.format(agent)
+        if agent != "main":
+            if turbo_started(words, segment, raw):
+                return TURBO_MAIN_ONLY.format(agent)
+            cli = vendor_cli(words, segment)
+            if cli:
+                return VENDOR_CLI_MAIN_ONLY.format(cli, agent)
         for log in logged_run_logs(words):
             if read_only and unexpanded_word(log):
                 return unexpanded_reason(agent, log)
@@ -10469,36 +10488,79 @@ def logged_run_logs(words):
 
 
 TURBO = "turbo.py"
-TURBO_MAIN_ONLY = ("Turbo (gauntlet/tools/turbo.py run) is started by the main agent only: it hands the code to another "
-                   "vendor, and the owner's yes is given to the main agent, not to the {}. `turbo.py probe` and reading "
-                   "its results are yours; say what you need in your report instead.")
+TURBO_MAIN_ONLY = ("Turbo (gauntlet/tools/turbo.py) is run by the main agent only: `run` hands the code to another "
+                   "vendor, with the owner's yes that is given to the main agent, and `probe` starts that vendor's CLI. "
+                   "The {} reads the script and the results of a run; say what you need in your report instead.")
 PYTHON_PROGRAM = re.compile(r"^(?:python|pypy)[\d.]*$")
+# inline code that can start the script without naming its file: an import of the module, its name as a string
+TURBO_IN_CODE = re.compile(r"""\b(?:import|from)\s+(?:[\w.]+\.)?turbo\b|['"](?:[\w.]+\.)?turbo['"]""")
+# the CLIs of the external route (gauntlet/subagents.md, section 5): whoever starts one hands the code to that vendor
+VENDOR_CLIS = frozenset({"grok", "codex", "agy", "kimi", "qwen"})
+VENDOR_CLI_MAIN_ONLY = ("`{}` is the CLI of another vendor: the external route hands the code to that vendor, and only "
+                        "the main agent takes it, by the owner's decision (gauntlet/subagents.md, section 5). The {} does "
+                        "not start it; say what you need in your report instead.")
+CLI_LOOKUP = re.compile(r"(?:^|[\s;&|(])command\s+-[A-Za-z]*[vV]")       # `command -v grok` looks the program up
 
 
-def turbo_run(words, segment="", raw=None):
-    """`turbo.py run` as a command: the script as the program itself or as the script of a Python interpreter, behind
-    any wrapper (timeout, nohup, env); `run` is the word right after the script - turbo.py takes it there and nowhere
-    else. Fed by xargs the arguments come from the pipe, so the script alone counts. Inline code of an interpreter that
-    names the script can start it too (runpy, exec) and counts whole - read as written (raw): in the neutralised text
-    a `;` or `(` next to the name inside quotes is a letter. The payload of a shell (`bash -c '...'`) is a command line
-    of its own and is judged as one (nested_violation). `turbo.py probe`, reading the file (`grep run .../turbo.py`,
-    `bash -c 'cat .../turbo.py'`) and a text that only names it (`echo "turbo.py run"`) are no run."""
+def python_target(args):
+    """What a Python command line runs: ("module", name) for -m and ("code", "") for -c - on its own, in a cluster
+    (-Bm turbo) and attached (-mturbo) alike - or ("script", word) for the first word that is neither an option nor an
+    option's value. None for a program on stdin and for a bare interpreter. `--` is passed like a long option
+    without a value: the word after it is the script."""
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "-" or not a.startswith("-"):
+            return None if a == "-" else ("script", a)
+        if a.startswith("--"):
+            i += 2 if a == "--check-hash-based-pycs" else 1
+            continue
+        for k, flag in enumerate(a[1:], 1):
+            if flag == "m":
+                return ("module", a[k + 1:] or (args[i + 1] if i + 1 < len(args) else ""))
+            if flag == "c":
+                return ("code", "")             # the text is read from the command line as written, not from here
+            if flag in "WX":                    # takes a value: the rest of the cluster or the next word
+                i += 0 if a[k + 1:] else 1
+                break
+        i += 1
+    return None
+
+
+def turbo_started(words, segment="", raw=None):
+    """The command runs gauntlet/tools/turbo.py - `run`, `probe` or anything else: the script as the program itself,
+    as the script of a Python interpreter or as its module (-m gauntlet.tools.turbo, -m turbo with the directory on
+    the path), behind any wrapper (timeout, nohup, env, xargs). Inline code of an interpreter that names the script,
+    imports the module or holds its name as a string can start it too and counts whole - read as written (raw): in the
+    neutralised text a `;` or `(` next to the name inside quotes is a letter. The payload of a shell (`bash -c '...'`)
+    is a command line of its own and is judged as one (nested_violation). Reading the file (`grep run .../turbo.py`,
+    `bash -c 'cat .../turbo.py'`), a script that only takes it as an argument and a text that names it
+    (`echo "turbo.py run"`) run nothing. A path the guard does not see as written - a glob, a variable, the `{}` of
+    find -exec - is the known limit of this reading (gauntlet/README.md, section 9)."""
     if not words:
         return False
     program = os.path.basename(words[0])
     if program in SHELLS:
         return False
-    if inline_code(words):
-        return mentions(raw if raw is not None else segment, TURBO)
     if program == TURBO:
-        at = 0
-    elif PYTHON_PROGRAM.match(program):
-        at = next((i for i, w in enumerate(words) if i and os.path.basename(w) == TURBO), None)
-    else:
-        return False
-    if at is None:
-        return False
-    return words[at + 1:at + 2] == ["run"] or (len(words) == at + 1 and XARGS.search(segment) is not None)
+        return True
+    kind, name = (python_target(words[1:]) if PYTHON_PROGRAM.match(program) else None) or ("", "")
+    if inline_code(words) or kind == "code":    # "code": an interpreter inline_code does not know (pypy3 -c '...')
+        text = raw if raw is not None else segment
+        return mentions(text, TURBO) or TURBO_IN_CODE.search(text) is not None
+    if kind == "module":
+        return name == "turbo" or name.endswith(".turbo")
+    return kind == "script" and os.path.basename(name) == TURBO
+
+
+def vendor_cli(words, segment=""):
+    """The CLI of another vendor that the command starts (grok, codex, agy, kimi, qwen - by the name of the program,
+    behind any wrapper and any path), or None. `command -v grok` only looks the program up; `which grok`, `ls`, `grep`
+    and a text that names a CLI start nothing."""
+    if not words:
+        return None
+    name = os.path.basename(words[0]).lower()
+    return name if name in VENDOR_CLIS and not CLI_LOOKUP.search(segment) else None
 
 
 def unexpanded_reason(agent, word):
@@ -16489,57 +16551,104 @@ def guard_phase(repo):
 
 
 def release_4_16_guard_tests(repo):
-    """Revision 4.16, Turbo: `gauntlet/tools/turbo.py run` hands read-only cards to another vendor's CLI, and the
-    owner's yes is given to the main agent. The guard lets only the main agent start it - every subagent is refused,
-    a role of the kit and any other type alike - next to the lawful neighbours: `turbo.py probe`, reading the script
-    and the results of a run, a text that only names the command."""
+    """Revision 4.16, Turbo: the code leaves for another vendor through the main agent only, by the owner's decision.
+    `gauntlet/tools/turbo.py` hands read-only cards to another vendor's CLI (`run`) and starts that CLI for its version
+    (`probe`); the CLIs of the external route do the same directly. The guard refuses every subagent - a role of the
+    kit and any other type alike - turbo.py in every form it reads (the path, -m gauntlet.tools.turbo, -m turbo, inline
+    code) and the vendor CLIs themselves, next to the lawful neighbours: reading the script and the results of a run,
+    looking a CLI up, a text that only names a command. The main agent keeps all of it."""
     top = '"$(git rev-parse --show-toplevel)/gauntlet/tools/turbo.py"'
-    runs = (f"python3 -B {top} run --plan /tmp/turbo-plan.json",
-            "python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
-            "python3 -I -B gauntlet/tools/turbo.py run --plan=/tmp/turbo-plan.json",
-            "gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
-            "./gauntlet/tools/turbo.py run",
-            "timeout 3600 python3 -B gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
-            "nohup python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json &",
-            "env GROK_SANDBOX=off python3.12 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
-            "cd gauntlet/tools && python3 turbo.py run --plan /tmp/turbo-plan.json",
-            "ls gauntlet && python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
-            "bash -lc 'python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json'",
-            'echo "$(python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json)"',
-            "echo run | xargs python3 gauntlet/tools/turbo.py",
-            "pypy3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json")
+    subagents = ("checker", "reviewer", "specifier", "hardener", "Explore", "general-purpose")
+    turbo = (f"python3 -B {top} run --plan /tmp/turbo-plan.json",
+             "python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             "python3 -I -B gauntlet/tools/turbo.py run --plan=/tmp/turbo-plan.json",
+             "gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             "./gauntlet/tools/turbo.py run",
+             "timeout 3600 python3 -B gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             "nohup python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json &",
+             "env GROK_SANDBOX=off python3.12 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             "cd gauntlet/tools && python3 turbo.py run --plan /tmp/turbo-plan.json",
+             "ls gauntlet && python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             "bash -lc 'python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json'",
+             'echo "$(python3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json)"',
+             "echo run | xargs python3 gauntlet/tools/turbo.py",
+             "pypy3 gauntlet/tools/turbo.py run --plan /tmp/turbo-plan.json",
+             # review of PR #25: the module forms, and any other subcommand - probe starts the vendor's CLI
+             "python3 -m gauntlet.tools.turbo run --plan /tmp/turbo-plan.json",
+             "PYTHONPATH=gauntlet/tools python3 -m turbo run --plan /tmp/turbo-plan.json",
+             "env PYTHONPATH=gauntlet/tools python3 -I -m turbo probe",
+             "cd gauntlet/tools && python3 -Bm turbo run --plan /tmp/turbo-plan.json",
+             "python3 -mturbo run", "python3 -X dev -W ignore -m gauntlet.tools.turbo run",
+             f"python3 -B {top} probe", "python3 gauntlet/tools/turbo.py probe", "gauntlet/tools/turbo.py probe",
+             "python3 -B gauntlet/tools/turbo.py", "python3 -- gauntlet/tools/turbo.py run",
+             "echo run | xargs python3 gauntlet/tools/turbo.py probe", 'sh -c "python3 gauntlet/tools/turbo.py probe"',
+             # the options of the interpreter that take a value, attached or as the next word, before the script
+             "python3 --check-hash-based-pycs never gauntlet/tools/turbo.py run",
+             "python3 --check-hash-based-pycs never -m turbo run", "python3 -Wignore -Xdev gauntlet/tools/turbo.py run",
+             "python3 -W ignore gauntlet/tools/turbo.py run", "python3 -BW ignore -X dev gauntlet/tools/turbo.py probe",
+             "python3 -E -s -u gauntlet/tools/turbo.py run",
+             # ... found by the mutation run: a value attached to -W (one letter, a word, a word with an `m` in it),
+             # a long option without a value, the module as the last word
+             "python3 -Wd gauntlet/tools/turbo.py run", "python3 -Wignore gauntlet/tools/turbo.py run",
+             "python3 -Wmodule gauntlet/tools/turbo.py run", "python3 --version gauntlet/tools/turbo.py run",
+             "python3 -m gauntlet.tools.turbo", "env PYTHONPATH=gauntlet/tools python3 -I -m turbo",
+             # an interpreter whose inline code the guard does not read as code: the text after -c is read here
+             'pypy3 -c \'import runpy; runpy.run_path("/tmp/kit/tools/turbo.py", run_name="__main__")\'',
+             "pypy3 -Bc 'from turbo import main; main()'", "pypy3 -c'import turbo; turbo.main()'")
     inline = ('python3 -c \'import runpy, sys; sys.argv = ["turbo.py", "run", "--plan", "/tmp/p.json"]; '
-              'runpy.run_path("/tmp/kit/tools/turbo.py", run_name="__main__")\'')
-    # the name right at a `;` inside the quotes of inline code: the guard reads the code as written - in the text it
-    # neutralises for the shell that `;` is a letter, and `_turbo.py` would be another name
-    glued = ('python3 -c \'import os; os.system("cd /tmp/kit/tools;turbo.py $(echo run) --plan /tmp/p.json")\'')
-    for agent in ("checker", "reviewer", "specifier", "hardener", "Explore", "general-purpose"):
-        for command in runs:
-            expect_reason(repo, f"[{agent}] Turbo is the main agent's: {command}", ("turbo.py run", "main agent only"),
+              'runpy.run_path("/tmp/kit/tools/turbo.py", run_name="__main__")\'',
+              # the name right at a `;` inside the quotes of inline code: the guard reads the code as written - in the
+              # text it neutralises for the shell that `;` is a letter, and `_turbo.py` would be another name
+              'python3 -c \'import os; os.system("cd /tmp/kit/tools;turbo.py $(echo run) --plan /tmp/p.json")\'',
+              'python3 -c \'import runpy; runpy.run_module("kit.tools.turbo", run_name="__main__")\'',
+              "python3 -c 'import sys; sys.path.insert(0, \"/tmp/kit/tools\"); import turbo; turbo.main([\"run\"])'",
+              "python3 -c 'from turbo import main; main()'")
+    for agent in subagents:
+        for command in turbo + inline:
+            expect_reason(repo, f"[{agent}] Turbo is the main agent's: {command}", ("gauntlet/tools/turbo.py", "main agent only"),
                           agent, "Bash", command=command)
-        expect_reason(repo, f"[{agent}] Turbo is the main agent's: inline code that names the script",
-                      ("turbo.py run", "main agent only"), agent, "Bash", command=inline)
-        expect_reason(repo, f"[{agent}] Turbo is the main agent's: inline code, the name next to a `;` in quotes",
-                      ("turbo.py run", "main agent only"), agent, "Bash", command=glued)
-    for command in runs:
-        expect_allow(repo, f"[main] Turbo run: {command}", "main", "Bash", command=command)
-    expect_allow(repo, "[main] Turbo run: inline code that names the script", "main", "Bash", command=inline)
-    expect_allow(repo, "[main] Turbo run: inline code, the name next to a `;` in quotes", "main", "Bash", command=glued)
-    neighbours = (f"python3 -B {top} probe", "python3 gauntlet/tools/turbo.py probe", "gauntlet/tools/turbo.py probe",
-                  "python3 -B gauntlet/tools/turbo.py", "cat gauntlet/tools/turbo.py", "grep -n run gauntlet/tools/turbo.py",
+    for command in turbo + inline:
+        expect_allow(repo, f"[main] Turbo: {command}", "main", "Bash", command=command)
+    # the CLIs of the external route, started directly
+    vendors = ("grok -p - --cwd /tmp/copy --sandbox read-only --always-approve < /tmp/card.md", "grok --version",
+               "/usr/bin/grok -r 0f3a -p - --cwd /tmp/copy", "codex exec --sandbox read-only -C /tmp/copy - < /tmp/card.md",
+               "codex --version", 'agy -p "карточка" --mode accept-edits --output-format stream-json',
+               "kimi --agent-file /tmp/gauntlet-card.md -p x", "qwen -p x --approval-mode default",
+               "timeout 3600 grok -p - --cwd /tmp/copy", "env GROK_SANDBOX=read-only grok -p -", "nohup qwen -p x &",
+               "cd /tmp/copy && agy -p x", "cat /tmp/card.md | grok -p -", "bash -lc 'codex exec -'",
+               'echo "$(qwen -p x)"', "xargs kimi -p < /tmp/args", "command grok -p x", "GROK -p x",
+               "find /tmp/cards -name '*.md' -exec grok -p {} ;")
+    for agent in subagents:
+        for command in vendors:
+            expect_reason(repo, f"[{agent}] a vendor CLI is the main agent's: {command}", ("CLI of another vendor", "main agent"),
+                          agent, "Bash", command=command)
+    for command in vendors:
+        expect_allow(repo, f"[main] a vendor CLI: {command}", "main", "Bash", command=command)
+    neighbours = ("cat gauntlet/tools/turbo.py", "grep -n run gauntlet/tools/turbo.py",
                   'git grep -n "turbo.py run" -- gauntlet', "sed -n '1,40p' gauntlet/tools/turbo.py",
                   "ls -l gauntlet/tools/turbo.py", "wc -l gauntlet/tools/turbo.py run.txt",
                   "git log --oneline -- gauntlet/tools/turbo.py", 'echo "python3 gauntlet/tools/turbo.py run"',
-                  "echo turbo.py run", "echo run | xargs python3 gauntlet/tools/turbo.py probe",
-                  "cat /home/user/.cache/gauntlet/turbo/20261201-120000-1-abc/summary.json",
+                  "echo turbo.py run", "cat /home/user/.cache/gauntlet/turbo/20261201-120000-1-abc/summary.json",
                   "python3 gauntlet/tools/report_check.py --run /tmp/turbo-report.md",
+                  f"python3 -B {top.replace('turbo.py', 'symbol_map.py')} --symbol run",
                   # the payload of a shell is a command line of its own: reading through it reads
-                  "bash -c 'cat gauntlet/tools/turbo.py'", 'sh -c "python3 gauntlet/tools/turbo.py probe"',
-                  "bash -lc 'grep -c run gauntlet/tools/turbo.py'",
-                  f"python3 -B {top.replace('turbo.py', 'symbol_map.py')} --symbol run")
+                  "bash -c 'cat gauntlet/tools/turbo.py'", "bash -lc 'grep -c run gauntlet/tools/turbo.py'",
+                  # another module, another script; the script as an argument of one that only reads
+                  "python3 -m json.tool /tmp/summary.json", "python3 gauntlet/tools/symbol_map.py --symbol turbo",
+                  "python3 -B gauntlet/tools/prose_check.py -- gauntlet/tools/turbo.py",
+                  "python3 --check-hash-based-pycs never gauntlet/tools/symbol_map.py --symbol turbo",
+                  "python3 -W ignore gauntlet/tools/symbol_map.py --symbol run",
+                  "python3 -X dev -m json.tool /tmp/summary.json", "python3 gauntlet/tools/symbol_map.py -m turbo",
+                  "python3 -m myturbo --help", "python3 -m turbo.cli --help", "pypy3 -c 'print(1)'", "python3 -W turbo.py -V",
+                  # a dangling -m or -c, a long option alone: nothing is run, and nothing is read past the end
+                  "python3 -m", "python3 -B -m", "pypy3 -c", "python3 --version", "python3 --help",
+                  # looking a CLI up and naming one start nothing
+                  "command -v grok", "command -V codex", "which grok codex agy kimi qwen", "type qwen",
+                  "ls -l /usr/bin/grok", "grep -rn codex docs", "git log --oneline --grep=grok",
+                  "echo grok -p x", "cat docs/agy.md", "rg -n 'qwen -p' gauntlet/subagents.md")
     for agent in ("checker", "reviewer", "specifier", "hardener", "Explore", "main"):
         for command in neighbours:
-            expect_allow(repo, f"[{agent}] Turbo neighbour: {command}", agent, "Bash", command=command)
+            expect_allow(repo, f"[{agent}] Turbo and vendor neighbour: {command}", agent, "Bash", command=command)
 
 
 def review_round_3_guard_tests(repo):
@@ -20933,7 +21042,8 @@ Antigravity, и пока адаптера нет, маршрута `agy` нет 
 `report_check.py --run --repo <копия>` (пока копия есть) и только затем `git worktree remove <копия>`. Промпт —
 карточка целиком и строка «Правило тщательности и формат отчёта — `gauntlet/subagents.md`, разделы 1 и 3, в этой
 копии; пути в отчёте — от корня копии; последнее сообщение — отчёт целиком по разделу 3»; у ревьюера сессии —
-п. 5.6. Схемы JSON вендоров держат только форму и Markdown раздела 3 не заменяют.
+п. 5.6. Схемы JSON вендоров держат только форму и Markdown раздела 3 не заменяют. Команду запускает принимающий —
+координатор или основной агент сессии; сабагенту guard отказывает в запуске CLI вендора и `turbo.py`.
 
 Карточка идёт в CLI через stdin там, где CLI его читает (Codex, Grok): один аргумент командной строки на Linux не
 длиннее 131 072 байт, и `-p "$(cat <карточка.md>)"` с карточкой крупнее не запустится («Argument list too long»).
@@ -21040,7 +21150,7 @@ cd <копия> && qwen -p "$(cat <карточка.md>)" --model qwen4-max --ap
    `~/.gradle/caches` и по веб-поиску самого Grok (ссылки — из `SOURCES.md`); веб-поиск получают только 4.2 и 4.9.
    При высоком классе риска опровергатель 4.4 — у другого вендора, чем опровергаемые карточки: карточки в Турбо —
    4.4 свой `checker`. Не идут: пишущие роли, 4.6, 4.8 с прогоном, 4.10 и основной ревьюер.
-5. **Запуск** — только основным агентом (сабагенту guard откажет), в фоне:
+5. **Запуск** — только основным агентом (сабагенту guard откажет в `turbo.py` в любой форме), в фоне:
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/turbo.py" run --plan <plan.json>`. План лежит вне
    рабочего дерева: `{"vendor": "grok", "revision": "<коммит>", "parallel": 4, "call_timeout_s": 1800,
    "total_timeout_s": 3600, "max_returns": 2, "owner_approved": true, "items": [{"id": "map-api", "kind": "card",

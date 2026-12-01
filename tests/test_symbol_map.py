@@ -528,14 +528,42 @@ class Holder(val b: CheckRule) : Comparable<Holder> {
         self.assertLess(elapsed, 3.0, f"symbol_map took {elapsed:.2f}s on malformed @interface + 30k blank lines")
         self.assertEqual([i["name"] for i in json.loads(out_sym)["items"]], ["okAfterBroken"])
 
+        kit.write(
+            os.path.join(self.repo, "adapter/src/main/java/com/example/billing/adapter/v2/InternalApi.java"),
+            "package com.example.billing.adapter.v2;\n"
+            "import org.springframework.web.bind.annotation.*;\n"
+            "@RestController\n"
+            "@RequestMapping(path = InternalApi.BASE_PATH)\n"
+            "public @interface InternalApi {\n"
+            "    String BASE_PATH = \"/internal/v2\";\n"
+            "}\n",
+        )
+        kit.write(
+            os.path.join(self.repo, "adapter/src/main/java/com/example/billing/adapter/ctrl/V2OrderController.java"),
+            "package com.example.billing.adapter.ctrl;\n"
+            "import com.example.billing.adapter.v2.InternalApi;\n"
+            "import org.springframework.web.bind.annotation.*;\n"
+            "@InternalApi\n"
+            "public class V2OrderController {\n"
+            "    @PostMapping(\"/orders\")\n"
+            "    public String create() { return \"ok\"; }\n"
+            "}\n",
+        )
         c_ep, out_ep, err_ep = self.run_tool("--endpoints", "--json")
         self.assertEqual(c_ep, 0, err_ep)
+        items_ep = json.loads(out_ep)["items"]
         ep_hits = [
             (i["category"], i["http_method"], i["path"], i["target"])
-            for i in json.loads(out_ep)["items"]
-            if i["target"] == "InternalItemController.get"
+            for i in items_ep
+            if i["target"] in ("InternalItemController.get", "V2OrderController.create")
         ]
-        self.assertEqual(ep_hits, [("http", "GET", "/internal/v1/items/{id}", "InternalItemController.get")])
+        self.assertEqual(
+            sorted(ep_hits),
+            sorted([
+                ("http", "GET", "/internal/v1/items/{id}", "InternalItemController.get"),
+                ("http", "POST", "/internal/v2/orders", "V2OrderController.create"),
+            ]),
+        )
 
 
 if __name__ == "__main__":

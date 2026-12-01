@@ -863,6 +863,8 @@ class CodexHooksTest(unittest.TestCase):
             "(bash)", "if true; then bash; fi", "python3 -i -c 'x=1'", "python3 -ic 'x=1'",
             "node -i -e '1'", "node --interactive -e '1'", "bash </dev/tty", "python3 <&0", "sh 0<&0",
             "bash --norc -i -h", "bash -h", "cat | bash", "tee /tmp/x | bash", "bash </dev/stdin",
+            "bash < /dev/./stdin", "bash </proc/$$/fd/0", "grep --line-buffered '' | bash",
+            "script -q /dev/null", "busybox sh",
         ):
             with self.subTest(deny=cmd):
                 rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
@@ -872,6 +874,7 @@ class CodexHooksTest(unittest.TestCase):
             "python3 -c 'print(1)'", "python3 -m json.tool build/x.json", "python3 -VV",
             "node --version", "bash -c 'echo ok'", "bash -ic 'echo ok'",
             "node build.js -i", "printf 'echo ok\\n' | bash", "cat script.sh | bash", "bash --help",
+            "script -q -c 'echo ok' /dev/null",
         ):
             with self.subTest(allow=cmd):
                 rc, out, _ = self.run_hook("guard", {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": self.project})
@@ -908,8 +911,10 @@ class CodexHooksTest(unittest.TestCase):
                 )
                 self.assertEqual(rc_r, 2, f"{label}: {out_r}")
 
-        # 3. Gemini (.agents/hooks.json): PreToolUse fails closed when 2nd workspace exits non-zero; Stop routes by cwd
+        # 3. Gemini (.agents/hooks.json): PreToolUse checks ALL workspaces even when process cwd is inside ws_b;
+        #    Stop routes to ws_b (not ws_a) even when process cwd is inside ws_b; agy_hooks pre-tool internal crash denies.
         hooks_path = os.path.join(kit.REPO, "docs/drafts/round23/adapters/gemini/files/.agents/hooks.json")
+        agy_src = os.path.join(kit.REPO, "docs/drafts/round23/adapters/gemini/files/gauntlet/adapters/antigravity/agy_hooks.py")
         hooks_data = json.loads(kit.read(hooks_path))["gauntlet"]
         pre_cmd = hooks_data["PreToolUse"][0]["hooks"][0]["command"]
         stop_cmd = hooks_data["Stop"][0]["command"]
@@ -918,29 +923,102 @@ class CodexHooksTest(unittest.TestCase):
             ws_a = os.path.join(tmp, "ws-a")
             ws_b = os.path.join(tmp, "ws-b")
             os.makedirs(outside)
+            os.makedirs(os.path.join(ws_a, "sub"))
             os.makedirs(os.path.join(ws_b, "sub"))
+            subprocess.run(["git", "init", "-q"], cwd=ws_a, check=True)
+            subprocess.run(["git", "init", "-q"], cwd=ws_b, check=True)
             kit.write(
                 os.path.join(ws_a, "gauntlet/adapters/antigravity/agy_hooks.py"),
-                "import json, sys\nprint(json.dumps({'decision': 'allow', 'picked': 'A'}))\n",
+                "import json, sys\n"
+                "if 'pre-tool' in sys.argv:\n"
+                "    ev = json.loads(sys.stdin.read())\n"
+                "    dec = 'deny' if ev.get('deny_in_a') else 'allow'\n"
+                "    print(json.dumps({'decision': dec, 'picked': 'A'}))\n"
+                "else:\n"
+                "    print(json.dumps({'picked': 'A'}))\n",
             )
             kit.write(
                 os.path.join(ws_b, "gauntlet/adapters/antigravity/agy_hooks.py"),
                 "import json, sys\n"
-                "if 'pre-tool' in sys.argv:\n    sys.exit(1)\n"
-                "print(json.dumps({'picked': 'B', 'argv': sys.argv[1:]}))\n",
+                "if 'pre-tool' in sys.argv:\n"
+                "    ev = json.loads(sys.stdin.read())\n"
+                "    if ev.get('crash_b'): sys.exit(1)\n"
+                "    print(json.dumps({'decision': 'allow', 'picked': 'B'}))\n"
+                "else:\n"
+                "    print(json.dumps({'picked': 'B', 'argv': sys.argv[1:]}))\n",
             )
-            payload = json.dumps({
-                "cwd": os.path.join(ws_b, "sub"),
-                "workspacePaths": ["file://" + urllib.parse.quote(ws_a), "file://" + urllib.parse.quote(ws_b)],
-            })
-            r_pre = kit.run(["sh", "-c", pre_cmd], cwd=outside, input=payload)
-            self.assertEqual(r_pre.code, 0, r_pre)
-            self.assertEqual(json.loads(r_pre.out).get("decision"), "deny", r_pre.out)
+            ws_list = ["file://" + urllib.parse.quote(ws_a), "file://" + urllib.parse.quote(ws_b)]
+            # Non-zero exit in ws_b -> deny
+            r_pre_crash = kit.run(["sh", "-c", pre_cmd], cwd=outside,
+                                  input=json.dumps({"cwd": os.path.join(ws_b, "sub"), "workspacePaths": ws_list, "crash_b": True}))
+            self.assertEqual(r_pre_crash.code, 0, r_pre_crash)
+            self.assertEqual(json.loads(r_pre_crash.out).get("decision"), "deny", r_pre_crash.out)
 
-            r_stop = kit.run(["sh", "-c", stop_cmd], cwd=outside, input=payload)
-            self.assertEqual(r_stop.code, 0, r_stop)
-            self.assertEqual(json.loads(r_stop.out).get("picked"), "B", r_stop.out)
+            # Process cwd is INSIDE git repo ws_b, yet ws_a denies -> PreToolUse still checks ws_a and denies!
+            r_pre_in_b = kit.run(["sh", "-c", pre_cmd], cwd=ws_b,
+                                 input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list, "deny_in_a": True}))
+            self.assertEqual(r_pre_in_b.code, 0, r_pre_in_b)
+            self.assertEqual(json.loads(r_pre_in_b.out).get("decision"), "deny", r_pre_in_b.out)
+
+            # Process cwd is INSIDE git repo ws_b with workspacePaths=[ws_a, ws_b] -> Stop picks B, never A!
+            r_stop_in_b = kit.run(["sh", "-c", stop_cmd], cwd=ws_b,
+                                  input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list}))
+            self.assertEqual(r_stop_in_b.code, 0, r_stop_in_b)
+            self.assertEqual(json.loads(r_stop_in_b.out).get("picked"), "B", r_stop_in_b.out)
+
+            # Real agy_hooks.py with missing guard.py (FileNotFoundError inside pre_tool) fails closed with decision=deny
+            ws_broken = os.path.join(tmp, "ws-broken")
+            kit.write(os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), kit.read(agy_src))
+            r_broken = subprocess.run(
+                [sys.executable, "-I", "-B", os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), "pre-tool"],
+                cwd=ws_broken,
+                input=json.dumps({"cwd": ws_broken, "workspacePaths": [ws_broken],
+                                  "toolCall": {"name": "write_to_file", "args": {"TargetFile": "src/A.java"}}}),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            self.assertEqual(r_broken.returncode, 0, r_broken.stderr)
+            self.assertEqual(json.loads(r_broken.stdout).get("decision"), "deny", r_broken.stdout)
+            self.assertIn("[gauntlet agy]", r_broken.stderr)
+
+            # Real git repo with HEAD enforces sha256 verification in codex_hooks.py report() (fail-closed)
+            ws_git = os.path.join(tmp, "ws-codex-git")
+            sg_src = os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py")
+            sg_dst = os.path.join(ws_git, "gauntlet", "hooks", "stop_gate.py")
+            os.makedirs(os.path.dirname(sg_dst), exist_ok=True)
+            shutil.copy2(sg_src, sg_dst)
+            subprocess.run(["git", "init", "-q"], cwd=ws_git, check=True)
+            subprocess.run(["git", "checkout", "-qb", "main"], cwd=ws_git, check=True)
+            subprocess.run(["git", "add", "."], cwd=ws_git, check=True)
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], cwd=ws_git, check=True)
+            subprocess.run(["git", "checkout", "-qb", "feat"], cwd=ws_git, check=True)
+            for idx in range(18):
+                kit.write(os.path.join(ws_git, f"f{idx:02d}.txt"), f"v{idx}\n")
+            dig_line = subprocess.check_output(
+                [sys.executable, "-I", "-B", sg_dst, "--diff-digest", "main", "--list"],
+                cwd=ws_git, text=True,
+            ).splitlines()[0]
+            real_sha = dig_line.split("sha256=")[1][:16]
+            env_git = self.hook_env({"CLAUDE_PROJECT_DIR": ws_git})
+            fake_ev = {
+                "agent_type": "reviewer", "agent_id": "rev-git-fake",
+                "last_assistant_message": "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest main)\nResidual risks: нет\n",
+            }
+            p_fake = subprocess.run([sys.executable, "-I", CODEX_HOOKS, "report"], input=json.dumps(fake_ev, ensure_ascii=False),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
+            self.assertEqual(p_fake.returncode, 2, p_fake.stderr)
+            ok_ev = {
+                "agent_type": "reviewer", "agent_id": "rev-git-ok",
+                "last_assistant_message": f"VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256={real_sha} по stop_gate.py --diff-digest main)\nResidual risks: нет\n",
+            }
+            p_ok = subprocess.run([sys.executable, "-I", CODEX_HOOKS, "report"], input=json.dumps(ok_ev, ensure_ascii=False),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
+            self.assertEqual(p_ok.returncode, 0, p_ok.stderr)
+            os.remove(sg_dst)
+            p_missing = subprocess.run([sys.executable, "-I", CODEX_HOOKS, "report"], input=json.dumps(ok_ev, ensure_ascii=False),
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
+            self.assertEqual(p_missing.returncode, 2, p_missing.stderr)
 
 
 if __name__ == "__main__":
     unittest.main()
+

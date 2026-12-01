@@ -13,50 +13,58 @@
 ### Что изменилось
 
 - **Пометодный анализ `PitImpact.java` (`gauntlet/tools/pit/PitImpact.java`, `tests/test_pit_impact.py`):**
-  - Добавлено нисходящее распространение инвалидации от изменившихся и удалённых методов (`propagateDownwardFrom` по графам
-    вызовов базы и головы): если caller `total(x)` ослабил использование результата неизменившегося
-    `addOne(x)` (или удалил вызов/сам caller), `addOne(x)` больше не попадает в `unchanged-methods.tsv` и мутируется заново.
+  - Добавлено нисходящее распространение инвалидации от изменившихся и удалённых методов и конструкторов
+    (`propagateDownwardFrom` по графам вызовов и связям `fieldReads` → `fieldWriters` базы и головы, с фильтрацией
+    чистых скалярных запросов коллекций/атомиков JDK `isPureScalarJdkQuery`): если caller или конструктор ослабил
+    использование результата неизменившегося метода/писателя поля `addOne(x)` (или удалил вызов/сам caller),
+    затронутый метод больше не попадает в `unchanged-methods.tsv` и мутируется заново.
   - Добавлено консервативное включение общего дайджеста классов модуля (`REFLECT:<allClassesDigest>`) в сигнатуру методов,
     вызывающих API рефлексии (`java/lang/reflect/*`, `MethodHandle*`, `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/
     `getConstructor*`/`newInstance`).
-- **Модули Gradle (`gauntlet/gradle/{pit,jvm,checks}.gradle`, `gauntlet/{README,REFERENCE}.md`):**
-  - В `pit.gradle` в `pitest.doFirst` перед `finalizeValue()` принудительно отцепляются проектные ленивые `Provider`
-    (`historyInputLocation.set((File) null)`, `historyOutputLocation.set((File) null)`, `enableDefaultIncrementalAnalysis.set(false)`),
-    исключая отложенную подмену пути истории на этапе `finalizeValue()`; документация `README.md` и `REFERENCE.md`
-    синхронизирована с байткод-детектором разделяемых классов в `src/test` и составом `gauntletQuick`.
+- **Модули Gradle (`gauntlet/gauntlet.gradle`, `gauntlet/gradle/{pit,jvm,checks}.gradle`, `gauntlet/{README,REFERENCE}.md`):**
+  - В `pit.gradle` при неактивной локальной истории в `pitest.doFirst` перед `finalizeValue()` принудительно отцепляется
+    проектный ленивый `Provider` на `@Internal historyInputLocation` (`historyInputLocation.set((File) null)`), без записи
+    в уже замороженные Gradle `@OutputFile historyOutputLocation` и `@Input enableDefaultIncrementalAnalysis`; документация
+    `README.md`, `REFERENCE.md` и описание `gauntletQuick` в `gauntlet.gradle` синхронизированы с детектором разделяемых
+    классов в `src/test` и составом задач.
   - В `jvm.gradle` дайджест каталога для AOT JAR кодирует длины относительного пути и содержимого файла (исключая коллизии
     конкатенации), перезаписывает повреждённые 0-байтовые JAR и фиксирует `mtime = 0` в `REFERENCE.md`.
-  - В `checks.gradle` `gauntletInfo` печатает эффективные значения ускорителей (`pit.history`, `pit.methodImpact`, `gherkin.aot`)
-    с указанием `false (CI)` / `false (scope=all)`.
-- **Защита `guard.py` и `selftest.py` (`5347` → `5377` проверок):**
+  - В `checks.gradle` `gauntletInfo` использует единый предикат `g.inCiEnv` и печатает эффективные значения ускорителей
+    (`pit.history`, `pit.methodImpact`, `gherkin.aot`) с указанием `false (CI)` / `false (scope=all)`.
+- **Защита `guard.py` и `selftest.py` (`5347` → `5410` проверок):**
   - В `within(path, root)` устранено возвращение `None` для предка защищённого пути (`path == "/"` и родительских каталогов
     репозитория в `_docker_mounts`, `_docker_cp_violation`, `_docker_build_output_violation`): блокируются `-v /:/host`,
     `--mount type=bind,src=/,dst=/host`, `docker cp … /` и `docker build -o /`.
-  - В `_docker_mounts` добавлены блокировка `docker compose` / `docker-compose` (`up`, `run`, `create`, `start`, `restart`),
-    `podman play kube` / `podman kube play` и проброса сокетов демонов (`docker.sock`, `podman.sock`, `containerd.sock`,
-    `crio.sock`), при сохранении разрешения на штатные `docker info`, `docker ps` и Testcontainers.
+  - В `_docker_mounts` добавлены полная fail-closed проверка `docker compose` / `docker-compose` (все подкоманды вне
+    read-only белого списка `COMPOSE_SAFE_SUBS`, глобальные флаги `--ansi`/`--progress`/`--parallel`/`--log-level`/`--tls*`,
+    переменные `COMPOSE_FILE`/`COMPOSE_PROJECT_DIRECTORY`/`COMPOSE_PATH_SEPARATOR` из команды и `.env`,
+    `compose.override.yaml`/`docker-compose.override.yml`, однострочные flow-списки `volumes: [...]` и блокировка
+    `include:`/`extends:`/`<<:`/нераскрытых `$VAR`), `podman play kube` / `podman kube play`, `--use-api-socket` и проброс
+    сокетов демонов (`docker.sock`, `podman.sock`, `containerd.sock`, `crio.sock`, `$DOCKER_HOST` и родительских `/run`,
+    `/var/run`, `/run/user`, `$XDG_RUNTIME_DIR`) при сохранении разрешения на штатные `docker info`, `docker ps` и Testcontainers.
   - В `gauntlet/README.md` пример очистки скомпилированных инструментов заменён с `rm -rf build` на `./gradlew clean`.
 - **Инструменты проверки (`gauntlet/tools/{symbol_map,docs_registry,report_check}.py`, `.claude/{settings.json,agents/reviewer.md}`,
   `gauntlet/{subagents.md,install.sh}`):**
   - `symbol_map.py`: исправлены зацикливание на некорректном `@interface {}` и квадратичный откат `IMPORT_RE`, добавлено
-    разрешение констант `Class.CONST` в мета-аннотациях контроллеров (`@InternalApi` → `@RequestMapping(path = InternalApi.BASE_PATH)`);
-    в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска на чужой ветке/PR из доверенной
-    базовой копии (`<base>/gauntlet/hooks/stop_gate.py` из рабочего каталога `<head>`, `<base>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head>`).
+    квалифицированное по пакетам и импортам разрешение констант `Class.CONST` и одноимённых мета-аннотаций контроллеров
+    (`@InternalApi` → `@RequestMapping(path = InternalApi.BASE_PATH)`); в `subagents.md`, `reviewer.md` и всех пяти адаптерах
+    закреплено правило запуска на чужой ветке/PR из доверенной базовой копии (`<base>/gauntlet/hooks/stop_gate.py` из рабочего
+    каталога `<head>`, `<base>/gauntlet/tools/{prose_check,symbol_map}.py --repo <head>`).
   - `docs_registry.py`: пустой реестр (`0/0`) возвращает код `1` (`ok: False`), пунктуационные заглушки (`source: …`, `quote: ?`,
     `–`) отклоняются как `INVALID`; в `.claude/settings.json` добавлено разрешение `python3 -B gauntlet/tools/*`.
   - `report_check.py`: `--max-items` проверяется ASCII-регуляркой вместо `str.isdigit()`; режим `--reviewer` (и парсеры хуков
     Codex/Grok) игнорирует fenced-блоки кода, отклоняет дублирующиеся строки `VERDICT:`/`Осмотрено:` и прозу в обратных
-    кавычках (`` `всё прочитано` ``), а при переданном `--repo <git_repo>` сверяет `sha256` с `stop_gate.py --diff-digest`
-    и проверяет историю коммита `since=<sha>`.
+    кавычках (`` `всё прочитано` ``), а при наличии git-репозитория (`--repo` и `SubagentStop` в Codex/Grok) fail-closed
+    сверяет обе формы `sha256` и `since`/`K` с `stop_gate.py --diff-digest`.
 - **Адаптеры пяти вендоров (`docs/drafts/round23/adapters/*`):**
   - Codex: добавлен `"~/.gradle/.tmp" = "write"` в `.codex/config.toml`; в `codex_hooks.py` убран экспоненциальный откат
-    в `ARGV_EXEC`, добавлены `signal.alarm(20)` и таймаут `15` с на `ask_guard`, закрыты обходы интерактивного shell
-    (`bash --norc -i -h`, `cat | bash`, `tee … | bash`, `bash </dev/stdin`, `bash <&3`) без блокировки `node build.js -i`
-    и одноразовых скриптов `printf … | bash` / `cat script.sh | bash`.
-  - Antigravity (Gemini): в `.agents/hooks.json` и `.agents/agents/*/hooks.json` `PreToolUse` возвращает fail-closed `deny`
-    при любом ненулевом коде возврата во втором workspace, а `Stop`/`SubagentStop` выбирает workspace по самому длинному
-    совпадению `event["cwd"]`; в `settings.permissions.json` и `.qwen/settings.json` добавлены `allow`-правила для
-    `docs_registry.py` и `python3 -B gauntlet/tools/*`.
+    в `ARGV_EXEC`, добавлены `signal.alarm(20)`, таймаут `15` с на `ask_guard` и git-сверка `sha256` в `report()`, закрыты
+    обходы интерактивного shell (`bash --norc -i -h`, произвольные пайпы в shell кроме узкого белого списка одноразовых
+    генераторов, нормализованные редиректы `/dev/./stdin`/`/proc/*/fd/0`/`/dev/pts/*`, `script`, `busybox sh`).
+  - Antigravity (Gemini): во всех `hooks.json` убран ранний однорепозиторный шорткат `git rev-parse` — `PreToolUse` проверяет
+    все workspace из `workspacePaths` и возвращает fail-closed `deny` при ненулевом коде или исключении внутри `agy_hooks.py`,
+    а `Stop`/`SubagentStop` и `project_of` выбирают workspace по самому длинному совпадению `cwd`; в `settings.permissions.json`
+    и `.qwen/settings.json` добавлены `allow`-правила для `docs_registry.py` и `python3 -B gauntlet/tools/*`.
 
 ### Размеры затронутых файлов бандла
 
@@ -66,17 +74,18 @@
 | `.claude/settings.json` | 3822 | 4067 |
 | `gauntlet/README.md` | 168286 | 168396 |
 | `gauntlet/REFERENCE.md` | 44509 | 44704 |
-| `gauntlet/gradle/checks.gradle` | 15676 | 16050 |
+| `gauntlet/gauntlet.gradle` | 24186 | 24187 |
+| `gauntlet/gradle/checks.gradle` | 15676 | 15943 |
 | `gauntlet/gradle/jvm.gradle` | 25878 | 26270 |
-| `gauntlet/gradle/pit.gradle` | 28651 | 29092 |
-| `gauntlet/hooks/guard.py` | 159678 | 168552 |
-| `gauntlet/hooks/selftest.py` | 206543 | 208288 |
+| `gauntlet/gradle/pit.gradle` | 28651 | 29062 |
+| `gauntlet/hooks/guard.py` | 159678 | 179248 |
+| `gauntlet/hooks/selftest.py` | 206543 | 211298 |
 | `gauntlet/install.sh` | 25056 | 25284 |
 | `gauntlet/subagents.md` | 75689 | 75924 |
 | `gauntlet/tools/docs_registry.py` | 19617 | 19784 |
-| `gauntlet/tools/pit/PitImpact.java` | 73045 | 76904 |
-| `gauntlet/tools/report_check.py` | 107550 | 111622 |
-| `gauntlet/tools/symbol_map.py` | 47530 | 51078 |
+| `gauntlet/tools/pit/PitImpact.java` | 73045 | 78409 |
+| `gauntlet/tools/report_check.py` | 107550 | 113401 |
+| `gauntlet/tools/symbol_map.py` | 47530 | 55024 |
 
 ## Ревизия 4.14.1 — 2026-11-30
 

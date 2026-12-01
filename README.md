@@ -64,27 +64,30 @@
 ## Ревизии
 
 - **4.14.2 (2026-11-30)** — патч-релиз по итогам 4-стороннего адверсарного ревью выкатки 4.14.1 в рабочий проект
-  (`Codex`, `Astra`, `Grok`, `Claude Opus`): в `PitImpact.java` добавлены нисходящая инвалидация вызываемых методов (`propagateDownwardFrom` по графам базы и головы)
-  при изменении или удалении вызывающего метода (не позволяет урезанному caller-методу скрыть выживший мутант в неизменившемся
-  callee при пропуске старой истории PIT) и привязка методов с рефлексивными вызовами (`java.lang.reflect.*`, `MethodHandle*`,
-  `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/`getConstructor*`/`newInstance`) к дайджесту всех классов модуля;
-  в `pit.gradle` в `pitest.doFirst` до `finalizeValue()` принудительно сбрасываются любые ленивые `Provider` на
-  `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis` (закрывая подмену пути на этапе
-  `finalizeValue()`), а документация `README.md`/`REFERENCE.md` уточнена по детектору разделяемых тестовых
-  классов, `gauntletQuick` и AOT JAR (`mtime = 0`, перезапись 0-байтовых JAR и length-prefixed дайджест в `jvm.gradle`);
-  в `checks.gradle` `gauntletInfo` выводит эффективные значения `pit.history`, `pit.methodImpact` и `gherkin.aot`
-  (`false (CI)` / `false (scope=all)`); в `guard.py` (`selftest.py`: `5347` → `5377`) исправлен
-  обход `within(r, "/")` при монтировании/копировании корня ФС (`docker run -v /:/host`, `docker cp … /`, `docker build -o /`),
-  закрыты `docker compose up`/`run`/`create`, `podman play kube` и проброс `docker.sock`/`podman.sock`/`containerd.sock`,
-  а в `README.md:408` пример `rm -rf build` заменён на `./gradlew clean`; в `symbol_map.py` устранены бесконечный цикл на
-  некорректном `@interface {}` и квадратичный `IMPORT_RE`, добавлено разрешение констант в мета-аннотациях Spring (`@InternalApi`),
-  а в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска `symbol_map.py` на чужой ветке/PR только
-  из доверенной базовой копии с `--repo`; в `docs_registry.py` пустой реестр (`0/0`) завершается кодом `1`, отсечены
-  пунктуационные заглушки (`…`, `?`, `–`), добавлены правила `allow` в `.claude/settings.json`, Antigravity и Qwen;
-  в `report_check.py` исправлен Unicode `isdigit()` на `--max-items`, а `--reviewer` (и хуки Codex/Grok) пропускает fenced-блоки,
-  отклоняет дубли `VERDICT:`/`Осмотрено:` и прозу в обратных кавычках и при наличии `--repo` сверяет `sha256`/`since` с реальным
-  `git`; в адаптерах закрыты `"~/.gradle/.tmp" = "write"` и линейный разбор `ARGV_EXEC` + `signal.alarm(20)` + интерактивные
-  пайпы/редиректы оболочки в Codex и маршрутизация `Stop` по `cwd` + fail-closed `PreToolUse` при ненулевом коде в Antigravity.
+  (`Codex`, `Astra`, `Grok`, `Claude Opus`): в `PitImpact.java` добавлены нисходящая инвалидация вызываемых методов и
+  писателей общих полей (`propagateDownwardFrom` по графам вызовов и `fieldReads` → `fieldWriters` базы и головы, включая
+  конструкторы и фильтр чистых скалярных запросов JDK `isPureScalarJdkQuery`) и привязка методов с рефлексивными вызовами
+  (`java.lang.reflect.*`, `MethodHandle*`, `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/`getConstructor*`/`newInstance`)
+  к дайджесту всех классов модуля; в `pit.gradle` при неактивной локальной истории в `pitest.doFirst` до `finalizeValue()`
+  принудительно сбрасывается ленивый `Provider` на `@Internal historyInputLocation` (не трогая замороженные Gradle
+  `@OutputFile historyOutputLocation` и `@Input enableDefaultIncrementalAnalysis`), а документация `README.md`/`REFERENCE.md`
+  и описание `gauntletQuick` в `gauntlet.gradle` уточнены по детектору разделяемых тестовых классов, составу `gauntletQuick`
+  и AOT JAR (`mtime = 0`, перезапись 0-байтовых JAR и length-prefixed дайджест в `jvm.gradle`); в `checks.gradle`
+  `gauntletInfo` использует `g.inCiEnv` и выводит эффективные значения `pit.history`, `pit.methodImpact` и `gherkin.aot`
+  (`false (CI)` / `false (scope=all)`); в `guard.py` (`selftest.py`: `5347` → `5410`) исправлен обход `within(r, "/")`
+  при монтировании/копировании корня ФС (`docker run -v /:/host`, `docker cp … /`, `docker build -o /`), закрыты fail-closed
+  проверка `docker compose` (все подкоманды вне `COMPOSE_SAFE_SUBS`, `COMPOSE_FILE`/`.env`/override/flow-списки/`include`/`extends`),
+  `podman play kube`, `--use-api-socket` и проброс сокетов демонов (`docker.sock`, `podman.sock`, `containerd.sock`, `crio.sock`,
+  `/run`, `/var/run`, `$XDG_RUNTIME_DIR`, `$DOCKER_HOST`), а в `README.md:408` пример `rm -rf build` заменён на `./gradlew clean`;
+  в `symbol_map.py` устранены бесконечный цикл на некорректном `@interface {}` и квадратичный `IMPORT_RE`, добавлено
+  квалифицированное по пакетам и импортам разрешение констант и одноимённых мета-аннотаций Spring (`@InternalApi`), а в
+  `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска на чужой ветке/PR из доверенной базовой копии;
+  в `docs_registry.py` пустой реестр (`0/0`) завершается кодом `1`, отсечены пунктуационные заглушки (`…`, `?`, `–`), добавлены
+  правила `allow` в `.claude/settings.json`, Antigravity и Qwen; в `report_check.py` исправлен Unicode `isdigit()` на
+  `--max-items`, а `--reviewer` (и хуки Codex/Grok) пропускает fenced-блоки, отклоняет дубли `VERDICT:`/`Осмотрено:` и прозу
+  в обратных кавычках и fail-closed сверяет обе формы `sha256`/`since`/`K` с реальным `git`; в адаптерах закрыты
+  `"~/.gradle/.tmp" = "write"`, линейный разбор `ARGV_EXEC`, `signal.alarm(20)`, git-сверка `sha256` и обходы интерактивных
+  пайпов/редиректов оболочки в Codex и полная многорепозиторная маршрутизация `PreToolUse`/`Stop` в Antigravity.
 - **4.14.1 (2026-11-30)** — патч-релиз по итогам перекрёстной проверки выкатки 4.14.0 в рабочий проект:
   в `pit.gradle` `<pitEnvStamp>` хеширует `.class` из `sourceSets.main.output.classesDirs` и все вложенные/анонимные
   тестовые `.class` (`$`), а после `TIMED_OUT`/`MEMORY_ERROR` история PIT удаляется (`outputs.upToDateWhen`, `doFirst`,

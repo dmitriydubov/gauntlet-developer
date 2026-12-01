@@ -70,21 +70,21 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
-- `gauntlet/gauntlet.gradle` (24186 байт)
-- `gauntlet/gradle/checks.gradle` (16050 байт)
+- `gauntlet/gauntlet.gradle` (24187 байт)
+- `gauntlet/gradle/checks.gradle` (15943 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (29092 байт)
+- `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (168552 байт)
+- `gauntlet/hooks/guard.py` (179248 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (208288 байт)
+- `gauntlet/hooks/selftest.py` (211298 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (54605 байт)
 - `gauntlet/install.sh` (25284 байт)
@@ -114,10 +114,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (76904 байт)
+- `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (111622 байт)
-- `gauntlet/tools/symbol_map.py` (51078 байт)
+- `gauntlet/tools/report_check.py` (113401 байт)
+- `gauntlet/tools/symbol_map.py` (55024 байт)
 
 ## Файлы
 
@@ -2127,7 +2127,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (5347 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (5410 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   claude/, ci/            только до установки: install.sh переносит их в .claude/ и .github/workflows/
 ```
@@ -2415,7 +2415,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
 
 Ревизия 4.5 — сабагенты по доказательствам, роль `checker`, файлы и настройки других агентных инструментов —
 гейтов Gradle не касается и проверена здесь без Gradle, в обе стороны:
-- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5347); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
+- guard — `hooks/selftest.py`, 4898 проверок на момент 4.5 (ниже — 5410); на guard ревизии 4.4 те же проверки дают 1632 падения, и все
   они — новые проверки, а прежние 2656 проходят на обоих.
 - `gauntlet-kit.yml` — каждая из 14 записей файлов других агентных инструментов: добавление, правка, удаление,
   переименование в неё и из неё, другой регистр (`AGENTS.MD`, `.Qwen/x`) — красные; имена, которые только
@@ -2451,7 +2451,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 5347 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 5410 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main`:
@@ -4606,7 +4606,7 @@ project.ext.__gauntlet = null
 
 tasks.register('gauntletQuick') {
     group = 'gauntlet'
-    description = 'Fast non-container checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
+    description = 'Pre-acceptance gate checks: integrity, checkstyle, PMD, unit and architecture tests, test census, CRAP, DRY.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
             'crapGate', 'dryGate'
 }
@@ -4715,7 +4715,7 @@ def relativeTo = g.relativeTo
 
 // ------------------------------------------------------------------------------ cheap checks first
 
-boolean inCi = ['CI', 'GITHUB_ACTIONS'].any { String v = System.getenv(it); v != null && !v.isEmpty() && v != '0' && !v.equalsIgnoreCase('false') }
+boolean inCi = Boolean.TRUE == g.inCiEnv
 
 tasks.register('gauntletInfo') {
     group = 'gauntlet'
@@ -7512,10 +7512,11 @@ plugins.withId('info.solidsoft.pitest') {
             def rawIn = historyInputLocation.orNull
             def rawOut = historyOutputLocation.orNull
             def lateFlag = Boolean.TRUE == enableDefaultIncrementalAnalysis.orNull
-            // Detach any project lazy Provider immediately so a stack-inspecting provider cannot inject a path inside finalizeValue().
-            historyInputLocation.set((File) null)
-            historyOutputLocation.set((File) null)
-            enableDefaultIncrementalAnalysis.set(false)
+            // historyOutputLocation (@OutputFile) and enableDefaultIncrementalAnalysis (@Input) are already finalized
+            // by Gradle before doFirst runs; detach @Internal historyInputLocation unless whenReady already locked it.
+            if (!projectHistoryError) {
+                historyInputLocation.set((File) null)
+            }
             def lateMap = [historyInputLocation: (rawIn != null),
                            'enableDefaultIncrementalAnalysis (withHistory)': lateFlag]
             if (!kitHistoryActive) {
@@ -7525,8 +7526,6 @@ plugins.withId('info.solidsoft.pitest') {
                 def actualOut = rawOut?.asFile
                 if (actualOut == null || actualOut.canonicalPath != expectedOut.canonicalPath) {
                     lateMap['historyOutputLocation'] = true
-                } else {
-                    historyOutputLocation.set(expectedOut)
                 }
             }
             def history = projectHistoryError ?: lateMap.findAll { it.value }.keySet()
@@ -9080,7 +9079,7 @@ def command_violation(agent, command, ctx, cwd=None):
             if reason:
                 return reason
         raw = raw_of(segment, neutral, command)
-        reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope)
+        reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
         if read_only:
@@ -9141,8 +9140,11 @@ def command_violation(agent, command, ctx, cwd=None):
 DOCKER_RUNNERS = {"docker", "docker-compose", "podman", "nerdctl"}
 DOCKER_GLOBAL_VAL_OPTS = {"-H", "--host", "--context", "--config", "-l", "--log-level",
                           "--tlscacert", "--tlscert", "--tlskey"}
-COMPOSE_GLOBAL_VAL_OPTS = {"-f", "--file", "-p", "--project-name", "--project-directory",
-                           "--env-file", "--profile", "-H", "--host", "--context"}
+COMPOSE_GLOBAL_VAL_OPTS = {
+    "-f", "--file", "-p", "--project-name", "--project-directory",
+    "--env-file", "--profile", "--ansi", "--progress", "--parallel",
+    "-H", "--host", "--context", "--tlscacert", "--tlscert", "--tlskey", "--log-level",
+}
 DOCKER_RUN_SHORT_VAL = set("acehlmpuw")
 DOCKER_RUN_LONG_VAL = {
     "--name", "--network", "--net", "--entrypoint", "--env", "--env-file", "--label", "--label-file",
@@ -9164,7 +9166,7 @@ DOCKER_RUN_LONG_VAL = {
 DOCKER_RUN_LONG_BOOL = {
     "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged", "--publish-all",
     "--read-only", "--oom-kill-disable", "--sig-proxy", "--no-healthcheck", "--disable-content-trust",
-    "--quiet", "--service-ports", "--use-api-socket", "--use-aliases", "--no-deps", "--build", "--remove-orphans",
+    "--quiet", "--service-ports", "--use-aliases", "--no-deps", "--build", "--remove-orphans",
 }
 DOCKER_BUILD_VAL_OPTS = {
     "-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--cache-from",
@@ -9176,9 +9178,14 @@ PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
 TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
 
 
-DAEMON_SOCKET_NAMES = frozenset({"docker.sock", "podman.sock", "containerd.sock"})
+DAEMON_SOCKET_NAMES = frozenset({"docker.sock", "podman.sock", "containerd.sock", "crio.sock"})
 COMPOSE_DEFAULT_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
-COMPOSE_MOUNT_SUBS = frozenset({"up", "create", "start", "restart", "run", "build"})
+COMPOSE_OVERRIDE_FILES = ("compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml")
+COMPOSE_SAFE_SUBS = frozenset({
+    "ps", "ls", "logs", "top", "images", "version", "events", "port",
+    "pause", "unpause", "stop", "down", "kill", "rm", "pull", "push",
+    "config", "convert", "help",
+})
 
 
 def _docker_subcommand(dwords):
@@ -9206,11 +9213,11 @@ def _docker_subcommand(dwords):
 
     if exe == "docker-compose":
         csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub is None or csub in COMPOSE_SAFE_SUBS:
+            return None, None
         if csub == "cp":
             return "cp", dwords[i:]
-        if csub in COMPOSE_MOUNT_SUBS:
-            return f"compose:{csub}", (cpre, dwords[i:])
-        return None, None
+        return f"compose:{csub}", (cpre, dwords[i:])
     sub, _ = next_sub(DOCKER_GLOBAL_VAL_OPTS)
     if sub in ("play", "stack"):
         return "orchestrate", (exe, sub)
@@ -9235,15 +9242,16 @@ def _docker_subcommand(dwords):
         return "build", dwords[i:]
     if sub == "compose":
         csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub is None or csub in COMPOSE_SAFE_SUBS:
+            return None, None
         if csub == "cp":
             return "cp", dwords[i:]
-        if csub in COMPOSE_MOUNT_SUBS:
-            return f"compose:{csub}", (cpre, dwords[i:])
+        return f"compose:{csub}", (cpre, dwords[i:])
     return None, None
 
 
 def _is_docker_mount_flag(tok):
-    if tok in ("-v", "--volume", "--mount") or tok.startswith(("--volume=", "--mount=", "-v")):
+    if tok in ("-v", "--volume", "--mount", "--use-api-socket") or tok.startswith(("--volume=", "--mount=", "--use-api-socket=", "-v")):
         return True
     if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
         for ch in tok[1:]:
@@ -9268,7 +9276,16 @@ def _docker_mounts(run_args):
                 continue
             break                               # image/service operand reached: stop before container command args
         spec = kind = None
-        if a == "--volume" and i + 1 < n:
+        if a == "--use-api-socket":
+            mounts.append(("/var/run/docker.sock", False))
+            i += 1
+            continue
+        elif a.startswith("--use-api-socket="):
+            if a.split("=", 1)[1].strip().lower() not in ("false", "0"):
+                mounts.append(("/var/run/docker.sock", False))
+            i += 1
+            continue
+        elif a == "--volume" and i + 1 < n:
             spec, kind, i = run_args[i + 1], "vol", i + 2
         elif a.startswith("--volume="):
             spec, kind, i = a.split("=", 1)[1], "vol", i + 1
@@ -9433,6 +9450,31 @@ def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected
     return None
 
 
+def _daemon_socket_probe_paths():
+    probes = []
+    for rdir in ("/run", "/var/run"):
+        rr = os.path.realpath(rdir)
+        for sub in ("docker.sock", "podman/podman.sock", "containerd/containerd.sock", "crio/crio.sock"):
+            probes.append(os.path.join(rr, sub))
+        probes.append(os.path.join(rr, "user", "0", "docker.sock"))
+    try:
+        uid = os.getuid()
+        for rdir in ("/run", "/var/run"):
+            rr = os.path.realpath(rdir)
+            probes.append(os.path.join(rr, "user", str(uid), "docker.sock"))
+            probes.append(os.path.join(rr, "user", str(uid), "podman", "podman.sock"))
+    except AttributeError:
+        pass
+    xdg = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+    if xdg and os.path.isabs(xdg) and os.path.realpath(xdg) not in ("/tmp", os.path.realpath("/tmp")):
+        rx = os.path.realpath(xdg)
+        probes.extend([os.path.join(rx, "docker.sock"), os.path.join(rx, "podman", "podman.sock")])
+    dh = os.environ.get("DOCKER_HOST", "").strip()
+    if dh.startswith("unix://") and len(dh) > 7:
+        probes.append(os.path.realpath(dh[7:]))
+    return probes
+
+
 def _is_daemon_socket_mount(host_src, cwd, ctx):
     if not host_src:
         return False
@@ -9446,29 +9488,87 @@ def _is_daemon_socket_mount(host_src, cwd, ctx):
         real = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
         if os.path.basename(real).lower() in DAEMON_SOCKET_NAMES:
             return True
+        for rdir in ("/run", "/var/run"):
+            ru = os.path.join(os.path.realpath(rdir), "user")
+            if real == ru or real.startswith(ru + os.sep):
+                return True
+        for probe in _daemon_socket_probe_paths():
+            if real == probe or within(probe, real) is not None:
+                return True
+        if os.path.isdir(real) and any(os.path.lexists(os.path.join(real, s)) for s in DAEMON_SOCKET_NAMES):
+            return True
     return False
 
 
-def _resolve_compose_files(cpre, cwd, ctx):
-    files = []
-    proj_dir = cwd
+COMPOSE_INLINE_ENV_RE = re.compile(
+    r"""(?:^|[;&|()\s])(?:export\s+|env\s+)?(COMPOSE_FILE|COMPOSE_PATH_SEPARATOR|COMPOSE_PROJECT_DIRECTORY)=('[^']*'|"[^"]*"|[^\s;&|()]+)"""
+)
+
+
+def _extract_inline_compose_env(*texts):
+    found = {}
+    for t in texts:
+        if not t:
+            continue
+        for m in COMPOSE_INLINE_ENV_RE.finditer(t):
+            k, raw_v = m.group(1), m.group(2)
+            v = raw_v[1:-1] if len(raw_v) >= 2 and raw_v[0] == raw_v[-1] and raw_v[0] in "'\"" else raw_v
+            if "$" in v or "`" in v:
+                return None, f"docker compose inline {k}={raw_v} contains unexpanded shell syntax."
+            found[k] = v
+    return found, None
+
+
+def _read_dotenv_compose_vars(env_dir):
+    env_file = os.path.join(env_dir, ".env")
+    if not os.path.isfile(env_file):
+        return {}, None
+    try:
+        with open(env_file, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return None, f"docker compose .env in {env_dir} could not be read by guard."
+    vals = {}
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        m = re.match(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$", s)
+        if not m:
+            continue
+        k, raw_v = m.group(1), m.group(2).strip()
+        if raw_v and raw_v[0] in "'\"" and len(raw_v) >= 2 and raw_v[-1] == raw_v[0]:
+            v = raw_v[1:-1]
+        else:
+            v = raw_v.split("#", 1)[0].strip()
+        if k in ("COMPOSE_FILE", "COMPOSE_PATH_SEPARATOR", "COMPOSE_PROJECT_DIRECTORY"):
+            if "$" in v or "`" in v:
+                return None, f"docker compose .env variable {k} contains unexpanded syntax."
+            vals[k] = v
+    return vals, None
+
+
+def _resolve_compose_files(cpre, cwd, ctx, inline_env=None):
+    inline_env = inline_env or {}
+    cli_files = []
+    cli_proj_dir = None
     i, n = 0, len(cpre)
     while i < n:
         a = cpre[i]
         if a in ("-f", "--file") and i + 1 < n:
-            files.append(cpre[i + 1])
+            cli_files.append(cpre[i + 1])
             i += 2
         elif a.startswith("--file="):
-            files.append(a.split("=", 1)[1])
+            cli_files.append(a.split("=", 1)[1])
             i += 1
         elif a.startswith("-f") and len(a) > 2:
-            files.append(a[2:])
+            cli_files.append(a[2:])
             i += 1
         elif a == "--project-directory" and i + 1 < n:
-            proj_dir = cpre[i + 1]
+            cli_proj_dir = cpre[i + 1]
             i += 2
         elif a.startswith("--project-directory="):
-            proj_dir = a.split("=", 1)[1]
+            cli_proj_dir = a.split("=", 1)[1]
             i += 1
         elif a == "--env-file" or a.startswith("--env-file="):
             return None, None, "docker compose --env-file may inject host paths into volume mounts outside guard visibility."
@@ -9481,31 +9581,145 @@ def _resolve_compose_files(cpre, cwd, ctx):
         if "$" in e or "`" in e:
             return None
         return os.path.realpath(e if os.path.isabs(e) else os.path.join(base, e))
-    real_proj = _exp(proj_dir, cwd)
-    if real_proj is None:
-        return None, None, f"docker compose --project-directory {proj_dir} contains unexpanded shell syntax."
-    if not files:
-        env_cf = os.environ.get("COMPOSE_FILE", "").strip()
-        if env_cf:
-            files = [x for x in env_cf.split(os.pathsep) if x]
+    cwd_dotenv, derr = _read_dotenv_compose_vars(os.path.realpath(cwd))
+    if derr:
+        return None, None, derr
+    explicit_proj = (cli_proj_dir
+                     or inline_env.get("COMPOSE_PROJECT_DIRECTORY")
+                     or os.environ.get("COMPOSE_PROJECT_DIRECTORY", "").strip()
+                     or cwd_dotenv.get("COMPOSE_PROJECT_DIRECTORY"))
+    search_dir = _exp(explicit_proj, cwd) if explicit_proj else os.path.realpath(cwd)
+    if search_dir is None:
+        return None, None, f"docker compose --project-directory {explicit_proj} contains unexpanded shell syntax."
+    proj_dotenv, perr = (_read_dotenv_compose_vars(search_dir)
+                         if search_dir != os.path.realpath(cwd) else (cwd_dotenv, None))
+    if perr:
+        return None, None, perr
+    sep = (inline_env.get("COMPOSE_PATH_SEPARATOR")
+           or os.environ.get("COMPOSE_PATH_SEPARATOR", "").strip()
+           or proj_dotenv.get("COMPOSE_PATH_SEPARATOR")
+           or cwd_dotenv.get("COMPOSE_PATH_SEPARATOR")
+           or os.pathsep)
+    env_cf = (inline_env.get("COMPOSE_FILE")
+              or os.environ.get("COMPOSE_FILE", "").strip()
+              or proj_dotenv.get("COMPOSE_FILE")
+              or cwd_dotenv.get("COMPOSE_FILE")
+              or "")
     resolved = []
-    if files:
-        for f in files:
+    if cli_files:
+        for f in cli_files:
             if f == "-":
                 return None, None, "docker compose -f - reads compose configuration from stdin outside guard visibility."
             rf = _exp(f, cwd)
             if rf is None or not os.path.isfile(rf):
                 return None, None, f"docker compose file {f} cannot be verified statically by guard."
             resolved.append(rf)
+    elif env_cf:
+        for f in [x for x in env_cf.split(sep) if x]:
+            if f == "-":
+                return None, None, "docker compose COMPOSE_FILE=- reads configuration from stdin outside guard visibility."
+            rf = _exp(f, search_dir)
+            if rf is None or not os.path.isfile(rf):
+                return None, None, f"docker compose COMPOSE_FILE entry {f} cannot be verified statically by guard."
+            resolved.append(rf)
     else:
+        primary = None
         for name in COMPOSE_DEFAULT_FILES:
-            cand = os.path.join(real_proj, name)
+            cand = os.path.join(search_dir, name)
             if os.path.isfile(cand):
-                resolved.append(cand)
+                primary = cand
                 break
-        if not resolved:
+        if not primary:
             return None, None, "docker compose invoked without a readable compose file to verify volume mounts."
-    return resolved, real_proj, None
+        resolved.append(primary)
+        for ov_name in COMPOSE_OVERRIDE_FILES:
+            ov = os.path.join(search_dir, ov_name)
+            if os.path.isfile(ov) and ov not in resolved:
+                resolved.append(ov)
+    effective_proj = search_dir if explicit_proj else os.path.dirname(resolved[0])
+    if effective_proj != search_dir:
+        eff_dotenv, eerr = _read_dotenv_compose_vars(effective_proj)
+        if eerr:
+            return None, None, eerr
+        if not cli_files and not env_cf and eff_dotenv.get("COMPOSE_FILE"):
+            return None, None, "docker compose .env in file directory redefines COMPOSE_FILE outside guard visibility."
+    return resolved, effective_proj, None
+
+
+def _strip_yaml_comment(raw_line):
+    out, quote, i, n = [], None, 0, len(raw_line)
+    while i < n:
+        ch = raw_line[i]
+        if quote:
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                out.append(raw_line[i : i + 2])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            out.append(ch)
+        else:
+            if ch in "'\"":
+                quote = ch
+                out.append(ch)
+            elif ch == "#" and (i == 0 or raw_line[i - 1] in " \t"):
+                break
+            else:
+                out.append(ch)
+        i += 1
+    return "".join(out).rstrip("\r\n").rstrip()
+
+
+def _parse_short_compose_vol(spec):
+    unq = spec.strip().strip("'\"")
+    parts = unq.split(":")
+    if len(parts) < 2 or not parts[0]:
+        return None
+    opts = [o.strip().lower() for o in parts[2].split(",")] if len(parts) >= 3 else []
+    is_ro = ("ro" in opts or "readonly" in opts) and ("rw" not in opts)
+    return parts[0], is_ro
+
+
+def _parse_flow_compose_volumes(rest):
+    inner = rest[1:-1].strip()
+    if not inner:
+        return [], None
+    items, buf, quote = [], [], None
+    for ch in inner:
+        if quote:
+            if ch == quote:
+                quote = None
+            else:
+                buf.append(ch)
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "{}[]":
+            return None, "docker compose flow mapping/nested sequence in volumes cannot be verified statically by guard."
+        elif ch == ",":
+            items.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    if quote is not None:
+        return None, "docker compose unclosed quote in flow volumes cannot be verified statically by guard."
+    items.append("".join(buf).strip())
+    mounts = []
+    for it in items:
+        if not it:
+            continue
+        if it.startswith("*"):
+            return None, "docker compose YAML alias in flow volumes cannot be verified statically by guard."
+        parsed = _parse_short_compose_vol(it)
+        if parsed:
+            mounts.append(parsed)
+    return mounts, None
+
+
+def _has_unexpanded_compose_var(src, base_dir, ctx):
+    home = os.path.expanduser("~")
+    e = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: base_dir, src))
+    e = HOME_VARIABLE.sub(lambda _: home, e)
+    return "$" in e or "`" in e
 
 
 def _extract_compose_mounts(compose_file):
@@ -9513,27 +9727,44 @@ def _extract_compose_mounts(compose_file):
         with open(compose_file, encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
     except OSError:
-        return None
+        return None, f"docker compose file {compose_file} could not be read by guard."
     mounts = []
     in_volumes = False
     vol_indent = -1
     cur_item = None
     for raw_line in lines:
-        stripped = raw_line.split("#", 1)[0].rstrip()
+        stripped = _strip_yaml_comment(raw_line)
         if not stripped.strip():
             continue
         indent = len(stripped) - len(stripped.lstrip(" "))
         content = stripped.lstrip(" ")
+        if re.match(r"^(?:include|extends)\s*:", content):
+            return None, f"docker compose ({os.path.basename(compose_file)}) uses include/extends outside guard visibility."
+        if re.match(r"^<<\s*:", content):
+            return None, f"docker compose ({os.path.basename(compose_file)}) uses YAML merge (<<:) outside guard visibility."
         if in_volumes and indent <= vol_indent and not content.startswith("-"):
             if cur_item and cur_item.get("source"):
                 mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
             cur_item = None
             in_volumes = False
-        if content == "volumes:" or content.startswith("volumes: "):
-            in_volumes = True
-            vol_indent = indent
-            cur_item = None
-            continue
+        if content == "volumes:" or content.startswith("volumes:"):
+            if content == "volumes:" or content[8] in " \t":
+                if cur_item and cur_item.get("source"):
+                    mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+                cur_item = None
+                rest = content[8:].strip()
+                if not rest:
+                    in_volumes = True
+                    vol_indent = indent
+                    continue
+                if rest.startswith("[") and rest.endswith("]"):
+                    flow_mounts, ferr = _parse_flow_compose_volumes(rest)
+                    if ferr:
+                        return None, ferr
+                    mounts.extend(flow_mounts)
+                    in_volumes = False
+                    continue
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses unsupported volumes syntax ({rest[:32]})."
         m_dev = re.match(r"^(?:-\s*)?device\s*:\s*(.+)$", content)
         if m_dev:
             val = m_dev.group(1).strip().strip("'\"")
@@ -9542,17 +9773,20 @@ def _extract_compose_mounts(compose_file):
             continue
         if not in_volumes:
             continue
-        if content.startswith("- "):
+        if content.startswith("-"):
             if cur_item and cur_item.get("source"):
                 mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
             cur_item = None
-            item_body = content[2:].strip()
+            item_body = content[1:].strip()
+            if not item_body:
+                cur_item = {}
+                continue
+            if item_body[0] in "{[*&":
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses complex YAML syntax in volumes."
             if ":" in item_body and not re.match(r"^[A-Za-z_][A-Za-z0-9_-]*\s*:", item_body):
-                unq = item_body.strip("'\"")
-                parts = unq.split(":")
-                src = parts[0]
-                opts = parts[2].split(",") if len(parts) >= 3 else []
-                mounts.append((src, "ro" in opts or "readonly" in opts))
+                parsed = _parse_short_compose_vol(item_body)
+                if parsed:
+                    mounts.append(parsed)
             else:
                 cur_item = {}
                 m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", item_body)
@@ -9563,6 +9797,8 @@ def _extract_compose_mounts(compose_file):
                     elif k == "read_only" and v.lower() == "true":
                         cur_item["ro"] = True
         elif cur_item is not None:
+            if content[0] in "{[*":
+                return None, f"docker compose ({os.path.basename(compose_file)}) uses complex YAML syntax in volumes."
             m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", content)
             if m_kv:
                 k, v = m_kv.group(1), m_kv.group(2).strip().strip("'\"")
@@ -9570,12 +9806,14 @@ def _extract_compose_mounts(compose_file):
                     cur_item["source"] = v
                 elif k == "read_only" and v.lower() == "true":
                     cur_item["ro"] = True
+                elif k == "read_only" and v.lower() in ("false", "0"):
+                    cur_item["ro"] = False
     if cur_item and cur_item.get("source"):
         mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
-    return mounts
+    return mounts, None
 
 
-def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope):
+def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=None):
     """Refuse docker run/create/compose writable bind mounts, daemon socket mounts, podman play/docker stack,
     docker cp into protected host paths, and docker build/buildx --output writing into protected paths or root."""
     dwords = words_of(raw) if raw else words
@@ -9590,15 +9828,21 @@ def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, sc
     if action.startswith("compose:"):
         csub = action.split(":", 1)[1]
         cpre, cargs = action_args
-        cfiles, real_proj, err = _resolve_compose_files(cpre, cwd, ctx)
+        inline_env, env_err = _extract_inline_compose_env(full_command, raw)
+        if env_err:
+            return env_err
+        cfiles, effective_proj, err = _resolve_compose_files(cpre, cwd, ctx, inline_env=inline_env)
         if err:
             return err
+        base_dir = effective_proj
         for cf in cfiles:
-            base_dir = real_proj or os.path.dirname(cf)
-            cmounts = _extract_compose_mounts(cf)
-            if cmounts is None:
-                return f"docker compose file {cf} could not be read by guard."
+            cmounts, cerr = _extract_compose_mounts(cf)
+            if cerr:
+                return cerr
             for host_src, is_ro in cmounts:
+                if _has_unexpanded_compose_var(host_src, base_dir, ctx):
+                    return (f"docker compose ({os.path.basename(cf)}) volume source {host_src} contains "
+                            "unexpanded variables outside guard visibility.")
                 if _is_daemon_socket_mount(host_src, base_dir, ctx):
                     return (f"docker compose ({os.path.basename(cf)}) mounts daemon socket {host_src}, "
                             "which exposes host bind mounts outside guard visibility.")
@@ -13448,19 +13692,62 @@ def guard_tests(repo):
                  command="docker run --rm --pids-limit 64 alpine grep -v foo /etc/hosts")
     safe_cf = os.path.join(repo, "compose-safe.yml")
     evil_cf = os.path.join(repo, "compose-evil.yml")
+    flow_cf = os.path.join(repo, "compose-flow.yml")
+    def_cf = os.path.join(repo, "compose.yaml")
+    ov_cf = os.path.join(repo, "compose.override.yaml")
+    dotenv_cf = os.path.join(repo, ".env")
+    sub_dir = os.path.join(repo, "subcompose")
+    sub_cf = os.path.join(sub_dir, "docker-compose.yml")
+    os.makedirs(sub_dir, exist_ok=True)
     with open(safe_cf, "w", encoding="utf-8") as f:
         f.write("services:\n  web:\n    image: alpine\n")
     with open(evil_cf, "w", encoding="utf-8") as f:
         f.write("services:\n  web:\n    image: alpine\n    volumes:\n      - /:/host\n")
+    with open(flow_cf, "w", encoding="utf-8") as f:
+        f.write('services:\n  web:\n    image: alpine\n    volumes: ["/:/host"]\n')
+    with open(sub_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  seed:\n    image: alpine\n    volumes:\n      - ./stand:/stand:ro\n")
     try:
         expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
                      command='docker compose -f compose-safe.yml run --use-aliases web ls -v "$PWD:/x"')
+        expect_allow(repo, "docker compose -f subcompose/docker-compose.yml relative :ro allowed", "main", "Bash",
+                     command="docker compose -f subcompose/docker-compose.yml up -d")
         expect_deny(repo, "docker compose up with /:/host in compose file denied", "main", "Bash",
                     command="docker compose -f compose-evil.yml up -d")
+        expect_deny(repo, "docker compose --ansi never before -f evil denied", "main", "Bash",
+                    command="docker compose --ansi never -f compose-evil.yml up -d")
+        expect_deny(repo, "docker compose watch with evil compose denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml watch")
+        expect_deny(repo, "docker compose scale with evil compose denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml scale web=2")
+        expect_deny(repo, "COMPOSE_FILE=compose-evil.yml inline env denied", "main", "Bash",
+                    command="COMPOSE_FILE=compose-evil.yml docker compose up -d")
+        expect_deny(repo, "docker compose flow volumes [/:/host] denied", "main", "Bash",
+                    command="docker compose -f compose-flow.yml up -d")
+        with open(def_cf, "w", encoding="utf-8") as f:
+            f.write("services:\n  web:\n    image: alpine\n")
+        with open(ov_cf, "w", encoding="utf-8") as f:
+            f.write("services:\n  web:\n    volumes:\n      - /:/host\n")
+        expect_deny(repo, "docker compose implicit compose.override.yaml /:/host denied", "main", "Bash",
+                    command="docker compose up -d")
+        os.remove(def_cf)
+        os.remove(ov_cf)
+        with open(dotenv_cf, "w", encoding="utf-8") as f:
+            f.write("COMPOSE_FILE=compose-evil.yml\n")
+        expect_deny(repo, "docker compose .env COMPOSE_FILE=compose-evil.yml denied", "main", "Bash",
+                    command="docker compose up -d")
     finally:
-        for cf in (safe_cf, evil_cf):
+        for cf in (safe_cf, evil_cf, flow_cf, def_cf, ov_cf, dotenv_cf, sub_cf):
             if os.path.exists(cf):
                 os.remove(cf)
+        if os.path.isdir(sub_dir):
+            os.rmdir(sub_dir)
+    expect_deny(repo, "docker run -v /var/run:/var/run exposes daemon socket denied", "main", "Bash",
+                command="docker run --rm -v /var/run:/var/run alpine sh")
+    expect_deny(repo, "docker run --use-api-socket denied", "main", "Bash",
+                command="docker run --rm --use-api-socket alpine sh")
+    expect_deny(repo, "docker run -v /run/crio/crio.sock denied", "main", "Bash",
+                command="docker run --rm -v /run/crio/crio.sock:/run/crio/crio.sock alpine sh")
     expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
     expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
                 command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
@@ -28992,13 +29279,27 @@ public final class PitImpact {
             return;
         }
         MethodInfo mi = ci.methods.get(mk.name + mk.desc);
-        if (mi == null || "<init>".equals(mi.name) || "<clinit>".equals(mi.name)) {
+        if (mi == null) {
             return;
         }
         for (MethodKey call : mi.calls) {
             for (MethodKey resolved : graph.resolveMethods(call)) {
                 if (downImpacted.add(resolved)) {
                     downQueue.add(resolved);
+                }
+            }
+        }
+        for (FieldKey rf : mi.fieldReads) {
+            FieldKey target = graph.resolveField(rf);
+            if (target == null) {
+                continue;
+            }
+            for (MethodKey writer : graph.fieldWriters.getOrDefault(target, Set.of())) {
+                if ("<init>".equals(writer.name) || "<clinit>".equals(writer.name)) {
+                    continue;
+                }
+                if (downImpacted.add(writer)) {
+                    downQueue.add(writer);
                 }
             }
         }
@@ -29138,7 +29439,8 @@ public final class PitImpact {
                             }
                         }
                     }
-                    if (!m.calls.isEmpty() || m.hasArrayStore || !m.fieldWrites.isEmpty()) {
+                    boolean hasMutatingCall = m.calls.stream().anyMatch(call -> !isPureScalarJdkQuery(call));
+                    if (hasMutatingCall || m.hasArrayStore || !m.fieldWrites.isEmpty()) {
                         for (FieldKey rf : m.fieldReads) {
                             if (!isDeeplyImmutableField(rf.desc)) {
                                 FieldKey target = resolveField(rf);
@@ -29274,6 +29576,21 @@ public final class PitImpact {
                 case "forName", "getMethod", "getDeclaredMethod", "getMethods", "getDeclaredMethods",
                         "getConstructor", "getDeclaredConstructor", "getConstructors", "getDeclaredConstructors",
                         "getField", "getDeclaredField", "getFields", "getDeclaredFields", "newInstance" -> true;
+                default -> false;
+            };
+        }
+
+        private static boolean isPureScalarJdkQuery(MethodKey call) {
+            if ("java/lang/Object".equals(call.owner) && "<init>".equals(call.name)) {
+                return true;
+            }
+            return switch (call.owner) {
+                case "java/util/Collection", "java/util/List", "java/util/Set", "java/util/Map" ->
+                        ("size".equals(call.name) && "()I".equals(call.desc))
+                                || ("isEmpty".equals(call.name) && "()Z".equals(call.desc));
+                case "java/util/concurrent/atomic/AtomicInteger" -> "get".equals(call.name) && "()I".equals(call.desc);
+                case "java/util/concurrent/atomic/AtomicLong" -> "get".equals(call.name) && "()J".equals(call.desc);
+                case "java/util/concurrent/atomic/AtomicBoolean" -> "get".equals(call.name) && "()Z".equals(call.desc);
                 default -> false;
             };
         }
@@ -33576,10 +33893,46 @@ def _reviewer_path_list(after_dash, min_items=1):
     return len(valid) >= min_items
 
 
+def _resolve_repo_base_ref(repo_path, explicit_base):
+    if explicit_base:
+        return explicit_base
+    cfg_base = ""
+    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
+    if os.path.isfile(props):
+        try:
+            with open(props, encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    s = ln.strip()
+                    if s and not s.startswith("#") and s.startswith("baseRef"):
+                        k, sep, v = s.partition("=")
+                        if sep and k.strip() == "baseRef" and v.strip():
+                            cfg_base = v.strip()
+                            break
+        except OSError:
+            pass
+    base = cfg_base or "origin/main"
+    if base == "origin/main":
+        chk = subprocess.run(
+            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if chk.returncode != 0:
+            for alt in ("main", "master"):
+                ca = subprocess.run(
+                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                if ca.returncode == 0:
+                    return alt
+    return base
+
+
 def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
-    stop_gate_py = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "stop_gate.py")
-    if not os.path.isfile(stop_gate_py):
-        return []
+    cand1 = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "stop_gate.py")
+    cand2 = os.path.join(repo_path, "gauntlet", "hooks", "stop_gate.py")
+    stop_gate_py = cand1 if os.path.isfile(cand1) else (cand2 if os.path.isfile(cand2) else "")
+    if not stop_gate_py:
+        return ["не найден stop_gate.py для git-сверки sha256 в «Осмотрено»"]
     errs = []
     if since_rev:
         rc_anc = subprocess.run(
@@ -33589,24 +33942,30 @@ def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since
         if rc_anc != 0:
             errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD в {repo_path}")
             return errs
-    if base_ref:
-        cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", base_ref]
-        if since_rev:
-            cmd.extend(["--since", since_rev])
-        r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        if r.returncode == 0 and r.stdout.strip():
-            first = r.stdout.strip().splitlines()[0]
-            mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
-            if mm:
-                real_m, real_sha = int(mm.group(1)), mm.group(2)
-                if real_m != m_total or real_sha != sha_hex:
-                    errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
-            if since_rev and k_str is not None:
-                mk = re.search(r"\bchanged_since=(\d+)\b", first)
-                if mk and int(mk.group(1)) != int(k_str):
-                    errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1)}")
-        elif r.returncode != 0 and since_rev:
-            errs.append(f"stop_gate.py --diff-digest {base_ref} --since {since_rev} вернул ошибку {r.returncode}")
+    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
+    cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
+    if since_rev:
+        cmd.extend(["--since", since_rev])
+    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        errs.append(
+            f"stop_gate.py --diff-digest {effective_base}"
+            + (f" --since {since_rev}" if since_rev else "")
+            + f" вернул ошибку {r.returncode}"
+        )
+        return errs
+    first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
+    mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
+    if not mm:
+        errs.append(f"не удалось разобрать вывод stop_gate.py --diff-digest {effective_base}")
+        return errs
+    real_m, real_sha = int(mm.group(1)), mm.group(2)
+    if real_m != m_total or real_sha != sha_hex:
+        errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
+    if since_rev and k_str is not None:
+        mk = re.search(r"\bchanged_since=(\d+)\b", first)
+        if not mk or int(mk.group(1)) != int(k_str):
+            errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1) if mk else '?'}")
     return errs
 
 
@@ -34754,20 +35113,68 @@ BARE_REF_RE = re.compile(r'^\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\s*(?:\})?\s*$')
 CONST_STR_RE = re.compile(r'\bString\s+([A-Za-z_$][\w$]*)\s*=\s*"([^"]*)"')
 
 
-def _resolve_const_ref(ref, string_consts, owner=""):
+def _resolve_type_qname(type_ref, pkg, imports, known_qnames):
+    ref = (type_ref or "").lstrip("@").strip()
+    if not ref:
+        return ""
+    if "." in ref:
+        if ref in known_qnames:
+            return ref
+        head, tail = ref.split(".", 1)
+        resolved_head = _resolve_type_qname(head, pkg, imports, known_qnames)
+        if resolved_head:
+            cand = f"{resolved_head}.{tail}"
+            if cand in known_qnames:
+                return cand
+    for imp in (imports or ()):
+        if imp.endswith("." + ref) and imp in known_qnames:
+            return imp
+    same = f"{pkg}.{ref}" if pkg else ref
+    if same in known_qnames:
+        return same
+    for imp in (imports or ()):
+        if imp.endswith(".*"):
+            cand = imp[:-2] + "." + ref
+            if cand in known_qnames:
+                return cand
+    matches = [q for q in known_qnames if q.rsplit(".", 1)[-1] == ref]
+    return matches[0] if len(matches) == 1 else ""
+
+
+def _resolve_const_ref(ref, string_consts, owner_q="", pkg="", imports=(), known_types=frozenset()):
     parts = ref.split(".")
     if len(parts) >= 2:
-        val = string_consts.get((parts[-2], parts[-1]))
+        type_part = ".".join(parts[:-1])
+        cname = parts[-1]
+        if type_part in known_types and (type_part, cname) in string_consts:
+            return string_consts[(type_part, cname)]
+        rq = _resolve_type_qname(type_part, pkg, imports, known_types)
+        if rq and (rq, cname) in string_consts:
+            return string_consts[(rq, cname)]
+        val = string_consts.get((parts[-2], cname))
         if val is not None:
             return val
-    if owner:
-        val = string_consts.get((owner, parts[-1]))
+    cname = parts[-1]
+    if owner_q and (owner_q, cname) in string_consts:
+        return string_consts[(owner_q, cname)]
+    for imp in (imports or ()):
+        if imp.endswith("." + cname):
+            owner_imp = imp[: -(len(cname) + 1)]
+            if (owner_imp, cname) in string_consts:
+                return string_consts[(owner_imp, cname)]
+        elif imp.endswith(".*"):
+            owner_imp = imp[:-2]
+            if (owner_imp, cname) in string_consts:
+                return string_consts[(owner_imp, cname)]
+    if owner_q:
+        simple_owner = owner_q.rsplit(".", 1)[-1]
+        val = string_consts.get((simple_owner, cname))
         if val is not None:
             return val
-    return string_consts.get(("", parts[-1]), "")
+    return string_consts.get(("", cname), "")
 
 
-def extract_mapping_path(args_raw, string_consts=None, owner=""):
+def extract_mapping_path(args_raw, string_consts=None, owner_q="", pkg="", imports=(), known_types=frozenset()):
     if not args_raw:
         return ""
     m = ATTR_PATH_RE.search(args_raw)
@@ -34781,11 +35188,11 @@ def extract_mapping_path(args_raw, string_consts=None, owner=""):
         if string_consts:
             mr = BARE_REF_RE.match(first_seg)
             if mr:
-                return _resolve_const_ref(mr.group(1), string_consts, owner)
+                return _resolve_const_ref(mr.group(1), string_consts, owner_q, pkg, imports, known_types)
     if string_consts:
         mc = ATTR_REF_RE.search(args_raw)
         if mc:
-            return _resolve_const_ref(mc.group(1), string_consts, owner)
+            return _resolve_const_ref(mc.group(1), string_consts, owner_q, pkg, imports, known_types)
     return ""
 
 
@@ -34799,34 +35206,56 @@ def join_http_paths(base_path, sub_path):
 
 def _collect_meta_controllers(parsed_files):
     string_consts = {}
-    unambiguous = {}
+    unambig_simple_owner = {}
+    unambig_bare = {}
+    known_types = set()
+
+    def _record_const(owner_q, owner_simple, cname, cval):
+        if owner_q:
+            string_consts[(owner_q, cname)] = cval
+            known_types.add(owner_q)
+        if owner_simple:
+            sk = (owner_simple, cname)
+            unambig_simple_owner[sk] = None if sk in unambig_simple_owner and unambig_simple_owner[sk] != cval else cval
+        unambig_bare[cname] = None if cname in unambig_bare and unambig_bare[cname] != cval else cval
+
     for pf in parsed_files:
         if is_test_path(pf["file"]):
             continue
+        pkg = pf.get("package", "")
         raw_text = pf.get("raw", "")
-        type_names = [d["name"] for d in pf["decls"] if d["role"] in TYPE_ROLES]
-        primary_owner = type_names[0] if type_names else ""
+        type_decls = [d for d in pf["decls"] if d["role"] in TYPE_ROLES]
+        for td in type_decls:
+            if td.get("qualified_name"):
+                known_types.add(td["qualified_name"])
+        primary_simple = type_decls[0]["name"] if type_decls else ""
+        primary_q = type_decls[0]["qualified_name"] if type_decls else ""
         if raw_text:
             for m in CONST_STR_RE.finditer(raw_text):
                 cname, cval = m.group(1), m.group(2)
-                if primary_owner:
-                    string_consts[(primary_owner, cname)] = cval
-                unambiguous[cname] = "" if cname in unambiguous and unambiguous[cname] != cval else cval
+                _record_const(primary_q, primary_simple, cname, cval)
         for d in pf["decls"]:
             if d["role"] in ("field", "constant") and d.get("signature"):
                 m = re.search(r'=\s*"([^"]*)"', d["signature"])
                 if m:
                     cval = m.group(1)
-                    if d["owner"]:
-                        string_consts[(d["owner"], d["name"])] = cval
-                    unambiguous[d["name"]] = "" if d["name"] in unambiguous and unambiguous[d["name"]] != cval else cval
-    for cname, cval in unambiguous.items():
-        if cval:
+                    ow_simple = d.get("owner") or ""
+                    dq = d.get("qualified_name") or ""
+                    ow_q = dq[: -(len(d["name"]) + 1)] if dq.endswith("." + d["name"]) else (f"{pkg}.{ow_simple}" if pkg and ow_simple else ow_simple)
+                    _record_const(ow_q, ow_simple, d["name"], cval)
+    for sk, cval in unambig_simple_owner.items():
+        if cval is not None and sk not in string_consts:
+            string_consts[sk] = cval
+    for cname, cval in unambig_bare.items():
+        if cval is not None:
             string_consts[("", cname)] = cval
+
     meta_controllers = {}
     for pf in parsed_files:
         if is_test_path(pf["file"]):
             continue
+        pkg = pf.get("package", "")
+        imps = pf.get("imports", ())
         for d in pf["decls"]:
             if d["role"] in ("annotation", "interface") and (
                 "@interface" in d.get("signature", "") or "annotation" in d.get("modifiers", ())
@@ -34834,42 +35263,57 @@ def _collect_meta_controllers(parsed_files):
                 has_ctrl = any(a["name"] in CONTROLLER_ANNS for a in d["annotations"])
                 req = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
                 if has_ctrl or req is not None:
-                    bpath = extract_mapping_path(req["args"], string_consts, d["name"]) if req else ""
-                    meta_controllers[d["name"]] = (has_ctrl, bpath)
-    return string_consts, meta_controllers
+                    dq = d.get("qualified_name") or (f"{pkg}.{d['name']}" if pkg else d["name"])
+                    known_types.add(dq)
+                    bpath = extract_mapping_path(req["args"], string_consts, dq, pkg, imps, known_types) if req else ""
+                    meta_controllers[dq] = (has_ctrl, bpath)
+    return string_consts, meta_controllers, known_types
 
 
-def _owner_base_path(anns, owner_name, string_consts, meta_controllers):
+def _resolve_meta_controller(ann, pkg, imports, meta_controllers):
+    cand_ref = ann.get("full_name") or ann["name"]
+    rq = _resolve_type_qname(cand_ref, pkg, imports, meta_controllers)
+    return meta_controllers.get(rq) if rq else None
+
+
+def _owner_base_path(anns, owner_q, pkg, imports, string_consts, meta_controllers, known_types):
     req = next((a for a in anns if a["name"] == "RequestMapping"), None)
     if req is not None:
-        return extract_mapping_path(req["args"], string_consts, owner_name)
+        return extract_mapping_path(req["args"], string_consts, owner_q, pkg, imports, known_types)
     for a in anns:
-        if a["name"] in meta_controllers:
-            return meta_controllers[a["name"]][1]
+        mc = _resolve_meta_controller(a, pkg, imports, meta_controllers)
+        if mc is not None:
+            return mc[1]
     return ""
 
 
 def run_endpoints(parsed_files, pkg_filter, max_items):
-    string_consts, meta_controllers = _collect_meta_controllers(parsed_files)
+    string_consts, meta_controllers, known_types = _collect_meta_controllers(parsed_files)
     entries = []
     for pf in parsed_files:
         if is_test_path(pf["file"]) or not package_matches(pf["package"], pkg_filter):
             continue
+        pkg = pf.get("package", "")
+        imps = pf.get("imports", ())
         controllers = {}
         mapped_owners = set()
         for d in pf["decls"]:
             target = f"{d['owner']}.{d['name']}" if d["owner"] else d["name"]
             if d["role"] in TYPE_ROLES:
+                dq = d.get("qualified_name") or (f"{pkg}.{d['name']}" if pkg else d["name"])
                 ctrl_ann = next(
                     (a for a in d["annotations"]
-                     if a["name"] in CONTROLLER_ANNS or (a["name"] in meta_controllers and meta_controllers[a["name"]][0])),
+                     if a["name"] in CONTROLLER_ANNS or (_resolve_meta_controller(a, pkg, imps, meta_controllers) or (False, ""))[0]),
                     None,
                 )
                 if ctrl_ann is not None:
-                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_path(d["annotations"], d["name"], string_consts, meta_controllers))
+                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_path(d["annotations"], dq, pkg, imps, string_consts, meta_controllers, known_types))
             base_path = ""
+            ow_q = ""
             if d["role"] == "method":
-                base_path = _owner_base_path(d["owner_annotations"], d["owner"] or "", string_consts, meta_controllers)
+                dq = d.get("qualified_name") or ""
+                ow_q = dq[: -(len(d["name"]) + 1)] if dq.endswith("." + d["name"]) else (f"{pkg}.{d['owner']}" if pkg and d["owner"] else (d["owner"] or ""))
+                base_path = _owner_base_path(d["owner_annotations"], ow_q, pkg, imps, string_consts, meta_controllers, known_types)
             for ann in d["annotations"]:
                 aname = ann["name"]
                 if d["role"] == "method" and aname in HTTP_METHOD_ANNS:
@@ -34879,7 +35323,7 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                         mm = re.search(r"\bRequestMethod\.([A-Z]+)\b", ann["args"])
                         if mm:
                             verb = mm.group(1)
-                    path = join_http_paths(base_path, extract_mapping_path(ann["args"], string_consts, d["owner"] or ""))
+                    path = join_http_paths(base_path, extract_mapping_path(ann["args"], string_consts, ow_q, pkg, imps, known_types))
                     entries.append({
                         "category": "http", "annotation": aname, "http_method": verb, "path": path,
                         "target": target, "file": d["file"], "line": d["line"],

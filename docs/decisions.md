@@ -3748,28 +3748,34 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 
 ## Ревизия 4.14.2: закрытие находок 4-стороннего ревью выкатки 4.14.1 (`Codex`, `Astra`, `Grok`, `Claude Opus`)
 
-- **Нисходящая инвалидация callee и учёт рефлексии в `PitImpact.java`:** если изменённый метод `caller` перестал
-  проверять или использовать часть возвращаемого значения неизменившегося метода `callee` того же модуля (либо удалил вызов
-  или сам `caller`), в связке с локальной историей PIT старый вердикт `KILLED` на `callee` через `caller` не перепроверялся бы,
-  если `callee` отфильтрован в `unchanged-methods.tsv`. Теперь `PitImpact` распространяет нисходящую инвалидацию
-  (`propagateDownwardFrom` по графам вызовов базы и головы) от изменившихся и удалённых методов, исключая
-  затронутые проектные `callee` из `unchanged-methods.tsv`. Для методов с рефлексивными вызовами (`java.lang.reflect.*`,
+- **Нисходящая инвалидация callee/fieldWriters и учёт рефлексии в `PitImpact.java`:** если изменённый метод или конструктор
+  `caller` перестал проверять или использовать часть возвращаемого значения неизменившегося метода `callee` (либо перестал
+  зависеть от побочного эффекта писателя читаемого поля `fieldReads` → `fieldWriters`, или удалил вызов/сам `caller`), в связке
+  с локальной историей PIT старый вердикт `KILLED` на `callee` не перепроверялся бы при попадании в `unchanged-methods.tsv`.
+  Теперь `PitImpact` распространяет нисходящую инвалидацию (`propagateDownwardFrom` по графам вызовов и связям чтения/записи
+  полей базы и головы, включая `<init>`/`<clinit>` как источники и исключая ложную запись на чистых скалярных JDK-запросах
+  `isPureScalarJdkQuery`) от изменившихся и удалённых методов. Для методов с рефлексивными вызовами (`java.lang.reflect.*`,
   `MethodHandle*`, `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/`getConstructor*`/`newInstance`) в сигнатуру
   включается `REFLECT:<allClassesDigest>` по всем классам анализируемого пакета.
-- **Сброс ленивых `Provider` до `finalizeValue()` в `pit.gradle`, AOT JAR в `jvm.gradle` и `gauntletInfo` в `checks.gradle`:**
-  в `pitest.doFirst` перед `finalizeValue()` принудительно сбрасываются любые проектные `Provider` на `historyInputLocation`,
-  `historyOutputLocation` и `enableDefaultIncrementalAnalysis`, чтобы провайдер с условным ответом по стеку вызовов не мог
-  вернуть путь истории внутри `finalizeValue()`; дайджест AOT JAR использует префиксы длин путей и файлов и пересоздаёт
-  0-байтовые JAR; `gauntletInfo` выводит эффективные состояния ускорителей (`false (CI)` / `false (scope=all)`).
+- **Сброс ленивого `Provider` на `@Internal historyInputLocation` в `pit.gradle`, AOT JAR в `jvm.gradle` и `gauntletInfo` в `checks.gradle`:**
+  поскольку в Gradle 8.14+ `@OutputFile historyOutputLocation` и `@Input enableDefaultIncrementalAnalysis` замораживаются до
+  `doFirst`, при неактивной локальной истории в `pitest.doFirst` перед `finalizeValue()` принудительно отцепляется проектный
+  `Provider` только на мутабельном `@Internal historyInputLocation` (`historyInputLocation.set((File) null)`); дайджест AOT JAR
+  использует префиксы длин путей и файлов и пересоздаёт 0-байтовые JAR; `gauntletInfo` опирается на `g.inCiEnv` и выводит
+  эффективные состояния ускорителей (`false (CI)` / `false (scope=all)`).
 - **Корневой `/` и контейнерные обходы в `guard.py`:** `within(r, "/")` больше не возвращает `None`, когда монтируемый или
-  целевой путь контейнера является предком репозитория (`/` или родительский каталог); `_docker_mounts` дополнительно блокирует
-  `docker compose up`/`run`/`create`, `podman play kube` и монтирование сокетов контейнерных демонов (`docker.sock`,
-  `podman.sock`, `containerd.sock`), не затрагивая штатную работу Testcontainers.
+  целевой путь контейнера является предком репозитория (`/` или родительский каталог); `_docker_mounts` fail-closed проверяет
+  все не-read-only подкоманды `docker compose` (с разбором глобальных флагов, `COMPOSE_FILE`/`.env`/override, flow-списков и
+  блокировкой `include:`/`extends:`/`<<:`/`$VAR`), `podman play kube`, `--use-api-socket` и проброс сокетов демонов
+  (`docker.sock`, `podman.sock`, `containerd.sock`, `crio.sock`, `$DOCKER_HOST` и родительских `/run`, `/var/run`,
+  `/run/user`, `$XDG_RUNTIME_DIR`), не затрагивая штатную работу Testcontainers.
 - **Доверенный запуск `symbol_map.py`, валидация `docs_registry.py` и `report_check.py --reviewer`, адаптеры Codex и Antigravity:**
-  устранены зацикливание `symbol_map.py` на `@interface {}` и квадратичный `IMPORT_RE`, поддержано разрешение констант
-  в мета-аннотациях Spring (`@InternalApi`), во всех карточках и адаптерах закреплён запуск `symbol_map.py` на чужой ветке
-  только из базовой копии с `--repo`; `docs_registry.py` возвращает `1` на пустом реестре (`0/0`) и пунктуационных заглушках;
+  устранены зацикливание `symbol_map.py` на `@interface {}` и квадратичный `IMPORT_RE`, константы и одноимённые мета-аннотации
+  Spring (`@InternalApi`) квалифицируются по пакету и импортам, во всех карточках и адаптерах закреплён запуск на чужой ветке
+  из базовой копии; `docs_registry.py` возвращает `1` на пустом реестре (`0/0`) и пунктуационных заглушках;
   `report_check.py --reviewer` (и хуки Codex/Grok) фильтрует fenced-блоки, дубли `VERDICT:`/`Осмотрено:` и обратные кавычки
-  вокруг прозы и сверяет `sha256`/`since` с git при наличии `--repo`; в Codex добавлены `"~/.gradle/.tmp" = "write"`,
-  линейный разбор `ARGV_EXEC`, `signal.alarm(20)` и перехват интерактивных пайпов/редиректов оболочки, а в Antigravity —
-  маршрутизация `Stop` по `cwd` и fail-closed `PreToolUse` на ненулевом коде возврата.
+  вокруг прозы и fail-closed сверяет обе формы `sha256`/`since`/`K` с git; в Codex добавлены `"~/.gradle/.tmp" = "write"`,
+  линейный разбор `ARGV_EXEC`, `signal.alarm(20)`, git-сверка `sha256` и перехват произвольных пайпов/редиректов оболочки, а в
+  Antigravity — многорепозиторный обход всех `workspacePaths` в `PreToolUse` (с fail-closed `deny` при сбое) и маршрутизация
+  `Stop` по `cwd`.
+

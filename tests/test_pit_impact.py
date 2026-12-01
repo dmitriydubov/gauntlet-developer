@@ -348,6 +348,38 @@ class PitImpactTest(unittest.TestCase):
         self.assertNotIn(f"{PKG_DIR}Reflector\tchecked\t()I", unchanged_refl)
         self.assertIn(f"{PKG_DIR}Reflector\tplain\t(I)I", unchanged_refl)
 
+        # Constructor modification across top-level classes in the same source file invalidates callee
+        pair_v1 = (
+            f"package {PKG};\n"
+            "public class PairHolder {\n"
+            "    public final int value;\n"
+            "    public PairHolder(int x) { this.value = PairMath.addOne(x); }\n"
+            "}\n"
+            "class PairMath {\n"
+            "    static int addOne(int x) { return x + 1; }\n"
+            "    static int untouched(int x) { return x * 5; }\n"
+            "}\n"
+        )
+        pair_v2 = pair_v1.replace("PairMath.addOne(x);", "Math.max(2, PairMath.addOne(x));")
+        unchanged_ctor = self.run_impact({"PairHolder.java": pair_v1}, {"PairHolder.java": pair_v2})
+        self.assertNotIn(f"{PKG_DIR}PairMath\taddOne\t(I)I", unchanged_ctor)
+        self.assertIn(f"{PKG_DIR}PairMath\tuntouched\t(I)I", unchanged_ctor)
+
+        # Field-coupled reader modification (isPositive: count > 0 -> count != 0) invalidates writer (add)
+        fc_v1 = (
+            f"package {PKG};\npublic class FieldCounter {{\n"
+            "    private int count;\n"
+            "    public void add(int n) { count += n; }\n"
+            "    public boolean isPositive() { return count > 0; }\n"
+            "    public int unrelated(int x) { return x + 7; }\n"
+            "}\n"
+        )
+        fc_v2 = fc_v1.replace("count > 0", "count != 0")
+        unchanged_fc = self.run_impact({"FieldCounter.java": fc_v1}, {"FieldCounter.java": fc_v2})
+        self.assertNotIn(f"{PKG_DIR}FieldCounter\tisPositive\t()Z", unchanged_fc)
+        self.assertNotIn(f"{PKG_DIR}FieldCounter\tadd\t(I)V", unchanged_fc)
+        self.assertIn(f"{PKG_DIR}FieldCounter\tunrelated\t(I)I", unchanged_fc)
+
 
 if __name__ == "__main__":
     unittest.main()

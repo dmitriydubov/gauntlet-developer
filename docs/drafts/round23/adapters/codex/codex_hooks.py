@@ -268,8 +268,15 @@ def _inspect_input_redirects(stage):
             while k < n and stage[k] not in " \t\n;&|<>()":
                 k += 1
             target = stage[j:k].strip("'\"")
-            if target and target not in ("/dev/tty", "/dev/stdin") and not target.startswith(("/dev/fd/", "/proc/self/fd/", "/proc/fd/")):
-                return True, stage
+            if target:
+                norm_t = os.path.normpath(target) if target.startswith(("/", ".")) else target
+                is_live_stdin = (
+                    norm_t in ("/dev/tty", "/dev/stdin")
+                    or norm_t.startswith(("/dev/pts/", "/dev/fd/"))
+                    or bool(re.match(r"^/proc/[^/]+/fd/0$", norm_t))
+                )
+                if not is_live_stdin:
+                    return True, stage
             out.append(" ")
             i = k
             continue
@@ -350,6 +357,15 @@ def _explicit_repl_flag(cmd, args, guard_mod):
     return False
 
 
+def _stage_closes_stdin(cmd, args):
+    if cmd in ("echo", "printf", "true", "false"):
+        return True
+    if cmd == "cat":
+        pos_args = [a for a in args if not a.startswith("-") or a == "-"]
+        return bool(pos_args) and "-" not in pos_args
+    return False
+
+
 def is_interactive_shell(command):
     """True when a Bash command starts an interactive shell/REPL reading from stdin (so subsequent write_stdin
     commands would bypass Codex hooks), including behind wrappers (env, sudo, command), subshells `(bash)` and
@@ -383,6 +399,8 @@ def is_interactive_shell(command):
                     if w0 in _WRAPPER_FALLBACK:
                         while uw and uw[0].startswith("-") and uw[0] != "-":
                             uw.pop(0)
+                if uw and os.path.basename(uw[0]) == "busybox" and len(uw) > 1 and os.path.basename(uw[1]) in _SHELL_NAMES:
+                    uw = uw[1:]
                 if not uw:
                     stdin_live = False
                     continue
@@ -393,18 +411,14 @@ def is_interactive_shell(command):
                 if stdin_live:
                     if _explicit_repl_flag(cmd, args, guard_mod):
                         return True
+                    if cmd == "script" and not any(a in ("-c", "--command") or a.startswith("--command=") for a in args):
+                        return True
                     if guard_mod.reads_stdin_program(uw):
                         return True
                     if cmd in ("fish", "irb") and not any(a in ("-c", "--command") for a in args) \
                             and not [a for a in args if not a.startswith("-")]:
                         return True
-                if stdin_live and cmd in _STDIN_FORWARDERS:
-                    if cmd == "tee":
-                        stdin_live = True
-                    else:
-                        pos_args = [a for a in args if not a.startswith("-") or a == "-"]
-                        stdin_live = (not pos_args or "-" in pos_args)
-                else:
+                if stdin_live and _stage_closes_stdin(cmd, args):
                     stdin_live = False
         return False
     cleaned = _strip_leading_shell_syntax(command)
@@ -419,9 +433,13 @@ def is_interactive_shell(command):
         words.pop(0)
         while words and words[0].startswith("-"):
             words.pop(0)
+    if words and os.path.basename(words[0]) == "busybox" and len(words) > 1 and os.path.basename(words[1]) in _SHELL_NAMES:
+        words = words[1:]
     if not words:
         return False
     cmd, args = os.path.basename(words[0]), words[1:]
+    if cmd == "script":
+        return not any(a in ("-c", "--command") or a.startswith("--command=") for a in args)
     if cmd not in INTERACTIVE or _is_info_query(cmd, args, None):
         return False
     if _explicit_repl_flag(cmd, args, None):
@@ -556,9 +574,9 @@ def card_gaps(text):
 
 REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?"
-    r"|,\s*since=[0-9a-f]{7,40}:\s*([1-9]\d*)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base1>(?!-)\S+)(?:\s+--since\s+(?P<since1>[0-9a-fA-F]{7,40}))?(?:\s+--list)?"
+    r"|,\s*since=(?P<since2>[0-9a-f]{7,40}):\s*(?P<k>[1-9]\d*)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base2>(?!-)\S+)(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
     r")\s*\)"
 )
 UNREAD_MARKER_RE = re.compile(
@@ -655,7 +673,81 @@ def looks_like_path_list(after_dash, min_items=1):
     return len(valid) >= min_items
 
 
-def reviewer_gaps(text):
+def _resolve_repo_base_ref(repo_path, explicit_base):
+    if explicit_base:
+        return explicit_base
+    cfg_base = ""
+    props = os.path.join(repo_path, "gauntlet", "config", "gauntlet.properties")
+    if os.path.isfile(props):
+        try:
+            with open(props, encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    s = ln.strip()
+                    if s and not s.startswith("#") and s.startswith("baseRef"):
+                        k, sep, v = s.partition("=")
+                        if sep and k.strip() == "baseRef" and v.strip():
+                            cfg_base = v.strip()
+                            break
+        except OSError:
+            pass
+    base = cfg_base or "origin/main"
+    if base == "origin/main":
+        chk = subprocess.run(
+            ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+        )
+        if chk.returncode != 0:
+            for alt in ("main", "master"):
+                ca = subprocess.run(
+                    ["git", "-C", repo_path, "rev-parse", "--verify", "--quiet", f"{alt}^{{commit}}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+                )
+                if ca.returncode == 0:
+                    return alt
+    return base
+
+
+def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
+    stop_gate_py = os.path.join(repo_path, "gauntlet", "hooks", "stop_gate.py")
+    if not os.path.isfile(stop_gate_py):
+        return ["не найден stop_gate.py для git-сверки sha256 в «Осмотрено»"]
+    errs = []
+    if since_rev:
+        rc_anc = subprocess.run(
+            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+        ).returncode
+        if rc_anc != 0:
+            errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD")
+            return errs
+    effective_base = _resolve_repo_base_ref(repo_path, base_ref)
+    cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", effective_base]
+    if since_rev:
+        cmd.extend(["--since", since_rev])
+    r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
+    if r.returncode != 0:
+        errs.append(
+            f"stop_gate.py --diff-digest {effective_base}"
+            + (f" --since {since_rev}" if since_rev else "")
+            + f" вернул ошибку {r.returncode}"
+        )
+        return errs
+    first = r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
+    mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
+    if not mm:
+        errs.append(f"не удалось разобрать вывод stop_gate.py --diff-digest {effective_base}")
+        return errs
+    real_m, real_sha = int(mm.group(1)), mm.group(2)
+    if real_m != m_total or real_sha != sha_hex:
+        errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
+    if since_rev and k_str is not None:
+        mk = re.search(r"\bchanged_since=(\d+)\b", first)
+        if not mk or int(mk.group(1)) != int(k_str):
+            errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1) if mk else '?'}")
+    return errs
+
+
+def reviewer_gaps(text, repo_path=None):
     text = _strip_reviewer_fences(text)
     gaps = []
     verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", text, re.M))
@@ -679,7 +771,8 @@ def reviewer_gaps(text):
     else:
         n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
         digest_m = REVIEWER_DIGEST_RE.search(tail)
-        has_digest = bool(digest_m and (digest_m.group(2) is None or int(digest_m.group(2)) <= m_total))
+        k_val = digest_m.group("k") if digest_m else None
+        has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
         has_any_sha = "sha256=" in tail
         dash_m = re.search(r"—\s*(.+)$", tail)
         has_paths = bool(dash_m and looks_like_path_list(dash_m.group(1), min_items=max(1, n_read)))
@@ -699,6 +792,10 @@ def reviewer_gaps(text):
             elif not (has_digest or has_paths):
                 gaps.append("при M > 15 и полном покрытии укажите «(sha256=<16 hex> по stop_gate.py --diff-digest <base>)» "
                             "(или «(sha256=<16 hex>, since=<rev>: K изменено)» во 2-м раунде) или перечислите все N путей после «—»")
+            elif has_digest and repo_path:
+                base_ref = (digest_m.group("base1") or digest_m.group("base2") or "").rstrip(")")
+                since_rev = (digest_m.group("since1") or digest_m.group("since2") or "").lower()
+                gaps.extend(_verify_reviewer_digest_in_repo(repo_path, m_total, digest_m.group(1), base_ref, since_rev, k_val))
         elif m_total > 0:
             if has_any_sha and not has_paths:
                 gaps.append(f"при M <= 15 ({m_total}) компактный sha256 без перечня путей не допускается: "
@@ -730,7 +827,16 @@ def report(event):
         print(json.dumps({"systemMessage": "[gauntlet codex] итоговое сообщение субагента хуку не видно: форму "
                                            "отчёта проверит координатор"}))
         return 0
-    gaps = reviewer_gaps(text) if event.get("agent_type") == "reviewer" else card_gaps(text)
+    proj = project()
+    has_git_head = False
+    try:
+        has_git_head = subprocess.run(
+            ["git", "-C", proj, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        has_git_head = False
+    gaps = reviewer_gaps(text, repo_path=proj if has_git_head else None) if event.get("agent_type") == "reviewer" else card_gaps(text)
     if not gaps:
         return 0
     path = state_file(event.get("agent_id"))
@@ -966,6 +1072,27 @@ def selftest(target_project):
                    (r1, r2, r3) == (2, 2, 0) and "нет раздела" in e1 and "systemMessage" in o3,
                    f"codes={(r1, r2, r3)}")
 
+            sg_src = os.path.join(target_project, "gauntlet", "hooks", "stop_gate.py")
+            if os.path.isfile(sg_src):
+                sg_dst = os.path.join(tmp, "gauntlet", "hooks", "stop_gate.py")
+                os.makedirs(os.path.dirname(sg_dst), exist_ok=True)
+                with open(sg_src, "rb") as sf, open(sg_dst, "wb") as df:
+                    df.write(sf.read())
+                subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+                subprocess.run(["git", "checkout", "-qb", "main"], cwd=tmp, check=True)
+                subprocess.run(["git", "add", "."], cwd=tmp, check=True)
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], cwd=tmp, check=True)
+                subprocess.run(["git", "checkout", "-qb", "feat"], cwd=tmp, check=True)
+                for idx in range(20):
+                    with open(os.path.join(tmp, f"f{idx:02d}.txt"), "w", encoding="utf-8") as tf:
+                        tf.write(f"v{idx}\n")
+                dig_out = subprocess.check_output(
+                    [sys.executable, "-I", "-B", sg_dst, "--diff-digest", "main", "--list"],
+                    cwd=tmp, text=True,
+                ).splitlines()[0]
+                real_sha = re.search(r"sha256=([0-9a-f]{16})", dig_out).group(1)
+            else:
+                real_sha = "0123456789abcdef"
             valid_rev = "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2, фичи 1 из 1 — src/A.java, src/B.java\nResidual risks: нет\n"
             rc_rev_ok, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-ok",
                                           "last_assistant_message": valid_rev})
@@ -974,11 +1101,20 @@ def selftest(target_project):
                                                 "last_assistant_message": no_paths_rev})
             valid_rev_digest = (
                 "VERDICT: APPROVED\n"
-                "Осмотрено: файлы диффа 20 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --list)\n"
+                f"Осмотрено: файлы диффа 20 из 20 (sha256={real_sha} по stop_gate.py --diff-digest main --list)\n"
                 "Residual risks: нет\n"
             )
             rc_rev_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-dig",
                                            "last_assistant_message": valid_rev_digest})
+            fake_rev_digest = (
+                "VERDICT: APPROVED\n"
+                "Осмотрено: файлы диффа 20 из 20 (sha256=0123456789abcdef по stop_gate.py --diff-digest main --list)\n"
+                "Residual risks: нет\n"
+            )
+            rc_rev_fake_dig = 2
+            if os.path.isfile(sg_src):
+                rc_rev_fake_dig, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-fake-dig",
+                                                    "last_assistant_message": fake_rev_digest})
             small_digest_rev = (
                 "VERDICT: APPROVED\n"
                 "Осмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main)\n"
@@ -1046,12 +1182,12 @@ def selftest(target_project):
             })
             rc_rev_bad, _, _ = run_report({"agent_type": "reviewer", "agent_id": "rev-bad",
                                            "last_assistant_message": "VERDICT: APPROVED\nResidual risks: нет\n"})
-            got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_small_dig,
+            got_rev = (rc_rev_ok, rc_rev_no_paths, rc_rev_dig, rc_rev_fake_dig, rc_rev_small_dig,
                        rc_rev_part_app, rc_rev_feat_first, rc_rev_empty_unread, rc_rev_prose_dash,
                        rc_rev_no_unread, rc_rev_unread_ok, rc_rev_jenkins, rc_rev_short16,
                        rc_rev_short2, rc_rev_dash_unread, rc_rev_bad)
             record("report: reviewer verdict check",
-                   got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2),
+                   got_rev == (0, 2, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2),
                    f"codes={got_rev}")
     finally:
         if prev_proj is None:

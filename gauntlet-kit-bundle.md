@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.14.1 от 2026-11-30)
+# Бандл эталонного набора gauntlet (ревизия 4.14.2 от 2026-11-30)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py` и верифицированный реестр фактов документации `tools/docs_registry.py` — Python 3), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.14.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.14.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -51,16 +51,16 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8250 байт)
 - `.claude/agents/hardener.md` (5912 байт)
-- `.claude/agents/reviewer.md` (15652 байт)
+- `.claude/agents/reviewer.md` (15930 байт)
 - `.claude/agents/specifier.md` (6484 байт)
-- `.claude/settings.json` (3822 байт)
+- `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10693 байт)
 - `.github/workflows/gauntlet.yml` (42589 байт)
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (23865 байт)
 - `gauntlet/INSTALL.md` (26533 байт)
-- `gauntlet/README.md` (168286 байт)
-- `gauntlet/REFERENCE.md` (44509 байт)
+- `gauntlet/README.md` (168396 байт)
+- `gauntlet/REFERENCE.md` (44704 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -71,24 +71,24 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
 - `gauntlet/gauntlet.gradle` (24186 байт)
-- `gauntlet/gradle/checks.gradle` (15676 байт)
+- `gauntlet/gradle/checks.gradle` (16050 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
-- `gauntlet/gradle/jvm.gradle` (25878 байт)
+- `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
-- `gauntlet/gradle/pit.gradle` (28651 байт)
+- `gauntlet/gradle/pit.gradle` (29092 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (159678 байт)
+- `gauntlet/hooks/guard.py` (168552 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (206543 байт)
+- `gauntlet/hooks/selftest.py` (208288 байт)
 - `gauntlet/hooks/session_start.sh` (4965 байт)
 - `gauntlet/hooks/stop_gate.py` (54605 байт)
-- `gauntlet/install.sh` (25056 байт)
-- `gauntlet/subagents.md` (75689 байт)
+- `gauntlet/install.sh` (25284 байт)
+- `gauntlet/subagents.md` (75924 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -97,7 +97,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80065 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (37511 байт)
-- `gauntlet/tools/docs_registry.py` (19617 байт)
+- `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
@@ -114,10 +114,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
-- `gauntlet/tools/pit/PitImpact.java` (73045 байт)
+- `gauntlet/tools/pit/PitImpact.java` (76904 байт)
 - `gauntlet/tools/prose_check.py` (46438 байт)
-- `gauntlet/tools/report_check.py` (107550 байт)
-- `gauntlet/tools/symbol_map.py` (47530 байт)
+- `gauntlet/tools/report_check.py` (111622 байт)
+- `gauntlet/tools/symbol_map.py` (51078 байт)
 
 ## Файлы
 
@@ -347,7 +347,9 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   `gauntlet/CLAUDE.md`, «Предметная область». To map callers, packages or HTTP/listener/scheduler/`@Transactional`
   boundaries without scanning whole trees manually, you may run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (`--symbol`, `--callers`, `--endpoints`,
-  `--package`, `--module`). When documentation files are touched (or files/headings referenced by docs
+  `--package`, `--module`; on an external PR review where `gauntlet/` may differ from the base branch, always run
+  `stop_gate.py`, `prose_check.py` and `symbol_map.py` from the trusted base checkout with `--repo <head_worktree>`,
+  falling back to `rg`/`git grep` if the base checkout predates the tool). When documentation files are touched (or files/headings referenced by docs
   are renamed or deleted), run
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py" --base <base>` to check out-of-contour
   traces (rule 15), local relative Markdown links/anchors across contour docs and optional `readme.maxChars`.
@@ -628,7 +630,11 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
-      "Bash(python3 gauntlet/tools/docs_registry.py:*)"
+      "Bash(python3 gauntlet/tools/docs_registry.py:*)",
+      "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
+      "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
+      "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",
@@ -2470,7 +2476,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `--no-verif` и `core.hooksPath`; регистронезависимые пути (`GAUNTLET/…`,
   `.Claude/…`); и отсутствие ложных срабатываний на `./gradlew gauntletFast`, `git add -A`,
   `git commit` (в том числе с heredoc-сообщением и словами `--no-verify`/`push --force`/`core.hooksPath` в тексте сообщения),
-  `git stash push -m`, `tee build/…`, `rm -rf build`, `git push -u origin HEAD` на своей ветке,
+  `git stash push -m`, `tee build/out/…`, `rm -rf build/tmp`, `git push -u origin HEAD` на своей ветке,
   `sudo ./gradlew`, `bash -c 'echo hello'`, Python-тесты с лямбдами через heredoc; stop_gate — ход только
   с незакоммиченной спецификацией не гоняет гейт (и после кодового хода тоже), закоммиченная спецификация (`spec:`)
   гоняет полный `gauntletFast` и блокирует остановку на красном, незакоммиченные фичи исключают приёмку,
@@ -3048,8 +3054,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `@Tag("no-mutate")` для тяжёлых тестов и управляемая набором локальная история PIT
   `build/gauntlet/pit-history/<pitEnvStamp>.bin` (`pit.history=true`, `-Pgauntlet.pitHistory=true|false`; всегда
   выключена в CI и при `scope=all`). В `<pitEnvStamp>` входят версия JVM, настройки PIT, `src/test/resources/**`,
-  `test.inputs`, `test.env` и все разделяемые `.class` в `src/test` (общие хелперы вроде `TestData`, базовые классы и
-  расширения JUnit, на которые ссылается другой класс в `src/test`), поэтому правка хелпера сбрасывает историю
+  `test.inputs`, `test.env` и разделяемые `.class` в `src/test` (`*TestConfiguration`/`*Configuration` и общие хелперы вроде `TestData`, базовые классы и
+  расширения JUnit, на которые по дескриптору ссылается другой класс в `src/test` или `META-INF/services`), поэтому правка такого хелпера сбрасывает историю
   fail-closed, а правка листового `*Test.java` переиспользует результаты неизменившихся классов `basePackage.*`.
   Историю, которую задаёт сборка проекта (`historyInputLocation`, `historyOutputLocation`,
   `enableDefaultIncrementalAnalysis`/`withHistory` в `pitest { }` или у задачи), гейт по-прежнему отклоняет до
@@ -3106,7 +3112,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   строк исходных `.feature` (`gherkin.slowTop`, по умолчанию `10`). На JDK 24+ параллельные шарды `gherkinMutantsRun`
   локально (вне CI) используют JVM `AOTCache` по JEP 483 (`gherkin.aot=auto|true|false`, `-Pgauntlet.gherkinAot`, по
   умолчанию `auto`): каталоги `-cp` упаковываются в детерминированные JAR `build/gauntlet/aot/cp/<idx>-<sha256>.jar`
-  без перезаписи существующих файлов (сохраняются порядок, `mtime` и записи каталогов для `ClassLoader.getResources`),
+  без перезаписи непустых JAR (сохраняются лексикографический порядок и записи каталогов для `ClassLoader.getResources` с фиксированным `mtime = 0`),
   первый шард записывает конфигурацию (`-XX:AOTMode=record`) без лишнего прогона, после пула собирается
   `build/gauntlet/aot/<aotStamp>.aot` (`-XX:AOTMode=create`), а последующие прогоны стартуют с `-XX:AOTMode=auto
   -XX:AOTCache=…`; на JDK 17–23 и при несовместимых флагах (`--add-opens`, `--add-exports`, `-javaagent:` и т. д.)
@@ -3116,9 +3122,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   отключена в CI, при `scope=all` и при `-Pgauntlet.pitHistory=false` с очисткой каталога; любая проектная настройка
   `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis` по-прежнему роняет `pitest` до
   подключения истории набора). В `<pitEnvStamp>` хешируются JVM, настройки и аргументы PIT, `test.env`, JAR
-  `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и все разделяемые `.class` в
-  `src/test` (типы, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
-  правка хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
+  `testRuntimeClasspath`, `src/main/resources/**`, `src/test/resources/**`, `test.inputs` и разделяемые `.class` в
+  `src/test` (конфигурации `*TestConfiguration`/`*Configuration` и типы с ASCII-дескрипторами, на внешний класс которых ссылается другой класс в `src/test` или `META-INF/services`), поэтому
+  правка такого хелпера (`TestData`, гибридного `*Test`) меняет отпечаток и заново прогоняет все мутации, а правка листового
   теста переиспользует историю неизменившихся классов `basePackage.*`.
 - **Пометодное сужение мутаций PIT (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`)**: при `scope=changed` локально
   (вне CI) и при отсутствии правок на тестовой стороне (`src/test`, `test.inputs`), в ресурсах `src/main/resources`,
@@ -3133,10 +3139,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   скомпилированный под `--release 17`). При ошибке компиляции базы анализ отключается (fail-open к полной мутации).
   SHA-256 содержимого `unchanged-methods.tsv` входит в `<pitEnvStamp>`, поэтому суженный и полный прогоны не делят файл
   истории.
-- **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 быстрых
-  безконтейнерных задач (без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
+- **Двухступенчатый fail-fast в `gauntletFast` (`gauntletQuick`)**: задача `gauntletQuick` объединяет 11 доприёмочных
+  задач (`gauntletFast` без `acceptanceTest` и `acceptanceCheck`). При запуске Stop-хука или `--run-logged` для
   `gauntletFast` (если не задан `GAUNTLET_FAST_FAILFAST=0` и `acceptanceTest` не исключён) сначала выполняется
-  `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без старта Testcontainers, а при зелёной ступени 1
+  `gauntletQuick`; при падении на ступени 1 ошибка возвращается сразу без подъёма приёмочного стенда `acceptanceTest`, а при зелёной ступени 1
   запускается полный `gauntletFast` с проверкой всех 13 задач и записью штампа `--verify-green`.
 - **Индекс символов (`gauntlet/tools/symbol_map.py`)**: read-only скрипт на Python 3 stdlib для `reviewer` и `checker`
   (карточка 4.1) строит карту пакетов, ищет объявления (`--symbol`), вызовы/импорты/реализации (`--callers`) и точки
@@ -4708,6 +4714,8 @@ def relativeTo = g.relativeTo
 
 // ------------------------------------------------------------------------------ cheap checks first
 
+boolean inCi = ['CI', 'GITHUB_ACTIONS'].any { String v = System.getenv(it); v != null && !v.isEmpty() && v != '0' && !v.equalsIgnoreCase('false') }
+
 tasks.register('gauntletInfo') {
     group = 'gauntlet'
     description = 'Prints which gauntlet files and settings this build uses.'
@@ -4727,7 +4735,9 @@ tasks.register('gauntletInfo') {
             "basePackage  : ${basePackage ?: '(not set)'}    glue: ${glue ?: '(not set)'}",
             "cucumber     : ${setting('cucumber.version', '7.23.0')}    scope: ${scope}    baseRef: ${baseRef}",
             "parallelism  : gherkin.shards=${resolveGherkinShards()}, pit.threads=${resolvePitThreads()}",
-            "accelerators : pit.history=${resolvePitHistory()}, pit.methodImpact=${resolvePitMethodImpact()}, gherkin.aot=${resolveGherkinAot()}",
+            "accelerators : pit.history=${(!inCi && scope != 'all') ? resolvePitHistory() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
+                    "pit.methodImpact=${(!inCi && scope != 'all') ? resolvePitMethodImpact() : 'false (' + (inCi ? 'CI' : 'scope=all') + ')'}, " +
+                    "gherkin.aot=${!inCi ? resolveGherkinAot() : 'false (CI)'}",
             "features     : ${featuresPath}",
             "acc. inputs  : ${acceptanceInputs ? acceptanceInputs.join(', ') : '(none)'}",
             "test inputs  : ${testInputs ? testInputs.join(', ') : '(none)'}",
@@ -6138,8 +6148,10 @@ def prepareAotJarClasspath = { List<File> cpEntries ->
         def md = java.security.MessageDigest.getInstance('SHA-256')
         files.each { p ->
             def rel = rootPath.relativize(p).toString().replace('\\', '/')
-            md.update("E:${rel}:".getBytes('UTF-8'))
-            md.update(Files.readAllBytes(p))
+            def relBytes = rel.getBytes('UTF-8')
+            def content = Files.readAllBytes(p)
+            md.update("E:${relBytes.length}:${rel}:${content.length}:".getBytes('UTF-8'))
+            md.update(content)
             md.update("\n".getBytes('UTF-8'))
         }
         def dirSha = md.digest().encodeHex().toString().take(24)
@@ -6177,11 +6189,15 @@ def prepareAotJarClasspath = { List<File> cpEntries ->
                         zos.closeEntry()
                     }
                 }
-                if (!outJar.isFile()) {
+                if (!outJar.isFile() || outJar.length() == 0L) {
                     try {
-                        Files.move(tmpJar.toPath(), outJar.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                        Files.move(tmpJar.toPath(), outJar.toPath(),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
                     } catch (Exception ignored) {
-                        if (!outJar.isFile()) Files.move(tmpJar.toPath(), outJar.toPath())
+                        if (!outJar.isFile() || outJar.length() == 0L) {
+                            Files.move(tmpJar.toPath(), outJar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                        }
                     }
                 }
             } finally {
@@ -7492,16 +7508,24 @@ plugins.withId('info.solidsoft.pitest') {
             // all three properties so a project doFirst running later cannot override them.
             boolean pitHistoryOn = resolvePitHistory()
             boolean kitHistoryActive = !pitHistoryInCi && scope != 'all' && pitHistoryOn
-            def lateFlag = enableDefaultIncrementalAnalysis.getOrElse(false)
-            def lateMap = [historyInputLocation: historyInputLocation.present,
+            def rawIn = historyInputLocation.orNull
+            def rawOut = historyOutputLocation.orNull
+            def lateFlag = Boolean.TRUE == enableDefaultIncrementalAnalysis.orNull
+            // Detach any project lazy Provider immediately so a stack-inspecting provider cannot inject a path inside finalizeValue().
+            historyInputLocation.set((File) null)
+            historyOutputLocation.set((File) null)
+            enableDefaultIncrementalAnalysis.set(false)
+            def lateMap = [historyInputLocation: (rawIn != null),
                            'enableDefaultIncrementalAnalysis (withHistory)': lateFlag]
             if (!kitHistoryActive) {
-                lateMap['historyOutputLocation'] = historyOutputLocation.present
+                lateMap['historyOutputLocation'] = (rawOut != null)
             } else if (!projectHistoryError) {
                 def expectedOut = computeKitHistoryFile(task)
-                def actualOut = historyOutputLocation.orNull?.asFile
+                def actualOut = rawOut?.asFile
                 if (actualOut == null || actualOut.canonicalPath != expectedOut.canonicalPath) {
                     lateMap['historyOutputLocation'] = true
+                } else {
+                    historyOutputLocation.set(expectedOut)
                 }
             }
             def history = projectHistoryError ?: lateMap.findAll { it.value }.keySet()
@@ -8904,10 +8928,18 @@ HOME_VARIABLE = re.compile(r"\$\{HOME\}|\$HOME(?!\w)")
 
 def within(path, root):
     """path relative to root when it is root or lies under it, the names compared in any letter case; else None."""
-    p, r = path.lower(), root.rstrip(os.sep).lower()
+    if not root:
+        return None
+    stripped = root.rstrip(os.sep)
+    if not stripped:
+        if not path.startswith(os.sep):
+            return None
+        rest = path.lstrip(os.sep)
+        return "." if not rest else rest
+    p, r = path.lower(), stripped.lower()
     if p == r:
         return "."
-    return path[len(r) + 1:] if r and p.startswith(r + os.sep) else None
+    return path[len(r) + 1:] if p.startswith(r + os.sep) else None
 
 
 def user_config_place(entry):
@@ -9143,6 +9175,11 @@ PWD_VAR_RE = re.compile(r"\$\(pwd\)|\$\{PWD\}|\$PWD(?!\w)")
 TOP_VAR_RE = re.compile(r"\$\(git[ \t]+rev-parse[ \t]+--show-toplevel\)|\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR(?!\w)")
 
 
+DAEMON_SOCKET_NAMES = frozenset({"docker.sock", "podman.sock", "containerd.sock"})
+COMPOSE_DEFAULT_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
+COMPOSE_MOUNT_SUBS = frozenset({"up", "create", "start", "restart", "run", "build"})
+
+
 def _docker_subcommand(dwords):
     exe = os.path.basename(dwords[0])
     if exe not in DOCKER_RUNNERS:
@@ -9151,25 +9188,43 @@ def _docker_subcommand(dwords):
 
     def next_sub(val_opts):
         nonlocal i
+        pre = []
         while i < n and dwords[i].startswith("-"):
             opt = dwords[i]
-            i += 2 if ("=" not in opt and opt in val_opts and i + 1 < n) else 1
+            if "=" not in opt and opt in val_opts and i + 1 < n:
+                pre.extend(dwords[i : i + 2])
+                i += 2
+            else:
+                pre.append(opt)
+                i += 1
         if i >= n:
-            return None
+            return None, pre
         sub = dwords[i]
         i += 1
-        return sub
+        return sub, pre
 
     if exe == "docker-compose":
-        return ("run", dwords[i:]) if next_sub(COMPOSE_GLOBAL_VAL_OPTS) == "run" else (None, None)
-    sub = next_sub(DOCKER_GLOBAL_VAL_OPTS)
+        csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub == "cp":
+            return "cp", dwords[i:]
+        if csub in COMPOSE_MOUNT_SUBS:
+            return f"compose:{csub}", (cpre, dwords[i:])
+        return None, None
+    sub, _ = next_sub(DOCKER_GLOBAL_VAL_OPTS)
+    if sub in ("play", "stack"):
+        return "orchestrate", (exe, sub)
+    if sub == "kube":
+        ksub, _ = next_sub(set())
+        if ksub == "play":
+            return "orchestrate", (exe, "kube play")
+        return None, None
     if sub == "container":
-        sub = next_sub(set())
+        sub, _ = next_sub(set())
     elif sub == "image":
-        sub = next_sub(set())
+        sub, _ = next_sub(set())
         return ("build", dwords[i:]) if sub == "build" else (None, None)
     elif sub == "buildx":
-        sub = next_sub({"--builder"})
+        sub, _ = next_sub({"--builder"})
         return ("build", dwords[i:]) if sub == "build" else (None, None)
     if sub in ("run", "create"):
         return "run", dwords[i:]
@@ -9178,8 +9233,11 @@ def _docker_subcommand(dwords):
     if sub == "build":
         return "build", dwords[i:]
     if sub == "compose":
-        csub = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
-        return ("run", dwords[i:]) if csub == "run" else (None, None)
+        csub, cpre = next_sub(COMPOSE_GLOBAL_VAL_OPTS)
+        if csub == "cp":
+            return "cp", dwords[i:]
+        if csub in COMPOSE_MOUNT_SUBS:
+            return f"compose:{csub}", (cpre, dwords[i:])
     return None, None
 
 
@@ -9349,9 +9407,14 @@ def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected
     real_src = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
     ctx.relative(real_src, cwd)
     roots = [os.path.realpath(ctx.project)] + [r for r in (ctx._worktrees or [])]
-    if any(within(r, real_src) is not None for r in roots):
-        return (f"{action_desc} targeting the repository root ({host_path}) exposes gauntlet/ and protected files "
-                f"to writes. Use :ro or a specific non-protected subdirectory.")
+    for r in roots:
+        try:
+            is_anc = os.path.commonpath([r, real_src]) == real_src
+        except ValueError:
+            is_anc = False
+        if is_anc or within(r, real_src) is not None:
+            return (f"{action_desc} targeting the repository root or its parent ({host_path}) exposes gauntlet/ and "
+                    f"protected files to writes. Use :ro or a specific non-protected subdirectory.")
     reason = write_violation(agent, real_src, cwd, ctx, protected, read_only, scope, f"{action_desc} {host_path}")
     if reason:
         return reason
@@ -9369,17 +9432,192 @@ def _check_docker_host_target(host_path, action_desc, agent, cwd, ctx, protected
     return None
 
 
+def _is_daemon_socket_mount(host_src, cwd, ctx):
+    if not host_src:
+        return False
+    base = os.path.basename(host_src.rstrip("/\\")).lower()
+    if base in DAEMON_SOCKET_NAMES:
+        return True
+    home = os.path.expanduser("~")
+    exp = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, host_src))
+    exp = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, exp))
+    if "$" not in exp and "`" not in exp and ("/" in exp or "\\" in exp or exp.startswith(".")):
+        real = os.path.realpath(exp if os.path.isabs(exp) else os.path.join(cwd, exp))
+        if os.path.basename(real).lower() in DAEMON_SOCKET_NAMES:
+            return True
+    return False
+
+
+def _resolve_compose_files(cpre, cwd, ctx):
+    files = []
+    proj_dir = cwd
+    i, n = 0, len(cpre)
+    while i < n:
+        a = cpre[i]
+        if a in ("-f", "--file") and i + 1 < n:
+            files.append(cpre[i + 1])
+            i += 2
+        elif a.startswith("--file="):
+            files.append(a.split("=", 1)[1])
+            i += 1
+        elif a.startswith("-f") and len(a) > 2:
+            files.append(a[2:])
+            i += 1
+        elif a == "--project-directory" and i + 1 < n:
+            proj_dir = cpre[i + 1]
+            i += 2
+        elif a.startswith("--project-directory="):
+            proj_dir = a.split("=", 1)[1]
+            i += 1
+        elif a == "--env-file" or a.startswith("--env-file="):
+            return None, None, "docker compose --env-file may inject host paths into volume mounts outside guard visibility."
+        else:
+            i += 1
+    home = os.path.expanduser("~")
+    def _exp(p, base):
+        e = TOP_VAR_RE.sub(lambda _: ctx.project, PWD_VAR_RE.sub(lambda _: cwd, p))
+        e = os.path.expanduser(HOME_VARIABLE.sub(lambda _: home, e))
+        if "$" in e or "`" in e:
+            return None
+        return os.path.realpath(e if os.path.isabs(e) else os.path.join(base, e))
+    real_proj = _exp(proj_dir, cwd)
+    if real_proj is None:
+        return None, None, f"docker compose --project-directory {proj_dir} contains unexpanded shell syntax."
+    if not files:
+        env_cf = os.environ.get("COMPOSE_FILE", "").strip()
+        if env_cf:
+            files = [x for x in env_cf.split(os.pathsep) if x]
+    resolved = []
+    if files:
+        for f in files:
+            if f == "-":
+                return None, None, "docker compose -f - reads compose configuration from stdin outside guard visibility."
+            rf = _exp(f, cwd)
+            if rf is None or not os.path.isfile(rf):
+                return None, None, f"docker compose file {f} cannot be verified statically by guard."
+            resolved.append(rf)
+    else:
+        for name in COMPOSE_DEFAULT_FILES:
+            cand = os.path.join(real_proj, name)
+            if os.path.isfile(cand):
+                resolved.append(cand)
+                break
+        if not resolved:
+            return None, None, "docker compose invoked without a readable compose file to verify volume mounts."
+    return resolved, real_proj, None
+
+
+def _extract_compose_mounts(compose_file):
+    try:
+        with open(compose_file, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return None
+    mounts = []
+    in_volumes = False
+    vol_indent = -1
+    cur_item = None
+    for raw_line in lines:
+        stripped = raw_line.split("#", 1)[0].rstrip()
+        if not stripped.strip():
+            continue
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        content = stripped.lstrip(" ")
+        if in_volumes and indent <= vol_indent and not content.startswith("-"):
+            if cur_item and cur_item.get("source"):
+                mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+            cur_item = None
+            in_volumes = False
+        if content == "volumes:" or content.startswith("volumes: "):
+            in_volumes = True
+            vol_indent = indent
+            cur_item = None
+            continue
+        m_dev = re.match(r"^(?:-\s*)?device\s*:\s*(.+)$", content)
+        if m_dev:
+            val = m_dev.group(1).strip().strip("'\"")
+            if val:
+                mounts.append((val, False))
+            continue
+        if not in_volumes:
+            continue
+        if content.startswith("- "):
+            if cur_item and cur_item.get("source"):
+                mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+            cur_item = None
+            item_body = content[2:].strip()
+            if ":" in item_body and not re.match(r"^[A-Za-z_][A-Za-z0-9_-]*\s*:", item_body):
+                unq = item_body.strip("'\"")
+                parts = unq.split(":")
+                src = parts[0]
+                opts = parts[2].split(",") if len(parts) >= 3 else []
+                mounts.append((src, "ro" in opts or "readonly" in opts))
+            else:
+                cur_item = {}
+                m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", item_body)
+                if m_kv:
+                    k, v = m_kv.group(1), m_kv.group(2).strip().strip("'\"")
+                    if k in ("source", "src"):
+                        cur_item["source"] = v
+                    elif k == "read_only" and v.lower() == "true":
+                        cur_item["ro"] = True
+        elif cur_item is not None:
+            m_kv = re.match(r"^([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$", content)
+            if m_kv:
+                k, v = m_kv.group(1), m_kv.group(2).strip().strip("'\"")
+                if k in ("source", "src"):
+                    cur_item["source"] = v
+                elif k == "read_only" and v.lower() == "true":
+                    cur_item["ro"] = True
+    if cur_item and cur_item.get("source"):
+        mounts.append((cur_item["source"], bool(cur_item.get("ro"))))
+    return mounts
+
+
 def docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope):
-    """Refuse docker run/create/compose run writable bind mounts, docker cp into protected host paths, and
-    docker build/buildx --output writing into protected paths or the repository root."""
+    """Refuse docker run/create/compose writable bind mounts, daemon socket mounts, podman play/docker stack,
+    docker cp into protected host paths, and docker build/buildx --output writing into protected paths or root."""
     dwords = words_of(raw) if raw else words
     if not dwords:
         return None
     action, action_args = _docker_subcommand(dwords)
     if action is None:
         return None
+    if action == "orchestrate":
+        exe, sub = action_args
+        return f"{exe} {sub} may mount host paths from manifest files outside guard visibility."
+    if action.startswith("compose:"):
+        csub = action.split(":", 1)[1]
+        cpre, cargs = action_args
+        cfiles, real_proj, err = _resolve_compose_files(cpre, cwd, ctx)
+        if err:
+            return err
+        for cf in cfiles:
+            base_dir = real_proj or os.path.dirname(cf)
+            cmounts = _extract_compose_mounts(cf)
+            if cmounts is None:
+                return f"docker compose file {cf} could not be read by guard."
+            for host_src, is_ro in cmounts:
+                if _is_daemon_socket_mount(host_src, base_dir, ctx):
+                    return (f"docker compose ({os.path.basename(cf)}) mounts daemon socket {host_src}, "
+                            "which exposes host bind mounts outside guard visibility.")
+                if is_ro:
+                    continue
+                reason = _check_docker_host_target(
+                    host_src, f"docker compose ({os.path.basename(cf)}) mounting without :ro",
+                    agent, base_dir, ctx, protected, read_only, scope, allow_named=True
+                )
+                if reason:
+                    return reason
+        if csub == "run":
+            action, action_args = "run", cargs
+        else:
+            return None
     if action == "run":
         for host_src, is_ro in _docker_mounts(action_args):
+            if _is_daemon_socket_mount(host_src, cwd, ctx):
+                return (f"Mounting container daemon socket ({host_src}) into a container lets inner commands "
+                        "mount protected host paths outside guard visibility.")
             if is_ro:
                 continue
             reason = _check_docker_host_target(
@@ -9932,7 +10170,7 @@ PYTHON_VERSIONED = re.compile(r"^python[23](?:\.\d+)?$")
 ARGV_EXEC = re.compile(r"(?:subprocess\.\w+|os\.exec\w*|os\.spawn\w*|os\.popen"
                        r"|\b(?:run|call|check_call|check_output|Popen|popen\w*|capture\w*|execv\w*|execFile\w*|spawn\w*)\b)\s*\(\s*"
                        r"(?:['\"]([^'\"]*)['\"]\s*,\s*)?"                     # execvp('git', [...]) / spawnSync('git', [...])
-                       r"(\[\s*(?:['\"][^'\"]*['\"]\s*,?\s*)+\])")
+                       r"(\[\s*['\"][^'\"]*['\"](?:(?:\s*,\s*|\s+)['\"][^'\"]*['\"])*\s*,?\s*\])")
 # an exec-style call that takes the program and its arguments as separate strings: perl / ruby
 # system("git", "push", "--force") and exec 'git', 'push'; python os.execlp('git', 'git', 'push'),
 # os.spawnlp(os.P_WAIT, 'git', 'git', 'push'); ruby Open3.capture2("git", "push")
@@ -13207,8 +13445,21 @@ def guard_tests(repo):
                 command='docker run --rm --future-docker-opt val --mount type=bind,source=.,target=/w alpine sh')
     expect_allow(repo, "docker run --pids-limit grep -v allowed", "main", "Bash",
                  command="docker run --rm --pids-limit 64 alpine grep -v foo /etc/hosts")
-    expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
-                 command='docker compose run --use-aliases web ls -v "$PWD:/x"')
+    safe_cf = os.path.join(repo, "compose-safe.yml")
+    evil_cf = os.path.join(repo, "compose-evil.yml")
+    with open(safe_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  web:\n    image: alpine\n")
+    with open(evil_cf, "w", encoding="utf-8") as f:
+        f.write("services:\n  web:\n    image: alpine\n    volumes:\n      - /:/host\n")
+    try:
+        expect_allow(repo, "docker compose run --use-aliases ls -v allowed", "main", "Bash",
+                     command='docker compose -f compose-safe.yml run --use-aliases web ls -v "$PWD:/x"')
+        expect_deny(repo, "docker compose up with /:/host in compose file denied", "main", "Bash",
+                    command="docker compose -f compose-evil.yml up -d")
+    finally:
+        for cf in (safe_cf, evil_cf):
+            if os.path.exists(cf):
+                os.remove(cf)
     expect_deny(repo, "docker run -itv clustered short flags", "main", "Bash", command='docker run -itv "$PWD:/w" alpine sh')
     expect_deny(repo, "docker run --disable-content-trust before -v", "main", "Bash",
                 command='docker run --disable-content-trust -v "$PWD:/w" alpine sh')
@@ -13241,7 +13492,16 @@ def guard_tests(repo):
                 command=f'docker run --rm -v "{M}build/gauntlet:/out" alpine sh')
     expect_allow(repo, "docker run mount build/out dir writable", "main", "Bash",
                  command=f'docker run --rm -v "{M}build/out:/out" alpine sh')
-    expect_allow(repo, "docker run mount docker.sock", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine ps")
+    expect_deny(repo, "docker run mount docker.sock denied", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock alpine ps")
+    expect_deny(repo, "docker run mount docker.sock ro still denied", "main", "Bash", command="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro alpine ps")
+    expect_deny(repo, "docker run mount root / denied", "main", "Bash", command="docker run --rm -v /:/host alpine sh")
+    expect_deny(repo, "docker run --mount source=/ denied", "main", "Bash", command="docker run --rm --mount type=bind,source=/,target=/host alpine sh")
+    expect_deny(repo, "docker cp into / denied", "main", "Bash", command="docker cp cid:/x /")
+    expect_deny(repo, "docker build -o / denied", "main", "Bash", command="docker build -o / .")
+    expect_deny(repo, "podman play kube denied", "main", "Bash", command="podman play kube pod.yml")
+    expect_deny(repo, "docker compose up without compose file denied", "main", "Bash", command="docker compose up -d")
+    expect_allow(repo, "docker compose ps allowed", "main", "Bash", command="docker compose ps")
+    expect_allow(repo, "docker compose config allowed", "main", "Bash", command="docker compose config")
     expect_allow(repo, "docker run named volume", "main", "Bash", command="docker run --rm -v pgdata:/var/lib/postgresql/data postgres")
     expect_allow(repo, "docker run grep -v inside container", "main", "Bash", command="docker run --rm alpine grep -v foo /etc/hosts")
     expect_deny(repo, "reset --hard revision", "main", "Bash", command="git reset --hard origin/main")
@@ -17240,7 +17500,7 @@ fi
 python3 - <<'PY'
 import glob, hashlib, json, os
 
-# Stock SHA-256 digests shipped in releases through 4.13.0, so a clean upgrade from any unmodified prior release
+# Stock SHA-256 digests shipped in releases through 4.14.2, so a clean upgrade from any unmodified prior release
 # refreshes managed roles and workflows in place even if .claude/.gauntlet-manifest.json is absent.
 STOCK_SHA256 = {
     ".claude/agents/specifier.md": {
@@ -17266,10 +17526,12 @@ STOCK_SHA256 = {
         "166618ea062a8d8ca89827ad16fce4ee3bf6768cf7c4b4c04f1d27eb331aee30",
         "3d5a2680db4da0e46e0aca15add23ae9a868f22ac0c887f7a443b825df903bb2",
         "a3a8c55a6fb66392d53a09a0537d572932b0f588c4720b9da2e6b096897f9c6c",
+        "a88998667ff1a07e1955a55ad007915d33d67e314c9be8bb1c2107166ce9a486",
         "b00e2e9bf808047c7330074af1ba31fb7b4d395ed839c4aa4ef11182e3ded178",
         "c2efef75c33d7b685b6c794e8bb07281eabdf5ec9f0d34346cc3ff48efba5552",
         "c50f779fe37fd88a8b00aad5e9e24f97afb1b23906d88b46dd472a054ff2c5bf",
         "d156c7c7dee327ae66a485fd7d45b7c7ac89b313b9372e0da8fbedffb0cfa959",
+        "d1fcfb50e6d03e74d538e050d61d977b2de29ce6af198139e7aae76c454a7693",
         "dac111e592c8cc946a2b8028c5344c0fc13cc32c424f6e59b5b8313207da0644",
         "f80b45a54ab79f687b129c6fdce52cebea490a145386f896c032a23eb032fb81",
         "fcd140ed70fd847760df75b0ea115c71f7133564f53d67cb6f6ff3eace6f4a55",
@@ -17291,6 +17553,7 @@ STOCK_SHA256 = {
         "56deee84a1e1e4e6e2fa156d0f57575765c61f046d86af0c8eca86fa5036875b",
         "5ae4aa0607a1be784c6860e12b71af95d3f938b3d483d3e6ac4f6953f5459944",
         "83512b0a472fc5a0ea1b1dee82a1702299ed6de0b14a13b3b80538d9c604bc03",
+        "863a8ecc0d30b133f90437b606581d0a130cc651d2fd9622dc85908e529b4228",
         "8a0cf381d8ab8aaa8baa7b86187d4e1184ee87990eb30a506f923351e6ebed41",
         "afb9ac649051b979c7923f9277133b2dc2e5cda02b965581cee2bc7eb8d713c2",
         "ed78a5fe8e22dfa34ba78e91bf198e37ce9c6d993910b35ec94703d151ef4c08",
@@ -17613,7 +17876,8 @@ NEXT
 ### 4.1. Карта кода по срезу
 Цель — точки изменения, потоки, конфигурация и тестовый каркас среза. Входы — срез, изменяемые API и свойства.
 Начни с детерминированного read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"`
-(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`), затем
+(карта пакетов, `--endpoints`, `--symbol <имя>`, `--callers <символ>`, опционально `--module`/`--package`; на чужой ветке/PR
+запускай скрипт только из доверенной базовой копии с `--repo <копия>`, а если в базе его ещё нет — ищи через `rg`/`git grep`), затем
 подтверждай детали адресным чтением и `git grep`/`rg` (для SpEL, строк конфигурации и динамических вызовов).
 Чек-лист:
 1. точки входа среза (`файл:строка`);
@@ -21974,7 +22238,7 @@ def is_meaningful(raw):
     if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "«" and val[-1] == "»")
                           or (val[0] == "'" and val[-1] == "'")):
         val = val[1:-1].strip()
-    return val.lower() not in PLACEHOLDER_VALUES
+    return val.lower() not in PLACEHOLDER_VALUES and any(ch.isalnum() for ch in val)
 def parse_gauntlet_info(text):
     """Extract resolved version keys from `./gradlew gauntletInfo` output."""
     versions = {}
@@ -22309,9 +22573,10 @@ def format_entry_label(rec):
 def run_verify(evaluated, as_json):
     valid = [r for r in evaluated if r["status"] == "VALID"]
     bad = [r for r in evaluated if r["status"] != "VALID"]
+    is_ok = len(evaluated) > 0 and len(bad) == 0
     payload = {
         "mode": "verify",
-        "ok": len(bad) == 0,
+        "ok": is_ok,
         "total": len(evaluated),
         "valid": len(valid),
         "stale": sum(1 for r in bad if r["status"] == "STALE"),
@@ -22321,12 +22586,13 @@ def run_verify(evaluated, as_json):
     if as_json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
+        suffix = " — empty registry (no entries parsed)" if not evaluated else ""
         print(f"docs_registry: {payload['valid']}/{payload['total']} VALID"
-              f" (stale={payload['stale']}, invalid={payload['invalid']})")
+              f" (stale={payload['stale']}, invalid={payload['invalid']}){suffix}")
         for rec in bad:
             print(f"  [{rec['status']}] line {rec['line']}: {rec['version_key'] or '(empty)'} | "
                   f"{format_entry_label(rec)} — {'; '.join(rec['reasons'])}")
-    return 0 if not bad else 1
+    return 0 if is_ok else 1
 
 
 def run_query(evaluated, query, as_json):
@@ -28659,38 +28925,82 @@ public final class PitImpact {
             }
         }
 
-        List<String> unchanged = new ArrayList<>();
+        Set<MethodKey> candidates = new HashSet<>();
+        Deque<MethodKey> downQueue = new ArrayDeque<>();
+        Set<MethodKey> downImpacted = new HashSet<>();
         for (ClassInfo hc : headGraph.classes.values()) {
-            if (!matchesTarget(hc.name, targetPatterns) || impactedOuters.contains(outerOf(hc.name))) {
-                continue;
-            }
             ClassInfo bc = baseGraph.classes.get(hc.name);
-            if (bc == null) {
-                continue;
-            }
+            boolean outerImpacted = impactedOuters.contains(outerOf(hc.name)) || bc == null;
             for (MethodInfo hm : hc.methods.values()) {
+                MethodKey mk = new MethodKey(hc.name, hm.name, hm.desc);
                 if (!hm.hasCode) {
                     continue;
                 }
-                MethodInfo bm = bc.methods.get(hm.name + hm.desc);
-                if (bm == null || !bm.hasCode || !bm.ownHash.equals(hm.ownHash)) {
-                    continue;
+                boolean isUnchanged = false;
+                if (!outerImpacted) {
+                    MethodInfo bm = bc.methods.get(hm.name + hm.desc);
+                    if (bm != null && bm.hasCode && bm.ownHash.equals(hm.ownHash)) {
+                        MethodSig headSig = headGraph.methodSignature(mk);
+                        MethodSig baseSig = baseGraph.methodSignature(mk);
+                        if (headSig != null && baseSig != null && headSig.hash.equals(baseSig.hash)
+                                && !reachesImpactedOuter(headSig.visitedClasses, impactedOuters)
+                                && !reachesImpactedOuter(baseSig.visitedClasses, impactedOuters)) {
+                            isUnchanged = true;
+                        }
+                    }
                 }
-                MethodKey mk = new MethodKey(hc.name, hm.name, hm.desc);
-                MethodSig headSig = headGraph.methodSignature(mk);
-                MethodSig baseSig = baseGraph.methodSignature(mk);
-                if (headSig == null || baseSig == null || !headSig.hash.equals(baseSig.hash)) {
-                    continue;
+                if (isUnchanged) {
+                    if (matchesTarget(hc.name, targetPatterns)) {
+                        candidates.add(mk);
+                    }
+                } else if (downImpacted.add(mk)) {
+                    downQueue.add(mk);
                 }
-                if (reachesImpactedOuter(headSig.visitedClasses, impactedOuters)
-                        || reachesImpactedOuter(baseSig.visitedClasses, impactedOuters)) {
-                    continue;
+            }
+        }
+        for (ClassInfo bc : baseGraph.classes.values()) {
+            ClassInfo hc = headGraph.classes.get(bc.name);
+            for (MethodInfo bm : bc.methods.values()) {
+                if (bm.hasCode && (hc == null || !hc.methods.containsKey(bm.name + bm.desc))) {
+                    MethodKey mk = new MethodKey(bc.name, bm.name, bm.desc);
+                    if (downImpacted.add(mk)) {
+                        downQueue.add(mk);
+                    }
                 }
-                unchanged.add(hc.name + "\t" + hm.name + "\t" + hm.desc);
+            }
+        }
+        while (!downQueue.isEmpty()) {
+            MethodKey mk = downQueue.removeFirst();
+            propagateDownwardFrom(mk, headGraph, downImpacted, downQueue);
+            propagateDownwardFrom(mk, baseGraph, downImpacted, downQueue);
+        }
+        List<String> unchanged = new ArrayList<>();
+        for (MethodKey mk : candidates) {
+            if (!downImpacted.contains(mk)) {
+                unchanged.add(mk.owner + "\t" + mk.name + "\t" + mk.desc);
             }
         }
         unchanged.sort(String::compareTo);
         return unchanged;
+    }
+
+    private static void propagateDownwardFrom(MethodKey mk, MethodGraph graph,
+                                              Set<MethodKey> downImpacted, Deque<MethodKey> downQueue) {
+        ClassInfo ci = graph.classes.get(mk.owner);
+        if (ci == null) {
+            return;
+        }
+        MethodInfo mi = ci.methods.get(mk.name + mk.desc);
+        if (mi == null || "<init>".equals(mi.name) || "<clinit>".equals(mi.name)) {
+            return;
+        }
+        for (MethodKey call : mi.calls) {
+            for (MethodKey resolved : graph.resolveMethods(call)) {
+                if (downImpacted.add(resolved)) {
+                    downQueue.add(resolved);
+                }
+            }
+        }
     }
 
     private static Map<String, Map<String, ClassInfo>> groupByOuter(Map<String, ClassInfo> classes) {
@@ -28794,6 +29104,7 @@ public final class PitImpact {
         final Map<FieldKey, Set<MethodKey>> fieldWriters = new HashMap<>();
         final Map<MethodKey, List<MethodKey>> resolvedMethodsCache = new HashMap<>();
         final Map<MethodKey, MethodSig> sigCache = new HashMap<>();
+        final String allClassesDigest;
 
         MethodGraph(Map<String, ClassInfo> classes) {
             this.classes = classes;
@@ -28912,6 +29223,7 @@ public final class PitImpact {
                     }
                 }
             }
+            this.allClassesDigest = computeAllClassesDigest(classes);
         }
 
         private Set<MethodKey> computePureGetters(Set<MethodKey> getters) {
@@ -28935,6 +29247,34 @@ public final class PitImpact {
                 }
             }
             return pure;
+        }
+
+        private static String computeAllClassesDigest(Map<String, ClassInfo> classes) {
+            MessageDigest md = sha256();
+            for (ClassInfo c : classes.values()) {
+                update(md, "C:" + c.name + "=" + c.headerHash + "|" + c.fieldsHash + "\n");
+                for (FieldInfo f : c.fields.values()) {
+                    update(md, "F:" + f.name + ":" + f.desc + "=" + f.ownHash + "\n");
+                }
+                for (MethodInfo m : c.methods.values()) {
+                    update(md, "M:" + m.name + m.desc + "=" + m.ownHash + "\n");
+                }
+            }
+            return hex(md);
+        }
+
+        private static boolean isReflectiveCall(MethodKey call) {
+            if (call.owner.startsWith("java/lang/reflect/")
+                    || call.owner.startsWith("java/lang/invoke/MethodHandle")
+                    || "java/lang/invoke/VarHandle".equals(call.owner)) {
+                return true;
+            }
+            return "java/lang/Class".equals(call.owner) && switch (call.name) {
+                case "forName", "getMethod", "getDeclaredMethod", "getMethods", "getDeclaredMethods",
+                        "getConstructor", "getDeclaredConstructor", "getConstructors", "getDeclaredConstructors",
+                        "getField", "getDeclaredField", "getFields", "getDeclaredFields", "newInstance" -> true;
+                default -> false;
+            };
         }
 
         private boolean hasNonGetterCall(MethodInfo m, Set<MethodKey> getters) {
@@ -28990,6 +29330,7 @@ public final class PitImpact {
             Deque<FieldKey> fQueue = new ArrayDeque<>();
             Set<String> objectHooksChecked = new HashSet<>();
             boolean hasExternalCall = false;
+            boolean hasReflectiveCall = false;
             mQueue.add(root);
             while (!mQueue.isEmpty() || !fQueue.isEmpty()) {
                 while (!mQueue.isEmpty()) {
@@ -29003,6 +29344,9 @@ public final class PitImpact {
                         addClassAndSigTypes(ci.name, seenTypes);
                         update(md, "M:" + ci.name + "." + mi.name + mi.desc + "=" + mi.ownHash + "\n");
                         for (MethodKey call : mi.calls) {
+                            if (isReflectiveCall(call)) {
+                                hasReflectiveCall = true;
+                            }
                             if (!classes.containsKey(call.owner)
                                     && !("java/lang/Object".equals(call.owner) && "<init>".equals(call.name))) {
                                 hasExternalCall = true;
@@ -29064,6 +29408,9 @@ public final class PitImpact {
             for (String t : seenTypes) {
                 ClassInfo tc = classes.get(t);
                 update(md, "C:" + t + "=" + tc.headerHash + "|" + tc.fieldsHash + "\n");
+            }
+            if (hasReflectiveCall) {
+                update(md, "REFLECT:" + allClassesDigest + "\n");
             }
             MethodSig sig = new MethodSig(hex(md), Set.copyOf(seenTypes));
             sigCache.put(root, sig);
@@ -32387,7 +32734,7 @@ def _parse_symbol_map_args(raw_args):
                 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", val):
                     return None, f"недопустимое имя пакета «--package {val}» у symbol_map.py"
             elif matched == "--max-items":
-                if not val.isdigit() or not (1 <= int(val) <= 2000):
+                if not re.fullmatch(r"[0-9]{1,4}", val) or not (1 <= int(val) <= 2000):
                     return None, f"недопустимое значение «--max-items {val}» у symbol_map.py (ожидается 1..2000)"
             clean.extend([matched, val])
             continue
@@ -33129,9 +33476,9 @@ def release(message):
 
 REVIEWER_DIGEST_RE = re.compile(
     r"\(\s*sha256=([0-9a-f]{16})(?:"
-    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?"
-    r"|,\s*since=[0-9a-f]{7,40}:\s*([1-9]\d*)\s+изменено"
-    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?!-)\S+(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
+    r"\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base1>(?!-)\S+)(?:\s+--since\s+(?P<since1>[0-9a-fA-F]{7,40}))?(?:\s+--list)?"
+    r"|,\s*since=(?P<since2>[0-9a-f]{7,40}):\s*(?P<k>[1-9]\d*)\s+изменено"
+    r"(?:\s+по\s+(?:\S*[/\\])?stop_gate\.py\s+--diff-digest\s+(?P<base2>(?!-)\S+)(?:\s+--since\s+[0-9a-fA-F]{7,40})?(?:\s+--list)?)?"
     r")\s*\)"
 )
 REVIEWER_UNREAD_RE = re.compile(
@@ -33146,8 +33493,10 @@ REVIEWER_ROOT_FILES = frozenset({
     "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
 })
 REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
-    "yes", "no", "ok", "all", "none",
+    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
+    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
+    "ничего", "найдено", "пропущено",
+    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
 })
 
 
@@ -33177,21 +33526,37 @@ def _split_reviewer_paths(text):
     return items
 
 
+def _strip_reviewer_fences(text):
+    out, fence = [], None
+    for line in text.splitlines():
+        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = (marker[0], len(marker))
+                continue
+            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
+                fence = None
+                continue
+        if fence is None:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _is_valid_reviewer_path(item, was_ticked=False):
     if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
         return False
     if not any(ch.isalnum() for ch in item):
         return False
-    if item.lower() in REVIEWER_STUB_WORDS:
+    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
+    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
         return False
-    if was_ticked:
-        return True
-    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
+    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
 
 
 def _reviewer_path_list(after_dash, min_items=1):
     cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
+    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
         return False
     cleaned = re.split(
         r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
@@ -33210,43 +33575,90 @@ def _reviewer_path_list(after_dash, min_items=1):
     return len(valid) >= min_items
 
 
-def reviewer_gaps(text):
+def _verify_reviewer_digest_in_repo(repo_path, m_total, sha_hex, base_ref, since_rev, k_str):
+    stop_gate_py = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "stop_gate.py")
+    if not os.path.isfile(stop_gate_py):
+        return []
+    errs = []
+    if since_rev:
+        rc_anc = subprocess.run(
+            ["git", "-C", repo_path, "merge-base", "--is-ancestor", since_rev, "HEAD"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode
+        if rc_anc != 0:
+            errs.append(f"в «Осмотрено» since={since_rev} не является предком HEAD в {repo_path}")
+            return errs
+    if base_ref:
+        cmd = [sys.executable, "-I", "-B", stop_gate_py, "--diff-digest", base_ref]
+        if since_rev:
+            cmd.extend(["--since", since_rev])
+        r = subprocess.run(cmd, cwd=repo_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            first = r.stdout.strip().splitlines()[0]
+            mm = re.search(r"\bM=(\d+)\s+sha256=([0-9a-f]{16})\b", first)
+            if mm:
+                real_m, real_sha = int(mm.group(1)), mm.group(2)
+                if real_m != m_total or real_sha != sha_hex:
+                    errs.append(f"в «Осмотрено» M={m_total}/sha256={sha_hex} не совпадает с фактом M={real_m}/sha256={real_sha}")
+            if since_rev and k_str is not None:
+                mk = re.search(r"\bchanged_since=(\d+)\b", first)
+                if mk and int(mk.group(1)) != int(k_str):
+                    errs.append(f"в «Осмотрено» K={k_str} не совпадает с changed_since={mk.group(1)}")
+        elif r.returncode != 0 and since_rev:
+            errs.append(f"stop_gate.py --diff-digest {base_ref} --since {since_rev} вернул ошибку {r.returncode}")
+    return errs
+
+
+def reviewer_gaps(text, repo_path=None):
     """Mechanical checks for a reviewer report (VERDICT, Осмотрено with strict --since != HEAD, Residual risks)."""
+    clean_text = _strip_reviewer_fences(text)
     gaps = []
-    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
-    if not verdict_m:
+    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", clean_text, re.M))
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", clean_text, re.M)
+    if len(verdict_all) > 1:
+        gaps.append("несколько строк «VERDICT: …» вне блоков кода")
+    elif not verdict_m:
         gaps.append("нет строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", clean_text, re.M))
+    if len(inspected_all) > 1:
+        gaps.append("несколько строк «Осмотрено: …» вне блоков кода")
+    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
     line_body = inspected_m.group(1) if inspected_m else ""
     counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
     feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
     if feat_m and int(feat_m.group(1)) < int(feat_m.group(2)) and verdict_m and verdict_m.group(1) == "APPROVED":
         gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре фич ({feat_m.group(1)} из {feat_m.group(2)})")
-    if not counts_m:
-        gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
-                    "(или компактного sha256 при M > 15 и N == M)")
-    else:
-        n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
-        digest_m = REVIEWER_DIGEST_RE.search(tail)
-        has_digest = bool(digest_m and (digest_m.group(2) is None or int(digest_m.group(2)) <= m_total))
-        has_any_sha = "sha256=" in tail
-        dash_m = re.search(r"—\s*(.+)$", tail)
-        has_paths = bool(dash_m and _reviewer_path_list(dash_m.group(1), min_items=max(1, n_read)))
-        if n_read > m_total:
-            gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
-        elif n_read < m_total:
-            if verdict_m and verdict_m.group(1) == "APPROVED":
-                gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
-            if not REVIEWER_UNREAD_RE.search(tail):
-                gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено»")
-        elif m_total > 15:
-            if has_any_sha and not has_digest:
-                gaps.append("некорректная компактная форма «Осмотрено» (sha256/since; литерал since=HEAD запрещён)")
-            elif not (has_digest or has_paths):
-                gaps.append("при M > 15 и полном покрытии укажите компактный sha256 или перечислите все N путей после «—»")
-        elif m_total > 0 and not has_paths:
-            gaps.append("при M <= 15 перечислите осмотренные файлы после «—»")
-    if not re.search(r"^Residual risks:", text, re.M):
+    if inspected_m is not None or not inspected_all:
+        if not counts_m:
+            gaps.append("нет строки «Осмотрено: файлы диффа N из M — <path>, …» "
+                        "(или компактного sha256 при M > 15 и N == M)")
+        else:
+            n_read, m_total, tail = int(counts_m.group(1)), int(counts_m.group(2)), counts_m.group(3).strip()
+            digest_m = REVIEWER_DIGEST_RE.search(tail)
+            k_val = digest_m.group("k") if digest_m else None
+            has_digest = bool(digest_m and (k_val is None or int(k_val) <= m_total))
+            has_any_sha = "sha256=" in tail
+            dash_m = re.search(r"—\s*(.+)$", tail)
+            has_paths = bool(dash_m and _reviewer_path_list(dash_m.group(1), min_items=max(1, n_read)))
+            if n_read > m_total:
+                gaps.append(f"в «Осмотрено» N={n_read} больше M={m_total}")
+            elif n_read < m_total:
+                if verdict_m and verdict_m.group(1) == "APPROVED":
+                    gaps.append(f"VERDICT: APPROVED запрещён при неполном осмотре ({n_read} из {m_total})")
+                if not REVIEWER_UNREAD_RE.search(tail):
+                    gaps.append("при N < M явно перечислите непрочитанные пути в «Осмотрено»")
+            elif m_total > 15:
+                if has_any_sha and not has_digest:
+                    gaps.append("некорректная компактная форма «Осмотрено» (sha256/since; литерал since=HEAD запрещён)")
+                elif not (has_digest or has_paths):
+                    gaps.append("при M > 15 и полном покрытии укажите компактный sha256 или перечислите все N путей после «—»")
+                elif has_digest and repo_path:
+                    base_ref = (digest_m.group("base1") or digest_m.group("base2") or "").rstrip(")")
+                    since_rev = (digest_m.group("since1") or digest_m.group("since2") or "").lower()
+                    gaps.extend(_verify_reviewer_digest_in_repo(repo_path, m_total, digest_m.group(1), base_ref, since_rev, k_val))
+            elif m_total > 0 and not has_paths:
+                gaps.append("при M <= 15 перечислите осмотренные файлы после «—»")
+    if not re.search(r"^Residual risks:", clean_text, re.M):
         gaps.append("нет строки «Residual risks: …»")
     return gaps
 
@@ -33300,7 +33712,7 @@ def main(argv=None):
     if opts.reviewer:
         if repo_explicit and not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
-        gaps = reviewer_gaps(text)
+        gaps = reviewer_gaps(text, repo_path=repo_path if repo_explicit else None)
         if opts.json:
             print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
                              ensure_ascii=False, indent=2))
@@ -33713,8 +34125,8 @@ def parse_leading_annotations(masked, raw, offsets, pos, end):
     return anns, i
 
 
-PACKAGE_RE = re.compile(r"(?m)^\s*package\s+([A-Za-z_][\w.]*)\s*;?")
-IMPORT_RE = re.compile(r"(?m)^\s*import\s+(static\s+)?([A-Za-z_][\w.*]*)(?:\s+as\s+\w+)?\s*;?")
+PACKAGE_RE = re.compile(r"(?m)^[ \t]*package[ \t]+([A-Za-z_][\w.]*)[ \t]*;?")
+IMPORT_RE = re.compile(r"(?m)^[ \t]*import[ \t]+(static[ \t]+)?([A-Za-z_][\w.*]*)(?:[ \t]+as[ \t]+\w+)?[ \t]*;?")
 
 JAVA_MODS = frozenset({
     "public", "protected", "private", "abstract", "final", "static",
@@ -34070,7 +34482,8 @@ def _try_parse_java_member(masked, raw, offsets, rel_path, pkg, owner, owner_q, 
             scan = match_balanced(masked, scan, "[", "]")
             continue
         if c == "@":
-            _, scan = parse_leading_annotations(masked, raw, offsets, scan, n)
+            _, next_scan = parse_leading_annotations(masked, raw, offsets, scan, n)
+            scan = next_scan if next_scan > scan else scan + 1
             continue
         if c.isalpha() or c in "_$":
             t, ni = read_ident(masked, scan)
@@ -34335,18 +34748,43 @@ LISTENER_ANNS = frozenset({"RabbitListener", "KafkaListener", "JmsListener"})
 ENDPOINT_ORDER = {"http": 0, "listener": 1, "scheduler": 2, "transactional": 3, "config": 4}
 FIRST_STR_RE = re.compile(r'"([^"]*)"')
 ATTR_PATH_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?"([^"]*)"')
+ATTR_REF_RE = re.compile(r'\b(?:path|value)\s*=\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\b')
+BARE_REF_RE = re.compile(r'^\s*(?:\{\s*)?([A-Za-z_$][\w$.]*)\s*(?:\})?\s*$')
+CONST_STR_RE = re.compile(r'\bString\s+([A-Za-z_$][\w$]*)\s*=\s*"([^"]*)"')
 
 
-def extract_mapping_path(args_raw):
+def _resolve_const_ref(ref, string_consts, owner=""):
+    parts = ref.split(".")
+    if len(parts) >= 2:
+        val = string_consts.get((parts[-2], parts[-1]))
+        if val is not None:
+            return val
+    if owner:
+        val = string_consts.get((owner, parts[-1]))
+        if val is not None:
+            return val
+    return string_consts.get(("", parts[-1]), "")
+
+
+def extract_mapping_path(args_raw, string_consts=None, owner=""):
     if not args_raw:
         return ""
     m = ATTR_PATH_RE.search(args_raw)
     if m:
         return m.group(1)
-    if "=" not in args_raw.split(",")[0]:
-        m2 = FIRST_STR_RE.search(args_raw)
+    first_seg = args_raw.split(",")[0]
+    if "=" not in first_seg:
+        m2 = FIRST_STR_RE.search(first_seg)
         if m2:
             return m2.group(1)
+        if string_consts:
+            mr = BARE_REF_RE.match(first_seg)
+            if mr:
+                return _resolve_const_ref(mr.group(1), string_consts, owner)
+    if string_consts:
+        mc = ATTR_REF_RE.search(args_raw)
+        if mc:
+            return _resolve_const_ref(mc.group(1), string_consts, owner)
     return ""
 
 
@@ -34358,7 +34796,60 @@ def join_http_paths(base_path, sub_path):
     return base_path.rstrip("/") + "/" + sub_path.lstrip("/")
 
 
+def _collect_meta_controllers(parsed_files):
+    string_consts = {}
+    unambiguous = {}
+    for pf in parsed_files:
+        if is_test_path(pf["file"]):
+            continue
+        raw_text = pf.get("raw", "")
+        type_names = [d["name"] for d in pf["decls"] if d["role"] in TYPE_ROLES]
+        primary_owner = type_names[0] if type_names else ""
+        if raw_text:
+            for m in CONST_STR_RE.finditer(raw_text):
+                cname, cval = m.group(1), m.group(2)
+                if primary_owner:
+                    string_consts[(primary_owner, cname)] = cval
+                unambiguous[cname] = "" if cname in unambiguous and unambiguous[cname] != cval else cval
+        for d in pf["decls"]:
+            if d["role"] in ("field", "constant") and d.get("signature"):
+                m = re.search(r'=\s*"([^"]*)"', d["signature"])
+                if m:
+                    cval = m.group(1)
+                    if d["owner"]:
+                        string_consts[(d["owner"], d["name"])] = cval
+                    unambiguous[d["name"]] = "" if d["name"] in unambiguous and unambiguous[d["name"]] != cval else cval
+    for cname, cval in unambiguous.items():
+        if cval:
+            string_consts[("", cname)] = cval
+    meta_controllers = {}
+    for pf in parsed_files:
+        if is_test_path(pf["file"]):
+            continue
+        for d in pf["decls"]:
+            if d["role"] in ("annotation", "interface") and (
+                "@interface" in d.get("signature", "") or "annotation" in d.get("modifiers", ())
+            ):
+                has_ctrl = any(a["name"] in CONTROLLER_ANNS for a in d["annotations"])
+                req = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
+                if has_ctrl or req is not None:
+                    bpath = extract_mapping_path(req["args"], string_consts, d["name"]) if req else ""
+                    meta_controllers[d["name"]] = (has_ctrl, bpath)
+    return string_consts, meta_controllers
+
+
+def _owner_base_path(anns, owner_name, string_consts, meta_controllers):
+    req = next((a for a in anns if a["name"] == "RequestMapping"), None)
+    if req is not None:
+        return extract_mapping_path(req["args"], string_consts, owner_name)
+    for a in anns:
+        if a["name"] in meta_controllers:
+            return meta_controllers[a["name"]][1]
+    return ""
+
+
 def run_endpoints(parsed_files, pkg_filter, max_items):
+    string_consts, meta_controllers = _collect_meta_controllers(parsed_files)
     entries = []
     for pf in parsed_files:
         if is_test_path(pf["file"]) or not package_matches(pf["package"], pkg_filter):
@@ -34368,15 +34859,16 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
         for d in pf["decls"]:
             target = f"{d['owner']}.{d['name']}" if d["owner"] else d["name"]
             if d["role"] in TYPE_ROLES:
-                ctrl_ann = next((a for a in d["annotations"] if a["name"] in CONTROLLER_ANNS), None)
+                ctrl_ann = next(
+                    (a for a in d["annotations"]
+                     if a["name"] in CONTROLLER_ANNS or (a["name"] in meta_controllers and meta_controllers[a["name"]][0])),
+                    None,
+                )
                 if ctrl_ann is not None:
-                    req_ann = next((a for a in d["annotations"] if a["name"] == "RequestMapping"), None)
-                    controllers[d["name"]] = (d, ctrl_ann, extract_mapping_path(req_ann["args"]) if req_ann else "")
+                    controllers[d["name"]] = (d, ctrl_ann, _owner_base_path(d["annotations"], d["name"], string_consts, meta_controllers))
             base_path = ""
             if d["role"] == "method":
-                req_owner = next((a for a in d["owner_annotations"] if a["name"] == "RequestMapping"), None)
-                if req_owner is not None:
-                    base_path = extract_mapping_path(req_owner["args"])
+                base_path = _owner_base_path(d["owner_annotations"], d["owner"] or "", string_consts, meta_controllers)
             for ann in d["annotations"]:
                 aname = ann["name"]
                 if d["role"] == "method" and aname in HTTP_METHOD_ANNS:
@@ -34386,7 +34878,7 @@ def run_endpoints(parsed_files, pkg_filter, max_items):
                         mm = re.search(r"\bRequestMethod\.([A-Z]+)\b", ann["args"])
                         if mm:
                             verb = mm.group(1)
-                    path = join_http_paths(base_path, extract_mapping_path(ann["args"]))
+                    path = join_http_paths(base_path, extract_mapping_path(ann["args"], string_consts, d["owner"] or ""))
                     entries.append({
                         "category": "http", "annotation": aname, "http_method": verb, "path": path,
                         "target": target, "file": d["file"], "line": d["line"],

@@ -671,8 +671,10 @@ REVIEWER_ROOT_FILES = frozenset({
     "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
 })
 REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
-    "yes", "no", "ok", "all", "none",
+    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
+    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
+    "ничего", "найдено", "пропущено",
+    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
 })
 
 
@@ -702,21 +704,37 @@ def _split_reviewer_paths(text):
     return items
 
 
+def _strip_reviewer_fences(text):
+    out, fence = [], None
+    for line in text.splitlines():
+        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = (marker[0], len(marker))
+                continue
+            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
+                fence = None
+                continue
+        if fence is None:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _is_valid_reviewer_path(item, was_ticked=False):
     if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
         return False
     if not any(ch.isalnum() for ch in item):
         return False
-    if item.lower() in REVIEWER_STUB_WORDS:
+    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
+    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
         return False
-    if was_ticked:
-        return True
-    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
+    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
 
 
 def looks_like_path_list(after_dash, min_items=1):
     cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
+    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
         return False
     cleaned = re.split(
         r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
@@ -736,11 +754,18 @@ def looks_like_path_list(after_dash, min_items=1):
 
 
 def reviewer_gaps(text):
+    text = _strip_reviewer_fences(text)
     missing = []
-    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)\s*$", text, re.M)
-    if not verdict_m:
+    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", text, re.M))
+    verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
+    if len(verdict_all) > 1:
+        missing.append("ровно одной строки «VERDICT: …» вне блоков кода")
+    elif not verdict_m:
         missing.append("строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", text, re.M))
+    if len(inspected_all) > 1:
+        missing.append("ровно одной строки «Осмотрено: …» вне блоков кода")
+    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
     line_body = inspected_m.group(1) if inspected_m else ""
     counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
     feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None
@@ -927,7 +952,7 @@ Build заменяет механизмы Claude Code, и задаёт прав�
 Роль `reviewer` отвечает в формате своей роли (`VERDICT: …`, нумерованные находки, `Осмотрено: файлы диффа N из M —
 <path>, …` при `M <= 15` или компактное `Осмотрено: файлы диффа M из M (sha256=<16 hex> по stop_gate.py --diff-digest
 <base>)` либо во 2-м раунде с `--since <round1_sha> --list` — `(sha256=<16 hex>, since=<rev>: K изменено)` при `M > 15` и `N == M`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>, …`; затем
-`Residual risks: …`; для карты пакетов, вызовов и точек входа доступен `gauntlet/tools/symbol_map.py`). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
+`Residual risks: …`; для карты пакетов, вызовов и точек входа доступен `gauntlet/tools/symbol_map.py` (на внешнем ревью чужой ветки/PR — только из доверенной базовой копии с `--repo <head>`, иначе `rg`/`git grep`)). Отчёт карточки и ревьюера проверяет на форму хук SubagentStop набора: без нужных строк он вернёт
 тебя доделать отчёт (не больше двух раз).
 
 ## 6. Известные сбои Grok и что с ними делать
@@ -1115,7 +1140,7 @@ model: inherit
 
 ## Чек-лист (покрой каждый пункт; в заголовке «Проверено» — покрытие N из 5)
 Начни с read-only индекса `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` (карта пакетов,
-`--endpoints`, `--symbol`, `--callers`), затем подтверждай детали через `git grep` и чтение файлов.
+`--endpoints`, `--symbol`, `--callers`; на внешнем ревью чужой ветки/PR запускай только из доверенной базовой копии с `--repo <head>`, иначе `rg`/`git grep`), затем подтверждай детали через `git grep` и чтение файлов.
 1. Точки входа среза: контроллеры, листенеры, планировщики, публичные методы сервисов — `файл:строка` каждой.
 2. Все вызовы изменяемого API: поиск по имени (`git grep -n '<имя>'`) и по ссылке (полное имя класса, ссылки на
    метод, бины в конфигурации, рефлексия, строки в YAML и properties). Для каждого поиска — команда и число

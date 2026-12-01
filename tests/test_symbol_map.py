@@ -485,6 +485,58 @@ class Holder(val b: CheckRule) : Comparable<Holder> {
         self.assertEqual(c4, 0, err4)
         self.assertEqual([i["name"] for i in json.loads(out4)["items"]], ["afterAngles"])
 
+    def test_malformed_annotation_interface_large_blank_prefix_and_composed_endpoint_constants(self):
+        import time
+        kit.write(
+            os.path.join(self.repo, "core/src/main/java/com/example/billing/domain/BrokenAnnot.java"),
+            "package com.example.billing.domain;\n"
+            "public class BrokenAnnot {\n"
+            "    @interface {}\n"
+            "    public int okAfterBroken() { return 1; }\n"
+            "}\n",
+        )
+        kit.write(
+            os.path.join(self.repo, "core/src/main/java/com/example/billing/domain/ManyBlanks.java"),
+            "package com.example.billing.domain;\n"
+            + ("\n" * 30000)
+            + "import java.util.List;\npublic class ManyBlanks {}\n",
+        )
+        kit.write(
+            os.path.join(self.repo, "core/src/main/java/com/example/billing/web/InternalApi.java"),
+            "package com.example.billing.web;\n"
+            "import org.springframework.web.bind.annotation.*;\n"
+            "@RestController\n"
+            "@RequestMapping(path = InternalApi.BASE_PATH)\n"
+            "public @interface InternalApi {\n"
+            "    String BASE_PATH = \"/internal/v1\";\n"
+            "}\n",
+        )
+        kit.write(
+            os.path.join(self.repo, "core/src/main/java/com/example/billing/web/InternalItemController.java"),
+            "package com.example.billing.web;\n"
+            "import org.springframework.web.bind.annotation.*;\n"
+            "@InternalApi\n"
+            "public class InternalItemController {\n"
+            "    @GetMapping(\"/items/{id}\")\n"
+            "    public String get(String id) { return id; }\n"
+            "}\n",
+        )
+        t0 = time.monotonic()
+        c_sym, out_sym, err_sym = self.run_tool("--symbol", "okAfterBroken", "--json")
+        elapsed = time.monotonic() - t0
+        self.assertEqual(c_sym, 0, err_sym)
+        self.assertLess(elapsed, 3.0, f"symbol_map took {elapsed:.2f}s on malformed @interface + 30k blank lines")
+        self.assertEqual([i["name"] for i in json.loads(out_sym)["items"]], ["okAfterBroken"])
+
+        c_ep, out_ep, err_ep = self.run_tool("--endpoints", "--json")
+        self.assertEqual(c_ep, 0, err_ep)
+        ep_hits = [
+            (i["category"], i["http_method"], i["path"], i["target"])
+            for i in json.loads(out_ep)["items"]
+            if i["target"] == "InternalItemController.get"
+        ]
+        self.assertEqual(ep_hits, [("http", "GET", "/internal/v1/items/{id}", "InternalItemController.get")])
+
 
 if __name__ == "__main__":
     unittest.main()

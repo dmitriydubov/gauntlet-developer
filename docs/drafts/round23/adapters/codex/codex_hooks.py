@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -80,11 +81,16 @@ def project():
 
 def ask_guard(event):
     """Решение guard.py набора на одно событие: пустая строка - разрешено."""
-    try:
-        done = subprocess.run([sys.executable, "-I", os.path.join(project(), "gauntlet", "hooks", "guard.py")],
-                              input=json.dumps(event), capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
+    guard_py = os.path.join(project(), "gauntlet", "hooks", "guard.py")
+    if not os.path.isfile(guard_py):
         return ""
+    try:
+        done = subprocess.run([sys.executable, "-I", "-B", guard_py],
+                              input=json.dumps(event), capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return deny("превышен бюджет времени проверки guard.py (60 с); упростите команду")
+    except (OSError, subprocess.SubprocessError) as e:
+        return deny(f"сбой запуска guard.py ({type(e).__name__})")
     return done.stdout.strip()
 
 
@@ -174,8 +180,11 @@ def guard_spawn(caller, args):
 
 
 _GUARD_CACHE = {}
-_INTERACTIVE_INFO_FLAGS = frozenset({"--version", "--help", "-h"})
-_WRAPPER_FALLBACK = frozenset({"env", "sudo", "command", "exec", "nohup", "time"})
+_SHELL_NAMES = frozenset({"bash", "sh", "dash", "zsh", "ksh", "csh", "tcsh", "ash", "fish"})
+_INTERACTIVE_INFO_FLAGS = frozenset({"--version", "--help"})
+_WRAPPER_FALLBACK = frozenset({"env", "sudo", "command", "exec", "nohup", "time", "stdbuf"})
+_STDIN_FORWARDERS = frozenset({"cat", "tee", "pv"})
+JUDGE_SECONDS = 20
 
 
 def load_guard_module():
@@ -200,6 +209,8 @@ def load_guard_module():
 
 def _is_info_query(cmd, args, guard_mod):
     if any(a in _INTERACTIVE_INFO_FLAGS for a in args):
+        return True
+    if cmd not in _SHELL_NAMES and "-h" in args:
         return True
     is_py = cmd == "python" or (guard_mod.PYTHON_VERSIONED.match(cmd) if guard_mod else re.match(r"^python[23](?:\.\d+)?$", cmd))
     if is_py and any(a in ("-V", "-VV") for a in args):
@@ -246,9 +257,6 @@ def _inspect_input_redirects(stage):
                 k = j
                 while k < n and stage[k] not in " \t\n;&|<>()":
                     k += 1
-                fd = stage[j:k]
-                if fd not in ("0", "-"):
-                    return True, stage
                 out.append(" ")
                 i = k
                 continue
@@ -260,7 +268,7 @@ def _inspect_input_redirects(stage):
             while k < n and stage[k] not in " \t\n;&|<>()":
                 k += 1
             target = stage[j:k].strip("'\"")
-            if target and target != "/dev/tty":
+            if target and target not in ("/dev/tty", "/dev/stdin") and not target.startswith(("/dev/fd/", "/proc/self/fd/", "/proc/fd/")):
                 return True, stage
             out.append(" ")
             i = k
@@ -326,7 +334,7 @@ def _explicit_repl_flag(cmd, args, guard_mod):
         i = 0
         while i < len(args):
             a = args[i]
-            if a == "--":
+            if a in ("--", "-") or not a.startswith("-"):
                 break
             if a == "--interactive":
                 return True
@@ -336,6 +344,8 @@ def _explicit_repl_flag(cmd, args, guard_mod):
             if a.startswith("-") and not a.startswith("--"):
                 if "i" in a[1:]:
                     return True
+                if any(ch in ("e", "p") for ch in a[1:]):
+                    return False
             i += 1
     return False
 
@@ -351,25 +361,51 @@ def is_interactive_shell(command):
         for stmt in guard_mod.STATEMENT_END.split(neutral):
             raw_stmt = guard_mod.raw_of(stmt, neutral, code)
             pts = guard_mod.pipe_points(raw_stmt)
-            first_stage = _strip_leading_shell_syntax(raw_stmt[:pts[0]] if pts else raw_stmt)
-            if not first_stage:
-                continue
-            has_file_in, first_stage = _inspect_input_redirects(first_stage)
-            if has_file_in:
-                continue
-            words = guard_mod.words_of(first_stage)
-            if not words:
-                continue
-            cmd, args = os.path.basename(words[0]), words[1:]
-            if _is_info_query(cmd, args, guard_mod):
-                continue
-            if _explicit_repl_flag(cmd, args, guard_mod):
-                return True
-            if guard_mod.reads_stdin_program(words):
-                return True
-            if cmd in ("fish", "irb") and not any(a in ("-c", "--command") for a in args) \
-                    and not [a for a in args if not a.startswith("-")]:
-                return True
+            bounds = [0, *pts, len(raw_stmt)]
+            stages = [raw_stmt[bounds[k]:bounds[k + 1]].lstrip("|") for k in range(len(bounds) - 1)]
+            stdin_live = True
+            for raw_stage in stages:
+                stage_str = _strip_leading_shell_syntax(raw_stage)
+                if not stage_str:
+                    stdin_live = False
+                    continue
+                has_file_in, stage_str = _inspect_input_redirects(stage_str)
+                if has_file_in:
+                    stdin_live = False
+                    continue
+                words = guard_mod.words_of(stage_str)
+                if not words:
+                    stdin_live = False
+                    continue
+                uw = list(words)
+                while uw and (re.match(r"^\w+=", uw[0]) or os.path.basename(uw[0]) in _WRAPPER_FALLBACK):
+                    w0 = os.path.basename(uw.pop(0))
+                    if w0 in _WRAPPER_FALLBACK:
+                        while uw and uw[0].startswith("-") and uw[0] != "-":
+                            uw.pop(0)
+                if not uw:
+                    stdin_live = False
+                    continue
+                cmd, args = os.path.basename(uw[0]), uw[1:]
+                if _is_info_query(cmd, args, guard_mod):
+                    stdin_live = False
+                    continue
+                if stdin_live:
+                    if _explicit_repl_flag(cmd, args, guard_mod):
+                        return True
+                    if guard_mod.reads_stdin_program(uw):
+                        return True
+                    if cmd in ("fish", "irb") and not any(a in ("-c", "--command") for a in args) \
+                            and not [a for a in args if not a.startswith("-")]:
+                        return True
+                if stdin_live and cmd in _STDIN_FORWARDERS:
+                    if cmd == "tee":
+                        stdin_live = True
+                    else:
+                        pos_args = [a for a in args if not a.startswith("-") or a == "-"]
+                        stdin_live = (not pos_args or "-" in pos_args)
+                else:
+                    stdin_live = False
         return False
     cleaned = _strip_leading_shell_syntax(command)
     has_file_in, cleaned = _inspect_input_redirects(cleaned)
@@ -394,9 +430,31 @@ def is_interactive_shell(command):
         and not [a for a in args if not a.startswith("-")]
 
 
+class _JudgeTimeout(Exception):
+    pass
+
+
 def guard(event):
     if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
         return ""
+    use_alarm = hasattr(signal, "SIGALRM")
+    prev_handler = None
+    if use_alarm:
+        def _on_alarm(_sig, _frm):
+            raise _JudgeTimeout()
+        prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
+        signal.alarm(JUDGE_SECONDS)
+    try:
+        return _guard_inner(event)
+    except _JudgeTimeout:
+        return deny(f"превышен бюджет времени разбора команды ({JUDGE_SECONDS} с); упростите команду")
+    finally:
+        if use_alarm:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, prev_handler)
+
+
+def _guard_inner(event):
     caller = event.get("agent_type") or ""
     if READ_ONLY_AGENTS.match(caller):
         event = dict(event, agent_type="reviewer")
@@ -515,8 +573,10 @@ REVIEWER_ROOT_FILES = frozenset({
     "CODEOWNERS", "LICENSE", "NOTICE", "VERSION", "gradlew", "gradlew.bat",
 })
 REVIEWER_STUB_WORDS = frozenset({
-    "да", "нет", "ок", "все", "всё", "проверено", "прочитано", "осмотрено",
-    "yes", "no", "ok", "all", "none",
+    "да", "нет", "ок", "все", "всё", "проверено", "проверены", "прочитано", "прочитаны", "прочитал",
+    "осмотрено", "осмотрены", "осмотрел", "файлы", "диффа", "полностью", "целиком", "внимательно",
+    "ничего", "найдено", "пропущено",
+    "yes", "no", "ok", "all", "none", "read", "checked", "reviewed", "everything", "nothing",
 })
 
 
@@ -546,21 +606,37 @@ def _split_reviewer_paths(text):
     return items
 
 
+def _strip_reviewer_fences(text):
+    out, fence = [], None
+    for line in text.splitlines():
+        m = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = (marker[0], len(marker))
+                continue
+            if marker[0] == fence[0] and len(marker) >= fence[1] and not line[m.end():].strip():
+                fence = None
+                continue
+        if fence is None:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _is_valid_reviewer_path(item, was_ticked=False):
     if not item or item.endswith(".") or not REVIEWER_PATH_CHARS_RE.fullmatch(item):
         return False
     if not any(ch.isalnum() for ch in item):
         return False
-    if item.lower() in REVIEWER_STUB_WORDS:
+    tokens = [w.strip(".,:;!()[]{}-—") for w in item.lower().split()]
+    if not tokens or any(t in REVIEWER_STUB_WORDS for t in tokens):
         return False
-    if was_ticked:
-        return True
-    return "/" in item or bool(REVIEWER_EXT_RE.search(item)) or item in REVIEWER_ROOT_FILES
+    return bool(was_ticked or "/" in item or REVIEWER_EXT_RE.search(item) or item in REVIEWER_ROOT_FILES)
 
 
 def looks_like_path_list(after_dash, min_items=1):
     cleaned = after_dash.strip()
-    if not cleaned or re.match(r"^(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
+    if not cleaned or re.match(r"^(?:`+\s*)?(?:не\s+прочитан|непрочитан|unread|нет\b|все\b|всё\b|none\b)", cleaned, re.I):
         return False
     cleaned = re.split(
         r"[;,]\s*(?:фичи\b|политика\s+архитектуры\b|сверка\s+источников\b)",
@@ -580,11 +656,18 @@ def looks_like_path_list(after_dash, min_items=1):
 
 
 def reviewer_gaps(text):
+    text = _strip_reviewer_fences(text)
     gaps = []
+    verdict_all = list(re.finditer(r"^VERDICT:[ \t]*(.*)$", text, re.M))
     verdict_m = re.search(r"^VERDICT: (APPROVED|CHANGES REQUESTED)[ \t]*$", text, re.M)
-    if not verdict_m:
+    if len(verdict_all) > 1:
+        gaps.append("несколько строк «VERDICT: …» вне блоков кода")
+    elif not verdict_m:
         gaps.append("нет строки «VERDICT: APPROVED | CHANGES REQUESTED»")
-    inspected_m = re.search(r"^Осмотрено:[ \t]*(.*)$", text, re.M)
+    inspected_all = list(re.finditer(r"^Осмотрено:[ \t]*(.*)$", text, re.M))
+    if len(inspected_all) > 1:
+        gaps.append("несколько строк «Осмотрено: …» вне блоков кода")
+    inspected_m = inspected_all[0] if len(inspected_all) == 1 else None
     line_body = inspected_m.group(1) if inspected_m else ""
     counts_m = re.search(r"файлы\s+диффа\s+(\d+)\s+из\s+(\d+)\b(.*)$", line_body, re.I) if inspected_m else None
     feat_m = re.search(r"фичи\s+(\d+)\s+из\s+(\d+)\b", line_body, re.I) if inspected_m else None

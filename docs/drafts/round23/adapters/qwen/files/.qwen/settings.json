@@ -87,7 +87,12 @@
       "Bash(python3 gauntlet/tools/prose_check.py *)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\" *)",
       "Bash(python3 gauntlet/tools/symbol_map.py *)",
-      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\" *)"
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\" *)",
+      "Bash(python3 gauntlet/tools/docs_registry.py *)",
+      "Bash(python3 -B gauntlet/tools/docs_registry.py *)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\" *)",
+      "Bash(python3 -B gauntlet/tools/symbol_map.py *)",
+      "Bash(python3 -B gauntlet/tools/prose_check.py *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.14.1: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.14.2: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят и тестами не запускаются. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.14.1 (2026-11-30)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.14.2 (2026-11-30)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,28 @@
 
 ## Ревизии
 
+- **4.14.2 (2026-11-30)** — патч-релиз по итогам 4-стороннего адверсарного ревью выкатки 4.14.1 в рабочий проект
+  (`Codex`, `Astra`, `Grok`, `Claude Opus`): в `PitImpact.java` добавлены нисходящая инвалидация вызываемых методов (`propagateDownwardFrom` по графам базы и головы)
+  при изменении или удалении вызывающего метода (не позволяет урезанному caller-методу скрыть выживший мутант в неизменившемся
+  callee при пропуске старой истории PIT) и привязка методов с рефлексивными вызовами (`java.lang.reflect.*`, `MethodHandle*`,
+  `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/`getConstructor*`/`newInstance`) к дайджесту всех классов модуля;
+  в `pit.gradle` в `pitest.doFirst` до `finalizeValue()` принудительно сбрасываются любые ленивые `Provider` на
+  `historyInputLocation` / `historyOutputLocation` / `enableDefaultIncrementalAnalysis` (закрывая подмену пути на этапе
+  `finalizeValue()`), а документация `README.md`/`REFERENCE.md` уточнена по детектору разделяемых тестовых
+  классов, `gauntletQuick` и AOT JAR (`mtime = 0`, перезапись 0-байтовых JAR и length-prefixed дайджест в `jvm.gradle`);
+  в `checks.gradle` `gauntletInfo` выводит эффективные значения `pit.history`, `pit.methodImpact` и `gherkin.aot`
+  (`false (CI)` / `false (scope=all)`); в `guard.py` (`selftest.py`: `5347` → `5377`) исправлен
+  обход `within(r, "/")` при монтировании/копировании корня ФС (`docker run -v /:/host`, `docker cp … /`, `docker build -o /`),
+  закрыты `docker compose up`/`run`/`create`, `podman play kube` и проброс `docker.sock`/`podman.sock`/`containerd.sock`,
+  а в `README.md:408` пример `rm -rf build` заменён на `./gradlew clean`; в `symbol_map.py` устранены бесконечный цикл на
+  некорректном `@interface {}` и квадратичный `IMPORT_RE`, добавлено разрешение констант в мета-аннотациях Spring (`@InternalApi`),
+  а в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска `symbol_map.py` на чужой ветке/PR только
+  из доверенной базовой копии с `--repo`; в `docs_registry.py` пустой реестр (`0/0`) завершается кодом `1`, отсечены
+  пунктуационные заглушки (`…`, `?`, `–`), добавлены правила `allow` в `.claude/settings.json`, Antigravity и Qwen;
+  в `report_check.py` исправлен Unicode `isdigit()` на `--max-items`, а `--reviewer` (и хуки Codex/Grok) пропускает fenced-блоки,
+  отклоняет дубли `VERDICT:`/`Осмотрено:` и прозу в обратных кавычках и при наличии `--repo` сверяет `sha256`/`since` с реальным
+  `git`; в адаптерах закрыты `"~/.gradle/.tmp" = "write"` и линейный разбор `ARGV_EXEC` + `signal.alarm(20)` + интерактивные
+  пайпы/редиректы оболочки в Codex и маршрутизация `Stop` по `cwd` + fail-closed `PreToolUse` при ненулевом коде в Antigravity.
 - **4.14.1 (2026-11-30)** — патч-релиз по итогам перекрёстной проверки выкатки 4.14.0 в рабочий проект:
   в `pit.gradle` `<pitEnvStamp>` хеширует `.class` из `sourceSets.main.output.classesDirs` и все вложенные/анонимные
   тестовые `.class` (`$`), а после `TIMED_OUT`/`MEMORY_ERROR` история PIT удаляется (`outputs.upToDateWhen`, `doFirst`,

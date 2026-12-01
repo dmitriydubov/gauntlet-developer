@@ -790,6 +790,7 @@ class AllowlistTest(unittest.TestCase):
             "python3 gauntlet/tools/symbol_map.py --module /etc --endpoints",
             "python3 gauntlet/tools/symbol_map.py --max-items 0 --endpoints",
             "python3 gauntlet/tools/symbol_map.py --max-items 2001 --endpoints",
+            "python3 gauntlet/tools/symbol_map.py --max-items ² --endpoints",
             "python3 gauntlet/tools/symbol_map.py --unknown-flag",
             "python3 gauntlet/tools/symbol_map.py positional.java",
             "python3 gauntlet/tools/symbol_map.py --endpoints > /tmp/out.txt",
@@ -1529,6 +1530,12 @@ class HookTest(Base):
             ("prose-not-paths", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — все файлы прочитаны\nResidual risks: нет\n", 1),
             ("prose-trailing-dot", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — прочитал внимательно.\nResidual risks: нет\n", 1),
             ("stub-word-provereno", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — проверено\nResidual risks: нет\n", 1),
+            ("ticked-stub-phrase", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — `всё прочитано`\nResidual risks: нет\n", 1),
+            ("fenced-decoy",
+             "```\nVERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — a.java, b.java\nResidual risks: нет\n```\n"
+             "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 2 — a.java\nResidual risks: нет\n", 1),
+            ("dup-verdict", "VERDICT: APPROVED\nVERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 1 из 1 — a.java\nResidual risks: нет\n", 1),
+            ("dup-inspected", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — a.java\nОсмотрено: файлы диффа 0 из 1\nResidual risks: нет\n", 1),
         ):
             with self.subTest(label=label):
                 rep = kit.write(os.path.join(self.tmp, f"rev-{label}.md"), body)
@@ -1538,6 +1545,48 @@ class HookTest(Base):
                 self.assertEqual(r.returncode, expect_rc, r.stdout + r.stderr)
                 data = json.loads(r.stdout)
                 self.assertEqual(data["ok"], expect_rc == 0)
+
+        # Verify --reviewer --repo <git_repo> cross-checks sha256 and since=<sha> against real git history
+        import re
+        digest_repo = os.path.join(self.tmp, "digest-repo")
+        os.makedirs(digest_repo)
+        for cmd in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "t"]):
+            subprocess.run(["git", *cmd], cwd=digest_repo, check=True)
+        kit.write(os.path.join(digest_repo, "README.md"), "base\n")
+        subprocess.run(["git", "add", "README.md"], cwd=digest_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=digest_repo, check=True)
+        subprocess.run(["git", "checkout", "-q", "-b", "feat/many"], cwd=digest_repo, check=True)
+        for idx in range(16):
+            kit.write(os.path.join(digest_repo, f"src/F{idx}.java"), f"class F{idx} {{}}\n")
+        subprocess.run(["git", "add", "-A"], cwd=digest_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "round 1"], cwd=digest_repo, check=True)
+        r1_sha = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=digest_repo,
+                                capture_output=True, text=True, check=True).stdout.strip()
+        kit.write(os.path.join(digest_repo, "src/F0.java"), "class F0 { int x = 1; }\n")
+        subprocess.run(["git", "add", "src/F0.java"], cwd=digest_repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "round 2"], cwd=digest_repo, check=True)
+        sg_py = os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py")
+        sg_out = subprocess.run([sys.executable, "-I", "-B", sg_py, "--diff-digest", "main", "--since", r1_sha],
+                                cwd=digest_repo, capture_output=True, text=True, check=True).stdout.strip()
+        real_sha = re.search(r"sha256=([0-9a-f]{16})", sg_out).group(1)
+
+        good_repo_rep = kit.write(
+            os.path.join(self.tmp, "rev-repo-good.md"),
+            f"VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 (sha256={real_sha}, since={r1_sha}: 1 изменено по stop_gate.py --diff-digest main --since {r1_sha})\nResidual risks: нет\n",
+        )
+        r_good = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", digest_repo, good_repo_rep],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(r_good.returncode, 0, r_good.stdout + r_good.stderr)
+
+        for bad_label, bad_body in (
+            ("forged-sha", f"VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 (sha256=deadbeefdeadbeef по stop_gate.py --diff-digest main)\nResidual risks: нет\n"),
+            ("non-ancestor-since", f"VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 (sha256={real_sha}, since=deadbeefdead: 1 изменено)\nResidual risks: нет\n"),
+        ):
+            with self.subTest(repo_check=bad_label):
+                bad_rep = kit.write(os.path.join(self.tmp, f"rev-repo-{bad_label}.md"), bad_body)
+                r_bad = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", digest_repo, bad_rep],
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                self.assertEqual(r_bad.returncode, 1, r_bad.stdout + r_bad.stderr)
 
         valid_rep = kit.write(os.path.join(self.tmp, "rev-valid.md"),
                               "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — docs/Оплата.md\nResidual risks: нет\n")

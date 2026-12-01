@@ -3,6 +3,81 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.14.2 — 2026-11-30
+
+Патч-релиз по итогам 4-стороннего перекрёстного ревью выкатки 4.14.1 (`Codex`, `Astra`, `Grok`, `Claude Opus`):
+усилены пометодный граф `PitImpact` (обратная инвалидация callee при правке caller и константная рефлексия),
+проверка ленивых провайдеров в `pit.gradle`, защита Docker и корневого `/` в `guard.py`, отчёт `gauntletInfo` в CI,
+парсеры `symbol_map.py`, `docs_registry.py` и `report_check.py --reviewer`, а также хуки и песочницы адаптеров.
+
+### Что изменилось
+
+- **Пометодный анализ `PitImpact.java` (`gauntlet/tools/pit/PitImpact.java`, `tests/test_pit_impact.py`):**
+  - Добавлено нисходящее распространение инвалидации от изменившихся и удалённых методов (`propagateDownwardFrom` по графам
+    вызовов базы и головы): если caller `total(x)` ослабил использование результата неизменившегося
+    `addOne(x)` (или удалил вызов/сам caller), `addOne(x)` больше не попадает в `unchanged-methods.tsv` и мутируется заново.
+  - Добавлено консервативное включение общего дайджеста классов модуля (`REFLECT:<allClassesDigest>`) в сигнатуру методов,
+    вызывающих API рефлексии (`java/lang/reflect/*`, `MethodHandle*`, `VarHandle`, `Class#forName`/`getMethod*`/`getField*`/
+    `getConstructor*`/`newInstance`).
+- **Модули Gradle (`gauntlet/gradle/{pit,jvm,checks}.gradle`, `gauntlet/{README,REFERENCE}.md`):**
+  - В `pit.gradle` в `pitest.doFirst` перед `finalizeValue()` принудительно отцепляются проектные ленивые `Provider`
+    (`historyInputLocation.set((File) null)`, `historyOutputLocation.set((File) null)`, `enableDefaultIncrementalAnalysis.set(false)`),
+    исключая отложенную подмену пути истории на этапе `finalizeValue()`; документация `README.md` и `REFERENCE.md`
+    синхронизирована с байткод-детектором разделяемых классов в `src/test` и составом `gauntletQuick`.
+  - В `jvm.gradle` дайджест каталога для AOT JAR кодирует длины относительного пути и содержимого файла (исключая коллизии
+    конкатенации), перезаписывает повреждённые 0-байтовые JAR и фиксирует `mtime = 0` в `REFERENCE.md`.
+  - В `checks.gradle` `gauntletInfo` печатает эффективные значения ускорителей (`pit.history`, `pit.methodImpact`, `gherkin.aot`)
+    с указанием `false (CI)` / `false (scope=all)`.
+- **Защита `guard.py` и `selftest.py` (`5347` → `5377` проверок):**
+  - В `within(path, root)` устранено возвращение `None` для предка защищённого пути (`path == "/"` и родительских каталогов
+    репозитория в `_docker_mounts`, `_docker_cp_violation`, `_docker_build_output_violation`): блокируются `-v /:/host`,
+    `--mount type=bind,src=/,dst=/host`, `docker cp … /` и `docker build -o /`.
+  - В `_docker_mounts` добавлены блокировка `docker compose` / `docker-compose` (`up`, `run`, `create`, `start`, `restart`),
+    `podman play kube` / `podman kube play` и проброса сокетов демонов (`docker.sock`, `podman.sock`, `containerd.sock`,
+    `crio.sock`), при сохранении разрешения на штатные `docker info`, `docker ps` и Testcontainers.
+  - В `gauntlet/README.md` пример очистки скомпилированных инструментов заменён с `rm -rf build` на `./gradlew clean`.
+- **Инструменты проверки (`gauntlet/tools/{symbol_map,docs_registry,report_check}.py`, `.claude/{settings.json,agents/reviewer.md}`,
+  `gauntlet/{subagents.md,install.sh}`):**
+  - `symbol_map.py`: исправлены зацикливание на некорректном `@interface {}` и квадратичный откат `IMPORT_RE`, добавлено
+    разрешение констант `Class.CONST` в мета-аннотациях контроллеров (`@InternalApi` → `@RequestMapping(path = InternalApi.BASE_PATH)`);
+    в `subagents.md`, `reviewer.md` и всех пяти адаптерах закреплено правило запуска на чужой ветке/PR только из доверенной
+    базовой копии с `--repo <копия>`.
+  - `docs_registry.py`: пустой реестр (`0/0`) возвращает код `1` (`ok: False`), пунктуационные заглушки (`source: …`, `quote: ?`,
+    `–`) отклоняются как `INVALID`; в `.claude/settings.json` добавлено разрешение `python3 -B gauntlet/tools/*`.
+  - `report_check.py`: `--max-items` проверяется ASCII-регуляркой вместо `str.isdigit()`; режим `--reviewer` (и парсеры хуков
+    Codex/Grok) игнорирует fenced-блоки кода, отклоняет дублирующиеся строки `VERDICT:`/`Осмотрено:` и прозу в обратных
+    кавычках (`` `всё прочитано` ``), а при переданном `--repo <git_repo>` сверяет `sha256` с `stop_gate.py --diff-digest`
+    и проверяет историю коммита `since=<sha>`.
+- **Адаптеры пяти вендоров (`docs/drafts/round23/adapters/*`):**
+  - Codex: добавлен `"~/.gradle/.tmp" = "write"` в `.codex/config.toml`; в `codex_hooks.py` убран экспоненциальный откат
+    в `ARGV_EXEC`, добавлены `signal.alarm(20)` и таймаут `15` с на `ask_guard`, закрыты обходы интерактивного shell
+    (`bash --norc -i -h`, `cat | bash`, `tee … | bash`, `bash </dev/stdin`, `bash <&3`) без блокировки `node build.js -i`
+    и одноразовых скриптов `printf … | bash` / `cat script.sh | bash`.
+  - Antigravity (Gemini): в `.agents/hooks.json` и `.agents/agents/*/hooks.json` `PreToolUse` возвращает fail-closed `deny`
+    при любом ненулевом коде возврата во втором workspace, а `Stop`/`SubagentStop` выбирает workspace по самому длинному
+    совпадению `event["cwd"]`; в `settings.permissions.json` и `.qwen/settings.json` добавлены `allow`-правила для
+    `docs_registry.py` и `python3 -B gauntlet/tools/*`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.14.1), байт | Стало (4.14.2), байт |
+|---|---:|---:|
+| `.claude/agents/reviewer.md` | 15652 | 15930 |
+| `.claude/settings.json` | 3822 | 4067 |
+| `gauntlet/README.md` | 168286 | 168396 |
+| `gauntlet/REFERENCE.md` | 44509 | 44704 |
+| `gauntlet/gradle/checks.gradle` | 15676 | 16050 |
+| `gauntlet/gradle/jvm.gradle` | 25878 | 26270 |
+| `gauntlet/gradle/pit.gradle` | 28651 | 29092 |
+| `gauntlet/hooks/guard.py` | 159678 | 168552 |
+| `gauntlet/hooks/selftest.py` | 206543 | 208288 |
+| `gauntlet/install.sh` | 25056 | 25284 |
+| `gauntlet/subagents.md` | 75689 | 75924 |
+| `gauntlet/tools/docs_registry.py` | 19617 | 19784 |
+| `gauntlet/tools/pit/PitImpact.java` | 73045 | 76904 |
+| `gauntlet/tools/report_check.py` | 107550 | 111622 |
+| `gauntlet/tools/symbol_map.py` | 47530 | 51078 |
+
 ## Ревизия 4.14.1 — 2026-11-30
 
 Патч-релиз по итогам перекрёстной проверки выкатки 4.14.0 в рабочий проект:

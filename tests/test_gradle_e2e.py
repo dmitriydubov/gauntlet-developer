@@ -3294,6 +3294,14 @@ class PitMethodImpact(GradleCase):
         self.assertIn("SURVIVED    com.example.service.domain.Bar:", r.out)
         self.assertNotIn("SURVIVED    com.example.service.domain.Foo:", r.out)
 
+        r_info_ci = self.gradle("gauntletInfo", env={"CI": "true"})
+        self.assert_build(r_info_ci, True)
+        self.assertIn("accelerators : pit.history=false (CI), pit.methodImpact=false (CI), gherkin.aot=false (CI)", r_info_ci.out)
+
+        r_info_all = self.gradle("gauntletInfo", "-Pgauntlet.scope=all")
+        self.assert_build(r_info_all, True)
+        self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all), gherkin.aot=auto", r_info_all.out)
+
 
 if __name__ == "__main__":
     unittest.main()

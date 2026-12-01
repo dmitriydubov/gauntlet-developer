@@ -86,7 +86,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (250637 байт)
 - `gauntlet/hooks/session_start.sh` (6171 байт)
-- `gauntlet/hooks/stop_gate.py` (61788 байт)
+- `gauntlet/hooks/stop_gate.py` (62161 байт)
 - `gauntlet/install.sh` (25360 байт)
 - `gauntlet/subagents.md` (77818 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -115,7 +115,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (46438 байт)
+- `gauntlet/tools/prose_check.py` (46556 байт)
 - `gauntlet/tools/report_check.py` (118978 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 
@@ -18309,6 +18309,10 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
                 tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-digest-idx-")
                 tmp_idx = os.path.join(tmp_dir_path, "index")
                 shutil.copyfile(idx_src, tmp_idx)
+                # with the index's own timestamps: git re-reads the content of a file whose mtime is not older than
+                # the index (a "racily clean" entry). A copy stamped now lost that, and an edit of the same size made
+                # in the second of the last index write read as unchanged a second later
+                shutil.copystat(idx_src, tmp_idx)
                 diff_env["GIT_INDEX_FILE"] = tmp_idx
             except OSError:
                 if tmp_dir_path:
@@ -32897,6 +32901,7 @@ def discover_docs_for_base(repo_root, base_ref, modules):
                 tmp_dir_path = tempfile.mkdtemp(prefix="gauntlet-prose-idx-")
                 tmp_idx = os.path.join(tmp_dir_path, "index")
                 shutil.copyfile(idx_src, tmp_idx)
+                shutil.copystat(idx_src, tmp_idx)   # the index's timestamps keep git's check of racily clean entries
             except OSError:
                 if tmp_dir_path:
                     shutil.rmtree(tmp_dir_path, ignore_errors=True)

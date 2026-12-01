@@ -222,6 +222,25 @@ class ProseCheckTest(unittest.TestCase):
         r_abbrev = self.run_prose("--rep", self.repo, "README.md")
         self.assertEqual(r_abbrev.returncode, 2)
 
+    def test_base_sees_a_same_size_edit_made_in_the_second_of_the_last_index_write(self):
+        """--base lists the changed documents with a copy of the index; a copy stamped now dropped git's re-read of
+        racily clean entries, and a same-size edit made in the second of the last index write was not checked."""
+        import time
+        doc = kit.write(os.path.join(self.repo, "docs", "notes.md"), "# Заметки\n\nСм. ветку aaaaaa/bbbb.\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "docs")
+        git(self.repo, "checkout", "-q", "-b", "feat/docs")
+        git(self.repo, "reset", "-q", "--hard", "HEAD")
+        stamp = os.stat(doc)
+        kit.write(doc, "# Заметки\n\nСм. ветку origin/main.\n")       # the same size in bytes, a trace of rule 15
+        self.assertEqual(os.stat(doc).st_size, stamp.st_size)
+        os.utime(doc, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        os.utime(os.path.join(self.repo, ".git", "index"), ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        time.sleep(1.1)
+        r = self.run_prose("--base", "main")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("docs/notes.md", r.stdout)
+
     def test_contour_exclusions_docs_build_subdir_base_broken_links_and_symlink_escape(self):
         outside_secret = kit.write(
             os.path.join(self.tmp.name, "outside_secret.md"),

@@ -758,6 +758,32 @@ class VerifyGreenCli(HookCase):
                 self.assertEqual(r_bad.returncode, 2, f"expected exit 2 for {bad_args}: {r_bad.stdout}{r_bad.stderr}")
                 self.assertTrue(r_bad.stderr.strip(), f"expected diagnostic on stderr for {bad_args}")
 
+    def test_diff_digest_since_sees_a_same_size_edit_made_in_the_second_of_the_last_index_write(self):
+        """git re-reads a file whose mtime is not older than the index ("racily clean"). --diff-digest diffs against a
+        copy of the index; stamped with the time of the copy, the copy lost that check, and an edit that kept the
+        size and landed in the second of the last index write was UNCHANGED a second later (revision 4.15)."""
+        import time
+        p = Project(self.tmp.name)
+        p.git("branch", "base-branch")
+        kit.write(os.path.join(p.root, "src", "B.java"), "class B { int v = 2; }\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "round 1")
+        round1 = p.git("rev-parse", "HEAD").strip()
+        kit.write(os.path.join(p.root, "src", "C.java"), "class C {}\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "round 2")
+        p.git("reset", "-q", "--hard", "HEAD")
+        b = os.path.join(p.root, "src", "B.java")
+        stamp = os.stat(b)
+        kit.write(b, "class B { int v = 3; }\n")                    # the same size, the mtime the index recorded
+        os.utime(b, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        os.utime(os.path.join(p.root, ".git", "index"), ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        time.sleep(1.1)                                             # the digest is taken in a later second
+        r = self.cli(p, "--diff-digest", "base-branch", "--since", round1, "--list")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("CHANGED\tsrc/B.java", r.stdout.splitlines(), r.stdout)
+        self.assertIn("changed_since=2 unchanged_since=0", r.stdout)
+
 
 class FastFailFast(HookCase):
     """Two-stage fail-fast for gauntletFast: gauntletQuick runs before acceptanceTest / Testcontainers."""

@@ -57,6 +57,10 @@
     дальше — как после своего зелёного прогона (green-файл, отметка остановки, сброс попыток); штамп только рядом с
     логом не принимается, красный прогон штампа не оставляет;
   - `--run-logged … --timeout 0` — без лимита; `--diff-digest` разрешает базу полным именем;
+  - `--diff-digest` и `prose_check.py --base` сравнивают дерево с копией индекса; копия получала время копирования,
+    git переставал перечитывать «racily clean» записи, и правка того же размера, сделанная в секунду последней
+    записи индекса, секундой позже читалась как `UNCHANGED` (дефект 4.14.2; из-за него на CI изредка краснел
+    `test_diff_digest_since_delta_mode…`). Копия теперь сохраняет время индекса (`shutil.copystat`);
   - строка сбоя инфраструктуры — сообщение «сбой инфраструктуры (Docker или сеть), не дефект кода: код и тесты не
     менять»; удержание и счёт попыток прежние;
   - `remote.publicRepositories=true` (новый ключ `gauntlet.properties`, по умолчанию `false`): в облаке Claude Code
@@ -117,9 +121,10 @@
 | `gauntlet/hooks/guard.py` | 179248 | 197115 |
 | `gauntlet/hooks/selftest.py` | 211298 | 250637 |
 | `gauntlet/hooks/session_start.sh` | 4965 | 6171 |
-| `gauntlet/hooks/stop_gate.py` | 54605 | 61788 |
+| `gauntlet/hooks/stop_gate.py` | 54605 | 62161 |
 | `gauntlet/install.sh` | 25284 | 25360 |
 | `gauntlet/subagents.md` | 75924 | 77818 |
+| `gauntlet/tools/prose_check.py` | 46438 | 46556 |
 | `gauntlet/tools/report_check.py` | 113401 | 118978 |
 | `gauntlet/tools/symbol_map.py` | 55024 | 61461 |
 

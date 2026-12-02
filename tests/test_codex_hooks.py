@@ -823,7 +823,7 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertIn("утверждение 1 без", err)
 
         adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
-        for script_adapter in ("gemini", "qwen"):
+        for script_adapter in ("qwen",):
             with self.subTest(adapter=script_adapter), tempfile.TemporaryDirectory() as tmp:
                 src_dir = os.path.join(adapters_root, script_adapter)
                 work = os.path.join(tmp, "adapters", script_adapter)
@@ -873,19 +873,24 @@ class CodexHooksTest(unittest.TestCase):
                 text = flat(os.path.join(adapters_root, adapter_doc))
                 for needle in (mutation, final, "gauntlet/config/role-policy.md"):
                     self.assertTrue(needle in text, f"{adapter_doc}: no {needle!r}")
-        for hardener in ("codex/files/.codex/agents/hardener.toml", "gemini/files/.agents/agents/hardener/agent.md",
-                         "qwen/files/.qwen/agents/hardener.md"):
+        for hardener in ("codex/files/.codex/agents/hardener.toml", "qwen/files/.qwen/agents/hardener.md"):
             with self.subTest(hardener=hardener):
                 self.assertTrue(mutation in flat(os.path.join(adapters_root, hardener)), f"{hardener}: no {mutation!r}")
-        roles = {"codex": "files/.codex/agents/*.toml", "gemini": "files/.agents/agents/*/agent.md",
-                 "grok": "files/.grok/agents/*.md", "kimi": "files/agents/gauntlet-card-*.md",
-                 "qwen": "files/.qwen/agents/*.md"}
+        agy_hardener = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md")
+        self.assertTrue(mutation in flat(agy_hardener), f"{agy_hardener}: no {mutation!r}")
+        roles = {"codex": "files/.codex/agents/*.toml", "grok": "files/.grok/agents/*.md",
+                 "kimi": "files/agents/gauntlet-card-*.md", "qwen": "files/.qwen/agents/*.md"}
         for adapter, pattern in roles.items():
             paths = sorted(glob.glob(os.path.join(adapters_root, adapter, pattern)))
             self.assertGreaterEqual(len(paths), 5, f"{adapter}: {pattern}")
             for path in paths:
                 with self.subTest(role=os.path.relpath(path, adapters_root)):
                     self.assertTrue("gauntlet/config/role-policy.md" in kit.read(path), f"{path}: no role-policy.md")
+        agy_roles = sorted(glob.glob(os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/agents/*/agent.md")))
+        self.assertEqual(len(agy_roles), 8)
+        for path in agy_roles:
+            with self.subTest(role=os.path.relpath(path, kit.kit())):
+                self.assertTrue("gauntlet/config/role-policy.md" in kit.read(path), f"{path}: no role-policy.md")
 
     def test_grok_hooks_blocks_direct_claude_tool_names(self):
         grok_bridge = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "grok", "grok_hooks.py")
@@ -909,7 +914,7 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertEqual(doc["hookSpecificOutput"]["permissionDecision"], "deny", r.out)
 
     def test_gemini_hooks_json_checks_strict_repo_root_and_denies_when_missing(self):
-        gemini_files = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini", "files")
+        gemini_files = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")
         hook_paths = (
             ".agents/hooks.json",
             ".agents/agents/reviewer/hooks.json",
@@ -1068,8 +1073,8 @@ class CodexHooksTest(unittest.TestCase):
 
         # 3. Gemini (.agents/hooks.json): PreToolUse checks ALL workspaces even when process cwd is inside ws_b;
         #    Stop routes to ws_b (not ws_a) even when process cwd is inside ws_b; agy_hooks pre-tool internal crash denies.
-        hooks_path = os.path.join(kit.REPO, "docs/drafts/round23/adapters/gemini/files/.agents/hooks.json")
-        agy_src = os.path.join(kit.REPO, "docs/drafts/round23/adapters/gemini/files/gauntlet/adapters/antigravity/agy_hooks.py")
+        hooks_path = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/hooks.json")
+        agy_src = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/agy_hooks.py")
         hooks_data = json.loads(kit.read(hooks_path))["gauntlet"]
         pre_cmd = hooks_data["PreToolUse"][0]["hooks"][0]["command"]
         stop_cmd = hooks_data["Stop"][0]["command"]

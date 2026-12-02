@@ -13,15 +13,15 @@
 | Файл | Что это |
 |---|---|
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
-| [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/`, `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
+| [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.16.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.17.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
-| [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, адаптеры пяти вендоров (Codex, Antigravity, Grok Build, Kimi Code, Qwen Code) и пакет теневого пилота. Справочник; в бандл не входят. Хуки адаптеров Codex и Grok, сверку вердиктов ревьюера и `agy_card_check.py` гоняет `tests/run.py` (`test_codex_hooks.py`, `test_reviewer_verdict_parity.py`, `test_agy_card_check.py`); собственные тесты `grok/`, `kimi/tests/` и `qwen/tests/` запускаются отдельно. |
+| [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (Codex, Grok Build, Kimi Code, Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. Хуки адаптеров Codex и Grok и сверку вердиктов ревьюера гоняет `tests/run.py` (`test_codex_hooks.py`, `test_reviewer_verdict_parity.py`); собственные тесты `grok/`, `kimi/tests/` и `qwen/tests/` запускаются отдельно. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.16.0 (2026-12-01)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.17.0 (2026-12-02)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -63,6 +63,16 @@
 
 ## Ревизии
 
+- **4.17.0 (2026-12-02)** — адаптер Google Antigravity (`agy` 1.5.22, Gemini 4 Carbon/Neon) перенесён из черновиков в
+  набор (`gauntlet/adapters/antigravity/`, 18 файлов; манифест — `88` файлов) без правки хуков, инструментов и ролей
+  ядра (`selftest.py` — `3732` проверки): `agy_hooks.py` (закрытая таблица точных имён инструментов 1.5.22, белый список
+  `ADAPTER_AGENTS` и отказ непустого `Model` в `invoke_subagent`, отказ `BypassSandbox`, `send_input`/`send_message`
+  сабагентам и `move_file`, счётчик `Stop` при `continuationActive: false` и `executionNum > 0`, `WaitMsBeforeAsync:
+  10000` на гейтах, read-only подкоманды `verify` и `settings` с абсолютными путями `<REPO>/…` и `<HOME>/…`),
+  двухшаговая приёмка карточек (`agy_card_check.py` + `report_check.py --run --repo`), сверка `reviewer` через
+  `report_check.py --reviewer`, правило надёжности сессий на крупных правках (≤ 100 строк за вызов, решение 2.14),
+  модульные тесты `tests/test_agy_hooks.py` и `tests/test_agy_card_check.py` и скрипт ручной живой проверки
+  `tests/agy_live.py` (`L0–L12` на `agy 1.5.22`).
 - **4.16.0 (2026-12-01)** — режим Турбо: карточки только для чтения и второй ревьюер шага 7 идут параллельно в Grok
   Build, отчёты принимает и возвращает `gauntlet/tools/turbo.py` (`probe` и `run --plan`): копия на коммите в каталоге
   вне временных, промпт через stdin, полный набор флагов на каждом вызове, сверка каждого `available_commands`,

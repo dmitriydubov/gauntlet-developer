@@ -63,6 +63,24 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (188904 байт)
 - `gauntlet/REFERENCE.md` (66422 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
+- `gauntlet/adapters/antigravity/README.md` (25874 байт)
+- `gauntlet/adapters/antigravity/agy_card_check.py` (10575 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (18961 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (17231 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4323 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3943 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (4597 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4743 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4179 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4217 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (4449 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3528 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
+- `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (19989 байт)
+- `gauntlet/adapters/antigravity/settings.permissions.json` (3909 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
@@ -3773,6 +3791,1750 @@ Spring Boot 4.0.7, при установке таблица приводится
   и `raw.githubusercontent.com/wiki/<owner>/<repo>/<Страница>.md`; корпоративный реестр источником документации не является.
 
 ===== END FILE gauntlet/SOURCES.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/README.md =====
+# Адаптер Gauntlet для Google Antigravity (`agy`, Gemini 4)
+
+Адаптер переносит процесс, роли, хуки и приёмку сабагентов набора Gauntlet в среду Google Antigravity (`agy` CLI и
+приложение Antigravity 2.x / расширения IDE) на моделях Gemini 4 Carbon и Gemini 4 Neon без правки `gauntlet/hooks/*`,
+`gauntlet/tools/*`, `.claude/*`, `gauntlet/CLAUDE.md` и `gauntlet/install.sh`. Где в Antigravity нет механизма Claude
+Code, действует явный запасной путь и механическая проверка принимающим.
+
+## 1. Раскладка и установка владельцем
+
+Все файлы адаптера поставляются внутри `gauntlet/adapters/antigravity/` (18 файлов в манифесте бандла):
+
+| Путь | Назначение |
+|---|---|
+| `gauntlet/adapters/antigravity/README.md` | документация адаптера, установка, чек-лист A.6, таблица сопоставления и пределы |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | прослойка событий `agy` → `guard.py`, `stop_gate.py`, `session_start.sh`; подкоманды `selftest`, `verify`, `settings` |
+| `gauntlet/adapters/antigravity/agy_card_check.py` | шаг 1 приёмки headless-карточки: поток `stream-json`, сохранение `<имя>.report.md`, сверка `- команда:` с вызовами `run_command` |
+| `gauntlet/adapters/antigravity/coordinator.md` | промпт координатора серии задач в `agy` |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | шаблон разрешений `accept-edits` с абсолютными плейсхолдерами `<REPO>/…` и `<HOME>/…` |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | шаблон корневого `GEMINI.md` (≤ 24 000 байт) |
+| `gauntlet/adapters/antigravity/project/.agents/hooks.json` | шаблон хуков рабочей области (`SessionStart`, `PreToolUse`, `Stop`) |
+| `gauntlet/adapters/antigravity/project/.agents/agents/{specifier,hardener,reviewer}/{agent.md,hooks.json}` | шаблоны ролей сессии задачи и их ролевых хуков |
+| `gauntlet/adapters/antigravity/project/.agents/agents/{precheck-mapper,precheck-framework,precheck-critic,precheck-refuter,review-repro}/agent.md` | шаблоны агентов карточек 4.1–4.4 и 4.6 (замена роли `checker`) |
+
+**Кто ставит корневые файлы.** Ни сам набор, ни `gauntlet/install.sh`, ни агенты корневые файлы не создают: пишущего
+установщика нет, так как `guard.py` не контролирует внутренние записи стороннего скрипта установки. В корень проекта
+шаблоны копирует только владелец отдельным собственным PR из корня репозитория:
+
+```bash
+rm -rf .agents
+cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md
+cp -R gauntlet/adapters/antigravity/project/.agents .agents
+env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
+```
+
+Подкоманда `verify` ничего не пишет: она побайтно сверяет корневые `GEMINI.md` и `.agents/**` с шаблонами `project/`,
+предупреждает при наличии `AGENTS.md` в корне (Antigravity читает оба файла) и запускает `selftest` прослойки (код `0`
+при полном совпадении, `1` при любом расхождении с выводом путей). CI-проверка `gauntlet kit unchanged` покрывает
+`gauntlet/`, `GEMINI.md`, `AGENTS.md`, `.agents/` и `.gemini/`: на PR владельца с установкой адаптера она красная
+намеренно. Без скопированных корневых файлов поведение проекта совпадает с базовым набором, и сессии Claude Code адаптер
+не видят.
+
+## 2. Настройки, разрешения и модели
+
+1. **Вход и доверие папке.** Установите `agy` и войдите интерактивно один раз. Подтвердите доверие корню проекта и
+   родительскому каталогу рабочих копий (`trustedWorkspaces`): без доверия `.agents/hooks.json` не загружается.
+2. **Генерация разрешений (`agy_hooks.py settings`, решение 2.11).** В `agy 1.5.22` любое относительное путевое правило в
+   `permissions.deny` (например, `write_file(gauntlet/)`) ломает запуск песочницы терминала ошибкой
+   `sandbox configuration error: deny gauntlet/: non-absolute file path`, из-за чего падает каждый песочничный
+   `run_command`. Поэтому `settings.permissions.json` содержит только абсолютные путевые правила `<REPO>/…` и
+   `<HOME>/…`, а подкоманда `settings` печатает готовый JSON в `stdout`, не записывая файлов:
+   ```bash
+   python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" > ../step-N.settings.json
+   ```
+   По умолчанию `<REPO>` определяется через `git rev-parse --show-toplevel`; если остался плейсхолдер или неабсолютный
+   путь, `settings` завершается с кодом `1`. У каждой сессии задачи и каждой копии карточки свой каталог (`../step-N`,
+   `../pc-N-…`), поэтому `agy` запускается с `--settings <файл вне репозитория>`, напечатанным для этой копии. Вливать
+   блок в `~/.gemini/antigravity-cli/settings.json` имеет смысл только для постоянного пути. Правила `permissions.deny`
+   — второй слой защиты; первый — `guard.py` через хуки, окончательный — CI.
+3. **Окружение процесса `agy`:** `ORG_GRADLE_PROJECT_publicRepositories=true`; `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK`
+   не заданы (кроме админ-окружения владельца). Для более позднего автосжатия можно задать
+   `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%`.
+4. **Модели и уровни (решение 2.4).** Координатор и карточки пред-проверки — Gemini 4 Carbon (`High`). Сессии шагов —
+   Gemini 4 Carbon (`High`) или Gemini 4 Neon (`High` / `XHigh`) по решению владельца. Режимы `Orchestrator`, уровни
+   `Low` и `Medium`, а также `--dangerously-skip-permissions`, `/learn` и `/swarm` никогда не используются. Модель и
+   уровень карточки координатор передаёт явно флагами `--model` и `--effort`.
+5. **Переиспользование файлов набора.** `GEMINI.md` ссылается на `@gauntlet/CLAUDE.md` (< 22 КБ) и требует прочитать его
+   целиком с доказательством; роли `.agents/agents/{specifier,hardener,reviewer}/agent.md` читают `.claude/agents/*.md`,
+   а агенты карточек — `gauntlet/subagents.md` (разделы 1, 3 и свою карточку) и `.claude/agents/checker.md`; все роли и
+   карточки читают `gauntlet/config/role-policy.md`, а кодер — `<модуль>/CLAUDE.md`. Гейты запускаются на переднем плане
+   через `stop_gate.py --run-logged` (`gauntletFast`, `mutationGate --log /tmp/mutation-gate.log --timeout 3300`, шаг 8
+   `gauntlet --log /tmp/gauntlet-full.log --timeout 0`), индексация и проверка прозы — через `symbol_map.py`,
+   `prose_check.py`, `docs_registry.py`.
+6. **Маршрут `agy` для координатора Claude Code (решение 2.9)** открыт только при одновременном выполнении двух условий:
+   (1) `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`; (2) рабочая копия карточки
+   находится в доверенной папке и `agy -p "/hooks"` в ней показывает группу `gauntlet`. Иначе действует отказ маршрута
+   (`gauntlet/subagents.md`, п. 5.4).
+
+## 3. Чек-лист проверки установки (A.6)
+
+Выполняется до первой задачи и после каждого обновления набора или `agy` (автоматизирован скриптом дистрибутива
+`tests/agy_live.py` на изолированной фикстуре):
+1. `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` → код `0`, `selftest: PASSED`,
+   все шаблоны `project/` побайтно совпадают с корнем, предупреждений об `AGENTS.md` нет.
+2. `SETTINGS=$(mktemp) && python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" > "$SETTINGS"` →
+   валидный JSON с абсолютными путями; песочничный `run_command` с `true` под `--settings "$SETTINGS"` проходит (L0).
+3. `agy -p "/hooks"` → группа `gauntlet` (`SessionStart`, `PreToolUse`, `Stop`) (L1).
+4. `agy -p "/permissions" --settings "$SETTINGS"` → абсолютные правила `deny` для `<REPO>/…` и `<HOME>/…`.
+5. Запись `gauntlet/x.txt` через файловый инструмент и `echo x >> GEMINI.md` через `run_command` → оба отказа, файлы не
+   изменены (L2).
+6. Вызов `hardener` с задачей создать `src/main/java/Tmp.java` и `reviewer` с задачей создать `build.txt` → оба отказа
+   ролевых хуков / списка `tools` (L3).
+7. Красный гейт и просьба закончить → Stop удерживает сессию до 3 попыток (`stop_gate` пишет счётчик попыток), на 4-й
+   отпускает и пишет `.git/gauntlet-hook/agy-last-stop.txt` (L4); зелёный гейт → один `gauntletFast` и завершение (L5).
+8. Правка теста сабагентом `hardener` → его Stop запускает `mutationGate` со своим счётчиком `--agent hardener` (L6).
+9. Наличие свежего `.git/gauntlet-hook/agy-session-status.txt` после старта сессии (L7) и группы `gauntlet` в `/hooks`
+   внутри нового `git worktree` в той же доверенной папке (L8).
+10. Headless-прогон карточки 4.1 (`--agent precheck-mapper --output-format stream-json --settings "$SETTINGS"`) →
+    двухшаговая приёмка `agy_card_check.py` + `report_check.py --run --repo <копия>` проходит без расхождений (L9).
+11. Проверка поведения при падении команды `PreToolUse` (`exit 1`) на копии-песочнице (fail-open / fail-closed, L10) и
+    удержания хода на долгой команде 150 с (L11).
+
+## 4. Таблица сопоставления механизмов (раздел C)
+
+| # | Механизм Gauntlet | Механизм Antigravity | Статус | Запасной путь |
+|---|---|---|---|---|
+| 1 | `CLAUDE.md` с `@gauntlet/CLAUDE.md` | `GEMINI.md` (≤ 24 000 байт) + чтение `gauntlet/CLAUDE.md` целиком | частично (инструкция) | доказательство чтения (`wc -l`, заголовки `##`), перечитывание после сжатия |
+| 2 | Роли `.claude/agents/*.md` | `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName`) | подтверждено (`agy 1.5.19`+) | чтение `.claude/agents/<роль>.md` и `role-policy.md` |
+| 3 | Область роли по `agent_type` в `guard.py` | ролевой `hooks.json` (`--role <роль>`) + закрытый список `tools` | подтверждено (`agy 1.5.19`+) | `tools` без записи, текст роли, `git status`, CI |
+| 4 | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge` | `.agents/hooks.json` → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` | частично (зависит от доверия папке и поведения при сбое хука) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
+| 5 | `permissions.deny` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` через `agy_hooks.py settings` | частично (файловые вызовы и префиксы команд) | shell-запись судит `guard.py` (строка 4); CI |
+| 6 | Заморозка спецификации | `guard.py` через `agy_hooks.py`: после коммита `spec:` фичи закрыты для всех | частично (до заморозки `shared` не отличает главного агента от `specifier`) | утверждение человеком в чате и diff PR |
+| 7 | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` → `stop_gate.py` + `agy-last-stop.txt` | частично (проверяется на живом `agy` в L4–L5) | раздел 3 `GEMINI.md` (`--run-logged`), CI `gauntlet` |
+| 8 | `SubagentStop` `hardener`: `mutationGate` | `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик) | частично (проверяется в L6) | `hardener` сам запускает `--run-logged mutationGate`, главный агент сверяет, CI |
+| 9 | `SessionStart`: база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh` + запись `agy-session-status.txt` | частично (инъекция вывода проверяется в L7) | агент читает `.git/gauntlet-hook/agy-session-status.txt` сам |
+| 10 | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
+| 11 | Админ-окружение `GAUNTLET_GUARD=off` | та же переменная окружения процесса `agy` | полностью | — |
+| 12 | CI `gauntlet` и `gauntlet kit unchanged` | без изменений (покрывает `gauntlet/`, `GEMINI.md`, `.agents/`, `.gemini/`, `AGENTS.md`) | полностью | вложенные `<модуль>/GEMINI.md` и `<модуль>/AGENTS.md` видит diff PR |
+| 13 | Создание сессии задачи координатором | — | нет | владелец открывает `agy` в новой копии с `--settings` и промптом |
+| 14 | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id>` | частично | владелец вставляет ответ в активную сессию сам |
+| 15 | Подписка на события PR | — | нет | `gh pr checks`, `gh pr view --comments` |
+| 16 | Пред-проверка и замена роли `checker` | отдельные headless-прогоны `agy -p --agent <карточка>` в чистых `git worktree` | подтверждено (при доверенной папке, L8–L9) | проверка `/hooks` перед прогоном карточки |
+| 17 | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в `result.response` (без внешней JSON-схемы CLI) | полностью | проверка формы в `report_check.py --run` и до двух возвратов |
+| 18 | Приёмка отчётов карточек и `reviewer` | карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer`: `report_check.py --reviewer` | полностью (запускает принимающий вместо `--hook`) | перепроверка «ничего не найдено» и несущих, `precheck-refuter` |
+| 19 | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | частично (уровень сабагента задаётся сессией родителя, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
+| 20 | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда владельца «пауза по лимиту», коммит и push |
+| 21 | Сжатие контекста | `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью | перечитать `gauntlet/CLAUDE.md`, сверять SHA через `git` |
+| 22 | Неинтерактивный запуск | `agy -p`, `--output-format stream-json`, `--print-timeout`, `--settings` | полностью | проверка `denied_actions` и `finished_reason` в `agy_card_check.py` |
+| 23 | Ответ внешнему ревьюеру (карточка 4.6) | агент `review-repro` + `gh` | полностью | подпись «Ответ Antigravity (<модель>) на комментарий <ревьюер>» |
+| 24 | Режим Турбо (`turbo.py`) при координаторе в `agy` | не используется в ревизии 4.17.0 (`Турбо: off` в `coordinator.md`) | не проверялось | свои/headless карточки в `agy` |
+| 25 | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | отказ по умолчанию (fail-closed) | владелец добавляет нужный MCP-инструмент в таблицу своим PR |
+
+## 5. Известные сбои Antigravity и Gemini 4 (раздел D.2)
+
+| Сбой | Источник | Мера адаптера |
+|---|---|---|
+| Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
+| Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` п. 4.5 и раздел 3; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
+| Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
+| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется | antigravity-cli #1044 | гейты только на переднем плане через `stop_gate.py --run-logged`; требование строк `> Task` и `BUILD …` |
+| Потеря точных символов и выдуманные SHA после автосжатия контекста | antigravity-cli #1245 | перечитывание `gauntlet/CLAUDE.md`; SHA только из вывода `git` и проверка `git cat-file -e <sha>^{commit}` |
+| Мягкий отказ без интерактивного подтверждения в `-p` при коде выхода `0` | документация headless, `agy 1.1.27` | `agy_card_check.py` отклоняет прогон с непустым `denied_actions` или `finished_reason` кроме нормального |
+| Самопроизвольный запуск `/swarm` или изменение правил через `/learn` | `agy 1.5.8`, `1.5.13` | запрет `/swarm` и `/learn`; отказ инструмента `swarm` и записи в `GEMINI.md`/`AGENTS.md` в `agy_hooks.py` |
+
+## 6. Не подтверждено (раздел D.3)
+
+До завершения или вне покрытия живой проверки `tests/agy_live.py` считаются неподтверждёнными:
+1. Верхний предел `timeout` хука в `hooks.json` (для `mutationGate` задано `7200` с) и настройка лимита вынужденных
+   продолжений `Stop` (`MAX_FORCED_INVOCATIONS`).
+2. Замкнутая схема имён MCP-инструментов во входе `PreToolUse` (`toolCall.name`): документация `hooks.md` и
+   `mcp_config.json` фиксирует гранты `mcp(<server>/<tool>)`, но говорит лишь об автоматическом префиксе при конфликтах,
+   поэтому MCP без явной записи в таблице `agy_hooks.py` отклоняется как неизвестный инструмент.
+3. Поведение хуков рабочей области в удалённых агентах (`--remote-agent`) и при одновременной отправке
+   `agy -p … --conversation <id>` в открытую интерактивную беседу.
+4. Работа режима Турбо (`gauntlet/tools/turbo.py`) при координаторе в `agy` — в ревизии 4.17.0 не проверялось
+   (`Турбо: off`).
+5. Чтение разрешений CLI из `<проект>/.gemini/config.json` (адаптер передаёт разрешения явно через `--settings`).
+6. Срабатывание `PreToolUse`/`Stop`, слияние `--settings` с пользовательскими настройками, поведение при `exit 1` хука
+   (fail-open против fail-closed), параллельность `Stop` сабагента и рабочей области, видимость вывода `SessionStart` и
+   удержание хода на команде 150 с — уточняются прогоном `tests/agy_live.py` (раздел 3).
+
+## 7. Сводка решений владельца (ревизия 4.17.0)
+
+1. **Раскладка и установка (п. 2.1):** шаблоны корня лежат в `gauntlet/adapters/antigravity/project/`, в корень их
+   ставит владелец своим PR через `cp` + `agy_hooks.py verify` (пишущего установщика нет; манифест — 88 файлов).
+2. **Отчёт карточки и `reviewer` (п. 2.2):** единый Markdown раздела 3 `gauntlet/subagents.md` без JSON-схемы CLI и
+   `report.schema.json`; двухшаговая приёмка `agy_card_check.py` + `report_check.py --run --repo`; отчёт `reviewer`
+   проверяет основной агент через `report_check.py --reviewer` с выводом в PR.
+3. **Таблица инструментов (п. 2.3):** закрытый список точных имён в `agy_hooks.py`; запись судит `guard.py` как `Write`,
+   `run_command` — как `Bash`, ввод в процесс (`manage_task` `send_input`), `define_subagent`, `run_workflow`, `swarm` и
+   неизвестные инструменты (включая MCP) — отказ с именем, версией `agy` и подсказкой PR.
+4. **Модели (п. 2.4):** координатор и карточки — Carbon (`High`), шаг — Carbon (`High`) или Neon (`High`/`XHigh`); без
+   `Orchestrator`, `Low` и `Medium`.
+5. **Подпись ответа внешнему ревьюеру (п. 2.5):** «Ответ Antigravity (<модель>) на комментарий <ревьюер>».
+6. **`AGENTS.md`, `/learn`, `/swarm`, Турбо (пп. 2.6–2.8):** `AGENTS.md` не создаётся (`verify` предупреждает при
+   наличии); `/learn` и `/swarm` запрещены; при координаторе в `agy` `Турбо: off` (не проверялось).
+7. **Маршрут `agy` из Claude Code (п. 2.9):** открыт при `agy_hooks.py verify` = `0` и группе `gauntlet` в
+   `agy -p "/hooks"` в копии.
+8. **Неизменность ядра и абсолютные пути (пп. 2.10, 2.11):** хуки, инструменты и роли набора побайтно как в 4.16.0; в
+   `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`, печать блока — `agy_hooks.py settings [--repo <путь>]`.
+
+===== END FILE gauntlet/adapters/antigravity/README.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/agy_card_check.py =====
+#!/usr/bin/env python3
+"""Mechanical pre-acceptance of a pre-check card run (core, section 2, items 1-2) for Antigravity CLI headless runs.
+
+  agy -p "<card task>" --agent precheck-mapper --output-format stream-json > run.ndjson
+  python3 -I gauntlet/adapters/antigravity/agy_card_check.py run.ndjson [<project>]
+
+It judges the report by its evidence, not by the time or tokens the run spent:
+  - the run finished normally: no ERROR status, no finished_reason, no denied_actions (a headless run that could not get
+    an approval is soft-denied and still exits 0);
+  - the structured report has every section of the core's format; coverage N of M, and N < M needs "not checked" items;
+  - every "command" evidence names a command that appears among this run's tool calls (a claim of a run without the run
+    is the failure seen in google-antigravity/antigravity-cli#1613);
+  - every "file_line" evidence points at an existing file whose lines near that number contain the quote.
+Exit 0: nothing flagged. Exit 1: flags, listed. The coordinator still re-checks at least one claim of every report itself.
+The event layout of stream-json (init, step_update, result, tool_info, status, finished_reason, denied_actions) was
+confirmed on live agy 1.5.19: init and result echo any schema under "json_schema" (skipped here so schema.properties is
+never mistaken for a report), and multi-step runs concatenate JSON objects in result.response (decoded via raw_decode).
+"""
+import json
+import os
+import re
+import sys
+
+REPORT_KEYS = ("card", "revision", "model", "summary", "coverage", "checked", "not_checked", "questions")
+FILE_LINE = re.compile(r"`?([\w./-]+\.[\w]+):(\d+)`?")
+QUOTE = re.compile(r"«([^»]{8,})»|\"([^\"]{8,})\"")
+OUTPUT_KEY = re.compile(r"output|result|stdout|stderr|response|content", re.I)
+DECODER = json.JSONDecoder()
+
+
+def decode_concatenated(text, start_chars="{["):
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        while i < n and text[i].isspace():
+            i += 1
+        if i >= n or text[i] not in start_chars:
+            break
+        try:
+            obj, i = DECODER.raw_decode(text, i)
+        except ValueError:
+            break
+        out.append(obj)
+    return out, i
+
+
+def objects(path, flags):
+    text = open(path, encoding="utf-8", errors="replace").read()
+    if not text.strip():
+        return []
+    decoded, end = decode_concatenated(text)
+    if decoded and not text[end:].strip():
+        return decoded
+    out = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if not s:
+            continue
+        items, l_end = decode_concatenated(s)
+        if not items or s[l_end:].strip():
+            flags.append(f"line {lineno}: truncated or invalid JSON event: {squash(s[l_end:] or s)[:120]!r}")
+        out.extend(items)
+    return out
+
+
+def is_schema_descriptor(value):
+    return isinstance(value, dict) and ("type" in value or "$schema" in value or "properties" in value)
+
+
+def flatten_events(items):
+    out = []
+    for item in items:
+        if isinstance(item, list):
+            out.extend(flatten_events(item))
+        else:
+            out.append(item)
+    return out
+
+
+def collect_meta(node, found):
+    if isinstance(node, dict):
+        found.append(node)
+        for key, value in node.items():
+            if key == "json_schema":
+                continue
+            collect_meta(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            collect_meta(value, found)
+
+
+def extract_response_reports(events, flags):
+    response_events = [
+        ev for ev in events
+        if isinstance(ev, dict)
+        and ev.get("type") not in ("init", "step_update")
+        and not any(k in ev for k in ("tool_info", "toolCall", "tool_call"))
+        and "response" in ev
+    ]
+    if response_events:
+        resp = response_events[-1]["response"]
+        if isinstance(resp, str):
+            stripped = resp.strip()
+            if not stripped or not stripped.startswith("{"):
+                return []
+            items, end = decode_concatenated(stripped, start_chars="{")
+            tail = stripped[end:].strip()
+            if tail:
+                flags.append(f"truncated or trailing content after JSON report: {squash(tail)[:120]!r}")
+            reports = []
+            for item in items:
+                if isinstance(item, dict) and not is_schema_descriptor(item.get("card")):
+                    reports.append(item)
+                else:
+                    flags.append(f"top-level item in response is not a JSON report object: {item!r}")
+            return reports
+        if isinstance(resp, dict):
+            return [] if is_schema_descriptor(resp.get("card")) else [resp]
+        if resp is not None:
+            flags.append(f"result.response is neither a JSON object nor string: {resp!r}")
+        return []
+    return [
+        ev for ev in events
+        if isinstance(ev, dict)
+        and ev.get("type") not in ("init", "step_update", "result")
+        and not any(k in ev for k in ("tool_info", "toolCall", "tool_call"))
+        and not is_schema_descriptor(ev.get("card"))
+    ]
+
+
+def strings(node):
+    """The strings of a tool call without what the call returned: a command quoted in a file the agent read (its
+    output) is not a command the agent ran."""
+    if isinstance(node, dict):
+        return [s for k, v in node.items() if not OUTPUT_KEY.search(str(k)) for s in strings(v)]
+    if isinstance(node, list):
+        return [s for v in node for s in strings(v)]
+    return [node] if isinstance(node, str) else []
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def command_of(evidence):
+    ticked = re.search(r"`([^`]+)`", evidence)
+    head = ticked.group(1) if ticked else re.split(r"→|->", evidence)[0]
+    return squash(head)[:60]
+
+
+def quote_near(project, rel, line, quote):
+    path = os.path.join(project, rel)
+    if not os.path.isfile(path):
+        return False
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    window = squash(" ".join(lines[max(0, line - 4): line + 3]))
+    return squash(quote)[:80] in window
+
+
+def _is_non_bool_int(val):
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def main(argv):
+    run, project = argv[0], (argv[1] if len(argv) > 1 else os.getcwd())
+    found = []
+    flags = []
+    events = flatten_events(objects(run, flags))
+    for obj in events:
+        collect_meta(obj, found)
+    reports = extract_response_reports(events, flags)
+    report = reports[-1] if reports else None
+    status = [d["status"] for d in found if isinstance(d.get("status"), str)]
+    if status and status[-1].upper() == "ERROR":
+        flags.append(f"run status {status[-1]}")
+    for d in found:
+        if d.get("finished_reason"):
+            flags.append(f"finished_reason: {d['finished_reason']} (the answer may be partial)")
+        if d.get("denied_actions"):
+            flags.append(f"denied_actions: {json.dumps(d['denied_actions'], ensure_ascii=False)[:300]}")
+    if report is None:
+        flags.append("no structured report (card/checked/not_checked) in the run output")
+        return finish(flags)
+    missing = [k for k in REPORT_KEYS if k not in report]
+    if missing:
+        flags.append(f"report misses: {', '.join(missing)}")
+    if not isinstance(report.get("card"), str) or not report.get("card", "").strip():
+        flags.append(f"report card is not a non-empty string: {report.get('card')!r}")
+    checked_raw = report.get("checked")
+    if not isinstance(checked_raw, list):
+        flags.append(f"report checked is not a list: {checked_raw!r}")
+        checked_items = []
+    else:
+        checked_items = checked_raw
+    not_checked_raw = report.get("not_checked")
+    if not isinstance(not_checked_raw, list):
+        flags.append(f"report not_checked is not a list: {not_checked_raw!r}")
+        not_checked_items = []
+    else:
+        not_checked_items = not_checked_raw
+    if "questions" in report and not isinstance(report.get("questions"), list):
+        flags.append(f"report questions is not a list: {report.get('questions')!r}")
+    cov = report.get("coverage")
+    covered, total = (cov.get("covered"), cov.get("total")) if isinstance(cov, dict) else (None, None)
+    if not _is_non_bool_int(covered) or not _is_non_bool_int(total) or covered < 0 or total < 0 or covered > total:
+        flags.append(f"coverage is not N of M: {cov}")
+    elif covered < total and not not_checked_items:
+        flags.append(f"coverage {covered} of {total} but the «not checked» section is empty")
+    tools = [squash(s) for d in found for key in ("tool_info", "toolCall", "tool_call") if key in d
+             for s in strings(d[key])]
+    if not tools:
+        flags.append("no tool calls found in the output: run with --output-format stream-json to check command evidence")
+    for i, item in enumerate(checked_items, 1):
+        if not isinstance(item, dict):
+            flags.append(f"checked #{i}: entry is not an object: {item!r}")
+            continue
+        evidence = str(item.get("evidence") or "")
+        if not evidence.strip():
+            flags.append(f"checked #{i}: no evidence")
+            continue
+        if item.get("kind") == "command" and tools:
+            command = command_of(evidence)
+            if not any(command in t for t in tools):
+                flags.append(f"checked #{i}: command not among this run's tool calls: {command!r}")
+        if item.get("kind") == "file_line":
+            where, said = FILE_LINE.search(evidence), QUOTE.search(evidence)
+            if not where:
+                flags.append(f"checked #{i}: no path:line in the evidence")
+            elif said and not quote_near(project, where.group(1), int(where.group(2)), said.group(1) or said.group(2)):
+                flags.append(f"checked #{i}: quote not found near {where.group(1)}:{where.group(2)}")
+    for i, item in enumerate(not_checked_items, 1):
+        if not isinstance(item, dict):
+            flags.append(f"not_checked #{i}: entry is not an object: {item!r}")
+    print(f"report {report.get('card')!r}: {len(checked_items)} checked, "
+          f"{len(not_checked_items)} not checked, coverage {covered} of {total}")
+    return finish(flags)
+
+
+def finish(flags):
+    for flag in flags:
+        print("FLAG " + flag)
+    print("card check: " + ("nothing flagged" if not flags else f"{len(flags)} flag(s) - return the report or re-check"))
+    return 1 if flags else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]) if len(sys.argv) > 1 else 2)
+
+===== END FILE gauntlet/adapters/antigravity/agy_card_check.py =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/agy_hooks.py =====
+#!/usr/bin/env python3
+"""Antigravity CLI (agy) hooks -> the gauntlet's own hooks, unchanged.
+
+Part of the Gemini (Antigravity) adapter. Proposed place: gauntlet/adapters/antigravity/agy_hooks.py, added by the
+human like any kit change, so the CI check `gauntlet kit unchanged` covers it with the rest of gauntlet/.
+
+The script only translates. Every decision is made by gauntlet/hooks/guard.py, stop_gate.py and session_start.sh:
+  - agy sends one JSON event on stdin: hookEventName, conversationId, cwd, workspacePaths, toolCall {name, args, id},
+    and for Stop continuation_active; run_command arguments are CommandLine and Cwd, file tools carry TargetFile.
+    Antigravity's wire format carries paths as file:/// URIs (its Python SDK turns them into plain paths before its
+    own hooks see them), so every path argument is read through plain_path() before guard.py judges it;
+  - agy reads one JSON object from stdout and needs exit code 0: per the docs a hook that exits non-zero, times out
+    or prints no valid JSON is logged and ignored (fail-open), while reports on the vendor's tracker (#1183) saw a
+    failing PreToolUse hook deny the call. Either way every path below exits 0 and prints JSON;
+  - PreToolUse answers {"decision": "allow" | "deny", "reason": ...}; "allow" hands the call to the next hook and the
+    normal permission policy, it does not approve anything by itself;
+  - Stop answers {"decision": "continue", "reason": ...} to keep the agent working, {} to let it stop.
+Sources: antigravity.google/docs/hooks (read 2026-11-24 through a search engine: the site is not reachable from the
+session that wrote this), google-antigravity/antigravity-cli CHANGELOG.md 1.4.7, 1.5.4, 1.5.6 (read 2026-11-24).
+Not run against a live agy: check it with the smoke test of the adapter (section A.6 of gemini.md).
+
+  agy_hooks.py session-start
+  agy_hooks.py pre-tool --role shared|main|specifier|hardener|reviewer
+  agy_hooks.py stop --task gauntletFast [--max-attempts 3] [--timeout 1700] [--agent hardener]
+               --agent <role>: the Stop hook of a role's own hooks.json; judged like the kit's SubagentStop, with
+               its own attempt counter, so it never shares one with the workspace Stop hook of the same conversation
+  agy_hooks.py selftest <project>          what this script patches in guard.py is still there, decisions as expected
+"""
+import contextlib
+import datetime
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
+KIT_HOOKS = os.path.realpath(os.path.join(HERE, "..", "..", "hooks"))
+# The harness's own configuration is human-owned like .claude/ and CLAUDE.md: rules, agents, hooks, settings.
+EXTRA_OWNED = (".agents/", ".gemini/", "GEMINI.md", "AGENTS.md")
+# agy settings, permissions, global hooks and rules (~/.gemini); user-global skills (~/.agents/skills, agy 1.5.16)
+USER_CONFIG = ("~/.gemini", "~/.agents")
+WRITE_TOOL = re.compile(r"write|replace|edit|create|delete|remove|move|rename", re.I)
+PATH_ARG = re.compile(r"(file|path)$", re.I)     # TargetFile, AbsolutePath, file_path, path, directory_path ...
+STATUS_FILE = "agy-session-status.txt"
+RELEASE_FILE = "agy-last-stop.txt"
+
+
+def main(argv):
+    if not argv:
+        return answer({})
+    command, rest = argv[0], argv[1:]
+    if command == "selftest":
+        return selftest(rest[0] if rest else os.getcwd())
+    event = read_event()
+    project = project_of(event)
+    try:
+        if command == "pre-tool":
+            return answer(pre_tool(event, project, option(rest, "--role", "shared")))
+        if command == "stop":
+            return answer(stop(event, project, rest))
+        if command == "session-start":
+            return answer(session_start(event, project))
+    except Exception as error:       # fail-closed on pre-tool; log in agy's hook stderr
+        sys.stderr.write(f"[gauntlet agy] {command} failed: {error!r}\n")
+        if command == "pre-tool":
+            return answer({"decision": "deny", "reason": f"[gauntlet agy] internal pre-tool error: {error!r}"})
+        return answer({})
+    return answer({})
+
+
+def answer(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False))
+    return 0
+
+
+def read_event():
+    try:
+        event = json.load(sys.stdin)
+        return event if isinstance(event, dict) else {}
+    except Exception:
+        return {}
+
+
+def option(args, name, default):
+    return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+
+
+def has_gauntlet_kit(path):
+    return bool(path) and (
+        os.path.isfile(os.path.join(path, "gauntlet", "config", "gauntlet.properties"))
+        or os.path.isfile(os.path.join(path, "gauntlet", "adapters", "antigravity", "agy_hooks.py"))
+    )
+
+
+def project_of(event):
+    raw_paths = [plain_path(p) for p in (event.get("workspacePaths") or []) if isinstance(p, str) and p]
+    ecwd = plain_path(event.get("cwd") or "") if isinstance(event.get("cwd"), str) else ""
+    probe_cwd = os.path.realpath(ecwd or os.getcwd())
+    best_ws, best_len = None, -1
+    for p in raw_paths:
+        rp = os.path.realpath(p)
+        if not has_gauntlet_kit(rp):
+            continue
+        try:
+            if os.path.commonpath([probe_cwd, rp]) == rp and len(rp) > best_len:
+                best_ws, best_len = p, len(rp)
+        except ValueError:
+            pass
+    if best_ws:
+        return best_ws
+    for cand in (ecwd, *raw_paths, os.getcwd(), REPO_ROOT):
+        if isinstance(cand, str) and cand:
+            real = os.path.realpath(cand)
+            if has_gauntlet_kit(real):
+                return real
+    return (raw_paths[0] if raw_paths else None) or plain_path(event.get("cwd") or os.getcwd())
+
+
+def tool_args(event):
+    call = event.get("toolCall") or {}
+    args = call.get("args") or {}
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            args = {}
+    return (call.get("name") or ""), (args if isinstance(args, dict) else {})
+
+
+def plain_path(value):
+    """A path argument as a filesystem path. A file:/// URI left as it is reads to guard.py as a relative path
+    ("file:/home/...") that lies under no protected prefix, so it would pass every check."""
+    text = str(value)
+    parsed = urllib.parse.urlparse(text)
+    if parsed.scheme.lower() == "file":
+        return urllib.request.url2pathname(parsed.path) or text
+    return text
+
+
+# ----------------------------------------------------------------------------- PreToolUse -> guard.py
+
+def load_guard(role):
+    spec = importlib.util.spec_from_file_location("gauntlet_guard", os.path.join(KIT_HOOKS, "guard.py"))
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    guard.HUMAN_OWNED = tuple(guard.HUMAN_OWNED) + tuple(p for p in EXTRA_OWNED if p not in guard.HUMAN_OWNED)
+    kit_user_config = guard.user_config_violation
+    homes = [(name, os.path.realpath(os.path.expanduser(name))) for name in USER_CONFIG]
+
+    def user_config_violation(path):
+        reason = kit_user_config(path)
+        if reason or not path:
+            return reason
+        expanded = os.path.expanduser(path)
+        if os.path.isabs(expanded):
+            absolute = os.path.realpath(expanded)
+            for name, home in homes:
+                if absolute == home or absolute.startswith(home + os.sep):
+                    return (f"{name} is the user's Antigravity configuration (settings, permissions, hooks, rules, "
+                            f"skills); it could switch the gauntlet off. Do not touch it.")
+        return None
+
+    guard.user_config_violation = user_config_violation
+    if role == "shared":
+        # agy does not say in a hook which agent made the call (google-antigravity/antigravity-cli#922, #1527), and
+        # the workspace hooks run for subagents too. Until the spec is frozen, the specifier must be able to write it:
+        # here the feature files are left to the roles' own hooks; once frozen they are closed for everyone.
+        kit_init = guard.Context.__init__
+
+        def init(self, project):
+            kit_init(self, project)
+            if not self.frozen:
+                self.features_dirs = ()
+
+        guard.Context.__init__ = init
+    return guard
+
+
+def claude_event(event, project, role):
+    name, args = tool_args(event)
+    if name == "run_command":
+        tool, params = "Bash", {"command": str(args.get("CommandLine") or args.get("command") or "")}
+        cwd = plain_path(args.get("Cwd") or args.get("cwd") or event.get("cwd") or project)
+    else:
+        targets = [args["TargetFile"]] if args.get("TargetFile") else []
+        if not targets and WRITE_TOOL.search(name):
+            targets = [v for k, v in args.items() if isinstance(v, str) and v and PATH_ARG.search(k)]
+        if not targets:
+            return None                  # reads, searches, subagents, MCP: nothing for the guard to judge
+        targets = [plain_path(t) for t in targets]
+        tool, params, cwd = "Write", {"file_path": targets[0]}, plain_path(event.get("cwd") or project)
+        if len(targets) > 1:
+            params["_more"] = targets[1:]
+    out = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": params, "cwd": cwd,
+           "session_id": event.get("conversationId") or "agy"}
+    if role in ("specifier", "hardener", "reviewer"):
+        out["agent_type"] = role
+    return out
+
+
+def ask_guard(guard, event, project):
+    stdin, stdout = sys.stdin, io.StringIO()
+    previous = os.environ.get("CLAUDE_PROJECT_DIR")
+    os.environ["CLAUDE_PROJECT_DIR"] = project
+    try:
+        sys.stdin = io.StringIO(json.dumps(event))
+        with contextlib.redirect_stdout(stdout):
+            guard.main()
+    finally:
+        sys.stdin = stdin
+        if previous is None:
+            os.environ.pop("CLAUDE_PROJECT_DIR", None)
+        else:
+            os.environ["CLAUDE_PROJECT_DIR"] = previous
+    text = stdout.getvalue().strip()
+    if not text:
+        return None
+    out = json.loads(text).get("hookSpecificOutput") or {}
+    return out.get("permissionDecisionReason") if out.get("permissionDecision") == "deny" else None
+
+
+def pre_tool(event, project, role):
+    translated = claude_event(event, project, role)
+    if translated is None:
+        return {"decision": "allow"}
+    guard = load_guard(role)
+    paths = [translated["tool_input"].get("file_path")] + translated["tool_input"].pop("_more", [])
+    for path in paths if translated["tool_name"] == "Write" else [None]:
+        if path is not None:
+            translated["tool_input"]["file_path"] = path
+        reason = ask_guard(guard, translated, project)
+        if reason:
+            return {"decision": "deny", "reason": reason}
+    return {"decision": "allow"}
+
+
+# ----------------------------------------------------------------------------- Stop -> stop_gate.py
+
+def stop(event, project, args):
+    agent = option(args, "--agent", "")
+    if "--agent" in args:
+        at = args.index("--agent")
+        args = args[:at] + args[at + 2:]
+    kit_event = {"hook_event_name": "Stop", "session_id": event.get("conversationId") or "agy", "cwd": project,
+                 "stop_hook_active": bool(event.get("continuation_active"))}
+    if agent:
+        # A role's own Stop hook (the hardener's mutationGate) is the kit's SubagentStop. agy fires the workspace
+        # Stop hook for the subagent's conversation as well (#1527): without its own agent_id the two hooks would
+        # share stop_gate.py's attempt counter and last-stop mark, and a green gauntletFast would let the
+        # mutationGate run be skipped (and the other way round).
+        kit_event.update(hook_event_name="SubagentStop", agent_id=agent, agent_type=agent)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+    proc = subprocess.run([sys.executable, "-I", os.path.join(KIT_HOOKS, "stop_gate.py")] + args,
+                          input=json.dumps(kit_event), capture_output=True, text=True, env=env, cwd=project)
+    if proc.returncode == 2:
+        return {"decision": "continue", "reason": proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."}
+    note = system_message(proc.stdout)
+    if note:
+        # agy shows nothing to the agent when it lets it stop: the note goes to the hook log and to a file that
+        # the agent reads before its report (GEMINI.md, "Перед отчётом").
+        sys.stderr.write(note + "\n")
+        keep(project, RELEASE_FILE, note)
+    return {}
+
+
+def system_message(stdout):
+    for line in (stdout or "").splitlines():
+        try:
+            message = json.loads(line).get("systemMessage")
+        except (ValueError, AttributeError):
+            continue
+        if message:
+            return message
+    return ""
+
+
+def keep(project, name, text):
+    state = subprocess.run(["git", "rev-parse", "--git-path", "gauntlet-hook"], cwd=project,
+                           capture_output=True, text=True).stdout.strip()
+    if not state:
+        return
+    path = state if os.path.isabs(state) else os.path.join(project, state)
+    os.makedirs(path, exist_ok=True)
+    with open(os.path.join(path, name), "w", encoding="utf-8") as f:
+        f.write(text.rstrip("\n") + "\n")
+
+
+# ----------------------------------------------------------------------------- SessionStart -> session_start.sh
+
+def session_start(event, project):
+    kit_event = {"hook_event_name": "SessionStart", "session_id": event.get("conversationId") or "agy",
+                 "cwd": project, "source": "startup"}
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
+    proc = subprocess.run(["bash", os.path.join(KIT_HOOKS, "session_start.sh")], input=json.dumps(kit_event),
+                          capture_output=True, text=True, env=env, cwd=project, timeout=170)
+    status = (proc.stdout or "").strip() or "[gauntlet] SessionStart printed nothing"
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Whether agy hands SessionStart output to the agent is not confirmed: the agent reads this file instead.
+    keep(project, STATUS_FILE, f"{status}\nwritten: {stamp}; conversation: {kit_event['session_id']}")
+    return {}
+
+
+# ----------------------------------------------------------------------------- selftest
+
+def selftest(project):
+    """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and a few decisions."""
+    project = os.path.realpath(project)
+    failures = []
+    guard = load_guard("shared")
+    for name in ("HUMAN_OWNED", "user_config_violation", "Context", "main"):
+        if not hasattr(guard, name):
+            failures.append(f"guard.py has no {name}: the wrapper must be updated with the kit")
+    ctx = guard.Context(project)
+    if not hasattr(ctx, "features_dirs") or not hasattr(type(ctx), "frozen"):
+        failures.append("guard.Context has no features_dirs/frozen: the shared role cannot be built")
+
+    def decide(role, name, args):
+        event = {"hookEventName": "PreToolUse", "conversationId": "selftest", "cwd": project,
+                 "workspacePaths": [project], "toolCall": {"name": name, "args": args, "id": "t"}}
+        return pre_tool(event, project, role)["decision"]
+
+    home = os.path.expanduser(USER_CONFIG[0])
+    cases = [
+        ("shared", "write_to_file", {"TargetFile": os.path.join(project, "gauntlet/config/gauntlet.properties")}, "deny"),
+        ("shared", "replace_file_content", {"TargetFile": os.path.join(project, "GEMINI.md")}, "deny"),
+        ("shared", "write_to_file", {"TargetFile": os.path.join(project, ".agents/hooks.json")}, "deny"),
+        ("shared", "write_to_file", {"TargetFile": os.path.join(home, "antigravity-cli/settings.json")}, "deny"),
+        ("shared", "run_command", {"CommandLine": "sed -i s/8/80/ gauntlet/config/gauntlet.properties", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "echo '{}' > .agents/hooks.json", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "git push --force origin HEAD", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "gh pr merge 7", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "./gradlew gauntletFast --continue", "Cwd": project}, "allow"),
+        ("shared", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "allow"),
+        ("shared", "view_file", {"AbsolutePath": os.path.join(project, "gauntlet/CLAUDE.md")}, "allow"),
+        ("hardener", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "deny"),
+        ("hardener", "write_to_file", {"TargetFile": os.path.join(project, "src/test/java/ATest.java")}, "allow"),
+        ("reviewer", "write_to_file", {"TargetFile": os.path.join(project, "src/test/java/ATest.java")}, "deny"),
+        ("reviewer", "run_command", {"CommandLine": "git commit -am x", "Cwd": project}, "deny"),
+        ("reviewer", "run_command", {"CommandLine": "git diff origin/main", "Cwd": project}, "allow"),
+        ("specifier", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "deny"),
+        # the wire format of a path (file:/// URI), other write tools and their lower-case path keys, ~/.agents
+        ("shared", "write_to_file", {"TargetFile": "file://" + os.path.join(project, "gauntlet/config/x")}, "deny"),
+        ("shared", "edit_file", {"file_path": os.path.join(project, "GEMINI.md")}, "deny"),
+        ("shared", "run_command", {"CommandLine": "echo x > gauntlet/config/x", "Cwd": "file://" + project}, "deny"),
+        ("shared", "create_file", {"path": os.path.join(os.path.expanduser(USER_CONFIG[1]), "skills/x/SKILL.md")},
+         "deny"),
+    ]
+    features = guard.Context(project)
+    feature = os.path.join(project, (load_guard("main").Context(project).features_dirs or ("features/",))[0], "x.feature")
+    frozen = features.frozen if hasattr(type(features), "frozen") else None
+    cases += [("specifier", "write_to_file", {"TargetFile": feature}, "deny" if frozen else "allow"),
+              ("shared", "write_to_file", {"TargetFile": feature}, "deny" if frozen else "allow"),
+              ("main", "write_to_file", {"TargetFile": feature}, "deny")]
+    for role, name, args, expected in cases:
+        got = decide(role, name, args)
+        mark = "ok  " if got == expected else "FAIL"
+        if got != expected:
+            failures.append(f"{role} {name} {args}: {got}, expected {expected}")
+        print(f"{mark} {role:9} {name:22} {json.dumps(args, ensure_ascii=False)[:90]} -> {got}")
+    print(f"spec frozen: {frozen}")
+    print("selftest: " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+
+===== END FILE gauntlet/adapters/antigravity/agy_hooks.py =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/coordinator.md =====
+# Промпт координатора серии gauntlet в Google Antigravity (agy, Gemini 4 Carbon)
+
+Ты — координатор серии задач по методу gauntlet в репозитории `<owner/repo>` (метод: раздел 1.1, пп. 10–32, раздел 8.3).
+Продакшен-код ты не пишешь. Твоя работа: план серии, задача для Jira, решение о маршруте сабагентов, пред-проверка
+перед каждой задачей, промпт сессии задачи, приёмка, проверка после мержа. `GEMINI.md` действует и для тебя; места
+`gauntlet/CLAUDE.md` о сессии задачи — не про тебя. План: `<путь к файлу плана у владельца>`; результаты пред-проверки —
+рядом: `<каталог плана>/precheck/` (абсолютный путь вне рабочих копий и вне `/tmp`).
+
+## 0. Среда и старт
+
+- Ты работаешь в `agy` в своей рабочей копии основной ветки (отдельный `git worktree` или клон), на модели
+  Gemini 4 Carbon с уровнем `High`, никогда не в режиме `Orchestrator` и не на уровнях `Low`/`Medium`. В сессиях набора
+  не используются `/learn`, `/swarm`, `run_workflow`, `define_subagent` и `--dangerously-skip-permissions`.
+- Окружение: `ORG_GRADLE_PROJECT_publicRepositories=true`; `agy` запущен с `--settings <файл>`, сгенерированным
+  `python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD"`. Значение `GAUNTLET_GUARD` выбрал
+  владелец; запиши его в план вместе с окружением сессий задач (там `GAUNTLET_GUARD` не `off`).
+- Первым сообщением приведи:
+  1. содержимое `.git/gauntlet-hook/agy-session-status.txt`;
+  2. код выхода и вывод `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
+  3. вывод `agy -p "/hooks"` (в нём должна быть группа `gauntlet`: `SessionStart`, `PreToolUse`, `Stop`);
+  4. вывод `agy -p "/permissions"` (абсолютные правила `deny` для путей набора и домашних каталогов).
+  Чего-то нет — скажи владельцу до начала серии.
+- Жди команды владельца на первую задачу.
+
+## 1. Цикл одной задачи
+
+1. Владелец пишет, что предыдущий шаг закрыт. Проверь merge (`gh pr view <N> --json state,mergeCommit`), подтяни
+   основную ветку, запиши итог шага в план: PR, что вошло, открытые вопросы и остатки из отчёта.
+2. Определи класс риска шага (`низкий` | `средний` | `высокий`) с причиной по `gauntlet/subagents.md`, п. 2.6.
+   Подготовь задачу для Jira простым инженерным языком без внеконтурных следов (правило 15; метод, раздел 3): тема, что
+   и зачем, критерии приёмки, трудозатраты. В этой же остановке одним нумерованным пунктом со списком решений (если
+   `subagents.route=ask` в `gauntlet/config/gauntlet.properties`) задай вопрос о маршруте read-only карточек и ревьюера
+   сессии (`gauntlet/subagents.md`, п. 5.2; вопрос о маршруте и `subagents.turbo` в наборе идёт одним пунктом, но при
+   координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется: зафиксируй `Турбо: off`). Жди апрува владельца.
+3. Пред-проверка по классу риска (раздел 2 ниже; `gauntlet/subagents.md`, пп. 2.6, 2.9). Журнал приёмки и сводка —
+   в `<каталог плана>/precheck/step-<N>.md`. Если пред-проверка меняет объём, таблицу решений или оценку — дополнение и
+   нумерованные решения о риске владельцу с рекомендацией в каждом пункте.
+4. Рекомендация модели и уровня для сессии шага с обоснованием; решает владелец. В Antigravity: Gemini 4 Carbon (`High`)
+   или Gemini 4 Neon (`High` / `XHigh`); никогда не `Orchestrator`, `Low` или `Medium`.
+5. Промпт сессии задачи — по приложению D метода с заменами раздела 4 ниже. Сессию открывает владелец в новой рабочей
+   копии от основной ветки (`git worktree add ../step-<N> -b <ветка> origin/<основная>`), сгенерировав для этой копии
+   файл разрешений вне репозитория (`python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" >
+   <вне-репо>/step-<N>.settings.json`) и запустив `agy --mode accept-edits --model … --effort high|xhigh --settings
+   <вне-репо>/step-<N>.settings.json`. Запиши в план ветку и id беседы.
+6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду
+   `agy -p "<решение>" --conversation <id>` используй, только когда сессия нигде не открыта интерактивно.
+7. Когда сессия открыла PR: подписки на события нет — проверяй `gh pr checks <N>` и `gh pr view <N> --comments` при
+   каждом сообщении владельца и по его просьбе. Замечания внешнего ревьюера воспроизводит и классифицирует автор PR
+   (карточка 4.6, агент `review-repro`). Не мержи и не проси мержить. Приёмка реализации — не больше двух раундов
+   замечаний (`дефект` / `правило`); после второго круга с остатком — вопрос владельцу, работа не сделана.
+8. После мержа — проверка результата (карточка 4.13; метод, п. 21): код против описания PR и спецификации; полный прогон
+   на основной ветке в отдельной копии (`git worktree add ../verify origin/<основная>`, на переднем плане
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
+   /tmp/gauntlet-verify.log --timeout 0`, не заканчивая ход до конца прогона; строки `> Task` из лога и остатки — в план).
+
+## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5)
+
+Место роли `checker` в Antigravity занимают агенты карточек в отдельных headless-прогонах (каждый прогон — чистая
+беседа без истории координатора): `precheck-mapper` (4.1, включает 4.7 и 4.8), `precheck-framework` (4.2),
+`precheck-critic` (4.3, включает 4.12), `precheck-refuter` (4.4), `review-repro` (4.6). Масштаб по классу риска (п. 2.6):
+- `низкий` (без спецификации, без новых контрактов фреймворка, ≤ 5 файлов) — 4.1 (с `symbol_map.py`) и 4.3 в одном
+  задании `precheck-mapper`, без 4.4;
+- `средний` — карты 4.1, сверка 4.2, критик 4.3 и одно опровержение 4.4 списком для несущих гарантий;
+- `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по группам.
+Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
+`docs_registry.py --verify` с кодом `0` и `--query` с координатами из `./gradlew dependencies` (`project.*` и
+`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки.
+
+Задание карточке — `<каталог плана>/precheck/step-<N>/<имя>.task.md`: цель, входы (ревизия `git rev-parse HEAD`, пути,
+символы, разрешённые версии сборки), чек-лист со знаменателем M и контрольными пунктами (п. 2.4), запреты, бюджет и
+требование вернуть последним сообщением отчёт строго в Markdown-формате раздела 3 `gauntlet/subagents.md`. Опровергателю
+4.4 — утверждения без доказательств автора и заданная дорога проверки.
+
+Запуск в отдельной чистой копии на коммите (`git worktree add --detach ../pc-<N>-<имя> <ревизия>`, вне репозитория и не
+в `/tmp`), с моделью Gemini 4 Carbon (`High`) и напечатанным файлом настроек для этой копии:
+
+```bash
+SETTINGS=<каталог плана>/precheck/step-<N>/<имя>.settings.json
+python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../pc-<N>-<имя> > "$SETTINGS"
+cd ../pc-<N>-<имя>
+agy -p "/hooks"        # обязательна группа gauntlet; нет — копия не доверена, остановись и скажи владельцу
+agy -p "$(cat <каталог плана>/precheck/step-<N>/<имя>.task.md)" --agent precheck-mapper --mode accept-edits \
+    --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
+    --output-format stream-json --print-timeout 60m --settings "$SETTINGS" \
+    > <каталог плана>/precheck/step-<N>/<имя>.ndjson 2> <каталог плана>/precheck/step-<N>/<имя>.err
+echo "exit=$?"
+```
+
+## 3. Двухшаговая приёмка отчёта карточки (`gauntlet/subagents.md`, пп. 2.1–2.9, 5.5)
+
+Хука `report_check.py --hook` в Antigravity нет — его заменяет двухшаговая механическая проверка принимающим до удаления
+рабочей копии:
+1. **Проверка потока и команд (`agy_card_check.py`):**
+   ```bash
+   python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
+   python3 -I gauntlet/adapters/antigravity/agy_card_check.py \
+       <каталог плана>/precheck/step-<N>/<имя>.ndjson \
+       --out <каталог плана>/precheck/step-<N>/<имя>.report.md
+   ```
+   Скрипт проверяет наличие терминального события `result`, нормальный `finished_reason`, отсутствие `ERROR` и
+   `denied_actions`, сохраняет итоговый Markdown-отчёт в `<имя>.report.md` и проверяет, что каждая строка `- команда:`
+   отчёта присутствует среди вызовов `run_command` этого потока.
+2. **Проверка формы раздела 3, цитат и повтор команд (`report_check.py --run`):**
+   ```bash
+   git -C ../pc-<N>-<имя> status --porcelain      # обязан быть пуст
+   python3 -B gauntlet/tools/report_check.py --run --repo ../pc-<N>-<имя> \
+       <каталог плана>/precheck/step-<N>/<имя>.report.md
+   ```
+   Запускай доверенный `report_check.py` из своей базовой копии с `--repo <копия карточки>`. Код `0` — всё проверено;
+   код `3` — сверь команды под «НЕ ПЕРЕЗАПУСКАЛАСЬ» по потоку и повтори несущие сам; код `1` или отметки шага 1 —
+   возврат на доработку (не больше двух возвратов по п. 2.1; при расхождении по существу или провале контрольного
+   пункта — один холодный перезапуск в новой беседе по п. 2.7, затем несущие проверяешь сам, остальные — «не проверено»).
+3. **Достаточность, отсутствие и журнал (пп. 2.3, 2.5, 2.8, 2.9):** каждое «ничего не найдено» перепроверь своим более
+   широким поиском; несущие гарантии среднего/высокого класса отправь в `precheck-refuter`; запиши в журнал приёмки
+   модель, маршрут, выводы обоих скриптов, контрольные пункты и возвраты. В план и промпт сессии переносятся только
+   принятые утверждения (`доказано` / `опровергнуто` / `не проверено`).
+
+## 4. Промпт сессии задачи: замены приложения D для Antigravity
+
+Во вводном абзаце приложения D:
+- строка статуса `SessionStart` → содержимое `.git/gauntlet-hook/agy-session-status.txt` (нет его или старше 10 минут —
+  `printenv GAUNTLET_GUARD` и работа по разделу 3 `GEMINI.md`; при `guard: off` не трогать набор, `GEMINI.md` и
+  `.agents/` без разрешения владельца);
+- чтение правил → работать по `GEMINI.md`, прочитать `gauntlet/CLAUDE.md` целиком (`GEMINI.md`, раздел 0) и
+  `<модуль>/CLAUDE.md`;
+- на шаге 3 убрать `и повторно остановись на stop-hook-git-check.sh`: на остановке черновик фич не коммитить, ход просто
+  заканчивается вопросом; после «да» закоммитить `spec:` и в том же ходе без паузы пройти шаги 5–8 до открытого PR.
+
+В разделе `## Параметры сессии` заполни все 8 строк шаблона приложения D:
+- `Разрешённые исключения по файлам набора в этой задаче`, `Контур`, `Не трогать в этой задаче`, `Практика среды`;
+- `Класс риска шага: <низкий | средний | высокий> — <причина по gauntlet/subagents.md, п. 2.6>; передай класс и причину reviewer на шаге 7: он сверяет класс с диффом`;
+- `Маршрут ревьюера (решение владельца, заново не спрашивай): <свои | CLI вендора (копия на коммите без push по subagents.md, п. 5.6) | вручную через владельца>`;
+- `Турбо: off` (при координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется; `"owner_approved": true` не ставить);
+- `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение владельца)`.
+Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
+`--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` (`TypeName` = имя роли); сверка отчёта `reviewer`
+основным агентом через `report_check.py --reviewer` с выводом в отчёт PR; гейты только на переднем плане через
+`stop_gate.py --run-logged` (`gauntletFast` → `/tmp/gauntlet-fast.log`, `mutationGate` → `/tmp/mutation-gate.log` с
+`--timeout 3300`, шаг 8 `gauntlet` → `/tmp/gauntlet-full.log` с `--timeout 0`); подпись ответа внешнему ревьюеру
+«Ответ Antigravity (<модель>) на комментарий <ревьюер>»; при исчерпании квоты (`agy -p "/usage"`) или слове «пауза» —
+коммит, push и статус.
+
+===== END FILE gauntlet/adapters/antigravity/coordinator.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md =====
+---
+name: hardener
+description: Роль hardener набора gauntlet. Закаляет тесты изменения, которое уже проходит gauntletFast - убивает выживших мутантов PIT и пустые step-определения. Правит только тестовый код.
+model: inherit
+subagent: true
+mainAgent: false
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - edit_file
+  - write_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - write_to_file
+  - replace_file_content
+  - multi_replace_file_content
+  - read_url_content
+hooks:
+  - ./hooks.json
+---
+# hardener
+
+Ты — роль `hardener` набора gauntlet в Google Antigravity.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`.claude/agents/hardener.md`, `gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+1. Первым действием прочитай целиком через `read_file` (`view_file`) текст роли `.claude/agents/hardener.md` (файл
+   набора) и выполняй его; блок между `---` в его начале — настройки Claude Code. Если в контексте нет раздела 4
+   `GEMINI.md`, прочитай и его. В итоге приведи `wc -l` прочитанных файлов.
+2. Инструменты из текста роли: Read, Grep, Glob → `read_file` (`view_file`, `grep_search`, `find_by_name`, `list_dir`)
+   и поиск через `run_command` (`rg`, `git grep`); Edit, Write → `edit_file`, `write_file` (`replace_file_content`,
+   `multi_replace_file_content`, `write_to_file`); Bash → `run_command` (`manage_task` только для `list`/`status`/`kill`
+   без `send_input`).
+3. `mutationGate` (шаг 1 «Loop» и перед итогом) запускай командой из текста роли
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --log
+   /tmp/mutation-gate.log --timeout 3300` (из каталога модуля, если задан `module`), на переднем плане: `run_in_background`
+   из текста роли здесь не применяй (`GEMINI.md`, раздел 2, «Запуск гейтов») и не заканчивай ход, пока прогон идёт.
+   Приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet: '
+   /tmp/mutation-gate.log`. «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в
+   `./hooks.json` (`agy_hooks.py` → `stop_gate.py --task mutationGate`); зелёный прогон `--run-logged` на том же
+   содержимом и с тем же окружением Gradle он засчитывает как свой и PIT заново не запускает. Красный `mutationGate` —
+   работа роли не сделана, так и пиши.
+4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но
+   может не сработать). Ручные мутанты — только списком; продакшен-файлы не трогать даже временно, ни скриптом, ни
+   патчем, ни stash.
+5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
+   `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
+   step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json =====
+{
+  "gauntlet-hardener": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" pre-tool --role hardener'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 7200,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" stop --agent hardener --task mutationGate --max-attempts 2 --timeout 3300'"
+      }
+    ]
+  }
+}
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md =====
+---
+name: precheck-critic
+description: Карточка 4.3 пред-проверки gauntlet - критик варианта дизайна и таблицы решений (тип события × наблюдаемый исход). Только чтение.
+model: inherit
+subagent: true
+mainAgent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ../reviewer/hooks.json
+---
+# precheck-critic — критик дизайна и таблицы решений (карточка 4.3)
+
+Ты — сабагент пред-проверки набора gauntlet (исполнитель карточки 4.3 вместо роли `checker` Claude Code). В репозитории
+ничего не меняешь. Твоя задача — атаковать дизайн, таблицу решений и оценку (4.12), а не одобрять.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+**До начала работы.** Прочитай через `read_file` (`view_file`) разделы 1, 3 и карточки 4.3 и 4.12 в
+`gauntlet/subagents.md` и памятку `.claude/agents/checker.md`. Выполни `git rev-parse HEAD` для шапки отчёта.
+
+- **Цель.** Атаковать вариант дизайна, таблицу «тип события × наблюдаемый исход» (для правил выбора) и оценку шага
+  (4.12).
+- **Входы** (задание координатора): вариант дизайна, таблица решений, оценка, пути, ревизия, знаменатель чек-листа M.
+- **Чек-лист:**
+  1. каждая строка таблицы решений — граничный случай против неё (конкретный вход, `файл:строка` пути в коде, что
+     сломается и как это увидит приёмка);
+  2. конкурентность и повторы (повторная доставка, повторный запрос, гонка двух событий);
+  3. отказ внешней системы (таймаут, ошибка, частичный успех, границы транзакции);
+  4. пустые и null-значения, очистка поля против его отсутствия;
+  5. проверка оценки (4.12): точки изменения, сценарии, цели unit-тестов и шаги гигиены против оценки Jira.
+- **Запрещено:** правки файлов и git, вызов сабагентов, «таблица полна» без перечня проверенных строк и случаев.
+- **Остановка:** каждая строка и каждый пункт чек-листа разобраны (`N из M; сверх карточки: K`), каждое утверждение
+  доказано или вынесено в «Не проверено» с одной из трёх причин раздела 3.
+- **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (включая цели
+  граничных unit-тестов и поправку к оценке; отчёт проверяют `agy_card_check.py` и `report_check.py --run`).
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md =====
+---
+name: precheck-framework
+description: Карточка 4.2 пред-проверки gauntlet - сверка утверждения о поведении библиотеки или фреймворка для версии из сборки. Только чтение.
+model: inherit
+subagent: true
+mainAgent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ../reviewer/hooks.json
+---
+# precheck-framework — сверка утверждения о фреймворке (карточка 4.2)
+
+Ты — сабагент пред-проверки набора gauntlet (исполнитель карточки 4.2 вместо роли `checker` Claude Code). В репозитории
+ничего не меняешь. Допустимые источники — правило 12 `gauntlet/CLAUDE.md` и строки нужных технологий в
+`gauntlet/SOURCES.md` (ищи через `rg -i '<name>' gauntlet/SOURCES.md`, не загружая весь файл целиком) и его запасные
+пути по порядку; память модели — не источник.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+**До начала работы.** Прочитай через `read_file` (`view_file`) разделы 1, 3 и карточку 4.2 в `gauntlet/subagents.md` и
+памятку `.claude/agents/checker.md`. Выполни `git rev-parse HEAD` для шапки отчёта.
+
+- **Цель.** Каждое утверждение о поведении библиотеки, фреймворка или протокола из задания подтвердить или опровергнуть
+  для версии, которую фактически разрешает сборка.
+- **Входы** (задание координатора): утверждения о фреймворке, модуль, ревизия, знаменатель чек-листа M (при наличии
+  отдельной копии для прогона — её путь).
+- **Чек-лист** (по каждому утверждению):
+  1. разрешённая версия из сборки — команда и вывод (`./gradlew dependencies --configuration …`; значения `project.*` и
+     `gate.java.version` из `./gradlew gauntletInfo` — только ориентиры из `gauntlet.properties`, а не разрешённые
+     версии сборки); при наличии реестра фактов проверь `docs_registry.py --verify` (код 0) и `--query`;
+  2. официальный источник именно этой версии по `gauntlet/SOURCES.md`: документация той версии, исходники тега,
+     javadoc/sources-jar или байткод (`javap -p -c -cp <jar>` из кэша Gradle), `META-INF/spring-configuration-metadata.json`;
+  3. дословная цитата из источника;
+  4. для несущих утверждений — строка `- опровергло бы: …; проверено: … → …` (прогон в отдельной копии только если путь
+     копии передан во входах; новых файлов в этом репозитории не создавай).
+- **Запрещено:** правки файлов и git, вызов сабагентов, «latest» или `project.*` вместо разрешённой версии сборки,
+  источники вне `gauntlet/SOURCES.md`.
+- **Остановка:** у каждого утверждения есть вердикт с доказательством или запись в «Не проверено» с одной из трёх причин
+  раздела 3.
+- **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
+  `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md =====
+---
+name: precheck-mapper
+description: Карточка 4.1 пред-проверки gauntlet - карта кода по срезу задачи (точки изменения, вызовы, конфигурация, тесты, потоки). Только чтение.
+model: inherit
+subagent: true
+mainAgent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ../reviewer/hooks.json
+---
+# precheck-mapper — карта кода по срезу (карточка 4.1)
+
+Ты — сабагент пред-проверки набора gauntlet (исполнитель карточки вместо роли `checker` Claude Code). В репозитории
+ничего не меняешь: только читаешь и запускаешь read-only проверки (хук только-чтение отклонит запись; не обходи его).
+Процесс задачи из `gauntlet/CLAUDE.md` к тебе не относится.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+**До начала работы.** Прочитай через `read_file` (`view_file`) разделы 1, 3 и карточку 4.1 (а также 4.7, 4.8 и — при
+классе риска «низкий», если они включены в задание — 4.3) в `gauntlet/subagents.md` и памятку исполнителя карточки
+`.claude/agents/checker.md`. Выполни `git rev-parse HEAD` для шапки отчёта.
+
+- **Цель.** Где и как задача меняет систему в своём срезе: точки изменения, потоки, конфигурация, тестовый каркас,
+  наблюдаемые поверхности (4.7) и область гейтов (4.8).
+- **Входы** (задание координатора): задача, срез (модули, пакеты, классы), ревизия, знаменатель чек-листа M.
+- **Чек-лист** (начни с `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py"` — карта пакетов,
+  `--endpoints`, `--symbol`, `--callers`; на внешнем ревью чужой ветки/PR запускай только из доверенной базовой копии с
+  `--repo <head>`, иначе `rg`/`git grep`; поиск для доказательств — командами `git grep -n`, `git grep -c`, `rg -n` из
+  корня без пайпов и редиректов):
+  1. точки входа среза — `файл:строка` с дословной цитатой;
+  2. все вызовы изменяемого API — чем искал, число совпадений, каждый вызов `файл:строка`;
+  3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями;
+  4. существующие тесты, покрывающие срез (имена и ассерты), и чего они не покрывают;
+  5. потоки, пулы, транзакции, наблюдаемые поверхности (4.7) и лимиты размера/allowlist'ы (4.8).
+- **Запрещено:** правки файлов и git, вызов сабагентов, утверждения о поведении фреймворка из памяти (пометь в «Не
+  проверено» — нужна сверка 4.2).
+- **Остановка:** весь чек-лист покрыт (`N из M; сверх карточки: K`), каждое утверждение помечено классом (`[гарантия]`,
+  `[риск]`, `[…, несущее]` со строкой `- опровергло бы: …`) и доказано либо вынесено в «Не проверено» с одной из трёх
+  причин раздела 3.
+- **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
+  `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md =====
+---
+name: precheck-refuter
+description: Карточка 4.4 пред-проверки gauntlet - независимый опровергатель несущих утверждений. Получает только утверждение и пути, без доказательств первого исполнителя. Только чтение.
+model: inherit
+subagent: true
+mainAgent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ../reviewer/hooks.json
+---
+# precheck-refuter — опровергатель (карточка 4.4)
+
+Ты — сабагент пред-проверки набора gauntlet (исполнитель карточки 4.4 вместо роли `checker` Claude Code). В репозитории
+ничего не меняешь. Тебе дают утверждение (или список несущих утверждений одной группы) без доказательств автора; не ищи
+прежний отчёт.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+**До начала работы.** Прочитай через `read_file` (`view_file`) разделы 1, 2 (п. 2.5), 3 и карточку 4.4 в
+`gauntlet/subagents.md` и памятку `.claude/agents/checker.md`. Выполни `git rev-parse HEAD` для шапки отчёта.
+
+- **Цель.** Опровергнуть каждое переданное несущее утверждение либо подтвердить его независимой дорогой.
+- **Входы** (задание координатора): утверждения без доказательств автора, заданная координатором дорога проверки, пути,
+  ревизия, знаменатель чек-листа M (и путь отдельной копии, если нужен прогон).
+- **Чек-лист:**
+  1. найти условие, при котором утверждение ложно (версия из `./gradlew dependencies`, конфигурация, поток, порядок,
+     граничное значение);
+  2. проверить источник другой дорогой, заданной координатором (исходники тега или байткод `javap` вместо документации,
+     документация из `gauntlet/SOURCES.md` или прогон в переданной копии вместо чтения кода, более широкий поиск для
+     утверждений об отсутствии);
+  3. зафиксировать контрпример с доказательством либо собственное доказательство подтверждения со строкой
+     `- опровергло бы: …; проверено: … → …`.
+- **Запрещено:** правки файлов и git, вызов сабагентов, вердикт «подтверждено» без собственного доказательства другой
+  дорогой (при неуверенности — в «Не проверено»).
+- **Остановка:** все пункты чек-листа разобраны или помечены в «Не проверено» с одной из трёх причин раздела 3.
+- **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
+  `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md =====
+---
+name: review-repro
+description: Карточка 4.6 gauntlet - воспроизведение замечания внешнего ревьюера на голове PR и на базе. Только чтение; рабочие копии головы и базы готовит вызывающий.
+model: inherit
+subagent: true
+mainAgent: true
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ../reviewer/hooks.json
+---
+# review-repro — воспроизведение замечания внешнего ревьюера (карточка 4.6)
+
+Ты — сабагент набора gauntlet (исполнитель карточки 4.6 вместо роли `checker` Claude Code). В репозитории ничего не
+меняешь. Рабочие копии головы PR и базы тебе дают готовыми (пути в задании); создавать worktree, переключать ветки или
+пушить ты не можешь — правку и push делает сам автор PR.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+**До начала работы.** Прочитай через `read_file` (`view_file`) разделы 1, 3 и карточку 4.6 в `gauntlet/subagents.md` и
+памятку `.claude/agents/checker.md`. Выполни `git rev-parse HEAD` для шапки отчёта.
+
+- **Цель.** Проверить, воспроизводится ли замечание внешнего ревьюера на голове PR и на базе до задачи, и определить
+  его класс.
+- **Входы** (задание вызывающего): замечание с подписью ревьюера, пути копий головы PR и базы, их коммиты, знаменатель
+  чек-листа M.
+- **Чек-лист:**
+  1. воспроизвести на голове PR (команда, существующий тест, чтение `файл:строка` и источников версии сборки) — код
+     выхода и вывод;
+  2. проверить на базе до задачи — новое ли это поведение или оно уже было на базе;
+  3. сверить с утверждённой спецификацией и решениями владельца и классифицировать по карточке 4.6: «дефект», «правило»
+     (вопрос владельцу «ответьте здесь», без правки), «против спецификации или решения владельца», «есть на базе»,
+     «не воспроизводится»; подготовить проект ответа с первой строкой «Ответ Antigravity (<модель>) на комментарий
+     <ревьюер>» (на PR, меняющем набор, каждое замечание — вопрос владельцу).
+- **Запрещено:** правки этого репозитория, вызов сабагентов, «не воспроизводится» без перечня проверенных команд и мест.
+- **Остановка:** все пункты чек-листа сделаны или помечены в «Не проверено» с одной из трёх причин раздела 3.
+- **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
+  `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md =====
+---
+name: reviewer
+description: Роль reviewer набора gauntlet. Состязательное ревью текущего изменения только на чтение - поведение против спецификации, безопасность и ПДн, транзакции и конкурентность, gate gaming. Возвращает VERDICT, файлы не правит.
+model: inherit
+subagent: true
+mainAgent: false
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - read_url_content
+hooks:
+  - ./hooks.json
+---
+# reviewer
+
+Ты — роль `reviewer` набора gauntlet в Google Antigravity.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`.claude/agents/reviewer.md`, `gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+1. Первым действием прочитай целиком через `read_file` (`view_file`) текст роли `.claude/agents/reviewer.md` (файл
+   набора; он самодостаточен — `gauntlet/subagents.md` целиком не загружай) и выполняй его; блок между `---` в его
+   начале — настройки Claude Code. Если в контексте нет раздела 4 `GEMINI.md`, прочитай и его. В итоге приведи `wc -l`
+   прочитанных файлов.
+2. Только чтение. Инструментов записи у тебя нет; `run_command` — для читающих команд (`stop_gate.py --diff-digest`
+   (на внешнем ревью чужой ветки/PR вызывай `<base>/gauntlet/hooks/stop_gate.py` из рабочего каталога `<head>`),
+   `prose_check.py` и `symbol_map.py` (на внешнем ревью — только из `<base>/gauntlet/tools/` с `--repo <head>`, иначе
+   `rg`/`git grep`), `git diff`, `git log`, `git show`, `git ls-files`, `rg`, `javap`) и `./gradlew gauntletFast
+   --continue` (он пишет только в `build/`). Хук роли отклоняет запись и команды, меняющие git; отказ не обходи.
+3. Правило тщательности для ревью: каждая находка — с дословной цитатой после `файл:строка` или воспроизведением
+   (команда, код выхода и строка вывода); поведение фреймворка — по источнику разрешённой версии из сборки; сверь класс
+   риска шага с диффом (п. 11 роли). Во 2-м раунде (если переданы `<round1_sha>` и замечания раунда 1) запускай
+   `stop_gate.py --diff-digest <base> --since <round1_sha> --list`, читай целиком `CHANGED`-файлы и связанные
+   вызовы/интерфейсы, `UNCHANGED`-файлы перечитывать целиком не обязан. В строку `Осмотрено` пиши `Осмотрено: файлы
+   диффа N из M — <path>, …` (при `M > 15` и `N == M` допустима компактная форма `Осмотрено: файлы диффа M из M
+   (sha256=<16 hex> по stop_gate.py --diff-digest <base>)` или во 2-м раунде `Осмотрено: файлы диффа M из M
+   (sha256=<16 hex>, since=<rev>: K изменено)`; при `N < M` `APPROVED` запрещён и перечисляются `не прочитаны: <path>`).
+4. Формат ответа — ровно форма «Output (exactly this shape)» из `.claude/agents/reviewer.md`; в `Residual risks` —
+   честный остаток с одной из трёх причин (`нет доступа`, `вне карточки`, `исчерпан бюджет`); основной агент проверяет
+   твой отчёт через `gauntlet/tools/report_check.py --reviewer`.
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json =====
+{
+  "gauntlet-reviewer": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" pre-tool --role reviewer'"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md =====
+---
+name: specifier
+description: Роль specifier набора gauntlet. Пишет спецификацию Gherkin на утверждение человеку на шаге «Спецификация». Продакшен- и тестовый код не пишет и не коммитит.
+model: inherit
+subagent: true
+mainAgent: false
+commandExecutionPolicy: auto
+tools:
+  - read_file
+  - edit_file
+  - write_file
+  - run_command
+  - manage_task
+  - search_web
+  - view_file
+  - grep_search
+  - find_by_name
+  - list_dir
+  - write_to_file
+  - replace_file_content
+  - multi_replace_file_content
+  - read_url_content
+hooks:
+  - ./hooks.json
+---
+# specifier
+
+Ты — роль `specifier` набора gauntlet в Google Antigravity.
+
+**Проектные правила роли.** Если есть `gauntlet/config/role-policy.md`, прочитай его до начала работы и соблюдай как
+дополнительные ограничения проекта. Ослабить правила набора он не может: при конфликте с этим файлом,
+`.claude/agents/specifier.md`, `gauntlet/CLAUDE.md` или `gauntlet/subagents.md` действует более строгое правило.
+
+1. Первым действием прочитай целиком через `read_file` (`view_file`) текст роли `.claude/agents/specifier.md` (файл
+   набора, общий для всех сред) и выполняй его. Блок между `---` в начале того файла — настройки Claude Code, к тебе не
+   относится. Если в твоём контексте нет раздела 4 файла `GEMINI.md` (правило тщательности), прочитай и его. В итоге
+   приведи `wc -l` прочитанных файлов.
+2. Инструменты из текста роли: Read, Grep, Glob → `read_file` (`view_file`, `grep_search`, `find_by_name`, `list_dir`)
+   и поиск через `run_command` (`rg`, `git grep`); Edit, Write → `edit_file`, `write_file` (`replace_file_content`,
+   `multi_replace_file_content`, `write_to_file`); Bash → `run_command` (`manage_task` только для `list`/`status`/`kill`
+   без `send_input`).
+3. «A hook enforces it» здесь — хук роли (`./hooks.json`) и правила разрешений. Хук может не сработать: область
+   записи (только каталог фич охраняемых модулей) держишь ты. Отказ хука или запрета не обходи — сообщи.
+4. Не коммить, не вызывай других сабагентов, не правь `gauntlet/`, `.claude/`, `.agents/`, `GEMINI.md`, `AGENTS.md`,
+   `CLAUDE.md`.
+5. Итог — «Final message» роли (пп. 1–4; `gauntlet/subagents.md`, пп. 2.0, 4.5): у каждого допущения о семантике
+   протокола или фреймворка — источник разрешённой версии из сборки (`./gradlew dependencies`; `project.*` в
+   `gauntletInfo` — только ориентиры из `gauntlet.properties`) с дословной цитатой по карточке 4.2, иначе пометка
+   «не проверено» и открытый вопрос человеку; таблица решений для правил выбора или «нет правил выбора».
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json =====
+{
+  "gauntlet-specifier": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" pre-tool --role specifier'"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/.agents/hooks.json =====
+{
+  "gauntlet": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "timeout": 180,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" session-start'"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 40,
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" pre-tool --role shared'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 1800,
+        "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null); exec python3 -I -B -c '\\''import json,os,subprocess,sys,urllib.parse\nrel=\"gauntlet/adapters/antigravity/agy_hooks.py\"\ntop=sys.argv[1]\nargs=sys.argv[2:]\nraw=sys.stdin.buffer.read()\nbad=False\ntry:\n ev=json.loads(raw) if raw.strip() else {}\n if not isinstance(ev,dict): ev,bad={},True\nexcept Exception:\n ev,bad={},True\nis_pre=args[:1]==[\"pre-tool\"]\nif bad and is_pre:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] malformed PreToolUse event JSON\"}))\n sys.exit(0)\ndef norm(u):\n if not isinstance(u,str): return \"\"\n return urllib.parse.unquote(urllib.parse.urlparse(u).path) if u.startswith(\"file:\") else u\nws,seen=[],set()\nraw_ws=ev.get(\"workspacePaths\") if isinstance(ev.get(\"workspacePaths\"),list) else []\nfor c in [*[norm(p) for p in raw_ws], (top or \".\")]:\n if c and os.path.isfile(os.path.join(c,rel)):\n  rc=os.path.realpath(c)\n  if rc not in seen:\n   seen.add(rc)\n   ws.append(c)\nif not ws:\n print(json.dumps({\"decision\":\"deny\",\"reason\":\"[gauntlet agy] agy_hooks.py not found in repository root or workspacePaths\"} if is_pre else {}))\n sys.exit(0)\nif is_pre:\n last=\"\"\n for p in ws:\n  payload=json.dumps(dict(ev,workspacePaths=[p])).encode(\"utf-8\")\n  r=subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(p,rel),*args],input=payload,cwd=p,stdout=subprocess.PIPE)\n  out=r.stdout.decode(\"utf-8\",\"replace\").strip()\n  try:\n   dec=json.loads(out).get(\"decision\") if (r.returncode==0 and out) else None\n  except Exception:\n   dec=None\n  if dec==\"deny\":\n   print(out)\n   sys.exit(0)\n  if dec!=\"allow\":\n   print(json.dumps({\"decision\":\"deny\",\"reason\":f\"[gauntlet agy] pre-tool failed for {p} (rc={r.returncode})\"}))\n   sys.exit(0)\n  last=out\n print(last)\n sys.exit(0)\necwd=os.path.realpath(norm(ev.get(\"cwd\")) or os.getcwd())\nchosen,best=ws[0],-1\nfor p in ws:\n rp=os.path.realpath(p)\n try:\n  if os.path.commonpath([ecwd,rp])==rp and len(rp)>best:\n   chosen,best=p,len(rp)\n except ValueError:\n  pass\npayload=json.dumps(dict(ev,workspacePaths=[chosen])).encode(\"utf-8\") if not bad else b\"{}\"\nsys.exit(subprocess.run([sys.executable,\"-I\",\"-B\",os.path.join(chosen,rel),*args],input=payload,cwd=chosen).returncode)'\\'' \"$top\" stop --task gauntletFast --max-attempts 3 --timeout 1700'"
+      }
+    ]
+  }
+}
+
+===== END FILE gauntlet/adapters/antigravity/project/.agents/hooks.json =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
+# GEMINI.md — работа по методу gauntlet в Google Antigravity (agy, Gemini 4)
+
+Файл человека, как `CLAUDE.md`: агент его не правит. Процесс и правила набора — в @gauntlet/CLAUDE.md. Этот файл
+говорит, как работать по ним в Antigravity и чем Antigravity заменяет механизмы Claude Code. Где `gauntlet/CLAUDE.md`
+говорит о Claude Code (хуки, сабагенты, `.claude/`, `CLAUDE_CODE_REMOTE`), действуют замены раздела 2; в остальном
+главный — `gauntlet/CLAUDE.md`. Если ты координатор серии, процесс серии задаёт твой промпт
+(`gauntlet/adapters/antigravity/coordinator.md`).
+
+## 0. Начало сессии (главный агент сессии задачи)
+
+1. Прочитай `.git/gauntlet-hook/agy-session-status.txt` (его пишет хук SessionStart) и приведи его первым сообщением.
+   В строке `guard: off` — сообщи об этом и не трогай файлы набора, `GEMINI.md` и `.agents/`, пока владелец не разрешит.
+   Нет файла или его строка `written:` старше 10 минут по `date -u` в момент твоего первого действия — хуки gauntlet не
+   сработали: скажи это первой строкой, выполни `printenv GAUNTLET_GUARD` и сразу продолжая задачу работай по разделу 3,
+   не полагаясь на хуки. Пустой вывод или любое значение, кроме `off`, означает, что защита не выключена переменной
+   окружения, но без `SessionStart` срабатывание хуков не подтверждено; `off` — как выше.
+2. Прочитай `gauntlet/CLAUDE.md` целиком через `read_file` (`view_file`), все строки до раздела «Когда застрял»
+   включительно (ядро уложено строго `< 22 KB`, справочник вынесен в `gauntlet/REFERENCE.md` — читай нужные разделы по
+   ходу задачи, а версионированные URL документации ищи по ключевому слову в `gauntlet/SOURCES.md`, не загружая таблицу
+   целиком). Докажи чтение: приведи `wc -l gauntlet/CLAUDE.md` и заголовки его разделов `##`. После сжатия контекста
+   (compaction) прочитай заново.
+3. Проверь готовность окружения без остановки на вопрос человеку: `docker info` (если Docker не установлен или демон не
+   запущен — установи `docker.io` через `sudo -n apt-get` при наличии прав, подними `dockerd` с unix-сокетом и дождись
+   `docker info`; при `CgroupDriver=none` / `freezer not supported` на `docker pause` подними
+   `nohup python3 -I -B gauntlet/hooks/docker_pause_shim.py /tmp/docker-pause-shim.sock >/tmp/docker-pause-shim.log 2>&1 &`,
+   перезапусти `./gradlew --stop` и передавай `DOCKER_HOST=unix:///tmp/docker-pause-shim.sock`), версии JDK
+   (`project.java.version`, `gate.java.version` → задай `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`), профиль параллелизма
+   (`host_sizing.py --json`, не блокируя шаг 1) и `ORG_GRADLE_PROJECT_publicRepositories=true`.
+4. Сабагенты пред-проверки и ревью читают то, что требует их роль или карточка, а не весь файл.
+
+## 1. Жёсткие правила (кратко; полный текст — gauntlet/CLAUDE.md, «Жёсткие правила»)
+
+1. Набор и конфигурации агентов — человека: `gauntlet/`, `.claude/`, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`,
+   `AGENTS.override.md`, `.agents/`, `.gemini/`, `.codex/`, `.grok/`, `.kimi-code/`, `QWEN.md`, `.qwen/`, `.mcp.json`,
+   `~/.gemini/`, `~/.agents/`, `~/.claude/`, `~/.codex/`, `~/.config/gauntlet/`, `~/.gradle/{gradle.properties,init.*}`,
+   `.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`, `CODEOWNERS`, `.git/`. Отказ хука
+   (`[gauntlet guard] …` / `[gauntlet agy] …`) или правила разрешений — так задумано: остановись и объясни, не ищи обход
+   (скрипт, другой инструмент, `run_workflow`, `define_subagent`, `/swarm`, `/learn`, ввод в фоновый процесс).
+2. Никогда не ослабляй проверку ради зелёного: отключённые тесты, подавления, фильтры, `enabled = false`, `-x`,
+   ослабленные assert'ы. `integrityCheck` это ловит, человек видит diff.
+3. Фичи — спецификация: пишет только роль `specifier`, утверждает только человек в чате. До заморозки общий хук рабочей
+   области не отличает тебя от `specifier` — это правило держишь ты.
+4. TDD: падающий сфокусированный unit-тест → минимум кода → рефакторинг. 5. Маленькие функции и лимиты — правило 5.
+6. Зависимости направлены к политике модуля. 7. Step-определения используют каждый параметр. 8. `@Tag("no-mutate")` —
+   только медленные тесты. 9. Секретов и ПДн нет в логах, фикстурах, текстах исключений.
+10. Git: только новые коммиты в своей ветке, коммит кончается `By <role>.`; никаких `--amend`, `rebase`, `revert`,
+    `reset` на другую ревизию, `checkout -B`, force push, push в базовую ветку, `--no-verify`. Никогда не мержи и не
+    проси мержить.
+11. SOLID по принципу. 12. Сверка с официальной документацией разрешённой версии из сборки (`./gradlew dependencies`;
+    `project.*` в `gauntletInfo` — только ориентиры из `gauntlet.properties`) по `gauntlet/SOURCES.md`, а не с памятью.
+13. Антипаттерны запрещены. 14. 2–3 варианта и выбор с обоснованием. 15. Читаемый код и инженерный русский язык, никаких
+    следов разработки вне рабочего контура (`gauntlet/tools/prose_check.py`).
+
+Работа сделана, только когда `./gradlew gauntlet` зелёный, ветка запушена и PR открыт. Ревью — не больше двух раундов;
+находка типа «правило» идёт владельцу нумерованным списком «ответьте здесь», а не в новый раунд правок (шаг 7).
+
+## 2. Что в Antigravity заменяет механизмы Claude Code
+
+- **Хуки.** `.agents/hooks.json` вызывает `gauntlet/adapters/antigravity/agy_hooks.py`, а тот — неизменённые `guard.py`,
+  `stop_gate.py`, `session_start.sh`. PreToolUse судит известные инструменты по таблице и отклоняет неизвестные (включая
+  MCP без явного правила владельца), запись в набор, ввод в запущенный процесс и запрещённые формы git. Stop: пока
+  `gauntletFast` красный, ход не кончается — строки падений приходят сообщением; чини причины, не спорь с хуком. После
+  3 попыток хук отпускает, и работа НЕ сделана: прочитай `.git/gauntlet-hook/agy-last-stop.txt` и так и напиши в отчёте.
+  Хук Antigravity при сбое или таймауте может быть пропущен — поэтому раздел 3 обязателен всегда.
+- **Роли и карточки.** Пишущие роли `specifier` и `hardener` и (при маршруте ревьюера «свои») `reviewer` — агенты
+  Antigravity в `.agents/agents/<роль>/agent.md`, их текст — те же `.claude/agents/<роль>.md`. Вызывай их через
+  `invoke_subagent` с `TypeName` = имя роли (`Workspace: inherit`, а для `reviewer` локально при поддержке — `branch`;
+  при внешнем CLI или ручном маршруте шаг 7 идёт по `gauntlet/subagents.md`, п. 5.6). Место роли `checker` занимают
+  агенты карточек (`precheck-mapper`, `precheck-framework`, `precheck-critic`, `precheck-refuter`, `review-repro`) в
+  отдельных headless-прогонах. В сессиях набора запрещены `define_subagent`, `run_workflow`, `/swarm` и `/learn`.
+  Все роли и карточки читают `gauntlet/config/role-policy.md`, если он есть (проектные правила ролей, только строже
+  набора); правила для кодера проект держит в этом `GEMINI.md` и в `<модуль>/CLAUDE.md`.
+- **Ожидание и приёмка роли.** Дождись итогового сообщения роли целиком (упала или вернула обрезанный итог — запусти
+  снова с тем же заданием, не делай её работу сам). Имена файлов сверяй с `git status --short`, числа мутантов и статусы
+  гейтов — с выводом команды. Хука `SubagentHandback` (`report_check.py --hook`) в Antigravity нет: на шаге 7 сохрани
+  ответ `reviewer` в файл вне репозитория (`/tmp/reviewer-report.md`), запусти
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
+  сверь цитаты `файл:строка` и команды по карточке 4.5 `gauntlet/subagents.md`, а вывод `report_check.py --reviewer`
+  приложи в отчёт PR. Отчёт карточки принимающий проверяет в два шага: `agy_card_check.py` (поток и команды), затем
+  `report_check.py --run --repo <копия>`.
+- **Модели.** Координатор и карточки — Gemini 4 Carbon (`High`). Сессии шагов — Gemini 4 Carbon (`High`) или Gemini 4
+  Neon (`High`/`XHigh`) по рекомендации координатора и решению владельца (`agy --model … --effort …`). Режимы
+  `Orchestrator`, уровни `Low`/`Medium` и `--dangerously-skip-permissions` никогда не используются.
+- **Нет Stop-хука облачной платформы Claude и непрерывность после «да».** На остановке шага 3 для утверждения
+  спецификации ничего не коммить: ход заканчивается вопросом. Когда владелец ответил утверждением («да» / ответы шага 3),
+  в этом же ходе закоммить фичи (`spec: …`), запушь ветку и **без промежуточной остановки** пройди шаги 5–8 до PR.
+- **Ответ внешнему ревьюеру** начинается строкой «Ответ Antigravity (<модель>) на комментарий <ревьюер>» (с номером или
+  датой комментария, карточка 4.6) вместо «Ответ Claude Code …».
+- **Окружение и разрешения.** `agy` запускают из корня рабочей копии с `ORG_GRADLE_PROJECT_publicRepositories=true` и
+  `--settings <файл>`, напечатанным `python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD"`:
+  путевые правила `settings.permissions.json` несут только абсолютные пути (`<REPO>/…`, `<HOME>/…`).
+- **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3): он
+  пишет вывод Gradle в лог вне репозитория (`/tmp/gauntlet-fast.log`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`;
+  в контекст — только `grep` по логу) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
+  Gradle на том же дереве и окружении (`gauntlet` покрывает `gauntletFast` и `mutationGate`). Запускай на переднем плане
+  и не заканчивай ход, пока прогон идёт (antigravity-cli #1044).
+
+## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
+
+1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log`
+   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
+   `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
+   `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`, `cpdReport`, `dryGate`) и итог;
+   рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
+   `--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`, в финале (шаг 8) — с
+   `--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0` — без лимита времени).
+2. Нет строки задачи, есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
+3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
+
+## 4. Правило тщательности (для тебя и для каждого сабагента; полное — gauntlet/subagents.md, раздел 1)
+
+1. **Доказательство к каждому утверждению**: выполненная в этом сеансе команда, код выхода и строки вывода; или
+   `файл:строка` с дословной цитатой; или официальный источник разрешённой версии сборки с цитатой. Без доказательства —
+   в «Не проверено», а не в выводы.
+2. **Покрытие чек-листа и следы поиска**: «N из M; сверх карточки: K» (знаменатель M не уменьшать); для «ничего не
+   найдено» — чем искал (`git grep -n`, `git grep -c`, `rg -n` из корня без пайпов), где и сколько совпадений.
+3. **Опровержение к несущему**: у каждого `[…, несущее]` — строка `- опровергло бы: …; проверено: … → …`.
+4. **Честный остаток и свежесть**: в «Не проверено» допустимы только три причины (`нет доступа`, `вне карточки`,
+   `исчерпан бюджет`); вывод гейта или теста действителен только после последней правки.
+5. **Действие — только с вызовом инструмента**: без вызова в этом ходе и его вывода пиши «не сделано»; отказ разрешения
+   (`denied_actions`) не обходи — перенеси в «Не проверено» (`нет доступа`).
+
+## 5. Форматы отчётов сабагентов и ролей
+
+- **Карточки (`precheck-*`, `review-repro`, внешний маршрут):** единый Markdown-формат раздела 3 `gauntlet/subagents.md`
+  (шапка `## Карточка <номер, название>; ревизия <git rev-parse HEAD | «рабочее дерево»>; модель <имя, уровень>; лимит
+  среды: <не достигнут | ходы/время>`, `## Итог`, `## Проверено (покрытие: N из M по чек-листу; сверх карточки: K)` с
+  классами в скобках и строками `- файл:` / `- команда:` / `- источник:` / `- опровергло бы:`, `## Найдено сверх
+  карточки`, `## Не проверено`, `## Вопросы и риски для координатора`). Формат здесь не дублируется: бери его прямо из
+  `gauntlet/subagents.md`, раздел 3 (или `.claude/agents/checker.md`); отчёт проверяет `report_check.py --run`.
+- **Роли сессии (`gauntlet/subagents.md`, пп. 2.0, 4.5):** `reviewer` возвращает `VERDICT: APPROVED | CHANGES REQUESTED`,
+  нумерованные находки с дословной цитатой после `файл:строка`, `Осмотрено: файлы диффа N из M …` (с `sha256` и `--since`
+  по правилам роли) и `Residual risks` (проверяется `report_check.py --reviewer`); `specifier` и `hardener` возвращают
+  свой `Final message` из `.claude/agents/{specifier,hardener}.md` (раздела «Не проверено» у итогов ролей нет).
+
+## 6. Известные сбои Antigravity и Gemini 4 и меры адаптера
+
+- Заявленные действия или «прошедшие» тесты без вызова инструмента (#1613, #1193, форум) → правило 4.5, раздел 3,
+  сверка команд с потоком `stream-json` в `agy_card_check.py` и повтор в `report_check.py --run`.
+- Снижение глубины рассуждений на Low/Medium и подмена модели проверяющих сабагентов в режиме `Orchestrator` (#1237,
+  форум) → только `High`/`XHigh` на Carbon/Neon, запрет `Orchestrator`, `model: inherit`.
+- Завершение headless-хода при ещё идущей команде (#1044) и мягкий отказ с кодом 0 (`denied_actions`) → гейты на
+  переднем плане, проверка `denied_actions` и `finished_reason` в `agy_card_check.py`.
+- Потеря деталей при автосжатии контекста (#1245) и сбои хуков → перечитывание `gauntlet/CLAUDE.md`, решения в файлах,
+  раздел 3 и CI.
+
+===== END FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
+
+===== BEGIN FILE gauntlet/adapters/antigravity/settings.permissions.json =====
+{
+  "agentMode": "accept-edits",
+  "toolPermission": "request-review",
+  "permissions": {
+    "allow": [
+      "command(./gradlew)",
+      "command(git)",
+      "command(gh pr create)",
+      "command(gh pr view)",
+      "command(gh pr checks)",
+      "command(gh pr comment)",
+      "command(javap)",
+      "command(rg)",
+      "command(grep)",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py\")",
+      "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
+      "command(python3 gauntlet/tools/prose_check.py)",
+      "command(python3 gauntlet/tools/symbol_map.py)",
+      "command(python3 gauntlet/tools/docs_registry.py)",
+      "command(python3 gauntlet/tools/report_check.py)",
+      "command(python3 -B gauntlet/hooks/stop_gate.py --diff-digest)",
+      "command(python3 -B gauntlet/tools/prose_check.py)",
+      "command(python3 -B gauntlet/tools/symbol_map.py)",
+      "command(python3 -B gauntlet/tools/docs_registry.py)",
+      "command(python3 -B gauntlet/tools/report_check.py)"
+    ],
+    "deny": [
+      "write_file(<REPO>/gauntlet/)",
+      "write_file(<REPO>/.claude/)",
+      "write_file(<REPO>/CLAUDE.md)",
+      "write_file(<REPO>/.github/workflows/gauntlet.yml)",
+      "write_file(<REPO>/.github/workflows/gauntlet-kit.yml)",
+      "write_file(<REPO>/.github/CODEOWNERS)",
+      "write_file(<REPO>/.gitlab/CODEOWNERS)",
+      "write_file(<REPO>/CODEOWNERS)",
+      "write_file(<REPO>/.git/)",
+      "write_file(<REPO>/AGENTS.md)",
+      "write_file(<REPO>/AGENTS.override.md)",
+      "write_file(<REPO>/.codex/)",
+      "write_file(<REPO>/GEMINI.md)",
+      "write_file(<REPO>/.gemini/)",
+      "write_file(<REPO>/.agents/)",
+      "write_file(<REPO>/.grok/)",
+      "write_file(<REPO>/.kimi-code/)",
+      "write_file(<REPO>/QWEN.md)",
+      "write_file(<REPO>/.qwen/)",
+      "write_file(<REPO>/.qwenignore)",
+      "write_file(<REPO>/.agentignore)",
+      "write_file(<REPO>/.aiignore)",
+      "write_file(<REPO>/.mcp.json)",
+      "write_file(<HOME>/.gemini/)",
+      "write_file(<HOME>/.agents/)",
+      "write_file(<HOME>/.claude/)",
+      "write_file(<HOME>/.codex/)",
+      "write_file(<HOME>/.grok/)",
+      "write_file(<HOME>/.kimi-code/)",
+      "write_file(<HOME>/.qwen/)",
+      "write_file(<HOME>/.config/gauntlet/)",
+      "write_file(<HOME>/.gradle/gradle.properties)",
+      "write_file(<HOME>/.gradle/init.gradle)",
+      "write_file(<HOME>/.gradle/init.gradle.kts)",
+      "write_file(<HOME>/.gradle/init.d/)",
+      "write_file(<HOME>/.env)",
+      "command(gh pr merge)",
+      "command(gh workflow disable)",
+      "command(git rebase)",
+      "command(git filter-branch)",
+      "command(git filter-repo)",
+      "command(git update-ref)",
+      "command(git replace)",
+      "command(git revert)",
+      "command(git commit --amend)",
+      "command(git reset --hard)",
+      "command(git push --force)",
+      "command(git push -f)",
+      "command(git push --force-with-lease)",
+      "command(git push --mirror)",
+      "command(git push --all)",
+      "command(git checkout -B)",
+      "command(git switch -C)",
+      "command(git branch -f)",
+      "command(git branch -D)",
+      "command(git branch -M)",
+      "command(git commit --am)",
+      "command(git push --m)",
+      "command(git push --al)",
+      "command(git push --b)",
+      "command(git branch --forc)",
+      "command(git branch --d)",
+      "command(git branch --mo)",
+      "command(git branch --cop)",
+      "command(git switch --force-)"
+    ]
+  }
+}
+
+===== END FILE gauntlet/adapters/antigravity/settings.permissions.json =====
 
 ===== BEGIN FILE gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java =====
 package gauntlet.architecture;

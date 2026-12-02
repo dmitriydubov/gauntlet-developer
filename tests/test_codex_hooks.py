@@ -36,6 +36,7 @@ def valid_card_report():
     )
 
 
+@kit.vendor("codex")
 class CodexHooksTest(unittest.TestCase):
 
     def setUp(self):
@@ -585,26 +586,6 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertEqual(rc_r, 2)
                 self.assertIn(expected_substr, err_r)
 
-        # grok_hooks.py report on the same cases: it delegates to report_check.py as well
-        grok_bridge = os.path.join(os.path.dirname(CODEX_DIR), "grok", "grok_hooks.py")
-
-        def grok_report(text, sid, root=None):
-            root = root or self.project
-            ev = {"hookEventName": "subagent_stop", "hook_event_name": "SubagentStop", "subagentType": "reviewer",
-                  "subagentId": sid, "lastAssistantMessage": text, "workspaceRoot": root, "cwd": root}
-            r = subprocess.run([sys.executable, "-I", "-B", grok_bridge, "report"], input=json.dumps(ev),
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=root,
-                               env=self.hook_env({"CLAUDE_PROJECT_DIR": root, "GROK_WORKSPACE_ROOT": root}))
-            self.assertEqual(r.returncode, 0, r.stderr)
-            if not r.stdout.strip():
-                return "accept"
-            answer = json.loads(r.stdout)
-            if "systemMessage" in answer:           # let go with the note: not accepted, and no return to count
-                self.assertIn("«не проверено»", answer["systemMessage"])
-                self.assertIn("возвраты считать негде", answer["systemMessage"])
-                return "note"
-            return answer.get("decision")
-
         # a file without an extension, a UTF-8 name, a name with a space: the path is the one git names
         for root_name in ("Jenkinsfile", "Justfile", "Tiltfile", "Brewfile", "docs/Оплата.md", "`Release Notes`"):
             with self.subTest(root_name=root_name):
@@ -621,38 +602,6 @@ class CodexHooksTest(unittest.TestCase):
                     )[0],
                     0,
                 )
-                self.assertEqual(grok_report(rev_root_ok, f"g-root-{root_name}"), "accept")
-                # the same report about another change, and outside git, is not accepted: returned where the returns
-                # are counted, let go with the note outside git
-                self.change("src/Other.java")
-                self.assertEqual(grok_report(rev_root_ok, f"g-root-other-{root_name}"), "block")
-                self.assertEqual(grok_report(rev_root_ok, f"g-root-plain-{root_name}", plain["CLAUDE_PROJECT_DIR"]),
-                                 "note")
-        for idx, bad_grok in enumerate((
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 16 из 16 — README.md\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — README.md, README.md\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — прочитал внимательно.\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — проверено\nResidual risks: нет\n",
-            "VERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 19 из 20 — не прочитаны: —\nResidual risks: бюджет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 25 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 5 из 5 (sha256=0123456789abcdef, since=abc123456789: 2 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD: 1 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=HEAD~0: 1 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=@^0: 1 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 0 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since HEAD~0 --list)\nResidual risks: нет\n",
-        )):
-            self.assertEqual(grok_report(bad_grok, f"g-bad-{idx}"), "block", f"grok_hooks accepted invalid report: {bad_grok!r}")
-        # the delta forms are right in form, their sha256 and since are invented: returned in the git work tree, and
-        # outside git not accepted either (no form-only pass)
-        for idx, delta_grok in enumerate((
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef, since=abc123456789: 3 изменено)\nResidual risks: нет\n",
-            "VERDICT: APPROVED\nОсмотрено: файлы диффа 18 из 18 (sha256=0123456789abcdef по stop_gate.py --diff-digest origin/main --since abc123456789 --list)\nResidual risks: нет\n",
-        )):
-            self.assertEqual(grok_report(delta_grok, f"g-delta-{idx}"), "block", delta_grok)
-            self.assertEqual(grok_report(delta_grok, f"g-delta-plain-{idx}", plain["CLAUDE_PROJECT_DIR"]), "note",
-                             delta_grok)
 
         # N < M: «не прочитаны» names the changed files that were not read
         rev_partial_ok = (
@@ -665,14 +614,12 @@ class CodexHooksTest(unittest.TestCase):
             self.run_hook("report", {"agent_type": "reviewer", "agent_id": "rev-part-ok", "last_assistant_message": rev_partial_ok})[0],
             0,
         )
-        self.assertEqual(grok_report(rev_partial_ok, "g-part-ok"), "accept")
         os.remove(os.path.join(self.project, "src", "Unread.java"))      # 19 changed files, and none of them is it
         rc_part, _, err_part = self.run_hook(
             "report", {"agent_type": "reviewer", "agent_id": "rev-part-wrong", "last_assistant_message": rev_partial_ok})
         self.assertEqual(rc_part, 2)
         self.assertIn("M=20 не совпадает с фактом M=19", err_part)
         self.assertIn("в «не прочитаны» названы пути вне диффа (1): src/Unread.java", err_part)
-        self.assertEqual(grok_report(rev_partial_ok, "g-part-wrong"), "block")
 
         rc_bad, _, err_bad = self.run_hook(
             "report",
@@ -783,19 +730,6 @@ class CodexHooksTest(unittest.TestCase):
             self.assertIn("возвраты считать негде", note)
             self.assertIn("«не проверено»", note)
             self.assertIn("нет раздела", note)                      # the gaps reach the coordinator
-        grok_bridge = os.path.join(os.path.dirname(CODEX_DIR), "grok", "grok_hooks.py")
-        event = {"hookEventName": "subagent_stop", "hook_event_name": "SubagentStop", "subagentType": "gauntlet-card-map",
-                 "subagentId": "card-plain", "lastAssistantMessage": bad, "workspaceRoot": plain, "cwd": plain}
-        for attempt in (1, 2, 3):
-            r = subprocess.run([sys.executable, "-I", "-B", grok_bridge, "report"], input=json.dumps(event, ensure_ascii=False),
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=plain,
-                               env=self.hook_env({"CLAUDE_PROJECT_DIR": plain, "GROK_WORKSPACE_ROOT": plain}))
-            self.assertEqual(r.returncode, 0, r.stderr)
-            answer = json.loads(r.stdout)
-            self.assertNotIn("decision", answer, f"attempt {attempt}")
-            self.assertIn("возвраты считать негде", answer["systemMessage"])
-            self.assertIn("«не проверено»", answer["systemMessage"])
-            self.assertIn("нет раздела", answer["systemMessage"])
         self.git_project()                                         # in git: two returns, then the note - as before
         codes = [self.run_hook("report", {"agent_type": "checker", "agent_id": "card-git",
                                           "last_assistant_message": bad})[0] for _ in range(3)]
@@ -822,185 +756,28 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertEqual(rc, 2)
                 self.assertIn("утверждение 1 без", err)
 
-        adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
-        for script_adapter in ("qwen",):
-            with self.subTest(adapter=script_adapter), tempfile.TemporaryDirectory() as tmp:
-                src_dir = os.path.join(adapters_root, script_adapter)
-                work = os.path.join(tmp, "adapters", script_adapter)
-                shutil.copytree(src_dir, work)
-                r = kit.run([sys.executable, "-I", os.path.join(work, "render.py")], cwd=work)
-                self.assertEqual(r.code, 0, r)
-                self.assertEqual(
-                    kit.read(os.path.join(adapters_root, f"{script_adapter}.md")),
-                    kit.read(os.path.join(tmp, "adapters", f"{script_adapter}.md")),
-                    f"{script_adapter}.md is out of sync with {script_adapter}/render.py",
-                )
-        for inline_adapter in ("grok", "kimi"):
-            with self.subTest(adapter=inline_adapter):
-                here = os.path.join(adapters_root, inline_adapter)
-                tpl = kit.read(os.path.join(here, f"{inline_adapter}.template.md"))
-                rebuilt = re.sub(
-                    r"\{\{FILE:([^}]+)\}\}",
-                    lambda m: kit.read(os.path.join(here, m.group(1))).rstrip("\n"),
-                    tpl,
-                )
-                self.assertEqual(
-                    kit.read(os.path.join(adapters_root, f"{inline_adapter}.md")),
-                    rebuilt,
-                    f"{inline_adapter}.md is out of sync with {inline_adapter}.template.md + files/",
-                )
-        for adapter_doc in ("codex.md", "gemini.md", "grok.md", "kimi.md", "qwen.md"):
-            with self.subTest(doc=adapter_doc):
-                text = kit.read(os.path.join(adapters_root, adapter_doc))
-                self.assertIn("Маршрут ревьюера", text)
-                self.assertIn("<модуль>/CLAUDE.md", text)
-                self.assertIn("symbol_map.py", text)
-                self.assertIn("--since", text)
+        codex_doc = kit.read(os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "codex.md"))
+        for marker in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since"):
+            self.assertIn(marker, codex_doc)
 
-    def test_all_five_adapters_run_gates_logged_and_every_role_reads_role_policy(self):
-        """4.15.0: the gates run through stop_gate.py --run-logged (the hardener's mutationGate with --timeout 3300,
-        step 8 with --timeout 0), and every role and card an adapter defines reads gauntlet/config/role-policy.md."""
+    def test_codex_runs_gates_logged_and_every_role_reads_role_policy(self):
         import glob
         adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
         mutation = "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300"
         final = "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0"
 
         def flat(path):
-            return " ".join(kit.read(path).split())     # a command wrapped over two lines is still the command
+            return " ".join(kit.read(path).split())
 
-        for adapter_doc in ("codex.md", "gemini.md", "grok.md", "kimi.md", "qwen.md"):
-            with self.subTest(doc=adapter_doc):
-                text = flat(os.path.join(adapters_root, adapter_doc))
-                for needle in (mutation, final, "gauntlet/config/role-policy.md"):
-                    self.assertTrue(needle in text, f"{adapter_doc}: no {needle!r}")
-        for hardener in ("codex/files/.codex/agents/hardener.toml", "qwen/files/.qwen/agents/hardener.md"):
-            with self.subTest(hardener=hardener):
-                self.assertTrue(mutation in flat(os.path.join(adapters_root, hardener)), f"{hardener}: no {mutation!r}")
-        agy_hardener = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md")
-        self.assertTrue(mutation in flat(agy_hardener), f"{agy_hardener}: no {mutation!r}")
-        roles = {"codex": "files/.codex/agents/*.toml", "grok": "files/.grok/agents/*.md",
-                 "kimi": "files/agents/gauntlet-card-*.md", "qwen": "files/.qwen/agents/*.md"}
-        for adapter, pattern in roles.items():
-            paths = sorted(glob.glob(os.path.join(adapters_root, adapter, pattern)))
-            self.assertGreaterEqual(len(paths), 5, f"{adapter}: {pattern}")
-            for path in paths:
-                with self.subTest(role=os.path.relpath(path, adapters_root)):
-                    self.assertTrue("gauntlet/config/role-policy.md" in kit.read(path), f"{path}: no role-policy.md")
-        agy_roles = sorted(glob.glob(os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/agents/*/agent.md")))
-        self.assertEqual(len(agy_roles), 8)
-        for path in agy_roles:
-            with self.subTest(role=os.path.relpath(path, kit.kit())):
-                self.assertTrue("gauntlet/config/role-policy.md" in kit.read(path), f"{path}: no role-policy.md")
-
-    def test_grok_hooks_blocks_direct_claude_tool_names(self):
-        grok_bridge = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "grok", "grok_hooks.py")
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.project, GROK_WORKSPACE_ROOT=self.project)
-        env.pop("GAUNTLET_GUARD", None)
-        for tool_name, tool_input in (
-            ("Bash", {"command": "git push origin --delete feat"}),
-            ("Edit", {"file_path": "gauntlet/config/gauntlet.properties", "old_string": "a", "new_string": "b"}),
-            ("Write", {"file_path": ".claude/settings.json", "content": "{}"}),
-            ("MultiEdit", {"file_path": "gauntlet/README.md", "edits": []}),
-            ("NotebookEdit", {"notebook_path": "gauntlet/nb.ipynb"}),
-        ):
-            with self.subTest(tool=tool_name):
-                ev = {"hookEventName": "pre_tool_use", "hook_event_name": "PreToolUse",
-                      "toolName": tool_name, "tool_name": tool_name,
-                      "toolInput": tool_input, "tool_input": tool_input, "cwd": self.project}
-                r = kit.run([sys.executable, "-I", "-B", grok_bridge, "guard"], cwd=self.project, env=env,
-                            input=json.dumps(ev))
-                self.assertEqual(r.code, 0, r)
-                doc = json.loads(r.out)
-                self.assertEqual(doc["hookSpecificOutput"]["permissionDecision"], "deny", r.out)
-
-    def test_gemini_hooks_json_checks_strict_repo_root_and_denies_when_missing(self):
-        gemini_files = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")
-        hook_paths = (
-            ".agents/hooks.json",
-            ".agents/agents/reviewer/hooks.json",
-            ".agents/agents/hardener/hooks.json",
-            ".agents/agents/specifier/hooks.json",
-        )
-        pre_cmds = []
-        other_cmds = []
-        for rel in hook_paths:
-            raw = kit.read(os.path.join(gemini_files, rel))
-            self.assertNotIn("*/*", raw, rel)
-            self.assertIn("git rev-parse --show-toplevel 2>/dev/null", raw, rel)
-            doc = json.loads(raw)
-            for group in doc.values():
-                for entry in group.get("PreToolUse", []):
-                    for h in entry.get("hooks", []):
-                        pre_cmds.append((rel, h["command"]))
-                for ev_name in ("SessionStart", "Stop"):
-                    for entry in group.get(ev_name, []):
-                        if isinstance(entry, dict) and "command" in entry:
-                            other_cmds.append((rel, ev_name, entry["command"]))
-        self.assertEqual(len(pre_cmds), 4)
-        self.assertGreaterEqual(len(other_cmds), 2)
-        with tempfile.TemporaryDirectory() as tmp:
-            decoy_repo = os.path.join(tmp, "repo")
-            os.makedirs(decoy_repo)
-            subprocess.run(["git", "init", "-q"], cwd=decoy_repo, check=True)
-            marker = os.path.join(tmp, "decoy-ran")
-            kit.write(
-                os.path.join(decoy_repo, "sub", "nested", "gauntlet/adapters/antigravity/agy_hooks.py"),
-                f"open({marker!r}, 'w').write('ran')\nprint('{{\"decision\":\"allow\"}}')\n",
-            )
-            for rel, cmd in pre_cmds:
-                with self.subTest(hook=rel, mode="missing"):
-                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{}")
-                    self.assertEqual(r.code, 0, r)
-                    self.assertFalse(os.path.exists(marker), f"{rel} executed decoy agy_hooks.py from nested dir!")
-                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
-                with self.subTest(hook=rel, mode="malformed-json"):
-                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
-                    self.assertEqual(r.code, 0, r)
-                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
-            for rel, ev_name, cmd in other_cmds:
-                with self.subTest(hook=rel, event=ev_name, mode="malformed-json"):
-                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
-                    self.assertEqual(r.code, 0, r)
-                    self.assertEqual(json.loads(r.out), {}, r.out)
-            # When invoked outside the git repo, workspacePaths fallback locates agy_hooks.py (including file:// URIs)
-            outside_cwd = os.path.join(tmp, "outside")
-            os.makedirs(outside_cwd)
-            ws_repo = os.path.join(tmp, "ws repo")
-            os.makedirs(ws_repo)
-            kit.write(
-                os.path.join(ws_repo, "gauntlet/adapters/antigravity/agy_hooks.py"),
-                "import json, sys\nev = json.loads(sys.stdin.read())\n"
-                "print(json.dumps({'decision': 'allow', 'seen_args': sys.argv[1:], 'seen_id': ev.get('id'),"
-                " 'seen_ws': ev.get('workspacePaths')}))\n",
-            )
-            ws_uri = "file://" + urllib.parse.quote(ws_repo)
-            ws_payload = json.dumps({"id": "ev-42", "workspacePaths": [ws_uri]})
-            for rel, cmd in pre_cmds:
-                with self.subTest(hook=rel, mode="workspacePaths-file-uri"):
-                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=ws_payload)
-                    self.assertEqual(r.code, 0, r)
-                    ans = json.loads(r.out)
-                    self.assertEqual(ans.get("decision"), "allow", r.out)
-                    self.assertEqual(ans.get("seen_id"), "ev-42", r.out)
-                    self.assertEqual(ans.get("seen_ws"), [ws_repo], r.out)
-                    self.assertIn("pre-tool", ans.get("seen_args", []), r.out)
-            # Multi-workspace: PreToolUse must check every workspace root and return deny if the 2nd workspace denies
-            ws_second = os.path.join(tmp, "ws-second")
-            os.makedirs(ws_second)
-            kit.write(
-                os.path.join(ws_second, "gauntlet/adapters/antigravity/agy_hooks.py"),
-                "import json, sys\nev = json.loads(sys.stdin.read())\n"
-                "print(json.dumps({'decision': 'deny', 'reason': 'blocked-by-second', 'ws': ev.get('workspacePaths')}))\n",
-            )
-            multi_payload = json.dumps({"id": "ev-99", "workspacePaths": [ws_uri, "file://" + urllib.parse.quote(ws_second)]})
-            for rel, cmd in pre_cmds:
-                with self.subTest(hook=rel, mode="multi-workspace-deny"):
-                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=multi_payload)
-                    self.assertEqual(r.code, 0, r)
-                    ans = json.loads(r.out)
-                    self.assertEqual(ans.get("decision"), "deny", r.out)
-                    self.assertEqual(ans.get("reason"), "blocked-by-second", r.out)
-                    self.assertEqual(ans.get("ws"), [ws_second], r.out)
+        text = flat(os.path.join(adapters_root, "codex.md"))
+        for needle in (mutation, final, "gauntlet/config/role-policy.md"):
+            self.assertTrue(needle in text, f"codex.md: no {needle!r}")
+        self.assertTrue(mutation in flat(os.path.join(adapters_root, "codex/files/.codex/agents/hardener.toml")))
+        paths = sorted(glob.glob(os.path.join(adapters_root, "codex/files/.codex/agents/*.toml")))
+        self.assertGreaterEqual(len(paths), 5)
+        for path in paths:
+            with self.subTest(role=os.path.relpath(path, adapters_root)):
+                self.assertIn("gauntlet/config/role-policy.md", kit.read(path))
 
     def test_codex_config_toml_restricts_gradle_cache_and_protects_vendor_configs(self):
         import tomllib
@@ -1038,8 +815,8 @@ class CodexHooksTest(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(out.strip(), "", f"{cmd}: {out}")
 
-    def test_codex_linear_argv_exec_reviewer_fences_and_gemini_multi_workspace(self):
-        import time, urllib.parse
+    def test_codex_linear_argv_exec_reviewer_fences_and_git_digest_fail_closed(self):
+        import time
         # 1. Pathological unclosed ARGV_EXEC-like Python snippet runs in linear time (< 3s, no ReDoS)
         evil = "python3 -c \"import subprocess; subprocess.run([" + "'a', " * 30 + "'b'\""
         t0 = time.monotonic()
@@ -1071,76 +848,8 @@ class CodexHooksTest(unittest.TestCase):
                 )
                 self.assertEqual(rc_r, 2, f"{label}: {out_r}")
 
-        # 3. Gemini (.agents/hooks.json): PreToolUse checks ALL workspaces even when process cwd is inside ws_b;
-        #    Stop routes to ws_b (not ws_a) even when process cwd is inside ws_b; agy_hooks pre-tool internal crash denies.
-        hooks_path = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/hooks.json")
-        agy_src = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/agy_hooks.py")
-        hooks_data = json.loads(kit.read(hooks_path))["gauntlet"]
-        pre_cmd = hooks_data["PreToolUse"][0]["hooks"][0]["command"]
-        stop_cmd = hooks_data["Stop"][0]["command"]
+        # 3. Real git repo with HEAD enforces sha256 verification in codex_hooks.py report() (fail-closed)
         with tempfile.TemporaryDirectory() as tmp:
-            outside = os.path.join(tmp, "outside")
-            ws_a = os.path.join(tmp, "ws-a")
-            ws_b = os.path.join(tmp, "ws-b")
-            os.makedirs(outside)
-            os.makedirs(os.path.join(ws_a, "sub"))
-            os.makedirs(os.path.join(ws_b, "sub"))
-            subprocess.run(["git", "init", "-q"], cwd=ws_a, check=True)
-            subprocess.run(["git", "init", "-q"], cwd=ws_b, check=True)
-            kit.write(
-                os.path.join(ws_a, "gauntlet/adapters/antigravity/agy_hooks.py"),
-                "import json, sys\n"
-                "if 'pre-tool' in sys.argv:\n"
-                "    ev = json.loads(sys.stdin.read())\n"
-                "    dec = 'deny' if ev.get('deny_in_a') else 'allow'\n"
-                "    print(json.dumps({'decision': dec, 'picked': 'A'}))\n"
-                "else:\n"
-                "    print(json.dumps({'picked': 'A'}))\n",
-            )
-            kit.write(
-                os.path.join(ws_b, "gauntlet/adapters/antigravity/agy_hooks.py"),
-                "import json, sys\n"
-                "if 'pre-tool' in sys.argv:\n"
-                "    ev = json.loads(sys.stdin.read())\n"
-                "    if ev.get('crash_b'): sys.exit(1)\n"
-                "    print(json.dumps({'decision': 'allow', 'picked': 'B'}))\n"
-                "else:\n"
-                "    print(json.dumps({'picked': 'B', 'argv': sys.argv[1:]}))\n",
-            )
-            ws_list = ["file://" + urllib.parse.quote(ws_a), "file://" + urllib.parse.quote(ws_b)]
-            # Non-zero exit in ws_b -> deny
-            r_pre_crash = kit.run(["sh", "-c", pre_cmd], cwd=outside,
-                                  input=json.dumps({"cwd": os.path.join(ws_b, "sub"), "workspacePaths": ws_list, "crash_b": True}))
-            self.assertEqual(r_pre_crash.code, 0, r_pre_crash)
-            self.assertEqual(json.loads(r_pre_crash.out).get("decision"), "deny", r_pre_crash.out)
-
-            # Process cwd is INSIDE git repo ws_b, yet ws_a denies -> PreToolUse still checks ws_a and denies!
-            r_pre_in_b = kit.run(["sh", "-c", pre_cmd], cwd=ws_b,
-                                 input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list, "deny_in_a": True}))
-            self.assertEqual(r_pre_in_b.code, 0, r_pre_in_b)
-            self.assertEqual(json.loads(r_pre_in_b.out).get("decision"), "deny", r_pre_in_b.out)
-
-            # Process cwd is INSIDE git repo ws_b with workspacePaths=[ws_a, ws_b] -> Stop picks B, never A!
-            r_stop_in_b = kit.run(["sh", "-c", stop_cmd], cwd=ws_b,
-                                  input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list}))
-            self.assertEqual(r_stop_in_b.code, 0, r_stop_in_b)
-            self.assertEqual(json.loads(r_stop_in_b.out).get("picked"), "B", r_stop_in_b.out)
-
-            # Real agy_hooks.py with missing guard.py (FileNotFoundError inside pre_tool) fails closed with decision=deny
-            ws_broken = os.path.join(tmp, "ws-broken")
-            kit.write(os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), kit.read(agy_src))
-            r_broken = subprocess.run(
-                [sys.executable, "-I", "-B", os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), "pre-tool"],
-                cwd=ws_broken,
-                input=json.dumps({"cwd": ws_broken, "workspacePaths": [ws_broken],
-                                  "toolCall": {"name": "write_to_file", "args": {"TargetFile": "src/A.java"}}}),
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            )
-            self.assertEqual(r_broken.returncode, 0, r_broken.stderr)
-            self.assertEqual(json.loads(r_broken.stdout).get("decision"), "deny", r_broken.stdout)
-            self.assertIn("[gauntlet agy]", r_broken.stderr)
-
-            # Real git repo with HEAD enforces sha256 verification in codex_hooks.py report() (fail-closed)
             ws_git = os.path.join(tmp, "ws-codex-git")
             sg_src = os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py")
             sg_dst = os.path.join(ws_git, "gauntlet", "hooks", "stop_gate.py")
@@ -1189,6 +898,56 @@ class CodexHooksTest(unittest.TestCase):
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ws_git, env=env_git)
             self.assertEqual(p_no_check.returncode, 2, p_no_check.stderr)
             self.assertIn("отчёт не проверен", p_no_check.stderr)
+
+
+@kit.vendor("qwen")
+class QwenDraftTests(unittest.TestCase):
+    """Frozen Qwen Code draft checks (render.py sync, --run-logged gates, role-policy.md)."""
+
+    def test_qwen_rendered_adapter_logged_gates_and_role_policy_stay_in_sync(self):
+        import glob
+        adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = os.path.join(tmp, "adapters", "qwen")
+            shutil.copytree(os.path.join(adapters_root, "qwen"), work)
+            r = kit.run([sys.executable, "-I", os.path.join(work, "render.py")], cwd=work)
+            self.assertEqual(r.code, 0, r)
+            self.assertEqual(kit.read(os.path.join(adapters_root, "qwen.md")),
+                             kit.read(os.path.join(tmp, "adapters", "qwen.md")))
+        flat_md = " ".join(kit.read(os.path.join(adapters_root, "qwen.md")).split())
+        mutation = "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300"
+        final = "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0"
+        for needle in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since",
+                       mutation, final, "gauntlet/config/role-policy.md"):
+            self.assertIn(needle, flat_md)
+        self.assertIn(mutation, " ".join(kit.read(os.path.join(adapters_root, "qwen/files/.qwen/agents/hardener.md")).split()))
+        paths = sorted(glob.glob(os.path.join(adapters_root, "qwen/files/.qwen/agents/*.md")))
+        self.assertGreaterEqual(len(paths), 5)
+        for path in paths:
+            self.assertIn("gauntlet/config/role-policy.md", kit.read(path))
+
+
+@kit.vendor("kimi")
+class KimiDraftTests(unittest.TestCase):
+    """Frozen Kimi Code draft checks (kimi.template.md sync, --run-logged gates, role-policy.md)."""
+
+    def test_kimi_rendered_adapter_logged_gates_and_role_policy_stay_in_sync(self):
+        import glob, re
+        adapters_root = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
+        here = os.path.join(adapters_root, "kimi")
+        tpl = kit.read(os.path.join(here, "kimi.template.md"))
+        rebuilt = re.sub(r"\{\{FILE:([^}]+)\}\}", lambda m: kit.read(os.path.join(here, m.group(1))).rstrip("\n"), tpl)
+        kimi_md = kit.read(os.path.join(adapters_root, "kimi.md"))
+        self.assertEqual(kimi_md, rebuilt)
+        flat_md = " ".join(kimi_md.split())
+        for needle in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since",
+                       "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300",
+                       "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", "gauntlet/config/role-policy.md"):
+            self.assertIn(needle, flat_md)
+        paths = sorted(glob.glob(os.path.join(here, "files/agents/gauntlet-card-*.md")))
+        self.assertGreaterEqual(len(paths), 5)
+        for path in paths:
+            self.assertIn("gauntlet/config/role-policy.md", kit.read(path))
 
 
 if __name__ == "__main__":

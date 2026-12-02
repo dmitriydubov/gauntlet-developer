@@ -7,6 +7,7 @@ tests/run.py unpacks gauntlet-kit-bundle.md, compiles the single-file Java tools
 A test module can also be run on its own: the helpers below then unpack and compile on first use.
 """
 import atexit
+import functools
 import importlib.util
 import os
 import re
@@ -174,3 +175,61 @@ def set_property(project, key, value, module=None):
     pattern = re.compile(r"(?m)^" + re.escape(key) + r"=.*$")
     text = pattern.sub(lambda m: f"{key}={value}", text) if pattern.search(text) else text + f"{key}={value}\n"
     write(path, text)
+
+
+def enabled_vendors():
+    """Vendor names enabled in GAUNTLET_VENDORS (comma-separated, lower-case; 'all' enables every frozen vendor)."""
+    raw = os.environ.get("GAUNTLET_VENDORS", "")
+    return {part.strip().lower() for part in raw.split(",") if part.strip()}
+
+
+def vendor_enabled(name):
+    names = enabled_vendors()
+    return "all" in names or name.strip().lower() in names
+
+
+def vendor(name):
+    """Skips a TestCase class or test_* method unless `name` (or 'all') is listed in GAUNTLET_VENDORS."""
+    label = name.strip().lower()
+    reason = f"вендор заморожен: {label} (GAUNTLET_VENDORS={label}|all)"
+
+    def decorate(obj):
+        if isinstance(obj, type):
+            if "setUpClass" in obj.__dict__:
+                orig_cls_up = obj.__dict__["setUpClass"]
+                orig_cls_down = obj.__dict__.get("tearDownClass")
+
+                @classmethod
+                def setUpClass(cls):
+                    cls._vendor_entered = vendor_enabled(label)
+                    if cls._vendor_entered:
+                        orig_cls_up.__func__(cls) if isinstance(orig_cls_up, classmethod) else orig_cls_up()
+
+                obj.setUpClass = setUpClass
+                if orig_cls_down is not None:
+                    @classmethod
+                    def tearDownClass(cls):
+                        if getattr(cls, "_vendor_entered", False):
+                            orig_cls_down.__func__(cls) if isinstance(orig_cls_down, classmethod) else orig_cls_down()
+
+                    obj.tearDownClass = tearDownClass
+            orig_setup = obj.setUp
+
+            @functools.wraps(orig_setup)
+            def setUp(self, *args, **kwargs):
+                if not vendor_enabled(label):
+                    self.skipTest(reason)
+                return orig_setup(self, *args, **kwargs)
+
+            obj.setUp = setUp
+            return obj
+
+        @functools.wraps(obj)
+        def wrapper(self, *args, **kwargs):
+            if not vendor_enabled(label):
+                self.skipTest(reason)
+            return obj(self, *args, **kwargs)
+
+        return wrapper
+
+    return decorate

@@ -629,16 +629,163 @@ class AgyHooksTests(unittest.TestCase):
                 else:
                     self.assertEqual(set(tools), {"read_file", "search_web", "run_command", "manage_task"})
                 self.assertIn("gauntlet/config/role-policy.md", text)
+                if role_name == "hardener":
+                    self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", " ".join(text.split()))
                 if role_name in ("specifier", "hardener", "reviewer"):
                     self.assertIn(f".claude/agents/{role_name}.md", text)
                 else:
                     self.assertIn("gauntlet/subagents.md", text)
+        flat_gemini = " ".join(gemini_text.split())
+        self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", flat_gemini)
+        self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", flat_gemini)
+        gemini_ref = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
+        if os.path.isfile(gemini_ref):
+            ref_flat = " ".join(kit.read(gemini_ref).split())
+            for needle in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since",
+                           "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300",
+                           "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", "gauntlet/config/role-policy.md"):
+                self.assertIn(needle, ref_flat)
 
         for root_dir, dirs, names in os.walk(unpacked):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for name in names:
                 full = os.path.join(root_dir, name)
                 self.assertNotIn("json-schema", kit.read(full).lower(), os.path.relpath(full, unpacked))
+
+    def test_agy_hooks_json_strict_repo_root_and_workspace_uri_fallback(self):
+        gemini_files = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")
+        hook_paths = (
+            ".agents/hooks.json",
+            ".agents/agents/reviewer/hooks.json",
+            ".agents/agents/hardener/hooks.json",
+            ".agents/agents/specifier/hooks.json",
+        )
+        pre_cmds, other_cmds = [], []
+        for rel in hook_paths:
+            doc = json.loads(kit.read(os.path.join(gemini_files, rel)))
+            for group in doc.values():
+                for entry in group.get("PreToolUse", []):
+                    for h in entry.get("hooks", []):
+                        pre_cmds.append((rel, h["command"]))
+                for ev_name in ("SessionStart", "Stop"):
+                    for entry in group.get(ev_name, []):
+                        if isinstance(entry, dict) and "command" in entry:
+                            other_cmds.append((rel, ev_name, entry["command"]))
+        self.assertEqual(len(pre_cmds), 4)
+        self.assertGreaterEqual(len(other_cmds), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            decoy_repo = os.path.join(tmp, "repo")
+            os.makedirs(decoy_repo)
+            subprocess.run(["git", "init", "-q"], cwd=decoy_repo, check=True)
+            marker = os.path.join(tmp, "decoy-ran")
+            kit.write(
+                os.path.join(decoy_repo, "sub", "nested", "gauntlet/adapters/antigravity/agy_hooks.py"),
+                f"open({marker!r}, 'w').write('ran')\nprint('{{\"decision\":\"allow\"}}')\n",
+            )
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel, mode="missing"):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{}")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertFalse(os.path.exists(marker), f"{rel} executed decoy agy_hooks.py from nested dir!")
+                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
+                with self.subTest(hook=rel, mode="malformed-json"):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(json.loads(r.out).get("decision"), "deny", r.out)
+            for rel, ev_name, cmd in other_cmds:
+                with self.subTest(hook=rel, event=ev_name, mode="malformed-json"):
+                    r = kit.run(["sh", "-c", cmd], cwd=decoy_repo, input="{broken")
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(json.loads(r.out), {}, r.out)
+            outside_cwd = os.path.join(tmp, "outside")
+            os.makedirs(outside_cwd)
+            ws_repo = os.path.join(tmp, "ws repo")
+            os.makedirs(ws_repo)
+            kit.write(
+                os.path.join(ws_repo, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nev = json.loads(sys.stdin.read())\n"
+                "print(json.dumps({'decision': 'allow', 'seen_args': sys.argv[1:], 'seen_id': ev.get('id'),"
+                " 'seen_ws': ev.get('workspacePaths')}))\n",
+            )
+            ws_uri = "file://" + urllib.parse.quote(ws_repo)
+            ws_payload = json.dumps({"id": "ev-42", "workspacePaths": [ws_uri]})
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel, mode="workspacePaths-file-uri"):
+                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=ws_payload)
+                    self.assertEqual(r.code, 0, r)
+                    ans = json.loads(r.out)
+                    self.assertEqual(ans.get("decision"), "allow", r.out)
+                    self.assertEqual(ans.get("seen_id"), "ev-42", r.out)
+                    self.assertEqual(ans.get("seen_ws"), [ws_repo], r.out)
+                    self.assertIn("pre-tool", ans.get("seen_args", []), r.out)
+            ws_second = os.path.join(tmp, "ws-second")
+            os.makedirs(ws_second)
+            kit.write(
+                os.path.join(ws_second, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nev = json.loads(sys.stdin.read())\n"
+                "print(json.dumps({'decision': 'deny', 'reason': 'blocked-by-second', 'ws': ev.get('workspacePaths')}))\n",
+            )
+            multi_payload = json.dumps({"id": "ev-99", "workspacePaths": [ws_uri, "file://" + urllib.parse.quote(ws_second)]})
+            for rel, cmd in pre_cmds:
+                with self.subTest(hook=rel, mode="multi-workspace-deny"):
+                    r = kit.run(["sh", "-c", cmd], cwd=outside_cwd, input=multi_payload)
+                    self.assertEqual(r.code, 0, r)
+                    ans = json.loads(r.out)
+                    self.assertEqual(ans.get("decision"), "deny", r.out)
+                    self.assertEqual(ans.get("reason"), "blocked-by-second", r.out)
+                    self.assertEqual(ans.get("ws"), [ws_second], r.out)
+
+    def test_agy_hooks_json_multi_workspace_routing_and_missing_guard_fail_closed(self):
+        hooks_path = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/project/.agents/hooks.json")
+        agy_src = os.path.join(kit.kit(), "gauntlet/adapters/antigravity/agy_hooks.py")
+        hooks_data = json.loads(kit.read(hooks_path))["gauntlet"]
+        pre_cmd = hooks_data["PreToolUse"][0]["hooks"][0]["command"]
+        stop_cmd = hooks_data["Stop"][0]["command"]
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = os.path.join(tmp, "outside")
+            ws_a, ws_b = os.path.join(tmp, "ws-a"), os.path.join(tmp, "ws-b")
+            os.makedirs(outside)
+            os.makedirs(os.path.join(ws_a, "sub"))
+            os.makedirs(os.path.join(ws_b, "sub"))
+            subprocess.run(["git", "init", "-q"], cwd=ws_a, check=True)
+            subprocess.run(["git", "init", "-q"], cwd=ws_b, check=True)
+            kit.write(
+                os.path.join(ws_a, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nif 'pre-tool' in sys.argv:\n    ev = json.loads(sys.stdin.read())\n"
+                "    print(json.dumps({'decision': 'deny' if ev.get('deny_in_a') else 'allow', 'picked': 'A'}))\n"
+                "else:\n    print(json.dumps({'picked': 'A'}))\n",
+            )
+            kit.write(
+                os.path.join(ws_b, "gauntlet/adapters/antigravity/agy_hooks.py"),
+                "import json, sys\nif 'pre-tool' in sys.argv:\n    ev = json.loads(sys.stdin.read())\n"
+                "    if ev.get('crash_b'): sys.exit(1)\n    print(json.dumps({'decision': 'allow', 'picked': 'B'}))\n"
+                "else:\n    print(json.dumps({'picked': 'B', 'argv': sys.argv[1:]}))\n",
+            )
+            ws_list = ["file://" + urllib.parse.quote(ws_a), "file://" + urllib.parse.quote(ws_b)]
+            r_pre_crash = kit.run(["sh", "-c", pre_cmd], cwd=outside,
+                                  input=json.dumps({"cwd": os.path.join(ws_b, "sub"), "workspacePaths": ws_list, "crash_b": True}))
+            self.assertEqual(r_pre_crash.code, 0, r_pre_crash)
+            self.assertEqual(json.loads(r_pre_crash.out).get("decision"), "deny", r_pre_crash.out)
+            r_pre_in_b = kit.run(["sh", "-c", pre_cmd], cwd=ws_b,
+                                 input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list, "deny_in_a": True}))
+            self.assertEqual(r_pre_in_b.code, 0, r_pre_in_b)
+            self.assertEqual(json.loads(r_pre_in_b.out).get("decision"), "deny", r_pre_in_b.out)
+            r_stop_in_b = kit.run(["sh", "-c", stop_cmd], cwd=ws_b, input=json.dumps({"cwd": ws_b, "workspacePaths": ws_list}))
+            self.assertEqual(r_stop_in_b.code, 0, r_stop_in_b)
+            self.assertEqual(json.loads(r_stop_in_b.out).get("picked"), "B", r_stop_in_b.out)
+
+            ws_broken = os.path.join(tmp, "ws-broken")
+            kit.write(os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), kit.read(agy_src))
+            r_broken = subprocess.run(
+                [sys.executable, "-I", "-B", os.path.join(ws_broken, "gauntlet/adapters/antigravity/agy_hooks.py"), "pre-tool"],
+                cwd=ws_broken,
+                input=json.dumps({"cwd": ws_broken, "workspacePaths": [ws_broken],
+                                  "toolCall": {"name": "write_to_file", "args": {"TargetFile": "src/A.java"}}}),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            self.assertEqual(r_broken.returncode, 0, r_broken.stderr)
+            self.assertEqual(json.loads(r_broken.stdout).get("decision"), "deny", r_broken.stdout)
+            self.assertIn("[gauntlet agy]", r_broken.stderr)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
     python3 tests/run.py --fast       # skip the hooks' own selftest (the slow part)
     python3 tests/run.py --gradle     # also the real-Gradle scenarios (Gradle 8.14+, Maven Central; several minutes)
     python3 tests/run.py -k crap      # only the tests whose id contains "crap"
+    GAUNTLET_VENDORS=all python3 tests/run.py   # include frozen vendor drafts (codex, kimi, qwen)
 
 The suite never tests a working copy: it unpacks gauntlet-kit-bundle.md with the script published in the
 bundle's own header and tests that copy, so what is green here is what a user of the bundle gets.
@@ -51,6 +52,12 @@ def main():
                 print(f"-k {opts.pattern}: no test id contains it, nothing ran", file=sys.stderr)
                 return 1
         result = unittest.TextTestRunner(verbosity=2 if opts.verbose else 1).run(suite)
+        if result.skipped:
+            reasons = {}
+            for _, why in result.skipped:
+                reasons[why] = reasons.get(why, 0) + 1
+            for why, count in reasons.items():
+                print(f"skipped ({count}): {why}", file=sys.stderr)
         return 0 if result.wasSuccessful() else 1
     finally:
         shutil.rmtree(root, ignore_errors=True)

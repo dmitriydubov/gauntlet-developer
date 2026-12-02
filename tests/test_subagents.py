@@ -274,6 +274,27 @@ class Route(unittest.TestCase):
         named = sorted(set(re.findall(r"`([a-z]+)`", item)) - role_names())
         self.assertEqual(named, values, "the route values item 27 of the method names are not the key's")
 
+    def test_frozen_vendors_are_refused_in_core_and_preserved_in_drafts(self):
+        self.assertEqual(sorted(property_values()), ["agy", "ask", "grok", "own"])
+        sec5 = core_section(5)
+        self.assertIn("вендор заморожен (README репозитория, «Статусы вендоров»)", re.sub(r"\s+", " ", sec5))
+        commands = {v: cmd for v, cmd in re.findall(r"(?ms)^\*\*[^*\n]+\*\* \(`([a-z]+)`[^\n]*\n```[^\n]*\n(.*?)^```", sec5)}
+        self.assertEqual(sorted(commands), ["agy", "grok"])
+        adapters = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
+        expected = {
+            "codex": ("**Codex CLI** (`codex`, сверено на 0.172.0):", "codex exec --sandbox read-only"),
+            "kimi": ("**Kimi Code CLI** (`kimi`, сверено на 2.7.3):", "KIMI_MODEL_THINKING_EFFORT=max timeout 3600 kimi"),
+            "qwen": ("**Qwen Code** (`qwen`, сверено на 0.28.4):", "qwen -p \"$(cat <карточка.md>)\" --model qwen4-max"),
+        }
+        for name, (header, snippet) in expected.items():
+            with self.subTest(vendor=name):
+                draft = kit.read(os.path.join(adapters, f"{name}.md"))
+                self.assertIn("заморожен с 4.18.0, см. README репозитория", draft)
+                self.assertIn("## Маршрут карточек (заморожен)", draft)
+                frozen_sec = draft.split("## Маршрут карточек (заморожен)", 1)[1].split("\n## A.", 1)[0]
+                self.assertIn(header, frozen_sec)
+                self.assertIn(snippet, frozen_sec)
+
 
 
 class PreCheckByRisk(unittest.TestCase):

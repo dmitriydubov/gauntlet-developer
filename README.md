@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.17.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.18.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
-| [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (Codex, Grok Build, Kimi Code, Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. Хуки адаптеров Codex и Grok и сверку вердиктов ревьюера гоняет `tests/run.py` (`test_codex_hooks.py`, `test_reviewer_verdict_parity.py`); собственные тесты `grok/`, `kimi/tests/` и `qwen/tests/` запускаются отдельно. |
+| [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.17.0 (2026-12-02)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.18.0 (2026-12-02)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -61,8 +61,35 @@
 Если приложение живёт в закрытом корпоративном контуре, набор туда не переносится (раздел 1.2); оба файла —
 обычные документы, их вносят в контур как любые документы.
 
+## Статусы вендоров
+
+| Вендор | Статус | Что есть в наборе | Как разморозить |
+|---|---|---|---|
+| **Claude Code** | **База** | Полный набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, `install.sh`), все роли и хуки, вызов режима Турбо | Не заморожен |
+| **Google Antigravity (`agy`)** | **Резерв** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 18 файлов): сессии задач, координатор и внешний маршрут карточек/ревьюера `subagents.route=agy` (`agy_hooks.py`, `agy_card_check.py`) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
+| **Grok Build (`grok`)** | **Турбо и маршрут карточек (черновик сессий активен)** | Режим Турбо (`gauntlet/tools/turbo.py`) и внешний маршрут `subagents.route=grok` в наборе; черновой адаптер сессий [`docs/drafts/round23/adapters/grok`](docs/drafts/round23/adapters/grok.md) остаётся в черновиках и не замораживается (`tests/test_grok_draft.py`, `tests/test_reviewer_verdict_parity.py`) | Не заморожен |
+| **OpenAI Codex CLI (`codex`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`AGENTS.md`, `AGENTS.override.md`, `.codex/`, `~/.codex`, `/etc/codex`, `CODEX_HOME`, отказ `codex` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=codex` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/codex.md`](docs/drafts/round23/adapters/codex.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=codex`) и живой проверкой |
+| **Qwen Code (`qwen`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`QWEN.md`, `.qwen/`, `.qwenignore`, `~/.qwen`, `/etc/qwen-code`, `QWEN_HOME`, отказ `qwen` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=qwen` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/qwen.md`](docs/drafts/round23/adapters/qwen.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=qwen`) и живой проверкой |
+| **Kimi Code CLI (`kimi`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`.kimi-code/`, `~/.kimi-code`, `KIMI_CODE_HOME`, отказ `kimi` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=kimi` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/kimi.md`](docs/drafts/round23/adapters/kimi.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=kimi`) и живой проверкой |
+
+Замороженный статус означает, что черновик адаптера не обновляется при ревизиях набора, координатор не предлагает
+маршрут, а явное значение `subagents.route=codex|kimi|qwen` вызывает отказ маршрута по п. 5.4 `gauntlet/subagents.md` с
+причиной «вендор заморожен (README репозитория, «Статусы вендоров»)» (дальше — как при любом отказе маршрута: свои
+сабагенты, вручную или решение владельца). Охрана путей и CLI замороженных вендоров остаётся неизменной во всех слоях.
+Тесты замороженных черновиков пропускаются по умолчанию с причиной «вендор заморожен» и включаются переменной окружения
+`GAUNTLET_VENDORS=codex,kimi,qwen` (или `GAUNTLET_VENDORS=all`).
+
 ## Ревизии
 
+- **4.18.0 (2026-12-02)** — заморозка вендоров Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`): поддерживаемые
+  значения `subagents.route` в ядре (`gauntlet/subagents.md`, `gauntlet/config/gauntlet.properties`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`, метод §1.1 п. 27) — `ask`, `own`, `agy`, `grok`; явный `subagents.route=codex|kimi|qwen` даёт
+  отказ маршрута по п. 5.4 с причиной «вендор заморожен (README репозитория, «Статусы вендоров»)», команды запуска
+  перенесены дословно в черновики `docs/drafts/round23/adapters/{codex,kimi,qwen}.md` (раздел «Маршрут карточек
+  (заморожен)»); хуки, инструменты, роли, workflow, `selftest.py` (`3732` проверки), адаптер Antigravity и списки
+  охраняемых путей и CLI (`HUMAN_OWNED`, `USER_CONFIG`, `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`) побайтно
+  равны 4.17.0; в `tests/kit.py` добавлен маркер `@kit.vendor(name)` (`GAUNTLET_VENDORS`), смешанный `test_codex_hooks.py`
+  разделён без потери активных проверок Grok (`tests/test_grok_draft.py`) и Antigravity (`tests/test_agy_hooks.py`).
 - **4.17.0 (2026-12-02)** — адаптер Google Antigravity (`agy` 1.5.22, Gemini 4 Carbon/Neon) перенесён из черновиков в
   набор (`gauntlet/adapters/antigravity/`, 18 файлов; манифест — `88` файлов) без правки хуков, инструментов и ролей
   ядра (`selftest.py` — `3732` проверки): `agy_hooks.py` (закрытая таблица точных имён инструментов 1.5.22, белый список

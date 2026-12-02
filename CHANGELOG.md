@@ -72,10 +72,11 @@
   - добавлены `tests/test_agy_hooks.py` (12 тестовых методов), обновлены `tests/test_agy_card_check.py` (6 методов) и
     `tests/test_bundle.py` (`88` файлов), добавлен скрипт ручной живой проверки `tests/agy_live.py` (`L0–L12`);
   - живая проверка на `agy 1.5.22` (Gemini 4 Carbon `High`, macOS, 2026-12-02: прогон `run-20261202-142233`, повтор
-    `run-20261202-151639` и ручной интерактивный `L4` с `--sandbox` на `run-20261202-124717/wt-l4`): подтверждены `L0–L9`,
-    `L10` (fail-closed при `exit 1` хука), `L11` (150 с через `WaitMsBeforeAsync: 10000` + `manage_task`) и `L12`; в `L9b`
-    (карточка 4.2) подтверждён `javap` по jar из `~/.gradle/caches` в `--sandbox` и зафиксирован предел отсутствия
-    `read_url_content` в CLI `1.5.22`;
+    `run-20261202-151639`, ручной интерактивный `L4` с `--sandbox` на `run-20261202-124717/wt-l4` и интерактивная проба
+    координатора п. 2.15 на `probe-2-15/wt-coord`, беседы `004b28c3` → `a2845bf5`): подтверждены `L0–L9`, проба 2.15
+    (`invoke_subagent("precheck-mapper")` + `report_check.py --run` код `0`), `L10` (fail-closed при `exit 1` хука), `L11`
+    (150 с через `WaitMsBeforeAsync` не меньше `10000` + `manage_task`) и `L12`; в `L9b` (карточка 4.2) подтверждён `javap`
+    по jar из `~/.gradle/caches` в `--sandbox` и зафиксирован предел отсутствия `read_url_content` в CLI `1.5.22`;
   - удалён каталог черновика `docs/drafts/round23/adapters/gemini/`, в `gemini.md` и `round23/README.md` проставлена
     историческая пометка.
 
@@ -83,9 +84,9 @@
 
 | Файл | Было (4.16.0), байт | Стало (4.17.0), байт |
 |---|---:|---:|
-| `gauntlet/README.md` | 188904 | 196336 |
+| `gauntlet/README.md` | 188904 | 196435 |
 | `gauntlet/REFERENCE.md` | 66422 | 67641 |
-| `gauntlet/adapters/antigravity/README.md` | — | 45518 |
+| `gauntlet/adapters/antigravity/README.md` | — | 46616 |
 | `gauntlet/adapters/antigravity/agy_card_check.py` | — | 13683 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | — | 46800 |
 | `gauntlet/adapters/antigravity/coordinator.md` | — | 22064 |

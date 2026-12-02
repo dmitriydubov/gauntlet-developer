@@ -64,10 +64,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21598 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (196336 байт)
+- `gauntlet/README.md` (196435 байт)
 - `gauntlet/REFERENCE.md` (67641 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (45518 байт)
+- `gauntlet/adapters/antigravity/README.md` (46616 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (46800 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22064 байт)
@@ -2508,8 +2508,9 @@ macOS, 2026-12-02, `tests/agy_live.py`, сценарии `L0–L12` + ручно
 сабагентам и `move_file`, fail-closed при `exit 1` хука, счётчик `Stop` при `continuationActive: false` и `executionNum >
 0`, отдельный `Stop` роли `hardener` с `mutationGate` без параллельного Gradle, запись `agy-session-status.txt`, удержание
 хода на гейте 150 с при `WaitMsBeforeAsync` не меньше `10000` + `manage_task` с отказом на обёртки и уход в фон) и приёмка
-карточки 4.1 (`agy_card_check.py` + `report_check.py --run --repo` во внешнем `agy -p` и `invoke_subagent` + `report_check.py
---run` у координатора в `agy`; для ревьюера на копии — `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo`);
+карточки 4.1 (`agy_card_check.py` + `report_check.py --run --repo` во внешнем `agy -p` и живая проба интерактивного
+координатора в `agy` через `invoke_subagent("precheck-mapper")` + `report_check.py --run`, решение 2.15; для ревьюера на
+копии — `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo`);
 в `L9b` (карточка 4.2) подтверждён `javap` по jar из `~/.gradle/caches` в `--sandbox` и зафиксирован предел отсутствия
 `read_url_content` в CLI `1.5.22`. Подтверждено модульными тестами, но не запускалось вживую в `agy`: заморозка спецификации
 после `spec:`, внешний `reviewer` на копии, вызов MCP/`/learn`; не проверялись потолок `timeout: 7200` в `hooks.json`,
@@ -3960,7 +3961,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    `/permissions --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки
    координатор вызывает через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без записи и ролевым
    хуком `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md` и принимает
-   `report_check.py --run` (шага `agy_card_check.py` здесь нет, так как нет потока `stream-json`).
+   `report_check.py --run` (шага `agy_card_check.py` здесь нет, так как нет потока `stream-json`; подтверждено живой
+   пробой интерактивного координатора на `~/gauntlet-agy-live/probe-2-15/wt-coord`, беседы `004b28c3` → `a2845bf5`).
 
 ## 3. Чек-лист проверки установки (A.6)
 
@@ -3989,8 +3991,10 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    попадает, `L7`); новый `git worktree` в той же доверенной папке наследует доверие и показывает группу `gauntlet` в
    `/hooks` (`L8`).
 10. Headless-прогон карточки 4.1 (`--sandbox --agent precheck-mapper --output-format stream-json --settings "$SETTINGS"`)
-    проходит двухшаговую приёмку `agy_card_check.py` + `report_check.py --run --repo <копия>` (`L9`); в карточке 4.2
-    (`L9b`) работает `javap` по jar из `~/.gradle/caches`, а прямое чтение URL в CLI недоступно.
+    проходит двухшаговую приёмку `agy_card_check.py` + `report_check.py --run --repo <копия>` (`L9`), а интерактивный
+    координатор в `agy` проводит карточку 4.1 через `invoke_subagent("precheck-mapper")` с приёмкой `report_check.py --run`
+    (проба 2.15, код `0`); в карточке 4.2 (`L9b`) работает `javap` по jar из `~/.gradle/caches`, а прямое чтение URL в CLI
+    недоступно.
 11. Падение команды `PreToolUse` (`exit 1`) блокирует вызов fail-closed (`L10`); гейт длительностью 150 с удерживает ход
     при числовом `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без обёрток с `500` мс и без фонового `&`, `nohup`,
     `setsid`, `disown`) и ожидании через `manage_task(status)` (`L11`, решение 2.13); попытки `BypassSandbox:
@@ -4015,9 +4019,9 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 13 | Создание сессии задачи координатором | — | нет | владелец открывает `agy` в новой копии с `--settings` и промптом |
 | 14 | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
 | 15 | Подписка на события PR | — | нет | `gh pr checks`, `gh pr view --comments` |
-| 16 | Пред-проверка и замена роли `checker` | у координатора в `agy` — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка>` в чистых `git worktree` (без запуска Gradle/Docker в `--sandbox`) | подтверждено для 4.1 (`L8`, `L9`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
-| 17 | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`) | проверка формы в `report_check.py --run` и до двух возвратов |
-| 18 | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`); ревьюер на копии — подтверждено тестами, вживую не проверялось | перепроверка «ничего не найдено» и несущих, `precheck-refuter` |
+| 16 | Пред-проверка и замена роли `checker` | у координатора в `agy` — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка>` в чистых `git worktree` (без запуска Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` во внешнем `agy -p`; интерактивный координатор `004b28c3` → `precheck-mapper` `a2845bf5` на `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
+| 17 | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`, проба 2.15) | проверка формы в `report_check.py --run` и до двух возвратов |
+| 18 | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15: `004b28c3` → `a2845bf5`, `report_check.py --run` код `0`); ревьюер на копии — подтверждено тестами, вживую не проверялось | перепроверка «ничего не найдено» и несущих, `precheck-refuter` |
 | 19 | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | подтверждено (непустой `Model` в `invoke_subagent` отклонён в `L12`; уровень сабагента задаёт родитель, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
 | 20 | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда владельца «пауза по лимиту», коммит и push |
 | 21 | Сжатие контекста | `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью | перечитать `gauntlet/CLAUDE.md`, сверять SHA через `git` |
@@ -4114,7 +4118,10 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
     --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки в `agy` координатор
     вызывает через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без записи и ролевым хуком
     `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md` и проверяет его через
-    `report_check.py --run` (маршрут `agy` для координатора Claude Code не меняется).
+    `report_check.py --run` (подтверждено живой пробой интерактивного координатора из корня `~/gauntlet-agy-live/probe-2-15/wt-coord`
+    без `--add-dir`: координатор `004b28c3-0bf3-4fb0-a113-80a08f4bd1d0`, сабагент `precheck-mapper`
+    `a2845bf5-170c-4b0f-a5b8-84198792c4db`, `verify: PASSED`, `git status` пуст, `report_check.py --run` — код `0`; маршрут
+    `agy` для координатора Claude Code не меняется).
 
 ===== END FILE gauntlet/adapters/antigravity/README.md =====
 

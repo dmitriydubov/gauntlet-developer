@@ -4106,7 +4106,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   стартовые `/hooks` и `/permissions --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а
   координатор в `agy` проводит карточки через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без
   записи и ролевым хуком `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md` и
-  принимает через `report_check.py --run` (внешний маршрут `agy` из Claude Code не меняется). Для ревьюера на копии в
+  принимает через `report_check.py --run` (внешний маршрут `agy` из Claude Code не меняется). Подтверждено живой пробой
+  интерактивного координатора из корня `/Users/dmitrijdubov/gauntlet-agy-live/probe-2-15/wt-coord` без `--add-dir` (беседа
+  координатора `004b28c3-0bf3-4fb0-a113-80a08f4bd1d0`, сабагент `precheck-mapper` `a2845bf5-170c-4b0f-a5b8-84198792c4db`,
+  ревизия `a405cc7e0b9c783ee458d5b433dcc913a7c5b80c`): прочитан `agy-session-status.txt`, `agy_hooks.py verify` → `PASSED`,
+  отчёт карточки 4.1 сохранён в `plan/precheck/step-1/map-order.report.md`, `git status` пуст, `report_check.py --run`
+  вернул код `0` и у координатора, и в независимой проверке владельца. Для ревьюера на копии в
   `agy_card_check.py` добавлен флаг `--reviewer` (только факты потока без шапки карточки и без сверки `- команда:` перед
   `report_check.py --reviewer --repo <копия>`); в установке убран `rm -rf .agents` в пользу `mkdir -p .agents && cp -R
   …/project/.agents/. .agents/` (а `verify` сверяет 13 файлов шаблона, снимая `GAUNTLET_GUARD` на время `selftest` и

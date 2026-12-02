@@ -525,6 +525,12 @@ class AgyHooksTests(unittest.TestCase):
 
         gemini_md = os.path.join(project_dir, "GEMINI.md")
         self.assertLessEqual(os.path.getsize(gemini_md), 24_000)
+        gemini_text = kit.read(gemini_md)
+        for phrase in ("write_file", "edit_file", "100 строк", "60–100 строк", "Model unavailable"):
+            self.assertIn(phrase, gemini_text)
+        coord_text = kit.read(os.path.join(os.path.dirname(project_dir), "coordinator.md"))
+        self.assertIn("2.14", coord_text)
+        self.assertIn("100 строк", coord_text)
 
         legacy_aliases = {
             "view_file", "grep_search", "find_by_name", "list_dir",

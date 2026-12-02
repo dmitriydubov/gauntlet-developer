@@ -1,9 +1,9 @@
 # Метод Gauntlet: разработка «не читая код»
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 4.16.0, 2026-12-01. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 4.17.0, 2026-12-02. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
-4.16.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
+4.17.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
 
 Термины. «Многоагентный прогон» — несколько сабагентов, запущенных координатором параллельно (инструмент
@@ -11,7 +11,7 @@ workflow, если он есть в сессии и владелец разре�
 С CI-workflow он не связан.
 
 Документ рассчитан на двух читателей: человека (разделы 1–7) и Claude (раздел 8, протокол). Полная хронология ревизий
-1 … 4.16.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
+1 … 4.17.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
 в `docs/decisions.md` (в контекст сессии протокола история ревизий не загружается).
 
 **Как запустить в новом проекте.** Нужны два файла, оба самодостаточны, доступ к чужим репозиториям
@@ -262,8 +262,9 @@ merge PR. Ставит задачи. Всё остальное делает аг
     не повод менять Java приложения или его toolchain. Toolchain разрешается только при выполнении гейта:
     обычные `help`/`classes` не требуют gate-JDK.
 27. **Маршрут сабагентов.** Карточку только для чтения исполняют свои сабагенты (в Claude Code — роль `checker`),
-    CLI другого вендора без интерактива, в режиме только для чтения и в отдельной копии репозитория (`agy` — только с
-    агентом карточки из адаптера Antigravity, которого в наборе пока нет), или агент другого вендора через
+    CLI другого вендора без интерактива, в режиме только для чтения и в отдельной копии репозитория (`agy` — при
+    установленном адаптере `gauntlet/adapters/antigravity/`, когда `agy_hooks.py verify` завершается с кодом 0 и
+    `agy -p "/hooks"` в копии показывает группу хуков набора), или агент другого вендора через
     владельца — последний резерв. Внешний маршрут отдаёт код другому вендору, поэтому решает владелец: ключ
     `subagents.route` в `gauntlet/config/gauntlet.properties` — `ask` (по умолчанию), `own`, `codex`, `agy`, `grok`,
     `kimi`, `qwen`. Файл человеческий: агент сам себе внешний маршрут не разрешит. При `ask` координатор спрашивает
@@ -273,7 +274,7 @@ merge PR. Ставит задачи. Всё остальное делает аг
     на коммите сессии (`gauntlet/subagents.md`, п. 5.6). Пишущие роли (specifier, hardener, кодер) — всегда
     свои. Маршрут отказал (нет CLI, ключа или сети, отчёт не по формату) — координатор говорит это владельцу и молча
     на другой маршрут не переходит. Команды внешнего маршрута взяты из документации и исходников названных версий
-    вендоров и вживую не запускались (`gauntlet/subagents.md`, раздел 5).
+    вендоров; вживую проверены Grok Build 1.0.97 и Antigravity CLI 1.5.22 (`gauntlet/subagents.md`, раздел 5).
 28. **Сужение проверки — fail-closed.** Ускорение, которое проверяет часть области (`scope=changed`, `GlueImpact`,
     кэш верифицированных мутантов, выбор сборок CI), допустимо, только когда анализ доказал, что остальное не задето;
     где анализ не уверен — полная область. Эвристика, которая «обычно права», не сужает: её промах — тихо пропущенный
@@ -945,6 +946,8 @@ gauntlet/
                           зашиты ./gradlew, пути src/main, src/test, src/acceptanceTest, build/ и BUILD_FILES
                           Gradle; при start их выносят в gauntlet.properties (раздел 8.1, шаг 2, п. 1)
   templates/              конфигурация приёмки стека, пример фичи
+  adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, agy_card_check.py, coordinator.md,
+                          settings.permissions.json и шаблоны корня project/{GEMINI.md,.agents/**})
   claude/, ci/            только до установки: settings.json, agents/*.md (specifier, hardener, reviewer, checker),
                           workflow
 ```
@@ -1023,7 +1026,7 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 нейтральные шаблоны (`com.example.service`, `adapter`, `shared-lib`, пример фичи про скидку).
 
 1. Скопировать из распакованного бандла `hooks/`, `install.sh`, `subagents.md`, `tools/report_check.py`, `tools/prose_check.py`,
-   `tools/symbol_map.py`, `tools/docs_registry.py`,
+   `tools/symbol_map.py`, `tools/docs_registry.py`, `tools/turbo.py`, `adapters/antigravity/`,
    `.claude/settings.json` и `.claude/agents/*.md` (в новом наборе — в `gauntlet/claude/`),
    `.github/workflows/gauntlet.yml` и `gauntlet-kit.yml` (в `gauntlet/ci/`), структуру `config/` и пустые
    allowlist'ы — и адаптировать: как есть они привязаны к Gradle.
@@ -1053,6 +1056,11 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py`,
      `tools/symbol_map.py` и `tools/docs_registry.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
      под `paths.acceptance`) переносятся как есть.
+   - `adapters/antigravity/`: команды и пути Gradle в `project/GEMINI.md`, `coordinator.md`, `settings.permissions.json`
+     и `project/.agents/agents/*/agent.md` адаптируются под стек вместе с набором (`run.sh` вместо `./gradlew`, пути
+     стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при `start` и в `install.sh`
+     корневые файлы адаптера в корень проекта не ставятся — их копирует сам владелец из `project/` своим PR (`cp` +
+     `agy_hooks.py verify`).
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,

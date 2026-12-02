@@ -1,8 +1,11 @@
 # Раунд 23: черновики ядра сабагентов и адаптеров вендоров
 
+> Адаптер Antigravity (`adapters/gemini.md`): перенесён в набор 4.17.0; актуальные файлы — `gauntlet/adapters/antigravity/` (`adapters/gemini/` удалён; `adapters/gemini.md` — этот документ — исторический справочник (источники и проверка)).
+
 Черновики, а не часть набора: в бандл не входят. Тесты репозитория (`tests/run.py`) гоняют хуки адаптеров Codex и
-Grok, сверку вердиктов ревьюера с `gauntlet/tools/report_check.py` и `agy_card_check.py` (`test_codex_hooks.py`,
-`test_reviewer_verdict_parity.py`, `test_agy_card_check.py`); собственные тесты `adapters/grok/test_*.py`,
+Grok и сверку вердиктов ревьюера с `gauntlet/tools/report_check.py` (`test_codex_hooks.py`,
+`test_reviewer_verdict_parity.py`; адаптер Antigravity переехал в бандл и проверяется `test_agy_hooks.py` и
+`test_agy_card_check.py`, а вживую — `tests/agy_live.py`); собственные тесты `adapters/grok/test_*.py`,
 `adapters/kimi/tests/` и `adapters/qwen/tests/` запускаются отдельно. Сведённая редакция ядра, маршрута и
 сверки отчётов вошла в ревизию 4.5 (`gauntlet/subagents.md`, `gauntlet/tools/report_check.py`); этот каталог сохранён
 как справочник для предстоящего живого пилота и полных адаптеров вендоров.

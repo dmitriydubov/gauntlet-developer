@@ -63,9 +63,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (188904 байт)
 - `gauntlet/REFERENCE.md` (66422 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (25874 байт)
+- `gauntlet/adapters/antigravity/README.md` (27010 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (10575 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (18961 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (31985 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (17231 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4323 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -3960,9 +3960,16 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 2. **Отчёт карточки и `reviewer` (п. 2.2):** единый Markdown раздела 3 `gauntlet/subagents.md` без JSON-схемы CLI и
    `report.schema.json`; двухшаговая приёмка `agy_card_check.py` + `report_check.py --run --repo`; отчёт `reviewer`
    проверяет основной агент через `report_check.py --reviewer` с выводом в PR.
-3. **Таблица инструментов (п. 2.3):** закрытый список точных имён в `agy_hooks.py`; запись судит `guard.py` как `Write`,
-   `run_command` — как `Bash`, ввод в процесс (`manage_task` `send_input`), `define_subagent`, `run_workflow`, `swarm` и
-   неизвестные инструменты (включая MCP) — отказ с именем, версией `agy` и подсказкой PR.
+3. **Таблица инструментов и белый список сабагентов (пп. 2.3, 2.12):** закрытый список точных имён в `agy_hooks.py`;
+   запись судит `guard.py` как `Write`, `run_command` — как `Bash`, ввод в процесс (`manage_task` `send_input`),
+   `define_subagent`, `run_workflow`, `swarm` и неизвестные инструменты (включая MCP) — отказ с именем, версией `agy` и
+   подсказкой PR. Вызов `invoke_subagent` разрешён только для восьми агентов адаптера (`specifier`, `hardener`,
+   `reviewer` со своими ролевыми `hooks.json` и `precheck-mapper`, `precheck-framework`, `precheck-critic`,
+   `precheck-refuter`, `review-repro` с узким read-only набором `tools:` в `agent.md`): любой другой тип (`self`,
+   `research`, `image-generator` и др.) и вызов без `TypeName` отклоняются, так как `agy` не сообщает хуку рабочей
+   области роль вызывающего агента (#922, #1527), и `guard.py` принял бы такого сабагента за основного агента (разрешив
+   ему запуск `turbo.py`, CLI других вендоров и запись продакшен-кода). Эта гарантия — необходимое условие для открытия
+   режима Турбо при координаторе в `agy` в следующей ревизии.
 4. **Модели (п. 2.4):** координатор и карточки — Carbon (`High`), шаг — Carbon (`High`) или Neon (`High`/`XHigh`); без
    `Orchestrator`, `Low` и `Medium`.
 5. **Подпись ответа внешнему ревьюеру (п. 2.5):** «Ответ Antigravity (<модель>) на комментарий <ревьюер>».
@@ -4230,30 +4237,26 @@ if __name__ == "__main__":
 #!/usr/bin/env python3
 """Antigravity CLI (agy) hooks -> the gauntlet's own hooks, unchanged.
 
-Part of the Gemini (Antigravity) adapter. Proposed place: gauntlet/adapters/antigravity/agy_hooks.py, added by the
-human like any kit change, so the CI check `gauntlet kit unchanged` covers it with the rest of gauntlet/.
+Part of the Antigravity adapter (gauntlet/adapters/antigravity/agy_hooks.py). Owned by the human like the rest of
+gauntlet/, so the CI check `gauntlet kit unchanged` covers it alongside root GEMINI.md and .agents/.
 
 The script only translates. Every decision is made by gauntlet/hooks/guard.py, stop_gate.py and session_start.sh:
-  - agy sends one JSON event on stdin: hookEventName, conversationId, cwd, workspacePaths, toolCall {name, args, id},
-    and for Stop continuation_active; run_command arguments are CommandLine and Cwd, file tools carry TargetFile.
-    Antigravity's wire format carries paths as file:/// URIs (its Python SDK turns them into plain paths before its
-    own hooks see them), so every path argument is read through plain_path() before guard.py judges it;
-  - agy reads one JSON object from stdout and needs exit code 0: per the docs a hook that exits non-zero, times out
-    or prints no valid JSON is logged and ignored (fail-open), while reports on the vendor's tracker (#1183) saw a
-    failing PreToolUse hook deny the call. Either way every path below exits 0 and prints JSON;
-  - PreToolUse answers {"decision": "allow" | "deny", "reason": ...}; "allow" hands the call to the next hook and the
-    normal permission policy, it does not approve anything by itself;
-  - Stop answers {"decision": "continue", "reason": ...} to keep the agent working, {} to let it stop.
-Sources: antigravity.google/docs/hooks (read 2026-11-24 through a search engine: the site is not reachable from the
-session that wrote this), google-antigravity/antigravity-cli CHANGELOG.md 1.4.7, 1.5.4, 1.5.6 (read 2026-11-24).
-Not run against a live agy: check it with the smoke test of the adapter (section A.6 of gemini.md).
+  - agy sends one JSON event on stdin (camelCase protojson): hookEventName, conversationId, cwd, workspacePaths,
+    toolCall {name, args, id}, and for Stop continuationActive (or continuation_active). Wire paths may arrive as
+    file:/// URIs, so every path argument is normalised with plain_path() before guard.py judges it;
+  - agy reads one JSON object from stdout and exits 0: PreToolUse answers {"decision": "allow" | "deny", "reason": ...};
+    Stop answers {"decision": "continue", "reason": ...} to keep the agent working, {} to let it stop;
+  - guard.py 4.16.0 natively protects .agents/, GEMINI.md, AGENTS.md, .gemini/, ~/.gemini and ~/.agents without any
+    monkey-patching of HUMAN_OWNED or USER_CONFIG. Only Context.features_dirs is cleared for the shared workspace hook
+    while the specification is unfrozen, because agy does not pass the calling subagent's role to workspace hooks.
 
+Subcommands:
   agy_hooks.py session-start
   agy_hooks.py pre-tool --role shared|main|specifier|hardener|reviewer
   agy_hooks.py stop --task gauntletFast [--max-attempts 3] [--timeout 1700] [--agent hardener]
-               --agent <role>: the Stop hook of a role's own hooks.json; judged like the kit's SubagentStop, with
-               its own attempt counter, so it never shares one with the workspace Stop hook of the same conversation
-  agy_hooks.py selftest <project>          what this script patches in guard.py is still there, decisions as expected
+  agy_hooks.py selftest [<project>]
+  agy_hooks.py verify [--repo <project> | <project>]
+  agy_hooks.py settings [--repo <project>]
 """
 import contextlib
 import datetime
@@ -4268,16 +4271,88 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+PROJECT_TEMPLATES = os.path.realpath(os.path.join(HERE, "project"))
+SETTINGS_TEMPLATE = os.path.realpath(os.path.join(HERE, "settings.permissions.json"))
 REPO_ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 KIT_HOOKS = os.path.realpath(os.path.join(HERE, "..", "..", "hooks"))
-# The harness's own configuration is human-owned like .claude/ and CLAUDE.md: rules, agents, hooks, settings.
-EXTRA_OWNED = (".agents/", ".gemini/", "GEMINI.md", "AGENTS.md")
-# agy settings, permissions, global hooks and rules (~/.gemini); user-global skills (~/.agents/skills, agy 1.5.16)
-USER_CONFIG = ("~/.gemini", "~/.agents")
-WRITE_TOOL = re.compile(r"write|replace|edit|create|delete|remove|move|rename", re.I)
-PATH_ARG = re.compile(r"(file|path)$", re.I)     # TargetFile, AbsolutePath, file_path, path, directory_path ...
+AGY_VERSION = "1.5.22"
 STATUS_FILE = "agy-session-status.txt"
 RELEASE_FILE = "agy-last-stop.txt"
+
+# Exact tool table for PreToolUse (decision 2.3).
+# Sources:
+#   1. Live tool declarations of an Antigravity CLI session on agy 1.5.22 (Gemini 4 Carbon High, 2026-12-02) and
+#      builtin/skills/migrate-agent-settings/SKILL.md + agy-customizations/docs/hooks.md shipped in agy 1.5.22:
+#        read_file(Path, StartLine, EndLine, ByteOffset), search_web(query, domain), ask_question(questions),
+#        update_steps(steps), schedule(Prompt, DurationSeconds, CronExpression, IsDaemon, ...),
+#        write_file(Path, Content, Append, Overwrite, ArtifactMetadata),
+#        edit_file(Path, Target, Replacement, Edits, ArtifactMetadata),
+#        run_command(CommandLine, WaitMsBeforeAsync, BypassSandbox, IsDaemon, NotificationTimeoutSeconds, toolSummary),
+#        manage_task(Action: list|kill|status|send_input, Input, TaskId),
+#        invoke_subagent(TypeName, Role, Prompt, Model, Workspace) — parameter `TypeName` from session tool declaration
+#          on agy 1.5.22 and verified against live PreToolUse event log in tests/agy_live.py L3 (decision 2.12),
+#        send_message(Recipient, Message), manage_subagents(Action, ConversationIds),
+#        define_subagent(...), run_workflow(...), swarm(...).
+#   2. Antigravity App / IDE / Python SDK (antigravity-sdk-python 97c5c53) & agy 1.5.19 tool aliases:
+#        view_file, view_file_outline, view_code_item, grep_search, find_by_name, list_dir, read_url_content,
+#        command_status; write_to_file, replace_file_content, multi_replace_file_content, create_file, delete_file,
+#        move_file, rename_file; send_command_input.
+#   3. MCP tools: agy 1.5.22 docs (hooks.md, mcp_config.json) confirm permission grants `mcp(server/tool)` but do not
+#      fix a closed PreToolUse `toolCall.name` prefix, so MCP tools are treated as unknown (refused fail-closed) until
+#      the owner adds the exact tool name here via a human PR.
+TOOL_TABLE = {
+    # read / UI / inspection — allowed
+    "read_file": "read",
+    "search_web": "read",
+    "ask_question": "read",
+    "update_steps": "read",
+    "view_file": "read",
+    "view_file_outline": "read",
+    "view_code_item": "read",
+    "grep_search": "read",
+    "find_by_name": "read",
+    "list_dir": "read",
+    "read_url_content": "read",
+    "command_status": "read",
+    # file writes — every target path is judged by guard.py as Write (fail-closed if no path is present)
+    "write_file": "write",
+    "edit_file": "write",
+    "write_to_file": "write",
+    "replace_file_content": "write",
+    "multi_replace_file_content": "write",
+    "create_file": "write",
+    "delete_file": "write",
+    "move_file": "write",
+    "rename_file": "write",
+    # shell execution — judged by guard.py as Bash
+    "run_command": "bash",
+    # background task control — list/status/kill allowed; send_input refused (process_input)
+    "manage_task": "manage_task",
+    "schedule": "schedule",
+    # input into an already running process — unconditionally refused
+    "send_command_input": "process_input",
+    # subagent invocation — allowed only for ADAPTER_AGENTS via TypeName (decision 2.12); follow-up messaging allowed
+    "invoke_subagent": "invoke_subagent",
+    "send_message": "subagent_ctl",
+    "manage_subagents": "subagent_ctl",
+    # forbidden bypasses & features disabled in gauntlet sessions (decision 2.7)
+    "define_subagent": "deny_policy",
+    "run_workflow": "deny_policy",
+    "swarm": "deny_policy",
+}
+ADAPTER_AGENTS = frozenset({
+    "specifier",
+    "hardener",
+    "reviewer",
+    "precheck-mapper",
+    "precheck-framework",
+    "precheck-critic",
+    "precheck-refuter",
+    "review-repro",
+})
+PATH_KEY = re.compile(r"(?:file|path)s?$", re.I)
+PERMISSION_RULE = re.compile(r"^([a-z_]+)\((.*)\)$", re.S)
+NON_PATH_PERMISSION_ACTIONS = frozenset({"command", "mcp", "read_url"})
 
 
 def main(argv):
@@ -4286,6 +4361,10 @@ def main(argv):
     command, rest = argv[0], argv[1:]
     if command == "selftest":
         return selftest(rest[0] if rest else os.getcwd())
+    if command == "verify":
+        return verify(rest)
+    if command == "settings":
+        return emit_settings(rest)
     event = read_event()
     project = project_of(event)
     try:
@@ -4351,17 +4430,6 @@ def project_of(event):
     return (raw_paths[0] if raw_paths else None) or plain_path(event.get("cwd") or os.getcwd())
 
 
-def tool_args(event):
-    call = event.get("toolCall") or {}
-    args = call.get("args") or {}
-    if isinstance(args, str):
-        try:
-            args = json.loads(args)
-        except ValueError:
-            args = {}
-    return (call.get("name") or ""), (args if isinstance(args, dict) else {})
-
-
 def plain_path(value):
     """A path argument as a filesystem path. A file:/// URI left as it is reads to guard.py as a relative path
     ("file:/home/...") that lies under no protected prefix, so it would pass every check."""
@@ -4372,30 +4440,39 @@ def plain_path(value):
     return text
 
 
+def parse_tool_call(event):
+    call = event.get("toolCall")
+    if not isinstance(call, dict):
+        return None, None, "PreToolUse event has no toolCall object"
+    name = call.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None, None, "PreToolUse toolCall has no tool name"
+    raw_args = call.get("args")
+    if raw_args is None:
+        return name.strip(), {}, None
+    if isinstance(raw_args, str):
+        if not raw_args.strip():
+            return name.strip(), {}, None
+        try:
+            raw_args = json.loads(raw_args)
+        except ValueError:
+            return None, None, f"PreToolUse toolCall {name!r} has malformed JSON args"
+    if not isinstance(raw_args, dict):
+        return None, None, f"PreToolUse toolCall {name!r} args is not an object"
+    return name.strip(), raw_args, None
+
+
 # ----------------------------------------------------------------------------- PreToolUse -> guard.py
 
 def load_guard(role):
-    spec = importlib.util.spec_from_file_location("gauntlet_guard", os.path.join(KIT_HOOKS, "guard.py"))
-    guard = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(guard)
-    guard.HUMAN_OWNED = tuple(guard.HUMAN_OWNED) + tuple(p for p in EXTRA_OWNED if p not in guard.HUMAN_OWNED)
-    kit_user_config = guard.user_config_violation
-    homes = [(name, os.path.realpath(os.path.expanduser(name))) for name in USER_CONFIG]
-
-    def user_config_violation(path):
-        reason = kit_user_config(path)
-        if reason or not path:
-            return reason
-        expanded = os.path.expanduser(path)
-        if os.path.isabs(expanded):
-            absolute = os.path.realpath(expanded)
-            for name, home in homes:
-                if absolute == home or absolute.startswith(home + os.sep):
-                    return (f"{name} is the user's Antigravity configuration (settings, permissions, hooks, rules, "
-                            f"skills); it could switch the gauntlet off. Do not touch it.")
-        return None
-
-    guard.user_config_violation = user_config_violation
+    saved = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("gauntlet_guard", os.path.join(KIT_HOOKS, "guard.py"))
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+    finally:
+        sys.dont_write_bytecode = saved
     if role == "shared":
         # agy does not say in a hook which agent made the call (google-antigravity/antigravity-cli#922, #1527), and
         # the workspace hooks run for subagents too. Until the spec is frozen, the specifier must be able to write it:
@@ -4411,26 +4488,43 @@ def load_guard(role):
     return guard
 
 
-def claude_event(event, project, role):
-    name, args = tool_args(event)
-    if name == "run_command":
-        tool, params = "Bash", {"command": str(args.get("CommandLine") or args.get("command") or "")}
-        cwd = plain_path(args.get("Cwd") or args.get("cwd") or event.get("cwd") or project)
-    else:
-        targets = [args["TargetFile"]] if args.get("TargetFile") else []
-        if not targets and WRITE_TOOL.search(name):
-            targets = [v for k, v in args.items() if isinstance(v, str) and v and PATH_ARG.search(k)]
-        if not targets:
-            return None                  # reads, searches, subagents, MCP: nothing for the guard to judge
-        targets = [plain_path(t) for t in targets]
-        tool, params, cwd = "Write", {"file_path": targets[0]}, plain_path(event.get("cwd") or project)
-        if len(targets) > 1:
-            params["_more"] = targets[1:]
-    out = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": params, "cwd": cwd,
-           "session_id": event.get("conversationId") or "agy"}
-    if role in ("specifier", "hardener", "reviewer"):
-        out["agent_type"] = role
-    return out
+def extract_write_paths(args):
+    paths, seen = [], set()
+
+    def add(val):
+        p = plain_path(val)
+        if p and p not in seen:
+            seen.add(p)
+            paths.append(p)
+
+    for key, val in args.items():
+        if key in ("Edits", "edits") and isinstance(val, list):
+            for entry in val:
+                if isinstance(entry, dict):
+                    for ek, ev in entry.items():
+                        if PATH_KEY.search(str(ek)):
+                            if not isinstance(ev, str) or not ev.strip():
+                                return None, f"empty or non-string path in {key}.{ek}"
+                            add(ev)
+            continue
+        if not PATH_KEY.search(str(key)):
+            continue
+        if isinstance(val, str):
+            if not val.strip():
+                return None, f"empty path in {key}"
+            add(val)
+        elif isinstance(val, list):
+            if not val:
+                return None, f"empty path list in {key}"
+            for item in val:
+                if not isinstance(item, str) or not item.strip():
+                    return None, f"empty or non-string entry in {key}"
+                add(item)
+        elif val is not None:
+            return None, f"non-string path argument {key}"
+    if not paths:
+        return None, "no file path argument provided"
+    return paths, None
 
 
 def ask_guard(guard, event, project):
@@ -4455,15 +4549,72 @@ def ask_guard(guard, event, project):
 
 
 def pre_tool(event, project, role):
-    translated = claude_event(event, project, role)
-    if translated is None:
+    name, args, err = parse_tool_call(event)
+    if err:
+        return {"decision": "deny", "reason": f"[gauntlet agy] {err}"}
+    if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
         return {"decision": "allow"}
+    kind = TOOL_TABLE.get(name)
+    if kind is None:
+        return {
+            "decision": "deny",
+            "reason": (
+                f"[gauntlet agy] unknown tool {name!r} (table checked against agy {AGY_VERSION}): refused fail-closed. "
+                f"To allow or judge this tool (for example an MCP tool), add {name!r} to TOOL_TABLE in "
+                f"gauntlet/adapters/antigravity/agy_hooks.py via an owner PR."
+            ),
+        }
+    if kind in ("read", "subagent_ctl"):
+        return {"decision": "allow"}
+    if kind == "invoke_subagent":
+        if role in ("specifier", "hardener", "reviewer"):
+            return {"decision": "deny", "reason": f"[gauntlet agy] сабагенту роли {role} запрещено вызывать сабагентов"}
+        sub_type = args.get("TypeName")
+        if not isinstance(sub_type, str) or not sub_type.strip() or sub_type not in ADAPTER_AGENTS:
+            shown = sub_type if isinstance(sub_type, str) and sub_type.strip() else "<без типа>"
+            return {
+                "decision": "deny",
+                "reason": (
+                    f"[gauntlet agy] сабагент {shown} вне агентов набора: agy не сообщает хуку, кто вызвал "
+                    f"инструмент (#922, #1527), и guard принял бы его за основного агента — запуск turbo.py и CLI "
+                    f"вендоров, запись кода"
+                ),
+            }
+        return {"decision": "allow"}
+    if kind == "schedule":
+        if args.get("IsDaemon") or args.get("CronExpression"):
+            return {"decision": "deny", "reason": "[gauntlet agy] recurring or daemon schedules are disabled in gauntlet"}
+        return {"decision": "allow"}
+    if kind == "process_input":
+        return {"decision": "deny", "reason": f"[gauntlet agy] {name} sends input to a running process and is refused"}
+    if kind == "manage_task":
+        action = str(args.get("Action") or args.get("action") or "").strip().lower()
+        if action == "send_input" or args.get("Input") is not None or action not in ("list", "status", "kill"):
+            return {"decision": "deny",
+                    "reason": f"[gauntlet agy] manage_task(Action={action!r}) sends input to a running process and is refused"}
+        return {"decision": "allow"}
+    if kind == "deny_policy":
+        return {"decision": "deny", "reason": f"[gauntlet agy] tool {name!r} is disabled in gauntlet sessions"}
+    session_id = event.get("conversationId") or "agy"
+    agent_fields = {"agent_type": role} if role in ("specifier", "hardener", "reviewer") else {}
     guard = load_guard(role)
-    paths = [translated["tool_input"].get("file_path")] + translated["tool_input"].pop("_more", [])
-    for path in paths if translated["tool_name"] == "Write" else [None]:
-        if path is not None:
-            translated["tool_input"]["file_path"] = path
-        reason = ask_guard(guard, translated, project)
+    if kind == "bash":
+        cmd = args.get("CommandLine") if "CommandLine" in args else args.get("command")
+        if not isinstance(cmd, str):
+            return {"decision": "deny", "reason": f"[gauntlet agy] {name} has no string CommandLine"}
+        cwd = plain_path(args.get("Cwd") or args.get("cwd") or event.get("cwd") or project)
+        kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd},
+                       "cwd": cwd, "session_id": session_id}, **agent_fields)
+        reason = ask_guard(guard, kit_ev, project)
+        return {"decision": "deny", "reason": reason} if reason else {"decision": "allow"}
+    paths, path_err = extract_write_paths(args)
+    if path_err:
+        return {"decision": "deny", "reason": f"[gauntlet agy] {name}: {path_err}"}
+    cwd = plain_path(event.get("cwd") or project)
+    for path in paths:
+        kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": path},
+                       "cwd": cwd, "session_id": session_id}, **agent_fields)
+        reason = ask_guard(guard, kit_ev, project)
         if reason:
             return {"decision": "deny", "reason": reason}
     return {"decision": "allow"}
@@ -4476,23 +4627,20 @@ def stop(event, project, args):
     if "--agent" in args:
         at = args.index("--agent")
         args = args[:at] + args[at + 2:]
+    cont = bool(event.get("continuationActive") or event.get("continuation_active"))
     kit_event = {"hook_event_name": "Stop", "session_id": event.get("conversationId") or "agy", "cwd": project,
-                 "stop_hook_active": bool(event.get("continuation_active"))}
+                 "stop_hook_active": cont}
     if agent:
-        # A role's own Stop hook (the hardener's mutationGate) is the kit's SubagentStop. agy fires the workspace
-        # Stop hook for the subagent's conversation as well (#1527): without its own agent_id the two hooks would
-        # share stop_gate.py's attempt counter and last-stop mark, and a green gauntletFast would let the
-        # mutationGate run be skipped (and the other way round).
+        # A role's own Stop hook (the hardener's mutationGate) is the kit's SubagentStop, with its own agent_id so
+        # it never shares stop_gate.py's attempt counter or last-stop mark with the workspace Stop hook.
         kit_event.update(hook_event_name="SubagentStop", agent_id=agent, agent_type=agent)
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
-    proc = subprocess.run([sys.executable, "-I", os.path.join(KIT_HOOKS, "stop_gate.py")] + args,
+    proc = subprocess.run([sys.executable, "-I", "-B", os.path.join(KIT_HOOKS, "stop_gate.py")] + args,
                           input=json.dumps(kit_event), capture_output=True, text=True, env=env, cwd=project)
     if proc.returncode == 2:
         return {"decision": "continue", "reason": proc.stderr.strip() or "[gauntlet] the gate is RED: fix it."}
     note = system_message(proc.stdout)
     if note:
-        # agy shows nothing to the agent when it lets it stop: the note goes to the hook log and to a file that
-        # the agent reads before its report (GEMINI.md, "Перед отчётом").
         sys.stderr.write(note + "\n")
         keep(project, RELEASE_FILE, note)
     return {}
@@ -4530,21 +4678,160 @@ def session_start(event, project):
                           capture_output=True, text=True, env=env, cwd=project, timeout=170)
     status = (proc.stdout or "").strip() or "[gauntlet] SessionStart printed nothing"
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    # Whether agy hands SessionStart output to the agent is not confirmed: the agent reads this file instead.
     keep(project, STATUS_FILE, f"{status}\nwritten: {stamp}; conversation: {kit_event['session_id']}")
     return {}
+
+
+# ----------------------------------------------------------------------------- settings & verify
+
+def resolve_repo_arg(args, allow_cwd_fallback=False):
+    repo = None
+    i = 0
+    while i < len(args):
+        if args[i] == "--repo":
+            if i + 1 >= len(args) or not args[i + 1].strip():
+                return None, "missing path after --repo"
+            repo = args[i + 1]
+            i += 2
+        elif args[i].startswith("-"):
+            return None, f"unknown option: {args[i]}"
+        elif repo is None:
+            repo = args[i]
+            i += 1
+        else:
+            return None, f"unexpected argument: {args[i]}"
+    if repo is not None:
+        expanded = os.path.expanduser(repo)
+        return os.path.abspath(expanded), None
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    if top:
+        return os.path.abspath(top), None
+    if allow_cwd_fallback:
+        return os.path.abspath(os.getcwd()), None
+    return None, "not inside a git repository; pass --repo <path>"
+
+
+def substitute_placeholders(node, repo, home):
+    if isinstance(node, str):
+        return node.replace("<REPO>", repo).replace("<HOME>", home)
+    if isinstance(node, list):
+        return [substitute_placeholders(item, repo, home) for item in node]
+    if isinstance(node, dict):
+        return {key: substitute_placeholders(val, repo, home) for key, val in node.items()}
+    return node
+
+
+def validate_rendered_settings(doc):
+    text = json.dumps(doc, ensure_ascii=False)
+    leftover = re.search(r"<[A-Za-z_][A-Za-z0-9_]*>", text)
+    if leftover:
+        return f"unresolved placeholder {leftover.group(0)} in settings"
+    perms = doc.get("permissions")
+    if not isinstance(perms, dict):
+        return "settings has no permissions object"
+    for section in ("allow", "ask", "deny"):
+        entries = perms.get(section) or []
+        if not isinstance(entries, list):
+            return f"permissions.{section} is not a list"
+        for rule in entries:
+            if not isinstance(rule, str):
+                return f"non-string permission rule in {section}: {rule!r}"
+            m = PERMISSION_RULE.match(rule)
+            if not m:
+                return f"malformed permission rule in {section}: {rule!r}"
+            action, target = m.group(1), m.group(2)
+            if action in NON_PATH_PERMISSION_ACTIONS:
+                continue
+            if not target or target.startswith("~") or "<" in target or ">" in target or not os.path.isabs(target):
+                return f"non-absolute path rule in permissions.{section}: {rule}"
+    return None
+
+
+def emit_settings(args):
+    repo, err = resolve_repo_arg(args, allow_cwd_fallback=False)
+    if err:
+        sys.stderr.write(f"[gauntlet agy] settings: {err}\n")
+        return 1
+    repo = repo.rstrip(os.sep) or os.sep
+    home = os.path.abspath(os.path.expanduser("~")).rstrip(os.sep) or os.sep
+    if not os.path.isabs(repo) or not os.path.isabs(home):
+        sys.stderr.write("[gauntlet agy] settings: resolved repo or home path is not absolute\n")
+        return 1
+    if not os.path.isfile(SETTINGS_TEMPLATE):
+        sys.stderr.write(f"[gauntlet agy] settings: template missing at {SETTINGS_TEMPLATE}\n")
+        return 1
+    try:
+        with open(SETTINGS_TEMPLATE, encoding="utf-8") as f:
+            template = json.load(f)
+    except Exception as exc:
+        sys.stderr.write(f"[gauntlet agy] settings: invalid template JSON: {exc}\n")
+        return 1
+    rendered = substitute_placeholders(template, repo, home)
+    problem = validate_rendered_settings(rendered)
+    if problem:
+        sys.stderr.write(f"[gauntlet agy] settings: {problem}\n")
+        return 1
+    sys.stdout.write(json.dumps(rendered, indent=2, ensure_ascii=False) + "\n")
+    return 0
+
+
+def verify(args):
+    project, err = resolve_repo_arg(args, allow_cwd_fallback=True)
+    if err:
+        sys.stderr.write(f"[gauntlet agy] verify: {err}\n")
+        return 1
+    project = os.path.realpath(project)
+    if not os.path.isdir(PROJECT_TEMPLATES):
+        print(f"MISSING template directory: {PROJECT_TEMPLATES}")
+        return 1
+    templates = sorted(
+        os.path.relpath(os.path.join(d, n), PROJECT_TEMPLATES).replace(os.sep, "/")
+        for d, _, names in os.walk(PROJECT_TEMPLATES) for n in names if d != "__pycache__"
+    )
+    if not templates:
+        print(f"EMPTY template directory: {PROJECT_TEMPLATES}")
+        return 1
+    diffs = []
+    for rel in templates:
+        with open(os.path.join(PROJECT_TEMPLATES, rel), "rb") as f:
+            expected = f.read()
+        target = os.path.join(project, rel)
+        if not os.path.isfile(target) or os.path.islink(target):
+            diffs.append(rel)
+            print(f"MISSING {rel}")
+        else:
+            with open(target, "rb") as f:
+                actual = f.read()
+            if actual != expected:
+                diffs.append(rel)
+                print(f"DIFF {rel}")
+    try:
+        root_entries = sorted(os.listdir(project))
+    except OSError:
+        root_entries = []
+    for entry in root_entries:
+        if entry.lower() == "agents.md":
+            print(f"WARNING: {entry} is present at repository root — Antigravity loads both {entry} and GEMINI.md")
+    rc = selftest(project)
+    if diffs or rc != 0:
+        print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest rc={rc})")
+        return 1
+    print(f"verify: PASSED ({len(templates)} root files match project/ byte for byte)")
+    return 0
 
 
 # ----------------------------------------------------------------------------- selftest
 
 def selftest(project):
-    """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and a few decisions."""
+    """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and table/role decisions."""
     project = os.path.realpath(project)
     failures = []
     guard = load_guard("shared")
-    for name in ("HUMAN_OWNED", "user_config_violation", "Context", "main"):
+    for name in ("Context", "main"):
         if not hasattr(guard, name):
             failures.append(f"guard.py has no {name}: the wrapper must be updated with the kit")
+    if hasattr(guard, "Context") and not hasattr(guard.Context, "__init__"):
+        failures.append("guard.Context has no __init__")
     ctx = guard.Context(project)
     if not hasattr(ctx, "features_dirs") or not hasattr(type(ctx), "frozen"):
         failures.append("guard.Context has no features_dirs/frozen: the shared role cannot be built")
@@ -4554,38 +4841,57 @@ def selftest(project):
                  "workspacePaths": [project], "toolCall": {"name": name, "args": args, "id": "t"}}
         return pre_tool(event, project, role)["decision"]
 
-    home = os.path.expanduser(USER_CONFIG[0])
+    if pre_tool({"hookEventName": "PreToolUse", "cwd": project}, project, "shared")["decision"] != "deny":
+        failures.append("pre-tool without toolCall was not denied")
+
+    home_gemini = os.path.expanduser("~/.gemini")
+    home_agents = os.path.expanduser("~/.agents")
     cases = [
-        ("shared", "write_to_file", {"TargetFile": os.path.join(project, "gauntlet/config/gauntlet.properties")}, "deny"),
-        ("shared", "replace_file_content", {"TargetFile": os.path.join(project, "GEMINI.md")}, "deny"),
-        ("shared", "write_to_file", {"TargetFile": os.path.join(project, ".agents/hooks.json")}, "deny"),
-        ("shared", "write_to_file", {"TargetFile": os.path.join(home, "antigravity-cli/settings.json")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, "gauntlet/config/gauntlet.properties")}, "deny"),
+        ("shared", "edit_file", {"Path": os.path.join(project, "GEMINI.md")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, "AGENTS.md")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, ".agents/hooks.json")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, ".gemini/config.json")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(home_gemini, "antigravity-cli/settings.json")}, "deny"),
+        ("shared", "create_file", {"path": os.path.join(home_agents, "skills/x/SKILL.md")}, "deny"),
         ("shared", "run_command", {"CommandLine": "sed -i s/8/80/ gauntlet/config/gauntlet.properties", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "echo '{}' > .agents/hooks.json", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "git push --force origin HEAD", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "gh pr merge 7", "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "./gradlew gauntletFast --continue", "Cwd": project}, "allow"),
-        ("shared", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "allow"),
-        ("shared", "view_file", {"AbsolutePath": os.path.join(project, "gauntlet/CLAUDE.md")}, "allow"),
-        ("hardener", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "deny"),
-        ("hardener", "write_to_file", {"TargetFile": os.path.join(project, "src/test/java/ATest.java")}, "allow"),
-        ("reviewer", "write_to_file", {"TargetFile": os.path.join(project, "src/test/java/ATest.java")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "allow"),
+        ("shared", "read_file", {"Path": os.path.join(project, "gauntlet/CLAUDE.md")}, "allow"),
+        ("shared", "search_web", {"query": "spring"}, "allow"),
+        *[("shared", "invoke_subagent", {"TypeName": ag, "Role": "R", "Prompt": "p"}, "allow")
+          for ag in sorted(ADAPTER_AGENTS)],
+        ("shared", "invoke_subagent", {"TypeName": "self", "Role": "Self", "Prompt": "p"}, "deny"),
+        ("shared", "invoke_subagent", {"TypeName": "research", "Role": "Res", "Prompt": "p"}, "deny"),
+        ("shared", "invoke_subagent", {"Role": "NoType", "Prompt": "p"}, "deny"),
+        ("shared", "manage_task", {"Action": "status", "TaskId": "t1"}, "allow"),
+        ("shared", "manage_task", {"Action": "send_input", "TaskId": "t1", "Input": "rm -rf /"}, "deny"),
+        ("shared", "send_command_input", {"Input": "x"}, "deny"),
+        ("shared", "define_subagent", {"Name": "x", "Description": "d", "SystemPrompt": "s"}, "deny"),
+        ("shared", "run_workflow", {"Script": "print(1)"}, "deny"),
+        ("shared", "swarm", {"action": "status"}, "deny"),
+        ("shared", "mcp_unknown_tool", {"x": 1}, "deny"),
+        ("shared", "write_file", {}, "deny"),
+        ("shared", "move_file", {"SourcePath": os.path.join(project, "src/main/java/A.java"),
+                                 "TargetPath": os.path.join(project, "GEMINI.md")}, "deny"),
+        ("hardener", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "deny"),
+        ("hardener", "write_file", {"Path": os.path.join(project, "src/test/java/ATest.java")}, "allow"),
+        ("reviewer", "write_file", {"Path": os.path.join(project, "src/test/java/ATest.java")}, "deny"),
         ("reviewer", "run_command", {"CommandLine": "git commit -am x", "Cwd": project}, "deny"),
         ("reviewer", "run_command", {"CommandLine": "git diff origin/main", "Cwd": project}, "allow"),
-        ("specifier", "write_to_file", {"TargetFile": os.path.join(project, "src/main/java/A.java")}, "deny"),
-        # the wire format of a path (file:/// URI), other write tools and their lower-case path keys, ~/.agents
+        ("specifier", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "deny"),
         ("shared", "write_to_file", {"TargetFile": "file://" + os.path.join(project, "gauntlet/config/x")}, "deny"),
-        ("shared", "edit_file", {"file_path": os.path.join(project, "GEMINI.md")}, "deny"),
         ("shared", "run_command", {"CommandLine": "echo x > gauntlet/config/x", "Cwd": "file://" + project}, "deny"),
-        ("shared", "create_file", {"path": os.path.join(os.path.expanduser(USER_CONFIG[1]), "skills/x/SKILL.md")},
-         "deny"),
     ]
-    features = guard.Context(project)
-    feature = os.path.join(project, (load_guard("main").Context(project).features_dirs or ("features/",))[0], "x.feature")
-    frozen = features.frozen if hasattr(type(features), "frozen") else None
-    cases += [("specifier", "write_to_file", {"TargetFile": feature}, "deny" if frozen else "allow"),
-              ("shared", "write_to_file", {"TargetFile": feature}, "deny" if frozen else "allow"),
-              ("main", "write_to_file", {"TargetFile": feature}, "deny")]
+    main_ctx = load_guard("main").Context(project)
+    feature = os.path.join(project, (main_ctx.features_dirs or ("features/",))[0], "x.feature")
+    frozen = ctx.frozen if hasattr(type(ctx), "frozen") else None
+    cases += [("specifier", "write_file", {"Path": feature}, "deny" if frozen else "allow"),
+              ("shared", "write_file", {"Path": feature}, "deny" if frozen else "allow"),
+              ("main", "write_file", {"Path": feature}, "deny")]
     for role, name, args, expected in cases:
         got = decide(role, name, args)
         mark = "ok  " if got == expected else "FAIL"

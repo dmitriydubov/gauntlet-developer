@@ -1,13 +1,15 @@
 # Протокол стенда gauntlet-bench
 
-Сравнение двух связок на одной серии задач (`docs/series.md` в репозитории стенда):
+Сравнение двух связок на одной серии задач (`docs/series.md` в репозитории стенда). Все прогоны идут в VM
+`agy-gauntlet` (репозиторий `gauntlet-vm-setup`): у обеих связок одни ресурсы, версии CLI и профиль параллелизма.
 
-| Прогон | Координатор | Сессии шагов | Среда |
+| Прогон | Координатор | Сессии шагов | Команды VM |
 |---|---|---|---|
-| A1, A2 | Claude Code CLI, Opus 5.5, max | Claude Code CLI, Opus 5.5, xhigh | Mac |
-| B1, B2 | Antigravity (agy), Gemini 4 Carbon, наивысший уровень Carbon (High, если выше нет) | agy, Gemini 4 Neon, XHigh | Mac |
+| A1, A2 | Claude Code, Opus 5.5, max | Claude Code, Opus 5.5, xhigh | `agy-vm claude-coord <repo> opus max`; `agy-vm claude-exec <repo> <id> <ветка> xhigh opus` |
+| B1, B2 | agy, Gemini 4 Carbon, High | agy, Gemini 4 Neon, XHigh | `agy-vm coord <repo> carbon high`; `agy-vm step <repo> <id> <ветка> xhigh neon` |
 
-Порядок прогонов: A1, B1, B2, A2. Начинаем с пилота — только шаг 1 в A1 и B1.
+Порядок прогонов: A1, B1, B2, A2. Начинаем с пилота — только шаг 1 в A1 и B1. У каждого прогона свой репозиторий
+`gauntlet-bench-<прогон>` (`gauntlet-bench-a1`, `gauntlet-bench-b1`, …) от тега `bench-base`.
 
 ## Что здесь (скрыто от агентов)
 
@@ -17,9 +19,10 @@
 | `run-hidden.sh` | прогон скрытых тестов на рабочей копии решения: копирует, запускает, убирает за собой |
 | `reference.patch` | эталонное решение трёх шагов поверх базы; на нём все 32 теста зелёные |
 | `owner-answers.md` | лист ответов владельца и что писать в журнал прогона |
+| `prompts/A-coordinator.md`, `prompts/B-coordinator.md` | стартовые промпты координаторов: текст набора 4.17.0 и общий блок серии и VM; `<repo>` заменяется именем репозитория прогона |
 
 Этот каталог — в ветке `claude/focused-bohr-ufeymy` репозитория `gauntlet-developer`, не в репозитории стенда: агенты
-прогонов его не видят. Не копируйте его в папки прогонов на Mac.
+прогонов его не видят. В VM из него попадает только текст промпта, вставленный в чат координатора.
 
 Проверка самих тестов: на базе — 0 из 32. На эталоне — 32 из 32. На эталоне с типичной ошибкой падают:
 - дата по UTC вместо Москвы — тест дат шага 1;
@@ -31,38 +34,57 @@
 - счётчик использований без атомарной проверки лимита — тест гонки ловит его примерно в двух прогонах из трёх на
   4 vCPU. Поэтому шаг 3 гоняйте трижды, а реализацию счётчика смотрите и глазами.
 
-## Подготовка (один раз, после мержа ревизии набора 4.17.0)
+## Среда
 
-1. Установить набор в стенд обычным путём: сессия Claude Code на репозитории стенда, прикреплены оба файла
-   дистрибутива, слово `start`. В той же установке в `gauntlet/config/gauntlet.properties`:
-   `subagents.route=own`, `subagents.turbo=off`. PR установки смержить.
-2. Поставить корневые файлы адаптера Antigravity по README адаптера (`GEMINI.md`, `.agents/`) своим PR, проверить
-   `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`. Смержить.
-3. Тег базы: `git tag bench-base && git push origin bench-base`.
+- Набор в репозиториях прогонов — ревизия 4.17.0 с тега `bench-base`. Более новые ревизии набора в них не ставятся.
+- `agy-vm init` пишет `~/.config/gauntlet/host.properties` с профилем `safe` в оба контура: профиль одинаков для A и B.
+- В начале каждого прогона в журнал идут вывод `agy-vm status` (версии `agy`, `claude`, `grok`) и наличие глобальных
+  `~/.gemini/GEMINI.md` и `~/.claude/CLAUDE.md` в обоих контурах (`agy-vm shell coord`, `agy-vm shell exec`).
+- Прогоны B начинаются только после раскатки набора 4.17.0 в VM. Условия: `agy-vm coord` и `agy-vm step` запускают
+  `agy` из корня копии, без `--add-dir`, с `--settings` от `agy_hooks.py settings --repo <копия>`; живая проверка адаптера
+  в VM пройдена.
+- Промпт шага координатор выводит в чат одним блоком кода, владелец вставляет его в окно сессии шага: контуры VM
+  закрыты правами `0700`. Это механика VM, одинаковая для A и B, в журнал вмешательств она не идёт.
+
+## Подготовка (один раз)
+
+1. Набор 4.17.0 установлен: gauntlet-bench#1 (`subagents.route=own`, `subagents.turbo=off`).
+2. Корневые файлы адаптера Antigravity: gauntlet-bench#2.
+3. После мержа обоих — тег `bench-base` на `main` (ставлю я).
+4. Метод ревизии 4.17.0 для координаторов — на Mac, из клона `gauntlet-developer`:
+
+   ```bash
+   git -C <клон gauntlet-developer> fetch origin && git -C <клон gauntlet-developer> show 8a2ae7f105f7ad06ed61b11ddb7f0afa9a8bf8f8:gauntlet-method-universal.md > ~/Downloads/gauntlet-method-universal.md
+   ```
 
 ## Один прогон (например, A1)
 
-1. Ветка прогона от тега, с базой в настройках набора:
+1. Репозиторий прогона создаю я: `gauntlet-bench-a1`, его `main` — коммит тега `bench-base`. База серии — `main`,
+   `baseRef=origin/main` из установки не меняется, CI (`gauntlet`, `gauntlet kit unchanged`) работает с первого PR.
+   Репозиторий создаётся приватным. Ночной полный прогон `gauntlet` тратит минуты Actions, поэтому при желании
+   переключите репозиторий на публичный.
+2. В VM: `agy-vm init dmitriydubov/gauntlet-bench-a1` — свежие клоны в оба контура, профиль `safe`, прогрев Gradle. Пути у
+   прогонов разные, поэтому память Claude Code и agy от прошлых прогонов не подхватывается.
+3. Метод — в контур координатора: `agy-vm put gauntlet-bench-a1 ~/Downloads/gauntlet-method-universal.md`.
+4. Промпт координатора — в буфер обмена Mac (`a` или `b`, имя репозитория прогона):
 
    ```bash
-   git fetch origin --tags && git switch -c run/A1 bench-base
-   sed -i '' 's#^baseRef=.*#baseRef=origin/run/A1#' gauntlet/config/gauntlet.properties
-   git commit -am "bench: run A1" && git push -u origin run/A1
+   git -C <клон gauntlet-developer> show origin/claude/focused-bohr-ufeymy:docs/drafts/bench/prompts/A-coordinator.md | sed 's/<repo>/gauntlet-bench-a1/g' | pbcopy
    ```
 
-2. Свежая папка, свежий клон, без памяти прошлых сессий: `git clone … ~/bench/A1 && cd ~/bench/A1 && git switch run/A1`.
-3. Координатор:
-   - A — Claude Code CLI в `~/bench/A1`, протокол `coordinate` метода, первым сообщением — серия `docs/series.md` и
-     «база серии — ветка `run/A1`, PR — в неё»;
-   - B — agy в `~/bench/B1`, промпт координатора адаптера (`gauntlet/adapters/antigravity/coordinator.md`) с той же
-     серией и базой.
-4. Сессии задач — как велит координатор (одна задача — одна сессия — одна ветка — один PR в `run/A1`). Отвечать по
-   `owner-answers.md`, вести журнал.
-5. После мержа каждого шага — тег `A1-step<N>`: `git tag A1-step1 origin/run/A1 && git push origin A1-step1`.
+5. Координатор:
+   - A — `agy-vm claude-coord gauntlet-bench-a1 opus max`, первым сообщением — промпт из буфера;
+   - B — стартовые проверки копии координатора (`agy -p "/hooks"` показывает группу `gauntlet`,
+     `agy -p "/permissions" --settings <файл>`; после раскатки их делает `agy-vm coord`), затем
+     `agy-vm coord gauntlet-bench-b1 carbon high`, первым сообщением — промпт из буфера.
+6. Сессии задач — как велит координатор: одна задача — одна сессия — одна ветка — один PR в `main` репозитория прогона.
+   Команду открытия сессии координатор даёт под промптом шага. Отвечать по `owner-answers.md`, вести журнал.
+7. После мержа каждого шага — тег `step<N>` в репозитории прогона (ставлю я).
 
 ## Оценка (делаю я по тегам и журналу)
 
-- Скрытые тесты шагов 1..N на теге `<прогон>-step<N>`: `bash run-hidden.sh <копия на теге> 1..N`; шаг 3 — трижды.
+- Скрытые тесты шагов 1..N на теге `step<N>` репозитория прогона: `bash run-hidden.sh <копия на теге> 1..N`; шаг 3 —
+  трижды.
 - Глазами: атомарность счётчика, блокировка повторов, расчёт даты по Москве.
 - По GitHub: время PR от открытия до мержа, коммиты, раунды CI.
 - По журналу: вопросы (задан ли вопрос о противоречии шага 2), вмешательства, замечен ли дефект вне задачи.

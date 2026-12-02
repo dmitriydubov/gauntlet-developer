@@ -36,7 +36,8 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 69)
+        self.assertEqual(len(self.manifest), 70)
+        self.assertIn("gauntlet/tools/turbo.py", self.manifest)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
         self.assertIn("gauntlet/tools/prose_check.py", self.manifest)
@@ -139,6 +140,8 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("gauntlet/REFERENCE.md", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
         self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 22_000)
+        # ... with a reserve of 400 bytes to that limit: the next line a revision adds must not eat a rule
+        self.assertLessEqual(self.manifest["gauntlet/CLAUDE.md"], 21_600)
         claude = kit.read(self.files["gauntlet/CLAUDE.md"])
         reference = kit.read(self.files["gauntlet/REFERENCE.md"])
         sources = kit.read(self.files["gauntlet/SOURCES.md"])

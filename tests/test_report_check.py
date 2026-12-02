@@ -80,6 +80,10 @@ def report(rev, claims, unchecked=("- Живой прогон сборки — �
     return "\n".join(lines) + "\n"
 
 
+def tail_of(lines):
+    return ("- вопросов нет", *lines)
+
+
 def tree_digest(root):
     """Every byte and every name under the directory, .git included: a re-run must change nothing."""
     h = hashlib.sha256()
@@ -315,6 +319,20 @@ class QuoteTest(Base):
     def test_fenced_examples_are_not_evidence_or_sections(self):
         tail = ("Пример формата:", "```", "## Итог", "   - файл: `src/Order.java:1` «выдумано»", "```")
         self.assert_code(self.check(report(self.sha, self.claim(1, "Сумма"), tail=tail)), 0, "Цитаты: 1;")
+
+    def test_fences_are_read_by_the_rules_of_commonmark(self):
+        # review of PR #25: a line `~~~` inside a ``` block closed it, and ```json``` at the start of a line (inline
+        # code) opened a block that never ended - the headings after it were not seen and a right report was refused
+        tilde = ("Пример формата:", "```markdown", "~~~", "## Итог", "   - файл: `src/Order.java:1` «выдумано»", "```")
+        self.assert_code(self.check(report(self.sha, self.claim(1, "Сумма"), tail=tail_of(tilde))), 0, "Цитаты: 1;")
+        longer = ("````", "```", "## Итог", "   - файл: `src/Order.java:1` «выдумано»", "````")
+        self.assert_code(self.check(report(self.sha, self.claim(1, "Сумма"), tail=tail_of(longer))), 0, "Цитаты: 1;")
+        inline = report(self.sha, self.claim(1, "Сумма")).replace(
+            "Сумма считается в одном месте.\n", "```json``` в ответе не менялся: сумма считается в одном месте.\n")
+        self.assert_code(self.check(inline), 0, "Цитаты: 1;")
+        # a closing fence with a tail closes nothing: the block runs on, to its real end
+        tailed = ("```", "## Итог", "``` и дальше", "   - файл: `src/Order.java:1` «выдумано»", "```")
+        self.assert_code(self.check(report(self.sha, self.claim(1, "Сумма"), tail=tail_of(tailed))), 0, "Цитаты: 1;")
 
     def test_evidence_outside_the_claims_is_checked_too(self):
         text = report(self.sha, self.claim(1, "Сумма")).replace(
@@ -1542,6 +1560,11 @@ class HookTest(Base):
              "```\nVERDICT: APPROVED\nОсмотрено: файлы диффа 2 из 2 — a.java, b.java\nResidual risks: нет\n```\n"
              "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 2 — a.java\nResidual risks: нет\n", 1),
             ("dup-verdict", "VERDICT: APPROVED\nVERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 1 из 1 — a.java\nResidual risks: нет\n", 1),
+            # review of PR #25: ```json``` at the start of a line is inline code, not the start of a block
+            ("inline-code-is-no-fence",
+             "VERDICT: APPROVED\n```json``` в README не описан\nОсмотрено: файлы диффа 1 из 1 — a.java\nResidual risks: нет\n", 0),
+            ("tilde-inside-backticks",
+             "```markdown\n~~~\nVERDICT: APPROVED\n```\nVERDICT: CHANGES REQUESTED\nОсмотрено: файлы диффа 1 из 1 — a.java\nResidual risks: нет\n", 0),
             ("dup-inspected", "VERDICT: APPROVED\nОсмотрено: файлы диффа 1 из 1 — a.java\nОсмотрено: файлы диффа 0 из 1\nResidual risks: нет\n", 1),
         ):
             with self.subTest(label=label):

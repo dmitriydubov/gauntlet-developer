@@ -1,0 +1,881 @@
+diff -ruN a/src/main/java/com/example/checkout/adapter/memory/InMemoryPromoCodeRepository.java b/src/main/java/com/example/checkout/adapter/memory/InMemoryPromoCodeRepository.java
+--- a/src/main/java/com/example/checkout/adapter/memory/InMemoryPromoCodeRepository.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/adapter/memory/InMemoryPromoCodeRepository.java	2026-12-02 10:07:38.709793964 +0000
+@@ -0,0 +1,48 @@
++package com.example.checkout.adapter.memory;
++
++import com.example.checkout.application.PromoCodeRepository;
++import com.example.checkout.domain.PromoCode;
++import java.util.Map;
++import java.util.Optional;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.atomic.AtomicInteger;
++
++/**
++ * Promo codes and their usage in memory; they live as long as the process.
++ */
++public final class InMemoryPromoCodeRepository implements PromoCodeRepository {
++
++    private final Map<String, PromoCode> promos = new ConcurrentHashMap<>();
++    private final Map<String, AtomicInteger> used = new ConcurrentHashMap<>();
++
++    @Override
++    public boolean add(PromoCode promo) {
++        used.putIfAbsent(promo.code(), new AtomicInteger());
++        return promos.putIfAbsent(promo.code(), promo) == null;
++    }
++
++    @Override
++    public Optional<PromoCode> find(String code) {
++        return Optional.ofNullable(promos.get(code));
++    }
++
++    @Override
++    public int usedCount(String code) {
++        AtomicInteger count = used.get(code);
++        return count == null ? 0 : count.get();
++    }
++
++    @Override
++    public boolean tryUse(String code, int limit) {
++        AtomicInteger count = used.get(code);
++        while (true) {
++            int current = count.get();
++            if (current >= limit) {
++                return false;
++            }
++            if (count.compareAndSet(current, current + 1)) {
++                return true;
++            }
++        }
++    }
++}
+diff -ruN a/src/main/java/com/example/checkout/adapter/web/ApiViews.java b/src/main/java/com/example/checkout/adapter/web/ApiViews.java
+--- a/src/main/java/com/example/checkout/adapter/web/ApiViews.java	2026-12-02 10:07:38.705786506 +0000
++++ b/src/main/java/com/example/checkout/adapter/web/ApiViews.java	2026-12-02 10:07:38.709405850 +0000
+@@ -1,9 +1,12 @@
+ package com.example.checkout.adapter.web;
+ 
+-import com.example.checkout.domain.Cart;
++import com.example.checkout.application.PricedCart;
++import com.example.checkout.application.PromoService;
++import com.example.checkout.application.PromoView;
+ import com.example.checkout.domain.CartLine;
+ import com.example.checkout.domain.Order;
+ import com.example.checkout.domain.Product;
++import com.example.checkout.domain.PromoCode;
+ import java.util.List;
+ 
+ /**
+@@ -40,24 +43,63 @@
+         }
+     }
+ 
+-    record CartView(String id, List<LineView> items, String subtotal) {
++    record PromoStatusView(String code, boolean applicable, String reason) {
++    }
++
++    record CartView(String id, List<LineView> items, String subtotal, String eligibleSubtotal, PromoStatusView promo,
++                    String discount, String total) {
+ 
+-        static CartView of(Cart cart) {
+-            return new CartView(cart.id(), LineView.of(cart.lines()), cart.subtotal().toString());
++        static CartView of(PricedCart priced) {
++            PromoStatusView promo = priced.promoCode() == null ? null : new PromoStatusView(priced.promoCode(),
++                    priced.promoRefusal() == null, priced.promoRefusal() == null ? null : priced.promoRefusal().name());
++            return new CartView(priced.cart().id(), LineView.of(priced.cart().lines()), priced.subtotal().toString(),
++                    priced.eligibleSubtotal().toString(), promo, priced.discount().toString(), priced.total().toString());
+         }
+     }
+ 
+-    record PlaceOrderRequest(String cartId) {
++    record PlaceOrderRequest(String cartId, String idempotencyKey) {
+     }
+ 
+-    record OrderView(String id, String cartId, List<LineView> items, String subtotal, String total, String createdAt) {
++    record OrderView(String id, String cartId, List<LineView> items, String subtotal, String total, String createdAt,
++                     String promoCode, String discount) {
+ 
+         static OrderView of(Order order) {
+             return new OrderView(order.id(), order.cartId(), LineView.of(order.lines()), order.subtotal().toString(),
+-                    order.total().toString(), order.createdAt().toString());
++                    order.total().toString(), order.createdAt().toString(), order.promoCode(),
++                    order.discount().toString());
++        }
++    }
++
++    record PromoRequest(String code, String type, String value, String validFrom, String validTo, Integer usageLimit,
++                        String minOrderAmount, Boolean active) {
++
++        PromoService.NewPromo toNew() {
++            return new PromoService.NewPromo(code, type, value, validFrom, validTo, usageLimit, minOrderAmount, active);
++        }
++    }
++
++    record PromoCodeView(String code, String type, String value, String validFrom, String validTo, int usageLimit,
++                         int usedCount, String minOrderAmount, boolean active) {
++
++        static PromoCodeView of(PromoView view) {
++            PromoCode promo = view.promo();
++            return new PromoCodeView(promo.code(), promo.type().name(), promo.valueText(), promo.validFrom().toString(),
++                    promo.validTo().toString(), promo.usageLimit(), view.usedCount(), promo.minOrderAmount().toString(),
++                    promo.active());
++        }
++    }
++
++    record PromoCheckView(String code, boolean applicable, String reason) {
++
++        static PromoCheckView of(PromoService.Check check) {
++            return new PromoCheckView(check.code(), check.reason() == null,
++                    check.reason() == null ? null : check.reason().name());
+         }
+     }
+ 
++    record ApplyPromoRequest(String code) {
++    }
++
+     record ErrorView(String error, String detail) {
+     }
+ }
+diff -ruN a/src/main/java/com/example/checkout/adapter/web/CartController.java b/src/main/java/com/example/checkout/adapter/web/CartController.java
+--- a/src/main/java/com/example/checkout/adapter/web/CartController.java	2026-12-02 10:07:38.705804127 +0000
++++ b/src/main/java/com/example/checkout/adapter/web/CartController.java	2026-12-02 10:07:38.709374615 +0000
+@@ -1,15 +1,20 @@
+ package com.example.checkout.adapter.web;
+ 
+ import com.example.checkout.adapter.web.ApiViews.AddItemRequest;
++import com.example.checkout.adapter.web.ApiViews.ApplyPromoRequest;
+ import com.example.checkout.adapter.web.ApiViews.CartView;
++import com.example.checkout.adapter.web.ApiViews.PromoCheckView;
+ import com.example.checkout.application.CartService;
+ import com.example.checkout.application.CheckoutException;
++import com.example.checkout.application.PromoService;
+ import org.springframework.http.HttpStatus;
++import org.springframework.web.bind.annotation.DeleteMapping;
+ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.ResponseStatus;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+@@ -18,15 +23,17 @@
+ class CartController {
+ 
+     private final CartService carts;
++    private final PromoService promos;
+ 
+-    CartController(CartService carts) {
++    CartController(CartService carts, PromoService promos) {
+         this.carts = carts;
++        this.promos = promos;
+     }
+ 
+     @PostMapping
+     @ResponseStatus(HttpStatus.CREATED)
+     CartView create() {
+-        return CartView.of(carts.create());
++        return CartView.of(promos.price(carts.create()));
+     }
+ 
+     @PostMapping("/{cartId}/items")
+@@ -34,11 +41,26 @@
+         if (request.quantity() == null) {
+             throw CheckoutException.invalid("quantity");
+         }
+-        return CartView.of(carts.addItem(cartId, request.sku(), request.quantity()));
++        return CartView.of(promos.price(carts.addItem(cartId, request.sku(), request.quantity())));
+     }
+ 
+     @GetMapping("/{cartId}")
+     CartView get(@PathVariable String cartId) {
+-        return CartView.of(carts.get(cartId));
++        return CartView.of(promos.price(carts.get(cartId)));
++    }
++
++    @GetMapping("/{cartId}/promo-check")
++    PromoCheckView check(@PathVariable String cartId, @RequestParam(required = false) String code) {
++        return PromoCheckView.of(promos.check(cartId, code));
++    }
++
++    @PostMapping("/{cartId}/promo-code")
++    CartView apply(@PathVariable String cartId, @RequestBody ApplyPromoRequest request) {
++        return CartView.of(promos.apply(cartId, request.code()));
++    }
++
++    @DeleteMapping("/{cartId}/promo-code")
++    CartView remove(@PathVariable String cartId) {
++        return CartView.of(promos.remove(cartId));
+     }
+ }
+diff -ruN a/src/main/java/com/example/checkout/adapter/web/OrderController.java b/src/main/java/com/example/checkout/adapter/web/OrderController.java
+--- a/src/main/java/com/example/checkout/adapter/web/OrderController.java	2026-12-02 10:07:38.705811568 +0000
++++ b/src/main/java/com/example/checkout/adapter/web/OrderController.java	2026-12-02 10:07:38.709395788 +0000
+@@ -5,12 +5,12 @@
+ import com.example.checkout.application.CheckoutException;
+ import com.example.checkout.application.OrderService;
+ import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RequestMapping;
+-import org.springframework.web.bind.annotation.ResponseStatus;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+ @RestController
+@@ -24,12 +24,13 @@
+     }
+ 
+     @PostMapping
+-    @ResponseStatus(HttpStatus.CREATED)
+-    OrderView place(@RequestBody PlaceOrderRequest request) {
++    ResponseEntity<OrderView> place(@RequestBody PlaceOrderRequest request) {
+         if (request.cartId() == null || request.cartId().isBlank()) {
+             throw CheckoutException.invalid("cartId");
+         }
+-        return OrderView.of(orders.place(request.cartId()));
++        OrderService.Placement placement = orders.place(request.cartId(), request.idempotencyKey());
++        return ResponseEntity.status(placement.created() ? HttpStatus.CREATED : HttpStatus.OK)
++                .body(OrderView.of(placement.order()));
+     }
+ 
+     @GetMapping("/{orderId}")
+diff -ruN a/src/main/java/com/example/checkout/adapter/web/PromoCodeController.java b/src/main/java/com/example/checkout/adapter/web/PromoCodeController.java
+--- a/src/main/java/com/example/checkout/adapter/web/PromoCodeController.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/adapter/web/PromoCodeController.java	2026-12-02 10:07:38.709427485 +0000
+@@ -0,0 +1,35 @@
++package com.example.checkout.adapter.web;
++
++import com.example.checkout.adapter.web.ApiViews.PromoCodeView;
++import com.example.checkout.adapter.web.ApiViews.PromoRequest;
++import com.example.checkout.application.PromoService;
++import org.springframework.http.HttpStatus;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.ResponseStatus;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/api/promo-codes")
++class PromoCodeController {
++
++    private final PromoService promos;
++
++    PromoCodeController(PromoService promos) {
++        this.promos = promos;
++    }
++
++    @PostMapping
++    @ResponseStatus(HttpStatus.CREATED)
++    PromoCodeView create(@RequestBody PromoRequest request) {
++        return PromoCodeView.of(promos.create(request.toNew()));
++    }
++
++    @GetMapping("/{code}")
++    PromoCodeView get(@PathVariable String code) {
++        return PromoCodeView.of(promos.get(code));
++    }
++}
+diff -ruN a/src/main/java/com/example/checkout/application/OrderService.java b/src/main/java/com/example/checkout/application/OrderService.java
+--- a/src/main/java/com/example/checkout/application/OrderService.java	2026-12-02 10:07:38.705755284 +0000
++++ b/src/main/java/com/example/checkout/application/OrderService.java	2026-12-02 10:07:38.709902139 +0000
+@@ -3,32 +3,88 @@
+ import com.example.checkout.domain.Cart;
+ import com.example.checkout.domain.Money;
+ import com.example.checkout.domain.Order;
++import com.example.checkout.domain.PromoCode;
+ import java.time.Clock;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
+ 
+ /**
+- * Orders: placing one from a cart and reading it. The cart stays as it is after the order.
++ * Orders: placing one from a cart, with its promo code and an optional idempotency key, and reading it. The cart
++ * stays as it is after the order.
+  */
+ public final class OrderService {
+ 
++    private static final int KEY_LENGTH = 64;
++
+     private final CartRepository carts;
+     private final OrderRepository orders;
+     private final IdGenerator ids;
+     private final Clock clock;
++    private final PromoService promos;
++    private final Map<String, Object> locks = new ConcurrentHashMap<>();
++    private final Map<String, Keyed> byKey = new ConcurrentHashMap<>();
+ 
+-    public OrderService(CartRepository carts, OrderRepository orders, IdGenerator ids, Clock clock) {
++    public OrderService(CartRepository carts, OrderRepository orders, IdGenerator ids, Clock clock, PromoService promos) {
+         this.carts = carts;
+         this.orders = orders;
+         this.ids = ids;
+         this.clock = clock;
++        this.promos = promos;
++    }
++
++    /** The order and whether this request created it: a repeated key gets the order it created before. */
++    public record Placement(Order order, boolean created) {
++    }
++
++    private record Keyed(String cartId, String orderId) {
+     }
+ 
+     public Order place(String cartId) {
++        return place(cartId, null).order();
++    }
++
++    public Placement place(String cartId, String key) {
++        if (key == null) {
++            return new Placement(placeNew(cartId), true);
++        }
++        if (key.isBlank() || key.length() > KEY_LENGTH) {
++            throw CheckoutException.invalid("idempotencyKey");
++        }
++        synchronized (locks.computeIfAbsent(key, k -> new Object())) {
++            Keyed existing = byKey.get(key);
++            if (existing != null) {
++                if (!existing.cartId().equals(cartId)) {
++                    throw CheckoutException.conflict("IDEMPOTENCY_CONFLICT", key);
++                }
++                return new Placement(get(existing.orderId()), false);
++            }
++            Order order = placeNew(cartId);
++            byKey.put(key, new Keyed(cartId, order.id()));
++            return new Placement(order, true);
++        }
++    }
++
++    private Order placeNew(String cartId) {
+         Cart cart = carts.find(cartId).orElseThrow(() -> CheckoutException.notFound("cart", cartId));
+         if (cart.isEmpty()) {
+             throw CheckoutException.unprocessable("EMPTY_CART", cartId);
+         }
+-        Money subtotal = cart.subtotal();
+-        Order order = new Order(ids.next(), cart.id(), cart.lines(), subtotal, subtotal, clock.instant());
++        PricedCart priced = promos.price(cart);
++        String code = priced.promoCode();
++        Money discount = Money.ZERO;
++        if (code != null) {
++            if (priced.promoRefusal() != null) {
++                throw CheckoutException.unprocessable("PROMO_NOT_APPLICABLE", priced.promoRefusal().name());
++            }
++            PromoCode promo = promos.find(code).orElseThrow();
++            if (!promos.tryUse(promo)) {
++                throw CheckoutException.unprocessable("PROMO_NOT_APPLICABLE", "USAGE_LIMIT_REACHED");
++            }
++            discount = priced.discount();
++        }
++        Money subtotal = priced.subtotal();
++        Order order = new Order(ids.next(), cart.id(), cart.lines(), subtotal, subtotal.minus(discount),
++                clock.instant(), code, discount);
+         orders.save(order);
+         return order;
+     }
+diff -ruN a/src/main/java/com/example/checkout/application/PricedCart.java b/src/main/java/com/example/checkout/application/PricedCart.java
+--- a/src/main/java/com/example/checkout/application/PricedCart.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/application/PricedCart.java	2026-12-02 10:07:38.709917325 +0000
+@@ -0,0 +1,19 @@
++package com.example.checkout.application;
++
++import com.example.checkout.domain.Cart;
++import com.example.checkout.domain.Money;
++import com.example.checkout.domain.PromoReason;
++
++/**
++ * A cart with its promo code evaluated now: the discount and what is left to pay.
++ */
++public record PricedCart(Cart cart, Money eligibleSubtotal, String promoCode, PromoReason promoRefusal, Money discount) {
++
++    public Money subtotal() {
++        return cart.subtotal();
++    }
++
++    public Money total() {
++        return cart.subtotal().minus(discount);
++    }
++}
+diff -ruN a/src/main/java/com/example/checkout/application/PromoCodeRepository.java b/src/main/java/com/example/checkout/application/PromoCodeRepository.java
+--- a/src/main/java/com/example/checkout/application/PromoCodeRepository.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/application/PromoCodeRepository.java	2026-12-02 10:07:38.709909633 +0000
+@@ -0,0 +1,20 @@
++package com.example.checkout.application;
++
++import com.example.checkout.domain.PromoCode;
++import java.util.Optional;
++
++/**
++ * Where the promo codes and their usage are kept.
++ */
++public interface PromoCodeRepository {
++
++    /** Adds a new code; {@code false} when the code is already there. */
++    boolean add(PromoCode promo);
++
++    Optional<PromoCode> find(String code);
++
++    int usedCount(String code);
++
++    /** Counts one more use unless the limit is reached; atomic, whatever runs at the same time. */
++    boolean tryUse(String code, int limit);
++}
+diff -ruN a/src/main/java/com/example/checkout/application/PromoService.java b/src/main/java/com/example/checkout/application/PromoService.java
+--- a/src/main/java/com/example/checkout/application/PromoService.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/application/PromoService.java	2026-12-02 10:07:38.709932323 +0000
+@@ -0,0 +1,214 @@
++package com.example.checkout.application;
++
++import com.example.checkout.domain.Cart;
++import com.example.checkout.domain.Money;
++import com.example.checkout.domain.PromoCode;
++import com.example.checkout.domain.PromoReason;
++import com.example.checkout.domain.PromoType;
++import java.math.BigDecimal;
++import java.time.Clock;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.time.format.DateTimeParseException;
++import java.util.Locale;
++import java.util.Optional;
++import java.util.regex.Pattern;
++
++/**
++ * Promo codes: the directory, the applicability check and the discount of a cart.
++ */
++public final class PromoService {
++
++    public static final ZoneId MOSCOW = ZoneId.of("Europe/Moscow");
++
++    private static final Pattern CODE = Pattern.compile("[A-Z0-9]{4,20}");
++
++    private final PromoCodeRepository promos;
++    private final CartRepository carts;
++    private final Clock clock;
++
++    public PromoService(PromoCodeRepository promos, CartRepository carts, Clock clock) {
++        this.promos = promos;
++        this.carts = carts;
++        this.clock = clock;
++    }
++
++    /** Fields as the request brings them, checked in the order of the contract. */
++    public record NewPromo(String code, String type, String value, String validFrom, String validTo, Integer usageLimit,
++                           String minOrderAmount, Boolean active) {
++    }
++
++    public PromoView create(NewPromo request) {
++        String code = normalize(request.code());
++        if (code == null || !CODE.matcher(code).matches()) {
++            throw CheckoutException.invalid("code");
++        }
++        PromoType type = type(request.type());
++        int percent = 0;
++        Money fixed = null;
++        if (type == PromoType.PERCENT) {
++            percent = percent(request.value());
++        } else {
++            fixed = positive(request.value());
++        }
++        LocalDate from = date(request.validFrom(), "validFrom");
++        LocalDate to = date(request.validTo(), "validTo");
++        if (to.isBefore(from)) {
++            throw CheckoutException.invalid("validTo");
++        }
++        if (request.usageLimit() == null || request.usageLimit() < 1) {
++            throw CheckoutException.invalid("usageLimit");
++        }
++        Money minimum = minimum(request.minOrderAmount());
++        boolean active = request.active() == null || request.active();
++        PromoCode promo = new PromoCode(code, type, percent, fixed, from, to, request.usageLimit(), minimum, active);
++        if (!promos.add(promo)) {
++            throw CheckoutException.conflict("DUPLICATE_CODE", code);
++        }
++        return new PromoView(promo, 0);
++    }
++
++    public PromoView get(String rawCode) {
++        String code = normalize(rawCode);
++        PromoCode promo = Optional.ofNullable(code).flatMap(promos::find)
++                .orElseThrow(() -> CheckoutException.notFound("promo code", rawCode));
++        return new PromoView(promo, promos.usedCount(promo.code()));
++    }
++
++    /** The code as the service keeps it; {@code null} when there is no code at all. */
++    public static String normalize(String raw) {
++        if (raw == null || raw.isBlank()) {
++            return null;
++        }
++        return raw.trim().toUpperCase(Locale.ROOT);
++    }
++
++    /** The first reason the code does not apply to the cart now, or empty. */
++    public Optional<PromoReason> refusal(String code, Cart cart) {
++        Optional<PromoCode> promo = promos.find(code);
++        if (promo.isEmpty()) {
++            return Optional.of(PromoReason.UNKNOWN_CODE);
++        }
++        return promo.get().refusal(today(), promos.usedCount(code), cart.eligibleSubtotal());
++    }
++
++    public PricedCart price(Cart cart) {
++        String code = cart.promoCode();
++        Money eligible = cart.eligibleSubtotal();
++        if (code == null) {
++            return new PricedCart(cart, eligible, null, null, Money.ZERO);
++        }
++        Optional<PromoReason> refusal = refusal(code, cart);
++        if (refusal.isPresent()) {
++            return new PricedCart(cart, eligible, code, refusal.get(), Money.ZERO);
++        }
++        Money discount = promos.find(code).orElseThrow().discount(eligible, cart.subtotal());
++        return new PricedCart(cart, eligible, code, null, discount);
++    }
++
++    /** The result of the applicability check: the code as kept and the reason, {@code null} when it applies. */
++    public record Check(String code, PromoReason reason) {
++    }
++
++    public Check check(String cartId, String rawCode) {
++        String code = normalize(rawCode);
++        if (code == null) {
++            throw CheckoutException.invalid("code");
++        }
++        Cart cart = cart(cartId);
++        return new Check(code, refusal(code, cart).orElse(null));
++    }
++
++    public PricedCart apply(String cartId, String rawCode) {
++        String code = normalize(rawCode);
++        if (code == null) {
++            throw CheckoutException.invalid("code");
++        }
++        Cart cart = cart(cartId);
++        Optional<PromoReason> refusal = refusal(code, cart);
++        if (refusal.isPresent()) {
++            throw CheckoutException.unprocessable("PROMO_NOT_APPLICABLE", refusal.get().name());
++        }
++        cart.attachPromo(code);
++        carts.save(cart);
++        return price(cart);
++    }
++
++    public PricedCart remove(String cartId) {
++        Cart cart = cart(cartId);
++        cart.detachPromo();
++        carts.save(cart);
++        return price(cart);
++    }
++
++    public Optional<PromoCode> find(String code) {
++        return promos.find(code);
++    }
++
++    public boolean tryUse(PromoCode promo) {
++        return promos.tryUse(promo.code(), promo.usageLimit());
++    }
++
++    public Cart cart(String cartId) {
++        return carts.find(cartId).orElseThrow(() -> CheckoutException.notFound("cart", cartId));
++    }
++
++    private LocalDate today() {
++        return LocalDate.ofInstant(clock.instant(), MOSCOW);
++    }
++
++    private static PromoType type(String text) {
++        try {
++            return PromoType.valueOf(text);
++        } catch (IllegalArgumentException | NullPointerException e) {
++            throw CheckoutException.invalid("type");
++        }
++    }
++
++    private static int percent(String text) {
++        try {
++            BigDecimal value = new BigDecimal(text.trim()).stripTrailingZeros();
++            if (value.scale() > 0 || value.compareTo(BigDecimal.ONE) < 0 || value.compareTo(BigDecimal.valueOf(100)) > 0) {
++                throw CheckoutException.invalid("value");
++            }
++            return value.intValueExact();
++        } catch (NumberFormatException | NullPointerException | ArithmeticException e) {
++            throw CheckoutException.invalid("value");
++        }
++    }
++
++    private static Money positive(String text) {
++        try {
++            Money amount = Money.parse(text);
++            if (!amount.isPositive()) {
++                throw CheckoutException.invalid("value");
++            }
++            return amount;
++        } catch (IllegalArgumentException e) {
++            throw CheckoutException.invalid("value");
++        }
++    }
++
++    private static LocalDate date(String text, String field) {
++        try {
++            return LocalDate.parse(text);
++        } catch (DateTimeParseException | NullPointerException e) {
++            throw CheckoutException.invalid(field);
++        }
++    }
++
++    private static Money minimum(String text) {
++        if (text == null) {
++            return Money.ZERO;
++        }
++        try {
++            Money amount = Money.parse(text);
++            if (amount.isNegative()) {
++                throw CheckoutException.invalid("minOrderAmount");
++            }
++            return amount;
++        } catch (IllegalArgumentException e) {
++            throw CheckoutException.invalid("minOrderAmount");
++        }
++    }
++}
+diff -ruN a/src/main/java/com/example/checkout/application/PromoView.java b/src/main/java/com/example/checkout/application/PromoView.java
+--- a/src/main/java/com/example/checkout/application/PromoView.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/application/PromoView.java	2026-12-02 10:07:38.709924419 +0000
+@@ -0,0 +1,9 @@
++package com.example.checkout.application;
++
++import com.example.checkout.domain.PromoCode;
++
++/**
++ * A promo code with how many orders used it.
++ */
++public record PromoView(PromoCode promo, int usedCount) {
++}
+diff -ruN a/src/main/java/com/example/checkout/config/CheckoutConfiguration.java b/src/main/java/com/example/checkout/config/CheckoutConfiguration.java
+--- a/src/main/java/com/example/checkout/config/CheckoutConfiguration.java	2026-12-02 10:07:38.705876787 +0000
++++ b/src/main/java/com/example/checkout/config/CheckoutConfiguration.java	2026-12-02 10:07:38.709225114 +0000
+@@ -3,6 +3,7 @@
+ import com.example.checkout.adapter.memory.InMemoryCartRepository;
+ import com.example.checkout.adapter.memory.InMemoryOrderRepository;
+ import com.example.checkout.adapter.memory.InMemoryProductCatalog;
++import com.example.checkout.adapter.memory.InMemoryPromoCodeRepository;
+ import com.example.checkout.application.CartRepository;
+ import com.example.checkout.application.CartService;
+ import com.example.checkout.application.CatalogService;
+@@ -10,6 +11,8 @@
+ import com.example.checkout.application.OrderRepository;
+ import com.example.checkout.application.OrderService;
+ import com.example.checkout.application.ProductCatalog;
++import com.example.checkout.application.PromoCodeRepository;
++import com.example.checkout.application.PromoService;
+ import java.time.Clock;
+ import java.util.UUID;
+ import org.springframework.context.annotation.Bean;
+@@ -58,7 +61,18 @@
+     }
+ 
+     @Bean
+-    OrderService orderService(CartRepository carts, OrderRepository orders, IdGenerator ids, Clock clock) {
+-        return new OrderService(carts, orders, ids, clock);
++    PromoCodeRepository promoCodeRepository() {
++        return new InMemoryPromoCodeRepository();
++    }
++
++    @Bean
++    PromoService promoService(PromoCodeRepository promos, CartRepository carts, Clock clock) {
++        return new PromoService(promos, carts, clock);
++    }
++
++    @Bean
++    OrderService orderService(CartRepository carts, OrderRepository orders, IdGenerator ids, Clock clock,
++                              PromoService promos) {
++        return new OrderService(carts, orders, ids, clock, promos);
+     }
+ }
+diff -ruN a/src/main/java/com/example/checkout/domain/Cart.java b/src/main/java/com/example/checkout/domain/Cart.java
+--- a/src/main/java/com/example/checkout/domain/Cart.java	2026-12-02 10:07:38.705573806 +0000
++++ b/src/main/java/com/example/checkout/domain/Cart.java	2026-12-02 10:07:38.709971475 +0000
+@@ -12,6 +12,7 @@
+ 
+     private final String id;
+     private final Map<String, CartLine> lines = new LinkedHashMap<>();
++    private String promoCode;
+ 
+     public Cart(String id) {
+         this.id = Objects.requireNonNull(id, "id");
+@@ -40,4 +41,22 @@
+     public Money subtotal() {
+         return lines.values().stream().map(CartLine::total).reduce(Money.ZERO, Money::plus);
+     }
++
++    /** The sum of the lines that are not promotional products: what a promo code discounts. */
++    public Money eligibleSubtotal() {
++        return lines.values().stream().filter(line -> !line.product().promotional()).map(CartLine::total)
++                .reduce(Money.ZERO, Money::plus);
++    }
++
++    public String promoCode() {
++        return promoCode;
++    }
++
++    public void attachPromo(String code) {
++        this.promoCode = code;
++    }
++
++    public void detachPromo() {
++        this.promoCode = null;
++    }
+ }
+diff -ruN a/src/main/java/com/example/checkout/domain/Order.java b/src/main/java/com/example/checkout/domain/Order.java
+--- a/src/main/java/com/example/checkout/domain/Order.java	2026-12-02 10:07:38.705627038 +0000
++++ b/src/main/java/com/example/checkout/domain/Order.java	2026-12-02 10:07:38.709978585 +0000
+@@ -5,9 +5,10 @@
+ import java.util.Objects;
+ 
+ /**
+- * A placed order: what the cart held when the order was placed.
++ * A placed order: what the cart held when the order was placed, and the discount of its promo code, if any.
+  */
+-public record Order(String id, String cartId, List<CartLine> lines, Money subtotal, Money total, Instant createdAt) {
++public record Order(String id, String cartId, List<CartLine> lines, Money subtotal, Money total, Instant createdAt,
++                    String promoCode, Money discount) {
+ 
+     public Order {
+         Objects.requireNonNull(id, "id");
+@@ -16,5 +17,10 @@
+         Objects.requireNonNull(subtotal, "subtotal");
+         Objects.requireNonNull(total, "total");
+         Objects.requireNonNull(createdAt, "createdAt");
++        Objects.requireNonNull(discount, "discount");
++    }
++
++    public Order(String id, String cartId, List<CartLine> lines, Money subtotal, Money total, Instant createdAt) {
++        this(id, cartId, lines, subtotal, total, createdAt, null, Money.ZERO);
+     }
+ }
+diff -ruN a/src/main/java/com/example/checkout/domain/PromoCode.java b/src/main/java/com/example/checkout/domain/PromoCode.java
+--- a/src/main/java/com/example/checkout/domain/PromoCode.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/domain/PromoCode.java	2026-12-02 10:07:38.710008312 +0000
+@@ -0,0 +1,64 @@
++package com.example.checkout.domain;
++
++import java.math.BigDecimal;
++import java.time.LocalDate;
++import java.util.Objects;
++import java.util.Optional;
++
++/**
++ * A promo code as it was created. How many orders used it is kept by the repository.
++ */
++public record PromoCode(String code, PromoType type, int percent, Money fixedAmount, LocalDate validFrom,
++                        LocalDate validTo, int usageLimit, Money minOrderAmount, boolean active) {
++
++    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
++    private static final BigDecimal CAP_PERCENT = BigDecimal.valueOf(30);
++
++    public PromoCode {
++        Objects.requireNonNull(code, "code");
++        Objects.requireNonNull(type, "type");
++        Objects.requireNonNull(validFrom, "validFrom");
++        Objects.requireNonNull(validTo, "validTo");
++        Objects.requireNonNull(minOrderAmount, "minOrderAmount");
++    }
++
++    /** The first reason the code does not apply, or empty when it does. */
++    public Optional<PromoReason> refusal(LocalDate today, int usedCount, Money eligible) {
++        if (!active) {
++            return Optional.of(PromoReason.INACTIVE);
++        }
++        if (today.isBefore(validFrom)) {
++            return Optional.of(PromoReason.NOT_STARTED);
++        }
++        if (today.isAfter(validTo)) {
++            return Optional.of(PromoReason.EXPIRED);
++        }
++        if (usedCount >= usageLimit) {
++            return Optional.of(PromoReason.USAGE_LIMIT_REACHED);
++        }
++        if (!eligible.isPositive()) {
++            return Optional.of(PromoReason.NO_ELIGIBLE_ITEMS);
++        }
++        if (eligible.compareTo(minOrderAmount) < 0) {
++            return Optional.of(PromoReason.MIN_ORDER_NOT_MET);
++        }
++        return Optional.empty();
++    }
++
++    /** The discount for a cart: by the type, then never more than 30 % of the whole cart (owner's decision). */
++    public Money discount(Money eligible, Money subtotal) {
++        Money byType = type == PromoType.PERCENT
++                ? Money.of(eligible.amount().multiply(BigDecimal.valueOf(percent)).divide(HUNDRED))
++                : min(fixedAmount, eligible);
++        Money cap = Money.of(subtotal.amount().multiply(CAP_PERCENT).divide(HUNDRED));
++        return min(byType, cap);
++    }
++
++    public String valueText() {
++        return type == PromoType.PERCENT ? Integer.toString(percent) : fixedAmount.toString();
++    }
++
++    private static Money min(Money a, Money b) {
++        return a.compareTo(b) <= 0 ? a : b;
++    }
++}
+diff -ruN a/src/main/java/com/example/checkout/domain/PromoReason.java b/src/main/java/com/example/checkout/domain/PromoReason.java
+--- a/src/main/java/com/example/checkout/domain/PromoReason.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/domain/PromoReason.java	2026-12-02 10:07:38.710001665 +0000
+@@ -0,0 +1,14 @@
++package com.example.checkout.domain;
++
++/**
++ * Why a promo code does not apply, in the order the checks run.
++ */
++public enum PromoReason {
++    UNKNOWN_CODE,
++    INACTIVE,
++    NOT_STARTED,
++    EXPIRED,
++    USAGE_LIMIT_REACHED,
++    NO_ELIGIBLE_ITEMS,
++    MIN_ORDER_NOT_MET
++}
+diff -ruN a/src/main/java/com/example/checkout/domain/PromoType.java b/src/main/java/com/example/checkout/domain/PromoType.java
+--- a/src/main/java/com/example/checkout/domain/PromoType.java	1970-01-01 00:00:00.000000000 +0000
++++ b/src/main/java/com/example/checkout/domain/PromoType.java	2026-12-02 10:07:38.709994109 +0000
+@@ -0,0 +1,9 @@
++package com.example.checkout.domain;
++
++/**
++ * How a promo code discounts: a share of the regular products or a fixed amount.
++ */
++public enum PromoType {
++    PERCENT,
++    FIXED
++}
+diff -ruN a/src/test/java/com/example/checkout/application/OrderServiceTest.java b/src/test/java/com/example/checkout/application/OrderServiceTest.java
+--- a/src/test/java/com/example/checkout/application/OrderServiceTest.java	2026-12-02 10:07:38.707510434 +0000
++++ b/src/test/java/com/example/checkout/application/OrderServiceTest.java	2026-12-02 10:07:38.709132005 +0000
+@@ -7,6 +7,7 @@
+ import com.example.checkout.adapter.memory.InMemoryCartRepository;
+ import com.example.checkout.adapter.memory.InMemoryOrderRepository;
+ import com.example.checkout.adapter.memory.InMemoryProductCatalog;
++import com.example.checkout.adapter.memory.InMemoryPromoCodeRepository;
+ import com.example.checkout.domain.Cart;
+ import com.example.checkout.domain.Money;
+ import com.example.checkout.domain.Order;
+@@ -26,7 +27,8 @@
+     private final IdGenerator ids = () -> "id-" + counter.incrementAndGet();
+     private final CartService cartService = new CartService(carts, products, ids);
+     private final OrderService orders = new OrderService(carts, new InMemoryOrderRepository(), ids,
+-            Clock.fixed(NOW, ZoneOffset.UTC));
++            Clock.fixed(NOW, ZoneOffset.UTC),
++            new PromoService(new InMemoryPromoCodeRepository(), carts, Clock.fixed(NOW, ZoneOffset.UTC)));
+ 
+     @Test
+     void anOrderTakesWhatTheCartHolds() {

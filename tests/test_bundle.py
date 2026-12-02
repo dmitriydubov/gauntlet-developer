@@ -46,6 +46,27 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("gauntlet/tools/pit/PitImpact.java", self.manifest)
         self.assertIn("gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java", self.manifest)
         self.assertIn("gauntlet/gradle/pit-impact.gradle", self.manifest)
+        for adapter_file in (
+            "gauntlet/adapters/antigravity/README.md",
+            "gauntlet/adapters/antigravity/agy_hooks.py",
+            "gauntlet/adapters/antigravity/agy_card_check.py",
+            "gauntlet/adapters/antigravity/coordinator.md",
+            "gauntlet/adapters/antigravity/settings.permissions.json",
+            "gauntlet/adapters/antigravity/project/GEMINI.md",
+            "gauntlet/adapters/antigravity/project/.agents/hooks.json",
+            "gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json",
+            "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json",
+            "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json",
+            "gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md",
+        ):
+            self.assertIn(adapter_file, self.manifest)
 
     def test_manifest_sizes_are_the_sizes_on_disk(self):
         wrong = {p: (size, os.path.getsize(self.files[p])) for p, size in self.manifest.items()

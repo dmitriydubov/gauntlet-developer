@@ -1,33 +1,46 @@
-"""Antigravity headless card pre-acceptance (agy_card_check.py) on agy 1.5.19 stream-json + --json-schema output."""
+"""Antigravity headless card stream pre-acceptance (gauntlet/adapters/antigravity/agy_card_check.py)."""
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
 
 import kit
 
-GEMINI_DIR = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini")
-CARD_CHECK = os.path.join(GEMINI_DIR, "files", "gauntlet", "adapters", "antigravity", "agy_card_check.py")
-SCHEMA_PATH = os.path.join(GEMINI_DIR, "files", "gauntlet", "adapters", "antigravity", "report.schema.json")
+
+def card_check_path():
+    return os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "agy_card_check.py")
 
 
-def valid_report(card="4.1 карта кода, срез A", command="git rev-parse HEAD", file_ref="src/App.java:2",
-                 quote="class App { int x = 42; }"):
-    return {
-        "card": card,
-        "revision": "deadbeef",
-        "model": "gemini-4-carbon (high)",
-        "summary": "Точка входа проверена.",
-        "coverage": {"covered": 2, "total": 2, "denominator": "2 пункта"},
-        "checked": [
-            {"claim": "Ревизия получена", "kind": "command", "evidence": f"`{command}` -> deadbeef"},
-            {"claim": "Класс объявлен", "kind": "file_line", "evidence": f"`{file_ref}` «{quote}»"},
-        ],
-        "not_checked": [],
-        "questions": [],
-    }
+def valid_markdown_report(title="4.1 карта кода, срез A", rev="87efecef60c1545db393a47e3fb3c3c2ba696d4f",
+                          cmd="git rev-parse HEAD", out="87efecef60c1545db393a47e3fb3c3c2ba696d4f"):
+    return (
+        f"## Карточка {title}; ревизия {rev}; модель Gemini 4 Carbon, High; лимит среды: не достигнут\n"
+        "## Итог\n"
+        "Точка входа проверена по коду и команде.\n"
+        "## Проверено (покрытие: 2 из 2 по чек-листу; сверх карточки: 0)\n"
+        "1. Ревизия рабочей копии получена [гарантия]\n"
+        f"   - команда: `{cmd}` (код 0) → «{out}»\n"
+        "2. Класс объявлен в исходнике [гарантия]\n"
+        "   - файл: `src/App.java:2` «class App { int x = 42; }»\n"
+        "## Найдено сверх карточки\n"
+        "- нет\n"
+        "## Не проверено\n"
+        "- нет\n"
+        "## Вопросы и риски для координатора\n"
+        "- нет\n"
+    )
+
+
+ECHOED_SCHEMA = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+        "status": {"type": "string", "default": "ERROR"},
+        "denied_actions": {"type": "array", "items": {"type": "string"}},
+        "finished_reason": {"type": "string", "example": "MAX_TOKENS"},
+    },
+}
 
 
 class AgyCardCheck(unittest.TestCase):
@@ -35,188 +48,179 @@ class AgyCardCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.project = os.path.join(self.tmp.name, "proj")
-        kit.write(os.path.join(self.project, "src", "App.java"), "package p;\nclass App { int x = 42; }\n")
-        self.schema = json.loads(kit.read(SCHEMA_PATH))
+        self.script = card_check_path()
 
-    def run_check(self, events):
-        ndjson = os.path.join(self.tmp.name, "run.ndjson")
+    def run_check(self, events, name="run.ndjson", extra_args=()):
+        ndjson = os.path.join(self.tmp.name, name)
         text = "\n".join(json.dumps(ev, ensure_ascii=False) for ev in events) + "\n"
         kit.write(ndjson, text)
-        return kit.run([sys.executable, "-I", CARD_CHECK, ndjson, self.project])
+        return ndjson, kit.run([sys.executable, "-I", "-B", self.script, ndjson, *extra_args])
 
-    def test_echoed_json_schema_in_init_and_result_is_not_mistaken_for_report(self):
-        # agy 1.5.19 echoes the schema under "json_schema" in both init and result; json_schema.properties has
-        # ("card", "checked", "not_checked") with dict type descriptors rather than report values.
+    def test_kit_path_markdown_report_saved_and_commands_verified(self):
+        self.assertTrue(os.path.isfile(self.script), self.script)
+        md = valid_markdown_report()
         events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "init", "status": "RUNNING"},
             {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(valid_report(), ensure_ascii=False),
-                "json_schema": self.schema,
-            },
+            {"type": "result", "status": "SUCCESS", "finished_reason": "STOP", "response": md},
         ]
-        r = self.run_check(events)
+        ndjson, r = self.run_check(events, name="4.1-A.ndjson")
         self.assertEqual(r.code, 0, r)
         self.assertIn("card check: nothing flagged", r.out)
+        report_file = os.path.join(self.tmp.name, "4.1-A.report.md")
+        self.assertTrue(os.path.isfile(report_file))
+        self.assertEqual(kit.read(report_file), md)
 
-    def test_run_with_schema_echo_only_and_no_model_report_flags_missing_report(self):
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "result", "status": "SUCCESS", "response": "Plain text without JSON", "json_schema": self.schema},
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("FLAG no structured report", r.out)
+        # Explicit --out path also works
+        custom_out = os.path.join(self.tmp.name, "out", "card.report.md")
+        _, r2 = self.run_check(events, name="4.1-B.events.ndjson", extra_args=("--out", custom_out))
+        self.assertEqual(r2.code, 0, r2)
+        self.assertEqual(kit.read(custom_out), md)
 
-    def test_concatenated_json_objects_in_result_response_are_decoded_without_extra_data_failure(self):
-        # Multi-step agy 1.5.19 runs concatenate intermediate JSON turns into result.response ("{...}\n{...}").
-        draft = dict(valid_report(card="4.1 draft"), coverage={"covered": 1, "total": 2, "denominator": "2"},
-                     not_checked=[{"what": "App.java", "why": "in progress", "risk": "incomplete"}])
-        final = valid_report(card="4.1 final")
-        concatenated = json.dumps(draft, ensure_ascii=False) + "\n" + json.dumps(final, ensure_ascii=False)
+    def test_agy_1_5_19_stream_quirks_echoed_schema_concatenated_turns_and_arrays(self):
+        # 1. Echoed json_schema in init/result (carrying decoy ERROR/MAX_TOKENS/denied_actions descriptors) is ignored
+        md = valid_markdown_report(title="4.1 final")
+        preamble_and_draft = (
+            "Изучаю файлы среза...\n\n"
+            "## Карточка 4.1 черновик; ревизия 87efece\n"
+            "Промежуточная заметка без разделов.\n\n"
+            + md
+        )
         events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {"type": "result", "status": "SUCCESS", "response": concatenated, "json_schema": self.schema},
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 0, r)
-        self.assertIn("report '4.1 final': 2 checked, 0 not checked, coverage 2 of 2", r.out)
-        self.assertIn("card check: nothing flagged", r.out)
-
-    def test_non_list_checked_candidate_and_malformed_checked_entry_do_not_crash(self):
-        decoy = {"card": {"type": "string"}, "checked": {"type": "array"}, "not_checked": {"type": "array"}}
-        broken = dict(valid_report(), checked=["not-an-object"])
-        events = [
-            {"type": "step_update", "schema_preview": decoy,
-             "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {"type": "result", "status": "SUCCESS", "response": json.dumps(broken)},
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("FLAG checked #1:", r.out)
-
-    def test_draft_followed_by_truncated_final_json_in_response_exits_1(self):
-        draft = valid_report(card="4.1 draft")
-        truncated_final = '{"card": "4.1 final", "checked": ['
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(draft, ensure_ascii=False) + "\n" + truncated_final,
-                "json_schema": self.schema,
-            },
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("FLAG truncated or trailing content after JSON report", r.out)
-        self.assertNotIn("nothing flagged", r.out)
-
-    def test_draft_followed_by_final_card_with_null_checked_flags_final_card_and_exits_1(self):
-        draft = valid_report(card="4.1 draft")
-        final_bad = dict(valid_report(card="4.1 final"), checked=None)
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(draft, ensure_ascii=False) + "\n" + json.dumps(final_bad, ensure_ascii=False),
-                "json_schema": self.schema,
-            },
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("report '4.1 final':", r.out)
-        self.assertIn("FLAG report checked is not a list: None", r.out)
-
-    def test_draft_followed_by_minimal_partial_final_object_in_response_exits_1(self):
-        draft = valid_report(card="4.1 draft")
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(draft, ensure_ascii=False) + '\n{"card":"final"}',
-                "json_schema": self.schema,
-            },
-        ]
-        r = self.run_check(events)
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("report 'final':", r.out)
-        self.assertIn("FLAG report misses:", r.out)
-        self.assertNotIn("nothing flagged", r.out)
-
-    def test_brace_prefixed_tool_info_response_in_step_update_does_not_reject_valid_report(self):
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
+            {"type": "init", "status": "RUNNING", "json_schema": ECHOED_SCHEMA},
             {
                 "type": "step_update",
                 "tool_info": {
-                    "name": "view_file",
-                    "args": {"AbsolutePath": "src/App.java"},
-                    "response": "{ return x; }",
+                    "name": "read_file",
+                    "args": {"Path": "src/App.java"},
+                    "response": "{ class App { int x = 42; } }",
                 },
             },
             {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
             {
                 "type": "result",
                 "status": "SUCCESS",
-                "response": json.dumps(valid_report(), ensure_ascii=False),
-                "json_schema": self.schema,
+                "finished_reason": "END_TURN",
+                "response": preamble_and_draft,
+                "json_schema": ECHOED_SCHEMA,
             },
         ]
-        r = self.run_check(events)
+        _, r = self.run_check(events, name="multi.ndjson")
         self.assertEqual(r.code, 0, r)
-        self.assertIn("card check: nothing flagged", r.out)
+        self.assertEqual(kit.read(os.path.join(self.tmp.name, "multi.report.md")), md)
 
-    def test_top_level_json_array_of_events_is_flattened_and_validated(self):
-        events = [
-            {"type": "init", "status": "RUNNING", "json_schema": self.schema},
-            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(valid_report(), ensure_ascii=False),
-                "json_schema": self.schema,
-            },
-        ]
+        # 2. Top-level JSON array and concatenated JSON events on a single line are decoded cleanly
         arr_path = os.path.join(self.tmp.name, "array.json")
         kit.write(arr_path, json.dumps(events, ensure_ascii=False, indent=2) + "\n")
-        r_ok = kit.run([sys.executable, "-I", CARD_CHECK, arr_path, self.project])
-        self.assertEqual(r_ok.code, 0, r_ok)
-        self.assertIn("card check: nothing flagged", r_ok.out)
+        r_arr = kit.run([sys.executable, "-I", "-B", self.script, arr_path])
+        self.assertEqual(r_arr.code, 0, r_arr)
+        self.assertEqual(kit.read(os.path.join(self.tmp.name, "array.report.md")), md)
 
-        bad_events = list(events[:-1]) + [
-            {
-                "type": "result",
-                "status": "SUCCESS",
-                "response": json.dumps(valid_report(card="draft"), ensure_ascii=False) + '\n{"card":"final"}',
-            }
-        ]
-        kit.write(arr_path, json.dumps(bad_events, ensure_ascii=False) + "\n")
-        r_bad = kit.run([sys.executable, "-I", CARD_CHECK, arr_path, self.project])
-        self.assertEqual(r_bad.code, 1, r_bad)
-        self.assertIn("FLAG report misses:", r_bad.out)
+        glued_path = os.path.join(self.tmp.name, "glued.ndjson")
+        kit.write(glued_path, "".join(json.dumps(ev, ensure_ascii=False) for ev in events) + "\n")
+        r_glued = kit.run([sys.executable, "-I", "-B", self.script, glued_path])
+        self.assertEqual(r_glued.code, 0, r_glued)
 
-    def test_rendered_gemini_adapter_matches_template_and_files(self):
-        rendered_path = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
-        before = kit.read(rendered_path)
-        with tempfile.TemporaryDirectory() as tmp:
-            # Copy adapter tree to tmp and run render.py to verify byte-for-byte reproducibility without touching repo
-            import shutil
-            work = os.path.join(tmp, "adapters", "gemini")
-            shutil.copytree(GEMINI_DIR, work)
-            r = kit.run([sys.executable, "-I", os.path.join(work, "render.py")], cwd=work)
-            self.assertEqual(r.code, 0, r)
-            rebuilt = kit.read(os.path.join(tmp, "adapters", "gemini.md"))
-        self.assertEqual(before, rebuilt, "docs/drafts/round23/adapters/gemini.md is out of sync with render.py")
+        # 3. Truncated JSON line is flagged
+        broken_path = os.path.join(self.tmp.name, "broken.ndjson")
+        kit.write(broken_path, json.dumps(events[0]) + "\n{\"type\": \"result\", \"response\": \n")
+        r_broken = kit.run([sys.executable, "-I", "-B", self.script, broken_path])
+        self.assertEqual(r_broken.code, 1, r_broken)
+        self.assertIn("FLAG line 2: truncated or invalid JSON event", r_broken.out)
+
+        # 4. Schema echo only with plain non-report text -> flagged
+        _, r_plain = self.run_check([
+            {"type": "init", "status": "RUNNING", "json_schema": ECHOED_SCHEMA},
+            {"type": "result", "status": "SUCCESS", "response": "Plain text without card header", "json_schema": ECHOED_SCHEMA},
+        ], name="plain.ndjson")
+        self.assertEqual(r_plain.code, 1, r_plain)
+        self.assertIn("FLAG no Markdown card report header", r_plain.out)
+
+        # 5. Complete draft followed by truncated/partial final card -> flags the truncated final, never falls back to draft
+        for bad_tail in ("## Карточка 4.1 final", "## Карточка 4.1 final; ревизия 87efece\n## Итог\nОбрезано"):
+            _, r_part = self.run_check([
+                {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+                {"type": "result", "status": "SUCCESS", "response": md + "\n" + bad_tail},
+            ], name="partial.ndjson")
+            self.assertEqual(r_part.code, 1, r_part)
+            self.assertIn("FLAG incomplete or partial Markdown card report", r_part.out)
+
+    def test_flags_on_missing_result_abnormal_finished_reason_denied_actions_error_and_unrun_command(self):
+        md = valid_markdown_report()
+
+        # 1. Missing result event -> flagged
+        _, r_no_res = self.run_check([
+            {"type": "init", "status": "RUNNING"},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+        ], name="nores.ndjson")
+        self.assertEqual(r_no_res.code, 1, r_no_res)
+        self.assertIn("FLAG no result event", r_no_res.out)
+
+        # 2. Normal finished_reason values pass; abnormal finished_reason values flag
+        for ok_reason in ("", None, "STOP", "END_TURN", "NO_TOOL_CALL", "SUCCESS"):
+            with self.subTest(ok_reason=ok_reason):
+                ev = {"type": "result", "status": "SUCCESS", "response": md}
+                if ok_reason is not None:
+                    ev["finished_reason"] = ok_reason
+                _, r_ok = self.run_check([
+                    {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+                    ev,
+                ], name="okreason.ndjson")
+                self.assertEqual(r_ok.code, 0, r_ok)
+
+        for bad_reason in ("MAX_TOKENS", "MAX_INVOCATIONS", "TIMEOUT", "USER_CANCELED", "SAFETY"):
+            with self.subTest(bad_reason=bad_reason):
+                _, r_bad = self.run_check([
+                    {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+                    {"type": "result", "status": "SUCCESS", "finished_reason": bad_reason, "response": md},
+                ], name="badreason.ndjson")
+                self.assertEqual(r_bad.code, 1, r_bad)
+                self.assertIn("FLAG finished_reason:", r_bad.out)
+
+        # 3. denied_actions -> flagged even with exit status SUCCESS
+        _, r_denied = self.run_check([
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {"type": "result", "status": "SUCCESS", "denied_actions": ["command(curl https://example.com)"], "response": md},
+        ], name="denied.ndjson")
+        self.assertEqual(r_denied.code, 1, r_denied)
+        self.assertIn("FLAG denied_actions:", r_denied.out)
+
+        # 4. ERROR status -> flagged
+        _, r_err = self.run_check([
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {"type": "result", "status": "ERROR", "response": md},
+        ], name="err.ndjson")
+        self.assertEqual(r_err.code, 1, r_err)
+        self.assertIn("FLAG", r_err.out)
+
+        # 5. Claimed `- команда:` not among run_command calls (including decoy in read_file output or altered flags) -> flagged
+        _, r_unrun = self.run_check([
+            {"type": "step_update", "tool_info": {"name": "read_file", "args": {"Path": "README.md"},
+                                                  "response": "git rev-parse HEAD"}},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse --short HEAD"}}},
+            {"type": "result", "status": "SUCCESS", "response": md},
+        ], name="unrun.ndjson")
+        self.assertEqual(r_unrun.code, 1, r_unrun)
+        self.assertIn("command not among this run's run_command calls", r_unrun.out)
+
+    def test_two_step_acceptance_with_report_check_run_on_git_repo(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        kit.write(os.path.join(repo, "src", "App.java"), "package p;\nclass App { int x = 42; }\n")
+        for cmd in (["init", "-q", "-b", "main"], ["add", "-A"],
+                    ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"]):
+            self.assertEqual(kit.run(["git", *cmd], cwd=repo).code, 0)
+        head = kit.run(["git", "rev-parse", "HEAD"], cwd=repo).out.strip()
+        md = valid_markdown_report(rev=head, cmd="git rev-parse HEAD", out=head)
+        _, r1 = self.run_check([
+            {"type": "init", "status": "RUNNING"},
+            {"type": "step_update", "tool_info": {"name": "run_command", "args": {"CommandLine": "git rev-parse HEAD"}}},
+            {"type": "result", "status": "SUCCESS", "finished_reason": "STOP", "response": md},
+        ], name="step1.ndjson")
+        self.assertEqual(r1.code, 0, r1)
+        report_md = os.path.join(self.tmp.name, "step1.report.md")
+        report_check = os.path.join(kit.kit(), "gauntlet", "tools", "report_check.py")
+        r2 = kit.run([sys.executable, "-I", "-B", report_check, "--run", "--repo", repo, report_md])
+        self.assertEqual(r2.code, 0, r2)
 
 
 if __name__ == "__main__":

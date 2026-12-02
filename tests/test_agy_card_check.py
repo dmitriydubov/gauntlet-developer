@@ -203,6 +203,43 @@ class AgyCardCheck(unittest.TestCase):
         self.assertEqual(r_unrun.code, 1, r_unrun)
         self.assertIn("command not among this run's run_command calls", r_unrun.out)
 
+    def test_agy_1_5_22_nested_event_envelope_parameters_and_rejected_tool_calls(self):
+        md = valid_markdown_report(title="4.1 live-envelope")
+        ok_stream = [
+            {"event": "init", "conversation_id": "c1", "init": {"model": "gemini-4-carbon-high"}},
+            {"event": "step_update", "step_update": {
+                "step_index": 2, "state": "ACTIVE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "git rev-parse HEAD", "WaitMsBeforeAsync": 5000}},
+            }},
+            {"event": "step_update", "step_update": {
+                "step_index": 2, "state": "DONE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "git rev-parse HEAD", "WaitMsBeforeAsync": 5000},
+                              "output": "87efecef60c1545db393a47e3fb3c3c2ba696d4f"},
+            }},
+            {"event": "result", "result": {"conversation_id": "c1", "status": "SUCCESS", "response": md}},
+        ]
+        _, r_ok = self.run_check(ok_stream, name="v1522-ok.ndjson")
+        self.assertEqual(r_ok.code, 0, r_ok)
+        self.assertEqual(kit.read(os.path.join(self.tmp.name, "v1522-ok.report.md")), md)
+
+        # A tool call rejected by PreToolUse (`state: ERROR`) must NOT count as an executed command
+        err_stream = [
+            {"event": "init", "conversation_id": "c2", "init": {"model": "gemini-4-carbon-high"}},
+            {"event": "step_update", "step_update": {
+                "step_index": 2, "state": "ACTIVE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "git rev-parse HEAD"}},
+            }},
+            {"event": "step_update", "step_update": {
+                "step_index": 2, "state": "ERROR", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "git rev-parse HEAD"},
+                              "error": {"type": "TOOL_ERROR", "message": "tool call denied by pre-tool hook"}},
+            }},
+            {"event": "result", "result": {"conversation_id": "c2", "status": "SUCCESS", "response": md}},
+        ]
+        _, r_err = self.run_check(err_stream, name="v1522-err.ndjson")
+        self.assertEqual(r_err.code, 1, r_err)
+        self.assertIn("no run_command tool calls were found", r_err.out)
+
     def test_two_step_acceptance_with_report_check_run_on_git_repo(self):
         repo = os.path.join(self.tmp.name, "repo")
         kit.write(os.path.join(repo, "src", "App.java"), "package p;\nclass App { int x = 42; }\n")

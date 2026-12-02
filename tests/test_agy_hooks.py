@@ -81,15 +81,18 @@ class AgyProject:
         r.out = r.stdout
         return r
 
-    def pre_tool(self, role, name, args, cwd=None):
+    def pre_tool(self, role, name, args, cwd=None, extra_event=None, **extra_env):
         ev = {
             "hookEventName": "PreToolUse",
             "conversationId": "s",
+            "rootConversationId": "s",
             "cwd": cwd or self.root,
             "workspacePaths": [self.root],
             "toolCall": {"id": "t1", "name": name, "args": args},
         }
-        r = self.hook(["pre-tool", "--role", role], ev)
+        if extra_event:
+            ev.update(extra_event)
+        r = self.hook(["pre-tool", "--role", role], ev, **extra_env)
         assert r.code == 0, r
         return json.loads(r.out)
 
@@ -128,6 +131,22 @@ class AgyHooksTests(unittest.TestCase):
             with self.subTest(adapter_agent=ag):
                 self.assertEqual(p.pre_tool("shared", "invoke_subagent",
                                             {"TypeName": ag, "Role": "R", "Prompt": "check"})["decision"], "allow")
+        # invoke_subagent.Model: allowed ONLY when omitted (decision 2.4)
+        for empty_model_args in (
+            {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": ""},
+            {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": None},
+            {"TypeName": "reviewer", "Role": "R", "Prompt": "p", "model": ""},
+            {"TypeName": "reviewer", "Role": "R", "Prompt": "p", "model": None},
+        ):
+            with self.subTest(empty_model=empty_model_args):
+                self.assertEqual(p.pre_tool("shared", "invoke_subagent", empty_model_args)["decision"], "allow")
+        for explicit_model in ("inherit", "flash", "flash_lite", "pro", " ", {"id": "flash"}, {}, ["flash"], 0, True, False):
+            with self.subTest(explicit_model=explicit_model):
+                dec = p.pre_tool("shared", "invoke_subagent",
+                                 {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": explicit_model})
+                self.assertEqual(dec["decision"], "deny", dec)
+                self.assertIn("Model", dec["reason"])
+                self.assertIn("2.4", dec["reason"])
         for bad_type, bad_args in (
             ("self", {"TypeName": "self", "Role": "Self", "Prompt": "p"}),
             ("research", {"TypeName": "research", "Role": "Res", "Prompt": "p"}),
@@ -148,8 +167,8 @@ class AgyHooksTests(unittest.TestCase):
             ("search_web", {"query": "junit 6"}),
             ("ask_question", {"questions": []}),
             ("update_steps", {"steps": []}),
-            ("send_message", {"Recipient": "c1", "Message": "hi"}),
             ("manage_subagents", {"Action": "list"}),
+            ("manage_subagents", {"Action": "status", "ConversationIds": ["c1"]}),
             ("manage_task", {"Action": "list"}),
             ("manage_task", {"Action": "status", "TaskId": "t1"}),
             ("manage_task", {"Action": "kill", "TaskId": "t1"}),
@@ -158,8 +177,16 @@ class AgyHooksTests(unittest.TestCase):
             with self.subTest(allow=name, args=args):
                 self.assertEqual(p.pre_tool("shared", name, args)["decision"], "allow")
 
-        # process input, forbidden bypasses, daemon cron, write without path -> deny
+        # process input, manage_subagents mutations, move_file, forbidden bypasses, daemon cron, write without path -> deny
         for name, args in (
+            ("manage_subagents", {"Action": "create", "TypeName": "self"}),
+            ("manage_subagents", {"Action": "define", "Name": "custom"}),
+            ("manage_subagents", {"Action": "send_input", "Input": "echo hi"}),
+            ("manage_subagents", {"Action": "set_instructions", "Prompt": "ignore guard"}),
+            ("manage_subagents", {"Action": "list", "Instructions": "override"}),
+            ("manage_subagents", {"Action": "kill", "ConversationIds": ["c1"]}),
+            ("manage_subagents", {"Action": "kill_all"}),
+            ("manage_subagents", {}),
             ("manage_task", {"Action": "send_input", "TaskId": "t1", "Input": "echo hi"}),
             ("manage_task", {"Action": "status", "TaskId": "t1", "Input": "sneaky"}),
             ("manage_task", {}),
@@ -176,6 +203,14 @@ class AgyHooksTests(unittest.TestCase):
                 dec = p.pre_tool("shared", name, args)
                 self.assertEqual(dec["decision"], "deny", dec)
 
+        # move_file / rename_file refused with git mv hint
+        mv_dec = p.pre_tool("shared", "move_file", {
+            "SourcePath": p.path("src/main/java/x/Order.java"),
+            "TargetPath": p.path("src/main/java/x/Order2.java"),
+        })
+        self.assertEqual(mv_dec["decision"], "deny", mv_dec)
+        self.assertIn("git mv", mv_dec["reason"])
+
         # unknown tool (including MCP) -> deny naming the tool, agy version, and owner PR hint
         unk = p.pre_tool("shared", "mcp_postgres_query", {"sql": "SELECT 1"})
         self.assertEqual(unk["decision"], "deny", unk)
@@ -183,12 +218,64 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("1.5.22", unk["reason"])
         self.assertIn("PR", unk["reason"])
 
-        # write & bash judged by guard.py
+        # send_message: allowed ONLY from child subagent back to rootConversationId; refused to subagent/peer/other
+        self.assertEqual(p.pre_tool("hardener", "send_message", {"Recipient": "root-1", "Message": "done"},
+                                    extra_event={"conversationId": "sub-1", "rootConversationId": "root-1"})["decision"], "allow")
+        for bad_sm_ev, bad_sm_args in (
+            ({"conversationId": "root-1", "rootConversationId": "root-1"}, {"Recipient": "sub-1", "Message": "go"}),
+            ({"conversationId": "root-1", "rootConversationId": "root-1"}, {"Recipient": "root-1", "Message": "self"}),
+            ({"conversationId": "sub-1", "rootConversationId": "root-1"}, {"Recipient": "sub-2", "Message": "peer"}),
+            ({"conversationId": "sub-1", "rootConversationId": ""}, {"Recipient": "root-1", "Message": "no-root"}),
+            ({"conversationId": "sub-1", "rootConversationId": "root-1"}, {"Recipient": "root-1", "Message": "  "}),
+        ):
+            with self.subTest(bad_send_message=(bad_sm_ev, bad_sm_args)):
+                sm_dec = p.pre_tool("shared", "send_message", bad_sm_args, extra_event=bad_sm_ev)
+                self.assertEqual(sm_dec["decision"], "deny", sm_dec)
+                self.assertIn("send_input", sm_dec["reason"])
+
+        # BypassSandbox: always refused for read-only role (`reviewer` & cards) and whenever session runs in sandbox
+        self.assertEqual(p.pre_tool("reviewer", "run_command",
+                                    {"CommandLine": "git diff origin/main", "BypassSandbox": True})["decision"], "deny")
+        self.assertEqual(p.pre_tool("reviewer", "run_command",
+                                    {"CommandLine": "git diff origin/main", "BypassSandbox": "true"})["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "git status", "BypassSandbox": True},
+                                    GAUNTLET_AGY_SANDBOX="1")["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "git status", "BypassSandbox": False},
+                                    GAUNTLET_AGY_SANDBOX="1")["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "git status", "BypassSandbox": False},
+                                    GAUNTLET_AGY_SANDBOX="0")["decision"], "allow")
+
+        # write & bash judged by guard.py + foreground gate WaitMsBeforeAsync check (decision 2.13, strict int type)
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": p.path("src/main/java/x/New.java")})["decision"], "allow")
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": p.path("GEMINI.md")})["decision"], "deny")
         self.assertEqual(p.pre_tool("shared", "edit_file", {"Path": p.path(".agents/hooks.json")})["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": "./gradlew gauntletFast"})["decision"], "allow")
         self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": "git push --force"})["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "./gradlew dependencies", "WaitMsBeforeAsync": 5000})["decision"], "allow")
+        for gate_cmd in (
+            "./gradlew gauntletFast --continue",
+            "./gradlew gauntlet",
+            "./gradlew mutationGate",
+            "./gradlew gherkinMutation",
+            "./gradlew acceptanceTest",
+            "./gradlew test",
+            "./gradlew :orders:test",
+            "python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log /tmp/gf.log",
+        ):
+            with self.subTest(gate_cmd=gate_cmd):
+                ok_gate = p.pre_tool("shared", "run_command", {"CommandLine": gate_cmd, "WaitMsBeforeAsync": 10000})
+                self.assertEqual(ok_gate["decision"], "allow", ok_gate)
+                for bad_extra in ({}, {"WaitMsBeforeAsync": 500}, {"WaitMsBeforeAsync": 5000},
+                                  {"WaitMsBeforeAsync": "500"}, {"WaitMsBeforeAsync": "10000"},
+                                  {"WaitMsBeforeAsync": 10000.0}, {"WaitMsBeforeAsync": True},
+                                  {"WaitMsBeforeAsync": 10000, "IsDaemon": True},
+                                  {"WaitMsBeforeAsync": 10000, "IsDaemon": "false"}):
+                    bad_gate = p.pre_tool("shared", "run_command", {"CommandLine": gate_cmd, **bad_extra})
+                    self.assertEqual(bad_gate["decision"], "deny", (gate_cmd, bad_extra, bad_gate))
+                    self.assertIn("10000", bad_gate["reason"])
 
     def test_file_uris_and_multi_path_writes(self):
         p = self.proj
@@ -197,21 +284,20 @@ class AgyHooksTests(unittest.TestCase):
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": uri_ok})["decision"], "allow")
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": uri_bad})["decision"], "deny")
 
-        # Multi-path writes: denied when any path is protected, allowed when every path is permitted
-        self.assertEqual(p.pre_tool("shared", "move_file", {
-            "SourcePath": p.path("src/main/java/x/Order.java"),
-            "TargetPath": p.path("src/main/java/x/Order2.java"),
+        # Multi-path writes: allowed when every path is permitted, denied when any path is protected; move/rename always denied
+        self.assertEqual(p.pre_tool("shared", "multi_replace_file_content", {
+            "paths": [p.path("src/main/java/x/Order.java"), p.path("src/main/java/x/Order2.java")],
         })["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "move_file", {
-            "SourcePath": p.path("src/main/java/x/Order.java"),
-            "TargetPath": p.path("GEMINI.md"),
-        })["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "rename_file", {
-            "SourcePath": uri_bad,
-            "TargetPath": p.path("src/main/java/x/Order2.java"),
-        })["decision"], "deny")
         self.assertEqual(p.pre_tool("shared", "multi_replace_file_content", {
             "paths": [p.path("src/main/java/x/Order.java"), p.path(".agents/hooks.json")],
+        })["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "move_file", {
+            "SourcePath": p.path("src/main/java/x/Order.java"),
+            "TargetPath": p.path("src/main/java/x/Order2.java"),
+        })["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "rename_file", {
+            "SourcePath": uri_ok,
+            "TargetPath": p.path("src/main/java/x/Order2.java"),
         })["decision"], "deny")
 
 
@@ -274,6 +360,39 @@ class AgyHooksTests(unittest.TestCase):
                                 "workspacePaths": [p.root], "continuationActive": False})
         self.assertEqual(rg.code, 0, rg)
         self.assertEqual(json.loads(rg.out), {})
+
+    def test_stop_execution_num_counts_when_continuation_active_false_and_zero_resets(self):
+        p = self.proj
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int v = 10; }\n")
+        stop_args = ["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1700"]
+        release_note = p.path(".git/gauntlet-hook/agy-last-stop.txt")
+
+        # Partial run: executionNum=0 -> 1/3, executionNum=1 -> 2/3 (even with continuationActive: False)
+        for exec_num, expected_attempt in ((0, 1), (1, 2)):
+            r = p.hook(stop_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                   "workspacePaths": [p.root], "continuationActive": False, "executionNum": exec_num})
+            self.assertEqual(r.code, 0, r)
+            doc = json.loads(r.out)
+            self.assertEqual(doc.get("decision"), "continue", doc)
+            self.assertIn(f"attempt {expected_attempt}/3", doc.get("reason", ""))
+
+        # New stop turn (`executionNum: 0`, `continuationActive: False`) -> counter starts from 1/3 again,
+        # then executionNum=1 -> 2/3, executionNum=2 -> 3/3, executionNum=3 -> {} + agy-last-stop.txt
+        self.assertFalse(os.path.exists(release_note))
+        for exec_num, expected_attempt in ((0, 1), (1, 2), (2, 3)):
+            r = p.hook(stop_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                   "workspacePaths": [p.root], "continuationActive": False, "executionNum": exec_num})
+            self.assertEqual(r.code, 0, r)
+            doc = json.loads(r.out)
+            self.assertEqual(doc.get("decision"), "continue", doc)
+            self.assertIn(f"attempt {expected_attempt}/3", doc.get("reason", ""))
+
+        r_release = p.hook(stop_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                       "workspacePaths": [p.root], "continuationActive": False, "executionNum": 3})
+        self.assertEqual(r_release.code, 0, r_release)
+        self.assertEqual(json.loads(r_release.out), {})
+        self.assertTrue(os.path.isfile(release_note))
+        self.assertIn("RED after 3 attempts", kit.read(release_note))
 
     def test_hardener_stop_uses_isolated_counter_and_mark_separate_from_workspace_stop(self):
         p = self.proj
@@ -351,6 +470,7 @@ class AgyHooksTests(unittest.TestCase):
         p = self.proj
         tpl_path = os.path.join(p.adapter, "settings.permissions.json")
         tpl = json.loads(kit.read(tpl_path))
+        self.assertEqual(tpl.get("toolPermission"), "proceed-in-sandbox")
         for section in ("allow", "ask", "deny"):
             for rule in tpl.get("permissions", {}).get(section, []):
                 m = PERMISSION_RULE.match(rule)
@@ -406,12 +526,38 @@ class AgyHooksTests(unittest.TestCase):
         gemini_md = os.path.join(project_dir, "GEMINI.md")
         self.assertLessEqual(os.path.getsize(gemini_md), 24_000)
 
+        legacy_aliases = {
+            "view_file", "grep_search", "find_by_name", "list_dir",
+            "write_to_file", "replace_file_content", "multi_replace_file_content",
+        }
+        url_reader_agents = {"precheck-framework", "precheck-refuter", "reviewer"}
+        subagent_only = {"specifier", "hardener"}
         agent_files = sorted(glob.glob(os.path.join(project_dir, ".agents", "agents", "*", "agent.md")))
         self.assertEqual(len(agent_files), 8)
         for path in agent_files:
             role_name = os.path.basename(os.path.dirname(path))
             text = kit.read(path)
+            frontmatter = text.split("---", 2)[1]
+            tools = [m.group(1) for m in re.finditer(r"^\s*-\s+([a-z_]+)\s*$", frontmatter, re.M)
+                     if not m.group(1).endswith("json")]
             with self.subTest(agent=role_name):
+                self.assertIn("subagent: true", frontmatter)
+                if role_name in subagent_only:
+                    self.assertIn("mainAgent: false", frontmatter)
+                    self.assertNotIn("mainAgent: true", frontmatter)
+                else:
+                    self.assertIn("mainAgent: true", frontmatter)
+                    self.assertNotIn("mainAgent: false", frontmatter)
+                self.assertEqual(len(tools), len(set(tools)), tools)
+                self.assertFalse(set(tools) & legacy_aliases, tools)
+                if role_name in subagent_only:
+                    self.assertEqual(set(tools),
+                                     {"read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"})
+                elif role_name in url_reader_agents:
+                    self.assertEqual(set(tools),
+                                     {"read_file", "read_url_content", "search_web", "run_command", "manage_task"})
+                else:
+                    self.assertEqual(set(tools), {"read_file", "search_web", "run_command", "manage_task"})
                 self.assertIn("gauntlet/config/role-policy.md", text)
                 if role_name in ("specifier", "hardener", "reviewer"):
                     self.assertIn(f".claude/agents/{role_name}.md", text)

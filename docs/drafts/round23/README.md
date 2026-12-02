@@ -1,6 +1,6 @@
 # Раунд 23: черновики ядра сабагентов и адаптеров вендоров
 
-> Адаптер Antigravity (`adapters/gemini.md`): перенесён в набор 4.17.0; актуальные файлы — `gauntlet/adapters/antigravity/` (`adapters/gemini/` удалён; `adapters/gemini.md` — этот документ — исторический справочник (источники и проверка)).
+> Адаптер Antigravity: перенесён в набор 4.17.0 (`gauntlet/adapters/antigravity/`); черновик `adapters/gemini.md` сохранён только как исторический справочник (источники и проверка).
 
 Черновики, а не часть набора: в бандл не входят. Тесты репозитория (`tests/run.py`) гоняют хуки адаптеров Codex и
 Grok и сверку вердиктов ревьюера с `gauntlet/tools/report_check.py` (`test_codex_hooks.py`,

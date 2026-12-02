@@ -18,7 +18,7 @@
 
 ## 3. Файлы для Carbon
 
-Из `../adapters/gemini/files/` по тем же путям: `GEMINI.md`, `.agents/hooks.json`, в `.agents/agents/` —
+Из `gauntlet/adapters/antigravity/project/` набора 4.17.0+ (исторический черновик шаблонов к 4.5 перенесён туда) по тем же путям: `GEMINI.md`, `.agents/hooks.json`, в `.agents/agents/` —
 `precheck-mapper/`, `precheck-framework/`, `precheck-critic/`, `precheck-refuter/` (карточки 4.1–4.4) и `reviewer/`
 (его `hooks.json` — хук карточек), `gauntlet/adapters/antigravity/agy_hooks.py`. Из бандла 4.5 —
 `gauntlet/subagents.md`, `gauntlet/tools/report_check.py`; `gauntlet/hooks/` — если selftest (раздел 8) со старыми

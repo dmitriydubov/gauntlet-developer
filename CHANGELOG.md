@@ -21,16 +21,16 @@
     замороженные маршруты `codex`, `kimi`, `qwen` (пример вопроса в п. 5.2 переведён на `Grok Build`);
   - явное значение `subagents.route=codex|kimi|qwen` трактуется как отказ маршрута по п. 5.4 с причиной
     `«вендор заморожен (README репозитория, «Статусы вендоров»)»` (дальше — как при любом отказе маршрута: свои сабагенты,
-    вручную через владельца или решение владельца);
+    вручную через владельца или решение владельца; как `ask` трактуется только значение не из списка и не замороженное);
   - блоки команд запуска Codex CLI (`0.172.0`), Kimi Code CLI (`2.7.3`) и Qwen Code (`0.28.4`) перенесены дословно из
     раздела 5 `gauntlet/subagents.md` в раздел «Маршрут карточек (заморожен)» соответствующих черновиков
     `docs/drafts/round23/adapters/{codex,kimi,qwen}.md` (шаблоны `.template.md` и собранные `.md`), в начале которых
     проставлена пометка о заморозке с 4.18.0;
   - списки охраняемых путей и файлов других агентных инструментов (`HUMAN_OWNED`, `USER_CONFIG`, `VENDOR_CLIS`,
     `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity и раздел 6 `subagents.md`) не менялись.
-- **Тестовый набор дистрибутива (`tests/kit.py`, `tests/run.py`, `tests/test_codex_hooks.py`,
-  `tests/test_grok_draft.py`, `tests/test_agy_hooks.py`, `tests/test_reviewer_verdict_parity.py`,
-  `tests/test_subagents.py`):**
+- **Тестовый набор дистрибутива (`tests/kit.py`, `tests/run.py`, `tests/test_kit_vendor.py`,
+  `tests/test_codex_hooks.py`, `tests/test_grok_draft.py`, `tests/test_agy_hooks.py`,
+  `tests/test_reviewer_verdict_parity.py`, `tests/test_subagents.py`):**
   - в `tests/kit.py` добавлен декоратор `@kit.vendor(name)` для классов и методов (пропуск по умолчанию с причиной
     `вендор заморожен: <name> (GAUNTLET_VENDORS=<name>|all)`, сводка причин печатается в `tests/run.py`; повторное
     включение — `GAUNTLET_VENDORS=codex,kimi,qwen` или `GAUNTLET_VENDORS=all`);
@@ -46,8 +46,8 @@
 |---|---:|---:|
 | `gauntlet/README.md` | 196435 | 197674 |
 | `gauntlet/REFERENCE.md` | 67641 | 68032 |
-| `gauntlet/config/gauntlet.properties` | 12993 | 13135 |
-| `gauntlet/subagents.md` | 95555 | 93044 |
+| `gauntlet/config/gauntlet.properties` | 12993 | 13215 |
+| `gauntlet/subagents.md` | 95555 | 93160 |
 
 ## Ревизия 4.17.0 — 2026-12-02
 

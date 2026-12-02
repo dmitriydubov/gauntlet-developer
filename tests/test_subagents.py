@@ -277,7 +277,11 @@ class Route(unittest.TestCase):
     def test_frozen_vendors_are_refused_in_core_and_preserved_in_drafts(self):
         self.assertEqual(sorted(property_values()), ["agy", "ask", "grok", "own"])
         sec5 = core_section(5)
-        self.assertIn("вендор заморожен (README репозитория, «Статусы вендоров»)", re.sub(r"\s+", " ", sec5))
+        flat_sec5 = re.sub(r"\s+", " ", sec5)
+        self.assertIn("вендор заморожен (README репозитория, «Статусы вендоров»)", flat_sec5)
+        self.assertIn("не из списка и не замороженное — как `ask`", flat_sec5)
+        self.assertIn("`own`; `agy` и `grok` — если CLI установлен и отвечает", flat_sec5)
+        self.assertIn("not in this list and not frozen = ask", re.sub(r"\s+", " ", re.sub(r"(?m)^#", " ", key_comment())))
         commands = {v: cmd for v, cmd in re.findall(r"(?ms)^\*\*[^*\n]+\*\* \(`([a-z]+)`[^\n]*\n```[^\n]*\n(.*?)^```", sec5)}
         self.assertEqual(sorted(commands), ["agy", "grok"])
         adapters = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")

@@ -88,7 +88,7 @@
   перенесены дословно в черновики `docs/drafts/round23/adapters/{codex,kimi,qwen}.md` (раздел «Маршрут карточек
   (заморожен)»); хуки, инструменты, роли, workflow, `selftest.py` (`3732` проверки), адаптер Antigravity и списки
   охраняемых путей и CLI (`HUMAN_OWNED`, `USER_CONFIG`, `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`) побайтно
-  равны 4.17.0; в `tests/kit.py` добавлен маркер `@kit.vendor(name)` (`GAUNTLET_VENDORS`), смешанный `test_codex_hooks.py`
+  равны 4.17.0; в `tests/kit.py` добавлен маркер `@kit.vendor(name)` (`GAUNTLET_VENDORS`, `tests/test_kit_vendor.py`), смешанный `test_codex_hooks.py`
   разделён без потери активных проверок Grok (`tests/test_grok_draft.py`) и Antigravity (`tests/test_agy_hooks.py`).
 - **4.17.0 (2026-12-02)** — адаптер Google Antigravity (`agy` 1.5.22, Gemini 4 Carbon/Neon) перенесён из черновиков в
   набор (`gauntlet/adapters/antigravity/`, 18 файлов; манифест — `88` файлов) без правки хуков, инструментов и ролей

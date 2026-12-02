@@ -89,7 +89,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (13135 байт)
+- `gauntlet/config/gauntlet.properties` (13215 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (87574 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (93044 байт)
+- `gauntlet/subagents.md` (93160 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -6714,7 +6714,7 @@ spec.approval=chat
 #   ask   = once per task the coordinator asks the human which route to take, together with the Jira task, and
 #           starts the pre-check after the answer; the answer holds for the task (default). A session with no route
 #           in its prompt does not ask: its subagents are own. Nobody to ask (CI, a scheduled run) = own. A value not
-#           in this list = ask.
+#           in this list and not frozen = ask; a frozen value (codex, kimi, qwen) fails closed per section 5.4.
 #   own   = the agent's own subagents only: it never asks and never hands code to another vendor.
 #   agy | grok = read-only cards go to that vendor's CLI (Antigravity CLI, Grok Build), run headless with the
 #           read-only setup of gauntlet/subagents.md, section 5, in a separate copy of the repository; the rest stays
@@ -23564,9 +23564,9 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    окружение (нет ключа вендора и его адреса в сети); ключ записывает решение, а не запирает дверь.
 2. **Когда спрашивать.** При `ask` — один раз на задачу, пунктом нумерованного списка решений вместе с задачей для
    Jira: это одна остановка, и пред-проверка начинается после ответа. В пункте — рекомендация с обоснованием: какие
-   карточки и сколько, какие поддерживаемые маршруты доступны (`own`, `agy`, `grok`, вручную через владельца: CLI
-   установлен и отвечает; у `agy` нужны установленный адаптер и группа `gauntlet` в `/hooks` копии — ниже; замороженные
-   `codex`, `kimi`, `qwen` и недоступные маршруты не предлагаются), что
+   карточки и сколько, какие поддерживаемые маршруты доступны (`own`; `agy` и `grok` — если CLI установлен и отвечает, у
+   `agy` ещё адаптер и группа `gauntlet` в `/hooks` копии — ниже; вручную через владельца; замороженные `codex`, `kimi`,
+   `qwen` и недоступные маршруты не предлагаются), что
    уходит наружу. Число — план на задачу по типам карточек; опровержения — по классу
    риска (п. 2.6); возвраты и повторы (пп. 2.1, 2.7) не считаются, но идут в журнал. Нужно больше: на своём
    маршруте — продолжить и записать в план, на внешнем — спросить владельца до выхода за оценку. Пример: «3)
@@ -23579,7 +23579,8 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    в её промпт, сессия не спрашивает заново. Сессия без маршрута в промпте (её открыл сам владелец) при `ask` не
    спрашивает: её сабагенты — свои; внешний маршрут ревьюеру сессии назначают только промпт координатора или явное
    значение ключа. Воркфлоу из многих агентов спросить по ходу не может: маршрут решается до запуска. Спросить
-   некого (CI, расписание) — «свои». Значение не из списка — как `ask`, и в вопросе названо неверное значение.
+   некого (CI, расписание) — «свои». Значение не из списка и не замороженное — как `ask`, и в вопросе названо неверное
+   значение; замороженное (`codex`, `kimi`, `qwen`) — отказ маршрута по п. 5.4.
    Вопрос о режиме Турбо (ниже) задаётся тем же пунктом, не отдельной остановкой.
 3. **Пишущие роли — всегда свои:** specifier, hardener, кодер и карточки с правками или прогонами (4.6, 4.8 с
    прогоном, 4.10). Охрану путей и ролей держит хук среды, а внешний CLI для хука — одна команда.

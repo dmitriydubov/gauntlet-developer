@@ -639,12 +639,12 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", flat_gemini)
         self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", flat_gemini)
         gemini_ref = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
-        if os.path.isfile(gemini_ref):
-            ref_flat = " ".join(kit.read(gemini_ref).split())
-            for needle in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since",
-                           "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300",
-                           "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", "gauntlet/config/role-policy.md"):
-                self.assertIn(needle, ref_flat)
+        self.assertTrue(os.path.isfile(gemini_ref), gemini_ref)
+        ref_flat = " ".join(kit.read(gemini_ref).split())
+        for needle in ("Маршрут ревьюера", "<модуль>/CLAUDE.md", "symbol_map.py", "--since",
+                       "--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300",
+                       "--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", "gauntlet/config/role-policy.md"):
+            self.assertIn(needle, ref_flat)
 
         for root_dir, dirs, names in os.walk(unpacked):
             dirs[:] = [d for d in dirs if d != "__pycache__"]

@@ -1,4 +1,4 @@
-"""Active checks for the unfrozen Grok Build session draft (docs/drafts/round23/adapters/grok/) and kit.vendor()."""
+"""Active checks for the unfrozen Grok Build session draft (docs/drafts/round23/adapters/grok/)."""
 import glob
 import json
 import os
@@ -14,74 +14,6 @@ import kit
 ADAPTERS_ROOT = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters")
 GROK_DIR = os.path.join(ADAPTERS_ROOT, "grok")
 GROK_HOOKS = os.path.join(GROK_DIR, "grok_hooks.py")
-
-
-class VendorMarkerTests(unittest.TestCase):
-    """kit.vendor(name) skips frozen vendor classes and methods unless listed in GAUNTLET_VENDORS (or 'all')."""
-
-    def run_case(self, case_cls, vendors_env):
-        old = os.environ.get("GAUNTLET_VENDORS")
-        try:
-            if vendors_env is None:
-                os.environ.pop("GAUNTLET_VENDORS", None)
-            else:
-                os.environ["GAUNTLET_VENDORS"] = vendors_env
-            suite = unittest.defaultTestLoader.loadTestsFromTestCase(case_cls)
-            res = unittest.TestResult()
-            suite.run(res)
-            return res
-        finally:
-            if old is None:
-                os.environ.pop("GAUNTLET_VENDORS", None)
-            else:
-                os.environ["GAUNTLET_VENDORS"] = old
-
-    def test_vendor_decorator_on_class_and_method(self):
-        events = []
-
-        @kit.vendor("codex")
-        class FrozenClass(unittest.TestCase):
-            @classmethod
-            def setUpClass(cls):
-                events.append("cls_up")
-
-            def setUp(self):
-                events.append("up")
-
-            def test_one(self):
-                events.append("run_cls")
-
-        class MixedClass(unittest.TestCase):
-            def test_active(self):
-                events.append("active")
-
-            @kit.vendor("qwen")
-            def test_frozen_qwen(self):
-                events.append("qwen")
-
-        # Default (unset): FrozenClass and test_frozen_qwen are skipped with «вендор заморожен», setUpClass does not run
-        r_def_cls = self.run_case(FrozenClass, None)
-        self.assertEqual((r_def_cls.testsRun, len(r_def_cls.skipped), events), (1, 1, []))
-        self.assertIn("вендор заморожен", r_def_cls.skipped[0][1])
-        self.assertIn("codex", r_def_cls.skipped[0][1])
-
-        r_def_mix = self.run_case(MixedClass, None)
-        self.assertEqual((r_def_mix.testsRun, len(r_def_mix.skipped), events), (2, 1, ["active"]))
-        self.assertIn("вендор заморожен", r_def_mix.skipped[0][1])
-        self.assertIn("qwen", r_def_mix.skipped[0][1])
-
-        # Selective GAUNTLET_VENDORS=codex,kimi enables codex, still skips qwen
-        events.clear()
-        r_sel_cls = self.run_case(FrozenClass, "codex, kimi")
-        self.assertEqual((r_sel_cls.testsRun, len(r_sel_cls.skipped), events), (1, 0, ["cls_up", "up", "run_cls"]))
-        events.clear()
-        r_sel_mix = self.run_case(MixedClass, "codex, kimi")
-        self.assertEqual((r_sel_mix.testsRun, len(r_sel_mix.skipped), events), (2, 1, ["active"]))
-
-        # GAUNTLET_VENDORS=all enables every frozen vendor
-        events.clear()
-        r_all = self.run_case(MixedClass, "all")
-        self.assertEqual((r_all.testsRun, len(r_all.skipped), sorted(events)), (2, 0, ["active", "qwen"]))
 
 
 class GrokDraftTests(unittest.TestCase):
@@ -149,7 +81,9 @@ class GrokDraftTests(unittest.TestCase):
             return "accept", ""
         answer = json.loads(r.stdout)
         if "systemMessage" in answer:
+            self.assertNotIn("decision", answer)
             self.assertIn("«не проверено»", answer["systemMessage"])
+            self.assertIn("возвраты считать негде", answer["systemMessage"])
             return "note", answer["systemMessage"]
         return answer.get("decision"), answer.get("reason", "")
 
@@ -230,8 +164,19 @@ class GrokDraftTests(unittest.TestCase):
             self.assertIn("возвраты считать негде", msg)
             self.assertIn("нет раздела", msg)
         self.git_project()
-        kinds = [self.grok_report(bad, "card-git", subagent_type="gauntlet-card-map")[0] for _ in range(3)]
-        self.assertEqual(kinds, ["block", "block", "note"])
+        self.assertEqual([self.grok_report(bad, "card-git", subagent_type="gauntlet-card-map")[0] for _ in range(2)],
+                         ["block", "block"])
+        ev_git3 = {"hookEventName": "subagent_stop", "hook_event_name": "SubagentStop",
+                   "subagentType": "gauntlet-card-map", "subagentId": "card-git", "lastAssistantMessage": bad,
+                   "workspaceRoot": self.project, "cwd": self.project}
+        r_git3 = subprocess.run([sys.executable, "-I", "-B", GROK_HOOKS, "report"],
+                                input=json.dumps(ev_git3, ensure_ascii=False), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, cwd=self.project, env=self.hook_env())
+        self.assertEqual(r_git3.returncode, 0, r_git3.stderr)
+        ans_git3 = json.loads(r_git3.stdout)
+        self.assertNotIn("decision", ans_git3)
+        self.assertIn("после 2 возвратов", ans_git3["systemMessage"])
+        self.assertIn("«не проверено»", ans_git3["systemMessage"])
 
     def test_grok_template_rendered_doc_logged_gates_and_roles_stay_in_sync(self):
         tpl = kit.read(os.path.join(GROK_DIR, "grok.template.md"))

@@ -268,6 +268,8 @@ class AgyHooksTests(unittest.TestCase):
             with self.subTest(gate_cmd=gate_cmd):
                 ok_gate = p.pre_tool("shared", "run_command", {"CommandLine": gate_cmd, "WaitMsBeforeAsync": 10000})
                 self.assertEqual(ok_gate["decision"], "allow", ok_gate)
+                ok_above = p.pre_tool("shared", "run_command", {"CommandLine": gate_cmd, "WaitMsBeforeAsync": 15000})
+                self.assertEqual(ok_above["decision"], "allow", ok_above)
                 for bad_extra in ({}, {"WaitMsBeforeAsync": 500}, {"WaitMsBeforeAsync": 5000},
                                   {"WaitMsBeforeAsync": "500"}, {"WaitMsBeforeAsync": "10000"},
                                   {"WaitMsBeforeAsync": 10000.0}, {"WaitMsBeforeAsync": True},
@@ -275,7 +277,43 @@ class AgyHooksTests(unittest.TestCase):
                                   {"WaitMsBeforeAsync": 10000, "IsDaemon": "false"}):
                     bad_gate = p.pre_tool("shared", "run_command", {"CommandLine": gate_cmd, **bad_extra})
                     self.assertEqual(bad_gate["decision"], "deny", (gate_cmd, bad_extra, bad_gate))
-                    self.assertIn("10000", bad_gate["reason"])
+                    self.assertIn("не меньше 10000", bad_gate["reason"])
+
+    def test_gate_wrappers_gradle_and_background_refusal(self):
+        p = self.proj
+        for wrapped_gate in (
+            "sh -c './gradlew gauntletFast'",
+            'bash -lc "./gradlew gauntletFast"',
+            "(./gradlew gauntletFast)",
+            "gradle gauntletFast",
+            "gradle :orders:test",
+            "sh -c 'python3 -B gauntlet/hooks/stop_gate.py --run-logged mutationGate --log /tmp/mg.log'",
+        ):
+            with self.subTest(wrapped_gate=wrapped_gate):
+                denied = p.pre_tool("shared", "run_command", {"CommandLine": wrapped_gate, "WaitMsBeforeAsync": 500})
+                self.assertEqual(denied["decision"], "deny", (wrapped_gate, denied))
+                self.assertIn("не меньше 10000", denied["reason"])
+                allowed = p.pre_tool("shared", "run_command", {"CommandLine": wrapped_gate, "WaitMsBeforeAsync": 10000})
+                self.assertEqual(allowed["decision"], "allow", (wrapped_gate, allowed))
+
+        for bg_gate in (
+            "nohup ./gradlew gauntletFast &",
+            "nohup ./gradlew gauntletFast",
+            "setsid ./gradlew gauntletFast",
+            "./gradlew gauntletFast & disown",
+            "./gradlew gauntletFast &",
+            "sh -c './gradlew gauntletFast &'",
+        ):
+            with self.subTest(bg_gate=bg_gate):
+                bg_dec = p.pre_tool("shared", "run_command", {"CommandLine": bg_gate, "WaitMsBeforeAsync": 10000})
+                self.assertEqual(bg_dec["decision"], "deny", (bg_gate, bg_dec))
+                self.assertIn("фоновый запуск", bg_dec["reason"])
+
+        # Legitimate foreground compound command / redirection / non-gate info tasks stay allowed
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "true && ./gradlew gauntletFast 2>&1", "WaitMsBeforeAsync": 10000})["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "./gradlew gauntletInfo", "WaitMsBeforeAsync": 500})["decision"], "allow")
 
     def test_file_uris_and_multi_path_writes(self):
         p = self.proj
@@ -454,13 +492,28 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("AGENTS.md", r_warn.out)
         os.remove(agents_md)
 
-        # Single altered byte in a root file -> exit 1 naming the relative path
+        # verify under GAUNTLET_GUARD=off still passes selftest + template check, ignores extra owner files in .agents/
+        # and ignores __pycache__ inside project/ templates
+        owner_skill = p.path(".agents/skills/owner/SKILL.md")
+        kit.write(owner_skill, "# custom owner skill\n")
+        tpl_pycache = os.path.join(p.adapter, "project", ".agents", "__pycache__", "x.cpython-313.pyc")
+        kit.write(tpl_pycache, "bytecode")
+        try:
+            r_guard_off = p.hook(["verify", p.root], GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+            self.assertEqual(r_guard_off.code, 0, r_guard_off)
+            self.assertIn("selftest: PASSED", r_guard_off.out)
+            self.assertIn("verify: PASSED (13 root files match project/ byte for byte)", r_guard_off.out)
+        finally:
+            shutil.rmtree(os.path.dirname(tpl_pycache), ignore_errors=True)
+            shutil.rmtree(p.path(".agents/skills"), ignore_errors=True)
+
+        # Single altered byte in a root file -> exit 1 naming the relative path (even with GAUNTLET_GUARD=off)
         gemini_md = p.path("GEMINI.md")
         with open(gemini_md, "rb") as f:
             original = f.read()
         with open(gemini_md, "wb") as f:
             f.write(original[:-1] + b" ")
-        r_diff = p.hook(["verify", p.root])
+        r_diff = p.hook(["verify", p.root], GAUNTLET_GUARD="off")
         self.assertEqual(r_diff.code, 1, r_diff)
         self.assertIn("GEMINI.md", r_diff.out)
         with open(gemini_md, "wb") as f:
@@ -529,8 +582,19 @@ class AgyHooksTests(unittest.TestCase):
         for phrase in ("write_file", "edit_file", "100 строк", "60–100 строк", "Model unavailable"):
             self.assertIn(phrase, gemini_text)
         coord_text = kit.read(os.path.join(os.path.dirname(project_dir), "coordinator.md"))
-        self.assertIn("2.14", coord_text)
-        self.assertIn("100 строк", coord_text)
+        for phrase in ("2.14", "100 строк", "2.15", "invoke_subagent", "--agent <агент карточки>",
+                       "settings --repo ../step-<N>", "agy_card_check.py --reviewer",
+                       "--conversation <id> --settings", "precheck-mapper", "precheck-framework",
+                       "precheck-critic", "precheck-refuter", "review-repro"):
+            self.assertIn(phrase, coord_text)
+        self.assertNotIn('settings --repo "$PWD"', coord_text)
+        adapter_readme = kit.read(os.path.join(os.path.dirname(project_dir), "README.md"))
+        self.assertNotIn("rm -rf .agents", adapter_readme)
+        self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
+        self.assertIn("13 файлов шаблона", adapter_readme)
+        card_check_src = kit.read(os.path.join(os.path.dirname(project_dir), "agy_card_check.py"))
+        self.assertIn("--sandbox", card_check_src.split('"""', 2)[1])
+        self.assertIn("--reviewer", card_check_src.split('"""', 2)[1])
 
         legacy_aliases = {
             "view_file", "grep_search", "find_by_name", "list_dir",

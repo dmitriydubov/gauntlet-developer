@@ -259,6 +259,56 @@ class AgyCardCheck(unittest.TestCase):
         r2 = kit.run([sys.executable, "-I", "-B", report_check, "--run", "--repo", repo, report_md])
         self.assertEqual(r2.code, 0, r2)
 
+    def test_reviewer_flag_checks_stream_facts_without_card_header_and_pairs_with_report_check_reviewer(self):
+        repo = os.path.join(self.tmp.name, "rev-repo")
+        kit.write(os.path.join(repo, "src", "App.java"), "package p;\nclass App { int x = 1; }\n")
+        for cmd in (["init", "-q", "-b", "main"], ["add", "-A"],
+                    ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "base"],
+                    ["update-ref", "refs/remotes/origin/main", "HEAD"],
+                    ["checkout", "-q", "-b", "feat/x"]):
+            self.assertEqual(kit.run(["git", *cmd], cwd=repo).code, 0)
+        kit.write(os.path.join(repo, "src", "App.java"), "package p;\nclass App { int x = 2; }\n")
+        for cmd in (["add", "-A"], ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "chg"]):
+            self.assertEqual(kit.run(["git", *cmd], cwd=repo).code, 0)
+
+        verdict_md = (
+            "VERDICT: APPROVED\n\n"
+            "Findings:\n- none\n\n"
+            "Осмотрено: файлы диффа 1 из 1 — src/App.java\n\n"
+            "Residual risks:\n- none\n"
+        )
+        ok_events = [
+            {"event": "init", "init": {"model": "gemini-4-carbon-high"}},
+            {"event": "result", "result": {"status": "SUCCESS", "finished_reason": "STOP", "response": verdict_md}},
+        ]
+        # Default card mode rejects VERDICT report (`no Markdown card report header`); `--reviewer` accepts and saves it
+        _, r_card = self.run_check(ok_events, name="rev-card.ndjson")
+        self.assertEqual(r_card.code, 1, r_card)
+        self.assertIn("FLAG no Markdown card report header", r_card.out)
+
+        rev_out = os.path.join(self.tmp.name, "rev.report.md")
+        _, r_rev = self.run_check(ok_events, name="rev-ok.ndjson", extra_args=("--reviewer", "--out", rev_out))
+        self.assertEqual(r_rev.code, 0, r_rev)
+        self.assertIn("card check: nothing flagged", r_rev.out)
+        self.assertEqual(kit.read(rev_out), verdict_md)
+
+        report_check = os.path.join(kit.kit(), "gauntlet", "tools", "report_check.py")
+        r_rc = kit.run([sys.executable, "-I", "-B", report_check, "--reviewer", "--repo", repo, rev_out])
+        self.assertEqual(r_rc.code, 0, r_rc)
+
+        # `--reviewer` still catches missing result, abnormal finished_reason, denied_actions, ERROR, and empty response
+        for label, bad_events in (
+            ("no-res", [{"event": "init", "init": {"model": "x"}}]),
+            ("max-tok", [{"event": "result", "result": {"status": "SUCCESS", "finished_reason": "MAX_TOKENS", "response": verdict_md}}]),
+            ("denied", [{"event": "result", "result": {"status": "SUCCESS", "denied_actions": ["command(x)"], "response": verdict_md}}]),
+            ("err", [{"event": "result", "result": {"status": "ERROR", "response": verdict_md}}]),
+            ("empty", [{"event": "result", "result": {"status": "SUCCESS", "response": "   \n"}}]),
+        ):
+            with self.subTest(bad_reviewer=label):
+                _, r_bad = self.run_check(bad_events, name=f"rev-{label}.ndjson", extra_args=("--reviewer",))
+                self.assertEqual(r_bad.code, 1, r_bad)
+                self.assertIn("FLAG", r_bad.out)
+
 
 if __name__ == "__main__":
     unittest.main()

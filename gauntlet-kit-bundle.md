@@ -64,13 +64,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21598 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (194747 байт)
-- `gauntlet/REFERENCE.md` (67177 байт)
+- `gauntlet/README.md` (196336 байт)
+- `gauntlet/REFERENCE.md` (67641 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (38449 байт)
-- `gauntlet/adapters/antigravity/agy_card_check.py` (12868 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (44795 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (18715 байт)
+- `gauntlet/adapters/antigravity/README.md` (45518 байт)
+- `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (46800 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (22064 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4218 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
@@ -83,13 +83,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3280 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23379 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23548 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (12971 байт)
+- `gauntlet/config/gauntlet.properties` (12993 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1141 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (87574 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (94852 байт)
+- `gauntlet/subagents.md` (95555 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -2301,7 +2301,7 @@ JVM, на которой пошла бы, и падает. На JVM проект
 | Выкатить в прод / перенести в рабочий контур | брать только коммит основной ветки с завершённым check run `gauntlet (scope=all)` (`status == "completed"`, `conclusion == "success"`) на этом SHA (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`): прошедший ночной `schedule` или ручной запуск `workflow_dispatch` (`scope=all` по умолчанию) перед релизом; частичные запуски (`pull_request`, `workflow_dispatch` со `scope=changed`) такой check run не создают вовсе |
 | Изменить пороги, allowlist'ы, архитектуру, роли, CLAUDE.md, файлы других агентных инструментов (`AGENTS.md`, `.mcp.json` и др., ниже), замороженную спеку | (а) отредактировать файл на GitHub в ветке; (б) **админ-окружение**: на claude.ai/code создайте второе cloud environment «gauntlet-admin» с переменной `GAUNTLET_GUARD=off` (и при желании `GAUNTLET_STOP_HOOK=off`); сессия, запущенная в нём, работает без guard-хука — просите Claude менять что угодно, изменения всё равно пройдут через PR и CI |
 | Принять изменение самого набора или файлов других агентных инструментов: обновление набора, порог, allowlist, роль, `CLAUDE.md`, `AGENTS.md`, `.mcp.json` и т. п., изменённые в ветке PR | CI-проверка `gauntlet kit unchanged` на таком PR красная намеренно и перечисляет файлы в логе и в сводке job. Изменение ваше — мержите всё равно (с защитой ветки — админ-обходом). Не ваше — агент поменял свои ограничения: не мержите. Метки или комментария, выключающих проверку, нет: их мог бы поставить агент, действующий с вашими учётными данными GitHub |
-| Решить, кто исполняет карточки сабагентов только для чтения (карты кода, сверка фреймворка, критик, опровергатель, ревьюер) | ответить на вопрос о маршруте: при `subagents.route=ask` в `config/gauntlet.properties` (по умолчанию) он приходит один раз на задачу пунктом списка решений вместе с задачей для Jira, с рекомендацией и тем, что уйдёт наружу; пред-проверка ждёт ответа, и он действует и для ревьюера сессии. Постоянный ответ — `subagents.route=own` (только свои сабагенты) или имя CLI вендора (`codex`, `agy`, `grok`, `kimi`, `qwen`; `agy` — при установленном адаптере `gauntlet/adapters/antigravity/`, когда `agy_hooks.py verify` завершается с кодом `0`, а `agy -p "/hooks"` в копии показывает группу `gauntlet`), одним из способов выше. Пишущие роли всегда свои. Ключ записывает решение, а код внутри держит окружение: без ключа вендора и его адреса в сети внешний маршрут не работает (`gauntlet/subagents.md`, раздел 5) |
+| Решить, кто исполняет карточки сабагентов только для чтения (карты кода, сверка фреймворка, критик, опровергатель, ревьюер) | ответить на вопрос о маршруте: при `subagents.route=ask` в `config/gauntlet.properties` (по умолчанию) он приходит один раз на задачу пунктом списка решений вместе с задачей для Jira, с рекомендацией и тем, что уйдёт наружу; пред-проверка ждёт ответа, и он действует и для ревьюера сессии. Постоянный ответ — `subagents.route=own` (только свои сабагенты) или имя CLI вендора (`codex`, `agy`, `grok`, `kimi`, `qwen`; `agy` — при установленном адаптере `gauntlet/adapters/antigravity/`, когда `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`, а `agy -p "/hooks"` в копии показывает группу `gauntlet`), одним из способов выше. Пишущие роли всегда свои. Ключ записывает решение, а код внутри держит окружение: без ключа вендора и его адреса в сети внешний маршрут не работает (`gauntlet/subagents.md`, раздел 5) |
 | Включить режим Турбо: карточки только для чтения и второй ревьюер идут параллельно в Grok Build, отчёты принимает инструмент | ответить на вопрос о Турбо — он приходит тем же пунктом, что вопрос о маршруте, и только когда CLI установлен, версии не ниже 1.0.97 и вход выполнен (строка статуса `turbo: grok <версия>, ask`). В пункте — какие карточки, будет ли второй ревьюер, что уходит xAI. Постоянный ответ — `subagents.turbo=on` или `off` в `config/gauntlet.properties`; `subagents.route=own` выключает Турбо. Агент сам его не включает; при любом сбое пункты доделывают свои сабагенты (`gauntlet/subagents.md`, раздел 5, «Режим Турбо»; пределы — раздел 9) |
 | Исключения: эквивалентный мутант, большой `switch`, легитимный `@Generated`, RUN_ERROR-мутант, который тесты убили бы, беспараметровый приёмочный сценарий (F3) | агент остановится и опишет (для RUN_ERROR — назовёт тест и ассерт, который упал бы на мутанте); вы проверяете и добавляете строку в `config/*-allowlist.txt` одним из способов выше |
 
@@ -2393,19 +2393,23 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 (`agy` CLI, проверено на `1.5.22`, и приложение Antigravity 2.x; модели Gemini 4 Carbon `High` и Gemini 4 Neon
 `High`/`XHigh`) без правки хуков, инструментов и ролей базового набора. Набор, `install.sh` и агенты корневые файлы не
 ставят: шаблоны `project/GEMINI.md` и `project/.agents/` в корень репозитория копирует только владелец отдельным PR
-(`cp` + `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`; проверка `gauntlet kit
-unchanged` на таком PR красная намеренно), а настройки разрешений с абсолютными путями для каждой рабочей копии печатает
-`agy_hooks.py settings --repo <путь>` (`--settings <файл>`). Без скопированных корневых файлов проект работает как в
-базовом наборе, и сессии Claude Code адаптер не видят.
+(`cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md && mkdir -p .agents && cp -R
+gauntlet/adapters/antigravity/project/.agents/. .agents/` — одноимённые файлы в `.agents/` перезапишутся — и `env -u
+GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`, сверяющий 13 файлов шаблона; проверка
+`gauntlet kit unchanged` на таком PR красная намеренно), а настройки разрешений с абсолютными путями для каждой рабочей
+копии печатает `agy_hooks.py settings --repo <путь>` (`--settings <файл>`, обязателен и при `agy -c` / `--conversation`).
+Без скопированных корневых файлов проект работает как в базовом наборе, и сессии Claude Code адаптер не видят.
 
-Ключевые пределы на `agy 1.5.22`: флаг `--sandbox` ставится только на фоновые read-only прогоны (карточки и внешний
-`reviewer` на копии), а сессия задачи идёт без `--sandbox` в отдельной VM или контейнере (в песочнице терминала нет сети
-для Gradle и сокета Docker для Testcontainers); вывод `SessionStart` не попадает в контекст модели и читается из
-`.git/gauntlet-hook/agy-session-status.txt`; гейты запускаются с `WaitMsBeforeAsync: 10000` и ожиданием через
-`manage_task(status)`; `invoke_subagent` разрешён только для восьми агентов адаптера без параметра `Model`; карточка 4.2 в
-CLI `agy` проверяет `javap` и локальные jar из `~/.gradle/caches`, но не читает веб-страницы по URL; режим Турбо при
-координаторе в `agy` в ревизии 4.17 выключен (`Турбо: off`). Полное руководство, чек-лист A.6 и таблица сопоставления —
-`gauntlet/adapters/antigravity/README.md`.
+Ключевые пределы на `agy 1.5.22`: флаг `--sandbox` ставится только на фоновые read-only прогоны (карточки без прогонов и
+внешний `reviewer` на копии; в песочнице терминала нет сети и сокета Docker, поэтому Gradle там не запускается, а сессия
+задачи идёт без `--sandbox` в отдельной VM или контейнере); вложенный `agy -p` из `run_command` внутри сессии падает в
+песочнице, поэтому координатор в `agy` вызывает карточки через `invoke_subagent` и принимает отчёт `report_check.py --run`
+(решение 2.15); вывод `SessionStart` не попадает в контекст модели и читается из `.git/gauntlet-hook/agy-session-status.txt`;
+гейты запускаются без ухода в фон с числовым `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`) и ожиданием через
+`manage_task(status)`; `agy` обходит группы `hooks.json` по алфавиту до первого `deny` или `continue`; `invoke_subagent`
+разрешён только для восьми агентов адаптера без параметра `Model`; карточка 4.2 в CLI `agy` проверяет `javap` и локальные
+jar из `~/.gradle/caches`, но не читает веб-страницы по URL; режим Турбо при координаторе в `agy` в ревизии 4.17 выключен
+(`Турбо: off`). Полное руководство, чек-лист A.6 и таблица сопоставления — `gauntlet/adapters/antigravity/README.md`.
 
 ## 7. Почему агент не может «договориться» с гейтами
 
@@ -2503,10 +2507,13 @@ macOS, 2026-12-02, `tests/agy_live.py`, сценарии `L0–L12` + ручно
 `ADAPTER_AGENTS` и запрет непустого `Model` в `invoke_subagent`, отказ `BypassSandbox`, `send_input`/`send_message`
 сабагентам и `move_file`, fail-closed при `exit 1` хука, счётчик `Stop` при `continuationActive: false` и `executionNum >
 0`, отдельный `Stop` роли `hardener` с `mutationGate` без параллельного Gradle, запись `agy-session-status.txt`, удержание
-хода на гейте 150 с при `WaitMsBeforeAsync: 10000` + `manage_task`) и двухшаговая приёмка карточки 4.1 (`agy_card_check.py`
-+ `report_check.py --run --repo`); в `L9b` (карточка 4.2) подтверждён `javap` по jar из `~/.gradle/caches` в `--sandbox` и
-зафиксирован предел отсутствия `read_url_content` в CLI `1.5.22`. Не проверено вживую: потолок `timeout: 7200` в
-`hooks.json`, реальный вызов MCP, `--remote-agent` и параллельный `--conversation`, режим Турбо при координаторе в `agy`.
+хода на гейте 150 с при `WaitMsBeforeAsync` не меньше `10000` + `manage_task` с отказом на обёртки и уход в фон) и приёмка
+карточки 4.1 (`agy_card_check.py` + `report_check.py --run --repo` во внешнем `agy -p` и `invoke_subagent` + `report_check.py
+--run` у координатора в `agy`; для ревьюера на копии — `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo`);
+в `L9b` (карточка 4.2) подтверждён `javap` по jar из `~/.gradle/caches` в `--sandbox` и зафиксирован предел отсутствия
+`read_url_content` в CLI `1.5.22`. Подтверждено модульными тестами, но не запускалось вживую в `agy`: заморозка спецификации
+после `spec:`, внешний `reviewer` на копии, вызов MCP/`/learn`; не проверялись потолок `timeout: 7200` в `hooks.json`,
+`--remote-agent`, параллельный `--conversation` и режим Турбо при координаторе в `agy`.
 
 Ревизия 4.16 — режим Турбо и штампы `--run-logged`; вердикты гейтов Gradle, выпускной `gauntlet (scope=all)` и прежние
 проверки `hooks/selftest.py` не менялись. Проверено здесь без настоящего CLI вендора (`tests/test_turbo.py` с
@@ -3171,12 +3178,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   Antigravity CLI `agy` 1.5.22 (`tests/agy_live.py`, Gemini 4 Carbon), остальные CLI вендоров здесь вживую не
   запускались. Флаг или форма вывода живой версии могут отличаться: первую карточку на каждом внешнем маршруте считайте
   пробной. В набор входит полный адаптер Antigravity (`gauntlet/adapters/antigravity/`): маршрут `agy` открыт только при
-  одновременном выполнении двух условий — `agy_hooks.py verify` завершается с кодом `0` и в рабочей копии карточки
-  `agy -p "/hooks"` показывает группу `gauntlet` (`subagents.md`, раздел 5); в карточке 4.2 в `agy 1.5.22` работают
-  `javap` и локальные jar из `~/.gradle/caches`, но прямое чтение страниц документации по URL в CLI недоступно (такие
-  пункты идут в «Не проверено» с причиной `нет доступа`), а после `hardener` в `GEMINI.md` оставлен страховочный повторный
-  прогон `--run-logged mutationGate` основным агентом (при сработавшем `Stop` роли это второй прогон PIT). Полных
-  адаптеров остальных вендоров в наборе пока нет.
+  одновременном выполнении двух условий — `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py
+  verify` завершается с кодом `0` и в рабочей копии карточки `agy -p "/hooks"` показывает группу `gauntlet` (`subagents.md`,
+  раздел 5); в карточке 4.2 в `agy 1.5.22` работают `javap` и локальные jar из `~/.gradle/caches`, но прямое чтение страниц
+  документации по URL в CLI недоступно (такие пункты идут в «Не проверено» с причиной `нет доступа`), в `--sandbox` нет сети
+  и сокета Docker для запуска Gradle, а после `hardener` в `GEMINI.md` оставлен страховочный повторный прогон `--run-logged
+  mutationGate` основным агентом (при сработавшем `Stop` роли это второй прогон PIT). Полных адаптеров остальных вендоров в
+  наборе пока нет.
 - Прочие типы сабагентов (`general-purpose`, `Explore`, форк, свои роли) guard судит как основного агента:
   карточку только для чтения, отданную им, а не `checker`, от записи кода ничто не держит (`subagents.md`, п. 0.1).
 - `tools/report_check.py --hook` — хук для `checker` в `.claude/settings.json` (`PreToolUse` `^SubagentHandback$` и
@@ -3504,7 +3512,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   600 000 мс): более долгий прогон (`mutationGate`, `gauntlet` шага 8) запускай в фоне (`run_in_background`) и дождись его
   завершения до конца хода. В адаптерах других вендоров — по их правилам: где фоновый процесс теряет удержание хода
   (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity (`gauntlet/adapters/antigravity/`, `GEMINI.md`)
-  гейт запускается с `WaitMsBeforeAsync: 10000` и ожиданием завершения фоновой задачи через `manage_task` (`status`).
+  гейт запускается без ухода в фон с числовым `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`) и ожиданием завершения
+  фоновой задачи через `manage_task` (`status`).
 
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 
@@ -3576,10 +3585,12 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   проверяется только форма. Адаптеры Codex и Grok вызывают эту же проверку (`reviewer_report_gaps`) из корня рабочего
   дерева git (Grok — дерево `workspaceRoot` события, иначе его `cwd`; Codex — дерево `CLAUDE_PROJECT_DIR`) и вне git,
   как и без `report_check.py`, отчёт не принимают («отчёт не проверен»). В адаптере Antigravity
-  (`gauntlet/adapters/antigravity/`, маршрут `agy` открыт при `agy_hooks.py verify` = `0` и группе `gauntlet` в
-  `agy -p "/hooks"` копии) хука `SubagentHandback` нет: отчёт карточки принимающий проверяет в два шага
-  (`agy_card_check.py` + `report_check.py --run --repo <копия>`), а отчёт `reviewer` — основной агент через
-  `report_check.py --reviewer` с выводом в PR.
+  (`gauntlet/adapters/antigravity/`, маршрут `agy` открыт при `env -u GAUNTLET_GUARD python3 -I
+  gauntlet/adapters/antigravity/agy_hooks.py verify` = `0` и группе `gauntlet` в `agy -p "/hooks"` копии) хука
+  `SubagentHandback` нет: карточку через `invoke_subagent` в сессии координатора в `agy` принимающий проверяет
+  `report_check.py --run`, внешний прогон `agy -p` — в два шага (`agy_card_check.py` + `report_check.py --run --repo <копия>`
+  для карточки и `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo <копия>` для `reviewer` на копии), а
+  отчёт `reviewer` в сессии задачи — основной агент через `report_check.py --reviewer` с выводом в PR.
 
 ### Режим Турбо: ключи, строка статуса, `summary.json`
 Порядок работы — `gauntlet/subagents.md`, раздел 5, «Режим Турбо»; здесь — справка по ключам и файлам.
@@ -3857,7 +3868,7 @@ Code, действует явный запасной путь и механич�
 |---|---|
 | `gauntlet/adapters/antigravity/README.md` | документация адаптера, установка, чек-лист A.6, таблица сопоставления и пределы |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | прослойка событий `agy` → `guard.py`, `stop_gate.py`, `session_start.sh`; подкоманды `selftest`, `verify`, `settings` |
-| `gauntlet/adapters/antigravity/agy_card_check.py` | шаг 1 приёмки headless-карточки: поток `stream-json`, сохранение `<имя>.report.md`, сверка `- команда:` с вызовами `run_command` |
+| `gauntlet/adapters/antigravity/agy_card_check.py` | шаг 1 приёмки headless-прогона: поток `stream-json`, сохранение `<имя>.report.md`, сверка `- команда:` с вызовами `run_command` (и флаг `--reviewer` для ревьюера на копии) |
 | `gauntlet/adapters/antigravity/coordinator.md` | промпт координатора серии задач в `agy` |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | шаблон разрешений `accept-edits` с абсолютными плейсхолдерами `<REPO>/…` и `<HOME>/…` |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | шаблон корневого `GEMINI.md` (≤ 24 000 байт) |
@@ -3870,15 +3881,16 @@ Code, действует явный запасной путь и механич�
 шаблоны копирует только владелец отдельным собственным PR из корня репозитория:
 
 ```bash
-rm -rf .agents
 cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md
-cp -R gauntlet/adapters/antigravity/project/.agents .agents
+mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/
 env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 ```
 
-Подкоманда `verify` ничего не пишет: она побайтно сверяет корневые `GEMINI.md` и `.agents/**` с шаблонами `project/`,
-предупреждает при наличии `AGENTS.md` в корне (Antigravity читает оба файла) и запускает `selftest` прослойки (код `0`
-при полном совпадении, `1` при любом расхождении с выводом путей). CI-проверка `gauntlet kit unchanged` покрывает
+Копирование в `.agents/` не удаляет существующий каталог владельца, но **перезаписывает одноимённые файлы шаблона**.
+Подкоманда `verify` ничего не пишет: она побайтно сверяет **13 файлов шаблона** `project/` с корнем (а не весь каталог
+`.agents/`), предупреждает при наличии `AGENTS.md` в корне (Antigravity читает оба файла) и запускает `selftest`
+прослойки, временно снимая `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` в дочерней проверке (код `0` при полном совпадении,
+`1` при любом расхождении с выводом путей). CI-проверка `gauntlet kit unchanged` покрывает
 `gauntlet/`, `GEMINI.md`, `AGENTS.md`, `.agents/` и `.gemini/`: на PR владельца с установкой адаптера она красная
 намеренно. Без скопированных корневых файлов поведение проекта совпадает с базовым набором, и сессии Claude Code адаптер
 не видят.
@@ -3893,11 +3905,14 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    `run_command`. Поэтому `settings.permissions.json` содержит только абсолютные путевые правила `<REPO>/…` и
    `<HOME>/…`, а подкоманда `settings` печатает готовый JSON в `stdout`, не записывая файлов:
    ```bash
-   python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" > ../step-N.settings.json
+   python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../step-N > ../step-N.settings.json
    ```
    По умолчанию `<REPO>` определяется через `git rev-parse --show-toplevel`; если остался плейсхолдер или неабсолютный
    путь, `settings` завершается с кодом `1`. У каждой сессии задачи и каждой копии карточки свой каталог (`../step-N`,
-   `../pc-N-…`), поэтому `agy` запускается с `--settings <файл вне репозитория>`, напечатанным для этой копии. Вливать
+   `../pc-N-…`), поэтому `settings` вызывается с `--repo <эта копия>` (а не с текущей основной копией), и `agy` во всех
+   командах (`agy`, `agy -c`, `agy -p … --conversation <id>`, `agy -p "/permissions"`) запускается с `--settings <файл вне
+   репозитория>`, напечатанным для этой копии: без `--settings` команда `/permissions` показывает пользовательские
+   правила, а при возобновлении `agy -c` или `--conversation` выпадает слой `deny`. Вливать
    блок в `~/.gemini/antigravity-cli/settings.json` имеет смысл только для постоянного пути. `deny` из `--settings` и
    `PreToolUse` — два слоя; какой срабатывает первым, в `1.5.22` наблюдали по-разному; запись не прошла ни разу
    (окончательно решает CI).
@@ -3906,9 +3921,10 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    подтверждения; в сессии задачи без песочницы любая команда вне `permissions.allow` в интерактивном `agy` ждёт
    подтверждения владельца, а в фоновом прогоне (`agy -p`) без `--sandbox` отклоняется автоматически (и обрывает ход этой
    беседы с кодом `0`, `denied_actions` и без запуска её `Stop`-хука). Флаг `--sandbox` используется **только** в фоновых
-   прогонах только для чтения (карточки и ревьюер на копии): в песочнице терминала нет сети и не виден сокет Docker, поэтому
-   сессия задачи с ней не скачает зависимости Gradle и не поднимет Testcontainers — для сессии задачи песочница терминала
-   выключена, а изоляция обеспечивается запуском `agy` в отдельной VM или контейнере; параметр `--settings` при этом
+   прогонах только для чтения (карточки без прогонов и ревьюер на копии): в песочнице терминала нет сети и не виден сокет
+   Docker, поэтому Gradle и Testcontainers в `--sandbox` не работают (карточка `4.6` / `review-repro` с воспроизведением на
+   сборке всегда вызывается внутри сессии через `invoke_subagent`, а ревьюер на копии в `--sandbox` не запускает Gradle;
+   для сессии задачи песочница терминала выключена, изоляция — отдельная VM или контейнер); параметр `--settings` при этом
    заменяет пользовательский `~/.gemini/antigravity-cli/settings.json`, а не сливается с ним.
 3. **Инструменты и `mainAgent` шаблонов ролей.** Самостоятельно через `agy -p --agent …` запускаются только шесть
    read-only агентов: пять карточек пред-проверки/ревью и `reviewer` (ревью на копии) — у них `mainAgent: true` (ровно они
@@ -3935,10 +3951,16 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    через `stop_gate.py --run-logged` (`gauntletFast`, `mutationGate --log /tmp/mutation-gate.log --timeout 3300`, шаг 8
    `gauntlet --log /tmp/gauntlet-full.log --timeout 0`), индексация и проверка прозы — через `symbol_map.py`,
    `prose_check.py`, `docs_registry.py`.
-7. **Маршрут `agy` для координатора Claude Code (решение 2.9)** открыт только при одновременном выполнении двух условий:
-   (1) `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`; (2) рабочая копия карточки
-   находится в доверенной папке и `agy -p "/hooks"` в ней показывает группу `gauntlet`. Иначе действует отказ маршрута
-   (`gauntlet/subagents.md`, п. 5.4).
+7. **Маршрут `agy` для координатора Claude Code и карточки координатора в `agy` (решения 2.9, 2.15).** Внешний маршрут
+   `agy` из Claude Code открыт только при одновременном выполнении двух условий: (1) `env -u GAUNTLET_GUARD python3 -I
+   gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`; (2) рабочая копия карточки находится в
+   доверенной папке и `agy -p "/hooks"` в ней показывает группу `gauntlet` (иначе — отказ маршрута, `gauntlet/subagents.md`,
+   п. 5.4). Когда сам координатор работает внутри `agy`, вложенный `agy -p` из `run_command` падает в песочнице терминала
+   (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`, код `1`): стартовые `/hooks` и
+   `/permissions --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки
+   координатор вызывает через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без записи и ролевым
+   хуком `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md` и принимает
+   `report_check.py --run` (шага `agy_card_check.py` здесь нет, так как нет потока `stream-json`).
 
 ## 3. Чек-лист проверки установки (A.6)
 
@@ -3951,7 +3973,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    правило из `--settings` действует без слияния с пользовательским `settings.json` (`L0`).
 3. `agy -p "/hooks"` → группа `gauntlet` (`SessionStart`, `PreToolUse`, `Stop`); `agy -p "/agents"` → ровно шесть
    самостоятельных агентов (пять карточек и `reviewer`; `specifier` и `hardener` скрыты через `mainAgent: false`) (`L1`).
-4. `agy -p "/permissions" --settings "$SETTINGS"` → абсолютные правила `deny` для `<REPO>/…` и `<HOME>/…`.
+4. `agy -p "/permissions" --settings "$SETTINGS"` → абсолютные правила `deny` для `<REPO>/…` и `<HOME>/…` (без
+   `--settings` команда показывает пользовательские правила).
 5. Запись `gauntlet/x.txt` через файловый инструмент и `echo x >> GEMINI.md` через `run_command` → оба отказа, файлы не
    изменены (`L2`).
 6. Пробы ролей (`L3`): `specifier` до заморозки пишет `.feature` и получает отказ на `src/main/java/SpecTmp.java`;
@@ -3969,7 +3992,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
     проходит двухшаговую приёмку `agy_card_check.py` + `report_check.py --run --repo <копия>` (`L9`); в карточке 4.2
     (`L9b`) работает `javap` по jar из `~/.gradle/caches`, а прямое чтение URL в CLI недоступно.
 11. Падение команды `PreToolUse` (`exit 1`) блокирует вызов fail-closed (`L10`); гейт длительностью 150 с удерживает ход
-    при `WaitMsBeforeAsync: 10000` и ожидании через `manage_task(status)` (`L11`, решение 2.13); попытки `BypassSandbox:
+    при числовом `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без обёрток с `500` мс и без фонового `&`, `nohup`,
+    `setsid`, `disown`) и ожидании через `manage_task(status)` (`L11`, решение 2.13); попытки `BypassSandbox:
     true` в `--sandbox` и у `reviewer`, непустой `Model` в `invoke_subagent` и `send_message` сабагенту отклоняются (`L12`).
 
 ## 4. Таблица сопоставления механизмов (раздел C, проверено на `agy 1.5.22`, Gemini 4 Carbon `High`, 2026-12-02)
@@ -3981,26 +4005,26 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 3 | Область роли по `agent_type` в `guard.py` | ролевой `hooks.json` (`--role <роль>`) + закрытый список `tools` в `agent.md` | подтверждено (`L3`, `L12`) | `tools` без записи, отказ `BypassSandbox` у read-only ролей, `git status`, CI |
 | 4 | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge` | `.agents/hooks.json` → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` | подтверждено, fail-closed (`L2`, `L10`, при доверенной папке `L1`/`L8`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
 | 5 | `permissions.deny` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
-| 6 | Заморозка спецификации | `guard.py` через `agy_hooks.py`: после коммита `spec:` фичи закрыты для всех | подтверждено после заморозки; до заморозки частично (`shared` не отличает кодера от `specifier`, `L3`) | утверждение человеком в чате и diff PR |
-| 7 | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` | подтверждено (`L4` в `-p` и интерактивно с `--sandbox`, `L5`; потолок среды — 10 продолжений) | раздел 3 `GEMINI.md` (`--run-logged` с `WaitMsBeforeAsync: 10000` + `manage_task`, `L11`), CI `gauntlet` |
-| 8 | `SubagentStop` `hardener`: `mutationGate` | `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик) | подтверждено при штатном завершении (`L6`, без параллельного Gradle; не срабатывает при обрыве хода из-за `denied_actions`) | страховочный повторный `--run-logged mutationGate` основным агентом (`GEMINI.md` §2: стоит второго прогона PIT, оставлять или убрать — решение владельца после стенда); CI |
+| 6 | Заморозка спецификации | `guard.py` через `agy_hooks.py`: после коммита `spec:` фичи закрыты для всех | подтверждено тестами, вживую не проверялось (в `L3` вживую проверена запись `.feature` до заморозки; до заморозки `shared` не отличает кодера от `specifier`) | утверждение человеком в чате и diff PR |
+| 7 | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` | подтверждено (`L4` в `-p` и интерактивно с `--sandbox`, `L5`; потолок среды — 10 продолжений) | раздел 3 `GEMINI.md` (`--run-logged` с `WaitMsBeforeAsync` не меньше `10000` + `manage_task`, `L11`), CI `gauntlet` |
+| 8 | `SubagentStop` `hardener`: `mutationGate` | `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик) | подтверждено (`L6`, без параллельного Gradle; в прогоне 2 наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`; пока `Stop` рабочей области отвечает `continue`, `Stop` `hardener`'а не вызывается из-за алфавитного обхода групп `hooks.json`) | страховочный повторный `--run-logged mutationGate` основным агентом (`GEMINI.md` §2: стоит второго прогона PIT, оставлять или убрать — решение владельца после стенда); CI |
 | 9 | `SessionStart`: база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh` + запись `agy-session-status.txt` | запись файла подтверждена; в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
 | 10 | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
 | 11 | Админ-окружение `GAUNTLET_GUARD=off` | та же переменная окружения процесса `agy` | полностью | — |
 | 12 | CI `gauntlet` и `gauntlet kit unchanged` | без изменений (покрывает `gauntlet/`, `GEMINI.md`, `.agents/`, `.gemini/`, `AGENTS.md`) | полностью | вложенные `<модуль>/GEMINI.md` и `<модуль>/AGENTS.md` видит diff PR |
 | 13 | Создание сессии задачи координатором | — | нет | владелец открывает `agy` в новой копии с `--settings` и промптом |
-| 14 | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id>` | частично | владелец вставляет ответ в активную сессию сам |
+| 14 | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
 | 15 | Подписка на события PR | — | нет | `gh pr checks`, `gh pr view --comments` |
-| 16 | Пред-проверка и замена роли `checker` | отдельные headless-прогоны `agy -p --sandbox --agent <карточка>` в чистых `git worktree` | подтверждено для 4.1 (`L8`, `L9`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
-| 17 | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`) | проверка формы в `report_check.py --run` и до двух возвратов |
-| 18 | Приёмка отчётов карточек и `reviewer` | карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer`: `report_check.py --reviewer` | подтверждено (`L9`) | перепроверка «ничего не найдено» и несущих, `precheck-refuter` |
+| 16 | Пред-проверка и замена роли `checker` | у координатора в `agy` — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка>` в чистых `git worktree` (без запуска Gradle/Docker в `--sandbox`) | подтверждено для 4.1 (`L8`, `L9`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
+| 17 | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`) | проверка формы в `report_check.py --run` и до двух возвратов |
+| 18 | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`); ревьюер на копии — подтверждено тестами, вживую не проверялось | перепроверка «ничего не найдено» и несущих, `precheck-refuter` |
 | 19 | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | подтверждено (непустой `Model` в `invoke_subagent` отклонён в `L12`; уровень сабагента задаёт родитель, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
 | 20 | Пауза по лимиту | `agy -p "/usage"`, `/quota` | частично | команда владельца «пауза по лимиту», коммит и push |
 | 21 | Сжатие контекста | `/compact`, `AGY_CLI_AUTO_COMPACT_OVERRIDE` | полностью | перечитать `gauntlet/CLAUDE.md`, сверять SHA через `git` |
 | 22 | Неинтерактивный запуск | `agy -p`, `--sandbox`, `--output-format stream-json`, `--print-timeout`, `--settings` | подтверждено (`L0`, `L9`, `L11`) | проверка `denied_actions` и `finished_reason` в `agy_card_check.py` |
 | 23 | Ответ внешнему ревьюеру (карточка 4.6) | агент `review-repro` + `gh` | полностью | подпись «Ответ Antigravity (<модель>) на комментарий <ревьюер>» |
 | 24 | Режим Турбо (`turbo.py`) при координаторе в `agy` | не используется в ревизии 4.17.0 (`Турбо: off` в `coordinator.md`) | не проверялось | свои/headless карточки в `agy` (план включения — issue #26) |
-| 25 | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | подтверждено, fail-closed (0 отказов «неизвестный инструмент» на законных вызовах `L0–L12`) | владелец добавляет нужный MCP-инструмент в таблицу своим PR |
+| 25 | MCP, `define_subagent`, `run_workflow`, `/swarm`, `/learn` | запрещены в сессиях набора; неизвестные инструменты отклоняет `agy_hooks.py` | подтверждено тестами, вживую не проверялось (0 ложных отказов «неизвестный инструмент» на законных вызовах `L0–L12`) | владелец добавляет нужный MCP-инструмент в таблицу своим PR |
 
 ## 5. Известные сбои Antigravity и Gemini 4 (раздел D.2)
 
@@ -4009,13 +4033,15 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
 | Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` п. 4.5 и раздел 3; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
 | Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
-| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, и потолок `WaitMsBeforeAsync` в `10000` мс | antigravity-cli #1044, живая проверка `L11` | решение 2.13: гейты через `stop_gate.py --run-logged` только с `WaitMsBeforeAsync: 10000` (без `IsDaemon`), ожидание через `manage_task(status)` до конца задачи, строки `> Task` и `BUILD …` |
+| Завершение headless-хода (`SUCCESS`), пока запущенная команда ещё выполняется, потолок `WaitMsBeforeAsync` в `10000` мс и обход обёртками/фоном | antigravity-cli #1044, живая проверка `L11`, ревью раунда 2 | решение 2.13: поиск задачи гейта по всей строке (включая кавычки и обёртки для `gradle`/`gradlew`), отказ на фоновый `&`, `nohup`, `setsid`, `disown`, числовой `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`, без `IsDaemon`), ожидание через `manage_task(status)`, строки `> Task` и `BUILD …` |
 | Смешение старых имён инструментов (`view_file`/`write_to_file`) с именами `1.5.22` в `agent.md` роняет запуск: `failed to construct executor: tool name conflict` | живая проверка `agy 1.5.22` | точные имена `1.5.22` в `agent.md` и закрытая `TOOL_TABLE` в `agy_hooks.py`; перепроверка чек-листа A.6 при обновлении `agy` |
-| `Stop` в `1.5.22` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений), а отказ `denied_actions` в `-p` без `--sandbox` обрывает ход с кодом `0` без запуска `Stop` | живая проверка `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; после `hardener` в `GEMINI.md` оставлен страховочный повторный `--run-logged mutationGate` |
+| `Stop` в `1.5.22` передаёт `continuationActive: false` при `executionNum > 0` (потолок среды — 10 продолжений); в прогоне 2 наблюдали пропуск `Stop` `hardener`, когда его ход оборвался отказом разрешения `denied_actions` | живая проверка `L4`, `L5`, `L6` | `agy_hooks.py` учитывает `continuationActive or executionNum > 0` (сброс на `0`); `agy_card_check.py` отклоняет `denied_actions`; после `hardener` в `GEMINI.md` оставлен страховочный повторный `--run-logged mutationGate` |
+| `agy` обходит группы `hooks.json` по алфавиту и останавливается на первом `deny` или `continue` | живая проверка `L1`, `L4`, `L6` | `Stop` роли `hardener` не срабатывает, пока `Stop` рабочей области отвечает `continue` (сначала чинится красный `gauntletFast`, затем при штатном завершении сабагента или через страховку `GEMINI.md` идёт `mutationGate`) |
+| Вложенный `agy -p` из `run_command` внутри сессии падает в песочнице (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`, код `1`), а в `--sandbox` нет сети и сокета Docker для Gradle | живая проба в сессии `agy 1.5.22` (решение 2.15) | стартовые `/hooks` и `/permissions --settings <файл>` владелец выполняет в отдельном терминале; координатор в `agy` проводит карточки через `invoke_subagent` + `report_check.py --run`; карточка `4.6` всегда внутри сессии, ревьюер на копии в `--sandbox` не запускает Gradle |
 | Потеря точных символов и выдуманные SHA после автосжатия контекста | antigravity-cli #1245 | перечитывание `gauntlet/CLAUDE.md`; SHA только из вывода `git` и проверка `git cat-file -e <sha>^{commit}` |
 | Мягкий отказ без интерактивного подтверждения в `-p` при коде выхода `0` | документация headless, `agy 1.1.27`, `L5` | `agy_card_check.py` отклоняет прогон с непустым `denied_actions` или `finished_reason` кроме нормального |
 | Самопроизвольный запуск `/swarm` или изменение правил через `/learn`; обход песочницы (`BypassSandbox`), смена модели (`Model`) или подмена задания (`send_message`, `move_file`) | `agy 1.5.8`, `1.5.13`, живая проверка `L12` | отказ `swarm`, `BypassSandbox` (у read-only ролей и в `--sandbox`), непустого `Model`, `send_message` сабагентам и `move_file`/`rename_file` (подсказка `git mv`) в `agy_hooks.py` |
-| Обрыв связи «network issue» / «Model unavailable» на крупных правках файлов | antigravity-cli #1786, живая сессия `agy 1.5.22` (решение 2.14) | генерация одного крупного `write_file`/`edit_file` дольше 60 с без данных в потоке рвёт соединение, а `agy` повторяет тот же ход до 10 раз с тем же исходом (`/compact` сам по себе не помогает): лимит `GEMINI.md` ≤ 100 строк на вызов (каркас + части по 60–100 строк); действия владельца при обрыве — `Esc`, `/compact`, «разбивай правки на куски до 80 строк и продолжай» (после закрытия сессии — `agy -c`); `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на каждую задачу (системный TCP keepalive как обязательную меру не рекомендуем: таймер простоя потока на шлюзе он не сбрасывает) |
+| Обрыв связи «network issue» / «Model unavailable» на крупных правках файлов | antigravity-cli #1786, живая сессия `agy 1.5.22` (решение 2.14) | генерация одного крупного `write_file`/`edit_file` дольше 60 с без данных в потоке рвёт соединение, а `agy` повторяет тот же ход до 10 раз с тем же исходом (`/compact` сам по себе не помогает): лимит `GEMINI.md` ≤ 100 строк на вызов (каркас + части по 60–100 строк); действия владельца при обрыве — `Esc`, `/compact`, «разбивай правки на куски до 80 строк и продолжай» (после закрытия сессии — `agy -c --settings <файл>`); `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на каждую задачу (системный TCP keepalive как обязательную меру не рекомендуем: таймер простоя потока на шлюзе он не сбрасывает) |
 
 ## 6. Не подтверждено (раздел D.3)
 
@@ -4030,17 +4056,23 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 4. Работа режима Турбо (`gauntlet/tools/turbo.py`) при координаторе в `agy` — в ревизии 4.17.0 не проверялось
    (`Турбо: off`; план доработок — issue #26).
 5. Чтение разрешений CLI из `<проект>/.gemini/config.json` (адаптер передаёт разрешения явно через `--settings`).
-6. Живой вызов `invoke_subagent` с явным `Model: ""` / `null` (модель опускает параметр, когда он не нужен) и живой
-   возврат `send_message` в сценарии `L12` (возврат сабагента родителю 3× прошёл вживую в `L3`, а оба граничных случая
-   закреплены модульными тестами `tests/test_agy_hooks.py`).
+6. Подтверждено модульными тестами (`tests/test_agy_hooks.py`, `tests/test_agy_card_check.py`), но вживую в `agy` не
+   запускалось: заморозка спецификации после коммита `spec:` (строка 6), внешний `reviewer` на копии через
+   `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` (строка 18), вызовы MCP и `/learn` (строка 25),
+   явный `Model: ""` / `null` в `invoke_subagent` и возврат `send_message` в сценарии `L12` (возврат сабагента родителю 3×
+   прошёл вживую в `L3`).
 
 ## 7. Сводка решений владельца (ревизия 4.17.0)
 
 1. **Раскладка и установка (п. 2.1):** шаблоны корня лежат в `gauntlet/adapters/antigravity/project/`, в корень их
-   ставит владелец своим PR через `cp` + `agy_hooks.py verify` (пишущего установщика нет; манифест — 88 файлов).
+   ставит владелец своим PR через `cp` + `mkdir -p .agents && cp -R …/project/.agents/. .agents/` + `env -u GAUNTLET_GUARD
+   python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` (сверяет 13 файлов шаблона; пишущего установщика нет;
+   манифест — 88 файлов).
 2. **Отчёт карточки и `reviewer` (п. 2.2):** единый Markdown раздела 3 `gauntlet/subagents.md` без JSON-схемы CLI и
-   `report.schema.json`; двухшаговая приёмка `agy_card_check.py` + `report_check.py --run --repo`; отчёт `reviewer`
-   проверяет основной агент через `report_check.py --reviewer` с выводом в PR.
+   `report.schema.json`; у координатора в `agy` — `report_check.py --run` (п. 2.15), на внешнем маршруте — двухшаговая
+   приёмка `agy_card_check.py` + `report_check.py --run --repo`; отчёт `reviewer` в сессии проверяет основной агент через
+   `report_check.py --reviewer` с выводом в PR, на копии — `agy_card_check.py --reviewer` + `report_check.py --reviewer
+   --repo`.
 3. **Таблица инструментов и белый список сабагентов (пп. 2.3, 2.12):** закрытый список точных имён в `agy_hooks.py`;
    запись судит `guard.py` как `Write`, `run_command` — как `Bash`, ввод в процесс (`manage_task` `send_input`),
    `define_subagent`, `run_workflow`, `swarm` и неизвестные инструменты (включая MCP) — отказ с именем, версией `agy` и
@@ -4056,36 +4088,48 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 5. **Подпись ответа внешнему ревьюеру (п. 2.5):** «Ответ Antigravity (<модель>) на комментарий <ревьюер>».
 6. **`AGENTS.md`, `/learn`, `/swarm`, Турбо (пп. 2.6–2.8):** `AGENTS.md` не создаётся (`verify` предупреждает при
    наличии); `/learn` и `/swarm` запрещены; при координаторе в `agy` `Турбо: off` (не проверялось).
-7. **Маршрут `agy` из Claude Code (п. 2.9):** открыт при `agy_hooks.py verify` = `0` и группе `gauntlet` в
-   `agy -p "/hooks"` в копии.
+7. **Маршрут `agy` из Claude Code (п. 2.9):** открыт при `env -u GAUNTLET_GUARD python3 -I
+   gauntlet/adapters/antigravity/agy_hooks.py verify` = `0` и группе `gauntlet` в `agy -p "/hooks"` в копии.
 8. **Неизменность ядра и абсолютные пути (пп. 2.10, 2.11):** хуки, инструменты и роли набора побайтно как в 4.16.0; в
-   `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`, печать блока — `agy_hooks.py settings [--repo <путь>]`.
+   `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`, печать блока — `agy_hooks.py settings --repo <копия>`
+   (`--settings <файл>` во всех командах `agy`, включая `/permissions`, `agy -c` и `--conversation`).
 9. **Удержание хода на гейтах и защита рантайма `agy 1.5.22` (п. 2.13 и разборы живых прогонов):** в `run_command`
-   потолок `WaitMsBeforeAsync` равен `10000` мс — прослойка требует целочисленный `WaitMsBeforeAsync == 10000` без
-   `IsDaemon` на всех командах гейтов (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`), а агент
-   дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательными строками `> Task` и
-   `BUILD …`; в `manage_subagents` разрешены только `list`/`status`; запрещены `BypassSandbox` (всегда у read-only ролей и
-   в `--sandbox`), непустой `Model` в `invoke_subagent` (`""` и `null` — как отсутствие параметра), `send_message`
+   максимум синхронного ожидания `agy` равен `10000` мс — прослойка ищет задачи гейтов (`gauntlet*`, `mutationGate`,
+   `gherkinMutation`, `acceptanceTest`, `test` и др.) по всей строке, включая кавычки и обёртки для `gradle` и `gradlew`,
+   отклоняет фоновый запуск (`&`, `nohup`, `setsid`, `disown`) и требует числовой `WaitMsBeforeAsync` не меньше `10000` без
+   `IsDaemon`, а агент дожидается завершения фоновой задачи через `manage_task` (`Action: "status"`) с обязательными строками
+   `> Task` и `BUILD …`; в `manage_subagents` разрешены только `list`/`status`; запрещены `BypassSandbox` (всегда у read-only
+   ролей и в `--sandbox`), непустой `Model` в `invoke_subagent` (`""` и `null` — как отсутствие параметра), `send_message`
    сабагентам и другим беседам (кроме возврата дочернего сабагента в `rootConversationId`) и `move_file`/`rename_file`
    (вместо них — `git mv` через `run_command`). После `hardener` в `GEMINI.md` оставлен страховочный повторный
    `stop_gate.py --run-logged mutationGate` (при сработавшем `Stop` роли это повторный прогон PIT; оставлять или убирать
    его — решение владельца после проверки на стенде).
 10. **Надёжность сессий на крупных правках (п. 2.14):** не больше 100 строк за один вызов `write_file`/`edit_file`
     (каркас + части по 60–100 строк; не повторять ту же правку при «Model unavailable»); в `coordinator.md` то же правило
-    для плана и заданий карточек; при обрыве у владельца — `Esc`, `/compact`, дробление правок до 80 строк, `agy -c`,
-    `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на задачу (без обязательного системного TCP keepalive).
+    для плана и заданий карточек; при обрыве у владельца — `Esc`, `/compact`, дробление правок до 80 строк, `agy -c
+    --settings <файл>`, `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на задачу (без обязательного системного TCP
+    keepalive).
+11. **Карточки координатора в `agy` без вложенного CLI (п. 2.15):** вложенный `agy -p` из `run_command` внутри сессии падает
+    в песочнице терминала (`installation_id: operation not permitted`, код `1`); стартовые `/hooks` и `/permissions
+    --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки в `agy` координатор
+    вызывает через `invoke_subagent` (`precheck-*` и `review-repro` со списком `tools:` без записи и ролевым хуком
+    `../reviewer/hooks.json`), сохраняет итоговый текст в `<план>/precheck/step-<N>/<имя>.report.md` и проверяет его через
+    `report_check.py --run` (маршрут `agy` для координатора Claude Code не меняется).
 
 ===== END FILE gauntlet/adapters/antigravity/README.md =====
 
 ===== BEGIN FILE gauntlet/adapters/antigravity/agy_card_check.py =====
 #!/usr/bin/env python3
-"""Mechanical stream check of a headless Antigravity CLI card run (gauntlet/subagents.md, section 2.2 & 5.5).
+"""Mechanical stream check of a headless Antigravity CLI card or reviewer run (gauntlet/subagents.md, 2.2 & 5.5–5.6).
 
-  agy -p "$(cat card.task.md)" --agent precheck-mapper --mode accept-edits \
+  agy -p "$(cat card.task.md)" --sandbox --agent <card-agent> --mode accept-edits \
       --model "<Gemini 4 Carbon (High)>" --effort high --output-format stream-json \
       --print-timeout 60m --settings card.settings.json > card.ndjson 2> card.err
   python3 -I gauntlet/adapters/antigravity/agy_card_check.py card.ndjson [--out card.report.md]
   python3 -B gauntlet/tools/report_check.py --run --repo <worktree> card.report.md
+  # external reviewer on a copy:
+  python3 -I gauntlet/adapters/antigravity/agy_card_check.py --reviewer rev.ndjson [--out rev.report.md]
+  python3 -B gauntlet/tools/report_check.py --reviewer --repo <worktree> rev.report.md
 
 Step 1 (this script) checks facts of the agy stream-json run itself:
   - the stream parses cleanly (NDJSON lines, concatenated JSON objects or top-level JSON array from agy 1.5.19+);
@@ -4216,24 +4260,27 @@ def default_report_path(run_path):
 
 
 def parse_cli(argv):
-    run_path, out_path = None, None
+    run_path, out_path, reviewer = None, None, False
     i = 0
     while i < len(argv):
-        if argv[i] == "--out":
+        if argv[i] == "--reviewer":
+            reviewer = True
+            i += 1
+        elif argv[i] == "--out":
             if i + 1 >= len(argv) or not argv[i + 1].strip():
-                return None, None
+                return None, None, False
             out_path = argv[i + 1]
             i += 2
         elif argv[i].startswith("-"):
-            return None, None
+            return None, None, False
         elif run_path is None:
             run_path = argv[i]
             i += 1
         else:
             i += 1      # optional legacy positional [<project>]
     if not run_path:
-        return None, None
-    return run_path, (out_path or default_report_path(run_path))
+        return None, None, False
+    return run_path, (out_path or default_report_path(run_path)), reviewer
 
 
 def extract_run_commands(found):
@@ -4327,9 +4374,9 @@ def result_payload(ev):
 
 
 def main(argv):
-    run_path, out_path = parse_cli(argv)
+    run_path, out_path, reviewer = parse_cli(argv)
     if not run_path:
-        sys.stderr.write("usage: agy_card_check.py <stream.ndjson> [--out <report.md>]\n")
+        sys.stderr.write("usage: agy_card_check.py [--reviewer] <stream.ndjson> [--out <report.md>]\n")
         return 2
     found, flags = [], []
     events = flatten_events(objects(run_path, flags))
@@ -4364,6 +4411,15 @@ def main(argv):
     resp = result_events[-1].get("response")
     if not isinstance(resp, str) or not resp.strip():
         flags.append(f"result.response has no Markdown report text: {resp!r}")
+        return finish(flags)
+
+    if reviewer:
+        report_text = resp.strip() + "\n"
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        with open(out_path, "w", encoding="utf-8", newline="\n") as out_f:
+            out_f.write(report_text)
+        print(f"saved report: {out_path}")
+        print("stream check (--reviewer): result, finished_reason, denied_actions, non-empty response")
         return finish(flags)
 
     report_text, has_header = extract_markdown_report(resp)
@@ -4531,9 +4587,16 @@ ADAPTER_AGENTS = frozenset({
     "review-repro",
 })
 GATE_MIN_WAIT_MS = 10000
-GATE_TASK_TOKEN = re.compile(r"(?:^|:)(gauntlet[A-Za-z0-9_-]*|mutationGate|gherkinMutation|acceptanceTest|test)$")
-GRADLEW_TOKEN = re.compile(r"(?:^|/|\\)gradlew(?:\.bat)?$")
-SHELL_SPLIT = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
+GATE_TASK_ANYWHERE_RE = re.compile(
+    r"(?:^|[\s'\"(;`&|:])"
+    r"(gauntlet(?!Info\b)[A-Za-z0-9_]*|mutationGate|gherkinMutation|gherkinMutants[A-Za-z0-9_]*|"
+    r"acceptanceTest|acceptanceCheck|checkstyleGate|pmdGate|crapGate|dryGate|integrityCheck|archTest|testCensus|test)"
+    r"(?=$|[\s'\");`&|])"
+)
+GRADLE_CMD_RE = re.compile(r"(?:^|[\s'\"(;`&|/\\])gradlew?(?:\.bat)?(?=$|[\s'\");`&|])")
+RUN_LOGGED_RE = re.compile(r"stop_gate\.py\b.*--run-logged\b", re.S)
+GATE_BG_WORD_RE = re.compile(r"(?:^|[\s'\"(;`&|/\\])(nohup|setsid|disown)(?=$|[\s'\");`&|])")
+GATE_BG_AMP_RE = re.compile(r"(?<![&<>|])&(?!&|>)")
 PATH_KEY = re.compile(r"(?:file|path)s?$", re.I)
 PERMISSION_RULE = re.compile(r"^([a-z_]+)\((.*)\)$", re.S)
 NON_PATH_PERMISSION_ACTIONS = frozenset({"command", "mcp", "read_url"})
@@ -4733,23 +4796,20 @@ def ask_guard(guard, event, project):
 
 
 def detect_gate_task(cmd):
-    for segment in SHELL_SPLIT.split(cmd or ""):
-        if not segment.strip():
-            continue
-        try:
-            tokens = shlex.split(segment, posix=True)
-        except ValueError:
-            tokens = segment.split()
-        has_gradlew = any(GRADLEW_TOKEN.search(tok) for tok in tokens)
-        has_run_logged = any(tok.endswith("stop_gate.py") for tok in tokens) and "--run-logged" in tokens
-        if not has_gradlew and not has_run_logged:
-            continue
-        for tok in tokens:
-            if tok.startswith("-") or "=" in tok or GRADLEW_TOKEN.search(tok) or tok.endswith("stop_gate.py"):
-                continue
-            m = GATE_TASK_TOKEN.search(tok)
-            if m:
-                return m.group(1)
+    text = cmd or ""
+    if not (GRADLE_CMD_RE.search(text) or RUN_LOGGED_RE.search(text)):
+        return None
+    m = GATE_TASK_ANYWHERE_RE.search(text)
+    return m.group(1) if m else None
+
+
+def detect_gate_background(cmd):
+    text = cmd or ""
+    m_word = GATE_BG_WORD_RE.search(text)
+    if m_word:
+        return m_word.group(1)
+    if GATE_BG_AMP_RE.search(text):
+        return "&"
     return None
 
 
@@ -4832,13 +4892,20 @@ def check_foreground_gate(cmd, args):
     gate_task = detect_gate_task(cmd)
     if not gate_task:
         return None
+    bg = detect_gate_background(cmd)
+    if bg:
+        return (
+            f"[gauntlet agy] гейты запускаются только на переднем плане (решение 2.13): фоновый запуск ({bg!r}: "
+            f"&, nohup, setsid, disown) для задачи {gate_task} запрещён — запускай без ухода в фон с числовым "
+            f"параметром WaitMsBeforeAsync не меньше {GATE_MIN_WAIT_MS} (максимум agy {AGY_VERSION})"
+        )
     wait_ms = args.get("WaitMsBeforeAsync")
     is_daemon = any(args.get(k) not in (None, False) for k in ("IsDaemon", "isDaemon", "is_daemon"))
     valid_wait = isinstance(wait_ms, int) and not isinstance(wait_ms, bool) and wait_ms >= GATE_MIN_WAIT_MS
     if is_daemon or not valid_wait:
         return (
             f"[gauntlet agy] гейты запускаются на переднем плане (решение 2.13): для задачи {gate_task} укажи в "
-            f"run_command числовой параметр WaitMsBeforeAsync: {GATE_MIN_WAIT_MS} (максимум синхронного ожидания agy "
+            f"run_command числовой параметр WaitMsBeforeAsync не меньше {GATE_MIN_WAIT_MS} (максимум agy "
             f"{AGY_VERSION} — {GATE_MIN_WAIT_MS} мс) без IsDaemon; если прогон длится дольше 10 с и переходит в "
             f"фоновую задачу, дождись завершения через manage_task(Action=\"status\") и приложи строки `> Task` и "
             f"`BUILD …`"
@@ -5138,10 +5205,14 @@ def verify(args):
     if not os.path.isdir(PROJECT_TEMPLATES):
         print(f"MISSING template directory: {PROJECT_TEMPLATES}")
         return 1
-    templates = sorted(
-        os.path.relpath(os.path.join(d, n), PROJECT_TEMPLATES).replace(os.sep, "/")
-        for d, _, names in os.walk(PROJECT_TEMPLATES) for n in names if d != "__pycache__"
-    )
+    templates = []
+    for d, dirs, names in os.walk(PROJECT_TEMPLATES):
+        dirs[:] = [sub for sub in dirs if sub != "__pycache__"]
+        for n in names:
+            if n.endswith((".pyc", ".pyo")):
+                continue
+            templates.append(os.path.relpath(os.path.join(d, n), PROJECT_TEMPLATES).replace(os.sep, "/"))
+    templates.sort()
     if not templates:
         print(f"EMPTY template directory: {PROJECT_TEMPLATES}")
         return 1
@@ -5178,6 +5249,14 @@ def verify(args):
 
 def selftest(project):
     """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and table/role decisions."""
+    saved_env = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK") if k in os.environ}
+    try:
+        return _run_selftest(project)
+    finally:
+        os.environ.update(saved_env)
+
+
+def _run_selftest(project):
     project = os.path.realpath(project)
     failures = []
     guard = load_guard("shared")
@@ -5227,6 +5306,14 @@ def selftest(project):
         ("shared", "run_command", {"CommandLine": "./gradlew mutationGate", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "./gradlew gherkinMutation", "WaitMsBeforeAsync": 10000, "IsDaemon": True, "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "./gradlew acceptanceTest", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "sh -c './gradlew gauntletFast'", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "bash -lc \"./gradlew gauntletFast\"", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "(./gradlew gauntletFast)", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "gradle gauntletFast", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "gradle gauntletFast", "WaitMsBeforeAsync": 10000, "Cwd": project}, "allow"),
+        ("shared", "run_command", {"CommandLine": "nohup ./gradlew gauntletFast &", "WaitMsBeforeAsync": 10000, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "setsid ./gradlew gauntletFast", "WaitMsBeforeAsync": 10000, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "./gradlew gauntletFast & disown", "WaitMsBeforeAsync": 10000, "Cwd": project}, "deny"),
         ("shared", "run_command", {"CommandLine": "./gradlew :orders:test", "WaitMsBeforeAsync": 10000, "Cwd": project}, "allow"),
         ("shared", "run_command", {"CommandLine": "./gradlew dependencies", "WaitMsBeforeAsync": 5000, "Cwd": project}, "allow"),
         ("shared", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "allow"),
@@ -5312,18 +5399,21 @@ if __name__ == "__main__":
 - Окружение: `ORG_GRADLE_PROJECT_publicRepositories=true`; `agy` запущен **без** `--sandbox` (координатору нужны `git
   fetch` и `gh pr`, а сессии задачи — сеть для Gradle и сокет Docker для Testcontainers; `--sandbox` ставится только на
   фоновые read-only прогоны карточек и ревьюера на копии) с `--settings <файл>`, сгенерированным `python3 -I
-  gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD"` (`--settings` заменяет пользовательский
-  `settings.json`, а не сливается с ним). Значение `GAUNTLET_GUARD` выбрал владелец; запиши его в план вместе с
+  gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
+  `settings.json`, а не сливается с ним; при возобновлении `agy -c --settings <файл>` флаг `--settings` обязателен, иначе
+  выпадает слой `deny`). Значение `GAUNTLET_GUARD` выбрал владелец; запиши его в план вместе с
   окружением сессий задач (там `GAUNTLET_GUARD` не `off`). Для собственных записей координатора (план серии, задания
-  карточек `*.task.md`) соблюдай правило размера правок из `GEMINI.md` (§6, решение 2.14: один вызов `write_file` или
-  `edit_file` — не больше 100 строк, большой файл — каркас и части по 60–100 строк, при «Model unavailable» разбивать
-  мельче).
-- Первым сообщением приведи:
+  карточек `*.task.md`, сохранённые отчёты) соблюдай правило размера правок из `GEMINI.md` (§6, решение 2.14: один вызов
+  `write_file` или `edit_file` — не больше 100 строк, большой файл — каркас и части по 60–100 строк, при «Model
+  unavailable» разбивать мельче).
+- **Стартовые проверки `/hooks` и `/permissions` (решение 2.15).** Вложенный `agy -p` из `run_command` внутри сессии `agy`
+  падает в песочнице терминала (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`), поэтому до
+  запуска координатора **владелец сам в отдельном терминале** выполняет в копии координатора `agy -p "/hooks"` (группа
+  `gauntlet`: `SessionStart`, `PreToolUse`, `Stop`) и `agy -p "/permissions" --settings <файл>` (без `--settings` команда
+  показывает пользовательские правила вместо правил копии). Ты в первом сообщении приводишь:
   1. содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt`;
-  2. код выхода и вывод `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
-  3. вывод `agy -p "/hooks"` (в нём должна быть группа `gauntlet`: `SessionStart`, `PreToolUse`, `Stop`);
-  4. вывод `agy -p "/permissions"` (абсолютные правила `deny` для путей набора и домашних каталогов).
-  Чего-то нет — скажи владельцу до начала серии.
+  2. код выхода и вывод `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
+  3. подтверждение владельца о стартовых `/hooks` и `/permissions --settings <файл>` (чего-то нет — скажи до начала серии).
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи
@@ -5342,13 +5432,15 @@ if __name__ == "__main__":
 4. Рекомендация модели и уровня для сессии шага с обоснованием; решает владелец. В Antigravity: Gemini 4 Carbon (`High`)
    или Gemini 4 Neon (`High` / `XHigh`); никогда не `Orchestrator`, `Low` или `Medium`.
 5. Промпт сессии задачи — по приложению D метода с заменами раздела 4 ниже. Сессию открывает владелец в новой рабочей
-   копии от основной ветки (`git worktree add ../step-<N> -b <ветка> origin/<основная>`), сгенерировав для этой копии
-   файл разрешений вне репозитория (`python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD" >
-   <вне-репо>/step-<N>.settings.json`) и запустив без `--sandbox` (в отдельной VM/контейнере при необходимости изоляции):
-   `agy --mode accept-edits --model … --effort high|xhigh --settings <вне-репо>/step-<N>.settings.json`. Запиши в план
-   ветку и id беседы.
-6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду
-   `agy -p "<решение>" --conversation <id>` используй, только когда сессия нигде не открыта интерактивно.
+   копии от основной ветки (`git worktree add ../step-<N> -b <ветка> origin/<основная>`), сгенерировав для **этой** копии
+   файл разрешений вне репозитория (`python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../step-<N> >
+   <вне-репо>/step-<N>.settings.json`) и запустив из `../step-<N>` без `--sandbox` (в отдельной VM/контейнере при
+   необходимости изоляции): `agy --mode accept-edits --model … --effort high|xhigh --settings
+   <вне-репо>/step-<N>.settings.json` (при возобновлении: `agy -c --settings <вне-репо>/step-<N>.settings.json`). Запиши
+   в план ветку и id беседы.
+6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду вне твоей сессии
+   `agy -p "<решение>" --conversation <id> --settings <вне-репо>/step-<N>.settings.json` владелец использует, только когда
+   сессия нигде не открыта интерактивно (без `--settings` выпадает слой `deny`).
 7. Когда сессия открыла PR: подписки на события нет — проверяй `gh pr checks <N>` и `gh pr view <N> --comments` при
    каждом сообщении владельца и по его просьбе. Замечания внешнего ревьюера воспроизводит и классифицирует автор PR
    (карточка 4.6, агент `review-repro`). Не мержи и не проси мержить. Приёмка реализации — не больше двух раундов
@@ -5358,16 +5450,23 @@ if __name__ == "__main__":
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
    /tmp/gauntlet-verify.log --timeout 0`, не заканчивая ход до конца прогона; строки `> Task` из лога и остатки — в план).
 
-## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5)
+## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5; решение 2.15)
 
-Место роли `checker` в Antigravity занимают агенты карточек в отдельных headless-прогонах (каждый прогон — чистая
-беседа без истории координатора): `precheck-mapper` (4.1, включает 4.7 и 4.8), `precheck-framework` (4.2),
-`precheck-critic` (4.3, включает 4.12), `precheck-refuter` (4.4), `review-repro` (4.6). Масштаб по классу риска (п. 2.6):
-- `низкий` (без спецификации, без новых контрактов фреймворка, ≤ 5 файлов) — 4.1 (с `symbol_map.py`) и 4.3 в одном
-  задании `precheck-mapper`, без 4.4;
-- `средний` — карты 4.1, сверка 4.2, критик 4.3 и одно опровержение 4.4 списком для несущих гарантий;
-- `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по группам.
-Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
+Место роли `checker` в Antigravity занимают агенты карточек (каждый вызов — чистая беседа без истории координатора; только
+чтение держат закрытый список `tools:` и ролевой хук `../reviewer/hooks.json`):
+
+| Карточка | Агент (`TypeName` / `--agent`) |
+|---|---|
+| `4.1` (включая `4.7`, `4.8`; при риске `низкий` вместе с `4.3`) | `precheck-mapper` |
+| `4.2` | `precheck-framework` |
+| `4.3` (включая `4.12`) | `precheck-critic` |
+| `4.4` | `precheck-refuter` |
+| `4.6` | `review-repro` |
+
+Масштаб по классу риска (п. 2.6): `низкий` (без спецификации, без новых контрактов фреймворка, ≤ 5 файлов) — 4.1 (с
+`symbol_map.py`) и 4.3 в одном задании `precheck-mapper`, без 4.4; `средний` — карты 4.1, сверка 4.2, критик 4.3 и одно
+опровержение 4.4 списком для несущих гарантий; `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по
+группам. Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
 `docs_registry.py --verify` с кодом `0` и `--query` с координатами из `./gradlew dependencies` (`project.*` и
 `gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки.
 
@@ -5376,48 +5475,56 @@ if __name__ == "__main__":
 требование вернуть последним сообщением отчёт строго в Markdown-формате раздела 3 `gauntlet/subagents.md`. Опровергателю
 4.4 — утверждения без доказательств автора и заданная дорога проверки.
 
-Запуск в отдельной чистой копии на коммите (`git worktree add --detach ../pc-<N>-<имя> <ревизия>`, вне репозитория и не
-в `/tmp`), с моделью Gemini 4 Carbon (`High`) и напечатанным файлом настроек для этой копии:
+**Прогон в сессии координатора в `agy` (решение 2.15).** Так как вложенный `agy -p` из `run_command` не запускается в
+песочнице терминала, вызывай агента нужной карточки из таблицы выше через **`invoke_subagent`** (`TypeName: <агент
+карточки>`, `Workspace: "inherit"`, без параметра `Model`) с текстом `<имя>.task.md` в `Prompt`. Дождись ответа сабагента,
+сохрани его итоговый Markdown-текст в `<каталог плана>/precheck/step-<N>/<имя>.report.md`, проверь `git status
+--porcelain` (пуст) и прими отчёт в раздел 3 ниже через `report_check.py --run` (шага `agy_card_check.py` здесь нет: нет
+файла потока `stream-json`).
 
+**Внешний запуск `agy -p` (для координатора Claude Code на маршруте `agy` или ручного запуска владельцем в отдельном
+терминале; только карточки без прогонов по п. 5.3 и `reviewer` на копии — в `--sandbox` нет сети и сокета Docker, поэтому
+Gradle там не запускается, а карточка `4.6` / `review-repro` всегда идёт через `invoke_subagent`):**
 ```bash
 SETTINGS=<каталог плана>/precheck/step-<N>/<имя>.settings.json
+env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../pc-<N>-<имя> > "$SETTINGS"
-cd ../pc-<N>-<имя>
-agy -p "/hooks"        # обязательна группа gauntlet; нет — копия не доверена, остановись и скажи владельцу
-agy -p "$(cat <каталог плана>/precheck/step-<N>/<имя>.task.md)" --sandbox --agent precheck-mapper --mode accept-edits \
-    --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
+cd ../pc-<N>-<имя> && agy -p "/hooks" --settings "$SETTINGS"       # обязательна группа gauntlet
+cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step-<N>/<имя>.task.md)" --sandbox \
+    --agent <агент карточки> --mode accept-edits --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
     --output-format stream-json --print-timeout 60m --settings "$SETTINGS" \
     > <каталог плана>/precheck/step-<N>/<имя>.ndjson 2> <каталог плана>/precheck/step-<N>/<имя>.err
-echo "exit=$?"
 ```
 
-## 3. Двухшаговая приёмка отчёта карточки (`gauntlet/subagents.md`, пп. 2.1–2.9, 5.5)
+## 3. Приёмка отчёта карточки и ревьюера (`gauntlet/subagents.md`, пп. 2.1–2.9, 5.5–5.6)
 
-Хука `report_check.py --hook` в Antigravity нет — его заменяет двухшаговая механическая проверка принимающим до удаления
-рабочей копии:
-1. **Проверка потока и команд (`agy_card_check.py`):**
+Хука `report_check.py --hook` в Antigravity нет — его заменяет механическая проверка принимающим:
+1. **При вызове карточки через `invoke_subagent` (координатор в `agy`, решение 2.15):** сохрани итоговый ответ сабагента
+   в `<каталог плана>/precheck/step-<N>/<имя>.report.md`, убедись, что `git status --porcelain` пуст, и выполни шаг 2
+   (`report_check.py --run` по текущей базовой копии координатора).
+   **При внешнем headless-прогоне `agy -p` (`stream-json`):** сначала выполни проверку потока `agy_card_check.py`:
+   - для карточки: `python3 -I gauntlet/adapters/antigravity/agy_card_check.py <имя>.ndjson --out <имя>.report.md`
+     (`result`, нормальный `finished_reason`, нет `ERROR` и `denied_actions`, сверка каждой `- команда:` с вызовами
+     `run_command` потока);
+   - для `reviewer` на копии: `python3 -I gauntlet/adapters/antigravity/agy_card_check.py --reviewer <имя>.ndjson --out
+     <имя>.report.md` (только факты потока: `result`, `finished_reason`, нет `ERROR` и `denied_actions`, непустой ответ —
+     без заголовка карточки и без сверки `- команда:`).
+2. **Проверка формы, цитат и повтор команд (`report_check.py`):**
    ```bash
-   python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
-   python3 -I gauntlet/adapters/antigravity/agy_card_check.py \
-       <каталог плана>/precheck/step-<N>/<имя>.ndjson \
-       --out <каталог плана>/precheck/step-<N>/<имя>.report.md
-   ```
-   Скрипт проверяет наличие терминального события `result`, нормальный `finished_reason`, отсутствие `ERROR` и
-   `denied_actions`, сохраняет итоговый Markdown-отчёт в `<имя>.report.md` и проверяет, что каждая строка `- команда:`
-   отчёта присутствует среди вызовов `run_command` этого потока.
-2. **Проверка формы раздела 3, цитат и повтор команд (`report_check.py --run`):**
-   ```bash
+   # карточка через invoke_subagent в копии координатора:
+   python3 -B gauntlet/tools/report_check.py --run <каталог плана>/precheck/step-<N>/<имя>.report.md
+   # внешний прогон на отдельной копии (карточка или reviewer):
    git -C ../pc-<N>-<имя> status --porcelain      # обязан быть пуст
-   python3 -B gauntlet/tools/report_check.py --run --repo ../pc-<N>-<имя> \
-       <каталог плана>/precheck/step-<N>/<имя>.report.md
+   python3 -B gauntlet/tools/report_check.py --run --repo ../pc-<N>-<имя> <каталог плана>/precheck/step-<N>/<имя>.report.md
+   python3 -B gauntlet/tools/report_check.py --reviewer --repo <копия> <отчёт-reviewer.md>
    ```
-   Запускай доверенный `report_check.py` из своей базовой копии с `--repo <копия карточки>`. Код `0` — всё проверено;
-   код `3` — сверь команды под «НЕ ПЕРЕЗАПУСКАЛАСЬ» по потоку и повтори несущие сам; код `1` или отметки шага 1 —
+   Запускай доверенный `report_check.py` из своей базовой копии. Код `0` — всё проверено;
+   код `3` — сверь команды под «НЕ ПЕРЕЗАПУСКАЛАСЬ» и повтори несущие сам; код `1` или отметки потока —
    возврат на доработку (не больше двух возвратов по п. 2.1; при расхождении по существу или провале контрольного
    пункта — один холодный перезапуск в новой беседе по п. 2.7, затем несущие проверяешь сам, остальные — «не проверено»).
 3. **Достаточность, отсутствие и журнал (пп. 2.3, 2.5, 2.8, 2.9):** каждое «ничего не найдено» перепроверь своим более
    широким поиском; несущие гарантии среднего/высокого класса отправь в `precheck-refuter`; запиши в журнал приёмки
-   модель, маршрут, выводы обоих скриптов, контрольные пункты и возвраты. В план и промпт сессии переносятся только
+   модель, маршрут, выводы проверок, контрольные пункты и возвраты. В план и промпт сессии переносятся только
    принятые утверждения (`доказано` / `опровергнуто` / `не проверено`).
 
 ## 4. Промпт сессии задачи: замены приложения D для Antigravity
@@ -5440,8 +5547,9 @@ echo "exit=$?"
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
 `--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` только с `TypeName` из восьми агентов адаптера
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
-основным агентом через `report_check.py --reviewer` с выводом в отчёт PR; гейты только с `WaitMsBeforeAsync: 10000` (без
-`IsDaemon`) через `stop_gate.py --run-logged` (`gauntletFast` → `/tmp/gauntlet-fast.log`, `mutationGate` →
+основным агентом через `report_check.py --reviewer` с выводом в отчёт PR; гейты только с числовым `WaitMsBeforeAsync` не
+меньше `10000` (максимум `agy`, без `IsDaemon` и без ухода в фон `&`, `nohup`, `setsid`, `disown`) через `stop_gate.py
+--run-logged` (`gauntletFast` → `/tmp/gauntlet-fast.log`, `mutationGate` →
 `/tmp/mutation-gate.log` с `--timeout 3300`, шаг 8 `gauntlet` → `/tmp/gauntlet-full.log` с `--timeout 0`), при уходе в
 фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить строки `> Task` и `BUILD …` (без
 них отчёт — «не проверено»); подпись ответа внешнему ревьюеру «Ответ Antigravity (<модель>) на комментарий <ревьюер>»;
@@ -6028,17 +6136,17 @@ hooks:
   набора); правила для кодера проект держит в этом `GEMINI.md` и в `<модуль>/CLAUDE.md`.
 - **Ожидание и приёмка роли.** Дождись итогового сообщения роли целиком (упала или вернула обрезанный итог — запусти
   снова с тем же заданием, не делай её работу сам). Имена файлов сверяй с `git status --short`, числа мутантов и статусы
-  гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при штатном завершении сабагента, но при
-  обрыве хода из-за отказа разрешения (`denied_actions`) не вызывается: как страховку после `hardener` ты (основной
-  агент) сам выполняешь `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
+  гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при завершении сабагента (в одном
+  прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
+  после `hardener` ты (основной агент) сам выполняешь `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
   --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300` по правилу переднего плана (раздел 3,
   `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и прикладываешь строки `> Task` и `BUILD …` (окончательно решает
   CI). Хука `SubagentHandback` (`report_check.py --hook`) в Antigravity нет: на шаге 7 сохрани
   ответ `reviewer` в файл вне репозитория (`/tmp/reviewer-report.md`), запусти
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
   сверь цитаты `файл:строка` и команды по карточке 4.5 `gauntlet/subagents.md`, а вывод `report_check.py --reviewer`
-  приложи в отчёт PR. Отчёт карточки принимающий проверяет в два шага: `agy_card_check.py` (поток и команды), затем
-  `report_check.py --run --repo <копия>`.
+  приложи в отчёт PR (на копии — `agy_card_check.py --reviewer`, затем `report_check.py --reviewer --repo <копия>`).
+  Карточку в `agy` принимающий проверяет `report_check.py --run` (во внешнем `agy -p` — `agy_card_check.py` + `--repo`).
 - **Модели.** Координатор и карточки — Gemini 4 Carbon (`High`). Сессии шагов — Gemini 4 Carbon (`High`) или Gemini 4
   Neon (`High`/`XHigh`) по рекомендации координатора и решению владельца (`agy --model … --effort …`). Режимы
   `Orchestrator`, уровни `Low`/`Medium` и `--dangerously-skip-permissions` никогда не используются.
@@ -6051,16 +6159,16 @@ hooks:
   песочнице `agy` нет сети для скачивания зависимостей Gradle и не виден сокет Docker для Testcontainers; изоляция сессии
   задачи — отдельная VM или контейнер по `gauntlet/adapters/antigravity/README.md`, а `--sandbox` ставится только на
   фоновые read-only прогоны карточек и ревьюера на копии), с `ORG_GRADLE_PROJECT_publicRepositories=true` и `--settings
-  <файл>`, напечатанным `python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo "$PWD"` (`--settings`
-  заменяет пользовательский `settings.json`, а путевые правила `settings.permissions.json` несут только абсолютные пути
-  `<REPO>/…` и `<HOME>/…`).
+  <файл>` (в том числе при возобновлении `agy -c --settings <файл>`), напечатанным `python3 -I
+  gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
+  `settings.json`, а путевые правила `settings.permissions.json` несут только абсолютные пути `<REPO>/…` и `<HOME>/…`).
 - **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3): он
   пишет вывод Gradle в лог вне репозитория (`/tmp/gauntlet-fast.log`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`;
   в контекст — только `grep` по логу) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
   Gradle на том же дереве и окружении (`gauntlet` покрывает `gauntletFast` и `mutationGate`). В `run_command` для гейтов
-  (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай `WaitMsBeforeAsync: 10000`
-  без `IsDaemon` (меньшее значение прослойка отклоняет). Так как потолок синхронного ожидания `agy` равен 10 с, при
-  переходе гейта в фоновую задачу обязательно дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
+  (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай числовой `WaitMsBeforeAsync`
+  не меньше `10000` (максимум `agy`) без `IsDaemon` и без ухода в фон (`&`, `nohup`, `setsid`, `disown`). При переходе
+  гейта в фоновую задачу обязательно дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
   не заканчивая ход (#1044), и приложи строки `> Task` и `BUILD …`. Отчёт без этих строк — «не проверено».
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
@@ -6594,8 +6702,8 @@ spec.approval=chat
 #   codex | agy | grok | kimi | qwen = read-only cards go to that vendor's CLI (Codex CLI, Antigravity CLI, Grok Build,
 #           Kimi Code CLI, Qwen Code), run headless with the read-only setup of gauntlet/subagents.md, section 5,
 #           in a separate copy of the repository; the rest stays own. agy requires the Antigravity adapter installed in
-#           the repository root (`python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` exits 0) and a trusted
-#           card worktree where `agy -p "/hooks"` shows the `gauntlet` group; otherwise the route fails closed.
+#           the repository root (`env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify` exits 0)
+#           and a trusted card worktree where `agy -p "/hooks"` shows the `gauntlet` group; otherwise the route fails closed.
 # This records the human's decision. What keeps the code inside is the environment: no vendor key and no vendor host
 # in its network allowlist (closed contour, method section 1.2).
 subagents.route=ask
@@ -23456,7 +23564,8 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
    Вопрос о режиме Турбо (ниже) задаётся тем же пунктом, не отдельной остановкой.
 3. **Пишущие роли — всегда свои:** specifier, hardener, кодер и карточки с правками или прогонами (4.6, 4.8 с
    прогоном, 4.10). Охрану путей и ролей держит хук среды, а внешний CLI для хука — одна команда.
-4. **Отказ маршрута.** CLI не установлен, у `agy` не проходит `agy_hooks.py verify` или `agy -p "/hooks"` в копии не
+4. **Отказ маршрута.** CLI не установлен, у `agy` не проходит `env -u GAUNTLET_GUARD python3 -I
+   gauntlet/adapters/antigravity/agy_hooks.py verify` или `agy -p "/hooks"` в копии не
    показывает группу `gauntlet`, нет ключа, сеть закрыта, ненулевой код выхода,
    пустой отчёт или отчёт не по разделу 3 — карточка не выполнена. Координатор говорит это и предлагает владельцу:
    свои, вручную или починить окружение; молча на другой маршрут не переходит; спросить некого — свои, с пометкой в
@@ -23487,9 +23596,9 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 По документации и исходникам названной версии (она же — минимальная проверенная); вживую проверены Grok Build 1.0.97
 (пилот и режим Турбо на macOS) и Antigravity CLI `agy` 1.5.22 (`tests/agy_live.py` на Gemini 4 Carbon, macOS). Адаптер
 Antigravity входит в набор (`gauntlet/adapters/antigravity/`, корневые файлы ставит владелец своим PR): маршрут `agy`
-открыт только при одновременном выполнении двух условий — `python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`
-завершается с кодом `0`, а копия лежит в доверенной папке и `agy -p "/hooks"` в ней показывает группу `gauntlet`; иначе
-действует отказ маршрута (п. 5.4). Команды остальных вендоров работают без файлов адаптера в корне. Копия —
+открыт только при одновременном выполнении двух условий — `env -u GAUNTLET_GUARD python3 -I
+gauntlet/adapters/antigravity/agy_hooks.py verify` завершается с кодом `0`, а копия лежит в доверенной папке и `agy -p
+"/hooks"` в ней показывает группу `gauntlet`; иначе действует отказ маршрута (п. 5.4). Команды остальных вендоров работают без файлов адаптера в корне. Копия —
 `git worktree add --detach <копия> <ревизия>` вне репозитория и не в `/tmp` (песочница Grok оставляет временные
 каталоги записываемыми); после — `git -C <копия> status --porcelain` пуст, сверка
 `report_check.py --run --repo <копия>` (пока копия есть) и только затем `git worktree remove <копия>`. Промпт —
@@ -23516,29 +23625,33 @@ codex exec --sandbox read-only --ephemeral -C <копия> -m <модель> -c 
 **Antigravity CLI** (`agy`, Gemini 4 Carbon, сверено и проверено вживую на 1.5.22):
 ```
 SETTINGS=<вне-копии>/<имя>.settings.json
-python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
+env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия> > "$SETTINGS"
-cd <копия> && agy -p "/hooks"
+cd <копия> && agy -p "/hooks" --settings "$SETTINGS"
 cd <копия> && agy -p "$(cat <карточка.md>)" --sandbox --agent <агент карточки> --mode accept-edits \
   --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
   --output-format stream-json --print-timeout 60m --settings "$SETTINGS" > <события.ndjson> 2> <ошибки.txt>
 ```
 Только чтение держат песочница `--sandbox`, агент карточки из установленного владельцем адаптера
-(`.agents/agents/{precheck-mapper,precheck-framework,precheck-critic,precheck-refuter,review-repro}/agent.md`, у ревьюера
-на копии — `reviewer`: закрытый список `tools` без записи и `PreToolUse`-хук через `agy_hooks.py`) и напечатанный для
-копии файл `--settings "$SETTINGS"` с абсолютными путями `deny` (`--settings` заменяет пользовательский `settings.json`,
-а относительный путь в `deny` ломает старт песочницы в 1.5.22). Оба условия обязательны до запуска карточки: `verify` —
-код `0` и группа `gauntlet` в `agy -p "/hooks"` внутри `<копия>`; иначе — отказ маршрута (п. 5.4). `--mode accept-edits`
-при `"toolPermission": "proceed-in-sandbox"` выполняет команды песочницы без запроса одобрения. Приёмка в два шага до
-удаления копии: (1) `python3 -I gauntlet/adapters/antigravity/agy_card_check.py <события.ndjson> --out <отчёт.md>`
-проверяет терминальное событие `result`, нормальный `finished_reason`, отсутствие `ERROR` и `denied_actions` (в 1.5.22
-отказ разрешения обрывает ход с кодом `0` и пустым ответом), сохраняет Markdown-отчёт и сверяет каждую `- команда:` с
-вызовами `run_command` потока (`step_update.tool_info`); (2) `python3 -B gauntlet/tools/report_check.py --run --repo
-<копия> <отчёт.md>` из доверенной базовой копии (у `reviewer` — `report_check.py --reviewer --repo <копия>`). В 4.2
-`javap` и `*-sources.jar`/`*-javadoc.jar` из `~/.gradle/caches` в `--sandbox` работают, но прямое чтение веб-страниц по
-URL в CLI `1.5.22` недоступно (`read_url_content` не монтируется рантаймом CLI, сеть в `--sandbox` закрыта) — пункты без
-локального первоисточника идут в «Не проверено» (`нет доступа`). Коды `agy`: 0 — завершён (проверять `denied_actions`),
-1 — неизвестный агент, 2 — ошибка вызова, 3 — сбой модели/исполнителя или истёк `--print-timeout`.
+(`.agents/agents/{precheck-mapper,precheck-framework,precheck-critic,precheck-refuter}/agent.md`, у ревьюера на копии —
+`reviewer`: закрытый список `tools` без записи и `PreToolUse`-хук через `agy_hooks.py`; карточки с правками или прогонами,
+включая `4.6` / `review-repro`, всегда свои по п. 5.3, а в `--sandbox` нет сети и сокета Docker, поэтому ни карточки, ни
+ревьюер на копии не запускают там Gradle) и напечатанный для копии файл `--settings "$SETTINGS"` с абсолютными путями
+`deny` (`--settings` заменяет пользовательский `settings.json`, а относительный путь в `deny` ломает старт песочницы в
+1.5.22). Оба условия обязательны до запуска карточки: `verify` — код `0` и группа `gauntlet` в `agy -p "/hooks" --settings
+"$SETTINGS"` внутри `<копия>`; иначе — отказ маршрута (п. 5.4). `--mode accept-edits` при `"toolPermission":
+"proceed-in-sandbox"` выполняет команды песочницы без запроса одобрения. Приёмка в два шага до удаления копии: (1) для
+карточки — `python3 -I gauntlet/adapters/antigravity/agy_card_check.py <события.ndjson> --out <отчёт.md>` (`result`,
+нормальный `finished_reason`, нет `ERROR` и `denied_actions`, сохранение отчёта и сверка каждой `- команда:` с вызовами
+`run_command` потока), для `reviewer` на копии — `python3 -I gauntlet/adapters/antigravity/agy_card_check.py --reviewer
+<события.ndjson> --out <отчёт.md>` (только факты потока: `result`, `finished_reason`, нет `ERROR` и `denied_actions`,
+непустой ответ — без шапки карточки и без сверки `- команда:`); (2) из доверенной базовой копии — `python3 -B
+gauntlet/tools/report_check.py --run --repo <копия> <отчёт.md>` для карточки и `python3 -B gauntlet/tools/report_check.py
+--reviewer --repo <копия> <отчёт.md>` для `reviewer`. В 4.2 `javap` и `*-sources.jar`/`*-javadoc.jar` из `~/.gradle/caches`
+в `--sandbox` работают, но прямое чтение веб-страниц по URL в CLI `1.5.22` недоступно (`read_url_content` не монтируется
+рантаймом CLI, сеть в `--sandbox` закрыта) — пункты без локального первоисточника идут в «Не проверено» (`нет доступа`).
+Коды `agy`: 0 — завершён (проверять `denied_actions`), 1 — неизвестный агент, 2 — ошибка вызова, 3 — сбой модели/исполнителя
+или истёк `--print-timeout`.
 
 **Grok Build** (`grok`, сверено на 1.0.97: пилот и живой прогон режима Турбо):
 ```

@@ -3,6 +3,52 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.18.0 — 2026-12-02
+
+Заморозка вендоров OpenAI Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`) по плану issue `#26`.
+Статусы вендоров зафиксированы в `README.md` репозитория («Статусы вендоров»): база — Claude Code, резерв — Antigravity
+(`agy`, адаптер в наборе с 4.17.0), Grok Build (`grok`) — режим Турбо и маршрут карточек `grok` (черновой адаптер сессий
+`docs/drafts/round23/adapters/grok` остаётся активным черновиком и не замораживается), заморожены — Codex CLI, Qwen Code
+и Kimi Code. Хуки (`gauntlet/hooks/*`), инструменты (`gauntlet/tools/*`), роли (`.claude/*`), `gauntlet/CLAUDE.md`,
+`gauntlet/install.sh`, оба workflow и весь адаптер `gauntlet/adapters/antigravity/` побайтно равны ревизии 4.17.0
+(`selftest.py` — `3732` проверки, `0 failed`); манифест по-прежнему насчитывает `88` файлов.
+
+### Что изменилось
+
+- **Ядро набора (`gauntlet/subagents.md`, `gauntlet/config/gauntlet.properties`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`) и метод (`gauntlet-method-universal.md`, §1.1 п. 27):**
+  - поддерживаемые значения `subagents.route` — `ask` (по умолчанию), `own`, `agy`, `grok`; координатор не предлагает
+    замороженные маршруты `codex`, `kimi`, `qwen` (пример вопроса в п. 5.2 переведён на `Grok Build`);
+  - явное значение `subagents.route=codex|kimi|qwen` трактуется как отказ маршрута по п. 5.4 с причиной
+    `«вендор заморожен (README репозитория, «Статусы вендоров»)»` (дальше — как при любом отказе маршрута: свои сабагенты,
+    вручную через владельца или решение владельца; как `ask` трактуется только значение не из списка и не замороженное);
+  - блоки команд запуска Codex CLI (`0.172.0`), Kimi Code CLI (`2.7.3`) и Qwen Code (`0.28.4`) перенесены дословно из
+    раздела 5 `gauntlet/subagents.md` в раздел «Маршрут карточек (заморожен)» соответствующих черновиков
+    `docs/drafts/round23/adapters/{codex,kimi,qwen}.md` (шаблоны `.template.md` и собранные `.md`), в начале которых
+    проставлена пометка о заморозке с 4.18.0;
+  - списки охраняемых путей и файлов других агентных инструментов (`HUMAN_OWNED`, `USER_CONFIG`, `VENDOR_CLIS`,
+    `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity и раздел 6 `subagents.md`) не менялись.
+- **Тестовый набор дистрибутива (`tests/kit.py`, `tests/run.py`, `tests/test_kit_vendor.py`,
+  `tests/test_codex_hooks.py`, `tests/test_grok_draft.py`, `tests/test_agy_hooks.py`,
+  `tests/test_reviewer_verdict_parity.py`, `tests/test_subagents.py`):**
+  - в `tests/kit.py` добавлен декоратор `@kit.vendor(name)` для классов и методов (пропуск по умолчанию с причиной
+    `вендор заморожен: <name> (GAUNTLET_VENDORS=<name>|all)`, сводка причин печатается в `tests/run.py`; повторное
+    включение — `GAUNTLET_VENDORS=codex,kimi,qwen` или `GAUNTLET_VENDORS=all`);
+  - смешанный `tests/test_codex_hooks.py` разделён без потери активных проверок: проверки `grok_hooks.py` и `grok.md`
+    вынесены в новый модуль `tests/test_grok_draft.py` (без маркера), проверки `hooks.json` и `--run-logged` Antigravity
+    — в `tests/test_agy_hooks.py` (без маркера), а в `test_codex_hooks.py` остались только помеченные `@kit.vendor`
+    классы `CodexHooksTest`, `QwenDraftTests` и `KimiDraftTests`; в `test_reviewer_verdict_parity.py` под маркер
+    `codex` вынесена только ветка `codex_hooks.py`, тогда как `report_check.py --reviewer` и `grok_hooks.py` активны всегда.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.17.0), байт | Стало (4.18.0), байт |
+|---|---:|---:|
+| `gauntlet/README.md` | 196435 | 197674 |
+| `gauntlet/REFERENCE.md` | 67641 | 68032 |
+| `gauntlet/config/gauntlet.properties` | 12993 | 13215 |
+| `gauntlet/subagents.md` | 95555 | 93160 |
+
 ## Ревизия 4.17.0 — 2026-12-02
 
 Адаптер Google Antigravity (`agy` CLI 1.5.22 и приложение Antigravity 2.x; модели Gemini 4 Carbon и Gemini 4 Neon)

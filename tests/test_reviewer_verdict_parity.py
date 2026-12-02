@@ -315,7 +315,8 @@ class ParityTest(unittest.TestCase):
                 ok, gaps = runner.cli(text)
                 self.assertEqual(ok, expected, f"report_check --reviewer: {gaps}")
                 self.assertEqual(self.module.reviewer_report_gaps(text, runner.where), gaps, "reviewer_report_gaps()")
-                self.assertEqual(runner.codex(text), (True, None) if ok else (False, gaps), "codex_hooks.py report")
+                if kit.vendor_enabled("codex"):
+                    self.assertEqual(runner.codex(text), (True, None) if ok else (False, gaps), "codex_hooks.py report")
                 accepted, reason = runner.grok(text)
                 self.assertEqual(accepted, ok, f"grok_hooks.py report: {reason}")
                 if not ok:
@@ -348,7 +349,8 @@ class ParityTest(unittest.TestCase):
                 "в «Осмотрено» названы пути вне диффа (2): src/A.java, src/B.java",
                 "в «Осмотрено» не названы пути диффа (19): " + ", ".join(g.paths[:10]) + " … и ещё 9"]
         self.assertEqual(runner.cli(text), (False, gaps))
-        self.assertEqual(runner.codex(text), (False, gaps))
+        if kit.vendor_enabled("codex"):
+            self.assertEqual(runner.codex(text), (False, gaps))
         accepted, reason = runner.grok(text)
         self.assertFalse(accepted)
         self.assertTrue(reason.startswith(GROK_BLOCK + "; ".join(gaps) + ". "), reason)
@@ -359,7 +361,8 @@ class ParityTest(unittest.TestCase):
         self.assertEqual(len(gaps), 2, gaps)
         self.assertIn("названа база HEAD~2, а сверка идёт по настроенной базе refs/remotes/origin/main", gaps[0])
         self.assertIn(f"M={g.narrow_m}/sha256={g.narrow_sha} не совпадает с фактом M={g.m}/sha256={g.sha}", gaps[1])
-        self.assertEqual(runner.codex(narrow), (False, gaps))
+        if kit.vendor_enabled("codex"):
+            self.assertEqual(runner.codex(narrow), (False, gaps))
         accepted, reason = runner.grok(narrow)
         self.assertFalse(accepted)
         self.assertTrue(reason.startswith(GROK_BLOCK + "; ".join(gaps) + ". "), reason)
@@ -384,8 +387,10 @@ class ParityTest(unittest.TestCase):
                 by_cli.append((ok, in_work_tree))
                 # the adapters: no report is accepted, whatever its form. Outside git there is no place to count the
                 # returns either, so the subagent is let go at once with the note for the coordinator
-                for adapter, (released, note), gap in (("codex_hooks.py", runner.codex(text), codex_gap),
-                                                       ("grok_hooks.py", runner.grok(text), grok_gap)):
+                adapters = [("grok_hooks.py", runner.grok(text), grok_gap)]
+                if kit.vendor_enabled("codex"):
+                    adapters.insert(0, ("codex_hooks.py", runner.codex(text), codex_gap))
+                for adapter, (released, note), gap in adapters:
                     self.assertTrue(released and note, f"{adapter} report: {note}")
                     self.assertIn(gap, note, adapter)
                     self.assertIn(UNCOUNTED, note, adapter)
@@ -471,13 +476,15 @@ class RepositoryTest(unittest.TestCase):
                 accepted, reason = self.runner.grok(text, **places)
                 self.assertFalse(accepted, reason)
                 self.assertIn(f"{UNCHECKED}: ни workspaceRoot (", reason)
-                self.assertEqual(Runner(self, self.project.root, self.tmp, self.plain).codex(text, environ=environ), (
-                    False, [f"{UNCHECKED}: {self.plain} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)"]))
+                if kit.vendor_enabled("codex"):
+                    self.assertEqual(Runner(self, self.project.root, self.tmp, self.plain).codex(text, environ=environ), (
+                        False, [f"{UNCHECKED}: {self.plain} не лежит в рабочем дереве git («Осмотрено» не с чем сверить)"]))
         # ... and does not move the work tree the event names
         self.assertEqual(self.runner.grok(self.genuine, environ={"GIT_DIR": os.path.join(self.tmp, "no-such.git")}),
                          (True, None))
-        self.assertEqual(self.runner.codex(self.genuine, environ={"GIT_DIR": os.path.join(self.tmp, "no-such.git")}),
-                         (True, None))
+        if kit.vendor_enabled("codex"):
+            self.assertEqual(self.runner.codex(self.genuine, environ={"GIT_DIR": os.path.join(self.tmp, "no-such.git")}),
+                             (True, None))
 
     def test_grok_counts_the_returns_in_the_work_tree_of_the_event(self):
         # two returns, then the note - also when the hook was started outside git and only the event names the work tree
@@ -486,6 +493,7 @@ class RepositoryTest(unittest.TestCase):
                          [False, False, True])
         self.assertIn("«не проверено»", self.runner.grok(self.invented, "rev-counted", **places)[1])
 
+    @kit.vendor("codex")
     def test_codex_takes_the_work_tree_of_the_project_directory(self):
         for label, where in (("the top level", self.project.root),
                              ("a subdirectory", os.path.join(self.project.root, "docs"))):
@@ -513,7 +521,10 @@ class RepositoryTest(unittest.TestCase):
         os.makedirs(state, exist_ok=True)
         os.chmod(state, 0o555)
         self.addCleanup(os.chmod, state, 0o755)
-        for adapter, run in (("codex", self.runner.codex), ("grok", self.runner.grok)):
+        adapters = [("grok", self.runner.grok)]
+        if kit.vendor_enabled("codex"):
+            adapters.insert(0, ("codex", self.runner.codex))
+        for adapter, run in adapters:
             with self.subTest(adapter=adapter):
                 for _ in range(2):                                      # the same answer every time: never a loop
                     released, note = run(self.invented, f"read-only-{adapter}")
@@ -537,7 +548,10 @@ class FailClosedTest(unittest.TestCase):
         self.path = os.path.join(self.project.root, *REPORT_CHECK_REL)
 
     def assert_not_accepted(self, why):
-        for name, run in (("codex", self.runner.codex), ("grok", self.runner.grok)):
+        adapters = [("grok", self.runner.grok)]
+        if kit.vendor_enabled("codex"):
+            adapters.insert(0, ("codex", self.runner.codex))
+        for name, run in adapters:
             with self.subTest(adapter=name):
                 agent = f"{name}-{why[:8]}"
                 ok, gaps = run(self.good, agent)
@@ -552,7 +566,8 @@ class FailClosedTest(unittest.TestCase):
                 self.assertIn(UNCHECKED, note)
 
     def test_the_genuine_report_is_accepted_while_report_check_is_there(self):
-        self.assertEqual(self.runner.codex(self.good), (True, None))
+        if kit.vendor_enabled("codex"):
+            self.assertEqual(self.runner.codex(self.good), (True, None))
         self.assertEqual(self.runner.grok(self.good), (True, None))
 
     def test_missing_report_check_is_not_a_pass(self):

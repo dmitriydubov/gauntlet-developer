@@ -4,6 +4,10 @@
 Runs inside the VM as the user whose sessions it reads, the script itself on stdin:
   limactl shell --workdir / agy-gauntlet sudo -u agy-coord -H python3 - gauntlet-bench-a1 < session-digest.py
   limactl shell --workdir / agy-gauntlet sudo -u agy-exec  -H python3 - gauntlet-bench-a1 < session-digest.py
+  limactl shell --workdir / agy-gauntlet sudo -u agy-coord -H python3 - gauntlet-bench-a1 --full < session-digest.py
+
+With --full the agent text before each owner message and the last agent text of a session are printed whole, line by
+line, instead of the end of it: the questions of a coordinator or a step session word for word.
 
 It reads ~/.claude/projects/<dir>/*.jsonl of every session directory of the run repository (the coordinator copy, the
 main clone, step-<id> copies) and the subagent logs next to them, and prints per session: time span, models, owner
@@ -57,7 +61,11 @@ def refusals(content):
     return found
 
 
-def digest(path, with_dialogue):
+def block(text):
+    return "\n".join("        | " + line for line in (text or "").splitlines())
+
+
+def digest(path, with_dialogue, full=False):
     first = last = None
     models, owner_lines, hook_lines = set(), [], []
     last_agent_text = ""
@@ -91,7 +99,10 @@ def digest(path, with_dialogue):
                 said = text_of(content)
                 if entry.get("isMeta") or not said.strip() or said.lstrip().startswith(SKIP_OWNER):
                     continue
-                if with_dialogue:
+                if with_dialogue and full:
+                    owner_lines.append(f"[{ts}] AGENT (end, whole):\n{block(last_agent_text)}")
+                    owner_lines.append(f"[{ts}] OWNER: {one_line(said, OWNER_MAX)}")
+                elif with_dialogue:
                     owner_lines.append(f"[{ts}] AGENT (end): {one_line(last_agent_text, AGENT_TAIL, tail=True)}")
                     owner_lines.append(f"[{ts}] OWNER: {one_line(said, OWNER_MAX)}")
             elif kind == "attachment":
@@ -104,6 +115,8 @@ def digest(path, with_dialogue):
                                       f"reason={one_line(str(entry.get('stopReason', '')), HOOK_MAX)}")
             elif kind == "cost-state":
                 costs[entry.get("startTime")] = entry
+    if with_dialogue and full and last_agent_text.strip():
+        owner_lines.append(f"[{last}] AGENT (last, whole):\n{block(last_agent_text)}")
     return first, last, models, owner_lines, hook_lines, costs, usage_by_request
 
 
@@ -131,8 +144,10 @@ def totals(costs, usage_by_request):
 
 
 def main(argv):
+    full = "--full" in argv
+    argv = [arg for arg in argv if arg != "--full"]
     if len(argv) != 1:
-        sys.exit("usage: python3 - <repo> < session-digest.py   (or: session-digest.py --dir <project log dir>)")
+        sys.exit("usage: python3 - <repo> [--full] < session-digest.py   (or: session-digest.py --dir=<project log dir>)")
     if argv[0].startswith("--dir="):
         dirs = [argv[0][len("--dir="):]]
     else:
@@ -147,7 +162,7 @@ def main(argv):
         subs = sorted(glob.glob(os.path.join(directory, "*", "subagents", "*.jsonl")))
         print(f"\n=== {os.path.basename(directory)}: sessions={len(mains)} subagent logs={len(subs)}")
         for path in mains:
-            first, last, models, owner_lines, hook_lines, costs, usage = digest(path, True)
+            first, last, models, owner_lines, hook_lines, costs, usage = digest(path, True, full)
             print(f"\n--- session {os.path.basename(path)[:-6]}  {first} → {last}  models={','.join(sorted(models))}")
             print(f"    {totals(costs, usage)}")
             for line in owner_lines + hook_lines:

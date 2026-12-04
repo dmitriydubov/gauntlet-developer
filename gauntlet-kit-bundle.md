@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21552 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (69465 байт)
+- `gauntlet/REFERENCE.md` (69979 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (51203 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -107,9 +107,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (213877 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (296541 байт)
+- `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (90143 байт)
+- `gauntlet/hooks/stop_gate.py` (97915 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (93607 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -3408,17 +3408,20 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   - `hardener`: `... --run-logged mutationGate --timeout 3300`;
   - шаг 8: `... --run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
   Флаг `--log <файл>` необязателен. Без `--log` путь по умолчанию —
-  `<каталог>/gauntlet-<uid>/<12 hex sha256 абсолютного пути модуля>/<задача>.log`, где `<каталог>` — `$XDG_RUNTIME_DIR`
-  (если это существующий каталог пользователя с правами `0700`), иначе `/tmp`; каталоги создаются с `0700` (если
-  `gauntlet-<uid>` или подкаталог — ссылка, не каталог, чужого владельца или с иными правами, возвращается код 2 до
-  запуска Gradle). Первой строкой вывода печатается путь лога, после прогона — строка `gauntletScope`, строки `skipped by
-  the kit`, итоговая `BUILD …` и `exit code: …` (полный вывод Gradle — только в файле лога). Лог — только файл вне
-  репозитория, `.git` и пользовательской конфигурации агентов, в существующем каталоге (при явном `--log` guard судит
-  `--log` как запись). Если лог `--run-logged` не удалось записать, команда завершается с кодом 2 (`gauntlet: cannot
-  write the log …: …. The run does not count`), штампы не создаются и удержанные штампы не возвращаются.
+  `<каталог>/gauntlet-<uid>/<12 hex sha256 абсолютного пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log`, где
+  `<каталог>` — `$XDG_RUNTIME_DIR` (если это существующий нессылочный каталог пользователя с правами `0700` вне
+  репозитория и `USER_CONFIG`), иначе `/tmp`; каталоги создаются через дескрипторы с `O_NOFOLLOW` и `0700` (если
+  `gauntlet-<uid>` или подкаталог — ссылка, не каталог, чужого владельца или с иными правами, либо старый соседний штамп
+  нельзя удалить, возвращается код 2 до запуска Gradle). Первой строкой вывода печатается путь лога, после прогона —
+  строка `gauntletScope`, строки `skipped by the kit`, итоговая `BUILD …` и `exit code: …` (полный вывод Gradle — только
+  в файле лога). Лог — только файл вне репозитория, `.git` и пользовательской конфигурации агентов, в существующем
+  каталоге (при явном `--log` guard судит `--log` как запись); лог и соседний штамп пишутся через `O_NOFOLLOW` с
+  проверкой `fstat` (обычный файл, `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп
+  `--run-logged` не удалось записать, команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run
+  does not count` в stderr и `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
   Зелёный прогон оставляет два штампа отпечатка дерева: рядом с логом (по байтам, которые записал этот прогон, при условии
-  их совпадения с файлом на диске; его проверяет `reviewer` через `--verify-green` по пути по умолчанию задачи, для
-  `gauntletFast` также покрывающего `gauntlet`, затем `build/gauntlet/<задача>-hook.log`, либо по явному `--log`)
+  их совпадения с файлом на диске; его проверяет `reviewer` через `--verify-green` по явному `--log` или пути по умолчанию
+  этой задачи и модуля, а затем в обоих случаях по `build/gauntlet/<задача>-hook.log`)
   и в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет). Второй Stop-хук и `SubagentStop` роли
   `hardener` засчитывают как собственный зелёный прогон и Gradle не запускают, если путь задачи тот же, что у хука
   (`gauntlet` того же проекта — за `gauntletFast` и `mutationGate`; `:sub:gauntletFast` — не `gauntletFast` сборки),
@@ -20389,8 +20392,9 @@ def logged_green_tests(repo):
         os.chmod(ro_log, 0o644)
     check("logged green: unwritable --log exits 2 and leaves no stamp anywhere",
           g.returncode == 0 and r_ro.returncode == 2 and "cannot write the log" in r_ro.stderr
+          and "exit code: 2" in r_ro.stdout.splitlines()
           and not os.path.exists(ro_log + ".stamp.json")
-          and not any(n.startswith("logged-green-") for n in os.listdir(state)), r_ro.stderr)
+          and not any(n.startswith("logged-green-") for n in os.listdir(state)), r_ro.stdout + r_ro.stderr)
     xdg = os.path.join(root, "xdg-run")
     os.mkdir(xdg, 0o700)
     os.chmod(xdg, 0o700)
@@ -21540,31 +21544,40 @@ def fast_failfast_enabled(task, excluded):
     return not (excl_set & quick_set) and "acceptanceTest" not in excl_set
 
 
-def _call_run_gradle(task, excluded, timeout, module, custom_log=None, write_stamp=True, report_task=None, logged_run=False):
+def _call_run_gradle(task, excluded, timeout, module, custom_log=None, write_stamp=True, report_task=None,
+                     logged_run=False, log_dir_fd=None):
     if run_gradle is _REAL_RUN_GRADLE:
-        return run_gradle(task, excluded, timeout, module, custom_log=custom_log,
-                          write_stamp=write_stamp, report_task=report_task, logged_run=logged_run)
+        return run_gradle(task, excluded, timeout, module, custom_log=custom_log, write_stamp=write_stamp,
+                          report_task=report_task, logged_run=logged_run, log_dir_fd=log_dir_fd)
     return run_gradle(task, excluded, timeout, module)
 
 
-def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, logged_run=False):
+def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, logged_run=False,
+                    log_dir_fd=None):
     """Two-stage fail-fast for gauntletFast: run gauntletQuick first so fast non-container failures never start
     acceptanceTest / Testcontainers; only when stage 1 is green run full gauntletFast with the remaining timeout."""
     if not fast_failfast_enabled(task, excluded):
         return _call_run_gradle(task, excluded, timeout, module, custom_log=custom_log, write_stamp=write_stamp,
-                                logged_run=logged_run)
+                                logged_run=logged_run, log_dir_fd=log_dir_fd)
     clean = task.rsplit(":", 1)[-1]
     quick_task = task[:len(task) - len(clean)] + "gauntletQuick"
     log_path = custom_log or log_file(module, task)
     started = time.monotonic()
     code, _, output = _call_run_gradle(quick_task, excluded, timeout, module, custom_log=log_path, write_stamp=False,
-                                       report_task=task, logged_run=logged_run)
+                                       report_task=task, logged_run=logged_run, log_dir_fd=log_dir_fd)
     if code != 0:
-        remove(stamp_path_for(os.path.abspath(log_path)))
+        sp = stamp_path_for(os.path.abspath(log_path))
+        if log_dir_fd is not None:
+            try:
+                unlink_no_follow(log_dir_fd, os.path.basename(sp))
+            except OSError:
+                pass
+        else:
+            remove(sp)
         return code, log_path, output
     remaining = None if timeout is None else max(1, int(timeout - (time.monotonic() - started)))
     return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp,
-                            logged_run=logged_run)
+                            logged_run=logged_run, log_dir_fd=log_dir_fd)
 
 
 def run_all(modules, task, excluded, timeout):
@@ -21578,7 +21591,8 @@ def run_all(modules, task, excluded, timeout):
     return worst, "\n".join(outputs)
 
 
-def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None, logged_run=False):
+def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None,
+               logged_run=False, log_dir_fd=None):
     gradle = gradle_program(module)
     lock_wait = LOCK_WAIT_S if timeout is None else max(1, min(LOCK_WAIT_S, timeout // 2))
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
@@ -21600,7 +21614,8 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         except OSError:
             pass
     try:
-        os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
+        if log_dir_fd is None:
+            os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
         # bytes, decoded with replacement: one byte that is not UTF-8 must not kill the hook (text=True would)
         proc = subprocess.run(cmd, cwd=module, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
@@ -21621,7 +21636,10 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
                          if report_task and len(missing) > 1 and missing[0] == "gauntletQuick" else missing)
         code, output = 1, output + "\n" + not_run_message(shown_task, shown_missing)
     try:
-        write(log_path, output)
+        if log_dir_fd is not None:
+            write_regular_no_follow(log_dir_fd, os.path.basename(log_path), output.encode("utf-8"))
+        else:
+            write(log_path, output)
     except OSError as e:
         if logged_run:
             err = f"gauntlet: cannot write the log {log_path}: {e}. The run does not count"
@@ -22033,29 +22051,105 @@ def touched_since(module, since_ns):
     return None
 
 
-def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after, stampable=True):
+def _check_regular_owned_fd(fd, uid):
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        raise OSError(f"not a regular file (mode {oct(st.st_mode)})")
+    if st.st_nlink != 1:
+        raise OSError(f"file has {st.st_nlink} hard links (expected 1)")
+    euid = os.geteuid() if hasattr(os, "geteuid") else uid
+    if euid != 0 and st.st_uid != uid:
+        raise OSError(f"wrong file owner uid {st.st_uid} (expected {uid})")
+    return st
+
+
+def write_regular_no_follow(dir_fd, name, data_bytes, uid=None):
+    uid = os.getuid() if uid is None else uid
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
+    try:
+        _check_regular_owned_fd(fd, uid)
+        os.ftruncate(fd, 0)
+        view = memoryview(data_bytes)
+        written = 0
+        while written < len(view):
+            written += os.write(fd, view[written:])
+    finally:
+        os.close(fd)
+
+
+def read_regular_no_follow(dir_fd, name, uid=None):
+    uid = os.getuid() if uid is None else uid
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(name, flags, dir_fd=dir_fd)
+    try:
+        _check_regular_owned_fd(fd, uid)
+        chunks = []
+        while True:
+            chunk = os.read(fd, 1 << 16)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def unlink_no_follow(dir_fd, name):
+    try:
+        os.unlink(name, dir_fd=dir_fd)
+    except FileNotFoundError:
+        pass
+
+
+def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_before, tree_after, stampable=True,
+                      *, log_dir_fd=None, raise_on_error=False):
     sp = stamp_path_for(log_path)
+    log_name, stamp_name = os.path.basename(log_path), os.path.basename(sp)
     clean_task = task.rsplit(":", 1)[-1]
-    if stampable and tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output):
-        raw_written = output.encode("utf-8")
-        try:
-            with open(log_path, "rb") as lf:
-                raw_disk = lf.read()
-            if raw_disk == raw_written:
-                payload = {
-                    "task": task,                   # the path as run: :sub:gauntletFast is not gauntletFast of the build
-                    "repo_common": repo_common,
-                    "module": module,
-                    "exit_code": 0,
-                    "tree": tree_after,
-                    "log_sha256": hashlib.sha256(raw_written).hexdigest(),
-                }
-                write(sp, json.dumps(payload))
-                return payload
-        except OSError:
-            pass
-    remove(sp)
-    return None
+    green = tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output)
+    own_fd = log_dir_fd is None
+    dfd = log_dir_fd
+    try:
+        if own_fd:
+            dfd = os.open(os.path.dirname(os.path.abspath(log_path)) or ".", os.O_RDONLY | os.O_DIRECTORY)
+        if green and stampable:
+            raw_written = output.encode("utf-8")
+            raw_disk = read_regular_no_follow(dfd, log_name)
+            if raw_disk != raw_written:
+                unlink_no_follow(dfd, stamp_name)
+                if raise_on_error:
+                    raise OSError("log content on disk changed before stamping")
+                return None
+            payload = {
+                "task": task,
+                "repo_common": repo_common,
+                "module": module,
+                "exit_code": 0,
+                "tree": tree_after,
+                "log_sha256": hashlib.sha256(raw_written).hexdigest(),
+            }
+            write_regular_no_follow(dfd, stamp_name, json.dumps(payload).encode("utf-8"))
+            return payload
+        if green and raise_on_error:
+            try:
+                st = os.lstat(stamp_name, dir_fd=dfd)
+                uid = os.getuid()
+                euid = os.geteuid() if hasattr(os, "geteuid") else uid
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (euid != 0 and st.st_uid != uid):
+                    raise OSError("stamp target is a link, non-regular file, or foreign file")
+            except FileNotFoundError:
+                pass
+        unlink_no_follow(dfd, stamp_name)
+        return None
+    except OSError:
+        if raise_on_error:
+            raise
+        remove(sp)
+        return None
+    finally:
+        if own_fd and dfd is not None:
+            os.close(dfd)
 
 
 def runtime_base_dir(uid):
@@ -22063,8 +22157,14 @@ def runtime_base_dir(uid):
     if xdg and os.path.isabs(xdg):
         try:
             st = os.lstat(xdg)
-            if stat.S_ISDIR(st.st_mode) and st.st_uid == uid and stat.S_IMODE(st.st_mode) == 0o700:
-                return xdg
+            if not stat.S_ISLNK(st.st_mode) and stat.S_ISDIR(st.st_mode) \
+                    and st.st_uid == uid and stat.S_IMODE(st.st_mode) == 0o700:
+                real_xdg = os.path.realpath(xdg)
+                sub_probe = os.path.realpath(os.path.join(xdg, f"gauntlet-{uid}"))
+                in_repo = any(real_xdg == r or real_xdg.startswith(r.rstrip(os.sep) + os.sep)
+                              for r in protected_repo_roots())
+                if not in_repo and not user_config_holding(real_xdg) and not user_config_holding(sub_probe):
+                    return xdg
         except OSError:
             pass
     return "/tmp"
@@ -22074,16 +22174,11 @@ def default_log_path(real_top, module, task, uid=None):
     uid = os.getuid() if uid is None else uid
     mod_abs = os.path.abspath(os.path.join(real_top, module))
     mod_hash = hashlib.sha256(mod_abs.encode("utf-8")).hexdigest()[:12]
-    return os.path.join(runtime_base_dir(uid), f"gauntlet-{uid}", mod_hash, f"{safe(task)}.log")
+    task_hash = hashlib.sha256(str(task).encode("utf-8")).hexdigest()[:8]
+    return os.path.join(runtime_base_dir(uid), f"gauntlet-{uid}", mod_hash, f"{safe(task)}-{task_hash}.log")
 
 
-def check_owned_0700_dir(path, uid, create=False):
-    if create and not os.path.lexists(path):
-        try:
-            os.mkdir(path, 0o700)
-            os.chmod(path, 0o700)
-        except OSError as e:
-            return f"cannot create {path}: {e}"
+def check_owned_0700_dir(path, uid):
     try:
         st = os.lstat(path)
     except OSError as e:
@@ -22095,6 +22190,56 @@ def check_owned_0700_dir(path, uid, create=False):
     if stat.S_IMODE(st.st_mode) != 0o700:
         return f"{path} has permissions {oct(stat.S_IMODE(st.st_mode))} (expected 0o700)"
     return None
+
+
+def open_default_log_dir_fd(base_dir, uid, mod_hash):
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    base_flags = os.O_RDONLY | os.O_DIRECTORY | (0 if base_dir == "/tmp" else nofollow)
+    try:
+        parent_fd = os.open(base_dir, base_flags)
+    except OSError as e:
+        return None, f"cannot open base directory {base_dir}: {e}"
+    try:
+        if base_dir != "/tmp":
+            bst = os.fstat(parent_fd)
+            if not stat.S_ISDIR(bst.st_mode) or bst.st_uid != uid or stat.S_IMODE(bst.st_mode) != 0o700:
+                os.close(parent_fd)
+                return None, f"{base_dir} is not an owned 0o700 directory"
+        cur_path = base_dir
+        for comp in (f"gauntlet-{uid}", mod_hash):
+            cur_path = os.path.join(cur_path, comp)
+            created = False
+            try:
+                os.mkdir(comp, 0o700, dir_fd=parent_fd)
+                created = True
+            except FileExistsError:
+                pass
+            except OSError as e:
+                os.close(parent_fd)
+                return None, f"cannot create {cur_path}: {e}"
+            try:
+                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
+            except OSError as e:
+                os.close(parent_fd)
+                return None, f"{cur_path} is not a directory (symlink or non-directory): {e}"
+            os.close(parent_fd)
+            parent_fd = child_fd
+            if created:
+                os.fchmod(parent_fd, 0o700)
+            cst = os.fstat(parent_fd)
+            if not stat.S_ISDIR(cst.st_mode):
+                os.close(parent_fd)
+                return None, f"{cur_path} is not a directory"
+            if cst.st_uid != uid:
+                os.close(parent_fd)
+                return None, f"{cur_path} has wrong owner uid {cst.st_uid} (expected {uid})"
+            if stat.S_IMODE(cst.st_mode) != 0o700:
+                os.close(parent_fd)
+                return None, f"{cur_path} has permissions {oct(stat.S_IMODE(cst.st_mode))} (expected 0o700)"
+        return parent_fd, None
+    except OSError as e:
+        os.close(parent_fd)
+        return None, f"cannot inspect {base_dir}: {e}"
 
 
 def logged_summary_lines(output, ret):
@@ -22112,54 +22257,94 @@ def logged_summary_lines(output, ret):
     return picked
 
 
+def _open_run_logged_dir(log_arg, log_abs, real_top, module, task):
+    if log_abs is None:
+        uid = os.getuid()
+        log_abs = default_log_path(real_top, module, task, uid)
+        pre_refused = unusable_log(log_abs)
+        if pre_refused and pre_refused != "its directory does not exist":
+            sys.stderr.write(f"gauntlet: --run-logged does not write its log to {log_abs}: {pre_refused}\n")
+            return None, None
+        mod_dir = os.path.dirname(log_abs)
+        base_dir = os.path.dirname(os.path.dirname(mod_dir))
+        dfd, dir_err = open_default_log_dir_fd(base_dir, uid, os.path.basename(mod_dir))
+        if dir_err:
+            sys.stderr.write(f"gauntlet: unusable default log directory: {dir_err}\n")
+            return None, None
+        post_refused = unusable_log(log_abs)
+        if post_refused:
+            os.close(dfd)
+            sys.stderr.write(f"gauntlet: --run-logged does not write its log to {log_abs}: {post_refused}\n")
+            return None, None
+        return log_abs, dfd
+    refused = unusable_log(log_abs)
+    if refused:
+        sys.stderr.write(f"gauntlet: --run-logged does not write its log to {log_arg}: {refused}. Name a file in an "
+                         f"existing directory outside the repository, or omit --log to use the default path\n")
+        return None, None
+    try:
+        return log_abs, os.open(os.path.dirname(log_abs) or ".", os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        sys.stderr.write(f"gauntlet: cannot open log directory for {log_arg}: {e}\n")
+        return None, None
+
+
 def run_logged(task, log_arg, module_arg=None, timeout=1700):
-    log_abs = os.path.abspath(log_arg) if log_arg else None
+    raw_abs = os.path.abspath(log_arg) if log_arg else None
     ctx = resolve_cli_context(module_arg)
     if ctx is None:
         sys.stderr.write("gauntlet: cannot resolve git repository or module (pass --module <dir> from repo root)\n")
         return 2
     real_top, repo_common, module = ctx
-    if log_abs is None:
-        uid = os.getuid()
-        log_abs = default_log_path(real_top, module, task, uid)
-        mod_dir = os.path.dirname(log_abs)
-        for d in (os.path.dirname(mod_dir), mod_dir):
-            dir_err = check_owned_0700_dir(d, uid, create=True)
-            if dir_err:
-                sys.stderr.write(f"gauntlet: unusable default log directory: {dir_err}\n")
-                return 2
-    refused = unusable_log(log_abs)
-    if refused:
-        shown = log_arg or log_abs
-        sys.stderr.write(f"gauntlet: --run-logged does not write its log to {shown}: {refused}. Name a file in an "
-                         f"existing directory outside the repository, or omit --log to use the default path\n")
+    log_abs, log_dir_fd = _open_run_logged_dir(log_arg, raw_abs, real_top, module, task)
+    if log_dir_fd is None:
         return 2
-    timeout = None if timeout == 0 else timeout          # --timeout 0: no limit
-    remove(stamp_path_for(log_abs))
-    state = state_dir()
-    own = logged_green_file(state, task, module) if state else None
-    turn, held = set_aside_stamps(state, task, module) if state else (None, {})
-    sys.stdout.write(log_abs + "\n")
-    sys.stdout.flush()
-    started = clock_ns()
-    tree_before, linked_inside = module_tree_state(module)
-    environment = gradle_environment(module)
-    code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False, logged_run=True)
-    if code == 2 and f"gauntlet: cannot write the log {log_abs}:" in output:
-        if state:
+    try:
+        sp_abs = stamp_path_for(log_abs)
+        try:
+            unlink_no_follow(log_dir_fd, os.path.basename(sp_abs))
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot remove stale stamp {sp_abs}: {e}\n")
+            return 2
+        timeout = None if timeout == 0 else timeout          # --timeout 0: no limit
+        state = state_dir()
+        own = logged_green_file(state, task, module) if state else None
+        turn, held = set_aside_stamps(state, task, module) if state else (None, {})
+        sys.stdout.write(log_abs + "\n")
+        sys.stdout.flush()
+        started = clock_ns()
+        tree_before, linked_inside = module_tree_state(module)
+        environment = gradle_environment(module)
+        code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False,
+                                          logged_run=True, log_dir_fd=log_dir_fd)
+        if code == 2 and f"gauntlet: cannot write the log {log_abs}:" in output:
+            if state:
+                end_turn(state, module, turn)
+            sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
+            sys.stdout.flush()
+            return 2
+        tree_after, still_inside = module_tree_state(module)
+        stampable = linked_inside and still_inside and touched_since(module, started) is None
+        try:
+            payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after,
+                                        stampable, log_dir_fd=log_dir_fd, raise_on_error=True)
+        except OSError as e:
+            sys.stderr.write(f"gauntlet: cannot write the stamp {sp_abs}: {e}. The run does not count\n")
+            if state:
+                end_turn(state, module, turn)
+            sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
+            sys.stdout.flush()
+            return 2
+        if payload and own and environment == gradle_environment(module):
+            settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
+        elif state:
             end_turn(state, module, turn)
-        return 2
-    tree_after, still_inside = module_tree_state(module)
-    stampable = linked_inside and still_inside and touched_since(module, started) is None
-    payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after, stampable)
-    if payload and own and environment == gradle_environment(module):
-        settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
-    elif state:
-        end_turn(state, module, turn)
-    ret = 0 if code == 0 else (code if code > 0 else 1)
-    sys.stdout.write("\n".join(logged_summary_lines(output, ret)) + "\n")
-    sys.stdout.flush()
-    return ret
+        ret = 0 if code == 0 else (code if code > 0 else 1)
+        sys.stdout.write("\n".join(logged_summary_lines(output, ret)) + "\n")
+        sys.stdout.flush()
+        return ret
+    finally:
+        os.close(log_dir_fd)
 
 
 def stamp_turn_file(state, module):
@@ -22248,14 +22433,7 @@ def end_turn(state, module, turn):
             remove(stamp_turn_file(state, module))
 
 
-def unusable_log(log_abs):
-    """Why --run-logged must not write its log (and the stamp next to it) there, or None. The log goes to a place of
-    its own: not into a work tree of the repository or its git directory - the hook's state (<session>.start,
-    last-red-*, the stamps), a kit file, the code a role must not write -, not into the user's configuration of the
-    agent tools that the guard protects outside the repository (USER_CONFIG: the Gradle output over
-    ~/.claude/settings.json switched the hooks off), not into a directory that does not exist (none is created), not
-    over anything that is no regular file of its own (a link, a hard link, a directory, a device)."""
-    real = os.path.realpath(log_abs)
+def protected_repo_roots():
     roots = []
     for line in git("worktree", "list", "--porcelain").splitlines():
         if line.startswith("worktree "):
@@ -22266,7 +22444,18 @@ def unusable_log(log_abs):
         raw = git("rev-parse", flag)
         if raw:
             roots.append(raw if os.path.isabs(raw) else os.path.join(top or ".", raw))
-    for root in (os.path.realpath(r) for r in roots if r):
+    return [os.path.realpath(r) for r in roots if r]
+
+
+def unusable_log(log_abs):
+    """Why --run-logged must not write its log (and the stamp next to it) there, or None. The log goes to a place of
+    its own: not into a work tree of the repository or its git directory - the hook's state (<session>.start,
+    last-red-*, the stamps), a kit file, the code a role must not write -, not into the user's configuration of the
+    agent tools that the guard protects outside the repository (USER_CONFIG: the Gradle output over
+    ~/.claude/settings.json switched the hooks off), not into a directory that does not exist (none is created), not
+    over anything that is no regular file of its own (a link, a hard link, a directory, a device)."""
+    real = os.path.realpath(log_abs)
+    for root in protected_repo_roots():
         if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
             return f"it is inside {root} (the repository or its git directory)"
     for path in (log_abs, stamp_path_for(log_abs)):
@@ -22370,21 +22559,21 @@ def verify_green(task, log_arg=None, module_arg=None):
     current_tree = module_tree_fingerprint(module)
     project = task[:len(task) - len(clean_task)]
     accepted_tasks = {task, project + "gauntlet"} if clean_task == "gauntletFast" else {task}
+    candidates = []
     if log_abs:
-        candidates = [log_abs]
+        candidates.append(log_abs)
     else:
         uid = os.getuid()
-        cand_tasks = [task, project + "gauntlet"] if clean_task == "gauntletFast" else [task]
-        candidates = []
-        for ct in cand_tasks:
-            dp = default_log_path(real_top, module, ct, uid)
-            md = os.path.dirname(dp)
-            if check_owned_0700_dir(os.path.dirname(md), uid) is None and check_owned_0700_dir(md, uid) is None:
-                candidates.append(dp)
-        candidates.append(os.path.abspath(log_file(module, clean_task)))
+        dp = default_log_path(real_top, module, task, uid)
+        md = os.path.dirname(dp)
+        if check_owned_0700_dir(os.path.dirname(md), uid) is None and check_owned_0700_dir(md, uid) is None:
+            candidates.append(dp)
+    hook_log = os.path.abspath(log_file(module, clean_task))
+    if hook_log not in candidates:
+        candidates.append(hook_log)
     for candidate in candidates:
         sp = stamp_path_for(candidate)
-        if not (os.path.isfile(candidate) and os.path.isfile(sp)):
+        if os.path.islink(candidate) or os.path.islink(sp) or not (os.path.isfile(candidate) and os.path.isfile(sp)):
             continue
         try:
             with open(sp, encoding="utf-8") as sf:

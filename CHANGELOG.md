@@ -54,15 +54,15 @@
 | `.claude/agents/reviewer.md` | 16839 | 16953 |
 | `gauntlet/CLAUDE.md` | 21598 | 21552 |
 | `gauntlet/README.md` | 197674 | 197674 |
-| `gauntlet/REFERENCE.md` | 68032 | 69465 |
+| `gauntlet/REFERENCE.md` | 68032 | 69979 |
 | `gauntlet/adapters/antigravity/README.md` | 46616 | 51203 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48139 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22428 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |
 | `gauntlet/gradle/checks.gradle` | 15943 | 16224 |
-| `gauntlet/hooks/selftest.py` | 292910 | 296541 |
-| `gauntlet/hooks/stop_gate.py` | 87574 | 90143 |
+| `gauntlet/hooks/selftest.py` | 292910 | 296612 |
+| `gauntlet/hooks/stop_gate.py` | 87574 | 97915 |
 | `gauntlet/subagents.md` | 93160 | 93607 |
 
 ## Ревизия 4.18.0 — 2026-12-02

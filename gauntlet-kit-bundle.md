@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (197674 байт)
 - `gauntlet/REFERENCE.md` (69465 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (47102 байт)
+- `gauntlet/adapters/antigravity/README.md` (49953 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48139 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22100 байт)
@@ -83,7 +83,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3280 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23852 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23928 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -3985,6 +3985,22 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    `report_check.py --run` (шага `agy_card_check.py` здесь нет, так как нет потока `stream-json`; подтверждено живой
    пробой интерактивного координатора на `~/gauntlet-agy-live/probe-2-15/wt-coord`, беседы `004b28c3` → `a2845bf5`).
 
+### Режим агента (наблюдалось на `agy 1.5.22`)
+
+| Режим | Поведение в сессии на `agy 1.5.22` |
+|---|---|
+| `default` | правка файла и команда `run_command` вне `permissions.allow` ждут подтверждения владельца; запрос фонового сабагента ждёт 60 с и отклоняется (`permission check failed ... timed out waiting for user response after 60s`); поля `BypassSandbox` в схеме `run_command` нет (`additional properties 'BypassSandbox' not allowed`) |
+| `accept-edits` | правки файлов вне `permissions.deny` идут без подтверждения; команды `run_command` вне `permissions.allow` без песочницы ждут подтверждения — у фонового сабагента отклоняются через 60 с по таймауту подтверждения, поля `BypassSandbox` в схеме `run_command` нет |
+| `auto` | подтверждений нет, команды идут в песочнице терминала: у копии `git worktree` (`.git` указывает за пределы копии) и в `~/.gradle` песочница не даёт писать — основной агент повторяет вызов с `BypassSandbox: true`, а сабагенты ролей — нет; требует непривилегированных пространств имён (при `kernel.apparmor_restrict_unprivileged_userns = 1` после перезапуска VM недоступен) |
+| `plan` | режим планирования без внесения изменений (для сессии реализации шага не используется) |
+
+Рекомендованный режим сессии задачи — `auto`, где доступны непривилегированные пространства имён (VM); иначе —
+`accept-edits` (тогда команды `run_command` вне `permissions.allow` у фоновых сабагентов отклоняются по 60-секундному
+таймауту подтверждения, а без `BypassSandbox` запись за пределы копии в песочнице недоступна). На `1.5.22` наблюдался
+случай, когда сессия, запущенная с `--mode accept-edits`, оказалась в `default` (накануне в `/config` стоял `auto`,
+ставший недоступным после перезапуска VM); сочетание флага `--mode` с сохранённым режимом из `/config` не проверено —
+фактический режим агента в начале сессии проверяйте через `/config`.
+
 ## 3. Чек-лист проверки установки (A.6)
 
 Выполняется до первой задачи и после каждого обновления набора или `agy` (автоматизирован скриптом дистрибутива
@@ -6119,9 +6135,8 @@ hooks:
    не полагаясь на хуки. Пустой вывод или любое значение, кроме `off`, означает, что защита не выключена переменной
    окружения, но без `SessionStart` срабатывание хуков не подтверждено; `off` — как выше.
 2. Прочитай `gauntlet/CLAUDE.md` целиком через `read_file`, все строки до раздела «Когда застрял»
-   включительно (ядро уложено строго `< 22 KB`, справочник вынесен в `gauntlet/REFERENCE.md` — читай нужные разделы по
-   ходу задачи, а версионированные URL документации ищи по ключевому слову в `gauntlet/SOURCES.md`, не загружая таблицу
-   целиком). Докажи чтение: приведи `wc -l gauntlet/CLAUDE.md` и заголовки его разделов `##`. После сжатия контекста
+   включительно (справочник — в `gauntlet/REFERENCE.md`, версионированные URL ищи по ключевому слову в
+   `gauntlet/SOURCES.md`, не загружая таблицу целиком). Докажи чтение: приведи `wc -l gauntlet/CLAUDE.md` и заголовки его разделов `##`. После сжатия контекста
    (compaction) прочитай заново.
 3. Проверь готовность окружения без остановки на вопрос человеку: `docker info` (если Docker не установлен или демон не
    запущен — установи `docker.io` через `sudo -n apt-get` при наличии прав, подними `dockerd` с unix-сокетом и дождись
@@ -6180,8 +6195,10 @@ hooks:
   `send_input`); в сессиях набора запрещены `define_subagent`, `run_workflow`, `/swarm` и `/learn`.
   Все роли и карточки читают `gauntlet/config/role-policy.md`, если он есть (проектные правила ролей, только строже
   набора); правила для кодера проект держит в этом `GEMINI.md` и в `<модуль>/CLAUDE.md`.
-- **Ожидание и приёмка роли.** Дождись итогового сообщения роли целиком (упала или вернула обрезанный итог — запусти
-  снова с тем же заданием, не делай её работу сам). Имена файлов сверяй с `git status --short`, числа мутантов и статусы
+- **Ожидание и приёмка роли.** Дождись итогового сообщения роли целиком: если вызов отклонён по таймауту подтверждения
+  или отказу разрешения у сабагента — остановись и сообщи владельцу, что нужно проверить режим агента (`/config`),
+  работу роли сам не подменяй; если роль упала по другой причине или вернула обрезанный итог — запусти снова с тем же
+  заданием. Имена файлов сверяй с `git status --short`, числа мутантов и статусы
   гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при завершении сабагента (в одном
   прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
   после `hardener` ты (основной агент) сам выполняешь `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
@@ -6201,10 +6218,10 @@ hooks:
   в этом же ходе закоммить фичи (`spec: …`), запушь ветку и **без промежуточной остановки** пройди шаги 5–8 до PR.
 - **Ответ внешнему ревьюеру** начинается строкой «Ответ Antigravity (<модель>) на комментарий <ревьюер>» (с номером или
   датой комментария, карточка 4.6) вместо «Ответ Claude Code …».
-- **Окружение и разрешения.** Сессию задачи запускают из корня рабочей копии **без** `--sandbox` (в терминальной
-  песочнице `agy` нет сети для скачивания зависимостей Gradle и не виден сокет Docker для Testcontainers; изоляция сессии
-  задачи — отдельная VM или контейнер по `gauntlet/adapters/antigravity/README.md`, а `--sandbox` ставится только на
-  фоновые read-only прогоны карточек и ревьюера на копии), с `ORG_GRADLE_PROJECT_publicRepositories=true` и `--settings
+- **Окружение и разрешения.** Сессию задачи запускают из корня рабочей копии **без** `--sandbox` (в песочнице `agy` нет
+  сети для Gradle и не виден сокет Docker; изоляция сессии задачи — VM или контейнер по
+  `gauntlet/adapters/antigravity/README.md`, а `--sandbox` ставится только на фоновые read-only прогоны карточек и
+  ревьюера на копии), с `ORG_GRADLE_PROJECT_publicRepositories=true` и `--settings
   <файл>` (в том числе при возобновлении `agy -c --settings <файл>`), напечатанным `python3 -I
   gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
   `settings.json`, а путевые правила `settings.permissions.json` несут только абсолютные пути `<REPO>/…` и `<HOME>/…`).

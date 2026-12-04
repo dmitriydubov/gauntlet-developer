@@ -614,6 +614,11 @@ class AgyHooksTests(unittest.TestCase):
         self.assertNotIn("rm -rf .agents", adapter_readme)
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
         self.assertIn("13 файлов шаблона", adapter_readme)
+        for phrase in ("Режим агента", "| `default` |", "| `accept-edits` |", "| `auto` |", "| `plan` |",
+                       "timed out waiting for user response after 60s", "/config"):
+            self.assertIn(phrase, adapter_readme)
+        for phrase in ("таймаут", "режим агента", "/config"):
+            self.assertIn(phrase, gemini_text)
         card_check_src = kit.read(os.path.join(os.path.dirname(project_dir), "agy_card_check.py"))
         self.assertIn("--sandbox", card_check_src.split('"""', 2)[1])
         self.assertIn("--reviewer", card_check_src.split('"""', 2)[1])

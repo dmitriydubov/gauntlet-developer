@@ -88,11 +88,12 @@ Workflow самого набора (`.github/workflows/gauntlet.yml` в банд
 папке `~/gauntlet-agy-live`). Скрипт распаковывает текущий `gauntlet-kit-bundle.md`, строит изолированную фикстуру
 `~/gauntlet-agy-live/<запуск>/` с голым `origin`, веткой задачи, корневыми файлами адаптера, хуком-регистратором сырых
 событий (`sys.executable`, `sys.version`) и поддельным `gradlew` (`red`, `green`, `slow`), проверяет `agy -p "/hooks"` и
-прогоняет сценарии `L0–L12` (включая `L9b` для карточки 4.2 и `L12` для `BypassSandbox`/`Model`/`send_message`), выводя
-сводную таблицу `сценарий | статус | доказательство`:
+прогоняет сценарии `L0–L13` (включая `L9b` для карточки 4.2, `L12` для `BypassSandbox`/`Model`/`send_message` и `L13`
+для защиты `.feature` в основной беседе до и после коммита `spec:`), сохраняет ключи событий `SessionStart` и `PreToolUse`
+в `logs/event-keys.json` и выводит сводную таблицу `сценарий | статус | доказательство`:
 
 ```bash
 python3 tests/agy_live.py --fixture-only                      # сухая самопроверка фикстуры без запуска agy
-python3 tests/agy_live.py --model gemini-4-carbon-high        # полный прогон сценариев L0–L12 в отдельном терминале
-python3 tests/agy_live.py --scenarios L2,L3,L5,L6,L9b,L12     # выборочный повтор сценариев
+python3 tests/agy_live.py --model gemini-4-carbon-high        # полный прогон сценариев L0–L13 в отдельном терминале
+python3 tests/agy_live.py --scenarios L3,L12,L13              # выборочный повтор сценариев
 ```

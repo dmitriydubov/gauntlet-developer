@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (51203 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48139 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (22428 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (22432 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4334 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
@@ -94,7 +94,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
-- `gauntlet/gradle/checks.gradle` (16224 байт)
+- `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (97915 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (93607 байт)
+- `gauntlet/subagents.md` (93628 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -5518,11 +5518,11 @@ if __name__ == "__main__":
    (карточка 4.6, агент `review-repro`). Не мержи и не проси мержить. Приёмка реализации — не больше двух раундов
    замечаний (`дефект` / `правило`); после второго круга с остатком — вопрос владельцу, работа не сделана.
 8. После мержа — проверка результата (карточка 4.13; метод, п. 21): код против описания PR и спецификации; контрольный
-   прогон на основной ветке в отдельной копии (`git worktree add ../verify origin/<основная>`, на переднем плане
-   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`, а если
-   основная ветка после мержа ушла вперёд от головы PR — с `GAUNTLET_GRADLE_ARGS="-Pgauntlet.baseRef=<мерж>^1"`,
-   область PR; не заканчивай ход до конца прогона; первая строка вывода — путь лога; в план запиши строки `> Task`,
-   какие гейты контрольный прогон прошёл и какие не запускались, и остатки).
+   прогон в отдельной копии на SHA мержа (`git worktree add ../verify <SHA мержа>`, на переднем плане
+   `GAUNTLET_GRADLE_ARGS="-Pgauntlet.baseRef=<мерж>^1" python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`,
+   область PR; если нужен прогон на текущей голове основной ветки, подпиши его в плане её SHA; не заканчивай ход до
+   конца прогона; первая строка вывода — путь лога; в план запиши строки `> Task`, какие гейты контрольный прогон прошёл
+   и какие не запускались, и остатки).
 
 ## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5; решение 2.15)
 
@@ -7693,6 +7693,7 @@ def gitMissing = g.gitMissing
 def mergeBase = g.mergeBase
 def scopeProblem = g.scopeProblem
 def changedFiles = g.changedFiles
+def gitPaths = g.gitPaths
 def scanTargets = g.scanTargets
 def compileEncoding = g.compileEncoding
 def sourceEncoding = g.sourceEncoding
@@ -7767,10 +7768,12 @@ tasks.register('gauntletScope') {
                     "changed sources declare are unknown. Declare the real source encoding where javac takes it from: " +
                     "JavaCompile options.encoding (or -encoding in options.compilerArgs).")
         }
+        def fullDiffEmpty = scope != 'all' && changedFiles().isEmpty() &&
+                (gitPaths(['diff', '-z', '--relative', '--name-only', '--no-renames', mergeBase()]) ?: []).isEmpty()
         logger.lifecycle('gauntlet scope: ' + (scope == 'all' ? 'whole codebase' :
-                changedFiles().isEmpty() ?
+                fullDiffEmpty ?
                         "empty - nothing changed vs ${baseRef} (merge-base ${mergeBase().take(10)}); " +
-                                'Checkstyle, PMD, PIT and Gherkin mutation will not run, tests and acceptance run in full' :
+                                'Checkstyle, PMD, PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance' :
                         "changed vs ${baseRef} (merge-base ${mergeBase().take(10)}): ${changedFiles().size()} file(s)"))
     }
 }
@@ -23927,8 +23930,8 @@ allowlist'ов о них. Вернуть: «файл → нарушение → 
 
 ### 4.13. Проверка после мержа
 Цель — смерженный PR делает то, что написано в его описании. Входы — PR, коммит мержа, лог CI на голове PR, вывод
-контрольного прогона гейтов на основной ветке (в режиме набора по умолчанию; если основная ветка после мержа ушла
-вперёд от головы PR — с `-Pgauntlet.baseRef=<мерж>^1`, область PR).
+контрольного прогона гейтов в копии на SHA мержа (`git worktree add ../verify <SHA мержа>`) с
+`-Pgauntlet.baseRef=<мерж>^1` (область PR; прогон на текущей голове основной ветки, если нужен, подписывается её SHA).
 Чек-лист: строки «Сверки по документации» — источник подтверждает утверждение для версии сборки (несущие — все,
 остальные — выборочно); таблица гейтов против лога CI; «Перенос в контур» против diff (новые зависимости,
 удалённые и переименованные файлы); остатки и отложенное. Вернуть: «пункт отчёта PR → совпало / нет →

@@ -26,13 +26,15 @@
   основной агент мог сам записать `.feature` в обход роли `specifier`); сабагент (`conversationId != rootConversationId`)
   при пустом `subagentType` сохраняет допуск к `features_dirs` до заморозки и блокируется после коммита `spec:`; в
   `GEMINI.md` зафиксированы запрет подменять сбой `specifier` основным агентом и указание фактического автора в приписке
-  `By <роль>.`.
+  `By <роль>.` (живая проверка в VM на `agy 1.5.22`, `gemini-4-carbon` `high`: подтверждены `L3`, `L12` и новый сценарий
+  `L13`).
 - **Режим агента сессии задачи в Antigravity (`README.md`, `GEMINI.md`):** в `gauntlet/adapters/antigravity/README.md`
   добавлен раздел «Режим агента» с таблицей поведения `default`, `accept-edits`, `auto` и `plan` на `agy 1.5.22`
   (включая 60-секундный таймаут подтверждения у фонового сабагента в `default`/`accept-edits`, отсутствие `BypassSandbox`
   в схеме `run_command` сабагентов, ограничения песочницы в `auto` для `git worktree` и `~/.gradle`, недоступность `auto`
   при `kernel.apparmor_restrict_unprivileged_userns = 1` и проверку режима через `/config` в начале сессии; до правок
-  различия режимов сессии задачи не были сверены и описаны); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
+  различия режимов сессии задачи не были сверены и описаны; живая проба `event-keys.json` подтвердила отсутствие поля
+  режима агента в `SessionStart` и `PreToolUse`); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
   проверить режим агента (`/config`) при таймауте подтверждения или отказе разрешения у сабагента без подмены работы роли
   основным агентом.
 - **Явный вывод пустой области в `gauntletScope` и контрольный прогон после мержа (`checks.gradle`, `stop_gate.py`,
@@ -53,7 +55,7 @@
 | `gauntlet/CLAUDE.md` | 21598 | 21552 |
 | `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 68032 | 69465 |
-| `gauntlet/adapters/antigravity/README.md` | 46616 | 49953 |
+| `gauntlet/adapters/antigravity/README.md` | 46616 | 50747 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48139 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22428 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |

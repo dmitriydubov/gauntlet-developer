@@ -622,8 +622,10 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
         self.assertIn("13 файлов шаблона", adapter_readme)
         for phrase in ("Режим агента", "| `default` |", "| `accept-edits` |", "| `auto` |", "| `plan` |",
-                       "timed out waiting for user response after 60s", "/config"):
+                       "timed out waiting for user response after 60s", "/config", "spec.approval=chat"):
             self.assertIn(phrase, adapter_readme)
+        accept_row = next(ln for ln in adapter_readme.splitlines() if ln.startswith("| `accept-edits` |"))
+        self.assertIn("не проверено", accept_row)
         for phrase in ("таймаут", "режим агента", "/config"):
             self.assertIn(phrase, gemini_text)
         card_check_src = kit.read(os.path.join(os.path.dirname(project_dir), "agy_card_check.py"))
@@ -665,6 +667,11 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertIn("gauntlet/config/role-policy.md", text)
                 if role_name == "hardener":
                     self.assertIn("--run-logged mutationGate --timeout 3300", " ".join(text.split()))
+                if role_name == "reviewer":
+                    flat_role = " ".join(text.split())
+                    self.assertIn("--verify-green gauntletFast", flat_role)
+                    self.assertIn("--run-logged gauntletFast", flat_role)
+                    self.assertNotIn("./gradlew gauntletFast", flat_role)
                 if role_name in ("specifier", "hardener", "reviewer"):
                     self.assertIn(f".claude/agents/{role_name}.md", text)
                 else:

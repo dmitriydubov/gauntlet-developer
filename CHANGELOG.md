@@ -10,41 +10,42 @@
 
 ### Что изменилось
 
-- **Лог `stop_gate.py --run-logged` (вариант Б, ошибка записи и путь по умолчанию):** при ошибке записи лога возвращается
-  код `2` со строкой `gauntlet: cannot write the log <путь>: <ошибка>. The run does not count` без создания штампов и без
-  возврата удержанных штампов (до правок `OSError` только дописывался в память, код оставался `0`, а `record_gate_stamp`
-  хешировал старый чужой файл на диске); штамп считает SHA-256 от записанных этим прогоном байтов при совпадении с файлом
-  на диске; флаг `--log` стал необязательным — путь по умолчанию `<каталог>/gauntlet-<uid>/<12 hex sha256 пути
-  модуля>/<задача>.log` (`$XDG_RUNTIME_DIR` с правами `0700` этого пользователя либо `/tmp`, каталоги `0700` без ссылок)
-  печатается первой строкой `stdout` вместе с краткой сводкой (`gauntletScope`, `skipped by the kit`, `BUILD …`,
-  `exit code`); `--verify-green` проверяет путь по умолчанию (для `gauntletFast` также покрывающий `gauntlet`) и
-  `build/gauntlet/<задача>-hook.log` (литерал `/tmp/gauntlet-fast.log` удалён).
-- **Адаптер Antigravity (`agy_hooks.py`, запрет записи `.feature` основному агенту до заморозки):** в хуке `PreToolUse`
-  при `role == "shared"` и `conversationId == rootConversationId` (оба непустые строки) не снимается защита
-  `features_dirs` ни до, ни после коммита `spec:` — как для инструментов записи, так и для `run_command` (до правок при
-  пустом `subagentType` в `agy 1.5.22` для `role == "shared"` до заморозки снималась защита `features_dirs`, из-за чего
-  основной агент мог сам записать `.feature` в обход роли `specifier`); сабагент (`conversationId != rootConversationId`)
-  при пустом `subagentType` сохраняет допуск к `features_dirs` до заморозки и блокируется после коммита `spec:`; в
-  `GEMINI.md` зафиксированы запрет подменять сбой `specifier` основным агентом и указание фактического автора в приписке
-  `By <роль>.` (живая проверка в VM на `agy 1.5.22`, `gemini-4-carbon` `high`: подтверждены `L3`, `L12` и новый сценарий
-  `L13`).
+- **Лог и штамп `stop_gate.py --run-logged` (вариант Б, запись через дескрипторы и путь по умолчанию):** каталог лога
+  открывается как `O_DIRECTORY` (для пути по умолчанию — обход от базового каталога с `O_NOFOLLOW`, `fchmod` по дескриптору
+  при создании и проверкой `0700`/владельца без гонки `FileExistsError`), а лог, соседний штамп и чтение лога в
+  `record_gate_stamp` выполняются через `O_NOFOLLOW` и проверку `fstat` до усечения (обычный файл, `st_nlink == 1`, владелец)
+  без следования ссылкам; при ошибке записи лога или штампа возвращается код `2` со строкой `gauntlet: cannot write the
+  log|stamp <путь>: <ошибка>. The run does not count` в `stderr` и `exit code: 2` в `stdout` без создания и возврата
+  удержанных штампов (неудалимый старый соседний штамп даёт код `2` до запуска Gradle); флаг `--log` необязателен — путь по
+  умолчанию `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log`
+  (`$XDG_RUNTIME_DIR` с правами `0700` вне репозитория и `USER_CONFIG`, иначе `/tmp`; при отказе до `mkdir` каталоги не
+  создаются и без `--log` нет совета `omit --log`) печатается первой строкой `stdout` вместе со сводкой (`gauntletScope`,
+  `skipped by the kit`, `BUILD …`, `exit code`); `--verify-green` проверяет явный `--log` или путь по умолчанию только этой
+  задачи и модуля, а затем в обоих случаях `build/gauntlet/<задача>-hook.log` (литерал `/tmp/gauntlet-fast.log` удалён).
+- **Адаптер Antigravity (`agy_hooks.py`, `reviewer/agent.md`, запрет записи `.feature` основному агенту):** в хуке
+  `PreToolUse` при `role == "shared"` и `conversationId == rootConversationId` (оба непустые строки) не снимается защита
+  `features_dirs` в обоих режимах (`spec.approval=chat` и `pr`) ни до, ни после коммита `spec:` — и для инструментов записи,
+  и для `run_command`; сабагент (`conversationId != rootConversationId`) и события без `rootConversationId` сохраняют допуск
+  до заморозки и блокируются после коммита `spec:` при `spec.approval=chat` (по умолчанию); шаблон `reviewer/agent.md`
+  переведён с прямого `./gradlew gauntletFast` на `--verify-green gauntletFast` и `--run-logged gauntletFast`; в `GEMINI.md`
+  зафиксированы запрет подменять сбой `specifier` основным агентом и указание фактического автора в `By <роль>.` (живая
+  проверка в VM на `agy 1.5.22`, `gemini-4-carbon` `high`: подтверждены `L3`, `L12` и `L13`).
 - **Режим агента сессии задачи в Antigravity (`README.md`, `GEMINI.md`):** в `gauntlet/adapters/antigravity/README.md`
-  добавлен раздел «Режим агента» с таблицей поведения `default`, `accept-edits`, `auto` и `plan` на `agy 1.5.22`
-  (включая 60-секундный таймаут подтверждения у фонового сабагента в `default`/`accept-edits`, отсутствие `BypassSandbox`
-  в схеме `run_command` сабагентов, ограничения песочницы в `auto` для `git worktree` и `~/.gradle`, недоступность `auto`
-  при `kernel.apparmor_restrict_unprivileged_userns = 1` и проверку режима через `/config` в начале сессии; до правок
-  различия режимов сессии задачи не были сверены и описаны; живая проба `event-keys.json` подтвердила отсутствие поля
-  режима агента в `SessionStart` и `PreToolUse`); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
-  проверить режим агента (`/config`) при таймауте подтверждения или отказе разрешения у сабагента без подмены работы роли
-  основным агентом.
+  добавлен раздел «Режим агента» с таблицей поведения `default`, `accept-edits`, `auto` и `plan` на `agy 1.5.22` (в `default`
+  наблюдался 60-секундный таймаут подтверждения у фонового сабагента и отсутствие `BypassSandbox` у сабагентов; в
+  `accept-edits` описано наблюдённое в `-p --mode accept-edits`, а интерактивное поведение помечено «не проверено», так как
+  интерактивная сессия с `--mode accept-edits` фактически шла в `default`; для `auto` зафиксированы ограничения песочницы в
+  `git worktree` и `~/.gradle` и требование непривилегированных пространств имён; проба `event-keys.json` подтвердила
+  отсутствие поля режима в `SessionStart` и `PreToolUse`); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
+  проверить `/config` при таймауте подтверждения или отказе разрешения у сабагента без подмены роли основным агентом.
 - **Явный вывод пустой области в `gauntletScope` и контрольный прогон после мержа (`checks.gradle`, `stop_gate.py`,
-  метод, `coordinator.md`, `subagents.md`):** при `scope=changed` и пустом списке изменённых файлов `gauntletScope`
-  печатает `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD, PIT and Gherkin
-  mutation will not run, tests and acceptance run in full` (до правок выводилось только `changed vs <baseRef> (…): 0
-  file(s)` без указания пропущенных гейтов); строка включена в краткие сводки `stop_gate.py` рядом со строками `skipped
-  by the kit`; в методе (п. 21 и раздел 8.3 п. 7), `gauntlet/adapters/antigravity/coordinator.md` (п. 8) и карточке 4.13
-  `gauntlet/subagents.md` прогон после мержа явно назван контрольным с записью в план прошедших и не запускавшихся гейтов
-  и с `-Pgauntlet.baseRef=<мерж>^1` (область PR), если основная ветка после мержа ушла вперёд от головы PR.
+  метод, `coordinator.md`, `subagents.md`):** при `scope=changed` и полностью пустом диффе к базе (включая удаления и смену
+  типа) `gauntletScope` печатает `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD,
+  PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance`; строка включена в краткие
+  сводки `stop_gate.py` рядом со строками `skipped by the kit`; в методе (п. 21 и раздел 8.3 п. 7),
+  `gauntlet/adapters/antigravity/coordinator.md` (п. 8) и карточке 4.13 `gauntlet/subagents.md` контрольный прогон после
+  мержа закреплён в копии на SHA мержа (`git worktree add ../verify <SHA мержа>`) с `-Pgauntlet.baseRef=<мерж>^1` (прогон на
+  текущей голове основной ветки, если нужен, подписывается её SHA).
 
 ### Размеры затронутых файлов бандла
 
@@ -55,10 +56,11 @@
 | `gauntlet/CLAUDE.md` | 21598 | 21552 |
 | `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 68032 | 69979 |
-| `gauntlet/adapters/antigravity/README.md` | 46616 | 51203 |
+| `gauntlet/adapters/antigravity/README.md` | 46616 | 51602 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48295 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22432 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 4780 | 5162 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |
 | `gauntlet/gradle/checks.gradle` | 15943 | 16448 |
 | `gauntlet/hooks/selftest.py` | 292910 | 296612 |

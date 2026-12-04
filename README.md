@@ -81,16 +81,18 @@
 
 ## Ревизии
 
-- **4.19.0 (2026-12-04)** — правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`): в
-  `stop_gate.py --run-logged` ошибка записи лога возвращает код `2` без записи и возврата штампов, штамп хеширует
-  записанные этим прогоном байты при совпадении с диском, `--log` сделан необязательным с путём по умолчанию
-  `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<задача>.log` (`0700`), выводом пути первой строкой и краткой
-  сводкой (`selftest.py` — `3745` проверок); в `agy_hooks.py` основной беседе (`conversationId == rootConversationId`)
-  запрещена запись в `features_dirs` и до заморозки `spec:` (сценарий `L13` в `tests/agy_live.py`), описаны режимы агента
-  сессии задачи (`default`, `accept-edits`, `auto`, `plan`) на `agy 1.5.22` и правило остановки при таймауте подтверждения
-  у сабагента; в `checks.gradle` задача `gauntletScope` при пустой области `scope=changed` явно перечисляет гейты, которые
-  не запустятся, а в методе, `coordinator.md` и карточке 4.13 `subagents.md` прогон после мержа закреплён как контрольный
-  с записью в план прошедших и не запускавшихся гейтов и с `-Pgauntlet.baseRef=<мерж>^1` при сдвиге основной ветки.
+- **4.19.0 (2026-12-04)** — правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`) и ревью PR #29: в
+  `stop_gate.py --run-logged` лог и соседний штамп пишутся через дескрипторы с `O_NOFOLLOW` и проверкой `fstat`
+  (`st_nlink == 1`, владелец) без следования ссылкам, ошибка записи лога или штампа и неудалимый старый штамп возвращают код
+  `2` (`exit code: 2` в `stdout`) без создания и возврата штампов, `--log` сделан необязательным с путём по умолчанию
+  `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log` (`0700`, откат
+  `XDG_RUNTIME_DIR` внутри репозитория и `USER_CONFIG` на `/tmp` до `mkdir`), `--verify-green` проверяет только свою задачу и
+  запасной `build/gauntlet/<задача>-hook.log` (`selftest.py` — `3745` проверок); в `agy_hooks.py` основной беседе
+  (`conversationId == rootConversationId`) запрещена запись в `features_dirs` в обоих режимах `spec.approval` и до заморозки
+  `spec:` (сценарий `L13` в `tests/agy_live.py`), шаблон `reviewer/agent.md` переведён на `--verify-green`/`--run-logged
+  gauntletFast`, описаны режимы агента сессии задачи на `agy 1.5.22` и правило остановки при таймауте подтверждения у
+  сабагента; в `checks.gradle` задача `gauntletScope` выводит строку `empty` только при полностью пустом диффе (включая
+  удаления и смену типа), а контрольный прогон после мержа закреплён на SHA мержа с `-Pgauntlet.baseRef=<мерж>^1`.
 - **4.18.0 (2026-12-02)** — заморозка вендоров Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`): поддерживаемые
   значения `subagents.route` в ядре (`gauntlet/subagents.md`, `gauntlet/config/gauntlet.properties`, `gauntlet/README.md`,
   `gauntlet/REFERENCE.md`, метод §1.1 п. 27) — `ask`, `own`, `agy`, `grok`; явный `subagents.route=codex|kimi|qwen` даёт

@@ -4151,58 +4151,58 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 
 ## Ревизия 4.19.0: правки по итогам пары 1 стенда `gauntlet-bench`
 
-- **4.19.1. Ошибка записи лога `--run-logged` и изолированный путь по умолчанию (контракт `docs/drafts/kit-4.19.0/contract.md`, п. 1).**
+- **4.19.1. Запись лога и штампа `--run-logged` без следования ссылкам и изолированный путь по умолчанию (`contract.md`, п. 1 и §8 пп. 1–5, 8–9).**
   В прогоне B1 (шаг 3) координатор (`agy-coord`) и сессия задачи (`agy-exec`) вызывали `stop_gate.py --run-logged` с общим
-  путём `--log /tmp/gauntlet-fast.log`. Из-за sticky bit на `/tmp` сессия не могла перезаписать файл координатора:
-  `_call_run_gradle` дописывал `OSError` в буфер памяти, возвращая код `0`, а `record_gate_stamp` перечитывал с диска старый
-  чужой лог, из-за чего `--verify-green` отвергал штамп и сессия потратила 3 лишних прогона (`~9` мин). Выбран вариант Б
-  вместо обязательного `--log` с `$(id -u)` (две копии одного пользователя всё равно делили бы один файл) и вместо каталога
-  `.git/gauntlet-hook/logs` (пути внутри репозитория отклоняет `unusable_log`, а состояние хуков агент не пишет): при любой
-  ошибке записи лога в `--run-logged` возвращается код `2` со строкой `gauntlet: cannot write the log <путь>: <ошибка>.
-  The run does not count` без создания и возврата удержанных штампов; `record_gate_stamp` считает SHA-256 от байтов,
-  записанных этим прогоном, и проверяет побайтное совпадение файла на диске; без `--log` путь вычисляется как
-  `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<задача>.log` (`$XDG_RUNTIME_DIR` с правами `0700` этого
-  пользователя либо `/tmp`, каталоги `0700` без ссылок) и печатается первой строкой `stdout` с краткой сводкой прогона
-  (в `selftest.py` под `root`, где `chmod 0444` не запрещает перезапись файла, сбой записи `write()` воспроизводится
-  подменой цели каталогом во время работы `gradlew` — `EISDIR`, `3745` проверок без пропусков; проверено под `root` на
-  `f6a419c`: `test_hooks_selftest` — `6` из `6`, `DefaultLogAndWriteFailure` — `4` прошли и `1` пропущен по `geteuid() == 0`).
-- **4.19.2. Запрет записи `.feature` основной беседе `agy` до заморозки спецификации (контракт `docs/drafts/kit-4.19.0/contract.md`, п. 2).**
+  путём `--log /tmp/gauntlet-fast.log`: из-за sticky bit на `/tmp` `OSError` только дописывался в буфер памяти при коде `0`,
+  `record_gate_stamp` перечитывал с диска старый чужой лог, `--verify-green` отвергал штамп и сессия потеряла 3 прогона
+  (`~9` мин). Выбран вариант Б с усилением по ревью PR #29: каталог лога открывается один раз как `O_DIRECTORY` (для пути по
+  умолчанию — покомпонентный обход от базового каталога с `O_NOFOLLOW`, `FileExistsError` при `mkdir` не считается ошибкой,
+  `fchmod` по дескриптору только при создании и проверка `0700`/владельца), а запись лога, соседнего штампа и чтение лога в
+  `record_gate_stamp` идут через `os.open(..., O_NOFOLLOW, dir_fd=…)` с проверкой `fstat` до `ftruncate` (обычный файл,
+  `st_nlink == 1`, владелец, кроме `root`), чтобы подложенная во время работы Gradle ссылка или жёсткая ссылка не переписала
+  отслеживаемый файл. Ошибка удаления старого соседнего штампа даёт код `2` до старта Gradle, а ошибка записи лога или
+  штампа возвращает код `2` (`cannot write the log|stamp …: …. The run does not count` в `stderr` и сводка с `exit code: 2`
+  в `stdout`) без создания и возврата удержанных штампов. Без `--log` путь вычисляется как `<каталог>/gauntlet-<uid>/<12 hex
+  sha256 пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log` (суффикс задачи разводит `:a:b:gauntletFast` и
+  `:a_b:gauntletFast`; `XDG_RUNTIME_DIR` внутри репозитория или `USER_CONFIG` откатывается на `/tmp` до первого `mkdir`, при
+  отказе без `--log` нет совета `omit --log`). `--verify-green` проверяет явный `--log` или путь по умолчанию только этой
+  задачи (чтобы старый зелёный `gauntlet` не перекрывал более новый красный `gauntletFast` на том же дереве), а затем в
+  обоих случаях `build/gauntlet/<задача>-hook.log` (шаблон `reviewer/agent.md` в Antigravity приведён к тому же контракту;
+  `selftest.py` — `3745` проверок, `0 failed` под обычным пользователем и под `root`).
+- **4.19.2. Запрет записи `.feature` основной беседе `agy` до заморозки спецификации (`contract.md`, п. 2 и §8 пп. 10, 11).**
   В прогоне B1 после двух сбоев у фонового сабагента `specifier` основной агент записал `.feature` сам и закоммитил с
-  припиской `By specifier.`. В 4.18.0 `agy_hooks.py` обнулял `features_dirs` для `role == "shared"` до коммита `spec:`, так
-  как общие хуки рабочей области вызываются и у сабагентов без поля `subagentType`. Однако на `agy 1.5.22` основная беседа
-  надёжно отличается от дочернего сабагента равенством непустых полей `conversationId == rootConversationId` (подтверждено
-  `L12`). Поэтому при `role == "shared"` и `conversationId == rootConversationId` контекст `guard.py` не ослабляется:
-  основной агент получает отказ и на `write_file`/`edit_file`, и на `run_command` под `features_dirs` до заморозки; у
-  сабагентов (`conversationId != rootConversationId`) и в версиях без `rootConversationId` допуск до заморозки решают
-  ролевые хуки (`specifier`), а после коммита `spec:` запись фич закрыта всем. В `GEMINI.md` добавлены остановка при сбое
-  `specifier` без подмены основным агентом и требование указывать в `By <роль>.` фактического автора. Подтверждено живой
-  проверкой в VM под `agy-exec` на `agy 1.5.22`, `gemini-4-carbon` (`--effort high`, Python `3.12.3`): в прогоне
-  `run-20261204-220255` на `f1af74e` подтверждены `L3` и `L12`, а `L13` дал ложный вердикт «нет» из-за широкого фильтра
-  сценария по подстроке `probe.feature` (захватывавшего разрешённые `invoke_subagent` и `send_message` при фактическом
-  отказе `guard.py` на оба `write_file` и неизменном файле); после сужения фильтра до записи в `f6a419c` прогон
-  `run-20261204-223347` подтвердил `L13` (`PreToolUse=1` на каждую запись: до `spec:` основной беседе отказано,
-  `specifier` записал `probe.feature`; после коммита `spec:` отказано обоим, файл неизменен; отказов `unknown tool` — `0`).
-- **4.19.3. Режимы агента сессии задачи в `agy` и остановка при таймауте подтверждения у сабагента (контракт `docs/drafts/kit-4.19.0/contract.md`, п. 3).**
+  припиской `By specifier.`. На `agy 1.5.22` основная беседа отличается от сабагента равенством непустых полей
+  `conversationId == rootConversationId` (`L12`). Поэтому при `role == "shared"` и `conversationId == rootConversationId`
+  контекст `guard.py` не ослабляется: основной агент получает отказ на запись `.feature` в обоих режимах (`spec.approval=chat`
+  и `pr`) как до, так и после коммита `spec:`; у сабагентов (`conversationId != rootConversationId`) и в событиях без ключа
+  `rootConversationId` до заморозки фичи решают ролевые хуки (`specifier`), а после коммита `spec:` при `spec.approval=chat`
+  (по умолчанию) запись фич закрыта всем. В `GEMINI.md` добавлены остановка при сбое `specifier` и указание фактического
+  автора в `By <роль>.`. Подтверждено в VM под `agy-exec` на `agy 1.5.22`, `gemini-4-carbon` (`--effort high`, Python
+  `3.12.3`): в `run-20261204-220255` на `f1af74e` подтверждены `L3` и `L12` (`L13` дал ложное «нет» из-за широкого фильтра
+  по `probe.feature`), а после сужения фильтра до записи в `f6a419c` прогон `run-20261204-223347` подтвердил `L13`
+  (`PreToolUse=1` на каждую запись, отказов `unknown tool` — `0`).
+- **4.19.3. Режимы агента сессии задачи в `agy` и остановка при таймауте подтверждения у сабагента (`contract.md`, п. 3 и §8 п. 11).**
   В прогоне B1 после перезапуска VM режим `auto` стал недоступен из-за `kernel.apparmor_restrict_unprivileged_userns = 1`, и
-  сессия с флагом `--mode accept-edits` оказалась в режиме `default`: команды вне `permissions.allow` у фоновых сабагентов
-  отклонялись через `60` с (`timed out waiting for user response after 60s`), а поля `BypassSandbox` в схеме `run_command`
-  у сабагентов нет (`additional properties 'BypassSandbox' not allowed`). В `gauntlet/adapters/antigravity/README.md`
-  зафиксирована таблица режимов (`default`, `accept-edits`, `auto`, `plan`) на `agy 1.5.22`, рекомендованный режим `auto`
-  для VM с непривилегированными пространствами имён (иначе `accept-edits` с явным перечнем ограничений) и обязательная
-  проверка режима через `/config` в начале сессии; в `GEMINI.md` добавлено правило остановить работу и сообщить владельцу о
-  проверке `/config` при таймауте подтверждения или отказе разрешения у сабагента без подмены роли основным агентом. Живая
-  проба ключей событий (`event-keys.json`, прогоны `run-20261204-220255` и `run-20261204-223347` на `agy 1.5.22`) показала,
-  что ни в `SessionStart` (`artifactDirectoryPath`, `conversationId`, `cwd`, `hookEventName`, `lastUserInput`, `modelName`,
-  `rootConversationId`, `transcriptPath`, `workspacePaths`), ни в `PreToolUse` (те же поля плюс `stepIdx`, `toolCall`) поля
-  режима агента нет (`mode_fields: {}`): по п. 3.3 контракта строка `mode:` в `agy-session-status.txt` не добавляется, итог
-  пробы зафиксирован в README адаптера.
-- **4.19.4. Явный вывод пустой области в `gauntletScope` и протокол контрольного прогона после мержа (контракт `docs/drafts/kit-4.19.0/contract.md`, п. 4).**
-  На основной ветке после мержа дифф к `baseRef` пуст: тесты, ArchUnit, приёмка, CRAP и DRY выполняются целиком, но
-  Checkstyle, PMD, PIT и мутация Gherkin не запускаются. В 4.18.0 `gauntletScope` печатал лишь `changed vs origin/main (…):
-  0 file(s)`, из-за чего координатор B1 трижды записал такой прогон в план как «полный», а координатор A1 сверх метода гонял
-  и область PR, и `scope=all`. Теперь при `scope=changed` и пустом списке изменённых файлов `gauntletScope` выводит строку
-  `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD, PIT and Gherkin mutation will
-  not run, tests and acceptance run in full`, которая попадает и в краткие сводки `stop_gate.py` рядом со строками `skipped
-  by the kit`, а в методе (п. 21 и раздел 8.3 п. 7), `coordinator.md` (п. 8) и карточке 4.13 `subagents.md` прогон после
-  мержа закреплён как контрольный с записью в план прошедших и не запускавшихся гейтов и с `-Pgauntlet.baseRef=<мерж>^1`
-  (область PR), если основная ветка после мержа ушла вперёд от головы PR.
+  сессия с флагом `--mode accept-edits` фактически оказалась в режиме `default`: команды вне `permissions.allow` у фоновых
+  сабагентов отклонялись через `60` с (`timed out waiting for user response after 60s`), а поля `BypassSandbox` в схеме
+  `run_command` у сабагентов нет (`additional properties 'BypassSandbox' not allowed`). В `gauntlet/adapters/antigravity/README.md`
+  зафиксирована таблица режимов (`default`, `accept-edits`, `auto`, `plan`) на `agy 1.5.22` (в строке `accept-edits` описано
+  только наблюдённое в неинтерактивном `-p --mode accept-edits`, а интерактивное поведение фоновых сабагентов и схема
+  `BypassSandbox` помечены «не проверено», поскольку интерактивная сессия с `--mode accept-edits` шла в `default`),
+  рекомендованный режим `auto` в VM и обязательная проверка `/config` в начале сессии; в `GEMINI.md` добавлена остановка с
+  просьбой проверить `/config` при таймауте подтверждения или отказе разрешения у сабагента без подмены роли. Живая проба
+  (`event-keys.json`, прогоны `run-20261204-220255` и `run-20261204-223347`) подтвердила отсутствие поля режима агента в
+  `SessionStart` и `PreToolUse` (`mode_fields: {}`), поэтому `mode:` в `agy-session-status.txt` по п. 3.3 не добавляется.
+- **4.19.4. Явный вывод пустой области в `gauntletScope` и протокол контрольного прогона после мержа (`contract.md`, п. 4 и §8 пп. 6–7).**
+  На основной ветке после мержа при полностью пустом диффе к `baseRef` Checkstyle, PMD, PIT и мутация Gherkin не запускаются,
+  а в 4.18.0 `gauntletScope` печатал лишь `changed vs origin/main (…): 0 file(s)` (координатор B1 трижды записал такой
+  прогон как «полный», а A1 сверх метода гонял и область PR, и `scope=all`). При этом `changedFiles()` использует
+  `--diff-filter=ACMR`, тогда как удаления и смену типа учитывает мутация Gherkin (`gherkin-tasks.gradle`). Поэтому
+  `gauntletScope` выводит строку `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD,
+  PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance` только когда пусты и
+  `changedFiles()`, и полный `git diff --name-only --no-renames <mergeBase>` (формулировка «the scope does not limit unit
+  tests and acceptance» остаётся точной и для частичных задач вроде `mutationGate` или `gauntletQuick`); строка попадает и в
+  краткие сводки `stop_gate.py`. В методе (п. 21 и раздел 8.3 п. 7), `coordinator.md` (п. 8) и карточке 4.13 `subagents.md`
+  контрольный прогон после мержа закреплён в отдельной копии на SHA мержа (`git worktree add ../verify <SHA мержа>`) с базой
+  `-Pgauntlet.baseRef=<мерж>^1` (область именно смерженного PR без захвата следующих коммитов основной ветки; прогон на
+  текущей голове основной ветки, если нужен, подписывается в плане её SHA).

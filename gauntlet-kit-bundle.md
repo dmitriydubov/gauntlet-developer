@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (51203 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (48139 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22432 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4334 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -5330,11 +5330,13 @@ def _run_selftest(project):
     if not hasattr(ctx, "features_dirs") or not hasattr(type(ctx), "frozen"):
         failures.append("guard.Context has no features_dirs/frozen: the shared role cannot be built")
 
-    def decide(role, name, args, extra_event=None):
+    def decide(role, name, args, extra_event=None, drop_keys=()):
         event = {"hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
                  "cwd": project, "workspacePaths": [project], "toolCall": {"name": name, "args": args, "id": "t"}}
         if extra_event:
             event.update(extra_event)
+        for k in drop_keys:
+            event.pop(k, None)
         return pre_tool(event, project, role)["decision"]
 
     if pre_tool({"hookEventName": "PreToolUse", "cwd": project}, project, "shared")["decision"] != "deny":
@@ -5429,11 +5431,14 @@ def _run_selftest(project):
               ("shared", "run_command", {"CommandLine": f"cat > {feature}", "Cwd": project}, "deny"),
               ("main", "write_file", {"Path": feature}, "deny")]
     sub_expected = "deny" if frozen else "allow"
-    for label, ev_extra in (("shared(subagent)", {"conversationId": "sub-1", "rootConversationId": "selftest"}),
-                            ("shared(no-root)", {"rootConversationId": ""})):
+    for label, ev_extra, dropped in (
+        ("shared(subagent)", {"conversationId": "sub-1", "rootConversationId": "selftest"}, ()),
+        ("shared(no-root)", {"rootConversationId": ""}, ()),
+        ("shared(absent-root)", {}, ("rootConversationId",)),
+    ):
         for tname, targs in (("write_file", {"Path": feature}),
                              ("run_command", {"CommandLine": f"cat > {feature}", "Cwd": project})):
-            got = decide("shared", tname, targs, ev_extra)
+            got = decide("shared", tname, targs, ev_extra, dropped)
             mark = "ok  " if got == sub_expected else "FAIL"
             if got != sub_expected:
                 failures.append(f"{label} {tname} {targs}: {got}, expected {sub_expected}")

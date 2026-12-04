@@ -81,7 +81,7 @@ class AgyProject:
         r.out = r.stdout
         return r
 
-    def pre_tool(self, role, name, args, cwd=None, extra_event=None, **extra_env):
+    def pre_tool(self, role, name, args, cwd=None, extra_event=None, drop_keys=(), **extra_env):
         ev = {
             "hookEventName": "PreToolUse",
             "conversationId": "s",
@@ -92,6 +92,8 @@ class AgyProject:
         }
         if extra_event:
             ev.update(extra_event)
+        for k in drop_keys:
+            ev.pop(k, None)
         r = self.hook(["pre-tool", "--role", role], ev, **extra_env)
         assert r.code == 0, r
         return json.loads(r.out)
@@ -366,6 +368,8 @@ class AgyHooksTests(unittest.TestCase):
         for leg in legacy_evs:
             self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "allow")
             self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "allow")
         self.assertEqual(p.pre_tool("main", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": feat})["decision"], "deny")
@@ -389,6 +393,9 @@ class AgyHooksTests(unittest.TestCase):
         self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "deny")
         for leg in legacy_evs:
             self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "deny")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "deny")
 
     def test_stop_red_three_times_then_releases_with_note_and_green_stops_cleanly(self):
         p = self.proj

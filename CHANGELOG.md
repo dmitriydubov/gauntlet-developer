@@ -56,7 +56,7 @@
 | `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 68032 | 69979 |
 | `gauntlet/adapters/antigravity/README.md` | 46616 | 51203 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48139 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48295 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22432 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |

@@ -1376,8 +1376,18 @@ def main(argv=None):
             {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "conversationId": "c1", "modelName": "gemini-4-carbon-high",
                                                      "rootConversationId": "c1", "toolCall": {"id": "1", "name": "read_file", "args": {"mode": "x"}}}},
         ])
-        assert ("L13" in ALL_SCENARIOS and sample_ev["SessionStart"]["mode_fields"] == {}
-                and sample_ev["PreToolUse"]["mode_fields"] == {}), sample_ev
+        pos_ev = collect_event_keys([
+            {"event_kind": "SessionStart", "payload": {"hookEventName": "SessionStart", "agentMode": "default"}},
+            {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "context": {"permissionMode": "accept-edits"},
+                                                     "toolCall": {"id": "2", "name": "read_file", "args": {}}}},
+        ])
+        assert ("L13" in ALL_SCENARIOS
+                and bool(sample_ev["SessionStart"]["keys"])
+                and bool(sample_ev["PreToolUse"]["keys"]) and bool(sample_ev["PreToolUse"]["nested_keys"])
+                and sample_ev["SessionStart"]["mode_fields"] == {}
+                and sample_ev["PreToolUse"]["mode_fields"] == {}
+                and pos_ev["SessionStart"]["mode_fields"] == {"agentMode": ['"default"']}
+                and pos_ev["PreToolUse"]["mode_fields"] == {"context.permissionMode": ['"accept-edits"']}), (sample_ev, pos_ev)
         kit.write(os.path.join(fx["logs_dir"], "event-keys.json"), json.dumps(sample_ev, indent=2, ensure_ascii=False) + "\n")
         print(f"Fixture self-check passed: settings={s_test}, gradlew=OK, scenarios={len(ALL_SCENARIOS)}, event-keys=OK")
         return 0

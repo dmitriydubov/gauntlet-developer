@@ -341,13 +341,31 @@ class AgyHooksTests(unittest.TestCase):
 
     def test_role_scopes_and_spec_freeze(self):
         p = self.proj
-        feat = p.path("src/acceptanceTest/resources/features/order.feature")
+        feat_rel = "src/acceptanceTest/resources/features/order.feature"
+        feat = p.path(feat_rel)
+        feat_sh = f"cat > {feat_rel}"
         main_java = p.path("src/main/java/x/Order.java")
         test_java = p.path("src/test/java/x/OrderTest.java")
+        sub_ev = {"conversationId": "sub-1", "rootConversationId": "s"}
+        legacy_evs = ({"rootConversationId": ""}, {"rootConversationId": None})
 
-        # Before spec commit: specifier & shared allow .feature, main/hardener/reviewer deny .feature
+        # Before spec commit: main conversation on shared is denied .feature (write_file, edit_file, run_command);
+        # subagent conversation and legacy missing rootConversationId on shared are allowed (left to role hooks)
+        for dec in (
+            p.pre_tool("shared", "write_file", {"Path": feat}),
+            p.pre_tool("shared", "edit_file", {"Path": feat}),
+        ):
+            self.assertEqual(dec["decision"], "deny", dec)
+            self.assertIn("is the specification. Only the specifier subagent writes it", dec["reason"])
+        dec_sh = p.pre_tool("shared", "run_command", {"CommandLine": feat_sh})
+        self.assertEqual(dec_sh["decision"], "deny", dec_sh)
+        self.assertIn("could modify src/acceptanceTest/resources/features", dec_sh["reason"])
         self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat})["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "allow")
+        for leg in legacy_evs:
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "allow")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "allow")
         self.assertEqual(p.pre_tool("main", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": feat})["decision"], "deny")
@@ -361,12 +379,16 @@ class AgyHooksTests(unittest.TestCase):
         self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git commit -am x"})["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git diff origin/main"})["decision"], "allow")
 
-        # Commit spec -> frozen for everyone including specifier and shared
+        # Commit spec -> frozen for everyone including specifier, subagent shared, and missing rootConversationId
         kit.write(feat, "# language: ru\nФункция: заказ\n")
         p.git("add", feat)
         p.git("commit", "-q", "-m", "spec: order")
         self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat})["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "deny")
+        for leg in legacy_evs:
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "deny")
 
     def test_stop_red_three_times_then_releases_with_note_and_green_stops_cleanly(self):
         p = self.proj

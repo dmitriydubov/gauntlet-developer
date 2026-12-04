@@ -19,6 +19,14 @@
   печатается первой строкой `stdout` вместе с краткой сводкой (`gauntletScope`, `skipped by the kit`, `BUILD …`,
   `exit code`); `--verify-green` проверяет путь по умолчанию (для `gauntletFast` также покрывающий `gauntlet`) и
   `build/gauntlet/<задача>-hook.log` (литерал `/tmp/gauntlet-fast.log` удалён).
+- **Адаптер Antigravity (`agy_hooks.py`, запрет записи `.feature` основному агенту до заморозки):** в хуке `PreToolUse`
+  при `role == "shared"` и `conversationId == rootConversationId` (оба непустые строки) не снимается защита
+  `features_dirs` ни до, ни после коммита `spec:` — как для инструментов записи, так и для `run_command` (до правок при
+  пустом `subagentType` в `agy 1.5.22` для `role == "shared"` до заморозки снималась защита `features_dirs`, из-за чего
+  основной агент мог сам записать `.feature` в обход роли `specifier`); сабагент (`conversationId != rootConversationId`)
+  при пустом `subagentType` сохраняет допуск к `features_dirs` до заморозки и блокируется после коммита `spec:`; в
+  `GEMINI.md` зафиксированы запрет подменять сбой `specifier` основным агентом и указание фактического автора в приписке
+  `By <роль>.`.
 
 ### Размеры затронутых файлов бандла
 
@@ -29,10 +37,11 @@
 | `gauntlet/CLAUDE.md` | 21598 | 21552 |
 | `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 68032 | 69465 |
-| `gauntlet/adapters/antigravity/README.md` | 46616 | 46673 |
+| `gauntlet/adapters/antigravity/README.md` | 46616 | 47102 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48139 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22100 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
-| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23680 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23852 |
 | `gauntlet/hooks/selftest.py` | 292910 | 295949 |
 | `gauntlet/hooks/stop_gate.py` | 87574 | 90143 |
 

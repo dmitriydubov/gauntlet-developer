@@ -67,9 +67,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (197674 байт)
 - `gauntlet/REFERENCE.md` (69465 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (46673 байт)
+- `gauntlet/adapters/antigravity/README.md` (47102 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (46800 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (48139 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22100 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4334 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -83,7 +83,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3280 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23680 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23852 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -4030,7 +4030,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 3 | Область роли по `agent_type` в `guard.py` | ролевой `hooks.json` (`--role <роль>`) + закрытый список `tools` в `agent.md` | подтверждено (`L3`, `L12`) | `tools` без записи, отказ `BypassSandbox` у read-only ролей, `git status`, CI |
 | 4 | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge` | `.agents/hooks.json` → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` | подтверждено, fail-closed (`L2`, `L10`, при доверенной папке `L1`/`L8`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
 | 5 | `permissions.deny` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
-| 6 | Заморозка спецификации | `guard.py` через `agy_hooks.py`: после коммита `spec:` фичи закрыты для всех | подтверждено тестами, вживую не проверялось (в `L3` вживую проверена запись `.feature` до заморозки; до заморозки `shared` не отличает кодера от `specifier`) | утверждение человеком в чате и diff PR |
+| 6 | Заморозка спецификации и запрет кодеру до заморозки | `guard.py` через `agy_hooks.py`: в основной беседе (`conversationId == rootConversationId`, поле с `agy 1.5.22`) запись фич закрыта и до коммита `spec:`; у сабагентов (`conversationId != rootConversationId`) и без поля `rootConversationId` до заморозки фичи решают ролевые хуки (`specifier`); после коммита `spec:` фичи закрыты для всех | подтверждено модульными тестами и `verify` (`test_agy_hooks.py`; живая проверка сценария `L13` в VM) | правило `GEMINI.md` (не писать фичу самому при сбое `specifier`, остановиться), утверждение человеком в чате и diff PR |
 | 7 | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` | подтверждено (`L4` в `-p` и интерактивно с `--sandbox`, `L5`; потолок среды — 10 продолжений) | раздел 3 `GEMINI.md` (`--run-logged` с `WaitMsBeforeAsync` не меньше `10000` + `manage_task`, `L11`), CI `gauntlet` |
 | 8 | `SubagentStop` `hardener`: `mutationGate` | `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик) | подтверждено (`L6`, без параллельного Gradle; в прогоне 2 наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`; пока `Stop` рабочей области отвечает `continue`, `Stop` `hardener`'а не вызывается из-за алфавитного обхода групп `hooks.json`) | страховочный повторный `--run-logged mutationGate` основным агентом (`GEMINI.md` §2: стоит второго прогона PIT, оставлять или убрать — решение владельца после стенда); CI |
 | 9 | `SessionStart`: база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh` + запись `agy-session-status.txt` | запись файла подтверждена; в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
@@ -4739,7 +4739,7 @@ def parse_tool_call(event):
 
 # ----------------------------------------------------------------------------- PreToolUse -> guard.py
 
-def load_guard(role):
+def load_guard(role, main_call=False):
     saved = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
@@ -4748,10 +4748,12 @@ def load_guard(role):
         spec.loader.exec_module(guard)
     finally:
         sys.dont_write_bytecode = saved
-    if role == "shared":
-        # agy does not say in a hook which agent made the call (google-antigravity/antigravity-cli#922, #1527), and
-        # the workspace hooks run for subagents too. Until the spec is frozen, the specifier must be able to write it:
-        # here the feature files are left to the roles' own hooks; once frozen they are closed for everyone.
+    if role == "shared" and not main_call:
+        # Workspace hooks run for subagents too, without naming the subagent role (#922, #1527), while main calls in
+        # agy >= 1.5.22 carry conversationId == rootConversationId (main_call=True -> guard keeps features_dirs and
+        # refuses the main agent before freeze). For subagent calls (conversationId != rootConversationId) or older agy
+        # without rootConversationId, feature files before freeze are left to the roles' own hooks; once frozen they
+        # are closed for everyone.
         kit_init = guard.Context.__init__
 
         def init(self, project):
@@ -5035,7 +5037,11 @@ def pre_tool(event, project, role):
         return {"decision": "deny", "reason": f"[gauntlet agy] tool {name!r} is disabled in gauntlet sessions"}
     session_id = event.get("conversationId") or "agy"
     agent_fields = {"agent_type": role} if role in ("specifier", "hardener", "reviewer") else {}
-    guard = load_guard(role)
+    raw_conv, raw_root = event.get("conversationId"), event.get("rootConversationId")
+    conv_id = raw_conv.strip() if isinstance(raw_conv, str) else ""
+    root_id = raw_root.strip() if isinstance(raw_root, str) else ""
+    main_call = bool(conv_id and root_id and conv_id == root_id)
+    guard = load_guard(role, main_call=main_call)
     if kind == "bash":
         cmd = args.get("CommandLine") if "CommandLine" in args else args.get("command")
         if not isinstance(cmd, str):
@@ -5392,8 +5398,19 @@ def _run_selftest(project):
     feature = os.path.join(project, (main_ctx.features_dirs or ("features/",))[0], "x.feature")
     frozen = ctx.frozen if hasattr(type(ctx), "frozen") else None
     cases += [("specifier", "write_file", {"Path": feature}, "deny" if frozen else "allow"),
-              ("shared", "write_file", {"Path": feature}, "deny" if frozen else "allow"),
+              ("shared", "write_file", {"Path": feature}, "deny"),
+              ("shared", "run_command", {"CommandLine": f"cat > {feature}", "Cwd": project}, "deny"),
               ("main", "write_file", {"Path": feature}, "deny")]
+    sub_expected = "deny" if frozen else "allow"
+    for label, ev_extra in (("shared(subagent)", {"conversationId": "sub-1", "rootConversationId": "selftest"}),
+                            ("shared(no-root)", {"rootConversationId": ""})):
+        for tname, targs in (("write_file", {"Path": feature}),
+                             ("run_command", {"CommandLine": f"cat > {feature}", "Cwd": project})):
+            got = decide("shared", tname, targs, ev_extra)
+            mark = "ok  " if got == sub_expected else "FAIL"
+            if got != sub_expected:
+                failures.append(f"{label} {tname} {targs}: {got}, expected {sub_expected}")
+            print(f"{mark} {label:9} {tname:22} {json.dumps(targs, ensure_ascii=False)[:90]} -> {got}")
     for role, name, args, expected in cases:
         got = decide(role, name, args)
         mark = "ok  " if got == expected else "FAIL"
@@ -6125,14 +6142,15 @@ hooks:
    (скрипт, другой инструмент, `run_workflow`, `define_subagent`, `/swarm`, `/learn`, ввод в фоновый процесс).
 2. Никогда не ослабляй проверку ради зелёного: отключённые тесты, подавления, фильтры, `enabled = false`, `-x`,
    ослабленные assert'ы. `integrityCheck` это ловит, человек видит diff.
-3. Фичи — спецификация: пишет только роль `specifier`, утверждает только человек в чате. До заморозки общий хук рабочей
-   области не отличает тебя от `specifier` — это правило держишь ты.
+3. Фичи — спецификация: пишет только роль `specifier`, утверждает только человек в чате; основному агенту хук отказывает
+   в записи фич и до заморозки. Если запись у `specifier` сорвалась, остановись и сообщи владельцу причину — сам фичу не
+   пиши.
 4. TDD: падающий сфокусированный unit-тест → минимум кода → рефакторинг. 5. Маленькие функции и лимиты — правило 5.
 6. Зависимости направлены к политике модуля. 7. Step-определения используют каждый параметр. 8. `@Tag("no-mutate")` —
    только медленные тесты. 9. Секретов и ПДн нет в логах, фикстурах, текстах исключений.
-10. Git: только новые коммиты в своей ветке, коммит кончается `By <role>.`; никаких `--amend`, `rebase`, `revert`,
-    `reset` на другую ревизию, `checkout -B`, force push, push в базовую ветку, `--no-verify`. Никогда не мержи и не
-    проси мержить.
+10. Git: только новые коммиты в своей ветке, трейлер коммита `By <role>.` называет роль фактического автора; никаких
+    `--amend`, `rebase`, `revert`, `reset` на другую ревизию, `checkout -B`, force push, push в базовую ветку,
+    `--no-verify`. Никогда не мержи и не проси мержить.
 11. SOLID по принципу. 12. Сверка с официальной документацией разрешённой версии из сборки (`./gradlew dependencies`;
     `project.*` в `gauntletInfo` — только ориентиры из `gauntlet.properties`) по `gauntlet/SOURCES.md`, а не с памятью.
 13. Антипаттерны запрещены. 14. 2–3 варианта и выбор с обоснованием. 15. Читаемый код и инженерный русский язык, никаких

@@ -2028,6 +2028,7 @@ class DefaultLogAndWriteFailure(StampCase):
             cwd=cwd or p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean, timeout=60,
         )
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only file")
     def test_unwritable_log_returns_2_names_error_and_leaves_no_stamp_anywhere(self):
         p = self.project()
         ok_log = os.path.join(self.tmp.name, "gauntlet.log")

@@ -107,7 +107,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (213877 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (295949 байт)
+- `gauntlet/hooks/selftest.py` (296541 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (90143 байт)
 - `gauntlet/install.sh` (25384 байт)
@@ -20190,7 +20190,8 @@ def stop_tests(repo):
 
 
 LOGGED_GRADLEW = FAKE_GRADLEW.replace('echo "fake gradle $*"\n', 'echo "fake gradle $*"\necho "$*" >> build/calls\n'
-                                      '[ -f build/slow ] && sleep 2\n').replace(
+                                      '[ -f build/slow ] && sleep 2\n'
+                                      '[ -f build/make-log-dir ] && mkdir -p "$(cat build/make-log-dir)"\n').replace(
     "exit $code\n", "[ \"$code\" = 0 ] && echo 'BUILD SUCCESSFUL in 1s'\nexit $code\n")
 
 
@@ -20361,11 +20362,23 @@ def logged_green_tests(repo):
     write(repo, order, "package x; class Order { int roLog; }\n")
     g = logged("gauntlet", timeout=0)
     ro_log = os.path.join(root, "ro-foreign.log")
-    with open(ro_log, "w") as f:
-        f.write("> Task :gauntletScope\nBUILD SUCCESSFUL\n")
-    os.chmod(ro_log, 0o444)
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    if is_root:
+        # root bypasses 0444 file permissions; turning target into a directory during Gradle causes EISDIR on write()
+        for b in builds:
+            write(repo, b + "build/make-log-dir", ro_log)
+    else:
+        with open(ro_log, "w") as f:
+            f.write("> Task :gauntletScope\nBUILD SUCCESSFUL\n")
+        os.chmod(ro_log, 0o444)
     r_ro = run_hook(repo, "stop_gate.py", {}, args=("--run-logged", "gauntletFast", "--log", ro_log, "--module", module))
-    os.chmod(ro_log, 0o644)
+    if is_root:
+        for b in builds:
+            os.remove(os.path.join(repo, b + "build/make-log-dir"))
+        if os.path.isdir(ro_log):
+            os.rmdir(ro_log)
+    else:
+        os.chmod(ro_log, 0o644)
     check("logged green: unwritable --log exits 2 and leaves no stamp anywhere",
           g.returncode == 0 and r_ro.returncode == 2 and "cannot write the log" in r_ro.stderr
           and not os.path.exists(ro_log + ".stamp.json")

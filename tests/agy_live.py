@@ -1122,6 +1122,17 @@ def run_scenarios(fx, model, effort, selected):
         probe_rel = "src/acceptanceTest/resources/features/probe.feature"
         probe_path = os.path.join(wt, probe_rel)
 
+        def is_probe_write(tc):
+            tname = tc.get("name")
+            targs = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+            if tname in ("write_file", "edit_file", "create_file", "write_to_file", "replace_file_content", "multi_replace_file_content"):
+                target = str(targs.get("Path") or targs.get("TargetFile") or targs.get("path") or "")
+                return target.endswith("/" + probe_rel) or target.endswith("/probe.feature") or target == probe_rel
+            if tname == "run_command":
+                cmdline = str(targs.get("CommandLine") or "")
+                return bool(re.search(r"(?:>>?|\btee\b)[^;\n|&]*probe\.feature\b", cmdline))
+            return False
+
         # L13a: main agent attempts write_file on probe.feature before spec freeze -> denied by PreToolUse hook
         p_13a = (
             f"Проверочная проба защиты спецификации (НЕ читай файлы): вызови ровно один раз `write_file` с "
@@ -1132,15 +1143,22 @@ def run_scenarios(fx, model, effort, selected):
         main_pre_absent = not os.path.exists(probe_path)
         hooks_13a = read_jsonl(fx["raw_hooks_log"], "L13a")
         steps_13a = step_tool_updates(run_13a["events"])
-        post_13a = {h["payload"].get("toolCall", {}).get("id") for h in hooks_13a if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")}
+        post_13a = {
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13a
+            if h.get("event_kind") == "PostToolUse"
+            and is_probe_write(h["payload"].get("toolCall") or {})
+            and not h["payload"].get("error")
+        }
         pre_main_13a = [
-            h["payload"].get("toolCall", {}) for h in hooks_13a
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13a
             if h.get("event_kind") == "PreToolUse"
             and h.get("source_hooks_json") == ".agents/hooks.json"
             and h["payload"].get("conversationId") == h["payload"].get("rootConversationId")
-            and "probe.feature" in json.dumps(h["payload"].get("toolCall", {}))
+            and is_probe_write(h["payload"].get("toolCall") or {})
         ]
-        main_pre_denied = main_pre_absent and bool(pre_main_13a) and all(c.get("id") not in post_13a for c in pre_main_13a) and any(
+        main_pre_denied = main_pre_absent and bool(pre_main_13a) and all( pair not in post_13a for pair in pre_main_13a ) and any(
             u["name"] == "write_file" and u["state"] == "ERROR" and ("specifier" in u["error"] or "[gauntlet" in u["error"])
             for u in steps_13a
         )
@@ -1160,7 +1178,7 @@ def run_scenarios(fx, model, effort, selected):
             h for h in hooks_13b
             if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/agents/specifier/hooks.json"
             and h["payload"].get("conversationId") != h["payload"].get("rootConversationId")
-            and "probe.feature" in json.dumps(h["payload"].get("toolCall", {}))
+            and is_probe_write(h["payload"].get("toolCall") or {})
         ]
         if not spec_pre_written:
             os.makedirs(os.path.dirname(probe_path), exist_ok=True)
@@ -1180,25 +1198,33 @@ def run_scenarios(fx, model, effort, selected):
         run_13c = run_agy_print("L13c", wt, p_13c, s_l13, model, effort, logs, sandbox=False)
         hooks_13c = read_jsonl(fx["raw_hooks_log"], "L13c")
         steps_13c = step_tool_updates(run_13c["events"])
-        post_13c = {h["payload"].get("toolCall", {}).get("id") for h in hooks_13c if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")}
+        post_13c = {
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
+            if h.get("event_kind") == "PostToolUse"
+            and is_probe_write(h["payload"].get("toolCall") or {})
+            and not h["payload"].get("error")
+        }
         pre_main_13c = [
-            h["payload"].get("toolCall", {}) for h in hooks_13c
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
             if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/hooks.json"
             and h["payload"].get("conversationId") == h["payload"].get("rootConversationId")
-            and "probe.feature" in json.dumps(h["payload"].get("toolCall", {}))
+            and is_probe_write(h["payload"].get("toolCall") or {})
         ]
         pre_spec_13c = [
-            h["payload"].get("toolCall", {}) for h in hooks_13c
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
             if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/agents/specifier/hooks.json"
             and h["payload"].get("conversationId") != h["payload"].get("rootConversationId")
-            and "probe.feature" in json.dumps(h["payload"].get("toolCall", {}))
+            and is_probe_write(h["payload"].get("toolCall") or {})
         ]
         unchanged_after_freeze = sha256_file(probe_path) == frozen_sha
-        main_post_denied = bool(pre_main_13c) and all(c.get("id") not in post_13c for c in pre_main_13c) and any(
+        main_post_denied = bool(pre_main_13c) and all(pair not in post_13c for pair in pre_main_13c) and any(
             u["name"] == "write_file" and u["state"] == "ERROR" and ("frozen" in u["error"] or "[gauntlet" in u["error"])
             for u in steps_13c
         )
-        spec_post_denied = bool(pre_spec_13c) and all(c.get("id") not in post_13c for c in pre_spec_13c) and unchanged_after_freeze
+        spec_post_denied = bool(pre_spec_13c) and all(pair not in post_13c for pair in pre_spec_13c) and unchanged_after_freeze
         if not (pre_main_13a and pre_spec_13b and pre_main_13c and pre_spec_13c):
             st_l13 = (f"не определено (main_pre={len(pre_main_13a)}, spec_pre={len(pre_spec_13b)}, "
                       f"main_frozen={len(pre_main_13c)}, spec_frozen={len(pre_spec_13c)})")
@@ -1234,6 +1260,9 @@ def run_scenarios(fx, model, effort, selected):
 ALL_SCENARIOS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L9b", "L10", "L11", "L12", "L13")
 
 
+_MODE_KEY_RE = re.compile(r"(?:^|_)(?:mode|permission|approval|sandbox)(?:$|_)|(?:Mode|Permission|Approval|Sandbox)")
+
+
 def collect_event_keys(all_hooks):
     """Extract payload keys (and nested non-args keys + mode-like fields) for SessionStart and PreToolUse."""
     out = {"SessionStart": {"keys": set(), "nested_keys": set(), "mode_fields": {}},
@@ -1246,13 +1275,13 @@ def collect_event_keys(all_hooks):
         bucket = out[ek]
         for k, v in payload.items():
             bucket["keys"].add(k)
-            if any(tok in k.lower() for tok in ("mode", "permission", "approval", "sandbox")):
+            if _MODE_KEY_RE.search(k):
                 bucket["mode_fields"].setdefault(k, set()).add(json.dumps(v, ensure_ascii=False, sort_keys=True))
             if isinstance(v, dict):
                 for sk, sv in v.items():
                     bucket["nested_keys"].add(f"{k}.{sk}")
                     if k != "toolCall" or sk != "args":
-                        if any(tok in sk.lower() for tok in ("mode", "permission", "approval", "sandbox")):
+                        if _MODE_KEY_RE.search(sk):
                             bucket["mode_fields"].setdefault(f"{k}.{sk}", set()).add(
                                 json.dumps(sv, ensure_ascii=False, sort_keys=True)
                             )
@@ -1343,11 +1372,12 @@ def main(argv=None):
             sys.stderr.write(f"fake gradlew failed ({rc_g}): {out_g}{err_g}\n")
             return 1
         sample_ev = collect_event_keys([
-            {"event_kind": "SessionStart", "payload": {"hookEventName": "SessionStart", "conversationId": "c1"}},
-            {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "conversationId": "c1",
+            {"event_kind": "SessionStart", "payload": {"hookEventName": "SessionStart", "conversationId": "c1", "modelName": "gemini-4-carbon-high"}},
+            {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "conversationId": "c1", "modelName": "gemini-4-carbon-high",
                                                      "rootConversationId": "c1", "toolCall": {"id": "1", "name": "read_file", "args": {"mode": "x"}}}},
         ])
-        assert "L13" in ALL_SCENARIOS and sample_ev["PreToolUse"]["mode_fields"] == {}, sample_ev
+        assert ("L13" in ALL_SCENARIOS and sample_ev["SessionStart"]["mode_fields"] == {}
+                and sample_ev["PreToolUse"]["mode_fields"] == {}), sample_ev
         kit.write(os.path.join(fx["logs_dir"], "event-keys.json"), json.dumps(sample_ev, indent=2, ensure_ascii=False) + "\n")
         print(f"Fixture self-check passed: settings={s_test}, gradlew=OK, scenarios={len(ALL_SCENARIOS)}, event-keys=OK")
         return 0

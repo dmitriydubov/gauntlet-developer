@@ -59,7 +59,7 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |
 | `gauntlet/gradle/checks.gradle` | 15943 | 16224 |
-| `gauntlet/hooks/selftest.py` | 292910 | 295949 |
+| `gauntlet/hooks/selftest.py` | 292910 | 296541 |
 | `gauntlet/hooks/stop_gate.py` | 87574 | 90143 |
 | `gauntlet/subagents.md` | 93160 | 93607 |
 

@@ -2163,6 +2163,19 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertEqual(rg.returncode, 0, rg.stderr)
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 0)
 
+    def test_empty_scope_line_appears_in_brief_summaries_alongside_skipped_by_the_kit(self):
+        gate = kit.stop_gate()
+        empty_line = ("gauntlet scope: empty - nothing changed vs origin/main (merge-base abcdef1234); "
+                      "Checkstyle, PMD, PIT and Gherkin mutation will not run, tests and acceptance run in full")
+        skip_line = "gauntlet: :checkstyleGate skipped by the kit - nothing in scope"
+        raw = f"> Task :gauntletScope\n{empty_line}\n{skip_line}\n> Task :checkstyleGate SKIPPED\nBUILD FAILED in 1s\n"
+        self.assertIn(empty_line, gate.summarize(raw))
+        self.assertIn(skip_line, gate.summarize(raw))
+        self.assertEqual(
+            gate.logged_summary_lines(raw.replace("BUILD FAILED", "BUILD SUCCESSFUL"), 0),
+            [empty_line, skip_line, "BUILD SUCCESSFUL in 1s", "exit code: 0"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

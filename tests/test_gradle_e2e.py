@@ -1458,6 +1458,23 @@ class ChangedScope(GradleCase):
         self.assert_build(r, False)
         self.assertIn("cannot read src/main/java/com/example/service/domain/Tarifs.java as UTF-8", r.out)
 
+    def test_empty_changed_scope_names_unrun_gates_and_nonempty_does_not(self):
+        self.project()
+        sha = self.git("rev-parse", "origin/main").strip()[:10]
+        r_empty = self.gradle("gauntletScope")
+        self.assert_build(r_empty, True)
+        self.assertIn(
+            f"gauntlet scope: empty - nothing changed vs origin/main (merge-base {sha}); "
+            "Checkstyle, PMD, PIT and Gherkin mutation will not run, tests and acceptance run in full",
+            r_empty.out,
+        )
+        self.file(DOMAIN + "Extra.java", "package com.example.service.domain;\n\nclass Extra {}\n")
+        self.commit("one changed file")
+        r_nonempty = self.gradle("gauntletScope")
+        self.assert_build(r_nonempty, True)
+        self.assertNotIn("gauntlet scope: empty -", r_nonempty.out)
+        self.assertIn(f"gauntlet scope: changed vs origin/main (merge-base {sha}): 1 file(s)", r_nonempty.out)
+
     def test_type_name_written_with_a_unicode_escape(self):
         # javac translates the escape before it reads the name: the class is Tarifé, and so is the changed type
         self.project()

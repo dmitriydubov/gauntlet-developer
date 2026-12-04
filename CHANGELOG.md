@@ -35,6 +35,14 @@
   различия режимов сессии задачи не были сверены и описаны); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
   проверить режим агента (`/config`) при таймауте подтверждения или отказе разрешения у сабагента без подмены работы роли
   основным агентом.
+- **Явный вывод пустой области в `gauntletScope` и контрольный прогон после мержа (`checks.gradle`, `stop_gate.py`,
+  метод, `coordinator.md`, `subagents.md`):** при `scope=changed` и пустом списке изменённых файлов `gauntletScope`
+  печатает `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD, PIT and Gherkin
+  mutation will not run, tests and acceptance run in full` (до правок выводилось только `changed vs <baseRef> (…): 0
+  file(s)` без указания пропущенных гейтов); строка включена в краткие сводки `stop_gate.py` рядом со строками `skipped
+  by the kit`; в методе (п. 21 и раздел 8.3 п. 7), `gauntlet/adapters/antigravity/coordinator.md` (п. 8) и карточке 4.13
+  `gauntlet/subagents.md` прогон после мержа явно назван контрольным с записью в план прошедших и не запускавшихся гейтов
+  и с `-Pgauntlet.baseRef=<мерж>^1` (область PR), если основная ветка после мержа ушла вперёд от головы PR.
 
 ### Размеры затронутых файлов бандла
 
@@ -47,11 +55,13 @@
 | `gauntlet/REFERENCE.md` | 68032 | 69465 |
 | `gauntlet/adapters/antigravity/README.md` | 46616 | 49953 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48139 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22100 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22428 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |
+| `gauntlet/gradle/checks.gradle` | 15943 | 16224 |
 | `gauntlet/hooks/selftest.py` | 292910 | 295949 |
 | `gauntlet/hooks/stop_gate.py` | 87574 | 90143 |
+| `gauntlet/subagents.md` | 93160 | 93607 |
 
 ## Ревизия 4.18.0 — 2026-12-02
 

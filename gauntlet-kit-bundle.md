@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (197674 байт)
 - `gauntlet/REFERENCE.md` (69465 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (50747 байт)
+- `gauntlet/adapters/antigravity/README.md` (51203 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48139 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22428 байт)
@@ -4041,7 +4041,9 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
     `setsid`, `disown`) и ожидании через `manage_task(status)` (`L11`, решение 2.13); попытки `BypassSandbox:
     true` в `--sandbox` и у `reviewer`, непустой `Model` в `invoke_subagent` и `send_message` сабагенту отклоняются (`L12`);
     до коммита `spec:` основная беседа получает отказ на запись `.feature`, сабагент `specifier` записывает файл, а после
-    коммита `spec:` оба получают отказ (`L13`).
+    коммита `spec:` оба получают отказ (`L13`: в `run-20261204-220255` на `f1af74e` подтверждены `L3` и `L12`, а `L13` дал
+    ложный вердикт «нет» из-за широкого фильтра по `probe.feature` при фактическом отказе `guard.py` обоим; после сужения
+    фильтра до записи в `f6a419c` прогон `run-20261204-223347` подтвердил `L13` с `PreToolUse=1` на каждую запись).
 
 ## 4. Таблица сопоставления механизмов (раздел C, проверено на `agy 1.5.22`, Gemini 4 Carbon `High`, 2026-12-02…04)
 

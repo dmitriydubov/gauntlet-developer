@@ -630,14 +630,14 @@ class AgyHooksTests(unittest.TestCase):
                     self.assertEqual(set(tools), {"read_file", "search_web", "run_command", "manage_task"})
                 self.assertIn("gauntlet/config/role-policy.md", text)
                 if role_name == "hardener":
-                    self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", " ".join(text.split()))
+                    self.assertIn("--run-logged mutationGate --timeout 3300", " ".join(text.split()))
                 if role_name in ("specifier", "hardener", "reviewer"):
                     self.assertIn(f".claude/agents/{role_name}.md", text)
                 else:
                     self.assertIn("gauntlet/subagents.md", text)
         flat_gemini = " ".join(gemini_text.split())
-        self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", flat_gemini)
-        self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", flat_gemini)
+        self.assertIn("--run-logged mutationGate --timeout 3300", flat_gemini)
+        self.assertIn("--run-logged gauntlet --timeout 0", flat_gemini)
         gemini_ref = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         self.assertTrue(os.path.isfile(gemini_ref), gemini_ref)
         ref_flat = " ".join(kit.read(gemini_ref).split())

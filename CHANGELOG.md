@@ -3,6 +3,39 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.19.0 — 2026-12-04
+
+Правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`). Манифест насчитывает `88` файлов;
+самопроверка `selftest.py` — `3745` проверок (`0 failed`, было `3732`).
+
+### Что изменилось
+
+- **Лог `stop_gate.py --run-logged` (вариант Б, ошибка записи и путь по умолчанию):** при ошибке записи лога возвращается
+  код `2` со строкой `gauntlet: cannot write the log <путь>: <ошибка>. The run does not count` без создания штампов и без
+  возврата удержанных штампов (до правок `OSError` только дописывался в память, код оставался `0`, а `record_gate_stamp`
+  хешировал старый чужой файл на диске); штамп считает SHA-256 от записанных этим прогоном байтов при совпадении с файлом
+  на диске; флаг `--log` стал необязательным — путь по умолчанию `<каталог>/gauntlet-<uid>/<12 hex sha256 пути
+  модуля>/<задача>.log` (`$XDG_RUNTIME_DIR` с правами `0700` этого пользователя либо `/tmp`, каталоги `0700` без ссылок)
+  печатается первой строкой `stdout` вместе с краткой сводкой (`gauntletScope`, `skipped by the kit`, `BUILD …`,
+  `exit code`); `--verify-green` проверяет путь по умолчанию (для `gauntletFast` также покрывающий `gauntlet`) и
+  `build/gauntlet/<задача>-hook.log` (литерал `/tmp/gauntlet-fast.log` удалён).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.18.0), байт | Стало (4.19.0), байт |
+|---|---:|---:|
+| `.claude/agents/hardener.md` | 6599 | 6752 |
+| `.claude/agents/reviewer.md` | 16839 | 16953 |
+| `gauntlet/CLAUDE.md` | 21598 | 21552 |
+| `gauntlet/README.md` | 197674 | 197674 |
+| `gauntlet/REFERENCE.md` | 68032 | 69465 |
+| `gauntlet/adapters/antigravity/README.md` | 46616 | 46673 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22100 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23680 |
+| `gauntlet/hooks/selftest.py` | 292910 | 295949 |
+| `gauntlet/hooks/stop_gate.py` | 87574 | 90143 |
+
 ## Ревизия 4.18.0 — 2026-12-02
 
 Заморозка вендоров OpenAI Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`) по плану issue `#26`.

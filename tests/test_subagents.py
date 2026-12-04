@@ -387,11 +387,11 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
 
     def test_the_hardener_and_step_8_run_the_gate_through_run_logged(self):
         hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
-        self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", hardener)
+        self.assertIn("--run-logged mutationGate --timeout 3300", hardener)
         self.assertNotIn("./gradlew mutationGate > /tmp/mutation-gate.log", hardener)
         claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
         step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
-        self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", step_8)
+        self.assertIn("--run-logged gauntlet --timeout 0", step_8)
         self.assertIn("ход не заканчивай до конца прогона", step_8)
         self.assertNotIn("./gradlew gauntlet --continue", step_8)
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))

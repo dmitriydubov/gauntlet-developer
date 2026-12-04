@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.18.0 от 2026-12-02)
+# Бандл эталонного набора gauntlet (ревизия 4.19.0 от 2026-12-04)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.18.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.19.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -55,23 +55,23 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8546 байт)
-- `.claude/agents/hardener.md` (6599 байт)
-- `.claude/agents/reviewer.md` (16839 байт)
+- `.claude/agents/hardener.md` (6752 байт)
+- `.claude/agents/reviewer.md` (16953 байт)
 - `.claude/agents/specifier.md` (6780 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21598 байт)
+- `gauntlet/CLAUDE.md` (21552 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (68032 байт)
+- `gauntlet/REFERENCE.md` (69465 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (46616 байт)
+- `gauntlet/adapters/antigravity/README.md` (46673 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (46800 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (22064 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4218 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (22100 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4334 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
@@ -83,7 +83,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3280 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23548 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23680 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -107,9 +107,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (213877 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (292910 байт)
+- `gauntlet/hooks/selftest.py` (295949 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (87574 байт)
+- `gauntlet/hooks/stop_gate.py` (90143 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (93160 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -250,12 +250,13 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
 **Project role policy.** If `gauntlet/config/role-policy.md` exists, read it before you start and follow it as additional constraints of the project. It can only tighten the kit's rules: where it conflicts with this file, `gauntlet/CLAUDE.md` or `gauntlet/subagents.md`, the stricter rule wins.
 
 ## Loop
-1. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --log
-   /tmp/mutation-gate.log --timeout 3300` — PIT on the classes changed against the base branch; a green run stamps
+1. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate
+   --timeout 3300` — PIT on the classes changed against the base branch (line 1 of stdout prints the log path; `--log
+   <path>` is optional); a green run stamps
    the tree, and your SubagentStop takes it instead of running PIT again. Do not end your turn while it runs: the
    Bash tool keeps a command in the foreground for at most 10 minutes, so start a longer run in the background
    (`run_in_background`) and wait until it finishes (read
-   `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines via `grep` instead of
+   `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines via `grep` on the log path printed on line 1 instead of
    dumping the raw log into context). `pitSummary` lists
    every `SURVIVED` and `NO_COVERAGE` mutant as `Class:line method() - description`, and every
    `RUN_ERROR` mutant as `UNVERIFIED` (the test JVM crashed on `redefineClasses`, usually on a record;
@@ -268,8 +269,8 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
    a changed boundary (`<` → `<=`) needs a test at the boundary; a removed call needs an assertion on
    its effect; a replaced return value needs an assertion on the value.
 3. Cover `NO_COVERAGE` lines with focused unit tests - or report them as dead code.
-4. `./gradlew gherkinMutation > /tmp/gherkin-mutation.log 2>&1` — inspect `Gherkin mutation:`, `MUTANT` and `BUILD`
-   lines; a surviving Gherkin mutant means a step definition ignores a parameter
+4. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gherkinMutation` — inspect `Gherkin mutation:`, `MUTANT` and `BUILD`
+   lines in the log path printed on line 1; a surviving Gherkin mutant means a step definition ignores a parameter
    or asserts too weakly. Fix the step definition in `src/acceptanceTest/java` (test code). A failed
    control (`MUTANT ERROR cN control (unmutated scenario) …`, or `zN` - the same row run after its
    mutants) is a different problem: the unchanged Examples row does not pass in the mutant run, so the
@@ -390,10 +391,12 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   traces (rule 15), local relative Markdown links/anchors across contour docs and optional `readme.maxChars`.
 - Do not re-run `./gradlew gauntletFast --continue` routinely only when
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --verify-green gauntletFast` (pass
-  `--module <module>` when invoked from the root of a multi-module repo, or run from `<module>/`) exits `0`, confirming a
-  finished green `gauntletFast` (or `gauntlet`) log (`exit_code == 0`, `BUILD SUCCESSFUL`, no `FAILED` task lines, every
-  gate task executed) stamped against the exact content fingerprint of the current module tree; otherwise run
-  `./gradlew gauntletFast --continue --console=plain > /tmp/reviewer-gate.log 2>&1`. You must not change files or git
+  `--module <module>` when invoked from the root of a multi-module repo, or run from `<module>/`; `--log <path>` is
+  optional) exits `0`, confirming a finished green `gauntletFast` (or `gauntlet`) log (`exit_code == 0`, `BUILD
+  SUCCESSFUL`, no `FAILED` task lines, every gate task executed) stamped against the exact content fingerprint of the
+  current module tree; otherwise run
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast` (line 1 of
+  stdout prints the per-user, per-checkout log path). You must not change files or git
   state (a hook enforces it).
 
 ## Look for
@@ -1765,7 +1768,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
 каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт запускай через `stop_gate.py
---run-logged <задача> --log <файл>`: лог, штамп для `reviewer`, а зелёный прогон Stop-хук
+--run-logged <задача>`: лог, штамп для `reviewer`, а зелёный прогон Stop-хук
 засчитывает как свой. Читай `> Task …`, сводки и падения. **Ход не заканчивай, пока идёт прогон** (`REFERENCE.md`, 1).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
@@ -1808,8 +1811,8 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    (читаемость, имена, таблицы доки без смены поведения) дают `APPROVED`. **Максимум 2 раунда** (возврат за
    доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
    (спорные/отложенные — в «Нужно решение человека»), закоммить, `git push origin HEAD` и переходи к шагу 8.
-8. **Финал.** `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
-   /tmp/gauntlet-full.log --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне,
+8. **Финал.** `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet
+   --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне,
    дождись) → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
    ниже в теле PR; в чат — только ссылка на PR, 3–5 строк сводки гейтов и «Нужно решение человека»; полный отчёт в чат —
    только если создание PR недоступно). **Никогда не мержи** и не проси мержить.
@@ -2196,7 +2199,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (3732 проверки хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (3745 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   adapters/antigravity/   адаптер Google Antigravity (agy 1.5.22, Gemini 4 Carbon/Neon): прослойка agy_hooks.py (verify,
                           settings), двухшаговая приёмка карточек agy_card_check.py, coordinator.md, шаблон разрешений и
@@ -2622,7 +2625,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3732 проверки в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3745 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -3401,13 +3404,21 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   (`--continue`; оверлей — `gauntlet/config/<module>/`, отчёты — `<module>/build/reports/`, фичи —
   `<module>/src/acceptanceTest/resources/features/`). Гейт запускают через `stop_gate.py --run-logged`, а не прямым
   `./gradlew` в свой лог:
-  - кодер: `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log`;
-  - `hardener`: `... --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`;
-  - шаг 8: `... --run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0` — без лимита времени).
-  Лог — только файл вне репозитория и его каталога git, в существующем каталоге (например, `/tmp`): в рабочее дерево,
-  в `.git` и поверх ссылки (в том числе жёсткой) или не-файла `--run-logged` не пишет (код 2), а guard судит `--log`
-  как запись.
-  Зелёный прогон оставляет два штампа отпечатка дерева: рядом с логом (его проверяет `reviewer` через `--verify-green`)
+  - кодер: `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`;
+  - `hardener`: `... --run-logged mutationGate --timeout 3300`;
+  - шаг 8: `... --run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
+  Флаг `--log <файл>` необязателен. Без `--log` путь по умолчанию —
+  `<каталог>/gauntlet-<uid>/<12 hex sha256 абсолютного пути модуля>/<задача>.log`, где `<каталог>` — `$XDG_RUNTIME_DIR`
+  (если это существующий каталог пользователя с правами `0700`), иначе `/tmp`; каталоги создаются с `0700` (если
+  `gauntlet-<uid>` или подкаталог — ссылка, не каталог, чужого владельца или с иными правами, возвращается код 2 до
+  запуска Gradle). Первой строкой вывода печатается путь лога, после прогона — строка `gauntletScope`, строки `skipped by
+  the kit`, итоговая `BUILD …` и `exit code: …` (полный вывод Gradle — только в файле лога). Лог — только файл вне
+  репозитория, `.git` и пользовательской конфигурации агентов, в существующем каталоге (при явном `--log` guard судит
+  `--log` как запись). Если лог `--run-logged` не удалось записать, команда завершается с кодом 2 (`gauntlet: cannot
+  write the log …: …. The run does not count`), штампы не создаются и удержанные штампы не возвращаются.
+  Зелёный прогон оставляет два штампа отпечатка дерева: рядом с логом (по байтам, которые записал этот прогон, при условии
+  их совпадения с файлом на диске; его проверяет `reviewer` через `--verify-green` по пути по умолчанию задачи, для
+  `gauntletFast` также покрывающего `gauntlet`, затем `build/gauntlet/<задача>-hook.log`, либо по явному `--log`)
   и в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет). Второй Stop-хук и `SubagentStop` роли
   `hardener` засчитывают как собственный зелёный прогон и Gradle не запускают, если путь задачи тот же, что у хука
   (`gauntlet` того же проекта — за `gauntletFast` и `mutationGate`; `:sub:gauntletFast` — не `gauntletFast` сборки),
@@ -3959,8 +3970,8 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    целиком с доказательством; роли `.agents/agents/{specifier,hardener,reviewer}/agent.md` читают `.claude/agents/*.md`,
    а агенты карточек — `gauntlet/subagents.md` (разделы 1, 3 и свою карточку) и `.claude/agents/checker.md`; все роли и
    карточки читают `gauntlet/config/role-policy.md`, а кодер — `<модуль>/CLAUDE.md`. Гейты запускаются на переднем плане
-   через `stop_gate.py --run-logged` (`gauntletFast`, `mutationGate --log /tmp/mutation-gate.log --timeout 3300`, шаг 8
-   `gauntlet --log /tmp/gauntlet-full.log --timeout 0`), индексация и проверка прозы — через `symbol_map.py`,
+   через `stop_gate.py --run-logged` (`gauntletFast`, `mutationGate --timeout 3300`, шаг 8 `gauntlet --timeout 0`; путь
+   лога печатается первой строкой вывода, `--log` необязателен), индексация и проверка прозы — через `symbol_map.py`,
    `prose_check.py`, `docs_registry.py`.
 7. **Маршрут `agy` для координатора Claude Code и карточки координатора в `agy` (решения 2.9, 2.15).** Внешний маршрут
    `agy` из Claude Code открыт только при одновременном выполнении двух условий: (1) `env -u GAUNTLET_GUARD python3 -I
@@ -5462,10 +5473,10 @@ if __name__ == "__main__":
    каждом сообщении владельца и по его просьбе. Замечания внешнего ревьюера воспроизводит и классифицирует автор PR
    (карточка 4.6, агент `review-repro`). Не мержи и не проси мержить. Приёмка реализации — не больше двух раундов
    замечаний (`дефект` / `правило`); после второго круга с остатком — вопрос владельцу, работа не сделана.
-8. После мержа — проверка результата (карточка 4.13; метод, п. 21): код против описания PR и спецификации; полный прогон
+8. После мержа — проверка результата (карточка 4.13; метод, п. 21): код против описания PR и спецификации; прогон
    на основной ветке в отдельной копии (`git worktree add ../verify origin/<основная>`, на переднем плане
-   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --log
-   /tmp/gauntlet-verify.log --timeout 0`, не заканчивая ход до конца прогона; строки `> Task` из лога и остатки — в план).
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`, не
+   заканчивая ход до конца прогона; первая строка вывода — путь лога; строки `> Task` из лога и остатки — в план).
 
 ## 2. Пред-проверка карточками (`gauntlet/subagents.md`, разделы 2–5; решение 2.15)
 
@@ -5566,8 +5577,8 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
 основным агентом через `report_check.py --reviewer` с выводом в отчёт PR; гейты только с числовым `WaitMsBeforeAsync` не
 меньше `10000` (максимум `agy`, без `IsDaemon` и без ухода в фон `&`, `nohup`, `setsid`, `disown`) через `stop_gate.py
---run-logged` (`gauntletFast` → `/tmp/gauntlet-fast.log`, `mutationGate` →
-`/tmp/mutation-gate.log` с `--timeout 3300`, шаг 8 `gauntlet` → `/tmp/gauntlet-full.log` с `--timeout 0`), при уходе в
+--run-logged` (`gauntletFast`, `mutationGate --timeout 3300`, шаг 8 `gauntlet --timeout 0`; путь лога печатается первой
+строкой вывода, `--log` необязателен), при уходе в
 фоновую задачу — дождаться конца через `manage_task` (`Action: "status"`) и приложить строки `> Task` и `BUILD …` (без
 них отчёт — «не проверено»); подпись ответа внешнему ревьюеру «Ответ Antigravity (<модель>) на комментарий <ревьюер>»;
 при исчерпании квоты (`agy -p "/usage"`) или слове «пауза» — коммит, push и статус.
@@ -5607,12 +5618,12 @@ hooks:
    `git grep`); Edit, Write → `edit_file`, `write_file`; WebSearch, WebFetch → `search_web`; Bash → `run_command`
    (`manage_task` только для `list`/`status`/`kill` без `send_input`).
 3. `mutationGate` (шаг 1 «Loop» и перед итогом) запускай командой из текста роли
-   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --log
-   /tmp/mutation-gate.log --timeout 3300` (из каталога модуля, если задан `module`), с `WaitMsBeforeAsync: 10000` (без
-   `IsDaemon`): если прогон длится дольше 10 с и переходит в фоновую задачу `agy`, дождись его завершения через
-   `manage_task` (`Action: "status"`) и не заканчивай ход, пока прогон идёт (`GEMINI.md`, раздел 2, «Запуск гейтов»).
-   Приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet: '
-   /tmp/mutation-gate.log`. «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate
+   --timeout 3300` (из каталога модуля, если задан `module`; путь лога печатается первой строкой вывода, `--log`
+   необязателен), с `WaitMsBeforeAsync: 10000` (без `IsDaemon`): если прогон длится дольше 10 с и переходит в фоновую
+   задачу `agy`, дождись его завершения через `manage_task` (`Action: "status"`) и не заканчивай ход, пока прогон идёт
+   (`GEMINI.md`, раздел 2, «Запуск гейтов»). Приложи `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^mutationGate: |^PIT summary: |^gauntlet(:| scope:) ' <путь лога из 1-й строки>`.
+   «SubagentStop hook (`.claude/settings.json`, matcher hardener)» здесь — Stop-хук роли в
    `./hooks.json` (`agy_hooks.py` → `stop_gate.py --task mutationGate`); зелёный прогон `--run-logged` на том же
    содержимом и с тем же окружением Gradle он засчитывает как свой и PIT заново не запускает. Красный `mutationGate` —
    работа роли не сделана, так и пиши.
@@ -6156,9 +6167,9 @@ hooks:
   гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при завершении сабагента (в одном
   прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
   после `hardener` ты (основной агент) сам выполняешь `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
-  --run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300` по правилу переднего плана (раздел 3,
-  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и прикладываешь строки `> Task` и `BUILD …` (окончательно решает
-  CI). Хука `SubagentHandback` (`report_check.py --hook`) в Antigravity нет: на шаге 7 сохрани
+  --run-logged mutationGate --timeout 3300` по правилу переднего плана (раздел 3,
+  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и прикладываешь строки `> Task` и `BUILD …` из пути лога в первой
+  строке вывода (окончательно решает CI). Хука `SubagentHandback` (`report_check.py --hook`) в Antigravity нет: на шаге 7 сохрани
   ответ `reviewer` в файл вне репозитория (`/tmp/reviewer-report.md`), запусти
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
   сверь цитаты `файл:строка` и команды по карточке 4.5 `gauntlet/subagents.md`, а вывод `report_check.py --reviewer`
@@ -6179,9 +6190,9 @@ hooks:
   <файл>` (в том числе при возобновлении `agy -c --settings <файл>`), напечатанным `python3 -I
   gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
   `settings.json`, а путевые правила `settings.permissions.json` несут только абсолютные пути `<REPO>/…` и `<HOME>/…`).
-- **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3): он
-  пишет вывод Gradle в лог вне репозитория (`/tmp/gauntlet-fast.log`, `/tmp/mutation-gate.log`, `/tmp/gauntlet-full.log`;
-  в контекст — только `grep` по логу) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
+- **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3;
+  `--log <файл>` необязателен): он пишет вывод Gradle в изолированный лог текущего пользователя и копии (путь лога
+  печатается первой строкой вывода, за ней краткая сводка; в контекст — только `grep` по этому логу) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
   Gradle на том же дереве и окружении (`gauntlet` покрывает `gauntletFast` и `mutationGate`). В `run_command` для гейтов
   (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай числовой `WaitMsBeforeAsync`
   не меньше `10000` (максимум `agy`) без `IsDaemon` и без ухода в фон (`&`, `nohup`, `setsid`, `disown`). При переходе
@@ -6191,13 +6202,13 @@ hooks:
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
 
 1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
-   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast --log /tmp/gauntlet-fast.log`
-   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet: ' /tmp/gauntlet-fast.log` — строка
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`
+   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet(:| scope:) ' <путь лога из 1-й строки>` — строка
    `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
    `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`, `cpdReport`, `dryGate`) и итог;
    рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
-   `--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300`, в финале (шаг 8) — с
-   `--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0` (`--timeout 0` — без лимита времени).
+   `--run-logged mutationGate --timeout 3300`, в финале (шаг 8) — с
+   `--run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
 2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
@@ -18811,7 +18822,11 @@ def release_4_15_guard_tests(repo):
     # --- 3.3 the gates through --run-logged: the coder's step 8 and the hardener's mutationGate are allowed, the hook's
     #     state directory stays the hooks' own
     run_logged = 'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged '
-    for agent, command in (("main", run_logged + "gauntlet --log /tmp/gauntlet-full.log --timeout 0"),
+    for agent, command in (("main", run_logged + "gauntlet --timeout 0"),
+                           ("main", run_logged + "gauntletFast"),
+                           ("hardener", run_logged + "mutationGate --timeout 3300"),
+                           ("reviewer", run_logged + "gauntletFast"),
+                           ("main", run_logged + "gauntlet --log /tmp/gauntlet-full.log --timeout 0"),
                            ("main", run_logged + "gauntletFast --log /tmp/gauntlet-fast.log"),
                            ("hardener", run_logged + "mutationGate --log /tmp/mutation-gate.log --timeout 3300")):
         expect_allow(repo, f"run-logged: {agent} {command.split('--run-logged ')[1]}", agent, "Bash", command=command)
@@ -20302,6 +20317,47 @@ def logged_green_tests(repo):
         os.remove(os.path.join(repo, M + "build/gauntlet/fake-exit"))
         check(f"logged green: a red {red} takes the stamp of the green {green} with it",
               g.returncode == 0 and r.returncode != 0 and s.returncode == 2 and calls() > before, r.stderr + s.stderr)
+    # 4.19.0: unwritable --log returns 2 with no stamp anywhere; default path (0700) works per checkout and refuses links
+    write(repo, order, "package x; class Order { int roLog; }\n")
+    g = logged("gauntlet", timeout=0)
+    ro_log = os.path.join(root, "ro-foreign.log")
+    with open(ro_log, "w") as f:
+        f.write("> Task :gauntletScope\nBUILD SUCCESSFUL\n")
+    os.chmod(ro_log, 0o444)
+    r_ro = run_hook(repo, "stop_gate.py", {}, args=("--run-logged", "gauntletFast", "--log", ro_log, "--module", module))
+    os.chmod(ro_log, 0o644)
+    check("logged green: unwritable --log exits 2 and leaves no stamp anywhere",
+          g.returncode == 0 and r_ro.returncode == 2 and "cannot write the log" in r_ro.stderr
+          and not os.path.exists(ro_log + ".stamp.json")
+          and not any(n.startswith("logged-green-") for n in os.listdir(state)), r_ro.stderr)
+    xdg = os.path.join(root, "xdg-run")
+    os.mkdir(xdg, 0o700)
+    os.chmod(xdg, 0o700)
+    r_def = run_hook(repo, "stop_gate.py", {}, env={"XDG_RUNTIME_DIR": xdg},
+                     args=("--run-logged", "gauntletFast", "--module", module))
+    def_log = r_def.stdout.splitlines()[0] if r_def.stdout.splitlines() else ""
+    user_dir = os.path.join(xdg, f"gauntlet-{os.getuid()}")
+    r_vg = run_hook(repo, "stop_gate.py", {}, env={"XDG_RUNTIME_DIR": xdg},
+                    args=("--verify-green", "gauntletFast", "--module", module))
+    wt2 = os.path.join(root, "wt-def-2")
+    git(repo, "worktree", "add", "--detach", "-q", wt2, "HEAD")
+    r_vg2 = subprocess.run([sys.executable, "-I", "-B", os.path.join(wt2, "gauntlet/hooks/stop_gate.py"),
+                            "--verify-green", "gauntletFast", "--module", module],
+                           cwd=wt2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=dict(os.environ, XDG_RUNTIME_DIR=xdg))
+    git(repo, "worktree", "remove", "--force", wt2)
+    check("logged green: default log path is 0700, printed on line 1, and isolated per checkout",
+          r_def.returncode == 0 and os.path.isfile(def_log) and (os.lstat(user_dir).st_mode & 0o7777) == 0o700
+          and r_vg.returncode == 0 and r_vg2.returncode == 1, r_def.stdout + r_def.stderr)
+    bad_xdg = os.path.join(root, "xdg-link")
+    os.mkdir(bad_xdg, 0o700)
+    os.chmod(bad_xdg, 0o700)
+    os.symlink(xdg, os.path.join(bad_xdg, f"gauntlet-{os.getuid()}"))
+    before = calls()
+    r_sym = run_hook(repo, "stop_gate.py", {}, env={"XDG_RUNTIME_DIR": bad_xdg},
+                     args=("--run-logged", "gauntletFast", "--module", module))
+    check("logged green: symlink at default gauntlet-<uid> dir is refused before Gradle",
+          r_sym.returncode == 2 and calls() == before, r_sym.stderr)
     for b in builds:
         write(repo, b + "gradlew", FAKE_GRADLEW)
     git(repo, "checkout", "-q", "--", ".")
@@ -20979,8 +21035,8 @@ An agent may not finish while the gauntlet is red.
 
   stop_gate.py --record-start                              # SessionStart: remember the working tree
   stop_gate.py --task gauntletFast [--max-attempts 3]      # Stop / SubagentStop
-  stop_gate.py --run-logged gauntletFast --log <log> [--module <dir>] [--timeout <s>, 0 = no limit]
-                                                           # run Gradle into --log + content stamp
+  stop_gate.py --run-logged gauntletFast [--log <log>] [--module <dir>] [--timeout <s>, 0 = no limit]
+                                                           # run Gradle into default or --log + content stamp
   stop_gate.py --verify-green gauntletFast [--log <log>] [--module <dir>]  # read-only check of green stamped log
   stop_gate.py --diff-digest <base> [--since <rev>] [--list]  # read-only M=<count> sha256=<16 hex> (+ delta/paths)
   stop_gate.py --verify-ran gauntlet --log <gradle output>  # CI: did Gradle run every gate task?
@@ -21053,7 +21109,7 @@ INTERESTING = re.compile(
     r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
     r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
     r".*[A-Za-z](Exception|Error)(:|\s|$)|.*expected:?\s|Caused by|Architecture Violation|Rule '|"
-    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: )")
+    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - )")
 NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)|"
                    r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
 CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * timeout): a slow Gradle run must not reset the counter
@@ -21423,29 +21479,31 @@ def fast_failfast_enabled(task, excluded):
     return not (excl_set & quick_set) and "acceptanceTest" not in excl_set
 
 
-def _call_run_gradle(task, excluded, timeout, module, custom_log=None, write_stamp=True, report_task=None):
+def _call_run_gradle(task, excluded, timeout, module, custom_log=None, write_stamp=True, report_task=None, logged_run=False):
     if run_gradle is _REAL_RUN_GRADLE:
         return run_gradle(task, excluded, timeout, module, custom_log=custom_log,
-                          write_stamp=write_stamp, report_task=report_task)
+                          write_stamp=write_stamp, report_task=report_task, logged_run=logged_run)
     return run_gradle(task, excluded, timeout, module)
 
 
-def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_stamp=True):
+def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, logged_run=False):
     """Two-stage fail-fast for gauntletFast: run gauntletQuick first so fast non-container failures never start
     acceptanceTest / Testcontainers; only when stage 1 is green run full gauntletFast with the remaining timeout."""
     if not fast_failfast_enabled(task, excluded):
-        return _call_run_gradle(task, excluded, timeout, module, custom_log=custom_log, write_stamp=write_stamp)
+        return _call_run_gradle(task, excluded, timeout, module, custom_log=custom_log, write_stamp=write_stamp,
+                                logged_run=logged_run)
     clean = task.rsplit(":", 1)[-1]
     quick_task = task[:len(task) - len(clean)] + "gauntletQuick"
     log_path = custom_log or log_file(module, task)
     started = time.monotonic()
     code, _, output = _call_run_gradle(quick_task, excluded, timeout, module, custom_log=log_path, write_stamp=False,
-                                       report_task=task)
+                                       report_task=task, logged_run=logged_run)
     if code != 0:
         remove(stamp_path_for(os.path.abspath(log_path)))
         return code, log_path, output
     remaining = None if timeout is None else max(1, int(timeout - (time.monotonic() - started)))
-    return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp)
+    return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp,
+                            logged_run=logged_run)
 
 
 def run_all(modules, task, excluded, timeout):
@@ -21459,7 +21517,7 @@ def run_all(modules, task, excluded, timeout):
     return worst, "\n".join(outputs)
 
 
-def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None):
+def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp=True, report_task=None, logged_run=False):
     gradle = gradle_program(module)
     lock_wait = LOCK_WAIT_S if timeout is None else max(1, min(LOCK_WAIT_S, timeout // 2))
     cmd = [gradle, task, "--continue", "--console=plain", f"-Pgauntlet.lockWaitSeconds={lock_wait}"]
@@ -21504,7 +21562,12 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
     try:
         write(log_path, output)
     except OSError as e:
-        output += f"\ngauntlet: cannot write the hook log {log_path}: {e}"
+        if logged_run:
+            err = f"gauntlet: cannot write the log {log_path}: {e}. The run does not count"
+            sys.stderr.write(err + "\n")
+            code, output = 2, output + "\n" + err
+        else:
+            output += f"\ngauntlet: cannot write the hook log {log_path}: {e}"
     if write_stamp and not excluded:
         abs_log = os.path.abspath(log_path)
         repo_common = real_git_common_dir() if code == 0 else None
@@ -21913,68 +21976,129 @@ def record_gate_stamp(log_path, task, repo_common, module, code, output, tree_be
     sp = stamp_path_for(log_path)
     clean_task = task.rsplit(":", 1)[-1]
     if stampable and tree_before and tree_before == tree_after and is_green_gate_output(clean_task, code, output):
+        raw_written = output.encode("utf-8")
         try:
             with open(log_path, "rb") as lf:
-                raw = lf.read()
-            payload = {
-                "task": task,                   # the path as run: :sub:gauntletFast is not gauntletFast of the build
-                "repo_common": repo_common,
-                "module": module,
-                "exit_code": 0,
-                "tree": tree_after,
-                "log_sha256": hashlib.sha256(raw).hexdigest(),
-            }
-            write(sp, json.dumps(payload))
-            return payload
+                raw_disk = lf.read()
+            if raw_disk == raw_written:
+                payload = {
+                    "task": task,                   # the path as run: :sub:gauntletFast is not gauntletFast of the build
+                    "repo_common": repo_common,
+                    "module": module,
+                    "exit_code": 0,
+                    "tree": tree_after,
+                    "log_sha256": hashlib.sha256(raw_written).hexdigest(),
+                }
+                write(sp, json.dumps(payload))
+                return payload
         except OSError:
             pass
     remove(sp)
     return None
 
 
+def runtime_base_dir(uid):
+    xdg = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+    if xdg and os.path.isabs(xdg):
+        try:
+            st = os.lstat(xdg)
+            if stat.S_ISDIR(st.st_mode) and st.st_uid == uid and stat.S_IMODE(st.st_mode) == 0o700:
+                return xdg
+        except OSError:
+            pass
+    return "/tmp"
+
+
+def default_log_path(real_top, module, task, uid=None):
+    uid = os.getuid() if uid is None else uid
+    mod_abs = os.path.abspath(os.path.join(real_top, module))
+    mod_hash = hashlib.sha256(mod_abs.encode("utf-8")).hexdigest()[:12]
+    return os.path.join(runtime_base_dir(uid), f"gauntlet-{uid}", mod_hash, f"{safe(task)}.log")
+
+
+def check_owned_0700_dir(path, uid, create=False):
+    if create and not os.path.lexists(path):
+        try:
+            os.mkdir(path, 0o700)
+            os.chmod(path, 0o700)
+        except OSError as e:
+            return f"cannot create {path}: {e}"
+    try:
+        st = os.lstat(path)
+    except OSError as e:
+        return f"cannot stat {path}: {e}"
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        return f"{path} is not a directory (symlink or non-directory)"
+    if st.st_uid != uid:
+        return f"{path} has wrong owner uid {st.st_uid} (expected {uid})"
+    if stat.S_IMODE(st.st_mode) != 0o700:
+        return f"{path} has permissions {oct(stat.S_IMODE(st.st_mode))} (expected 0o700)"
+    return None
+
+
+def logged_summary_lines(output, ret):
+    picked, seen, build_line = [], set(), None
+    for line in output.splitlines():
+        if line.startswith("gauntlet scope: ") or KIT_SKIP_LINE.match(line):
+            if line not in seen:
+                seen.add(line)
+                picked.append(line)
+        elif BUILD_SUCCESS_LINE.match(line) or BUILD_FAILED_LINE.match(line) or line.startswith("TIMEOUT: "):
+            build_line = line
+    if build_line:
+        picked.append(build_line)
+    picked.append(f"exit code: {ret}")
+    return picked
+
+
 def run_logged(task, log_arg, module_arg=None, timeout=1700):
-    if not log_arg:
-        sys.stderr.write("gauntlet: --run-logged requires --log <path>\n")
-        return 2
-    log_abs = os.path.abspath(log_arg)
+    log_abs = os.path.abspath(log_arg) if log_arg else None
     ctx = resolve_cli_context(module_arg)
     if ctx is None:
         sys.stderr.write("gauntlet: cannot resolve git repository or module (pass --module <dir> from repo root)\n")
         return 2
-    _, repo_common, module = ctx
+    real_top, repo_common, module = ctx
+    if log_abs is None:
+        uid = os.getuid()
+        log_abs = default_log_path(real_top, module, task, uid)
+        mod_dir = os.path.dirname(log_abs)
+        for d in (os.path.dirname(mod_dir), mod_dir):
+            dir_err = check_owned_0700_dir(d, uid, create=True)
+            if dir_err:
+                sys.stderr.write(f"gauntlet: unusable default log directory: {dir_err}\n")
+                return 2
     refused = unusable_log(log_abs)
     if refused:
-        sys.stderr.write(f"gauntlet: --run-logged does not write its log to {log_arg}: {refused}. Name a file in an "
-                         f"existing directory outside the repository, for example /tmp/{task.rsplit(':', 1)[-1]}.log\n")
+        shown = log_arg or log_abs
+        sys.stderr.write(f"gauntlet: --run-logged does not write its log to {shown}: {refused}. Name a file in an "
+                         f"existing directory outside the repository, or omit --log to use the default path\n")
         return 2
     timeout = None if timeout == 0 else timeout          # --timeout 0: no limit
     remove(stamp_path_for(log_abs))
     state = state_dir()
     own = logged_green_file(state, task, module) if state else None
-    # The stamps this run puts in question leave the state directory before it: its own, those of the tasks that cover
-    # it - a green gauntlet stamped earlier answered for a gauntletFast that is red now on the same tree - and those
-    # of the tasks it covers: a red gauntlet is the newest word on its gauntletFast as well. They are held by this
-    # process and come back only when this run is green on their content and in their environment (below): a run
-    # that is red, or cut short by a signal or a timeout of the caller, leaves them removed. A green run writes its
-    # own stamp again - while it still holds the turn. A read-only state directory (a sandbox) keeps no stamp: the
-    # gate then runs its own
     turn, held = set_aside_stamps(state, task, module) if state else (None, {})
+    sys.stdout.write(log_abs + "\n")
+    sys.stdout.flush()
     started = clock_ns()
     tree_before, linked_inside = module_tree_state(module)
     environment = gradle_environment(module)
-    code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False)
+    code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False, logged_run=True)
+    if code == 2 and f"gauntlet: cannot write the log {log_abs}:" in output:
+        if state:
+            end_turn(state, module, turn)
+        return 2
     tree_after, still_inside = module_tree_state(module)
-    # no stamp for a tree a stamp cannot bind: a link out of the repository, or a file touched while Gradle ran - a
-    # change made and taken back (A -> B -> A) has the same fingerprint before and after
     stampable = linked_inside and still_inside and touched_since(module, started) is None
     payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after, stampable)
     if payload and own and environment == gradle_environment(module):
-        # the same stamp where only the hooks write: the Stop gate takes it as its own green run (logged_green). A
-        # sandbox that keeps .git read-only (Codex) refuses it: the run stays green, the gate runs Gradle itself
         settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
     elif state:
         end_turn(state, module, turn)
-    return 0 if code == 0 else (code if code > 0 else 1)
+    ret = 0 if code == 0 else (code if code > 0 else 1)
+    sys.stdout.write("\n".join(logged_summary_lines(output, ret)) + "\n")
+    sys.stdout.flush()
+    return ret
 
 
 def stamp_turn_file(state, module):
@@ -22181,11 +22305,22 @@ def verify_green(task, log_arg=None, module_arg=None):
     if ctx is None:
         print("gauntlet: cannot resolve git repository or module for --verify-green")
         return 1
-    _, repo_common, module = ctx
+    real_top, repo_common, module = ctx
     current_tree = module_tree_fingerprint(module)
-    candidates = [log_abs] if log_abs else [os.path.abspath(log_file(module, clean_task)), "/tmp/gauntlet-fast.log"]
     project = task[:len(task) - len(clean_task)]
     accepted_tasks = {task, project + "gauntlet"} if clean_task == "gauntletFast" else {task}
+    if log_abs:
+        candidates = [log_abs]
+    else:
+        uid = os.getuid()
+        cand_tasks = [task, project + "gauntlet"] if clean_task == "gauntletFast" else [task]
+        candidates = []
+        for ct in cand_tasks:
+            dp = default_log_path(real_top, module, ct, uid)
+            md = os.path.dirname(dp)
+            if check_owned_0700_dir(os.path.dirname(md), uid) is None and check_owned_0700_dir(md, uid) is None:
+                candidates.append(dp)
+        candidates.append(os.path.abspath(log_file(module, clean_task)))
     for candidate in candidates:
         sp = stamp_path_for(candidate)
         if not (os.path.isfile(candidate) and os.path.isfile(sp)):

@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (101674 байт)
+- `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (94547 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -22726,11 +22726,10 @@ def account_home():
         return None
 
 
-def _read_candidate_log(path, uid):
-    parent = os.path.dirname(path) or "."
-    flags = os.O_RDONLY | os.O_DIRECTORY | (0 if parent == "/tmp" else getattr(os, "O_NOFOLLOW", 0))
+def _read_candidate_log(path, uid, *, nofollow_parent=False):
+    flags = os.O_RDONLY | os.O_DIRECTORY | (getattr(os, "O_NOFOLLOW", 0) if nofollow_parent else 0)
     try:
-        dfd = os.open(parent, flags)
+        dfd = os.open(os.path.dirname(path) or ".", flags)
     except OSError:
         return None
     try:
@@ -22768,15 +22767,15 @@ def verify_green(task, log_arg=None, module_arg=None):
         current_env = gradle_environment(module) if current_env is None else current_env
         if stamp.get("tree") != current_tree or stamp.get("environment") != current_env:
             continue
-        candidates = [log_abs] if log_abs else []
+        candidates = [(log_abs, False)] if log_abs else []
         dp = default_log_path(real_top, module, covering, uid)
         md = os.path.dirname(dp)
-        if dp not in candidates and check_owned_0700_dir(os.path.dirname(md), uid) is None \
+        if dp != log_abs and check_owned_0700_dir(os.path.dirname(md), uid) is None \
                 and check_owned_0700_dir(md, uid) is None:
-            candidates.append(dp)
+            candidates.append((dp, True))
         cov_clean = covering.rsplit(":", 1)[-1]
-        for candidate in candidates:
-            raw = _read_candidate_log(candidate, uid)
+        for candidate, nofollow_parent in candidates:
+            raw = _read_candidate_log(candidate, uid, nofollow_parent=nofollow_parent)
             if raw is None or hashlib.sha256(raw).hexdigest() != log_sha:
                 continue
             if is_green_gate_output(cov_clean, 0, raw.decode("utf-8", "replace")):

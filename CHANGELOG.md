@@ -92,7 +92,7 @@
 | `gauntlet/config/integrity-allowlist.txt` | 1141 | 1484 |
 | `gauntlet/config/pmd-ruleset.xml` | 11398 | 11443 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
-| `gauntlet/hooks/stop_gate.py` | 100543 | 101674 |
+| `gauntlet/hooks/stop_gate.py` | 100543 | 101739 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
 | `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
 | `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 22133 |

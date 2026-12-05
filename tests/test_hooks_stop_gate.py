@@ -2522,6 +2522,20 @@ class VerifyGreenHookState(StampCase):
         )
         self.assertEqual(r_fifo.returncode, 1, r_fifo.stdout + r_fifo.stderr)
 
+    def test_explicit_log_under_symlinked_parent_directory_verifies_green(self):
+        p = self.project()
+        xdg = self.subdir("xdg-symparent")
+        os.chmod(xdg, 0o700)
+        real_dir = self.subdir("real-log-dir")
+        sym_dir = os.path.join(self.tmp.name, "sym-log-dir")
+        os.symlink(real_dir, sym_dir)
+        sym_log = os.path.join(sym_dir, "fast.log")
+        r_run = self.cli_vg(p, "--run-logged", "gauntletFast", "--log", sym_log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_run.returncode, 0, r_run.stdout + r_run.stderr)
+        r_vg = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", sym_log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_vg.returncode, 0, r_vg.stdout + r_vg.stderr)
+        self.assertIn(sym_log, r_vg.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

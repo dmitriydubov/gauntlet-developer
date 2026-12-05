@@ -95,10 +95,10 @@
 | `gauntlet/hooks/stop_gate.py` | 100543 | 101352 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
 | `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
-| `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 18923 |
+| `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 22133 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22278 | 22370 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
-| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32581 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32764 |
 
 ## Ревизия 4.19.0 — 2026-12-04
 

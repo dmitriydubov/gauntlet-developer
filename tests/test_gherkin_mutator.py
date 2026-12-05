@@ -3002,8 +3002,11 @@ class LookupVerdictTest(Sandbox):
                 "package org.springframework.web.client;\npublic class HttpClientErrorException extends RuntimeException {}\n",
             "org/awaitility/core/ConditionTimeoutException.java":
                 "package org.awaitility.core;\npublic class ConditionTimeoutException extends RuntimeException {}\n",
+            "org/mockito/exceptions/base/MockitoAssertionError.java":
+                "package org.mockito.exceptions.base;\npublic class MockitoAssertionError extends AssertionError {}\n",
             "org/mockito/exceptions/verification/WantedButNotInvoked.java":
-                "package org.mockito.exceptions.verification;\npublic class WantedButNotInvoked extends RuntimeException {}\n",
+                "package org.mockito.exceptions.verification;\nimport org.mockito.exceptions.base.MockitoAssertionError;\n"
+                "public class WantedButNotInvoked extends MockitoAssertionError {}\n",
         }, glue="lib-classes")
         jar_path = self.path("lib.jar")
         with zipfile.ZipFile(jar_path, "w") as zf:
@@ -3102,11 +3105,11 @@ class LookupVerdictTest(Sandbox):
         self.assertEqual(0, code_o, out_o)
         self.assertNotIn("GHERKIN LOOKUP", out_o)
 
-        # 6. Exception thrown in library jar -> no GHERKIN LOOKUP
+        # 6. Exception thrown in library jar -> no GHERKIN LOOKUP; Mockito WantedButNotInvoked (extends AssertionError,
+        # filtered trace whose top frame is the glue step method, no Mockito frames) -> assertion kill, no GHERKIN LOOKUP
         self.write_lookup_manifest(kind="action")
         for lib_cls in ("org.springframework.web.client.HttpClientErrorException",
-                        "org.awaitility.core.ConditionTimeoutException",
-                        "org.mockito.exceptions.verification.WantedButNotInvoked"):
+                        "org.awaitility.core.ConditionTimeoutException"):
             lib_cases = controls_ok + [
                 (mutant_name(i, self.TITLE), thrown(lib_cls, "lib", (f"{lib_cls}.fail(Lib.java:1)",) + glue_frames(i)))
                 for i in (1, 2, 3)
@@ -3115,6 +3118,15 @@ class LookupVerdictTest(Sandbox):
             code_lib, out_lib = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
             self.assertEqual(0, code_lib, out_lib)
             self.assertNotIn("GHERKIN LOOKUP", out_lib)
+            self.assertIn("by a non-assertion exception", self.summary(out_lib))
+        mockito_cls = "org.mockito.exceptions.verification.WantedButNotInvoked"
+        write_results(self.results, controls_ok + [
+            (mutant_name(i, self.TITLE), thrown(mockito_cls, "wanted", glue_frames(i))) for i in (1, 2, 3)
+        ])
+        code_mock, out_mock = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+        self.assertEqual(0, code_mock, out_mock)
+        self.assertNotIn("GHERKIN LOOKUP", out_mock)
+        self.assertNotIn("by a non-assertion exception", self.summary(out_mock))
 
         # 7. Undefined step -> no GHERKIN LOOKUP; 8. Manifest without new columns (7 or 8 cols) -> 4.19.0 output
         write_results(self.results, controls_ok + [

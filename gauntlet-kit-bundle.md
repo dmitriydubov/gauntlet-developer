@@ -125,7 +125,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
 - `gauntlet/tools/gherkin/GherkinCli.java` (5105 байт)
 - `gauntlet/tools/gherkin/GherkinGenerator.java` (28594 байт)
-- `gauntlet/tools/gherkin/GherkinGlue.java` (18923 байт)
+- `gauntlet/tools/gherkin/GherkinGlue.java` (22133 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
 - `gauntlet/tools/gherkin/GherkinIo.java` (22370 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
@@ -135,7 +135,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (32581 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (32764 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
@@ -31005,9 +31005,74 @@ final class GherkinGlue {
         final Map<String, Map<String, Lines>> classes = new HashMap<>();
         /** class -> normalized classpath entry (directory or jar) where its .class file was found */
         final Map<String, Optional<String>> entryByClass = new HashMap<>();
+        /** exception binary name -> whether its superclass chain reaches java.lang.AssertionError */
+        final Map<String, Boolean> assertionTypes = new HashMap<>();
 
         Glue(List<String> classpath) {
             this.classpath = classpath;
+        }
+
+        boolean extendsAssertionError(String binaryName) throws IOException {
+            if (binaryName == null || binaryName.isEmpty()) {
+                return false;
+            }
+            Boolean cached = assertionTypes.get(binaryName);
+            if (cached != null) {
+                return cached;
+            }
+            boolean result = walkSuperclassesForAssertion(binaryName);
+            assertionTypes.put(binaryName, result);
+            return result;
+        }
+
+        boolean walkSuperclassesForAssertion(String startBinaryName) throws IOException {
+            String current = startBinaryName;
+            Set<String> seen = new HashSet<>();
+            while (current != null && !current.isEmpty() && !"java.lang.Object".equals(current) && seen.add(current)) {
+                if ("java.lang.AssertionError".equals(current)) {
+                    return true;
+                }
+                ClassInfo info = findClassInfo(current);
+                if (info != null) {
+                    current = info.superName == null ? null : info.superName.replace('/', '.');
+                    continue;
+                }
+                String resource = current.replace('.', '/') + ".class";
+                if (ClassLoader.getPlatformClassLoader().getResource(resource) != null) {
+                    try {
+                        Class<?> jdkCls = Class.forName(current, false, ClassLoader.getPlatformClassLoader());
+                        return AssertionError.class.isAssignableFrom(jdkCls);
+                    } catch (ClassNotFoundException | SecurityException | LinkageError ignored) {
+                        return false;
+                    }
+                }
+                return false;
+            }
+            return false;
+        }
+
+        ClassInfo findClassInfo(String className) throws IOException {
+            String resource = className.replace('.', '/') + ".class";
+            for (String entry : classpath) {
+                Path root = Path.of(entry);
+                if (Files.isDirectory(root)) {
+                    Path file = root.resolve(resource);
+                    if (Files.isRegularFile(file)) {
+                        return parseClass(Files.readAllBytes(file), file.toString());
+                    }
+                } else if (Files.isRegularFile(root)) {
+                    try (ZipFile jar = new ZipFile(root.toFile())) {
+                        ZipEntry e = jar.getEntry(resource);
+                        if (e != null) {
+                            try (InputStream in = jar.getInputStream(e)) {
+                                return parseClass(in.readAllBytes(), root + "!/" + resource);
+                            }
+                        }
+                    } catch (ZipException ignored) {
+                    }
+                }
+            }
+            return null;
         }
 
         /** Whether the topmost non-JDK frame of a step failure trace lies in the same glue classpath entry as the
@@ -31314,6 +31379,10 @@ final class GherkinGlue {
                 || type.endsWith("AssertFailedError") || type.endsWith("ComparisonFailure")
                 || type.endsWith("ComparisonFailureWithFacts") || type.endsWith("AssertionErrorWithFacts")
                 || type.endsWith("MultipleFailuresError");
+    }
+
+    static boolean assertionType(String type, Glue glue) throws IOException {
+        return assertionType(type) || glue != null && glue.extendsAssertionError(type);
     }
 
     /** The glue classpath of the verdict: every --glue entry, then the entries of --glue-file; null = none given
@@ -34573,7 +34642,7 @@ final class GherkinVerdict {
                 killed++;
                 if (o.kind().equals("undefined")) {
                     byUndefinedStep++;
-                } else if (!assertionType(o.type())) {
+                } else if (!assertionType(o.type(), glue)) {
                     byOtherException++;
                 }
                 if (f.length > 9 && f[8].matches("\\d+")) {
@@ -34583,8 +34652,14 @@ final class GherkinVerdict {
                     ck.killed++;
                     List<Outcome> runAttempts = attempts.getOrDefault(e.getKey(), List.of());
                     boolean allLookup = !runAttempts.isEmpty() && (f[9].equals("context") || f[9].equals("action"))
-                            && uses > 0 && runAttempts.stream().allMatch(a -> !a.kind().equals("undefined")
-                                    && !assertionType(a.type()) && a.line() == uses && a.thrownInGlue());
+                            && uses > 0;
+                    for (Outcome a : runAttempts) {
+                        if (!allLookup) {
+                            break;
+                        }
+                        allLookup = !a.kind().equals("undefined") && !assertionType(a.type(), glue)
+                                && a.line() == uses && a.thrownInGlue();
+                    }
                     if (allLookup) {
                         ck.lookupKilled++;
                         ck.types.add(thrown(o));

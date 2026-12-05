@@ -2118,23 +2118,25 @@ class ReviewerGitTest(unittest.TestCase):
         path = kit.write(os.path.join(self.reports, f"nongit-{self.counter}.md"),
                          f"VERDICT: APPROVED\nОсмотрено: файлы диффа {true}\nResidual risks: нет\n")
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        expected_gap = f"--repo {self.outside}: не рабочее дерево git"
         r = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", self.outside, path], cwd=self.outside,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("не git-репозиторий", r.stderr)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(expected_gap, r.stdout)
+        self.assertTrue(r.stdout.strip().endswith("(вне git)"), r.stdout)
         self.assertNotIn("база", r.stdout + r.stderr)
         self.assertNotIn("сверено с git", r.stdout + r.stderr)
         rj = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", self.outside, "--json", path],
                             cwd=self.outside, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-        self.assertEqual(rj.returncode, 2, rj.stdout + rj.stderr)
+        self.assertEqual(rj.returncode, 1, rj.stdout + rj.stderr)
         data = json.loads(rj.stdout)
-        self.assertEqual(data["exit_code"], 2)
-        self.assertIn("не git-репозиторий", data["error"])
-        # Python API with explicit non-git repo_path gives a clear non-git gap without unhandled exception
+        self.assertEqual(data["exit_code"], 1)
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["mode"], "form")
+        self.assertEqual(data["gaps"], [expected_gap])
+        # Python API with explicit non-git repo_path gives the same finding without unhandled exception
         gaps = module().reviewer_gaps(open(path, encoding="utf-8").read(), repo_path=self.outside)
-        self.assertEqual(len(gaps), 1, gaps)
-        self.assertIn("не является git-репозиторием", gaps[0])
-        self.assertNotIn("база", gaps[0])
+        self.assertEqual(gaps, [expected_gap])
         # Non-reviewer mode on a non-git --repo never prints reviewer's «база …» in the header
         kit.write(os.path.join(self.outside, "note.txt"), "hello\n")
         card = kit.write(os.path.join(self.reports, f"nongit-card-{self.counter}.md"),

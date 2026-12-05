@@ -70,11 +70,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (26108 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (26309 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5406 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4921 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4624 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (97293 байт)
+- `gauntlet/subagents.md` (97729 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -5628,9 +5628,10 @@ if __name__ == "__main__":
 Масштаб по классу риска (п. 2.6): `низкий` (без спецификации, без новых контрактов фреймворка, ≤ 5 файлов) — 4.1 (с
 `symbol_map.py`) и 4.3 в одном задании `precheck-mapper`, без 4.4; `средний` — карты 4.1, сверка 4.2, критик 4.3 и одно
 опровержение 4.4 списком для несущих гарантий; `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по
-группам. Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
-`docs_registry.py --verify` с кодом `0` и `--query` с координатами из `./gradlew dependencies` (`project.*` и
-`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки. Реестр
+группам. Карточку 4.2 для утверждения о фреймворке пропускай, когда `docs_registry.py --query` с координатами из `./gradlew
+dependencies` находит его `VALID`-запись (`project.*` и `gate.java.version` из `gauntletInfo` не засчитываются).
+`--verify` всего реестра — уборка: записи `STALE` и `INVALID` перепроверяй или переноси из действующего реестра;
+пропуску 4.2 для других утверждений они не мешают. Вывод `docs_registry.py` — в журнал приёмки. Реестр
 `verified-docs.md` (п. 4.2) ведёт координатор с шага 1: каждый доказанный факт 4.2 записывай в него при приёмке отчёта.
 На шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи, а `precheck-refuter` — только по новым несущим
 утверждениям шага (факт с `VALID`-записью повторно не опровергается).
@@ -5896,7 +5897,7 @@ hooks:
 - **Чек-лист** (по каждому утверждению):
   1. разрешённая версия из сборки — команда и вывод (`./gradlew dependencies --configuration …`; значения `project.*` и
      `gate.java.version` из `./gradlew gauntletInfo` — только ориентиры из `gauntlet.properties`, а не разрешённые
-     версии сборки); при наличии реестра фактов проверь `docs_registry.py --verify` (код 0) и `--query`;
+     версии сборки); при наличии реестра фактов проверь `docs_registry.py --query` с координатами сборки (`--verify` всего реестра — уборка и не мешает `VALID`-записям других тем);
   2. официальный источник именно этой версии по `gauntlet/SOURCES.md`: страница официальной документации через
      `read_url_content`, локальные `*-sources.jar` / `*-javadoc.jar`, `META-INF/spring-configuration-metadata.json` или
      байткод (`javap -p -c -cp <jar>` из `~/.gradle/caches`), либо переданная во входах копия документации через
@@ -23947,11 +23948,12 @@ NEXT
 6. **Масштаб по риску.** Класс риска задачи — в плане до пред-проверки, с причиной; координатор пишет класс и
    причину в промпт сессии (метод, приложение D), сессия передаёт их `reviewer`, и ревьюер шага проверяет
    классификацию по диффу (класс ниже, чем дают признаки ниже, — находка `major`; `.claude/agents/reviewer.md`). Карты кода, сверка фреймворка и критик — в каждом
-   классе; 4.7 и 4.8 идут пунктами 4.1, 4.12 — в работе 4.3, отдельных запусков нет. Сверку 4.2 не запускают, если
-   каждое утверждение шага о фреймворках и протоколах покрыто `VALID`-записью реестра (п. 4.2, «Верифицированный
-   реестр фактов»): `docs_registry.py --verify` с кодом `0` и `--query` с координатами, которые разрешила сборка
-   (`./gradlew dependencies`); ключи `project.*` и `gate.java.version` из `./gradlew gauntletInfo` не засчитываются —
-   это записанные в `gauntlet.properties` значения, а не версии сборки. Вывод `docs_registry.py` — в журнал приёмки
+   классе; 4.7 и 4.8 идут пунктами 4.1, 4.12 — в работе 4.3, отдельных запусков нет. Сверку 4.2 по утверждению не
+   запускают, если `--query` реестра (п. 4.2, «Верифицированный реестр фактов») с координатами, которые разрешила сборка
+   (`./gradlew dependencies`), находит его `VALID`-запись; ключи `project.*` и `gate.java.version` из `./gradlew
+   gauntletInfo` не засчитываются — это записанные в `gauntlet.properties` значения, а не версии сборки. `--verify`
+   всего реестра — уборка: записи `STALE` и `INVALID` координатор перепроверяет или переносит из действующего реестра,
+   но пропуску 4.2 для других утверждений они не мешают. Вывод `docs_registry.py` — в журнал приёмки
    (п. 2.9). Реестр координатор ведёт с шага 1; на шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи,
    опровергатель 4.4 — только по новым несущим утверждениям шага (факт с `VALID`-записью повторно не опровергается).
    Растут только опровержения и риск-карточки:
@@ -24070,11 +24072,12 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 записывает в реестр при приёмке отчёта и проверяет реестр против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
 - сверка актуальности всего реестра: `python3 -B gauntlet/tools/docs_registry.py --verify <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]`; при обновлении версии в BOM или пустых `source`/`quote` запись помечается `STALE`/`INVALID` (код `1`);
 - поиск подтверждённого факта: `python3 -B gauntlet/tools/docs_registry.py --query <подстрока> --registry <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]` — возвращает только `VALID`-записи (`STALE` не выдаются).
-Карточка 4.2 для факта не нужна, когда реестр проходит `--verify` с кодом `0`, а `--query` (с `--dependencies` из
-`./gradlew dependencies`) находит его `VALID`-запись с координатами, которые разрешила сборка. Ключи `project.*` и
-`gate.java.version` не в счёт: `gauntletInfo` печатает значения из `gauntlet.properties`, а не версии, которые
-разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9). На шагах 2..N карточка 4.2 идёт только по
-утверждениям без `VALID`-записи.
+Карточка 4.2 для факта не нужна, когда `--query` (с `--dependencies` из `./gradlew dependencies`) находит его
+`VALID`-запись с координатами, которые разрешила сборка. Ключи `project.*` и `gate.java.version` не в счёт:
+`gauntletInfo` печатает значения из `gauntlet.properties`, а не версии, которые разрешила сборка. `--verify` всего
+реестра — уборка: записи `STALE` и `INVALID` координатор перепроверяет или переносит из действующего реестра; пропуску
+4.2 для других утверждений они не мешают. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9). На шагах 2..N карточка
+4.2 идёт только по утверждениям без `VALID`-записи.
 
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые

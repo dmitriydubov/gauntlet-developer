@@ -88,12 +88,13 @@
 | `.claude/agents/checker.md` | 8546 | 8833 |
 | `.claude/agents/hardener.md` | 7330 | 7836 |
 | `gauntlet/REFERENCE.md` | 74606 | 75311 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 26108 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 26309 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` | 5270 | 5406 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
 | `gauntlet/config/checkstyle.xml` | 4593 | 4946 |
 | `gauntlet/config/integrity-allowlist.txt` | 1484 | 1782 |
-| `gauntlet/subagents.md` | 94608 | 97293 |
+| `gauntlet/subagents.md` | 94608 | 97729 |
 | `gauntlet/tools/IntegrityCheck.java` | 80065 | 80959 |
 | `gauntlet/tools/TestCensus.java` | 37511 | 38271 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22370 | 22845 |

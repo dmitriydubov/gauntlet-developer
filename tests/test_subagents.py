@@ -315,13 +315,18 @@ class PreCheckByRisk(unittest.TestCase):
 
     def test_card_4_2_is_skipped_only_on_verified_registry_entries_of_the_build_s_coordinates(self):
         item = self.item_2_6()
-        for text in ("`docs_registry.py --verify` с кодом `0`", "`--query`", "`./gradlew dependencies`",
-                     "`project.*` и `gate.java.version`", "не засчитываются", "в журнал приёмки"):
+        for text in ("`--query`", "`./gradlew dependencies`", "`project.*` и `gate.java.version`",
+                     "не засчитываются", "в журнал приёмки", "`--verify` всего реестра — уборка",
+                     "пропуску 4.2 для других утверждений они не мешают"):
             self.assertIn(text, item)
+        self.assertNotIn("`docs_registry.py --verify` с кодом `0`", item)
         card = re.sub(r"\s+", " ", core_section(4).split("### 4.3.", 1)[0].split("### 4.2.", 1)[1])
-        self.assertIn("`--verify` с кодом `0`", card)
+        self.assertIn("`--query`", card)
         self.assertIn("`--dependencies` из `./gradlew dependencies`", card)
         self.assertIn("`project.*` и `gate.java.version` не в счёт", card)
+        self.assertIn("`--verify` всего реестра — уборка", card)
+        self.assertIn("пропуску 4.2 для других утверждений они не мешают", card)
+        self.assertNotIn("проходит `--verify` с кодом `0`", card)
         self.assertNotIn("подтверждённая через `docs_registry.py --query`, повторный запуск", card)
 
     def test_the_low_class_runs_the_map_and_the_critic_as_one_checker_card(self):
@@ -364,10 +369,12 @@ class PreCheckByRisk(unittest.TestCase):
 
     def test_the_method_names_the_same_rule(self):
         item = re.sub(r"\s+", " ", method_item("8.3", 2) or "")
-        for text in ("`docs_registry.py`", "`--verify` с кодом 0", "`./gradlew dependencies`",
-                     "`project.*` и `gate.java.version`", "«низкий»", "одной карточкой `checker`",
-                     "ревьюер шага проверяет классификацию"):
+        for text in ("`docs_registry.py`", "`--query`", "`./gradlew dependencies`",
+                     "`project.*` и `gate.java.version`", "`--verify` всего реестра — уборка",
+                     "пропуску 4.2 для других утверждений они не мешают",
+                     "«низкий»", "одной карточкой `checker`", "ревьюер шага проверяет классификацию"):
             self.assertIn(text, item)
+        self.assertNotIn("`--verify` с кодом 0", item)
 
 
 class RolePolicyAndLoggedRuns(unittest.TestCase):
@@ -523,8 +530,10 @@ class Revision421(unittest.TestCase):
             self.assertIn("только по новым несущим утверждениям", doc)
         agy = flat(kit_text(AGY_COORDINATOR))
         for text in ("`verified-docs.md` (п. 4.2) ведёт координатор с шага 1", "при приёмке отчёта",
-                     "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям"):
+                     "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям",
+                     "`--verify` всего реестра — уборка", "пропуску 4.2 для других утверждений они не мешают"):
             self.assertIn(text, agy)
+        self.assertNotIn("`docs_registry.py --verify` с кодом `0`", agy)
 
     def test_item_3_the_session_echoes_the_task_line_and_the_coordinator_checks_it(self):
         prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])

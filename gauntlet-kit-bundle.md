@@ -90,7 +90,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13577 байт)
-- `gauntlet/config/integrity-allowlist.txt` (1484 байт)
+- `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
@@ -117,9 +117,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (80065 байт)
+- `gauntlet/tools/IntegrityCheck.java` (80959 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (37511 байт)
+- `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -127,9 +127,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinGenerator.java` (28594 байт)
 - `gauntlet/tools/gherkin/GherkinGlue.java` (22133 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
-- `gauntlet/tools/gherkin/GherkinIo.java` (22370 байт)
+- `gauntlet/tools/gherkin/GherkinIo.java` (22845 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
-- `gauntlet/tools/gherkin/GherkinModel.java` (6962 байт)
+- `gauntlet/tools/gherkin/GherkinModel.java` (7030 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
 - `gauntlet/tools/gherkin/GherkinShardRunner.java` (14360 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12528 байт)
@@ -7081,10 +7081,14 @@ gate.java.version=21
 # scenario only), and by gherkinMutation (F4: an Examples column whose killed mutants all fail with a
 # non-assertion exception in glue code at the first step that uses it; :<line> of that Scenario Outline
 # is required, F4 without :<line> is not accepted). Agents cannot edit this file.
+# A line is read from its end: the last token is the rule id and everything before it is the path
+# glob, so a path may hold spaces. The reason always goes after '#', never as a bare word after
+# the rule id.
 #
 # src/main/java/**/entity/*.java          M1   # Hibernate @Generated on DB-generated columns
 # build.gradle.kts                        B2   # excludeTags("slow") reviewed by a human
 # src/test/java/**/*SlowTest.java         T6   # the same slow tests: they run in the nightly build
+# src/test/java/com/example/Slow Report Test.java  T6   # a path with spaces, as written
 # src/acceptanceTest/resources/features/reports.feature  F2   # its @slow scenarios: nightly, as above
 # src/acceptanceTest/resources/features/health.feature:18  F3   # parameterless smoke check reviewed by a human
 # src/acceptanceTest/resources/features/legacy.feature:24  F4   # legacy lookup column reviewed by a human
@@ -25861,6 +25865,7 @@ public class IntegrityCheck {
             + "|bootDist\\w*|bootStartScripts|bootBuildImage|publish\\w*|generate\\w*|openApi\\w*|Jar|Javadoc|Zip|Tar)";
     static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
     static final Pattern DISABLED = Pattern.compile("\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false");
     /**
      * The end of a call chain that names tasks: {@code named("x")}, {@code getByName<T>("x")},
@@ -27286,19 +27291,37 @@ public class IntegrityCheck {
             if (line.isEmpty()) {
                 continue;
             }
-            String[] parts = line.split("\\s+");
-            if (parts.length >= 2) {
-                String glob = parts[0];
+            String[] entry = allowEntry(line);
+            if (entry != null) {
+                String glob = entry[0];
                 int allowLine = -1;
                 Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
                 if (lm.matches()) {
                     glob = lm.group(1);
                     allowLine = Integer.parseInt(lm.group(2));
                 }
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, entry[1]));
             }
         }
         return list;
+    }
+
+    /**
+     * One allowlist line without its comment as {glob, rule id}, read from its end: the last token is the rule id when
+     * it looks like one ([A-Z] and digits) and the glob is all before it, so a path may hold spaces; otherwise the
+     * first token is the glob and the second the rule id, as before. Null with fewer than two tokens. TestCensus and
+     * GherkinIo read a line the same way.
+     */
+    static String[] allowEntry(String line) {
+        String[] parts = line.split("\\s+");
+        if (parts.length < 2) {
+            return null;
+        }
+        String last = parts[parts.length - 1];
+        if (ALLOW_RULE.matcher(last).matches()) {
+            return new String[] {line.substring(0, line.length() - last.length()).trim(), last};
+        }
+        return new String[] {parts[0], parts[1]};
     }
 
     static Rule rule(String id, Kind kind, String regex, boolean includeComments, String why) {
@@ -27603,6 +27626,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
@@ -27712,6 +27736,9 @@ public class TestCensus {
 
     record Allow(PathMatcher matcher, String ruleId) {
     }
+
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
+    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
 
     /** One Test task: its compiled classes, where their sources live, and its results (null: it ran nothing). */
     record Task(String name, List<Path> classDirs, List<Path> sourceRoots, Path results, String notRun,
@@ -28342,7 +28369,11 @@ public class TestCensus {
         return list;
     }
 
-    /** The integrity allowlist, read as IntegrityCheck reads it: a path glob and a rule id; '#' starts a comment. */
+    /**
+     * The integrity allowlist, read as IntegrityCheck reads it: the rule id is the last token when it looks like one
+     * and the path glob all before it (a path may hold spaces), otherwise a glob and a rule id; '#' starts a comment.
+     * T6 names no line: an entry with a :line suffix never matched a finding of the census and does not now.
+     */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
@@ -28354,8 +28385,14 @@ public class TestCensus {
                 continue;
             }
             String[] parts = line.split("\\s+");
-            if (parts.length >= 2) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + parts[0]), parts[1]));
+            if (parts.length < 2) {
+                continue;
+            }
+            String last = parts[parts.length - 1];
+            boolean fromEnd = ALLOW_RULE.matcher(last).matches();
+            String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
+            if (!ALLOW_LINE_SUFFIX.matcher(glob).matches()) {
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), fromEnd ? last : parts[1]));
             }
         }
         return list;
@@ -32419,8 +32456,11 @@ final class GherkinIo {
         }
     }
 
-    /** One line of the integrity allowlist: a path glob relative to the project, an optional 1-based line, and a rule id. */
-
+    /**
+     * One line of the integrity allowlist: a path glob relative to the project, an optional 1-based line, and a rule id,
+     * read from the end as IntegrityCheck reads it - the rule id is the last token when it looks like one ([A-Z] and
+     * digits) and the glob all before it, so a path may hold spaces; otherwise the first token and the second.
+     */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
@@ -32431,14 +32471,17 @@ final class GherkinIo {
             String line = raw.replaceAll("#.*$", "").trim();
             String[] parts = line.split("\\s+");
             if (!line.isEmpty() && parts.length >= 2) {
-                String glob = parts[0];
+                String last = parts[parts.length - 1];
+                boolean fromEnd = ALLOW_RULE.matcher(last).matches();
+                String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
                 int allowLine = -1;
                 Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
                 if (lm.matches()) {
                     glob = lm.group(1);
                     allowLine = Integer.parseInt(lm.group(2));
                 }
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine,
+                        fromEnd ? last : parts[1]));
             }
         }
         return list;
@@ -32882,6 +32925,7 @@ final class GherkinModel {
     }
 
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
 }
 
 ===== END FILE gauntlet/tools/gherkin/GherkinModel.java =====

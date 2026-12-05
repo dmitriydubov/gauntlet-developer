@@ -64,6 +64,13 @@
   не ловятся и остаются ревью. **Последствия для установленных проектов:** в `scope=changed` правило проверяет только
   изменённые файлы, а в `scope=all` (ночной прогон, выкат, `gauntlet (scope=all)`) старые неиспользуемые импорты дадут
   красный `checkstyleGate` — до выката нужен шаг гигиены или правка импортов.
+- **Пути с пробелами в `integrity-allowlist.txt` (`IntegrityCheck.java`, `TestCensus.java`, `GherkinIo.java`,
+  `GherkinModel.java`, `integrity-allowlist.txt`):** до правок три читателя делили строку по пробелам и брали второй токен
+  как правило, поэтому путь с пробелом выражался только глобом. Теперь после отрезания комментария последний токен вида
+  `[A-Z]\d+` — правило, а всё до него — глоб с необязательным суффиксом `:<строка>`; если последний токен не похож на
+  правило, строка читается по-прежнему (первый токен — глоб, второй — правило). `TestCensus` строку не учитывает: запись
+  `T6` с `:<строка>`, как и в 4.20.0, ничего не принимает. В шапке `integrity-allowlist.txt` — пример с пробелом и
+  напоминание, что причина пишется после `#`.
 
 ### Размеры затронутых файлов бандла
 
@@ -76,7 +83,12 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
 | `gauntlet/config/checkstyle.xml` | 4593 | 4946 |
+| `gauntlet/config/integrity-allowlist.txt` | 1484 | 1782 |
 | `gauntlet/subagents.md` | 94608 | 97293 |
+| `gauntlet/tools/IntegrityCheck.java` | 80065 | 80959 |
+| `gauntlet/tools/TestCensus.java` | 37511 | 38271 |
+| `gauntlet/tools/gherkin/GherkinIo.java` | 22370 | 22845 |
+| `gauntlet/tools/gherkin/GherkinModel.java` | 6962 | 7030 |
 | `gauntlet/tools/report_check.py` | 128378 | 130894 |
 
 ## Ревизия 4.20.0 — 2026-12-05

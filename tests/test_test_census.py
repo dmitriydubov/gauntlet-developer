@@ -373,5 +373,47 @@ class NotCompiled(CensusCase):
         self.assertIn("Test census: OK - test classes run (ran/compiled): test 22/22 (1 allowlisted)", r.out)
 
 
+class AllowlistPathsWithSpaces(CensusCase):
+    """Revision 4.21.0, item 10: a line of the allowlist is read from its end - the rule id is the last token and the
+    glob all before it - so a path with spaces can be accepted; the old forms read as before. T6 names no line: an
+    entry with :<line> accepts nothing, as in 4.20.0."""
+
+    def test_a_path_with_spaces_is_accepted_and_a_line_suffix_accepts_nothing(self):
+        project = os.path.join(self.work.name, "project")
+        source = kit.write(os.path.join(project, "src/test/java/x/Slow Test.java"),
+                           "package x;\n\nimport org.junit.jupiter.api.Test;\n\nclass SlowTest {\n"
+                           "    @Test void slow() { }\n}\n")
+        classes = os.path.join(project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), classes, [source])
+
+        def census(allowlist):
+            allow = kit.write(os.path.join(self.work.name, "allow.txt"), allowlist)
+            return kit.tool("TestCensus", "--project-dir", project, "--allowlist", allow, "--task", "test",
+                            "--classes-file", self.lists("classes", [classes]),
+                            "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java")]),
+                            "--results", os.path.join(self.work.name, "none"))
+
+        def t6(result):     # the path ends at the two spaces before «compiled»: it holds a space itself
+            return {line.split("  |  ")[1]: line[len("INTEGRITY T6 "):].split("  ")[0]
+                    for line in result.out.splitlines() if line.startswith("INTEGRITY T6 ")}
+
+        old = "src/main/java/**/entity/*.java M1\n"
+        r = census(old)
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(t6(r), {"x.SlowTest": "src/test/java/x/Slow Test.java"})
+        for accepted in ("src/test/java/x/Slow Test.java T6\n", "src/test/java/x/Slow Test.java  T6   # nightly\n",
+                         "src/test/java/**/Slow*.java T6 nightly\n"):
+            with self.subTest(accepted=accepted):
+                r = census(old + accepted)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("(1 allowlisted)", r.out)
+        for refused in ("src/test/java/x/Slow Test.java:5 T6\n", "src/test/java/x/Slow Test.java T1\n",
+                        "src/test/java/x/Slow T6\n"):
+            with self.subTest(refused=refused):
+                r = census(old + refused)
+                self.assertEqual(r.code, 1, r)
+                self.assertEqual(t6(r), {"x.SlowTest": "src/test/java/x/Slow Test.java"})
+
+
 if __name__ == "__main__":
     unittest.main()

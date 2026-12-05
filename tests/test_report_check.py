@@ -550,7 +550,7 @@ class AllowlistTest(unittest.TestCase):
     ACCEPTED = [
         "git grep -n total", "git show HEAD:src/Order.java", "git log --oneline -3", "git ls-files",
         "git rev-parse HEAD", "git rev-parse --git-dir", "git cat-file -p HEAD", "git blame -L 5,5 src/Order.java",
-        "git status --porcelain", "git diff HEAD", "git diff --stat HEAD~1 HEAD -- src",
+        "git status --porcelain", "git diff --cached", "git diff --staged -- src",
         "git grep --text -c x", "grep -rn 'a + b' src", "egrep -c 'a|b' data/list.txt", "fgrep -c b data/list.txt",
         "rg -n --pretty total src", "find . -name Order.java", "wc -l src/Order.java", "ls -la src",
         "cat data/list.txt", "head -n 3 src/Order.java", "tail -n 2 src/Order.java", "sed -n '4,5p' src/Order.java",
@@ -588,9 +588,19 @@ class AllowlistTest(unittest.TestCase):
         "git commit -m x": "не из списка подкоманд",
         "git checkout -- src": "не из списка подкоманд",
         "git config core.pager x": "не из списка подкоманд",
-        "git diff --ext-diff HEAD": "пишет файл или запускает",
-        "git diff --output=/tmp/x HEAD": "пишет файл или запускает",
-        "git diff --textconv HEAD": "пишет файл или запускает",
+        "git diff --ext-diff --cached": "пишет файл или запускает",
+        "git diff --output=/tmp/x --cached": "пишет файл или запускает",
+        "git diff --textconv --cached": "пишет файл или запускает",
+        "git diff --submodule=diff --cached": "пишет файл или запускает",
+        "git show --submodule=diff HEAD": "пишет файл или запускает",
+        "git log --submodule=diff -1": "пишет файл или запускает",
+        "git diff": "clean/process",
+        "git diff HEAD": "clean/process",
+        "git diff HEAD -- src/Order.java": "clean/process",
+        "git diff src/Order.java": "clean/process",
+        "git diff --no-index a b": "clean/process",
+        "git diff -S HEAD HEAD": "clean/process",
+        "git diff --diff-filter M --cached": "clean/process",
         # rg: a preprocessor, decompression programs, a hostname program
         "rg --pre cat total": "запускает программу",
         "rg --pre=cat total": "запускает программу",
@@ -722,14 +732,17 @@ class AllowlistTest(unittest.TestCase):
         if shutil.which("git") is None:
             self.skipTest("no git")
         argv, _ = module().runnable("git log -1", self.root)
-        self.assertEqual(argv[1:8], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-                                     "-c", "log.diffMerges=separate"])
-        for sub in ("show", "log", "blame", "grep"):
+        self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
+                                      "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"])
+        for sub in ("show", "log"):
             argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[8:10], [sub, "--no-textconv"], sub)
+            self.assertEqual(argv[10:13], [sub, "--no-textconv", "--submodule=short"], sub)
+        for sub in ("blame", "grep"):
+            argv, _ = module().runnable(f"git {sub} x", self.root)
+            self.assertEqual(argv[10:12], [sub, "--no-textconv"], sub)
         # diff.external and diff.<driver>.command run an external diff program on git diff unless --no-ext-diff
-        argv, _ = module().runnable("git diff HEAD", self.root)
-        self.assertEqual(argv[8:11], ["diff", "--no-ext-diff", "--no-textconv"])
+        argv, _ = module().runnable("git diff --cached", self.root)
+        self.assertEqual(argv[10:14], ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
         for sub in ("cat-file", "ls-files", "rev-parse", "status"):
             argv, _ = module().runnable(f"git {sub}", self.root)
             self.assertNotIn("--no-textconv", argv, sub)
@@ -2133,6 +2146,82 @@ class Revision421QuoteEscapeTest(Base):
         self.assertNotIn("не перезапускалась", result[1])
         self.assertFalse(os.path.exists(marker), "an external diff or textconv program ran during --run")
         self.assertEqual(tree_digest(self.repo), before, "git diff wrote to the repository or .git")
+
+    def test_git_diff_worktree_refuses_clean_filter_while_two_commits_and_cached_rerun(self):
+        marker = os.path.join(self.tmp, "clean-filter-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=probe\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v1\n")
+        self.git("add", ".gitattributes", "f.txt")
+        self.commit("t1")
+        sha = self.add("f.txt", "v2\n")
+        self.git("config", "filter.probe.clean", prog)
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        idx = os.path.join(self.repo, ".git", "index")
+        idx_before = hashlib.sha256(open(idx, "rb").read()).hexdigest()
+        refused = (
+            "   - команда: `git diff` (код 0) → пусто",
+            "   - команда: `git diff HEAD` (код 0) → пусто",
+            "   - команда: `git diff --no-index f.txt f.txt` (код 0) → пусто",
+            "   - команда: `git diff HEAD~1 HEAD f.txt` (код 0) → «+v2»",
+            "   - команда: `git diff -S HEAD HEAD` (код 0) → пусто",
+        )
+        r = self.check(report(sha, self.claim(1, "Рабочее дерево", evidence=refused)), "--run")
+        self.assert_code(r, 3, "НЕ ПЕРЕЗАПУСКАЛАСЬ")
+        self.assertIn("не перезапускалось 5", r[1])
+        self.assertIn("clean/process", r[1])
+        self.assertIn("индекс", r[1])
+        self.assertFalse(os.path.exists(marker), "clean filter ran on refused git diff forms")
+        self.assertEqual(hashlib.sha256(open(idx, "rb").read()).hexdigest(), idx_before)
+        allowed = (
+            "   - команда: `git diff HEAD~1 HEAD -- f.txt` (код 0) → «+v2»",
+            "   - команда: `git diff HEAD~1..HEAD -- f.txt` (код 0) → «+v2»",
+            "   - команда: `git diff HEAD~1...HEAD -- f.txt` (код 0) → «+v2»",
+            "   - команда: `git diff --cached` (код 0) → пусто",
+            "   - команда: `git diff --staged HEAD~1 -- f.txt` (код 0) → «+v2»",
+        )
+        r2 = self.check(report(sha, self.claim(1, "Два коммита", evidence=allowed)), "--run")
+        self.assert_code(r2, 0, "совпало 5")
+        self.assertFalse(os.path.exists(marker), "clean filter ran on two-commit or --cached git diff")
+        self.assertEqual(hashlib.sha256(open(idx, "rb").read()).hexdigest(), idx_before)
+
+    def test_submodule_external_diff_does_not_run_on_diff_show_or_log(self):
+        sub = os.path.join(self.tmp, "sub-origin")
+        os.makedirs(sub)
+        def gsub(cwd, *a):
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            env.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            r = subprocess.run(["git", *a], cwd=cwd, env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        gsub(sub, "init")
+        kit.write(os.path.join(sub, "a.txt"), "s1\n")
+        gsub(sub, "add", "a.txt"); gsub(sub, "commit", "-m", "s1")
+        gsub(self.repo, "-c", "protocol.file.allow=always", "submodule", "add", sub, "sub")
+        self.commit("add sub")
+        sub_in = os.path.join(self.repo, "sub")
+        kit.write(os.path.join(sub_in, "a.txt"), "s2\n")
+        gsub(sub_in, "add", "a.txt"); gsub(sub_in, "commit", "-m", "s2")
+        self.git("add", "sub")
+        self.commit("bump sub")
+        sha = self.git("rev-parse", "HEAD").strip()
+        marker = os.path.join(self.tmp, "sub-ext-ran")
+        prog = kit.write(os.path.join(self.tmp, "sub_ext.sh"), f"#!/bin/sh\necho \"$@\" >> {shlex.quote(marker)}\n")
+        os.chmod(prog, 0o755)
+        gsub(sub_in, "config", "diff.external", prog)
+        self.git("config", "diff.submodule", "diff")
+        bad = ("   - команда: `git diff --submodule=diff HEAD~1 HEAD` (код 0) → «Submodule»",)
+        self.assert_code(self.check(report(sha, self.claim(1, "Подмодуль", evidence=bad)), "--run"), 3, "НЕ ПЕРЕЗАПУСКАЛАСЬ")
+        self.assertFalse(os.path.exists(marker), "diff.external ran on refused --submodule=diff")
+        good = (
+            "   - команда: `git diff HEAD~1 HEAD` (код 0) → «Subproject commit»",
+            "   - команда: `git show HEAD` (код 0) → «Subproject commit»",
+            "   - команда: `git log -p -1` (код 0) → «Subproject commit»",
+        )
+        self.assert_code(self.check(report(sha, self.claim(1, "Подмодуль", evidence=good)), "--run"), 0, "совпало 3")
+        self.assertFalse(os.path.exists(marker), "submodule diff.external ran during diff/show/log")
 
 
 if __name__ == "__main__":

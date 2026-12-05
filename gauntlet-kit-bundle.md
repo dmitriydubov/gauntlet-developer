@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (130894 байт)
+- `gauntlet/tools/report_check.py` (135801 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -38788,7 +38788,17 @@ class Repo:
         return self.commit("HEAD")
 
     def dirty(self):
-        code, out, err = run_git(self.root, "status", "--porcelain", "--untracked-files=normal")
+        # disable clean/process/smudge filters so checking tree cleanliness never runs repo-configured programs
+        fcode, fout, ferr = run_git(self.root, "config", "--null", "--name-only", "--get-regexp",
+                                    r"^filter\..*\.(clean|process|smudge|required)$", binary=True)
+        if fcode not in (0, 1):
+            return ["git config: " + ferr]
+        overrides = []
+        for key in (k for k in fout.decode("utf-8", "replace").split("\0") if k):
+            if "=" in key or "\n" in key:
+                return [f"git config: unsupported filter key {key!r}"]
+            overrides += ["-c", f"{key}=false" if key.endswith(".required") else f"{key}="]
+        code, out, err = run_git(self.root, *overrides, "status", "--porcelain", "--untracked-files=normal")
         return [l for l in out.splitlines() if l.strip()] if code == 0 else ["git status: " + err]
 
     def trees(self):
@@ -39177,7 +39187,65 @@ GIT_SUBCOMMANDS = ("grep", "show", "log", "diff", "ls-files", "rev-parse", "cat-
 # (--show-signature); --exec for good measure. Global options (-c, -C, --exec-path, -p, --git-dir, ...) never get
 # this far: the word after `git` must be the subcommand.
 GIT_DENIED = ("--output", "--ext-diff", "--ext-grep", "--textconv", "--filters", "--open-files-in-pager", "--exec",
-              "--show-signature", "--remerge-diff")
+              "--show-signature", "--remerge-diff", "--submodule")
+
+
+GIT_DIFF_BOOL_LONG = frozenset({
+    "--cached", "--staged", "--patch", "--no-patch", "--raw", "--patch-with-raw", "--patch-with-stat",
+    "--stat", "--numstat", "--shortstat", "--summary", "--compact-summary", "--dirstat", "--dirstat-by-file",
+    "--cumulative", "--name-only", "--name-status", "--minimal", "--patience", "--histogram",
+    "--indent-heuristic", "--no-indent-heuristic", "--check", "--full-index", "--binary",
+    "--no-renames", "--find-renames", "--find-copies", "--find-copies-harder", "--break-rewrites",
+    "--irreversible-delete", "--rename-empty", "--no-rename-empty", "--color", "--no-color",
+    "--color-moved", "--no-color-moved", "--no-color-moved-ws", "--word-diff", "--color-words",
+    "--abbrev", "--no-abbrev", "--text", "--ignore-cr-at-eol", "--ignore-space-at-eol",
+    "--ignore-space-change", "--ignore-all-space", "--ignore-blank-lines", "--function-context",
+    "--pickaxe-all", "--pickaxe-regex", "--relative", "--no-relative", "--no-prefix", "--default-prefix",
+    "--merge-base", "--no-ext-diff", "--no-textconv", "--quiet", "--exit-code",
+    "--ignore-submodules", "--ita-invisible-in-index", "--ita-visible-in-index",
+})
+GIT_DIFF_SAFE_SHORT = re.compile(r"-(?:[puswbaRDWz]+|U\d+|l\d+|[MCB](?:\d+%?)?(?:/\d+%?)?|[SGI].+)$")
+GIT_DIFF_WORKTREE_MSG = ("git diff с рабочим деревом и --no-index не перезапускаются (фильтр clean/process из "
+                         "атрибутов и обновление индекса): укажите две ревизии (A B, A..B, A...B) или "
+                         "--cached/--staged, пути - после «--»")
+
+
+def check_git_diff(diff_args, repo):
+    head = diff_args[:diff_args.index("--")] if "--" in diff_args else diff_args
+    cached, pos = False, []
+    for tok in head:
+        if tok.startswith("--"):
+            name = option_name(tok)
+            if name == "--no-index" or (len(name) >= 6 and "--no-index".startswith(name)):
+                return GIT_DIFF_WORKTREE_MSG
+            if tok in ("--cached", "--staged"):
+                cached = True
+            elif "=" not in tok and tok not in GIT_DIFF_BOOL_LONG:
+                return (f"опция git diff «{tok}» без «=» может поглотить ревизию и сравнить с рабочим деревом "
+                        "(фильтр clean/process из атрибутов и обновление индекса)")
+        elif tok.startswith("-") and tok != "-":
+            if not GIT_DIFF_SAFE_SHORT.match(tok):
+                return (f"опция git diff «{tok}» без привязанного значения может поглотить ревизию и сравнить с "
+                        "рабочим деревом (фильтр clean/process из атрибутов и обновление индекса)")
+        else:
+            pos.append(tok)
+    if cached:
+        if not pos:
+            return None
+        if len(pos) == 1 and ".." not in pos[0] and pos[0] != "-" and repo.commit(pos[0]):
+            return None
+        return GIT_DIFF_WORKTREE_MSG
+    if len(pos) == 2:
+        if all(".." not in r and r != "-" and repo.commit(r) for r in pos):
+            return None
+        return GIT_DIFF_WORKTREE_MSG
+    if len(pos) == 1:
+        sep = "..." if "..." in pos[0] else ".." if ".." in pos[0] else None
+        if sep:
+            a, b = pos[0].split(sep, 1)
+            if a and b and ".." not in a and ".." not in b and a != "-" and b != "-" and repo.commit(a) and repo.commit(b):
+                return None
+    return GIT_DIFF_WORKTREE_MSG
 
 
 def check_git(args):
@@ -39663,15 +39731,23 @@ def runnable(command, root, repo=None):
     if program == "git":
         # log.diffMerges=remerge in a config would make `git log -m` write temporary objects, as --remerge-diff does;
         # diff.<driver>.textconv in a config runs an external converter on show, log, blame, grep and diff unless
-        # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled
+        # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled;
+        # diff.submodule=diff spawns a nested `git diff` in each submodule without these flags unless --submodule=short;
+        # diff.autoRefreshIndex=false keeps diff from rewriting .git/index
         if args[0] == "diff":
-            tail = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
-        elif args[0] in ("show", "log", "blame", "grep"):
+            checked_repo = repo if repo is not None else Repo(root)
+            reason = check_git_diff(args[1:], checked_repo)
+            if reason:
+                return None, reason
+            tail = [args[0], "--no-ext-diff", "--no-textconv", "--submodule=short", *args[1:]]
+        elif args[0] in ("show", "log"):
+            tail = [args[0], "--no-textconv", "--submodule=short", *args[1:]]
+        elif args[0] in ("blame", "grep"):
             tail = [args[0], "--no-textconv", *args[1:]]
         else:
             tail = args
         return [found, "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-                "-c", "log.diffMerges=separate", *tail], None
+                "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false", *tail], None
     if program == "rg":
         return [found, "--no-config", *args], None
     return [found, *args], None

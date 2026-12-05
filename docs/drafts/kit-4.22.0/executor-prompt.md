@@ -1,14 +1,13 @@
-# Задание исполнителю: ревизия набора Gauntlet 4.22.0 (agy, Claude Opus 5.5, High)
+# Задание исполнителю: ревизия набора Gauntlet 4.22.0 (agy, Gemini 4 Neon, High)
 
 Ты — исполнитель ревизии 4.22.0 эталонного набора Gauntlet в репозитории `dmitriydubov/gauntlet-developer`. Что и зачем
-менять — в контракте `docs/drafts/kit-4.22.0/contract.md` (редакция 1). Решения владельца — в разделе 5 этого задания;
-без них не начинай.
+менять — в контракте `docs/drafts/kit-4.22.0/contract.md` (редакция 2). Решения владельца — в разделе 6 контракта и в
+разделе 5 этого задания.
 
 ## 0. Среда и правила agy
 
-- Модель Claude Opus 5.5, уровень High; при исчерпании лимита — Gemini 4 Neon, High, со следующего пункта после
-  коммита. Не режим `Orchestrator`; без `/learn`, `/swarm`, `run_workflow`, `define_subagent`,
-  `--dangerously-skip-permissions`.
+- Модель Gemini 4 Neon, уровень High. Не режим `Orchestrator`; без `/learn`, `/swarm`, `run_workflow`,
+  `define_subagent`, `--dangerously-skip-permissions`.
 - Ветка от `main` 4.21.0:
   `git fetch origin main claude/focused-bohr-ufeymy && git switch -c kit/release-4.22.0 origin/main`
   (`git rev-parse HEAD` — `d084fc2…`). Контракт читай из ветки, в `main` его нет:
@@ -78,4 +77,8 @@
 
 ## 5. Решения владельца
 
-(вписываются после ответа владельца на раздел 6 контракта)
+1. Состав ревизии — пункты 1–3 контракта. П. 1 — по журналу: основному агенту в Claude Code разрешается закончить ход
+   при живом фоновом `--run-logged`, самодельные циклы ожидания запрещаются; Stop-хук такой прогон не дублирует и
+   удерживает сабагента до его конца.
+2. П. 2 — только текст отказа guard; решения allow/deny не меняются.
+3. Исполнитель — ты (agy, Gemini 4 Neon, High). Ревью — Codex Astra и Grok.

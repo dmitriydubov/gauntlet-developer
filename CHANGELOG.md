@@ -33,6 +33,17 @@
   путь по умолчанию той задачи, чья запись подошла). Штамп рядом с логом и `build/gauntlet/<задача>-hook.log` больше не
   принимаются: проверяется только прогон `--run-logged` этой рабочей копии (после прогона самого Stop-хука или в связанном
   `worktree` без своего `--run-logged` возвращается код `1`, и `reviewer` запускает `--run-logged gauntletFast`).
+- **Адаптер Antigravity: причина обрывов на пути до модели, предел записи `60 строк / 6 КБ`, нарезка карточек и `/tmp`
+  (`GEMINI.md`, `coordinator.md`, `gauntlet/adapters/antigravity/README.md`, `docs/decisions.md`):** до правок решение 2.14 и
+  файлы адаптера приписывали обрывы «network issue» / «Model unavailable» таймеру 60 с без данных в потоке и задавали предел
+  `100` строк на вызов `write_file`/`edit_file` (расходясь с шаблонами VM), без правила о размере карточки и без запрета на
+  запись временных файлов в собственный каталог `agy` под `~/.gemini` (закрытый `deny`). По логам `agy` (`29` повторов, `0`
+  ответов `503`/`429`, `20` `Post …: EOF`, `9` `unexpected EOF` по 30-секундному такту пробы VPN и коротких таймаутов простоя)
+  причина пересмотрена в решении 4.20.3: молчащее соединение закрывают прокси или VPN на пути до модели; предел записи в
+  `GEMINI.md` (`23 811` байт ≤ `24 000`) и `coordinator.md` приведён к `60` строкам и `6` КБ (после обрыва — `30` строк и `3`
+  КБ без повтора того же вызова), против долгого первого ответа закреплены свежая сессия на шаг и короткий промпт, в
+  `coordinator.md` добавлены нарезка карточки по `3–5` пунктов чек-листа и запрет `send_message` сабагентам, временные файлы
+  закреплены только в `/tmp`, а в `README.md` адаптера добавлен раздел «Проверка пути до модели».
 
 ### Размеры затронутых файлов бандла
 
@@ -43,6 +54,9 @@
 | `.claude/agents/specifier.md` | 6780 | 7038 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
 | `gauntlet/REFERENCE.md` | 69979 | 72290 |
+| `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23811 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4595 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 5514 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 3620 |

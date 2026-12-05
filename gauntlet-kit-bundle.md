@@ -67,10 +67,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (197674 байт)
 - `gauntlet/REFERENCE.md` (72290 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
-- `gauntlet/adapters/antigravity/README.md` (51602 байт)
+- `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (22432 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (23333 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4595 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
@@ -83,7 +83,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3620 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23928 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23811 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1420 байт)
@@ -4109,7 +4109,20 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | Потеря точных символов и выдуманные SHA после автосжатия контекста | antigravity-cli #1245 | перечитывание `gauntlet/CLAUDE.md`; SHA только из вывода `git` и проверка `git cat-file -e <sha>^{commit}` |
 | Мягкий отказ без интерактивного подтверждения в `-p` при коде выхода `0` | документация headless, `agy 1.1.27`, `L5` | `agy_card_check.py` отклоняет прогон с непустым `denied_actions` или `finished_reason` кроме нормального |
 | Самопроизвольный запуск `/swarm` или изменение правил через `/learn`; обход песочницы (`BypassSandbox`), смена модели (`Model`) или подмена задания (`send_message`, `move_file`) | `agy 1.5.8`, `1.5.13`, живая проверка `L12` | отказ `swarm`, `BypassSandbox` (у read-only ролей и в `--sandbox`), непустого `Model`, `send_message` сабагентам и `move_file`/`rename_file` (подсказка `git mv`) в `agy_hooks.py` |
-| Обрыв связи «network issue» / «Model unavailable» на крупных правках файлов | antigravity-cli #1786, живая сессия `agy 1.5.22` (решение 2.14) | генерация одного крупного `write_file`/`edit_file` дольше 60 с без данных в потоке рвёт соединение, а `agy` повторяет тот же ход до 10 раз с тем же исходом (`/compact` сам по себе не помогает): лимит `GEMINI.md` ≤ 100 строк на вызов (каркас + части по 60–100 строк); действия владельца при обрыве — `Esc`, `/compact`, «разбивай правки на куски до 80 строк и продолжай» (после закрытия сессии — `agy -c --settings <файл>`); `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на каждую задачу (системный TCP keepalive как обязательную меру не рекомендуем: таймер простоя потока на шлюзе он не сбрасывает) |
+| Обрыв связи «network issue» / «Model unavailable» / `unexpected EOF` на пути до модели и крупных правках | antigravity-cli #1786, логи сессий `agy 1.5.22` за 2026-12-02…04 (решение 4.20.3, пересмотр 2.14) | прокси или VPN на пути до модели закрывают молчащее соединение (некоторые — через 30–60 с), `agy` повторяет ход до 10 раз: против пауз внутри ответа — один вызов `write_file`/`edit_file` ≤ 60 строк и 6 КБ (крупный файл — каркас и разделы в тех же пределах; после обрыва — до 30 строк и 3 КБ без повтора того же вызова), карточка координатора режется на срезы по 3–5 пунктов чек-листа; против долгого первого ответа — свежая сессия на шаг и короткий промпт; временные файлы — только в `/tmp` (`~/.gemini` закрыт `deny`); на стороне прокси или VPN — таймаут простоя не меньше 600 с без переподключения туннеля по периодической пробе |
+
+### Проверка пути до модели
+
+Время в строке лога `agy` — второе поле (`HH:MM:SS.ffffff`):
+```bash
+grep -hE 'attempt [0-9]+ failed|executor error' ~/.gemini/antigravity-cli/log/*.log | tail -n 30
+grep -hE 'attempt [0-9]+ failed' ~/.gemini/antigravity-cli/log/*.log | LC_ALL=C awk '{split($2,t,":"); printf "%s  %.2f\n", $2, (t[1]*3600+t[2]*60+t[3])%30}' | tail -n 30
+route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
+```
+- Первая команда: причина повтора указана в скобках строки (`EOF` и `unexpected EOF` — обрыв на пути, `503` и `No capacity` — перегрузка модели, `429` и `RESOURCE_EXHAUSTED` — квота).
+- Вторая команда: одинаковое второе число в серии обрывов указывает на периодическую проверку на пути (`LC_ALL=C` обязателен на русской локали macOS, иначе пропадает дробная часть).
+- Третья команда показывает маршрут на macOS; на Linux `ip route get` принимает адрес, а не имя: `ip route get "$(getent ahostsv4 daily-cloudcode-pa.googleapis.com | awk 'NR==1{print $1}')"`. Хост модели виден в строке повтора (`Post "https://<хост>/…"`).
+- Меры на стороне прокси или VPN: таймаут простоя не меньше 600 с, без переподключения туннеля по периодической пробе.
 
 ## 6. Не подтверждено (раздел D.3)
 
@@ -4172,11 +4185,11 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    (вместо них — `git mv` через `run_command`). После `hardener` в `GEMINI.md` оставлен страховочный повторный
    `stop_gate.py --run-logged mutationGate` (при сработавшем `Stop` роли это повторный прогон PIT; оставлять или убирать
    его — решение владельца после проверки на стенде).
-10. **Надёжность сессий на крупных правках (п. 2.14):** не больше 100 строк за один вызов `write_file`/`edit_file`
-    (каркас + части по 60–100 строк; не повторять ту же правку при «Model unavailable»); в `coordinator.md` то же правило
-    для плана и заданий карточек; при обрыве у владельца — `Esc`, `/compact`, дробление правок до 80 строк, `agy -c
-    --settings <файл>`, `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и свежая сессия на задачу (без обязательного системного TCP
-    keepalive).
+10. **Надёжность сессий и путь до модели (п. 2.14, пересмотрено в 4.20.3):** один вызов `write_file`/`edit_file` — не
+    больше 60 строк и 6 КБ (каркас + разделы в тех же пределах; после обрыва — до 30 строк и 3 КБ без повтора того же
+    вызова); в `coordinator.md` то же правило для плана и заданий карточек, нарезка карточки по 3–5 пунктов чек-листа и
+    запрет `send_message` сабагентам; временные файлы — только в `/tmp` (`~/.gemini` закрыт `deny`); свежая сессия на шаг,
+    короткий промпт, `AGY_CLI_AUTO_COMPACT_OVERRIDE=80%` и диагностика пути в разделе «Проверка пути до модели» выше.
 11. **Карточки координатора в `agy` без вложенного CLI (п. 2.15):** вложенный `agy -p` из `run_command` внутри сессии падает
     в песочнице терминала (`installation_id: operation not permitted`, код `1`); стартовые `/hooks` и `/permissions
     --settings <файл>` владелец выполняет в отдельном терминале до запуска координатора, а карточки в `agy` координатор
@@ -5496,9 +5509,11 @@ if __name__ == "__main__":
   `settings.json`, а не сливается с ним; при возобновлении `agy -c --settings <файл>` флаг `--settings` обязателен, иначе
   выпадает слой `deny`). Значение `GAUNTLET_GUARD` выбрал владелец; запиши его в план вместе с
   окружением сессий задач (там `GAUNTLET_GUARD` не `off`). Для собственных записей координатора (план серии, задания
-  карточек `*.task.md`, сохранённые отчёты) соблюдай правило размера правок из `GEMINI.md` (§6, решение 2.14: один вызов
-  `write_file` или `edit_file` — не больше 100 строк, большой файл — каркас и части по 60–100 строк, при «Model
-  unavailable» разбивать мельче).
+  карточек `*.task.md`, сохранённые отчёты) соблюдай правило размера правок из `GEMINI.md` (§6, решение 4.20.3, пересмотр
+  2.14: один вызов `write_file` или `edit_file` — не больше 60 строк и 6 КБ, крупный файл — каркас и разделы в тех же
+  пределах, после «Model unavailable» / `unexpected EOF` — до 30 строк и 3 КБ без повтора того же вызова; против долгого
+  первого ответа — свежая сессия на шаг и короткий промпт). Временные файлы и скрипты держи только в `/tmp`: свой рабочий
+  каталог `agy` под `~/.gemini` закрыт `deny` (план и `precheck/` лежат в каталоге плана у владельца вне `/tmp`).
 - **Стартовые проверки `/hooks` и `/permissions` (решение 2.15).** Вложенный `agy -p` из `run_command` внутри сессии `agy`
   падает в песочнице терминала (`open ~/.gemini/antigravity-cli/installation_id: operation not permitted`), поэтому до
   запуска координатора **владелец сам в отдельном терминале** выполняет в копии координатора `agy -p "/hooks"` (группа
@@ -5567,12 +5582,14 @@ if __name__ == "__main__":
 
 Задание карточке — `<каталог плана>/precheck/step-<N>/<имя>.task.md`: цель, входы (ревизия `git rev-parse HEAD`, пути,
 символы, разрешённые версии сборки), чек-лист со знаменателем M и контрольными пунктами (п. 2.4), запреты, бюджет и
-требование вернуть последним сообщением отчёт строго в Markdown-формате раздела 3 `gauntlet/subagents.md`. Опровергателю
-4.4 — утверждения без доказательств автора и заданная дорога проверки.
+требование вернуть последним сообщением отчёт строго в Markdown-формате раздела 3 `gauntlet/subagents.md`. Крупную
+карточку режь на срезы по 3–5 пунктов чек-листа (крупные карточки обрываются по `unexpected EOF`, решение 4.20.3).
+Опровергателю 4.4 — утверждения без доказательств автора и заданная дорога проверки.
 
 **Прогон в сессии координатора в `agy` (решение 2.15).** Так как вложенный `agy -p` из `run_command` не запускается в
 песочнице терминала, вызывай агента нужной карточки из таблицы выше через **`invoke_subagent`** (`TypeName: <агент
-карточки>`, `Workspace: "inherit"`, без параметра `Model`) с текстом `<имя>.task.md` в `Prompt`. Дождись ответа сабагента,
+карточки>`, `Workspace: "inherit"`, без параметра `Model`) с текстом `<имя>.task.md` в `Prompt`; никогда не отправляй
+сабагентам `send_message` (хук отклоняет вызов, дождись завершения сабагента). Дождись ответа сабагента,
 сохрани его итоговый Markdown-текст в `<каталог плана>/precheck/step-<N>/<имя>.report.md`, проверь `git status
 --porcelain` (пуст) и прими отчёт в раздел 3 ниже через `report_check.py --run` (шага `agy_card_check.py` здесь нет: нет
 файла потока `stream-json`).
@@ -6172,12 +6189,12 @@ hooks:
    В строке `guard: off` — сообщи об этом и не трогай файлы набора, `GEMINI.md` и `.agents/`, пока владелец не разрешит.
    Нет файла или его строка `written:` старше 10 минут по `date -u` в момент твоего первого действия — хуки gauntlet не
    сработали: скажи это первой строкой, выполни `printenv GAUNTLET_GUARD` и сразу продолжая задачу работай по разделу 3,
-   не полагаясь на хуки. Пустой вывод или любое значение, кроме `off`, означает, что защита не выключена переменной
-   окружения, но без `SessionStart` срабатывание хуков не подтверждено; `off` — как выше.
-2. Прочитай `gauntlet/CLAUDE.md` целиком через `read_file`, все строки до раздела «Когда застрял»
-   включительно (справочник — в `gauntlet/REFERENCE.md`, версионированные URL ищи по ключевому слову в
-   `gauntlet/SOURCES.md`, не загружая таблицу целиком). Докажи чтение: приведи `wc -l gauntlet/CLAUDE.md` и заголовки его разделов `##`. После сжатия контекста
-   (compaction) прочитай заново.
+   не полагаясь на хуки. Не `off` — защита не выключена переменной, но без `SessionStart` срабатывание хуков не
+   подтверждено; `off` — как выше.
+2. Прочитай `gauntlet/CLAUDE.md` целиком через `read_file` до раздела «Когда застрял»
+   включительно (`gauntlet/REFERENCE.md` — справочник, URL ищи по слову в
+   `gauntlet/SOURCES.md` без загрузки целиком). Докажи чтение: `wc -l gauntlet/CLAUDE.md` и заголовки `##`. После сжатия
+   контекста прочитай заново.
 3. Проверь готовность окружения без остановки на вопрос человеку: `docker info` (если Docker не установлен или демон не
    запущен — установи `docker.io` через `sudo -n apt-get` при наличии прав, подними `dockerd` с unix-сокетом и дождись
    `docker info`; при `CgroupDriver=none` / `freezer not supported` на `docker pause` подними
@@ -6241,11 +6258,11 @@ hooks:
   заданием. Имена файлов сверяй с `git status --short`, числа мутантов и статусы
   гейтов — с выводом команды. Stop-хук роли `hardener` запускает `mutationGate` при завершении сабагента (в одном
   прогоне наблюдали пропуск `Stop`, когда ход `hardener`'а оборвался отказом разрешения `denied_actions`): как страховку
-  после `hardener` ты (основной агент) сам выполняешь `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
+  после `hardener` выполни сам `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py"
   --run-logged mutationGate --timeout 3300` по правилу переднего плана (раздел 3,
-  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и прикладываешь строки `> Task` и `BUILD …` из пути лога в первой
-  строке вывода (окончательно решает CI). Хука `SubagentHandback` (`report_check.py --hook`) в Antigravity нет: на шаге 7 сохрани
-  ответ `reviewer` в файл вне репозитория (`/tmp/reviewer-report.md`), запусти
+  `WaitMsBeforeAsync: 10000` + `manage_task` `status`) и приложи строки `> Task` и `BUILD …` из лога из 1-й строки
+  вывода (окончательно решает CI). Вместо `SubagentHandback` на шаге 7 сохрани
+  ответ `reviewer` в `/tmp/reviewer-report.md`, запусти
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py" --reviewer /tmp/reviewer-report.md`,
   сверь цитаты `файл:строка` и команды по карточке 4.5 `gauntlet/subagents.md`, а вывод `report_check.py --reviewer`
   приложи в отчёт PR (на копии — `agy_card_check.py --reviewer`, затем `report_check.py --reviewer --repo <копия>`).
@@ -6262,16 +6279,16 @@ hooks:
   сети для Gradle и не виден сокет Docker; изоляция сессии задачи — VM или контейнер по
   `gauntlet/adapters/antigravity/README.md`, а `--sandbox` ставится только на фоновые read-only прогоны карточек и
   ревьюера на копии), с `ORG_GRADLE_PROJECT_publicRepositories=true` и `--settings
-  <файл>` (в том числе при возобновлении `agy -c --settings <файл>`), напечатанным `python3 -I
+  <файл>` (в том числе при возобновлении `agy -c --settings <файл>`) из `python3 -I
   gauntlet/adapters/antigravity/agy_hooks.py settings --repo <копия>` (`--settings` заменяет пользовательский
   `settings.json`, а путевые правила `settings.permissions.json` несут только абсолютные пути `<REPO>/…` и `<HOME>/…`).
 - **Запуск гейтов.** Гейт запускай не прямым `./gradlew`, а через `stop_gate.py --run-logged` (команды — раздел 3;
-  `--log <файл>` необязателен): он пишет вывод Gradle в изолированный лог текущего пользователя и копии (путь лога
-  печатается первой строкой вывода, за ней краткая сводка; в контекст — только `grep` по этому логу) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
+  `--log <файл>` необязателен): он пишет вывод Gradle в изолированный лог текущего пользователя и копии (1-я строка —
+  путь лога, за ней сводка; в контекст — только `grep` по нему) и на зелёном прогоне оставляет штамп, который Stop-хук засчитывает без повторного
   Gradle на том же дереве и окружении (`gauntlet` покрывает `gauntletFast` и `mutationGate`). В `run_command` для гейтов
   (`gauntlet*`, `mutationGate`, `gherkinMutation`, `acceptanceTest`, `test`) всегда задавай числовой `WaitMsBeforeAsync`
   не меньше `10000` (максимум `agy`) без `IsDaemon` и без ухода в фон (`&`, `nohup`, `setsid`, `disown`). При переходе
-  гейта в фоновую задачу обязательно дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
+  гейта в фоновую задачу дождись её конца через `manage_task` (`Action: "status"`, без `send_input`),
   не заканчивая ход (#1044), и приложи строки `> Task` и `BUILD …`. Отчёт без этих строк — «не проверено».
 
 ## 3. Перед словом «готово» (всегда; при неработающих хуках — единственная опора)
@@ -6307,8 +6324,8 @@ hooks:
   (шапка `## Карточка <номер, название>; ревизия <git rev-parse HEAD | «рабочее дерево»>; модель <имя, уровень>; лимит
   среды: <не достигнут | ходы/время>`, `## Итог`, `## Проверено (покрытие: N из M по чек-листу; сверх карточки: K)` с
   классами в скобках и строками `- файл:` / `- команда:` / `- источник:` / `- опровергло бы:`, `## Найдено сверх
-  карточки`, `## Не проверено`, `## Вопросы и риски для координатора`). Формат здесь не дублируется: бери его прямо из
-  `gauntlet/subagents.md`, раздел 3 (или `.claude/agents/checker.md`); отчёт проверяет `report_check.py --run`.
+  карточки`, `## Не проверено`, `## Вопросы и риски для координатора`). Формат — в `gauntlet/subagents.md`, раздел 3
+  (`.claude/agents/checker.md`); отчёт проверяет `report_check.py --run`.
 - **Роли сессии (`gauntlet/subagents.md`, пп. 2.0, 4.5):** `reviewer` возвращает `VERDICT: APPROVED | CHANGES REQUESTED`,
   нумерованные находки с дословной цитатой после `файл:строка`, `Осмотрено: файлы диффа N из M …` (с `sha256` и `--since`
   по правилам роли) и `Residual risks` (проверяется `report_check.py --reviewer`); `specifier` и `hardener` возвращают
@@ -6324,9 +6341,11 @@ hooks:
   переднем плане, проверка `denied_actions` и `finished_reason` в `agy_card_check.py`.
 - Потеря деталей при автосжатии контекста (#1245) и сбои хуков → перечитывание `gauntlet/CLAUDE.md`, решения в файлах,
   раздел 3 и CI.
-- Обрыв потока («network issue» / «Model unavailable» при генерации вызова > 60 с) → один вызов `write_file` или
-  `edit_file` — не больше 100 строк; большой файл — каркас, затем дописывание частями по 60–100 строк; при «Model
-  unavailable» правку разбить мельче, не повторять ту же.
+- Обрывы «network issue» / «Model unavailable» / `unexpected EOF` (решение 4.20.3): прокси или VPN на пути до модели
+  закрывают молчащее соединение (некоторые — через 30–60 с), `agy` повторяет ход до 10 раз. Против пауз внутри ответа:
+  один вызов `write_file` или `edit_file` — не больше 60 строк и 6 КБ (крупный файл — каркас, затем разделы в тех же
+  пределах; после «Model unavailable» — до 30 строк и 3 КБ, не повторять тот же вызов); против долгого первого ответа —
+  свежая сессия на шаг и короткий промпт; временные файлы — только в `/tmp` (`~/.gemini` закрыт `deny`).
 
 ===== END FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
 

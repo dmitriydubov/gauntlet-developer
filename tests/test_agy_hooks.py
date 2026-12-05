@@ -608,16 +608,29 @@ class AgyHooksTests(unittest.TestCase):
         gemini_md = os.path.join(project_dir, "GEMINI.md")
         self.assertLessEqual(os.path.getsize(gemini_md), 24_000)
         gemini_text = kit.read(gemini_md)
-        for phrase in ("write_file", "edit_file", "100 строк", "60–100 строк", "Model unavailable"):
+        for phrase in ("write_file", "edit_file", "60 строк", "6 КБ", "30 строк", "3 КБ", "/tmp", "Model unavailable"):
             self.assertIn(phrase, gemini_text)
+        for stale in ("100 строк", "60–100 строк", "генерации вызова > 60 с"):
+            self.assertNotIn(stale, gemini_text)
         coord_text = kit.read(os.path.join(os.path.dirname(project_dir), "coordinator.md"))
-        for phrase in ("2.14", "100 строк", "2.15", "invoke_subagent", "--agent <агент карточки>",
+        for phrase in ("4.20.3", "60 строк", "6 КБ", "/tmp", "3–5 пунктов", "send_message",
+                       "2.15", "invoke_subagent", "--agent <агент карточки>",
                        "settings --repo ../step-<N>", "agy_card_check.py --reviewer",
                        "--conversation <id> --settings", "precheck-mapper", "precheck-framework",
                        "precheck-critic", "precheck-refuter", "review-repro"):
             self.assertIn(phrase, coord_text)
+        for stale in ("100 строк", "60–100 строк"):
+            self.assertNotIn(stale, coord_text)
         self.assertNotIn('settings --repo "$PWD"', coord_text)
         adapter_readme = kit.read(os.path.join(os.path.dirname(project_dir), "README.md"))
+        for phrase in ("Проверка пути до модели", "attempt [0-9]+ failed|executor error",
+                       "route -n get daily-cloudcode-pa.googleapis.com", "ip route get", "600 с", "60 строк", "6 КБ"):
+            self.assertIn(phrase, adapter_readme)
+        decisions_text = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        for doc_name, body in (("GEMINI.md", gemini_text), ("coordinator.md", coord_text),
+                               ("adapter README.md", adapter_readme), ("docs/decisions.md", decisions_text)):
+            for bad_cause in ("дольше 60 с без данных", "дольше `60` с без данных", "таймер простоя потока на шлюзе"):
+                self.assertNotIn(bad_cause, body, doc_name)
         self.assertNotIn("rm -rf .agents", adapter_readme)
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
         self.assertIn("13 файлов шаблона", adapter_readme)

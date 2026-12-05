@@ -1243,16 +1243,25 @@ class GherkinHarness(GradleCase):
                 if parallel:    # the project's own acceptance run keeps its parallel mode
                     self.assertIn("purchase on ForkJoinPool-", results("test-results/acceptanceTest"))
 
-    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario and
-    # write the one message stream of acceptanceTest (jvm-1.ndjson) at times the scheduler picks: the census reads it
-    # whole (1 of 1), cannot read it (interleaved lines, a test case of the other JVM's pickle), or reads a stream in
-    # which the scenario never finished (0 of 1, then F2). Which one is the order of the writes, not the kit; every
-    # outcome leaves the build red, and the gate's own refusal of the two JVMs is asserted on its own above.
+    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario of
+    # credits.feature (line 9) and write the one message stream of acceptanceTest (jvm-1.ndjson) concurrently. Every
+    # outcome of GherkinStreams + GherkinCensus on this race is one of:
+    # - unreadable stream (interleaved JSON, empty file, or a testCaseStarted whose testCase/pickle was overwritten);
+    # - defined=1 (scenarios={9}): 1 of 1 (finished) or 0 of 1 with F2 (no testCaseFinished survived);
+    # - defined=2 (scenarios={-1, 9}, when one JVM's gherkinDocument was overwritten so its pickle's AST id resolves to
+    #   line -1 in GherkinStreams): 1 of 2 with F2, 0 of 2 with F2, or 2 of 2 (both -1 and 9 finished).
+    # Which one is the order of writes, not the kit; every outcome leaves the build red, and the gate's own refusal of
+    # the two JVMs is asserted on its own above. Any other output fails the test.
     FORKS_CENSUS = (
         ("Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran",),
         ("ACCEPTANCE ERROR cannot read the message stream ",),
         ("Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran",
          "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  0 of 1 scenario(s) ran"),
+        ("Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  1 of 2 scenario(s) ran"),
+        ("Acceptance census: 0 of 2 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  0 of 2 scenario(s) ran"),
+        ("Acceptance census: 2 of 2 scenario(s) in 1 feature file(s) ran",),
     )
 
     def test_a_mutant_run_the_project_changed_after_the_kit_is_refused(self):
@@ -1306,7 +1315,7 @@ class GherkinHarness(GradleCase):
                 counted = "Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran" in r.out
                 if what == "forks":         # which JVM wrote the stream when: exactly one outcome, never another
                     outcomes = [lines for lines in self.FORKS_CENSUS if all(line in r.out for line in lines)]
-                    self.assertEqual(len(outcomes), 1, r.out[-3000:])
+                    self.assertEqual(len(outcomes), 1, r.out[-6000:])
                 elif census:
                     self.assertIn(census, r.out)
                 else:

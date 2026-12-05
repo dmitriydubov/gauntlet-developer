@@ -91,7 +91,7 @@
   `report_check.py` — escape-записи `\uXXXX`/`\UXXXXXXXX` в цитатах, перезапуск `git diff` с `--no-ext-diff --no-textconv`,
   режим в выводе `--reviewer` и поле `mode` в `--json`; Checkstyle `UnusedImports` в шаблоне (`scope=all` краснеет на старых
   неиспользуемых импортах); разбор строки `integrity-allowlist.txt` с конца в `IntegrityCheck`, `TestCensus` и `GherkinIo`
-  (пути с пробелами); три исхода переписи в подпроверке `forks` `tests/test_gradle_e2e.py`.
+  (пути с пробелами); исчерпывающий список исходов переписи в подпроверке `forks` `tests/test_gradle_e2e.py`.
 - **4.20.0 (2026-12-05)** — правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 / #30 (issue
   `#26`): вердикт `GHERKIN LOOKUP` с кодом `1` для колонок `Examples`, код шага которых отвергает изменённое значение до
   сервиса (`manifest.tsv` со столбцами `outline` и `uses_kind`, проверка элемента classpath glue перед `✽.`, распознавание

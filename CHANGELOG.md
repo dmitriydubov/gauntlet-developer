@@ -73,12 +73,13 @@
   напоминание, что причина пишется после `#`.
 - **Подпроверка `forks` в `tests/test_gradle_e2e.py` (репозиторий, в бандл не входит):** до правок вариант `forks`
   (`maxParallelForks = 2`, `forkEvery = 1` в `tasks.withType(Test)` до строки `apply`) допускал для переписи приёмки
-  только «1 of 1» или `ACCEPTANCE ERROR cannot read the message stream` и иногда падал на третьем исходе гонки двух JVM,
-  которые пишут один поток сообщений. Сценарий не изменился, обязательные утверждения прежние (красная сборка, «gherkinMutantsRun
+  только «1 of 1» или `ACCEPTANCE ERROR cannot read the message stream` и иногда падал на других исходах гонки двух JVM,
+  пишущих один поток `jvm-1.ndjson` (без `testCaseFinished` → «0 of 1» + F2; при перезаписи `gherkinDocument` второй
+  JVM `pickle` первой получает строку `-1` в `GherkinStreams`, и перепись видит 2 сценария `{-1, 9}` → «1 of 2» + F2,
+  «0 of 2» + F2 или «2 of 2»). Сценарий не изменился, обязательные утверждения прежние (красная сборка, «gherkinMutantsRun
   ran with maxParallelForks=2, forkEvery=1: its controls prove nothing», нет «Gherkin mutation: OK»); утверждение о
-  переписи перечисляет все три исхода (`FORKS_CENSUS`: «Acceptance census: 1 of 1 …», `ACCEPTANCE ERROR cannot read the
-  message stream`, «Acceptance census: 0 of 1 …» вместе с `ACCEPTANCE F2 … 0 of 1 scenario(s) ran`) и требует ровно один
-  из них — любой другой вывод роняет тест.
+  переписи сверяет вывод с полным списком исходов гонки `FORKS_CENSUS` и требует ровно один из них — любой другой вывод
+  роняет тест.
 
 ### Размеры затронутых файлов бандла
 

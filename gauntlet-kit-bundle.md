@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (24325 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (24839 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (94608 байт)
+- `gauntlet/subagents.md` (95423 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -5610,7 +5610,10 @@ if __name__ == "__main__":
 опровержение 4.4 списком для несущих гарантий; `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по
 группам. Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
 `docs_registry.py --verify` с кодом `0` и `--query` с координатами из `./gradlew dependencies` (`project.*` и
-`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки.
+`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки. Реестр
+`verified-docs.md` (п. 4.2) ведёт координатор с шага 1: каждый доказанный факт 4.2 записывай в него при приёмке отчёта.
+На шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи, а `precheck-refuter` — только по новым несущим
+утверждениям шага (факт с `VALID`-записью повторно не опровергается).
 
 Задание карточке — `<каталог плана>/precheck/step-<N>/<имя>.task.md`: цель, входы (ревизия `git rev-parse HEAD`, пути,
 символы, разрешённые версии сборки), чек-лист со знаменателем M и контрольными пунктами (п. 2.4), запреты, бюджет и
@@ -23912,7 +23915,9 @@ NEXT
    реестр фактов»): `docs_registry.py --verify` с кодом `0` и `--query` с координатами, которые разрешила сборка
    (`./gradlew dependencies`); ключи `project.*` и `gate.java.version` из `./gradlew gauntletInfo` не засчитываются —
    это записанные в `gauntlet.properties` значения, а не версии сборки. Вывод `docs_registry.py` — в журнал приёмки
-   (п. 2.9). Растут только опровержения и риск-карточки:
+   (п. 2.9). Реестр координатор ведёт с шага 1; на шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи,
+   опровергатель 4.4 — только по новым несущим утверждениям шага (факт с `VALID`-записью повторно не опровергается).
+   Растут только опровержения и риск-карточки:
    - *низкий* — шаг без спецификации (гигиена, рефакторинг, логи, конфигурация без изменения поведения), без новых
      контрактов фреймворка, не больше 5 файлов: 4.1 (с выводом `symbol_map.py`) и критик 4.3 — одной карточкой
      `checker`; опровержения нет, приёмка по пп. 2.1–2.4 и 2.7;
@@ -24017,15 +24022,16 @@ gauntletInfo`: это ориентиры, записанные в `gauntlet.prop
 Overflow, ответы ИИ, «latest». Вернуть: «утверждение → версия (чем установлена) → источник → цитата → доказано /
 опровергнуто / не проверено».
 
-**Верифицированный реестр фактов (`verified-docs.md`).** Координатор может вести вне репозитория (рядом с `plan.md`)
-файл `verified-docs.md` с доказанными фактами 4.2 (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`)
-и проверять его против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
+**Верифицированный реестр фактов (`verified-docs.md`).** Координатор ведёт `verified-docs.md` с шага 1 вне репозитория
+(рядом с `plan.md`): каждый доказанный факт 4.2 (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`) он
+записывает в реестр при приёмке отчёта и проверяет реестр против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
 - сверка актуальности всего реестра: `python3 -B gauntlet/tools/docs_registry.py --verify <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]`; при обновлении версии в BOM или пустых `source`/`quote` запись помечается `STALE`/`INVALID` (код `1`);
 - поиск подтверждённого факта: `python3 -B gauntlet/tools/docs_registry.py --query <подстрока> --registry <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]` — возвращает только `VALID`-записи (`STALE` не выдаются).
 Карточка 4.2 для факта не нужна, когда реестр проходит `--verify` с кодом `0`, а `--query` (с `--dependencies` из
 `./gradlew dependencies`) находит его `VALID`-запись с координатами, которые разрешила сборка. Ключи `project.*` и
 `gate.java.version` не в счёт: `gauntletInfo` печатает значения из `gauntlet.properties`, а не версии, которые
-разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9).
+разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9). На шагах 2..N карточка 4.2 идёт только по
+утверждениям без `VALID`-записи.
 
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые
@@ -24043,7 +24049,8 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 автора, ревизия, корень, дорога проверки; для утверждений об отсутствии — без найденных путей. Чек-лист: условие,
 при котором утверждение ложно; попытка его воспроизвести (в копии); источник другой дорогой. Запрещено: вывод
 первого исполнителя. Вернуть по каждому: «подтверждено (доказательство другой дорогой) / опровергнуто (контрпример
-с доказательством) / не проверено (что пробовал и почему не вышло)».
+с доказательством) / не проверено (что пробовал и почему не вышло)». Опровергатель идёт только по новым несущим
+утверждениям шага: факт с `VALID`-записью реестра (п. 4.2) он повторно не опровергает.
 
 ### 4.5. Роли сессии задачи (specifier, hardener, reviewer)
 Формат итога ролей не меняется: он договор с основным агентом и с правилом раундов. Правило тщательности встроено

@@ -504,6 +504,25 @@ class Revision421(unittest.TestCase):
                      "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам"):
             self.assertIn(text, agy)
 
+    def test_item_2_the_coordinator_keeps_the_registry_from_step_1(self):
+        cards = flat(core_section(4))
+        card_4_2 = cards.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
+        card_4_4 = cards.split("### 4.4.", 1)[1].split("### 4.5.", 1)[0]
+        self.assertIn("Координатор ведёт `verified-docs.md` с шага 1", card_4_2)
+        self.assertIn("записывает в реестр при приёмке отчёта", card_4_2)
+        self.assertIn("На шагах 2..N карточка 4.2 идёт только по утверждениям без `VALID`-записи", card_4_2)
+        self.assertNotIn("Координатор может вести", card_4_2)
+        self.assertIn("только по новым несущим утверждениям", card_4_4)
+        item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
+        for doc in (item_2_6, flat(method_item("8.3", 2) or "")):
+            self.assertIn("ведёт с шага 1", doc)
+            self.assertIn("только по утверждениям без `VALID`-записи", doc)
+            self.assertIn("только по новым несущим утверждениям", doc)
+        agy = flat(kit_text(AGY_COORDINATOR))
+        for text in ("`verified-docs.md` (п. 4.2) ведёт координатор с шага 1", "при приёмке отчёта",
+                     "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям"):
+            self.assertIn(text, agy)
+
 
 if __name__ == "__main__":
     unittest.main()

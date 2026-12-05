@@ -3227,6 +3227,45 @@ class LookupVerdictTest(Sandbox):
         self.assertEqual(0, code_s2, out_s2)
         self.assertIn("1 lookup column(s) accepted by F4", self.summary(out_s2))
 
+    def test_f4_accepts_a_feature_path_with_spaces_read_from_the_end_of_the_line(self):
+        """Revision 4.21.0, item 10: the rule id is the last token of an allowlist line and the glob with its :<line>
+        all before it, so «features/два слова.feature:4 F4» names the file with the space; the old forms read as before."""
+        jar_path = self.prepare_lookup_glue_and_lib()
+        write(self.path("features/два слова.feature"),
+              "# language: ru\nФункция: Промокоды\n\n  Структура сценария: Некорректный промокод\n"
+              "    Когда клиент отправляет <случай>\n    Примеры:\n      | случай |\n      | код с дефисом |\n")
+        code_g, out_g = tool("generate", "--features", "features", "--out", "mutants", "--root", ".", cwd=self.dir)
+        self.assertEqual(0, code_g, out_g)
+        rows = [l.split("\t") for l in read_lines(self.path("mutants/manifest.tsv"))[1:] if l]
+        uses_ln = int([r[7] for r in rows if r[0] == "m1"][0])
+        frames = ("app//com.example.acceptance.PromoInvalidCases.invalidPayload(PromoInvalidCases.java:3)",
+                  "app//com.example.acceptance.PromoSteps.sendCase(PromoSteps.java:3)", step_frame(uses_ln, "m1"))
+        write_results(self.path("results"), [
+            (control_name("c1", self.TITLE), PASSED), (control_name("z1", self.TITLE), PASSED),
+            (mutant_name(1, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", frames)),
+        ])
+
+        def verdict(allowlist):
+            write(self.path("allow.txt"), allowlist)
+            return tool("verdict", "--mutants", "mutants", "--results", "results", "--glue", "glue",
+                        "--glue", jar_path, "--root", ".", "--allowlist", "allow.txt", cwd=self.dir)
+
+        old = "src/main/java/**/entity/*.java M1\nsrc/test/java/x/Slow Test.java T6\n"
+        code, out = verdict(old)
+        self.assertEqual(1, code, out)
+        self.assertIn("GHERKIN LOOKUP features/два слова.feature:4 ", out)
+        for accepted in ("features/два слова.feature:4 F4\n", "features/два слова.feature:4   F4   # legacy column\n",
+                         "features/*.feature:4 F4 legacy\n"):
+            with self.subTest(accepted=accepted):
+                code, out = verdict(old + accepted)
+                self.assertEqual(0, code, out)
+                self.assertIn("1 lookup column(s) accepted by F4", self.summary(out))
+        for refused in ("features/два слова.feature:5 F4\n", "features/два слова.feature F4\n", "features/два F4\n"):
+            with self.subTest(refused=refused):
+                code, out = verdict(old + refused)
+                self.assertEqual(1, code, out)
+                self.assertNotIn("accepted by F4", out)
+
 
 if __name__ == "__main__":
     unittest.main()

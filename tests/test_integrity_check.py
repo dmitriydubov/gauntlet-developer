@@ -587,5 +587,36 @@ class CustomSourceRoots(IntegrityCase):
         self.assertNotIn("TwoTest.java:2", r.out)
 
 
+class AllowlistPathsWithSpaces(IntegrityCase):
+    """Revision 4.21.0, item 10: a line of integrity-allowlist.txt is read from its end - the rule id is the last token
+    and the glob, with an optional :<line>, all before it - so a path with spaces can be accepted; a line whose last
+    token is not a rule id reads as before (the first token is the glob, the second the rule id)."""
+
+    def test_a_line_is_read_from_its_end_so_a_path_may_hold_spaces(self):
+        self.file("src/test/java/x/Slow Test.java", "class SlowTest {\n    @Disabled\n    void a() {}\n}\n")
+        self.file("features/два слова.feature", "Feature: a\n  Scenario: b\n    Given x\n  @wip\n  Scenario: c\n")
+        self.file("src/main/java/a/entity/Order.java", "@lombok.Generated\nclass Order { }\n")
+        r = self.check("--features", "features")
+        self.assertEqual(r.code, 1, r)
+        for finding in ("INTEGRITY T1 src/test/java/x/Slow Test.java:2", "INTEGRITY F1 features/два слова.feature:4",
+                        "INTEGRITY M1 src/main/java/a/entity/Order.java:1"):
+            self.assertIn(finding, r.out)
+        allow = self.file("allow.txt", "src/test/java/x/Slow Test.java T1\n"
+                                       "features/два слова.feature:4 F1   # tagged by a human\n"
+                                       "features/два слова.feature:4 F4\n"
+                                       "src/main/java/**/entity/*.java M1\n")
+        r = self.check("--features", "features", "--allowlist", allow)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(3 allowlisted)", r.out)
+        # the old form with a bare word after the rule id reads as before; a wrong line or rule accepts nothing
+        self.file("allow.txt", "src/test/java/x/Slow Test.java T1\nfeatures/два слова.feature:2 F1\n"
+                               "src/main/java/**/entity/*.java M1 generated\n")
+        r = self.check("--features", "features", "--allowlist", allow)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("INTEGRITY F1 features/два слова.feature:4", r.out)
+        self.assertNotIn("INTEGRITY T1 ", r.out)
+        self.assertNotIn("INTEGRITY M1 ", r.out)
+
+
 if __name__ == "__main__":
     unittest.main()

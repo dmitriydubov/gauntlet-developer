@@ -1722,7 +1722,7 @@ class Kit(Fixture):
         readme = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
         self.assertIn("Режим Турбо", readme)
         self.assertIn("MCP", readme.split("Режим Турбо", 1)[1])
-        self.assertIn("Турбо: on (grok, reviewer=on) | off", kit.read(kit.METHOD))
+        self.assertIn("Турбо: on (grok, reviewer=on|off) | off", kit.read(kit.METHOD))
 
     def test_the_status_values_of_the_code_are_the_ones_the_core_names(self):
         source = kit.read(os.path.join(kit.kit(), TURBO))

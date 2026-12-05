@@ -1243,6 +1243,51 @@ class GherkinHarness(GradleCase):
                 if parallel:    # the project's own acceptance run keeps its parallel mode
                     self.assertIn("purchase on ForkJoinPool-", results("test-results/acceptanceTest"))
 
+    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario of
+    # credits.feature (line 9) and write the one message stream of acceptanceTest (jvm-1.ndjson) concurrently. Every
+    # outcome of GherkinStreams + GherkinCensus on this race is one of:
+    # - unreadable stream (interleaved JSON, empty file, or a testCaseStarted whose testCase/pickle was overwritten);
+    # - defined=1 (scenarios={9}): 1 of 1 (finished) or 0 of 1 with F2 (no testCaseFinished survived);
+    # - defined=2 (scenarios={-1, 9}, when one JVM's gherkinDocument was overwritten so its pickle's AST id resolves to
+    #   line -1 in GherkinStreams): 1 of 2 with F2, 0 of 2 with F2, or 2 of 2 (both -1 and 9 finished).
+    # Which one is the order of writes, not the kit; every outcome leaves the build red, and the gate's own refusal of
+    # the two JVMs is asserted on its own above. Any other output fails the test.
+    FORKS_FEATURE = "src/acceptanceTest/resources/features/credits.feature"
+    FORKS_SCENARIO = "Credits are spent within the quota"
+    FORKS_CENSUS = (
+        ("Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran",),
+        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 1 scenario(s) ran",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
+         "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran"),
+        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 1 scenario(s) ran - Cucumber did not load the file",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
+         "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran"),
+        (f"ACCEPTANCE F2 {FORKS_FEATURE}  1 of 2 scenario(s) ran",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:-1  did not run  |  {FORKS_SCENARIO}",
+         "Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran"),
+        (f"ACCEPTANCE F2 {FORKS_FEATURE}  1 of 2 scenario(s) ran",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
+         "Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran"),
+        (f"ACCEPTANCE F2 {FORKS_FEATURE}  0 of 2 scenario(s) ran",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:-1  did not run  |  {FORKS_SCENARIO}",
+         f"ACCEPTANCE F2 {FORKS_FEATURE}:9  did not run  |  {FORKS_SCENARIO}",
+         "Acceptance census: 0 of 2 scenario(s) in 1 feature file(s) ran"),
+        ("Acceptance census: 2 of 2 scenario(s) in 1 feature file(s) ran",),
+    )
+    CENSUS_PREFIXES = ("Acceptance census:", "ACCEPTANCE F2", "ACCEPTANCE ERROR")
+
+    @classmethod
+    def extract_census_lines(cls, output):
+        return [line.strip() for line in output.splitlines()
+                if line.strip().startswith(cls.CENSUS_PREFIXES)]
+
+    @classmethod
+    def matches_forks_census(cls, output):
+        actual = cls.extract_census_lines(output)
+        if len(actual) == 1 and actual[0].startswith("ACCEPTANCE ERROR cannot read the message stream "):
+            return True
+        return tuple(actual) in cls.FORKS_CENSUS
+
     def test_a_mutant_run_the_project_changed_after_the_kit_is_refused(self):
         # a doFirst registered before the kit - tasks.withType(Test) above the apply line, as a convention plugin,
         # allprojects or an init script registers it - runs after the kit's: its provider won, the scenarios ran in
@@ -1269,7 +1314,7 @@ class GherkinHarness(GradleCase):
             "a provider that runs the scenarios in parallel": (provider(PARALLEL), CUCUMBER,
                                                                "cucumber.execution.parallel.enabled=true", None),
             "forks": ("        maxParallelForks = 2\n        forkEvery = 1\n", CUCUMBER,
-                      "maxParallelForks=2, forkEvery=1", "ACCEPTANCE ERROR cannot read the message stream "),    # or OK
+                      "maxParallelForks=2, forkEvery=1", None),     # the census: one of FORKS_CENSUS, by the race
             "a provider of a random order on Cucumber 8": (
                 provider({"cucumber.execution.order": "random", "cucumber.execution.order.random.seed": "7"}), "8.0.1",
                 "cucumber.execution.order=random", None),
@@ -1292,8 +1337,9 @@ class GherkinHarness(GradleCase):
                               "gauntlet: gherkinMutantsRun ran with " + named + ": its controls prove nothing", r.out)
                 self.assertNotIn("Gherkin mutation: OK", r.out)
                 counted = "Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran" in r.out
-                if what == "forks":         # whether the two JVMs wrote at the same time
-                    self.assertTrue(counted or census in r.out, r.out[-3000:])
+                if what == "forks":         # which JVM wrote the stream when: exact census lines of one outcome
+                    self.assertTrue(self.matches_forks_census(r.out),
+                                    f"unexpected census lines: {self.extract_census_lines(r.out)!r}\n{r.out[-6000:]}")
                 elif census:
                     self.assertIn(census, r.out)
                 else:
@@ -1611,6 +1657,25 @@ class ChangedScope(GradleCase):
         r = self.gradle("checkstyleGate")
         self.assert_build(r, True)
         self.assertNotIn("SAXParseException", r.out)
+
+    def test_an_unused_import_in_scope_fails_checkstyle(self):
+        # revision 4.21.0, item 9: UnusedImports in the template; an import that only Javadoc names counts as used
+        # (processJavadoc, on by default)
+        fees = ("package com.example.service.domain;\n\n{imports}\n/** Fees; see {{@link Map}}. */\nclass Fees {{\n"
+                "    int fee(int amount) {{\n        return amount + 1;\n    }}\n}}\n")
+        self.project()
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.List;\nimport java.util.Map;\n"))
+        self.commit("an unused import")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, False)
+        self.assertIn("UnusedImports", r.out)
+        self.assertIn("Fees.java:3", r.out)
+        self.assertNotIn("Fees.java:4", r.out)
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.Map;\n"))
+        self.commit("the unused import removed")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, True)
+        self.assertNotIn("UnusedImports", r.out)
 
 
 class GateJvm(GradleCase):
@@ -3386,6 +3451,30 @@ class PitMethodImpact(GradleCase):
         r_info_all = self.gradle("gauntletInfo", "-Pgauntlet.scope=all")
         self.assert_build(r_info_all, True)
         self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all), gherkin.aot=auto", r_info_all.out)
+
+
+class ForksCensusMatchTest(unittest.TestCase):
+    """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""
+
+    def test_valid_outcomes_match_and_extra_or_duplicate_census_lines_fail(self):
+        extra = "Acceptance census: 3 of 3 scenario(s) in 1 feature file(s) ran"
+        for outcome in GherkinHarness.FORKS_CENSUS:
+            body = "> Task :acceptanceCheck\n" + "\n".join(outcome) + "\nBUILD FAILED\n"
+            with self.subTest(outcome=outcome[-1]):
+                self.assertTrue(GherkinHarness.matches_forks_census(body))
+                self.assertFalse(GherkinHarness.matches_forks_census(body + extra + "\n"))
+                self.assertFalse(GherkinHarness.matches_forks_census(body + outcome[0] + "\n"))
+        err_line = "ACCEPTANCE ERROR cannot read the message stream /tmp/jvm-1.ndjson: broken JSON"
+        self.assertTrue(GherkinHarness.matches_forks_census(f"> Task :acceptanceCheck\n{err_line}\n"))
+        self.assertFalse(GherkinHarness.matches_forks_census(f"{err_line}\n{extra}\n"))
+        self.assertFalse(GherkinHarness.matches_forks_census(f"{err_line}\n{err_line}\n"))
+        self.assertFalse(GherkinHarness.matches_forks_census(
+            "ACCEPTANCE ERROR no Cucumber message stream in /tmp/messages\n"))
+        self.assertFalse(GherkinHarness.matches_forks_census("> Task :acceptanceCheck\nBUILD FAILED\n"))
+        # Incomplete F2 outcome (missing the per-scenario did-not-run line) must fail
+        self.assertFalse(GherkinHarness.matches_forks_census(
+            f"ACCEPTANCE F2 {GherkinHarness.FORKS_FEATURE}  0 of 1 scenario(s) ran\n"
+            "Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran\n"))
 
 
 if __name__ == "__main__":

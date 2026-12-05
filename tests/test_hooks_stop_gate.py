@@ -2492,6 +2492,36 @@ class VerifyGreenHookState(StampCase):
         self.assertEqual(r_nostate.returncode, 1)
         self.assertFalse(os.path.exists(state), "--verify-green must not create .git/gauntlet-hook")
 
+    def test_state_record_symlink_and_fifo_are_rejected_without_blocking(self):
+        p = self.project()
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        [stamp_name] = self.stamps(p)
+        stamp_path = os.path.join(state, stamp_name)
+        saved = os.path.join(self.tmp.name, "saved-logged-green.json")
+        shutil.move(stamp_path, saved)
+        os.symlink(saved, stamp_path)
+        env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        r_sym = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--verify-green", "gauntletFast", "--log", log],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, timeout=5,
+        )
+        self.assertEqual(r_sym.returncode, 1, r_sym.stdout + r_sym.stderr)
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertGreater(len(self.calls(p)), before, "Stop hook must not trust a symlinked logged-green record")
+        os.remove(stamp_path)
+        os.mkfifo(stamp_path)
+        r_fifo = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--verify-green", "gauntletFast", "--log", log],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, timeout=5,
+        )
+        self.assertEqual(r_fifo.returncode, 1, r_fifo.stdout + r_fifo.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (101352 байт)
+- `gauntlet/hooks/stop_gate.py` (101674 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (94547 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -21866,6 +21866,24 @@ def logged_green_file(state, task, module):
     return os.path.join(state, f"logged-green-{safe(task)}-{safe(module)}-{tag}.json")
 
 
+def read_logged_green_stamp(state, task, module):
+    if not state:
+        return None
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        dfd = os.open(state, flags)
+    except OSError:
+        return None
+    try:
+        raw = read_regular_no_follow(dfd, os.path.basename(logged_green_file(state, task, module)))
+        stamp = json.loads(raw.decode("utf-8", "replace"))
+        return stamp if isinstance(stamp, dict) else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        os.close(dfd)
+
+
 def covering_tasks(task):
     """The task paths whose green run is a green run of `task`: itself, and in the same Gradle project a task that
     runs all its gates (gauntlet for gauntletFast and mutationGate). The path is kept whole: `:sub:gauntletFast`
@@ -21891,11 +21909,8 @@ def logged_green(state, task, modules):
     for module in modules:
         tree, environment = None, None
         for covering in covering_tasks(task):
-            try:
-                stamp = json.loads(read(logged_green_file(state, covering, module)) or "null")
-            except ValueError:
-                continue
-            if not isinstance(stamp, dict) or stamp.get("exit_code") != 0 or stamp.get("task") != covering \
+            stamp = read_logged_green_stamp(state, covering, module)
+            if not stamp or stamp.get("exit_code") != 0 or stamp.get("task") != covering \
                     or stamp.get("module") != module or stamp.get("repo_common") != repo_common:
                 continue
             tree = module_tree_fingerprint(module) if tree is None else tree
@@ -22743,12 +22758,9 @@ def verify_green(task, log_arg=None, module_arg=None):
     uid = os.getuid()
     current_tree, current_env = None, None
     for covering in covering_tasks(task):
-        try:
-            stamp = json.loads(read(logged_green_file(state, covering, module)) or "null")
-        except ValueError:
-            continue
-        log_sha = stamp.get("log_sha256") if isinstance(stamp, dict) else None
-        if (not isinstance(stamp, dict) or stamp.get("exit_code") != 0 or stamp.get("task") != covering
+        stamp = read_logged_green_stamp(state, covering, module)
+        log_sha = stamp.get("log_sha256") if stamp else None
+        if (not stamp or stamp.get("exit_code") != 0 or stamp.get("task") != covering
                 or stamp.get("module") != module or stamp.get("repo_common") != repo_common
                 or not isinstance(log_sha, str) or len(log_sha) != 64):
             continue

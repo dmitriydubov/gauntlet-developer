@@ -2210,9 +2210,9 @@ class DefaultLogAndWriteFailure(StampCase):
         empty_line = ("gauntlet scope: empty - nothing changed vs origin/main (merge-base abcdef1234); "
                       "Checkstyle, PMD, PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance")
         skip_line = "gauntlet: :checkstyleGate skipped by the kit - nothing in scope"
-        lookup_line = ('GHERKIN LOOKUP features/promo.feature:4 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
-                       'com.example.BadCase thrown in glue code at the step that first uses it (line 5) - '
-                       'the value selects prepared data in Java, the service never checks it')
+        lookup_line = ('GHERKIN LOOKUP features/promo.feature:8 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
+                       'com.example.BadCase thrown in glue code at the step that first uses it (line 9) - '
+                       'step code rejects the changed value before the service')
         filler = "\n".join(f"> Task :step{i} UP-TO-DATE" for i in range(40))
         raw = (f"> Task :gauntletScope\n{empty_line}\n{skip_line}\n{lookup_line}\n"
                f"> Task :checkstyleGate SKIPPED\n{filler}\nBUILD FAILED in 1s\n")

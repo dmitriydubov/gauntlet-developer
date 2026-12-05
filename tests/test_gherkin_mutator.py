@@ -3034,7 +3034,26 @@ class LookupVerdictTest(Sandbox):
 
     def test_lookup_verdict_detects_b1_column_honours_f4_and_skips_non_lookup_kills(self):
         jar_path = self.prepare_lookup_glue_and_lib()
-        glue_frames = lambda mid, ln=5: (
+        write(self.path(self.PROMO), (
+            "# language: ru\n"
+            "Функция: Промокоды\n"
+            "  Проверка отклонения некорректных промокодов на границе API.\n\n"
+            "  Предыстория:\n"
+            "    Дано каталог открыт\n\n"
+            "  Структура сценария: Некорректный промокод\n"
+            "    Когда клиент отправляет <случай>\n"
+            "    Тогда ответ отклонён\n\n"
+            "    Примеры:\n"
+            "      | случай        |\n"
+            "      | код с дефисом |\n"
+            "      | нет поля type |\n"
+            "      | лимит 0       |\n"
+        ))
+        code_gen, out_gen = self.generate()
+        self.assertEqual(0, code_gen, out_gen)
+        # In generated m1..m3.feature the step is on line 7, whereas in source features/promo.feature it is on line 9
+        self.assertEqual(["7", "7", "7"], [r[7] for r in self.manifest() if r[4] != "(control)"])
+        glue_frames = lambda mid, ln=7: (
             "app//com.example.acceptance.PromoInvalidCases.invalidPayload(PromoInvalidCases.java:3)",
             "app//com.example.acceptance.PromoSteps.sendCase(PromoSteps.java:3)",
             step_frame(ln, f"m{mid}"),
@@ -3044,18 +3063,23 @@ class LookupVerdictTest(Sandbox):
             (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "Unknown invalid case", glue_frames(i)))
             for i in (1, 2, 3)
         ]
-        # 1. B1 sample: 3 mutants killed at first-use action step by IllegalArgumentException in glue -> GHERKIN LOOKUP, exit 1
-        self.write_lookup_manifest(kind="action")
+        # 1. B1 sample: source outline line 8, source step line 9 (not mutant line 7), reason without "selects prepared data"
         write_results(self.results, b1_cases)
         code, out = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
         self.assertEqual(1, code, out)
-        expected = ('GHERKIN LOOKUP features/promo.feature:4 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
-                    'java.lang.IllegalArgumentException thrown in glue code at the step that first uses it (line 5) - '
-                    'the value selects prepared data in Java, the service never checks it')
+        expected = ('GHERKIN LOOKUP features/promo.feature:8 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
+                    'java.lang.IllegalArgumentException thrown in glue code at the step that first uses it (line 9) - '
+                    'step code rejects the changed value before the service')
         self.assertIn(expected, out)
+        self.assertNotIn("selects prepared data", out)
+        self.assertIn("Lookup column: every killed mutant of the column failed", out)
+        self.assertNotIn("every mutant of the column", out)
         self.assertIn("1 lookup column(s)", self.summary(out))
         self.assertIn("integrity-allowlist.txt", out)
         self.assertIn("F4", out)
+        ref = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        for ex_kw in ("switch", "Map", "URI.create", "LocalDate.parse"):
+            self.assertIn(ex_kw, ref)
 
         # 2. F4 without :<outline line> is rejected (exit 1); with :<outline line> -> exit 0 and summary note
         allow = self.path("integrity-allowlist.txt")
@@ -3064,7 +3088,7 @@ class LookupVerdictTest(Sandbox):
         self.assertEqual(1, code_no_ln, out_no_ln)
         self.assertIn(expected, out_no_ln)
         self.assertIn("F4 requires :<outline line>", out_no_ln)
-        write(allow, "features/promo.feature:4 F4 # legacy lookup column\n")
+        write(allow, "features/promo.feature:8 F4 # legacy lookup column\n")
         code_f4, out_f4 = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir, "--allowlist", allow)
         self.assertEqual(0, code_f4, out_f4)
         self.assertIn("1 lookup column(s) accepted by F4", self.summary(out_f4))
@@ -3077,9 +3101,9 @@ class LookupVerdictTest(Sandbox):
         self.assertEqual(0, code_a, out_a)
         self.assertNotIn("GHERKIN LOOKUP", out_a)
 
-        # 4. Failure on a later step (line 6 > uses 5) -> no GHERKIN LOOKUP
+        # 4. Failure on a later step (line 8 > uses 7) -> no GHERKIN LOOKUP
         later = controls_ok + [
-            (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", glue_frames(i, ln=6)))
+            (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", glue_frames(i, ln=8)))
             for i in (1, 2, 3)
         ]
         write_results(self.results, later)

@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (74220 байт)
+- `gauntlet/REFERENCE.md` (74543 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -132,10 +132,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinModel.java` (6962 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
 - `gauntlet/tools/gherkin/GherkinShardRunner.java` (14360 байт)
-- `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
+- `gauntlet/tools/gherkin/GherkinSlowest.java` (12528 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (32892 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
@@ -3765,7 +3765,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
-- `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - the value selects prepared data in Java, the service never checks it` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага (например, `<случай>` попадает в `switch (caseName)` с `default -> throw new IllegalArgumentException(...)` и выбирает заготовленный JSON в Java, а сервис изменённое значение не видит). Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
+- `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
 - `INTEGRITY T6 <путь>  compiled but not run by test  |  <класс>` — что-то не пускает тестовый класс в прогон: фильтр в
   скрипте сборки или в тестовых ресурсах, движок, которого нет у задачи, TestNG `enabled = false`, пропущенная задача
   тестов (`onlyIf`, `enabled = false`).
@@ -33646,6 +33646,11 @@ final class GherkinSlowest {
 
     static Map<Integer, Integer> sourceLineMap(String[] row, Map<String, FeatureDoc> parsedDocs,
                                                Map<String, Map<Integer, Integer>> rowMaps) {
+        return sourceLineMap(row, null, parsedDocs, rowMaps);
+    }
+
+    static Map<Integer, Integer> sourceLineMap(String[] row, Path root, Map<String, FeatureDoc> parsedDocs,
+                                               Map<String, Map<Integer, Integer>> rowMaps) {
         if (row == null || row.length < 3) {
             return Map.of();
         }
@@ -33660,6 +33665,9 @@ final class GherkinSlowest {
             FeatureDoc doc = parsedDocs.get(row[1]);
             if (doc == null && !parsedDocs.containsKey(row[1])) {
                 Path src = Path.of(row[1]);
+                if (!Files.isRegularFile(src) && root != null && !src.isAbsolute()) {
+                    src = root.resolve(src);
+                }
                 if (Files.isRegularFile(src)) {
                     List<String> lines = new ArrayList<>(Files.readAllLines(src, StandardCharsets.UTF_8));
                     if (!lines.isEmpty() && lines.get(0).startsWith("\uFEFF")) {
@@ -34614,6 +34622,9 @@ final class GherkinVerdict {
         List<String> errors = new ArrayList<>();
         Set<String> failedFeatures = new HashSet<>();
         Map<ColumnId, ColumnKills> columns = new LinkedHashMap<>();
+        Path normRoot = (root == null ? Path.of(".") : root).toAbsolutePath().normalize();
+        Map<String, FeatureDoc> parsedDocs = new HashMap<>();
+        Map<String, Map<Integer, Integer>> rowMaps = new HashMap<>();
         for (Map.Entry<String, String[]> e : manifest.entrySet()) {
             String[] f = e.getValue();
             String what = f[1] + ":" + f[2] + " \"" + f[3] + "\" " + f[4] + ": " + f[5] + " -> " + f[6];
@@ -34676,7 +34687,7 @@ final class GherkinVerdict {
                         ck.lookupKilled++;
                         ck.types.add(thrown(o));
                         if (ck.line <= 0) {
-                            ck.line = uses;
+                            ck.line = sourceLineMap(f, normRoot, parsedDocs, rowMaps).getOrDefault(uses, uses);
                         }
                     }
                 }
@@ -34697,7 +34708,6 @@ final class GherkinVerdict {
                         + "  " + f[1] + ":" + f[2] + " \"" + f[3] + "\"");
             }
         }
-        Path normRoot = (root == null ? Path.of(".") : root).toAbsolutePath().normalize();
         Path resolvedAllow = allowlistFile == null ? null
                 : (allowlistFile.isAbsolute() ? allowlistFile : normRoot.resolve(allowlistFile));
         List<Allow> allows = readAllowlist(resolvedAllow);
@@ -34716,7 +34726,7 @@ final class GherkinVerdict {
                     lookups.add("GHERKIN LOOKUP " + ck.feature + ":" + ck.outline + " \"" + ck.scenario + "\" "
                             + ck.column + ": " + ck.killed + " of " + ck.killed + " mutant(s) killed by "
                             + String.join(", ", ck.types) + " thrown in glue code at the step that first uses it (line "
-                            + ck.line + ") - the value selects prepared data in Java, the service never checks it");
+                            + ck.line + ") - step code rejects the changed value before the service");
                 }
             }
         }
@@ -34754,8 +34764,8 @@ final class GherkinVerdict {
             out.println("  specifier should remove it from the Examples (human approval required).");
         }
         if (!lookups.isEmpty()) {
-            out.println("  Lookup column: every mutant of the column failed at the first step that uses it with an");
-            out.println("  exception thrown in glue code, so the value only selects prepared data in Java and never");
+            out.println("  Lookup column: every killed mutant of the column failed at the first step that uses it with a");
+            out.println("  non-assertion exception thrown in glue code, so step code rejects the changed value before it");
             out.println("  reaches the service. Put the actual values the step sends into Examples (the specifier");
             out.println("  rewrites the feature, human approval required), pass them into the request and assert the");
             out.println("  outcome. Only the human can accept a lookup column in gauntlet/config/integrity-allowlist.txt");

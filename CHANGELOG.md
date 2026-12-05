@@ -77,7 +77,7 @@
 | `.claude/agents/reviewer.md` | 16953 | 17983 |
 | `.claude/agents/specifier.md` | 6780 | 7595 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 74220 |
+| `gauntlet/REFERENCE.md` | 69979 | 74543 |
 | `gauntlet/subagents.md` | 93628 | 94547 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
@@ -98,7 +98,8 @@
 | `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 22133 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22278 | 22370 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
-| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32892 |
+| `gauntlet/tools/gherkin/GherkinSlowest.java` | 12109 | 12528 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 33089 |
 
 ## Ревизия 4.19.0 — 2026-12-04
 

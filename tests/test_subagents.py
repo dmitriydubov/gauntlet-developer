@@ -477,5 +477,33 @@ class BlindPanelLessons(unittest.TestCase):
         self.assertNotIn("minor", hard_agy)
 
 
+AGY_COORDINATOR = os.path.join("gauntlet", "adapters", "antigravity", "coordinator.md")
+
+
+def flat(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def method_start_of_series():
+    """The paragraph «Старт по слову `coordinate`» of section 8.3 of the method, up to its numbered list."""
+    section = kit.read(kit.METHOD).split("### 8.3.", 1)[1].split("### 8.4.", 1)[0]
+    return flat(section.split("Старт по слову `coordinate`", 1)[1].split("\n1. ", 1)[0])
+
+
+class Revision421(unittest.TestCase):
+    """Revision 4.21.0 (docs/drafts/kit-4.21.0/contract.md, items 1-7): the coordinator's method and the roles."""
+
+    def test_item_1_the_series_starts_with_a_scope_all_run_on_the_base(self):
+        start = method_start_of_series()
+        for text in ("`./gradlew gauntlet -Pgauntlet.scope=all`", "на голове основной ветки",
+                     "`git worktree add ../verify <SHA>`", "шаг гигиены первым шагом серии", "«долг базы принят»",
+                     "SHA и итог по гейтам"):
+            self.assertIn(text, start)
+        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[0]
+        for text in ('GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all"', "--run-logged gauntlet --timeout 0",
+                     "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам"):
+            self.assertIn(text, agy)
+
+
 if __name__ == "__main__":
     unittest.main()

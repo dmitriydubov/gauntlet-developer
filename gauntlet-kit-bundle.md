@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.20.0 от 2026-12-05)
+# Бандл эталонного набора gauntlet (ревизия 4.21.0 от 2026-12-05)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.20.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.21.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (23333 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (24325 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
@@ -5548,6 +5548,12 @@ if __name__ == "__main__":
   1. содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt`;
   2. код выхода и вывод `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
   3. подтверждение владельца о стартовых `/hooks` и `/permissions --settings <файл>` (чего-то нет — скажи до начала серии).
+- **Контрольный прогон базы до серии (метод, §8.3).** Выкат основной ветки требует зелёного `gauntlet (scope=all)` на её
+  коммите, поэтому долг базы проверь до первой задачи: в копии на голове основной ветки (`git worktree add ../verify
+  <SHA>`, Docker поднят) на переднем плане `GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all" python3 -B "$(git rev-parse
+  --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0` (не заканчивай ход до конца прогона).
+  В план — строка с SHA и итогом по гейтам (строки `> Task`). Красный прогон — в план: шаг гигиены первым шагом серии
+  или решение владельца «долг базы принят» с перечнем красных гейтов.
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи

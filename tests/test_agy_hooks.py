@@ -608,9 +608,10 @@ class AgyHooksTests(unittest.TestCase):
         gemini_md = os.path.join(project_dir, "GEMINI.md")
         self.assertLessEqual(os.path.getsize(gemini_md), 24_000)
         gemini_text = kit.read(gemini_md)
-        for phrase in ("write_file", "edit_file", "60 строк", "6 КБ", "30 строк", "3 КБ", "/tmp", "Model unavailable"):
+        for phrase in ("write_file", "edit_file", "60 строк", "6 КБ", "30 строк", "3 КБ", "/tmp",
+                       "после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ"):
             self.assertIn(phrase, gemini_text)
-        for stale in ("100 строк", "60–100 строк", "генерации вызова > 60 с"):
+        for stale in ("100 строк", "60–100 строк", "генерации вызова > 60 с", "после «Model unavailable» — до 30 строк"):
             self.assertNotIn(stale, gemini_text)
         coord_text = kit.read(os.path.join(os.path.dirname(project_dir), "coordinator.md"))
         for phrase in ("4.20.3", "60 строк", "6 КБ", "/tmp", "3–5 пунктов", "send_message",

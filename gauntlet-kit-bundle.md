@@ -83,7 +83,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4356 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23811 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23878 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
@@ -6382,8 +6382,9 @@ hooks:
 - Обрывы «network issue» / «Model unavailable» / `unexpected EOF` (решение 4.20.3): прокси или VPN на пути до модели
   закрывают молчащее соединение (некоторые — через 30–60 с), `agy` повторяет ход до 10 раз. Против пауз внутри ответа:
   один вызов `write_file` или `edit_file` — не больше 60 строк и 6 КБ (крупный файл — каркас, затем разделы в тех же
-  пределах; после «Model unavailable» — до 30 строк и 3 КБ, не повторять тот же вызов); против долгого первого ответа —
-  свежая сессия на шаг и короткий промпт; временные файлы — только в `/tmp` (`~/.gemini` закрыт `deny`).
+  пределах; после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ, не
+  повторять тот же вызов); против долгого первого ответа — свежая сессия на шаг и короткий промпт; временные файлы —
+  только в `/tmp` (`~/.gemini` закрыт `deny`).
 
 ===== END FILE gauntlet/adapters/antigravity/project/GEMINI.md =====
 

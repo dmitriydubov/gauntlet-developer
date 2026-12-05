@@ -81,7 +81,7 @@
 | `gauntlet/subagents.md` | 93628 | 94547 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
-| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23811 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23878 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4962 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 3848 | 4378 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4822 |

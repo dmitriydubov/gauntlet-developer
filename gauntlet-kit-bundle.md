@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (25338 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (25621 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (96164 байт)
+- `gauntlet/subagents.md` (97293 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -5575,6 +5575,8 @@ if __name__ == "__main__":
    `subagents.route=ask` в `gauntlet/config/gauntlet.properties`) задай вопрос о маршруте read-only карточек и ревьюера
    сессии (`gauntlet/subagents.md`, п. 5.2; вопрос о маршруте и `subagents.turbo` в наборе идёт одним пунктом, но при
    координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется: зафиксируй `Турбо: off`). Жди апрува владельца.
+   Второго ревьюера Турбо в `agy` нет: для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR
+   (`gauntlet/subagents.md`, п. 2.6); решение владельца — в план.
 3. Пред-проверка по классу риска (раздел 2 ниже; `gauntlet/subagents.md`, пп. 2.6, 2.9). Журнал приёмки и сводка —
    в `<каталог плана>/precheck/step-<N>.md`. Если пред-проверка меняет объём, таблицу решений или оценку — дополнение и
    нумерованные решения о риске владельцу с рекомендацией в каждом пункте.
@@ -23945,6 +23947,12 @@ NEXT
    - *высокий* — правило выбора, транзакции, ORM, брокер, таймауты, конкурентность, миграция, ПДн и безопасность:
      плюс 4.9–4.11 по предмету, до трёх опровержений по группам.
 
+   Второго ревьюера другой модели на шаге 7 (в Турбо — `subagents.turbo.reviewer`, 10–20 мин на шаг) координатор
+   рекомендует владельцу по классу: для шагов класса «высокий» (конкурентность, деньги, транзакции,
+   брокер, ПДн) — включить; для «низкий» и «средний» — по решению владельца, по умолчанию без него.
+   Решение владельца — в плане. В `agy` второго ревьюера Турбо нет: там для класса «высокий» рекомендация —
+   внешний ревьюер на PR.
+
    Больше — только по явному запросу владельца. Первые пять пред-проверок — в плане число запусков и, где среда их
    показывает, токены: по ним владелец уточняет шкалу.
 7. **Расхождение** по существу (цитаты нет на месте; другой вывод, число или код выхода) или ошибка в контрольном
@@ -24367,6 +24375,8 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
    `"kind": "reviewer"`. Оба ревьюера смотрят один коммит: перед ревью — обычный коммит `By coder.` без push, как
    в п. 5.6. Оба участвуют в обоих раундах, предел в 2 раунда не меняется. Находки сводятся вместе и сверяются по
    4.5, вердикт — по худшей подтверждённой находке. Промпт — по п. 5.6, дифф во входы не кладётся: в копии есть git.
+   Второй ревьюер добавляет 10–20 мин на шаг: координатор рекомендует его по классу риска (п. 2.6) — для
+   «высокий» включить, для «низкий» и «средний» по умолчанию без него; решение владельца — в плане.
 9. **Сбой и деградация.** Турбо никогда не блокирует задачу. Пункты `failed`, `rejected` и `skipped` доделывают свои
    сабагенты, как владелец согласовал на старте, с пометкой в плане и в отчёте PR. Ошибка входа, не тот набор
    инструментов, запись в копию или одна и та же ошибка CLI у двух пунктов останавливают запуск сразу (fail-fast):

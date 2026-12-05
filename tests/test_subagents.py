@@ -566,6 +566,23 @@ class Revision421(unittest.TestCase):
                      "защёлки или Awaitility, без `Thread.sleep`", "Ручной поиск мутантов сверх этого не нужен"):
             self.assertIn(text, fast)
 
+    def test_item_6_a_second_reviewer_of_another_model_is_recommended_for_the_high_class(self):
+        item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
+        for text in ("Второго ревьюера другой модели", "для шагов класса «высокий»", "— включить",
+                     "для «низкий» и «средний» — по решению владельца, по умолчанию без него", "Решение владельца — в плане",
+                     "внешний ревьюер на PR"):
+            self.assertIn(text, item_2_6)
+        turbo = flat(kit_text(CORE).split("### Режим Турбо", 1)[1].split("## 6.", 1)[0])
+        self.assertIn("рекомендует его по классу риска (п. 2.6) — для «высокий» включить", turbo)
+        item_32 = flat(method_item("1.1", 32) or "")
+        item_2 = flat(method_item("8.3", 2) or "")
+        for doc in (item_32, item_2):
+            self.assertIn("для шагов класса «высокий»", doc)
+            self.assertIn("по умолчанию без него", doc)
+            self.assertIn("внешний ревьюер на PR", doc)
+        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[1].split(" 3. ", 1)[0]
+        self.assertIn("для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR", agy)
+
 
 if __name__ == "__main__":
     unittest.main()

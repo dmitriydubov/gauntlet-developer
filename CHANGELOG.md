@@ -38,6 +38,11 @@
   `mutationGate` без `SURVIVED`, `NO_COVERAGE` и `RUN_ERROR` и первом `Gherkin mutation: OK` без строк `GHERKIN LOOKUP`
   роль проверяет только step-определения изменённых фич (каждый параметр используется, исход проверяется — правило 7) и
   ожидание потоков в изменённых тестах (защёлки или Awaitility, без `Thread.sleep`) и завершает работу итогом.
+- **Второй ревьюер другой модели по классу риска (метод §1.1 п. 32 и §8.3 п. 2, `subagents.md` 2.6 и «Режим Турбо»,
+  `coordinator.md`):** до правок правила, когда оправдан второй ревьюер Турбо (`subagents.turbo.reviewer`, 10–20 мин на
+  шаг), не было. Теперь координатор рекомендует владельцу включить его для шагов класса «высокий» (конкурентность, деньги,
+  транзакции, брокер, ПДн), а для «низкий» и «средний» — по решению владельца, по умолчанию без него; решение — в плане.
+  В `agy` второго ревьюера Турбо нет: для класса «высокий» координатор рекомендует внешнего ревьюера на PR.
 
 ### Размеры затронутых файлов бандла
 
@@ -45,10 +50,10 @@
 |---|---:|---:|
 | `.claude/agents/checker.md` | 8546 | 8833 |
 | `.claude/agents/hardener.md` | 7330 | 7836 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 25338 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 25621 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
-| `gauntlet/subagents.md` | 94608 | 96164 |
+| `gauntlet/subagents.md` | 94608 | 97293 |
 
 ## Ревизия 4.20.0 — 2026-12-05
 

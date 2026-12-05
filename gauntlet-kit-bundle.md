@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (136097 байт)
+- `gauntlet/tools/report_check.py` (136506 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -40498,6 +40498,8 @@ def _reviewer_git_gaps(repo_path, n_read, m_total, tail, form, digest_m, dash_m,
     """The gaps of «Осмотрено: файлы диффа N из M …» against git, for the form the line passed: "digest" (the compact
     one), "paths" (N из N with the paths), "unread" (N < M with «не прочитаны») or None (the form is already a gap:
     only M is compared). The reference is the configured base (_reviewer_base)."""
+    if not reviewer_repo(repo_path):
+        return [f"каталог {repo_path} не является git-репозиторием: git-сверка «Осмотрено» невозможна"]
     base, why = _reviewer_base(repo_path)
     if why:
         return [f"база для git-сверки «Осмотрено» не определена: {why}"]
@@ -40682,8 +40684,12 @@ def main(argv=None):
             checked = reviewer_repo(".")            # what reviewer_report_gaps(text, ".") checks against
         elif not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
+        elif shutil.which("git") is None:
+            return usage(opts, "git не найден в PATH")
         else:
-            checked = reviewer_repo(repo_path) or repo_path
+            checked = reviewer_repo(repo_path)
+            if not checked:
+                return usage(opts, f"--repo {repo_path}: не git-репозиторий")
         gaps = reviewer_gaps(text, repo_path=checked)
         # the mode is printed with the verdict: an OK of the form alone (outside git) is not an OK against git
         if checked:

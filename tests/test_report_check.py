@@ -2109,6 +2109,43 @@ class ReviewerGitTest(unittest.TestCase):
                                    stdout=subprocess.PIPE, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
                 self.assertEqual(json.loads(r.stdout)["mode"], mode, r.stdout)
 
+    def test_reviewer_explicit_non_git_repo_reports_not_git(self):
+        if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.outside, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            self.skipTest(f"{self.outside} lies inside a git work tree")
+        true = self.by_base(self.main_m, self.main_sha)
+        self.counter += 1
+        path = kit.write(os.path.join(self.reports, f"nongit-{self.counter}.md"),
+                         f"VERDICT: APPROVED\nОсмотрено: файлы диффа {true}\nResidual risks: нет\n")
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        r = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", self.outside, path], cwd=self.outside,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("не git-репозиторий", r.stderr)
+        self.assertNotIn("база", r.stdout + r.stderr)
+        self.assertNotIn("сверено с git", r.stdout + r.stderr)
+        rj = subprocess.run([sys.executable, tool(), "--reviewer", "--repo", self.outside, "--json", path],
+                            cwd=self.outside, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(rj.returncode, 2, rj.stdout + rj.stderr)
+        data = json.loads(rj.stdout)
+        self.assertEqual(data["exit_code"], 2)
+        self.assertIn("не git-репозиторий", data["error"])
+        # Python API with explicit non-git repo_path gives a clear non-git gap without unhandled exception
+        gaps = module().reviewer_gaps(open(path, encoding="utf-8").read(), repo_path=self.outside)
+        self.assertEqual(len(gaps), 1, gaps)
+        self.assertIn("не является git-репозиторием", gaps[0])
+        self.assertNotIn("база", gaps[0])
+        # Non-reviewer mode on a non-git --repo never prints reviewer's «база …» in the header
+        kit.write(os.path.join(self.outside, "note.txt"), "hello\n")
+        card = kit.write(os.path.join(self.reports, f"nongit-card-{self.counter}.md"),
+                         report("«рабочее дерево»",
+                                ("1. Запись на месте [гарантия]", "   - файл: `note.txt:1` «hello»"),
+                                coverage="1 из 1"))
+        rc = subprocess.run([sys.executable, tool(), "--repo", self.outside, card], cwd=self.outside,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.assertEqual(rc.returncode, 0, rc.stdout + rc.stderr)
+        self.assertNotIn("база", rc.stdout + rc.stderr)
+
 
 class Revision421QuoteEscapeTest(Base):
     """Revision 4.21.0, item 8.1: a \\uXXXX escape and the character it names are one character on either side of a

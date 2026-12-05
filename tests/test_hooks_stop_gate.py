@@ -2333,6 +2333,47 @@ class DefaultLogAndWriteFailure(StampCase):
         finally:
             os.chdir(prev_cwd)
 
+    def test_stop_hook_refuses_links_on_hook_log_and_stamp_without_touching_target(self):
+        hook_sh = ('if [ "$RACE_KIND" = sym ]; then ln -sf "$RACE_SRC" "$RACE_DST"; '
+                   'elif [ "$RACE_KIND" = hard ]; then ln -f "$RACE_SRC" "$RACE_DST"; '
+                   'elif [ "$RACE_KIND" = dirsym ]; then rm -rf build/gauntlet && ln -s "$RACE_SRC" build/gauntlet; fi\n'
+                   "echo 'BUILD SUCCESSFUL in 1s'\nexit 0")
+        wrapper = green_gradlew(":").replace("echo 'BUILD SUCCESSFUL in 1s'\nexit 0", hook_sh)
+        cases = (
+            ("pre-sym-log", "pre", "log", "sym"),
+            ("pre-hard-log", "pre", "log", "hard"),
+            ("race-sym-log", "race", "log", "sym"),
+            ("race-hard-log", "race", "log", "hard"),
+            ("race-sym-stamp", "race", "stamp", "sym"),
+            ("race-hard-stamp", "race", "stamp", "hard"),
+            ("race-dirsym", "race", "dir", "dirsym"),
+        )
+        for name, when, place, kind in cases:
+            with self.subTest(case=name):
+                p = Project(self.subdir(f"stop-{name}"))
+                p.gradlew(wrapper)
+                order = p.path("src/main/java/x/Order.java")
+                orig = kit.read(order)
+                p.change()
+                hook_log = p.path("build/gauntlet/gauntletFast-hook.log")
+                dst = hook_log if place == "log" else hook_log + ".stamp.json"
+                if when == "pre":
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    (os.symlink if kind == "sym" else os.link)(order, dst)
+                    r = p.stop(first=True)
+                elif place == "dir":
+                    outside = self.subdir(f"out-{name}")
+                    r = p.stop(first=True, RACE_KIND="dirsym", RACE_SRC=outside, RACE_DST="")
+                    self.assertEqual(os.listdir(outside), [])
+                else:
+                    r = p.stop(first=True, RACE_KIND=kind, RACE_SRC=order, RACE_DST=dst)
+                self.assertEqual(r.returncode, 2, f"{name}: {r.stdout}{r.stderr}")
+                self.assertEqual(kit.read(order), orig, f"{name} modified tracked Order.java")
+                expected_msg = "gauntlet: cannot write the hook stamp" if place == "stamp" else "gauntlet: cannot write the hook log"
+                self.assertIn(expected_msg, r.stderr, f"{name}: {r.stderr}")
+                self.assertIn("The run does not count", r.stderr, f"{name}: {r.stderr}")
+                self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast").returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (97915 байт)
+- `gauntlet/hooks/stop_gate.py` (100543 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (93628 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -21146,6 +21146,7 @@ Extra Gradle arguments (e.g. --offline):  GAUNTLET_GRADLE_ARGS="--offline"
 """
 import argparse
 import contextlib
+import errno
 import hashlib
 import importlib.util
 import json
@@ -21405,7 +21406,7 @@ def gate(opts, event, state, session):
     # Judge each module's cache against its OWN reports: a recent Gradle run in module B must not be
     # compared with module A's log (the old min(logs) vs all REPORT_DIRS conflated the two modules).
     # isfile: a log path that is a directory reads as "" - a cached red without its causes
-    cached = read(red_file) == fingerprint and all(os.path.isfile(l) for l in logs) \
+    cached = read(red_file) == fingerprint and all(usable_cached_hook_log(l) for l in logs) \
         and not any(newer_than(mtime(log_file(m, opts.task)), module_report_dirs(m)) for m in affected)
     if cached:
         code, output = 1, "\n".join(read(l) for l in logs)   # nothing changed since the last red run: no re-run
@@ -21575,7 +21576,7 @@ def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_
     quick_task = task[:len(task) - len(clean)] + "gauntletQuick"
     log_path = custom_log or log_file(module, task)
     started = time.monotonic()
-    code, _, output = _call_run_gradle(quick_task, excluded, timeout, module, custom_log=log_path, write_stamp=False,
+    code, _, output = _call_run_gradle(quick_task, excluded, timeout, module, custom_log=custom_log, write_stamp=False,
                                        report_task=task, logged_run=logged_run, log_dir_fd=log_dir_fd)
     if code != 0:
         sp = stamp_path_for(os.path.abspath(log_path))
@@ -21585,10 +21586,17 @@ def run_gradle_fast(task, excluded, timeout, module=".", custom_log=None, write_
             except OSError:
                 pass
         else:
-            remove(sp)
+            try:
+                hfd = open_hook_log_dir_fd(module, custom_log)
+                try:
+                    unlink_no_follow(hfd, os.path.basename(sp))
+                finally:
+                    os.close(hfd)
+            except OSError:
+                pass
         return code, log_path, output
     remaining = None if timeout is None else max(1, int(timeout - (time.monotonic() - started)))
-    return _call_run_gradle(task, excluded, remaining, module, custom_log=log_path, write_stamp=write_stamp,
+    return _call_run_gradle(task, excluded, remaining, module, custom_log=custom_log, write_stamp=write_stamp,
                             logged_run=logged_run, log_dir_fd=log_dir_fd)
 
 
@@ -21627,7 +21635,11 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
             pass
     try:
         if log_dir_fd is None:
-            os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
+            pre_fd = open_hook_log_dir_fd(module, custom_log)
+            try:
+                unlink_no_follow(pre_fd, os.path.basename(stamp_path_for(log_path)))
+            finally:
+                os.close(pre_fd)
         # bytes, decoded with replacement: one byte that is not UTF-8 must not kill the hook (text=True would)
         proc = subprocess.run(cmd, cwd=module, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         code, output = proc.returncode, proc.stdout.decode("utf-8", "replace")
@@ -21647,27 +21659,45 @@ def run_gradle(task, excluded, timeout, module=".", custom_log=None, write_stamp
         shown_missing = ([shown_task.rsplit(":", 1)[-1], *missing[1:]]
                          if report_task and len(missing) > 1 and missing[0] == "gauntletQuick" else missing)
         code, output = 1, output + "\n" + not_run_message(shown_task, shown_missing)
+    own_dfd = None
+    dfd = log_dir_fd
     try:
-        if log_dir_fd is not None:
-            write_regular_no_follow(log_dir_fd, os.path.basename(log_path), output.encode("utf-8"))
-        else:
-            write(log_path, output)
+        if dfd is None:
+            own_dfd = open_hook_log_dir_fd(module, custom_log)
+            dfd = own_dfd
+        write_regular_no_follow(dfd, os.path.basename(log_path), output.encode("utf-8"))
     except OSError as e:
         if logged_run:
             err = f"gauntlet: cannot write the log {log_path}: {e}. The run does not count"
             sys.stderr.write(err + "\n")
             code, output = 2, output + "\n" + err
         else:
-            output += f"\ngauntlet: cannot write the hook log {log_path}: {e}"
-    if write_stamp and not excluded:
-        abs_log = os.path.abspath(log_path)
-        repo_common = real_git_common_dir() if code == 0 else None
-        if code == 0 and repo_common:
-            tree_after, inside = module_tree_state(module)
-            record_gate_stamp(abs_log, task, repo_common, module, code, output, tree_before, tree_after,
-                              inside and touched_since(module, started) is None)
-        else:
-            remove(stamp_path_for(abs_log))
+            output += f"\ngauntlet: cannot write the hook log {log_path}: {e}. The run does not count"
+            if code == 0:
+                code = 1
+    try:
+        if write_stamp and not excluded and dfd is not None:
+            abs_log = os.path.abspath(log_path)
+            repo_common = real_git_common_dir() if code == 0 else None
+            if code == 0 and repo_common:
+                tree_after, inside = module_tree_state(module)
+                try:
+                    record_gate_stamp(abs_log, task, repo_common, module, code, output, tree_before, tree_after,
+                                      inside and touched_since(module, started) is None,
+                                      log_dir_fd=dfd, raise_on_error=True)
+                except OSError as e:
+                    output += f"\ngauntlet: cannot write the hook stamp {stamp_path_for(log_path)}: {e}. The run does not count"
+                    code = 1
+            else:
+                try:
+                    unlink_no_follow(dfd, os.path.basename(stamp_path_for(abs_log)))
+                except OSError as e:
+                    output += f"\ngauntlet: cannot remove stale hook stamp {stamp_path_for(log_path)}: {e}"
+                    if code == 0:
+                        code = 1
+    finally:
+        if own_dfd is not None:
+            os.close(own_dfd)
     return code, log_path, output
 
 
@@ -22202,6 +22232,43 @@ def check_owned_0700_dir(path, uid):
     if stat.S_IMODE(st.st_mode) != 0o700:
         return f"{path} has permissions {oct(stat.S_IMODE(st.st_mode))} (expected 0o700)"
     return None
+
+
+def usable_cached_hook_log(path):
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    uid = os.getuid()
+    euid = os.geteuid() if hasattr(os, "geteuid") else uid
+    return stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and (euid == 0 or st.st_uid == uid)
+
+
+def open_hook_log_dir_fd(module, custom_log=None):
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if custom_log is not None:
+        return os.open(os.path.dirname(os.path.abspath(custom_log)) or ".", os.O_RDONLY | os.O_DIRECTORY | nofollow)
+    mod_path = module or "."
+    parent_fd = os.open(mod_path, os.O_RDONLY | os.O_DIRECTORY | (0 if mod_path == "." else nofollow))
+    try:
+        for comp in ("build", "gauntlet"):
+            mkdir_err = None
+            try:
+                os.mkdir(comp, 0o755, dir_fd=parent_fd)
+            except FileExistsError as e:
+                mkdir_err = e
+            try:
+                child_fd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | nofollow, dir_fd=parent_fd)
+            except OSError as open_err:
+                if mkdir_err is not None and open_err.errno == getattr(errno, "ENOTDIR", 20):
+                    raise mkdir_err from None
+                raise
+            os.close(parent_fd)
+            parent_fd = child_fd
+        return parent_fd
+    except BaseException:
+        os.close(parent_fd)
+        raise
 
 
 def open_default_log_dir_fd(base_dir, uid, mod_hash):

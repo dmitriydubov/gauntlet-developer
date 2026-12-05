@@ -87,7 +87,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
-- `gauntlet/config/checkstyle.xml` (4593 байт)
+- `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13577 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1484 байт)
@@ -6840,6 +6840,10 @@ max.distance=
         <module name="SimplifyBooleanExpression"/>
         <module name="SimplifyBooleanReturn"/>
         <module name="EqualsHashCode"/>
+        <!-- An import nothing uses. An import only Javadoc needs counts as used (processJavadoc, on by default).
+             Fully qualified class names in code are not caught by any Checkstyle rule: they stay with the review.
+             With scope=all old unused imports of the project fail the gate too. -->
+        <module name="UnusedImports"/>
         <!-- A number in the logic needs a name. -1, 0, 1, 2 and constant definitions are fine. -->
         <module name="MagicNumber">
             <property name="ignoreHashCodeMethod" value="true"/>

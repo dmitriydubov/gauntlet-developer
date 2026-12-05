@@ -57,6 +57,13 @@
   не запускаются; `--output`, `--ext-diff`, `--textconv` — отказ, как у прочих подкоманд); `--reviewer` печатает режим:
   `OK (сверено с git, база <ref>)`, `OK (только форма: вне git)`, при находках — тот же хвост, при неопределённой базе —
   `база не определена`, а в `--json` — поле `mode` (`git` | `form`).
+- **Checkstyle `UnusedImports` в шаблоне (`config/checkstyle.xml`):** до правок правила в `TreeWalker` не было, и в B1
+  (шаг 3) 4 из 6 замечаний `minor` ревью были неиспользуемыми импортами и полными именами классов. Теперь
+  `<module name="UnusedImports"/>` (с `processJavadoc` по умолчанию: импорт, нужный только Javadoc, считается
+  используемым) ловит неиспользуемый импорт в области `checkstyleGate`; полные имена классов в коде правилом Checkstyle
+  не ловятся и остаются ревью. **Последствия для установленных проектов:** в `scope=changed` правило проверяет только
+  изменённые файлы, а в `scope=all` (ночной прогон, выкат, `gauntlet (scope=all)`) старые неиспользуемые импорты дадут
+  красный `checkstyleGate` — до выката нужен шаг гигиены или правка импортов.
 
 ### Размеры затронутых файлов бандла
 
@@ -68,6 +75,7 @@
 | `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 25621 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
+| `gauntlet/config/checkstyle.xml` | 4593 | 4946 |
 | `gauntlet/subagents.md` | 94608 | 97293 |
 | `gauntlet/tools/report_check.py` | 128378 | 130894 |
 

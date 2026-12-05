@@ -1612,6 +1612,25 @@ class ChangedScope(GradleCase):
         self.assert_build(r, True)
         self.assertNotIn("SAXParseException", r.out)
 
+    def test_an_unused_import_in_scope_fails_checkstyle(self):
+        # revision 4.21.0, item 9: UnusedImports in the template; an import that only Javadoc names counts as used
+        # (processJavadoc, on by default)
+        fees = ("package com.example.service.domain;\n\n{imports}\n/** Fees; see {{@link Map}}. */\nclass Fees {{\n"
+                "    int fee(int amount) {{\n        return amount + 1;\n    }}\n}}\n")
+        self.project()
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.List;\nimport java.util.Map;\n"))
+        self.commit("an unused import")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, False)
+        self.assertIn("UnusedImports", r.out)
+        self.assertIn("Fees.java:3", r.out)
+        self.assertNotIn("Fees.java:4", r.out)
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.Map;\n"))
+        self.commit("the unused import removed")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, True)
+        self.assertNotIn("UnusedImports", r.out)
+
 
 class GateJvm(GradleCase):
 

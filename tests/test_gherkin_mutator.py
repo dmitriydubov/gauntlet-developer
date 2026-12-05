@@ -3150,6 +3150,59 @@ class LookupVerdictTest(Sandbox):
         self.assertEqual(1, code_c)
         self.assertNotIn(self.PROMO, kit.read(cache) if os.path.exists(cache) else "")
 
+    def test_f4_feature_path_matches_from_monorepo_parent_and_on_symlinked_feature(self):
+        jar_path = self.prepare_lookup_glue_and_lib()
+        feat_body = (
+            "# language: ru\nФункция: Промокоды\n\n"
+            "  Структура сценария: Некорректный промокод\n"
+            "    Когда клиент отправляет <случай>\n"
+            "    Примеры:\n      | случай |\n      | код с дефисом |\n"
+        )
+        # 1. CLI run from monorepo parent directory with --root service
+        write(self.path("service/features/promo.feature"), feat_body)
+        code_g, out_g = tool("generate", "--features", "service/features", "--out", "service/mutants",
+                             "--root", "service", cwd=self.dir)
+        self.assertEqual(0, code_g, out_g)
+        m_rows = [l.split("\t") for l in read_lines(self.path("service/mutants/manifest.tsv"))[1:] if l]
+        uses_ln = int([r[7] for r in m_rows if r[0] == "m1"][0])
+        frames = (
+            "app//com.example.acceptance.PromoInvalidCases.invalidPayload(PromoInvalidCases.java:3)",
+            "app//com.example.acceptance.PromoSteps.sendCase(PromoSteps.java:3)",
+            step_frame(uses_ln, "m1"),
+        )
+        write_results(self.path("service/results"), [
+            (control_name("c1", self.TITLE), PASSED), (control_name("z1", self.TITLE), PASSED),
+            (mutant_name(1, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", frames)),
+        ])
+        write(self.path("service/integrity-allowlist.txt"), "features/promo.feature:4 F4\n")
+        code_m, out_m = tool("verdict", "--mutants", "service/mutants", "--results", "service/results",
+                             "--glue", "glue", "--glue", jar_path, "--root", "service",
+                             "--allowlist", "integrity-allowlist.txt", cwd=self.dir)
+        self.assertEqual(0, code_m, out_m)
+        self.assertIn("1 lookup column(s) accepted by F4", self.summary(out_m))
+
+        # 2. Symlinked feature file: F4 matches the symlink path printed in GHERKIN LOOKUP diagnostics
+        write(self.path("shared/real_promo.feature"), feat_body)
+        os.makedirs(self.path("sym-features"), exist_ok=True)
+        os.symlink(os.path.join("..", "shared", "real_promo.feature"), self.path("sym-features/linked.feature"))
+        code_gs, out_gs = tool("generate", "--features", "sym-features", "--out", "sym-mutants",
+                               "--root", ".", cwd=self.dir)
+        self.assertEqual(0, code_gs, out_gs)
+        write_results(self.path("sym-results"), [
+            (control_name("c1", self.TITLE), PASSED), (control_name("z1", self.TITLE), PASSED),
+            (mutant_name(1, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", frames)),
+        ])
+        code_s1, out_s1 = tool("verdict", "--mutants", "sym-mutants", "--results", "sym-results",
+                               "--glue", "glue", "--glue", jar_path, "--root", ".", cwd=self.dir)
+        self.assertEqual(1, code_s1, out_s1)
+        self.assertIn("GHERKIN LOOKUP sym-features/linked.feature:4 ", out_s1)
+        write(self.path("sym-allowlist.txt"), "sym-features/linked.feature:4 F4\n")
+        code_s2, out_s2 = tool("verdict", "--mutants", "sym-mutants", "--results", "sym-results",
+                               "--glue", "glue", "--glue", jar_path, "--root", ".",
+                               "--allowlist", "sym-allowlist.txt", cwd=self.dir)
+        self.assertEqual(0, code_s2, out_s2)
+        self.assertIn("1 lookup column(s) accepted by F4", self.summary(out_s2))
+
 
 if __name__ == "__main__":
     unittest.main()

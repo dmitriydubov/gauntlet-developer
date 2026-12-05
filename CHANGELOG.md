@@ -98,7 +98,7 @@
 | `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 22133 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22278 | 22370 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
-| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32764 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32892 |
 
 ## Ревизия 4.19.0 — 2026-12-04
 

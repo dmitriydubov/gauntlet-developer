@@ -135,7 +135,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (32764 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (32892 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
@@ -34697,7 +34697,7 @@ final class GherkinVerdict {
                         + "  " + f[1] + ":" + f[2] + " \"" + f[3] + "\"");
             }
         }
-        Path normRoot = realPath(root == null ? Path.of(".") : root);
+        Path normRoot = (root == null ? Path.of(".") : root).toAbsolutePath().normalize();
         Path resolvedAllow = allowlistFile == null ? null
                 : (allowlistFile.isAbsolute() ? allowlistFile : normRoot.resolve(allowlistFile));
         List<Allow> allows = readAllowlist(resolvedAllow);
@@ -34706,7 +34706,9 @@ final class GherkinVerdict {
         for (ColumnKills ck : columns.values()) {
             if (ck.killed > 0 && ck.lookupKilled == ck.killed) {
                 Path fp = Path.of(ck.feature);
-                String relFeature = relative(normRoot, realPath(fp.isAbsolute() ? fp : normRoot.resolve(fp)));
+                Path resolvedFp = fp.isAbsolute() || Files.exists(fp, LinkOption.NOFOLLOW_LINKS)
+                        ? fp : normRoot.resolve(fp);
+                String relFeature = relative(normRoot, resolvedFp);
                 if (allowed(relFeature, ck.outline, "F4", allows)) {
                     lookupAllowed++;
                 } else {

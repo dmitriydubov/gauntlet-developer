@@ -54,7 +54,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 ## Манифест
 
-- `.claude/agents/checker.md` (8546 байт)
+- `.claude/agents/checker.md` (8833 байт)
 - `.claude/agents/hardener.md` (7330 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
@@ -76,7 +76,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4921 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4258 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4624 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6478 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (95423 байт)
+- `gauntlet/subagents.md` (96164 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -198,7 +198,10 @@ beats a long one that does not.
    (`/tmp/notes.txt`, `<clone>/src/test/java/…/ReproTest.java`), `./name` after `cd`, or the target of a redirection
    (`> /tmp/x.log`). A name without a directory that does not exist yet (`touch R.java`, `mkdir repro`,
    `cp a R.java`) and a path with a variable, a substitution or `~` (`$CLONE/…`, `"$tmp/x"`, `${TMPDIR:-/tmp}/x`,
-   `$(mktemp)`, `~/x`) count as a change of this repository and are refused.
+   `$(mktemp)`, `~/x`) count as a change of this repository and are refused. You never edit a tracked file, neither
+   in this tree nor in a copy or clone (no `sed -i`, no `sed >`, no `cp` over it): an experiment that needs such an
+   edit goes into the report as a patch (`diff -u`); the coordinator applies it with `git apply` in a separate copy
+   and runs it.
 6. **Start no subagents** and do not hand the card on.
 7. **Stop by the card:** when every item is covered and every claim is proved or listed as not checked, or when the
    card's budget is spent (the rest goes to «Не проверено» as исчерпан бюджет) - not at the first plausible answer.
@@ -5989,6 +5992,8 @@ hooks:
      `- опровергло бы: …; проверено: … → …`.
 - **Запрещено:** правки файлов и git, вызов сабагентов, вердикт «подтверждено» без собственного доказательства другой
   дорогой (при неуверенности — в «Не проверено»).
+- **Опыт с правкой:** карточка не правит отслеживаемые файлы ни в рабочем дереве, ни в копии; нужную правку опиши
+  патчем (`diff -u`) в отчёте — её применит координатор `git apply` в отдельной копии и прогонит сам.
 - **Остановка:** все пункты чек-листа разобраны или помечены в «Не проверено» с одной из трёх причин раздела 3.
 - **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
   `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
@@ -23824,6 +23829,9 @@ NEXT
      для нового файла (временный тест, воспроизведение) — клон `git clone --quiet --shared --no-checkout <корень>
      <каталог>` и `git -C <каталог> checkout --quiet --detach <ревизия>`: в рабочую копию того же репозитория роль
      только для чтения писать не может, guard судит её файлы как файлы проекта. `--tests` — только в копии.
+   - Карточка не правит отслеживаемые файлы ни в рабочем дереве, ни в копии (ни редактором, ни `sed`,
+     `cp` или перенаправлением). Опыт, которому нужна правка, она описывает патчем (`diff -u`) в отчёте;
+     применяет его координатор `git apply` в отдельной копии и прогоняет сам.
    - Ревьюер сессии — исключение: копия на коммите не содержит незакоммиченного кода задачи, поэтому он читает дерево
      сессии и может запустить в нём `./gradlew gauntletFast --continue` (`.claude/agents/reviewer.md`). Основной
      агент в это время ждёт, а Gradle пишет только в `build/` и `.gradle/`. Внешний маршрут ревьюера — в копии на
@@ -24049,7 +24057,9 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 ### 4.4. Опровергатель
 Цель — опровергнуть утверждения, не зная, кто и как их вывел (п. 2.5). Входы — утверждения без доказательств
 автора, ревизия, корень, дорога проверки; для утверждений об отсутствии — без найденных путей. Чек-лист: условие,
-при котором утверждение ложно; попытка его воспроизвести (в копии); источник другой дорогой. Запрещено: вывод
+при котором утверждение ложно; попытка его воспроизвести (в копии; карточка не правит отслеживаемые файлы:
+нужная для опыта правка — патчем `diff -u` в отчёте, его применяет координатор `git apply` в отдельной
+копии, п. 1.6); источник другой дорогой. Запрещено: вывод
 первого исполнителя. Вернуть по каждому: «подтверждено (доказательство другой дорогой) / опровергнуто (контрпример
 с доказательством) / не проверено (что пробовал и почему не вышло)». Опровергатель идёт только по новым несущим
 утверждениям шага: факт с `VALID`-записью реестра (п. 4.2) он повторно не опровергает.

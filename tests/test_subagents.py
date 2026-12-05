@@ -537,6 +537,19 @@ class Revision421(unittest.TestCase):
             self.assertIn(text, cycle)
         self.assertIn("строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним", agy.split("## 4.", 1)[1])
 
+    def test_item_4_a_card_never_edits_tracked_files_and_hands_a_patch(self):
+        rule_6 = flat(core_section(1).split("6. **Без правок", 1)[1].split("\n7. ", 1)[0])
+        card_4_4 = flat(core_section(4)).split("### 4.4.", 1)[1].split("### 4.5.", 1)[0]
+        refuter = flat(kit_text(os.path.join(AGY_AGENTS, "precheck-refuter", "agent.md")))
+        for doc in (rule_6, card_4_4, refuter):
+            self.assertIn("не правит отслеживаемые файлы", doc)
+            self.assertIn("`diff -u`", doc)
+            self.assertIn("`git apply`", doc)
+        self.assertIn("ни в рабочем дереве, ни в копии", rule_6)
+        checker = flat(kit_text(os.path.join(AGENTS, "checker.md")))
+        for text in ("You never edit a tracked file", "`diff -u`", "`git apply`"):
+            self.assertIn(text, checker)
+
 
 if __name__ == "__main__":
     unittest.main()

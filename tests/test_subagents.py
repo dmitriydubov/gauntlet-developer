@@ -523,6 +523,20 @@ class Revision421(unittest.TestCase):
                      "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям"):
             self.assertIn(text, agy)
 
+    def test_item_3_the_session_echoes_the_task_line_and_the_coordinator_checks_it(self):
+        prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])
+        intro = prompt.split("База — origin/", 1)[0]
+        self.assertIn("строку «Задача: <тема>, оценка <N> ч» из раздела «Задача»", intro)
+        self.assertIn("## Задача (Jira согласована, оценка <N> ч; заново не пиши)", prompt)
+        item_4 = flat(method_item("8.3", 4) or "")
+        for text in ("«Задача: <тема>, оценка <N> ч»", "сверяет", "промпт не дошёл", "передать промпт заново"):
+            self.assertIn(text, item_4)
+        agy = flat(kit_text(AGY_COORDINATOR))
+        cycle = agy.split("## 1. Цикл одной задачи", 1)[1].split("## 2.", 1)[0]
+        for text in ("«Задача: <тема>, оценка <N> ч»", "промпт не дошёл", "передать промпт заново"):
+            self.assertIn(text, cycle)
+        self.assertIn("строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним", agy.split("## 4.", 1)[1])
+
 
 if __name__ == "__main__":
     unittest.main()

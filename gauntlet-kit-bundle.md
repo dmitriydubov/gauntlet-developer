@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (24839 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (25338 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
@@ -5577,7 +5577,9 @@ if __name__ == "__main__":
    <вне-репо>/step-<N>.settings.json`) и запустив из `../step-<N>` без `--sandbox` (в отдельной VM/контейнере при
    необходимости изоляции): `agy --mode accept-edits --model … --effort high|xhigh --settings
    <вне-репо>/step-<N>.settings.json` (при возобновлении: `agy -c --settings <вне-репо>/step-<N>.settings.json`). Запиши
-   в план ветку и id беседы.
+   в план ветку и id беседы. Первым сообщением сессия выводит строку «Задача: <тема>, оценка <N> ч» (приложение D):
+   ты или владелец сверяете её с промптом. Нет строки или оценка другая — промпт не дошёл: сессию остановить
+   и передать промпт заново.
 6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду вне твоей сессии
    `agy -p "<решение>" --conversation <id> --settings <вне-репо>/step-<N>.settings.json` владелец использует, только когда
    сессия нигде не открыта интерактивно (без `--settings` выпадает слой `deny`).
@@ -5679,7 +5681,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 Во вводном абзаце приложения D:
 - строка статуса `SessionStart` → содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt` (нет его
   или старше 10 минут — `printenv GAUNTLET_GUARD` и работа по разделу 3 `GEMINI.md`; при `guard: off` не трогать набор,
-  `GEMINI.md` и `.agents/` без разрешения владельца);
+  `GEMINI.md` и `.agents/` без разрешения владельца); строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним;
 - чтение правил → работать по `GEMINI.md`, прочитать `gauntlet/CLAUDE.md` целиком (`GEMINI.md`, раздел 0) и
   `<модуль>/CLAUDE.md`;
 - на шаге 3 убрать `и повторно остановись на stop-hook-git-check.sh`: на остановке черновик фич не коммитить, ход просто

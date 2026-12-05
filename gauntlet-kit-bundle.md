@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (74606 байт)
+- `gauntlet/REFERENCE.md` (75311 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -3578,6 +3578,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
+- **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
+  инструмента записи уже самим символом: вместо шести знаков `\u00A0` в файл попадает U+00A0. В таком тексте
+  невидимый или спорный символ называй кодом (`U+00A0`). Если в файле нужен сам символ или его escape-запись —
+  вставляй из скрипта (`chr(0x00A0)`, `'\\u00A0'`) и проверяй байты (`od -c`, `grep -P '\x{00A0}'`).
 
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 

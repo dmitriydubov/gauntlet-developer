@@ -583,6 +583,15 @@ class Revision421(unittest.TestCase):
         agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[1].split(" 3. ", 1)[0]
         self.assertIn("для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR", agy)
 
+    def test_item_7_invisible_characters_are_named_by_code_and_inserted_from_a_script(self):
+        env = flat(kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        backslash = chr(92)
+        for text in ("невидимый или спорный символ называй кодом (`U+00A0`)", "вставляй из скрипта",
+                     "`chr(0x00A0)`", "`'" + backslash * 2 + "u00A0'`", "`od -c`",
+                     "`grep -P '" + backslash + "x{00A0}'`"):
+            self.assertIn(text, env)
+        self.assertNotIn(chr(0xA0), kit_text("gauntlet/REFERENCE.md"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -191,14 +191,19 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(java_oversized, {})
         self.assertEqual(gradle_oversized, {})
 
+    def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
+        self.assertNotIn("GAUNTLET_GUARD", os.environ)
+        self.assertNotIn("GAUNTLET_STOP_HOOK", os.environ)
+
     def test_small_repo_fixes_run_py_build_symlink_pmd_and_arch_policy(self):
         env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
         r = subprocess.run(
             [sys.executable, os.path.join(kit.REPO, "tests", "run.py"), "--fast",
-             "-k", "test_agy_hooks_json_multi_workspace_routing_and_missing_guard_fail_closed"],
+             "-k", "test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
         )
         self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("Ran 1 test", r.stdout)
         sec1 = kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0]
         for needle in ("O_NOFOLLOW", "cannot write the hook log", "The run does not count"):
             self.assertIn(needle, sec1)

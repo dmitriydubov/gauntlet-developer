@@ -2403,8 +2403,11 @@ class VerifyGreenHookState(StampCase):
     """Revision 4.20.0, item 2: --verify-green trusts only logged-green records in .git/gauntlet-hook."""
 
     def cli_vg(self, p, *args, cwd=None, **extra_env):
+        gate = kit.stop_gate()
         clean = {k: v for k, v in os.environ.items()
-                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "CLAUDE_PROJECT_DIR", "XDG_RUNTIME_DIR")}
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "CLAUDE_PROJECT_DIR",
+                              "XDG_RUNTIME_DIR", "CLAUDE_CODE_REMOTE")
+                 and not gate.GRADLE_ENVIRONMENT.match(k)}
         clean.update(PYTHONDONTWRITEBYTECODE="1", **extra_env)
         return subprocess.run(
             [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
@@ -2535,6 +2538,18 @@ class VerifyGreenHookState(StampCase):
         r_vg = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", sym_log, XDG_RUNTIME_DIR=xdg)
         self.assertEqual(r_vg.returncode, 0, r_vg.stdout + r_vg.stderr)
         self.assertIn(sym_log, r_vg.stdout)
+
+    def test_cli_vg_isolates_inherited_gradle_environment(self):
+        p = self.project()
+        xdg = self.subdir("xdg-env")
+        os.chmod(xdg, 0o700)
+        log = os.path.join(self.tmp.name, "env-fast.log")
+        with mock.patch.dict(os.environ, {"GAUNTLET_GRADLE_ARGS": "-Pfoo=1", "ORG_GRADLE_PROJECT_bar": "2"}):
+            self.assertEqual(self.cli_vg(p, "--run-logged", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg).returncode, 0)
+            self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                         GAUNTLET_GRADLE_ARGS="-Pfoo=1", XDG_RUNTIME_DIR=xdg).returncode, 1)
+            self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                         ORG_GRADLE_PROJECT_bar="2", XDG_RUNTIME_DIR=xdg).returncode, 1)
 
 
 if __name__ == "__main__":

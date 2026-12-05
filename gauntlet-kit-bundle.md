@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (128378 байт)
+- `gauntlet/tools/report_check.py` (130894 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -38129,9 +38129,11 @@ What it checks:
      prints for a file; a path in a worktree of the repository, such as the external route's copy, is read at the
      revision too when the revision has the file): each «…» group is one source line or a verbatim part of it that
      does not cut a word or a number of the line at either end («1» is not a part of «12»); "…" inside a group
-     marks an omitted part of that line, also at its start or end; whitespace does not count; bare «…» groups quote
-     nothing; the groups are consecutive and the first is within two lines of the stated one (a shift is reported
-     as a correction with the actual line). «рабочее дерево» reads the file on disk, and so does a path outside the
+     marks an omitted part of that line, also at its start or end; whitespace does not count; a \\uXXXX or
+     \\UXXXXXXXX escape counts as the character it names, in the quote and in the line (an escaped
+     backslash, \\\\u0041, stays); bare «…» groups quote nothing; the groups are
+     consecutive and the first is within two lines of the stated one (a shift is reported as a correction with the
+     actual line). «рабочее дерево» reads the file on disk, and so does a path outside the
      repository (absolute or with `../`) if it is a regular file - its lines are never printed. The same holds for
      the `проверено:` part of «опровергло бы:» when it names a `path:line`, or a command with its exit code, and
      quotes the result in «…» (a paraphrase of the result goes without «…»);
@@ -38158,7 +38160,9 @@ in; with no base that is a commit the report is not accepted. A base the report 
 its merge-base with HEAD is not the configured base's, that is a gap. In every form M is the actual count of changed
 paths. The compact form: sha256 is the actual digest, since is an ancestor of HEAD and K is its changed_since. «N из N
 — <paths>»: the paths are exactly the changed ones. N < M: «не прочитаны» names M - N of the changed paths, and the
-read paths, when they are listed before it, are all the others. Outside git only the form is checked. Exit code 0 -
+read paths, when they are listed before it, are all the others. Outside git only the form is checked. The verdict line
+names the mode - «OK (сверено с git, база <ref>)» or «OK (только форма: вне git)», the gaps likewise; --json gives it as
+"mode": "git" | "form". Exit code 0 -
 accepted, 1 - gaps, 2 - usage error.
 
 Hook mode reads the PreToolUse (`SubagentHandback`, `agent_type == "checker"`) or SubagentStop event from stdin and
@@ -38231,6 +38235,30 @@ BARE = "группы «…» без текста ничего не цитиру�
 def squeeze(text):
     """Whitespace does not count (section 3): compare texts with every whitespace character removed."""
     return "".join(text.split())
+
+
+# \uXXXX or \UXXXXXXXX after an even number of backslashes (none, or escaped backslashes): «\\u0041» stays as written
+UNICODE_ESCAPE = re.compile(r"(?<!\\)((?:\\\\)*)\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))")
+
+
+def unescape_unicode(text):
+    """The escapes \\uXXXX and \\UXXXXXXXX as the characters they name, so that a quote with the character matches a
+    source line with its escape and the other way round (an agent CLI passes an escape in a tool parameter as the
+    character itself). A surrogate pair of two \\u escapes is one character; a lone surrogate or a code point past
+    U+10FFFF stays as written."""
+    if "\\" not in text:
+        return text
+
+    def one(m):
+        code = int(m.group(2) or m.group(3), 16)
+        if code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+            return m.group(0)
+        return m.group(1) + chr(code)
+
+    pair = re.compile(r"(?<!\\)((?:\\\\)*)\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})")
+    text = pair.sub(lambda m: m.group(1) + chr(0x10000 + ((int(m.group(2), 16) - 0xD800) << 10)
+                                               + (int(m.group(3), 16) - 0xDC00)), text)
+    return UNICODE_ESCAPE.sub(one, text)
 
 
 def short(text, limit=120):
@@ -38798,8 +38826,9 @@ class Repo:
 # ------------------------------------------------------------------------------------------------- quote matching
 
 def fragments(text):
-    """A «…» group squeezed: "…" inside it marks an omitted part of the line, the rest is verbatim and in order."""
-    return tuple(squeeze(part) for part in text.split("…"))
+    """A «…» group squeezed: "…" inside it marks an omitted part of the line, the rest is verbatim and in order.
+    Unicode escapes count as the characters they name (unescape_unicode), on both sides of the comparison."""
+    return tuple(squeeze(unescape_unicode(part)) for part in text.split("…"))
 
 
 def wordish(ch):
@@ -38813,6 +38842,7 @@ class Line:
     __slots__ = ("raw", "text", "gaps")
 
     def __init__(self, raw):
+        raw = unescape_unicode(raw)        # as fragments() reads a group: an escape is the character it names
         self.raw, self.text, self.gaps = raw, squeeze(raw), None
 
     def edge(self, i):
@@ -39092,7 +39122,7 @@ def denied_short(words, letters):
     return None
 
 
-GIT_SUBCOMMANDS = ("grep", "show", "log", "ls-files", "rev-parse", "cat-file", "blame", "status")
+GIT_SUBCOMMANDS = ("grep", "show", "log", "diff", "ls-files", "rev-parse", "cat-file", "blame", "status")
 # options of the allowed subcommands that write a file (--output; --remerge-diff writes temporary objects into
 # .git/objects and leaves them when the re-run is stopped), run an external diff, grep, textconv or filter program
 # (--ext-diff, --ext-grep, --textconv, --filters), a pager (--open-files-in-pager, -O of git grep) or gpg
@@ -39584,8 +39614,14 @@ def runnable(command, root, repo=None):
         return [found, "-I", "-B", trusted_path, "--repo", real_root, *script_args], None
     if program == "git":
         # log.diffMerges=remerge in a config would make `git log -m` write temporary objects, as --remerge-diff does;
-        # diff.<driver>.textconv in a config runs an external converter on show, log, blame and grep unless disabled
-        tail = [args[0], "--no-textconv", *args[1:]] if args[0] in ("show", "log", "blame", "grep") else args
+        # diff.<driver>.textconv in a config runs an external converter on show, log, blame, grep and diff unless
+        # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled
+        if args[0] == "diff":
+            tail = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
+        elif args[0] in ("show", "log", "blame", "grep"):
+            tail = [args[0], "--no-textconv", *args[1:]]
+        else:
+            tail = args
         return [found, "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
                 "-c", "log.diffMerges=separate", *tail], None
     if program == "rg":
@@ -40511,18 +40547,25 @@ def main(argv=None):
     repo_path = opts.repo if repo_explicit else "."
     if opts.reviewer:
         if not repo_explicit:
-            gaps = reviewer_report_gaps(text, ".")
+            checked = reviewer_repo(".")            # what reviewer_report_gaps(text, ".") checks against
         elif not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
         else:
-            gaps = reviewer_gaps(text, repo_path=reviewer_repo(repo_path) or repo_path)
-        if opts.json:
-            print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
-                             ensure_ascii=False, indent=2))
-        elif gaps:
-            print("report_check (--reviewer): " + "; ".join(gaps))
+            checked = reviewer_repo(repo_path) or repo_path
+        gaps = reviewer_gaps(text, repo_path=checked)
+        # the mode is printed with the verdict: an OK of the form alone (outside git) is not an OK against git
+        if checked:
+            base, _ = _reviewer_base(checked)
+            mode, how = "git", f"сверено с git, база {base or 'не определена'}"
         else:
-            print("report_check (--reviewer): OK")
+            mode, how = "form", "только форма: вне git"
+        if opts.json:
+            print(json.dumps({"report": opts.report, "ok": not gaps, "mode": mode, "gaps": gaps,
+                              "exit_code": 0 if not gaps else 1}, ensure_ascii=False, indent=2))
+        elif gaps:
+            print("report_check (--reviewer): " + "; ".join(gaps) + f" ({how})")
+        else:
+            print(f"report_check (--reviewer): OK ({how})")
         return 0 if not gaps else 1
     if not os.path.isdir(repo_path):
         return usage(opts, f"--repo {repo_path}: нет такого каталога")

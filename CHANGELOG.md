@@ -23,22 +23,32 @@
   фичу в кэш проверенных (разрешение человека — `<путь>:<строка структуры> F4` в `integrity-allowlist.txt`); строка
   выносится в краткие сводки Stop-хука и `--run-logged`, а правило добавлено в `specifier`, `hardener`, `reviewer` обоих
   адаптеров, `CLAUDE.md` и `REFERENCE.md`.
+- **`--verify-green` проверяет только запись каталога состояния хука (`stop_gate.py`, `REFERENCE.md`, роли `reviewer`):**
+  до правок `--verify-green` доверял соседнему штампу `<лог>.stamp.json` вне репозитория (поля штампа агент того же
+  пользователя мог вычислить и записать сам), а также логу Stop-хука `build/gauntlet/<задача>-hook.log` и прогону другого
+  связанного `worktree` того же коммита. Теперь `--verify-green <задача>` только читает существующий каталог состояния
+  `.git/gauntlet-hook` (не создавая его), ищет запись `logged-green-<задача>-<модуль>-<тег>.json` этой или покрывающей задачи
+  (`gauntlet` для `gauntletFast`) с совпадающими `exit_code == 0`, модулем, `repo_common`, отпечатком дерева и окружением
+  Gradle (`gradle_environment`), а затем через `read_regular_no_follow` сверяет `log_sha256` записи с кандидатами (`--log` и
+  путь по умолчанию той задачи, чья запись подошла). Штамп рядом с логом и `build/gauntlet/<задача>-hook.log` больше не
+  принимаются: проверяется только прогон `--run-logged` этой рабочей копии (после прогона самого Stop-хука или в связанном
+  `worktree` без своего `--run-logged` возвращается код `1`, и `reviewer` запускает `--run-logged gauntletFast`).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.19.0), байт | Стало (4.20.0), байт |
 |---|---:|---:|
 | `.claude/agents/hardener.md` | 6752 | 7182 |
-| `.claude/agents/reviewer.md` | 16953 | 17126 |
+| `.claude/agents/reviewer.md` | 16953 | 17149 |
 | `.claude/agents/specifier.md` | 6780 | 7038 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 71561 |
+| `gauntlet/REFERENCE.md` | 69979 | 72290 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4595 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 5410 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 5514 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 3620 |
 | `gauntlet/config/integrity-allowlist.txt` | 1141 | 1457 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
-| `gauntlet/hooks/stop_gate.py` | 100543 | 100612 |
+| `gauntlet/hooks/stop_gate.py` | 100543 | 101352 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
 | `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
 | `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 18923 |

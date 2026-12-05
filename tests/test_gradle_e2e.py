@@ -2740,12 +2740,18 @@ class GateRan(GradleCase):
         self.assertEqual(r_acc.code, 2, r_acc)
         self.assertIn("acceptanceTest FAILED", r_acc.out)
 
-        # 3. Fix acceptance step (keeping a real change vs SessionStart) -> both stages pass and --verify-green succeeds
+        # 3. Fix acceptance step (keeping a real change vs SessionStart) -> Stop hook passes (verify-green 1), --run-logged -> 0
         self.file(GLUE + "DiscountSteps.java", "// verified\n" + (DISCOUNT_STEPS % "assertEquals(expected, total)"))
         r_ok = self.stops()
         self.assertEqual(r_ok.code, 0, r_ok)
+        r_ver_stop = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
+                              "--verify-green", "gauntletFast"], cwd=self.lab)
+        self.assertEqual(r_ver_stop.code, 1, r_ver_stop)
+        r_logged = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
+                            "--run-logged", "gauntletFast"], cwd=self.lab, env=kit.java_env())
+        self.assertEqual(r_logged.code, 0, r_logged)
         r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
-                         "--verify-green", "gauntletFast"], cwd=self.lab)
+                         "--verify-green", "gauntletFast"], cwd=self.lab, env=kit.java_env())
         self.assertEqual(r_ver.code, 0, r_ver)
 
 

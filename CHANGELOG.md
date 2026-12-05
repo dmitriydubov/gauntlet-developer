@@ -94,7 +94,7 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
 | `gauntlet/config/checkstyle.xml` | 4593 | 4946 |
 | `gauntlet/config/integrity-allowlist.txt` | 1484 | 1782 |
-| `gauntlet/subagents.md` | 94608 | 97729 |
+| `gauntlet/subagents.md` | 94608 | 97920 |
 | `gauntlet/tools/IntegrityCheck.java` | 80065 | 80959 |
 | `gauntlet/tools/TestCensus.java` | 37511 | 38271 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22370 | 22845 |

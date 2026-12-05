@@ -586,6 +586,11 @@ class Revision421(unittest.TestCase):
             self.assertIn(text, item_2_6)
         turbo = flat(kit_text(CORE).split("### Режим Турбо", 1)[1].split("## 6.", 1)[0])
         self.assertIn("рекомендует его по классу риска (п. 2.6) — для «высокий» включить", turbo)
+        self.assertIn("Турбо: on (grok, reviewer=on|off) | off", turbo)
+        self.assertIn("только при `reviewer=on` из промпта", turbo)
+        self.assertIn("`Турбо: on (grok, reviewer=off)`", turbo)
+        prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])
+        self.assertIn("- Турбо: on (grok, reviewer=on|off) | off", prompt)
         item_32 = flat(method_item("1.1", 32) or "")
         item_2 = flat(method_item("8.3", 2) or "")
         for doc in (item_32, item_2):

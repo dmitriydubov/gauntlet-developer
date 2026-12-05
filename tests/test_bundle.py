@@ -191,6 +191,28 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(java_oversized, {})
         self.assertEqual(gradle_oversized, {})
 
+    def test_small_repo_fixes_run_py_build_symlink_pmd_and_arch_policy(self):
+        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        r = subprocess.run(
+            [sys.executable, os.path.join(kit.REPO, "tests", "run.py"), "--fast",
+             "-k", "test_agy_hooks_json_multi_workspace_routing_and_missing_guard_fail_closed"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout)
+        sec1 = kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0]
+        for needle in ("O_NOFOLLOW", "cannot write the hook log", "The run does not count"):
+            self.assertIn(needle, sec1)
+        pmd = kit.read(self.files["gauntlet/config/pmd-ruleset.xml"])
+        self.assertNotIn("Getters, setters, equals/hashCode/toString and overridden methods are not counted", pmd)
+        for needle in ("get*", "set*", "is*", "at most one statement"):
+            self.assertIn(needle, pmd)
+        arch = kit.read(self.files["gauntlet/config/architecture.properties"])
+        m = re.search(r"(?m)^forbidden\.domain=(.*)$", arch)
+        self.assertIsNotNone(m)
+        forbidden = {item.strip() for item in m.group(1).split(",") if item.strip()}
+        self.assertIn("com.fasterxml.jackson..", forbidden)
+        self.assertIn("tools.jackson..", forbidden)
+
 
 class RevisionMarks(unittest.TestCase):
     """The same revision in every document, and the changelog's size table equal to the manifest."""

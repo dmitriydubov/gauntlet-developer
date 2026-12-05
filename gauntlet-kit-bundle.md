@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (73544 байт)
+- `gauntlet/REFERENCE.md` (74082 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -86,13 +86,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (23811 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
-- `gauntlet/config/architecture.properties` (1420 байт)
+- `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13577 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1457 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
-- `gauntlet/config/pmd-ruleset.xml` (11398 байт)
+- `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
@@ -3564,6 +3564,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity (`gauntlet/adapters/antigravity/`, `GEMINI.md`)
   гейт запускается без ухода в фон с числовым `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`) и ожиданием завершения
   фоновой задачи через `manage_task` (`status`).
+- **Каталог `<module>/build` не может быть символической ссылкой.** С ревизии 4.19.0 Stop-хук открывает
+  `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
+  прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
+  рабочую копию.
 
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 
@@ -6701,7 +6705,7 @@ allowed.infrastructure=application,domain
 
 # forbidden.<component> = outside packages it must not touch (ArchUnit package syntax).
 # Keeps the domain free of framework, persistence and transport details.
-forbidden.domain=org.springframework..,jakarta.persistence..,org.hibernate..,com.fasterxml.jackson..
+forbidden.domain=org.springframework..,jakarta.persistence..,org.hibernate..,com.fasterxml.jackson..,tools.jackson..
 forbidden.application=org.springframework.web..,jakarta.persistence..
 
 # Fail on dependency cycles between components.
@@ -7089,7 +7093,7 @@ gate.java.version=21
     <!-- ===== design (SOLID smells) ===== -->
     <!-- Single responsibility: too much state and behaviour in one class (WMC >= 47, ATFD > 5, TCC < 1/3). -->
     <rule ref="category/java/design.xml/GodClass"/>
-    <!-- Getters, setters, equals/hashCode/toString and overridden methods are not counted. -->
+    <!-- Only get*/set*/is* methods with at most one statement in their body are excluded; equals/hashCode/toString and overrides count. -->
     <rule ref="category/java/design.xml/TooManyMethods">
         <properties>
             <property name="maxmethods" value="12"/>

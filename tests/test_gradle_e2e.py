@@ -1913,6 +1913,18 @@ class ArchPolicy(GradleCase):
             self.assert_build(r, False)
             self.assertIn("forbids domain -> [java.lang..]", r.out)
 
+    def test_shipped_forbidden_domain_rejects_jackson_3_tools_jackson_imports(self):
+        self.project()
+        self.file("src/main/java/tools/jackson/databind/JsonNode.java",
+                  "package tools.jackson.databind;\npublic class JsonNode {}\n")
+        self.file(DOMAIN + "Orders.java",
+                  "package com.example.service.domain;\nimport tools.jackson.databind.JsonNode;\n"
+                  "public class Orders {\n    public int total(int sum, int discount) {\n"
+                  "        JsonNode unused = new JsonNode();\n        return unused == null ? 0 : sum - discount;\n    }\n}\n")
+        r = self.gradle("archTest")
+        self.assert_build(r, False)
+        self.assertIn("tools.jackson..", r.out)
+
 
 CENSUS_DEPENDENCIES = """dependencies {
     testImplementation 'junit:junit:4.13.2'

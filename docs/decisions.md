@@ -4268,3 +4268,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   эндпоинтов); в `hardener` и `reviewer` ожидание другого потока доказывают защёлки, барьеры или Awaitility без зависимости от
   порядка потоков (`Thread.sleep` и короткий `get(…)` — `minor`, при ложном зелёном — `major`; механическое предупреждение в
   `IntegrityCheck` отложено в `4.21.0`).
+- **4.20.5. Снятие `GAUNTLET_GUARD`/`GAUNTLET_STOP_HOOK` в `tests/run.py`, ссылка `build` в `REFERENCE.md`, комментарий `TooManyMethods` и `tools.jackson..` в `forbidden.domain` (`contract.md`, п. 5).**
+  При запуске `python3 tests/run.py` из админ-окружения с `GAUNTLET_GUARD=off` переменная наследовалась дочерним процессом в
+  `test_agy_hooks.py` (`ws-broken`) и ложно давала `allow` вместо fail-closed `deny`: теперь `tests/run.py` удаляет
+  `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` из `os.environ` в начале `main()`. В раздел 1 `REFERENCE.md` добавлено пояснение, что
+  `<module>/build` не может быть символической ссылкой (`O_NOFOLLOW` с 4.19.0 в `open_hook_log_dir_fd` отвергает ссылку с
+  `cannot write the hook log … The run does not count`; переносить на другой диск нужно всю рабочую копию). Комментарий к
+  `TooManyMethods` в `gauntlet/config/pmd-ruleset.xml` сверен с `category/java/design.xml` внутри `pmd-java-7.27.0.jar`: XPath
+  исключает только методы `get*`/`set*`/`is*` с `count(Block/*) <= 1` (`equals`, `hashCode`, `toString` и переопределения
+  считаются). В шаблон `gauntlet/config/architecture.properties` (`forbidden.domain`) добавлен пакет `tools.jackson..` для
+  Jackson 3 в Spring Boot 4 (`install.sh` и обновление набора в установленных проектах проектный `architecture.properties` не
+  перезаписывают).

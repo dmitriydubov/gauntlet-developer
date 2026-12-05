@@ -59,6 +59,15 @@
   новая глобальная конфигурация сериализации/обработчика ошибок — находка `reviewer` класса «правило» со списком затронутых
   эндпоинтов); в `hardener` и `reviewer` обоих адаптеров — доказательство ожидания потока защёлками, барьерами или Awaitility
   без зависимости от порядка потоков (`Thread.sleep` и короткий `get(…)` — дефект `minor`, при ложном зелёном — `major`).
+- **Мелкие правки репозитория и шаблонов (`tests/run.py`, `REFERENCE.md`, `pmd-ruleset.xml`, `architecture.properties`):**
+  до правок запуск `tests/run.py` с выставленной `GAUNTLET_GUARD=off` ложно ронял тест fail-closed прослойки `agy_hooks.py`,
+  в `REFERENCE.md` не отмечался отказ `O_NOFOLLOW` на ссылке `<модуль>/build`, комментарий к `TooManyMethods` в
+  `pmd-ruleset.xml` ошибочно обещал пропуск `equals`/`hashCode`/`toString` и переопределённых методов, а шаблон
+  `forbidden.domain` в `architecture.properties` закрывал только Jackson 2 (`com.fasterxml.jackson..`). Теперь `tests/run.py`
+  снимает `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` до запуска тестов, раздел 1 `REFERENCE.md` описывает запрет ссылки на месте
+  `<модуль>/build` (обход — вся рабочая копия на целевом диске), комментарий `TooManyMethods` приведён к фактическому XPath
+  `pmd-java` `7.27.0` (не считаются только `get*`/`set*`/`is*` не более чем с одним оператором в теле), а в `forbidden.domain`
+  добавлен `tools.jackson..` (Jackson 3 в Spring Boot 4; установленная конфигурация проектов при обновлении набора не меняется).
 
 ### Размеры затронутых файлов бандла
 
@@ -68,7 +77,7 @@
 | `.claude/agents/reviewer.md` | 16953 | 17983 |
 | `.claude/agents/specifier.md` | 6780 | 7595 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 73544 |
+| `gauntlet/REFERENCE.md` | 69979 | 74082 |
 | `gauntlet/subagents.md` | 93628 | 94547 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
@@ -78,8 +87,10 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4822 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 6478 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4356 |
+| `gauntlet/config/architecture.properties` | 1420 | 1436 |
 | `gauntlet/config/gauntlet.properties` | 13215 | 13577 |
 | `gauntlet/config/integrity-allowlist.txt` | 1141 | 1457 |
+| `gauntlet/config/pmd-ruleset.xml` | 11398 | 11443 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
 | `gauntlet/hooks/stop_gate.py` | 100543 | 101352 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |

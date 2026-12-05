@@ -2101,6 +2101,11 @@ class ReviewerGitTest(unittest.TestCase):
     def test_json_gives_the_mode(self):
         true = self.by_base(self.main_m, self.main_sha)
         for cwd, mode in ((self.repo, "git"), (self.outside, "form")):
+            if cwd == self.outside and subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"], cwd=self.outside, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode == 0:
+                self.skipTest(f"{self.outside} lies inside a git work tree")
             with self.subTest(mode=mode):
                 self.counter += 1
                 path = kit.write(os.path.join(self.reports, f"json-{self.counter}.md"),

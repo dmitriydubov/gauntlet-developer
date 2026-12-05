@@ -25,7 +25,8 @@ CLASSES = kit.classes()
 TOOL = os.path.join(KIT, "gauntlet", "tools", "GherkinMutator.java")
 
 HEADER = "id\tfeature\tline\tscenario\tkey\toriginal\tmutated"                    # a manifest as older generators wrote it
-GENERATED_HEADER = HEADER + "\tuses"     # + the line of the first step that uses the mutated column
+USES_HEADER = HEADER + "\tuses"                                                   # 8-column manifest (pre-4.20.0)
+GENERATED_HEADER = USES_HEADER + "\toutline\tuses_kind"                           # + outline line and first-use step kind
 FEATURE = "features/doubling.feature"
 SCENARIO = "The price is doubled"
 ENGINE = "io.cucumber.junit.platform.engine.CucumberTestEngine"
@@ -439,7 +440,7 @@ class WhereItFailed(Sandbox):
     value or a later one, in a row that can be repeated in one run."""
 
     def manifest_with_uses(self, uses, controls=("c1",)):
-        rows = [GENERATED_HEADER, "\t".join(["m1", FEATURE, "11", SCENARIO, "price", "5", "9", str(uses)])]
+        rows = [USES_HEADER, "\t".join(["m1", FEATURE, "11", SCENARIO, "price", "5", "9", str(uses)])]
         rows += ["\t".join([c, FEATURE, "11", SCENARIO, "(control)", "", "", ""]) for c in controls]
         write(os.path.join(self.mutants, "manifest.tsv"), "\n".join(rows) + "\n")
 
@@ -903,7 +904,7 @@ class RunOrderTest(Sandbox):
 
     def setUp(self):
         super().setUp()
-        rows = [GENERATED_HEADER] + ["\t".join([m, FEATURE, "11", SCENARIO, "price", "5", "9", "4"]) for m in ("m1", "m2")]
+        rows = [USES_HEADER] + ["\t".join([m, FEATURE, "11", SCENARIO, "price", "5", "9", "4"]) for m in ("m1", "m2")]
         rows += ["\t".join([c, FEATURE, "11", SCENARIO, "(control)", "", "", ""]) for c in ("c1", "z1")]
         write(os.path.join(self.mutants, "manifest.tsv"), "\n".join(rows) + "\n")
 
@@ -1094,7 +1095,7 @@ class RunOrderTest(Sandbox):
             return "".join(json.dumps(e) + "\n" for e in evs)
 
         # Single-mutant manifest (firstUse = line 4)
-        rows = [GENERATED_HEADER,
+        rows = [USES_HEADER,
                 "\t".join(["m1", FEATURE, "11", SCENARIO, "price", "5", "9", "4"]),
                 "\t".join(["c1", FEATURE, "11", SCENARIO, "(control)", "", "", ""]),
                 "\t".join(["z1", FEATURE, "11", SCENARIO, "(control)", "", "", ""])]
@@ -1218,11 +1219,13 @@ class GenerateTest(Sandbox):
         self.assertEqual(["c1.feature", "c2.feature"], sorted(f for f in os.listdir(self.mutants) if f < "m"))
         rows = self.manifest()
         self.assertEqual(["m1", "m2", "m3", "m4", "c1", "z1", "c2", "z2"], [r[0] for r in rows])
-        self.assertEqual(["c1", FEATURE, "11", SCENARIO, "(control)", "", "", ""], rows[4])
-        self.assertEqual(["z1", FEATURE, "11", SCENARIO, "(control)", "", "", ""], rows[5])
-        self.assertEqual(["c2", FEATURE, "12", SCENARIO, "(control)", "", "", ""], rows[6])
+        self.assertEqual(["c1", FEATURE, "11", SCENARIO, "(control)", "", "", "", "", ""], rows[4])
+        self.assertEqual(["z1", FEATURE, "11", SCENARIO, "(control)", "", "", "", "", ""], rows[5])
+        self.assertEqual(["c2", FEATURE, "12", SCENARIO, "(control)", "", "", "", "", ""], rows[6])
         # the line of the first step that uses the column: <price> in a step's text, <result> in its data table
-        self.assertEqual([("price", "4"), ("result", "5"), ("price", "4"), ("result", "5")], [(r[4], r[7]) for r in rows[:4]])
+        self.assertEqual([("price", "4", "3", "action"), ("result", "5", "3", "outcome"),
+                          ("price", "4", "3", "action"), ("result", "5", "3", "outcome")],
+                         [(r[4], r[7], r[8], r[9]) for r in rows[:4]])
         self.assertEqual(GENERATED_HEADER, read_lines(os.path.join(self.mutants, "manifest.tsv"))[0])
         z2 = read_lines(os.path.join(self.mutants, "z2.feature"))
         c2 = read_lines(os.path.join(self.mutants, "c2.feature"))
@@ -2928,6 +2931,207 @@ public class XmlDriver {{
         by_key_after_red = {r[0]: (float(r[1]), int(r[2])) for r in
                             (x.split("\t") for x in kit.read(std_timings).splitlines() if x)}
         self.assertAlmostEqual(4.0, by_key_after_red["features/beta.feature"][0], places=3)
+
+
+class LookupVerdictTest(Sandbox):
+    """Revision 4.20.0, item 1: GHERKIN LOOKUP verdict for Examples columns that select prepared data in glue."""
+
+    PROMO = "features/promo.feature"
+    TITLE = "Некорректный промокод"
+    compile_glue = WhereItFailed.compile_glue
+    javac = WhereItFailed.javac
+    run_verdict = WhereItFailed.run_verdict
+
+    def test_generator_writes_outline_line_and_step_kind_for_en_and_ru_conjunctions(self):
+        write(self.path("features/ru.feature"), """# language: ru
+Функция: Промокоды
+
+  Структура сценария: Контекст с первого И и продолжения после Когда
+    И подготовлен магазин <shop>
+    Когда клиент передаёт <first>
+    И добавляет <second>
+    Но указывает <third>
+    * подтверждает <fourth>
+    Тогда ответ равен <status>
+
+    Примеры:
+      | shop | first | second | third | fourth | status |
+      | M1   | A1    | B2     | C3    | D4     | 400    |
+""")
+        write(self.path("features/en.feature"), """Feature: English steps
+
+  Scenario Template: Conjunctions inherit previous kind
+    * initial <init>
+    Given context <ctx>
+    When action <act>
+    And next <nxt>
+    But alt <alt>
+    Then out <out>
+    * check <chk>
+
+    Scenarios:
+      | init | ctx | act | nxt | alt | out | chk |
+      | 1    | 2   | 3   | 4   | 5   | 6   | 7   |
+""")
+        code, out = self.generate()
+        self.assertEqual(0, code, out)
+        by_feat_key = {(r[1], r[4]): (r[8], r[9]) for r in self.manifest() if r[4] != "(control)"}
+        self.assertEqual(("4", "context"), by_feat_key[("features/ru.feature", "shop")])
+        self.assertEqual(("4", "action"), by_feat_key[("features/ru.feature", "first")])
+        self.assertEqual(("4", "action"), by_feat_key[("features/ru.feature", "second")])
+        self.assertEqual(("4", "action"), by_feat_key[("features/ru.feature", "third")])
+        self.assertEqual(("4", "action"), by_feat_key[("features/ru.feature", "fourth")])
+        self.assertEqual(("4", "outcome"), by_feat_key[("features/ru.feature", "status")])
+        self.assertEqual(("3", "context"), by_feat_key[("features/en.feature", "init")])
+        self.assertEqual(("3", "context"), by_feat_key[("features/en.feature", "ctx")])
+        self.assertEqual(("3", "action"), by_feat_key[("features/en.feature", "nxt")])
+        self.assertEqual(("3", "action"), by_feat_key[("features/en.feature", "alt")])
+        self.assertEqual(("3", "outcome"), by_feat_key[("features/en.feature", "chk")])
+
+    def prepare_lookup_glue_and_lib(self):
+        self.compile_glue({
+            "com/example/acceptance/PromoInvalidCases.java":
+                "package com.example.acceptance;\npublic class PromoInvalidCases {\n"
+                "    public static String invalidPayload(String c) { throw new IllegalArgumentException(c); }\n}\n",
+            "com/example/acceptance/PromoSteps.java":
+                "package com.example.acceptance;\npublic class PromoSteps {\n"
+                "    public void sendCase(String c) { PromoInvalidCases.invalidPayload(c); }\n}\n",
+        })
+        lib_dir = self.compile_glue({
+            "org/springframework/web/client/HttpClientErrorException.java":
+                "package org.springframework.web.client;\npublic class HttpClientErrorException extends RuntimeException {}\n",
+            "org/awaitility/core/ConditionTimeoutException.java":
+                "package org.awaitility.core;\npublic class ConditionTimeoutException extends RuntimeException {}\n",
+            "org/mockito/exceptions/verification/WantedButNotInvoked.java":
+                "package org.mockito.exceptions.verification;\npublic class WantedButNotInvoked extends RuntimeException {}\n",
+        }, glue="lib-classes")
+        jar_path = self.path("lib.jar")
+        with zipfile.ZipFile(jar_path, "w") as zf:
+            for root_d, _, files in os.walk(lib_dir):
+                for fn in files:
+                    if fn.endswith(".class"):
+                        full = os.path.join(root_d, fn)
+                        zf.write(full, os.path.relpath(full, lib_dir).replace(os.sep, "/"))
+        return jar_path
+
+    def write_lookup_manifest(self, kind="action", cols=10):
+        rows = [HEADER if cols == 7 else (USES_HEADER if cols == 8 else GENERATED_HEADER)]
+        for i, orig in enumerate(("код с дефисом", "нет поля type", "лимит 0"), 1):
+            base = [f"m{i}", self.PROMO, str(10 + i), self.TITLE, "случай", orig, orig + "x"]
+            if cols >= 8:
+                base.append("5")
+            if cols >= 10:
+                base.extend(["4", kind])
+            rows.append("\t".join(base))
+            for cid in (f"c{i}", f"z{i}"):
+                ctrl = [cid, self.PROMO, str(10 + i), self.TITLE, "(control)", "", ""]
+                ctrl.extend([""] * (cols - 7))
+                rows.append("\t".join(ctrl))
+        write(os.path.join(self.mutants, "manifest.tsv"), "\n".join(rows) + "\n")
+
+    def test_lookup_verdict_detects_b1_column_honours_f4_and_skips_non_lookup_kills(self):
+        jar_path = self.prepare_lookup_glue_and_lib()
+        glue_frames = lambda mid, ln=5: (
+            "app//com.example.acceptance.PromoInvalidCases.invalidPayload(PromoInvalidCases.java:3)",
+            "app//com.example.acceptance.PromoSteps.sendCase(PromoSteps.java:3)",
+            step_frame(ln, f"m{mid}"),
+        )
+        controls_ok = [(control_name(f"{p}{i}", self.TITLE), PASSED) for i in (1, 2, 3) for p in ("c", "z")]
+        b1_cases = controls_ok + [
+            (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "Unknown invalid case", glue_frames(i)))
+            for i in (1, 2, 3)
+        ]
+        # 1. B1 sample: 3 mutants killed at first-use action step by IllegalArgumentException in glue -> GHERKIN LOOKUP, exit 1
+        self.write_lookup_manifest(kind="action")
+        write_results(self.results, b1_cases)
+        code, out = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+        self.assertEqual(1, code, out)
+        expected = ('GHERKIN LOOKUP features/promo.feature:4 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
+                    'java.lang.IllegalArgumentException thrown in glue code at the step that first uses it (line 5) - '
+                    'the value selects prepared data in Java, the service never checks it')
+        self.assertIn(expected, out)
+        self.assertIn("1 lookup column(s)", self.summary(out))
+        self.assertIn("integrity-allowlist.txt", out)
+        self.assertIn("F4", out)
+
+        # 2. Same with F4 allowlist -> exit 0 and summary note
+        allow = self.path("integrity-allowlist.txt")
+        write(allow, "features/promo.feature:4 F4 # legacy lookup column\n")
+        code_f4, out_f4 = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir, "--allowlist", allow)
+        self.assertEqual(0, code_f4, out_f4)
+        self.assertIn("1 lookup column(s) accepted by F4", self.summary(out_f4))
+        self.assertNotIn("GHERKIN LOOKUP ", out_f4)
+
+        # 3. One mutant killed by AssertionError -> no GHERKIN LOOKUP
+        mixed = b1_cases[:-1] + [(mutant_name(3, self.TITLE), thrown("java.lang.AssertionError", "expected 400", glue_frames(3)))]
+        write_results(self.results, mixed)
+        code_a, out_a = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+        self.assertEqual(0, code_a, out_a)
+        self.assertNotIn("GHERKIN LOOKUP", out_a)
+
+        # 4. Failure on a later step (line 6 > uses 5) -> no GHERKIN LOOKUP
+        later = controls_ok + [
+            (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", glue_frames(i, ln=6)))
+            for i in (1, 2, 3)
+        ]
+        write_results(self.results, later)
+        code_l, out_l = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+        self.assertEqual(0, code_l, out_l)
+        self.assertNotIn("GHERKIN LOOKUP", out_l)
+
+    def test_lookup_verdict_excludes_outcome_library_jar_undefined_old_manifest_and_keeps_cache_clean(self):
+        jar_path = self.prepare_lookup_glue_and_lib()
+        glue_frames = lambda mid: (
+            "app//com.example.acceptance.PromoSteps.sendCase(PromoSteps.java:3)",
+            step_frame(5, f"m{mid}"),
+        )
+        controls_ok = [(control_name(f"{p}{i}", self.TITLE), PASSED) for i in (1, 2, 3) for p in ("c", "z")]
+
+        # 5. First use is outcome step (Тогда) with NoSuchElementException from glue -> no GHERKIN LOOKUP
+        self.write_lookup_manifest(kind="outcome")
+        write_results(self.results, controls_ok + [
+            (mutant_name(i, self.TITLE), thrown("java.util.NoSuchElementException", "missing", glue_frames(i)))
+            for i in (1, 2, 3)
+        ])
+        code_o, out_o = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+        self.assertEqual(0, code_o, out_o)
+        self.assertNotIn("GHERKIN LOOKUP", out_o)
+
+        # 6. Exception thrown in library jar -> no GHERKIN LOOKUP
+        self.write_lookup_manifest(kind="action")
+        for lib_cls in ("org.springframework.web.client.HttpClientErrorException",
+                        "org.awaitility.core.ConditionTimeoutException",
+                        "org.mockito.exceptions.verification.WantedButNotInvoked"):
+            lib_cases = controls_ok + [
+                (mutant_name(i, self.TITLE), thrown(lib_cls, "lib", (f"{lib_cls}.fail(Lib.java:1)",) + glue_frames(i)))
+                for i in (1, 2, 3)
+            ]
+            write_results(self.results, lib_cases)
+            code_lib, out_lib = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir)
+            self.assertEqual(0, code_lib, out_lib)
+            self.assertNotIn("GHERKIN LOOKUP", out_lib)
+
+        # 7. Undefined step -> no GHERKIN LOOKUP; 8. Manifest without new columns (7 or 8 cols) -> 4.19.0 output
+        write_results(self.results, controls_ok + [
+            (mutant_name(i, self.TITLE), thrown(UNDEFINED, "undefined", (step_frame(5, f"m{i}"),))) for i in (1, 2, 3)
+        ])
+        self.assertEqual(0, self.run_verdict("--glue", "glue", "--glue", jar_path)[0])
+        write_results(self.results, controls_ok + [
+            (mutant_name(i, self.TITLE), thrown("java.lang.IllegalArgumentException", "bad", glue_frames(i))) for i in (1, 2, 3)
+        ])
+        for old_cols in (7, 8):
+            self.write_lookup_manifest(cols=old_cols)
+            code_old, out_old = self.run_verdict("--glue", "glue", "--glue", jar_path)
+            self.assertEqual(0, code_old, out_old)
+            self.assertNotIn("GHERKIN LOOKUP", out_old)
+
+        # 9. Feature with unaccepted GHERKIN LOOKUP column is not recorded in verified-features cache
+        self.write_lookup_manifest(kind="action")
+        cache = self.path("verified.tsv")
+        write(cache + ".pending", f"{self.PROMO}\tdeadbeef\t3\t6\n")
+        code_c, _ = self.run_verdict("--glue", "glue", "--glue", jar_path, "--verified-cache", cache)
+        self.assertEqual(1, code_c)
+        self.assertNotIn(self.PROMO, kit.read(cache) if os.path.exists(cache) else "")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.19.0 от 2026-12-04)
+# Бандл эталонного набора gauntlet (ревизия 4.20.0 от 2026-12-05)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.19.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.20.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -55,32 +55,32 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8546 байт)
-- `.claude/agents/hardener.md` (6752 байт)
-- `.claude/agents/reviewer.md` (16953 байт)
-- `.claude/agents/specifier.md` (6780 байт)
+- `.claude/agents/hardener.md` (7182 байт)
+- `.claude/agents/reviewer.md` (17126 байт)
+- `.claude/agents/specifier.md` (7038 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21552 байт)
+- `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (69979 байт)
+- `gauntlet/REFERENCE.md` (71561 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (51602 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (22432 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4334 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4595 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4648 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4258 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (5162 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (5410 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3280 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3620 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (23928 байт)
@@ -90,13 +90,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13215 байт)
-- `gauntlet/config/integrity-allowlist.txt` (1141 байт)
+- `gauntlet/config/integrity-allowlist.txt` (1457 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
-- `gauntlet/gradle/gherkin-tasks.gradle` (23227 байт)
+- `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
 - `gauntlet/gradle/lock.gradle` (4028 байт)
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (100543 байт)
+- `gauntlet/hooks/stop_gate.py` (100612 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (93628 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -123,19 +123,19 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
-- `gauntlet/tools/gherkin/GherkinCli.java` (5003 байт)
-- `gauntlet/tools/gherkin/GherkinGenerator.java` (27477 байт)
-- `gauntlet/tools/gherkin/GherkinGlue.java` (16210 байт)
+- `gauntlet/tools/gherkin/GherkinCli.java` (5105 байт)
+- `gauntlet/tools/gherkin/GherkinGenerator.java` (28594 байт)
+- `gauntlet/tools/gherkin/GherkinGlue.java` (18923 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
 - `gauntlet/tools/gherkin/GherkinIo.java` (22278 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
-- `gauntlet/tools/gherkin/GherkinModel.java` (6258 байт)
+- `gauntlet/tools/gherkin/GherkinModel.java` (6962 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
 - `gauntlet/tools/gherkin/GherkinShardRunner.java` (14360 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (27900 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (32515 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
@@ -269,9 +269,13 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
    a changed boundary (`<` → `<=`) needs a test at the boundary; a removed call needs an assertion on
    its effect; a replaced return value needs an assertion on the value.
 3. Cover `NO_COVERAGE` lines with focused unit tests - or report them as dead code.
-4. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gherkinMutation` — inspect `Gherkin mutation:`, `MUTANT` and `BUILD`
+4. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gherkinMutation` — inspect `Gherkin mutation:`, `GHERKIN LOOKUP`, `MUTANT` and `BUILD`
    lines in the log path printed on line 1; a surviving Gherkin mutant means a step definition ignores a parameter
-   or asserts too weakly. Fix the step definition in `src/acceptanceTest/java` (test code). A failed
+   or asserts too weakly. Fix the step definition in `src/acceptanceTest/java` (test code). A `GHERKIN LOOKUP` line
+   (or a `switch`, `Map` or `if`-chain on a step parameter that selects prepared request data in Java) is a `major`
+   defect: inspect it — the step must pass the Examples value into the request rather than looking up canned data
+   (if the feature column itself holds case names instead of values, report it to the main session for the specifier
+   and human approval, or human `F4`). A failed
    control (`MUTANT ERROR cN control (unmutated scenario) …`, or `zN` - the same row run after its
    mutants) is a different problem: the unchanged Examples row does not pass in the mutant run, so the
    scenario depends on another scenario, on a fixture or on its own name - or, for `zN`, it cannot run twice
@@ -401,7 +405,9 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
 
 ## Look for
 1. **Behaviour vs spec**: cases the scenarios imply but nothing tests; step definitions that ignore a
-   parameter or assert on something weaker than the observable result. Classify every behavioural finding:
+   parameter or assert on something weaker than the observable result; a `switch`, `Map` or `if`-chain on a step
+   parameter that selects prepared request data in Java (`major` defect — inspect any `GHERKIN LOOKUP` line in the
+   gate log). Classify every behavioural finding:
    **«дефект»** — the behaviour contradicts the approved spec or an owner decision (fixable in code);
    **«правило»** — the spec does not define the behaviour the code decides (version selection, ordering,
    refusal fate, a cleared field versus an absent one). A «правило» finding names the rule, the observable
@@ -524,7 +530,10 @@ before any code is written; the coder must then make your scenarios pass without
 - Keep scenarios concise and deterministic: fixed dates and ids, no "now", no randomness.
 - One feature file per behaviour area. Give every scenario a stable, descriptive name.
 - **Every value that matters goes into an Examples table** (Scenario Outline). Gherkin mutation only
-  mutates Examples values, so a literal written into a step is never checked.
+  mutates Examples values, so a literal written into a step is never checked. Put the actual values the
+  step sends and checks into Examples (field value, JSON fragment, amount) — never case names that step
+  code maps to prepared payloads in Java (`switch`, `Map`, `if`-chain): such a column fails the gate with
+  `GHERKIN LOOKUP`.
 - Prune: no Examples column whose value is identical in every row, no column that does not affect the
   outcome. Move setup shared by all scenarios of a feature into `Background`.
 - Every scenario stands on its own: it sets up the state it needs (its Given steps or the `Background`)
@@ -1763,7 +1772,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 |---|---|
 | `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все скомпилированные тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли |
 | `./gradlew mutationGate` | PIT по изменённым классам (правка тестов — весь `basePackage.*`; `REFERENCE.md`, 1): strength 100 %, покрытие ≥ 80 %; `RUN_ERROR` — через `pit-runerror-allowlist.txt` |
-| `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); шаги без `Examples` → `GHERKIN VACUOUS` (allowlist `F3`); контроли и медленные шаги — `REFERENCE.md`, 1 |
+| `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); без `Examples` → `GHERKIN VACUOUS` (`F3`), выбор готовых данных в glue → `GHERKIN LOOKUP` (allowlist `F4`); контроли — `REFERENCE.md`, 1 |
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
@@ -1771,7 +1780,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 --run-logged <задача>`: лог, штамп для `reviewer`, а зелёный прогон Stop-хук
 засчитывает как свой. Читай `> Task …`, сводки и падения. **Ход не заканчивай, пока идёт прогон** (`REFERENCE.md`, 1).
 
-**Самонастройка на старте.** Без Docker падают Testcontainers. До первой сборки сам проверь `docker info`, версии JDK
+**Самонастройка на старте.** Без Docker падают Testcontainers. До сборки проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
 `ORG_GRADLE_PROJECT_publicRepositories=true`. Сбои чини сам по `REFERENCE.md`, 1; спрашивай человека
 только без прав (вывод — в «Не проверено»).
@@ -1789,8 +1798,8 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    Для правил выбора (история строк, эхо, повтор, отказ, удаление, очистка поля) `specifier` возвращает **таблицу
    решений** (тип события × наблюдаемый исход); каждая строка — сценарий с `Examples`.
 3. **Утверждение — остановись.** Покажи пути файлов, по строке на сценарий, вопросы, допущения и таблицу решений;
-   вопросы — нумерованным списком с пометкой «ответьте здесь» или «переслать координатору». Закончи ход без кода и без
-   коммитов (на `stop-hook-git-check.sh` ответь строкой об ожидании утверждения и остановись повторно). Просят правок —
+   вопросы — нумерованным списком с пометкой «ответьте здесь» или «переслать координатору». Закончи ход без кода и
+   коммитов (на `stop-hook-git-check.sh` ответь об ожидании утверждения и остановись). Просят правок —
    снова к `specifier`. **Дыра-чек:** каждое правило, влияющее на ответ, сообщение или сохранённую строку, закреплено
    сценарием или вынесено «Вне фичи» с принятым риском. При `spec.approval=pr` не останавливайся.
 4. **Заморозка и непрерывный переход.** Ответ «да» (включая ответы шага 3) — команда пройти **шаги 4–8 до открытого PR
@@ -3342,8 +3351,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `record` с пользовательскими методами; PIT считает его обнаруженным) убитым не засчитывается — он проходит только по
   строке `gauntlet/config/pit-runerror-allowlist.txt`, которую внёс человек, прочитав тесты.
 - **`gherkinMutation`**: каждое значение из `Examples` мутируется по очереди; сценарий обязан упасть в шаге (выжил —
-  step игнорирует значение); беспараметровый сценарий с шагами без `Examples` даёт `GHERKIN VACUOUS`, если человек не
-  принял его правилом `<путь>[:<строка>] F3` в `gauntlet/config/integrity-allowlist.txt`. Контроли — та же строка без
+  step игнорирует значение); беспараметровый сценарий с шагами без `Examples` даёт `GHERKIN VACUOUS` (allowlist `F3`), а
+  колонка `Examples`, все убитые мутанты которой падают не-утверждением в коде glue на первом использующем её шаге
+  `context`/`action`, даёт `GHERKIN LOOKUP` (allowlist `<путь>:<строка структуры> F4`, раздел 3). Контроли — та же строка без
   изменений до мутантов (`cN`) и после них (`zN`) — обязаны пройти: красный контроль (`MUTANT ERROR cN/zN control …`)
   значит, что сценарий не исполняется сам по себе (зависит от соседнего сценария, фикстуры или своего имени; `zN` —
   строку нельзя повторить на одном стенде) — чини независимость сценария (`@Before`, сбрасывающий состояние), а не
@@ -3728,6 +3738,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
+- `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - the value selects prepared data in Java, the service never checks it` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага (например, `<случай>` попадает в `switch (caseName)` с `default -> throw new IllegalArgumentException(...)` и выбирает заготовленный JSON в Java, а сервис изменённое значение не видит). Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt`.
 - `INTEGRITY T6 <путь>  compiled but not run by test  |  <класс>` — что-то не пускает тестовый класс в прогон: фильтр в
   скрипте сборки или в тестовых ресурсах, движок, которого нет у задачи, TestNG `enabled = false`, пропущенная задача
   тестов (`onlyIf`, `enabled = false`).
@@ -5681,7 +5692,8 @@ hooks:
    работа роли не сделана, так и пиши.
 4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но
    может не сработать). Ручные мутанты — только списком; продакшен-файлы не трогать даже временно, ни скриптом, ни
-   патчем, ни stash.
+   патчем, ни stash. `switch`, `Map` или цепочка `if` по параметру шага, выбирающие готовые данные запроса в Java, —
+   дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери.
 5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
    `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
    step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
@@ -6008,7 +6020,8 @@ hooks:
    Хук роли отклоняет запись и команды, меняющие git; отказ не обходи.
 3. Правило тщательности для ревью: каждая находка — с дословной цитатой после `файл:строка` или воспроизведением
    (команда, код выхода и строка вывода); поведение фреймворка — по источнику разрешённой версии из сборки; сверь класс
-   риска шага с диффом (п. 11 роли). Во 2-м раунде (если переданы `<round1_sha>` и замечания раунда 1) запускай
+   риска шага с диффом (п. 11 роли). `switch`, `Map` или цепочка `if` по параметру шага, выбирающие готовые данные
+   запроса в Java, — дефект `major`; строку `GHERKIN LOOKUP` в логе гейта разбери. Во 2-м раунде (если переданы `<round1_sha>` и замечания раунда 1) запускай
    `stop_gate.py --diff-digest <base> --since <round1_sha> --list`, читай целиком `CHANGED`-файлы и связанные
    вызовы/интерфейсы, `UNCHANGED`-файлы перечитывать целиком не обязан. В строку `Осмотрено` пиши `Осмотрено: файлы
    диффа N из M — <path>, …` (при `M > 15` и `N == M` допустима компактная форма `Осмотрено: файлы диффа M из M
@@ -6076,7 +6089,8 @@ hooks:
 3. «A hook enforces it» здесь — хук роли (`./hooks.json`) и правила разрешений. Хук может не сработать: область
    записи (только каталог фич охраняемых модулей) держишь ты. Отказ хука или запрета не обходи — сообщи.
 4. Не коммить, не вызывай других сабагентов, не правь `gauntlet/`, `.claude/`, `.agents/`, `GEMINI.md`, `AGENTS.md`,
-   `CLAUDE.md`.
+   `CLAUDE.md`. В `Examples` помещай значения, которые шаг отправляет и проверяет (поле, JSON-фрагмент, сумма), а не
+   имена случаев, по которым код шага выбирает готовые данные в Java: такая колонка даёт `GHERKIN LOOKUP`.
 5. Итог — «Final message» роли (пп. 1–4; `gauntlet/subagents.md`, пп. 2.0, 4.5): у каждого допущения о семантике
    протокола или фреймворка — источник разрешённой версии из сборки (`./gradlew dependencies`; `project.*` в
    `gauntletInfo` — только ориентиры из `gauntlet.properties`) с дословной цитатой по карточке 4.2, иначе пометка
@@ -6957,15 +6971,18 @@ gate.java.version=21
 # Rule IDs are printed by the integrity check (T1..T5 tests, M1..M3 main code, F1 features,
 # B1..B5 build scripts, P1 test properties), by the test census (T6: a test class that test or
 # archTest compiled but did not run; the path is its source file), by acceptanceCheck (F2: a scenario
-# a feature file defines did not run; the path is the feature file), and by gherkinMutants (F3: a
+# a feature file defines did not run; the path is the feature file), by gherkinMutants (F3: a
 # parameterless scenario has no Examples value to mutate; optional :<line> scopes the exemption to that
-# scenario only). Agents cannot edit this file.
+# scenario only), and by gherkinMutation (F4: an Examples column whose mutated values all fail with a
+# non-assertion exception in glue code at the first step that uses it; :<line> scopes the exemption to
+# that Scenario Outline). Agents cannot edit this file.
 #
 # src/main/java/**/entity/*.java          M1   # Hibernate @Generated on DB-generated columns
 # build.gradle.kts                        B2   # excludeTags("slow") reviewed by a human
 # src/test/java/**/*SlowTest.java         T6   # the same slow tests: they run in the nightly build
 # src/acceptanceTest/resources/features/reports.feature  F2   # its @slow scenarios: nightly, as above
 # src/acceptanceTest/resources/features/health.feature:18  F3   # parameterless smoke check reviewed by a human
+# src/acceptanceTest/resources/features/legacy.feature:24  F4   # legacy lookup column reviewed by a human
 
 ===== END FILE gauntlet/config/integrity-allowlist.txt =====
 
@@ -8809,7 +8826,9 @@ tasks.register('gherkinMutation', Exec) {
         def runTask = tasks.getByName('gherkinMutantsRun') as Test
         verifiedMutantsStamp.delete()
         args '--slow-top', resolveGherkinSlowTop().toString(),
-                '--feature-timings', featureTimingsFile.absolutePath
+                '--feature-timings', featureTimingsFile.absolutePath,
+                '--root', projectDir.absolutePath,
+                '--allowlist', configFile('integrity-allowlist.txt').absolutePath
         args '--glue-file', pathList('glue-classpath', glueClasspath.files*.absolutePath)
         if (!verifiedCacheOff(runTask)) {
             def envStamp = computeMutantEnvStamp(runTask)
@@ -21182,7 +21201,7 @@ INPUTS = []          # those files, relative to the repository root: watched eve
 LOCK_WAIT_S = 1500
 REPORT_DIRS = ["build/test-results", "build/reports"]   # newer files here = the agent ran Gradle itself
 INTERESTING = re.compile(
-    r"^(CRAP FAIL|DUPLICATE|DRY gate: FAILED|INTEGRITY|"
+    r"^(CRAP FAIL|DUPLICATE|DRY gate: FAILED|INTEGRITY|GHERKIN (VACUOUS|LOOKUP|ERROR)|"
     r"MUTANT (SURVIVED|ERROR)|SURVIVED|NO_COVERAGE|RUN_ERROR|MEMORY_ERROR|NON_VIABLE|mutationGate: |"
     r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
     r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
@@ -22324,7 +22343,7 @@ def open_default_log_dir_fd(base_dir, uid, mod_hash):
 def logged_summary_lines(output, ret):
     picked, seen, build_line = [], set(), None
     for line in output.splitlines():
-        if line.startswith("gauntlet scope: ") or KIT_SKIP_LINE.match(line):
+        if line.startswith("gauntlet scope: ") or KIT_SKIP_LINE.match(line) or line.startswith("GHERKIN LOOKUP "):
             if line not in seen:
                 seen.add(line)
                 picked.append(line)
@@ -30240,7 +30259,8 @@ public final class GherkinCli {
                         Path.of(opts.getOrDefault("--results", "build/gherkin-mutation/results")),
                         glue(glue, opts.get("--glue-file")), optionalPath(opts, "--messages"),
                         optionalPath(opts, "--verified-cache"), parseOptionInt(opts, "--slow-top", 10, 0),
-                        optionalPath(opts, "--feature-timings"), out);
+                        optionalPath(opts, "--feature-timings"),
+                        Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist"), out);
                 case "no-skipped" -> noSkipped(Path.of(opts.getOrDefault("--results", "build/test-results/acceptanceTest")),
                         optionalPath(opts, "--features"), new Census(optionalPath(opts, "--messages"),
                                 Path.of(opts.getOrDefault("--root", ".")), optionalPath(opts, "--allowlist")),
@@ -30467,7 +30487,8 @@ final class GherkinGenerator {
             Files.writeString(outDir.resolve("all-cached.tsv"),
                     cachedMutants + "\t" + cachedControls + "\n", StandardCharsets.UTF_8);
             Files.write(outDir.resolve("manifest.tsv"),
-                    List.of("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses"), StandardCharsets.UTF_8);
+                    List.of("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses\toutline\tuses_kind"),
+                    StandardCharsets.UTF_8);
             out.println("Gherkin mutation: verified cache matched all " + cachedPlans.size()
                     + " feature file(s) in scope (" + cachedMutants + " mutant(s) + " + cachedControls
                     + " control(s) already verified on current runtime) - 0 remaining"
@@ -30592,20 +30613,21 @@ final class GherkinGenerator {
                     String.valueOf(plan.mutants()), String.valueOf(plan.controls())));
         }
         List<String> manifest = new ArrayList<>();
-        manifest.add("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses");
+        manifest.add("id\tfeature\tline\tscenario\tkey\toriginal\tmutated\tuses\toutline\tuses_kind");
         for (Mutant m : mutants) {
             List<String> text = render(m);
             Files.write(shardDirOfDoc.getOrDefault(m.feature(), outDir).resolve(m.id() + ".feature"),
                     text, StandardCharsets.UTF_8);
+            FirstUse use = firstUseInfo(m, text);
             manifest.add(String.join("\t", m.id(), tsv(m.feature().path), String.valueOf(m.examples().rowLines.get(m.row())),
                     tsv(m.scenario().name), tsv(m.key()), tsv(m.original()), tsv(m.mutated()),
-                    String.valueOf(firstUse(m, text))));
+                    String.valueOf(use.line()), String.valueOf(m.scenario().line), use.kind()));
         }
         for (Control c : controls) {
             Files.write(shardDirOfDoc.getOrDefault(c.feature(), outDir).resolve(c.id() + ".feature"),
                     render(c), StandardCharsets.UTF_8);
             manifest.add(String.join("\t", c.id(), tsv(c.feature().path), String.valueOf(c.examples().rowLines.get(c.row())),
-                    tsv(c.scenario().name), CONTROL_KEY, "", "", ""));
+                    tsv(c.scenario().name), CONTROL_KEY, "", "", "", "", ""));
         }
         Files.write(outDir.resolve("manifest.tsv"), manifest, StandardCharsets.UTF_8);
         if (verifiedCacheFile != null) {
@@ -30722,7 +30744,12 @@ final class GherkinGenerator {
      * step frame; a step that failed on an earlier line failed for a reason the changed value cannot have caused.
      */
     static int firstUse(Mutant m, List<String> lines) {
+        return firstUseInfo(m, lines).line();
+    }
+
+    static FirstUse firstUseInfo(Mutant m, List<String> lines) {
         Keywords kw = LANGUAGES.get(m.feature().language);
+        StepKinds kinds = STEP_KINDS.get(m.feature().language);
         String outline = "  " + kw.outline().get(0) + ": MUTANT " + m.id() + " | ";
         String examplesHeader = kw.examples().get(0) + ":";
         String placeholder = "<" + m.key() + ">";
@@ -30731,6 +30758,7 @@ final class GherkinGenerator {
             start++;
         }
         int step = 0;
+        String kind = null;
         String docString = null;
         for (int i = start + 1; i < lines.size(); i++) {
             String t = gherkinStrip(lines.get(i));
@@ -30744,12 +30772,36 @@ final class GherkinGenerator {
                 break;
             } else if (isStepLine(t, kw)) {
                 step = i + 1;
+                String own = stepOwnKind(t, kinds);
+                kind = own != null ? own : (kind != null ? kind : "context");
             }
             if (step > 0 && lines.get(i).contains(placeholder)) {
-                return step;
+                return new FirstUse(step, kind);
             }
         }
-        return 0;
+        return new FirstUse(0, "");
+    }
+
+    static String stepOwnKind(String trimmed, StepKinds kinds) {
+        if (kinds == null) {
+            return null;
+        }
+        for (String s : kinds.context()) {
+            if (trimmed.startsWith(s)) {
+                return "context";
+            }
+        }
+        for (String s : kinds.action()) {
+            if (trimmed.startsWith(s)) {
+                return "action";
+            }
+        }
+        for (String s : kinds.outcome()) {
+            if (trimmed.startsWith(s)) {
+                return "outcome";
+            }
+        }
+        return null;
     }
 
     /**
@@ -30864,9 +30916,68 @@ final class GherkinGlue {
         final List<String> classpath;
         /** class -> the names of its transformer methods -> their lines */
         final Map<String, Map<String, Lines>> classes = new HashMap<>();
+        /** class -> normalized classpath entry (directory or jar) where its .class file was found */
+        final Map<String, Optional<String>> entryByClass = new HashMap<>();
 
         Glue(List<String> classpath) {
             this.classpath = classpath;
+        }
+
+        /** Whether the topmost non-JDK frame of a step failure trace lies in the same glue classpath entry as the
+         *  step definition's own class (the last frame before "✽."). */
+        boolean thrownInGlueCode(String beforeStepTrace, Frame stepFrame) throws IOException {
+            if (stepFrame == null || stepFrame.className().isEmpty()) {
+                return false;
+            }
+            Frame topNonJdk = null;
+            Matcher m = FRAME.matcher(beforeStepTrace);
+            while (m.find()) {
+                Frame parsed = parseFrame(m.group(1));
+                if (parsed == null || parsed.className().isEmpty()) {
+                    continue;
+                }
+                String resource = parsed.className().replace('.', '/') + ".class";
+                if (ClassLoader.getPlatformClassLoader().getResource(resource) != null) {
+                    continue;
+                }
+                topNonJdk = parsed;
+                break;
+            }
+            if (topNonJdk == null) {
+                return false;
+            }
+            String topEntry = classpathEntryOf(topNonJdk.className());
+            return topEntry != null && topEntry.equals(classpathEntryOf(stepFrame.className()));
+        }
+
+        String classpathEntryOf(String className) throws IOException {
+            Optional<String> cached = entryByClass.get(className);
+            if (cached != null) {
+                return cached.orElse(null);
+            }
+            String found = findClasspathEntryOf(className);
+            entryByClass.put(className, Optional.ofNullable(found));
+            return found;
+        }
+
+        String findClasspathEntryOf(String className) throws IOException {
+            String resource = className.replace('.', '/') + ".class";
+            for (String entry : classpath) {
+                Path root = Path.of(entry);
+                if (Files.isDirectory(root)) {
+                    if (Files.isRegularFile(root.resolve(resource))) {
+                        return root.toAbsolutePath().normalize().toString();
+                    }
+                } else if (Files.isRegularFile(root)) {
+                    try (ZipFile jar = new ZipFile(root.toFile())) {
+                        if (jar.getEntry(resource) != null) {
+                            return root.toAbsolutePath().normalize().toString();
+                        }
+                    } catch (ZipException ignored) {
+                    }
+                }
+            }
+            return null;
         }
 
         /**
@@ -32418,6 +32529,20 @@ final class GherkinModel {
                     List.of("Дано ", "Допустим ", "Пусть ", "Если ", "Когда ", "То ", "Тогда ", "Затем ",
                             "И ", "А ", "Но ", "Иначе ", "Также ", "К тому же ", "* ")));
 
+    record StepKinds(List<String> context, List<String> action, List<String> outcome) {
+    }
+
+    static final Map<String, StepKinds> STEP_KINDS = Map.of(
+            "en", new StepKinds(List.of("Given "), List.of("When "), List.of("Then ")),
+            "ru", new StepKinds(List.of("Дано ", "Допустим ", "Пусть "), List.of("Когда ", "Если "),
+                    List.of("Тогда ", "То ", "Затем ")));
+
+    record FirstUse(int line, String kind) {
+    }
+
+    record ColumnId(String feature, int outline, String column) {
+    }
+
     enum Kw { FEATURE, BACKGROUND, RULE, SCENARIO, EXAMPLES }
 
     // ---------------------------------------------------------------- model
@@ -32491,9 +32616,13 @@ final class GherkinModel {
      *  the glue object, an ambiguous step) | error (a failure outside every step) - or inconsistent (attempts with
      *  different verdicts, see combine); type = the exception class the runner reported, or ""; line = the line of
      *  the generated feature with the failing step, or -1. */
-    record Outcome(String kind, String type, int line) {
+    record Outcome(String kind, String type, int line, boolean thrownInGlue) {
         Outcome(String kind, String type) {
-            this(kind, type, -1);
+            this(kind, type, -1, false);
+        }
+
+        Outcome(String kind, String type, int line) {
+            this(kind, type, line, false);
         }
     }
 
@@ -34252,8 +34381,33 @@ final class GherkinVerdict {
         return verdict(mutantsDir, resultsDir, glue, messages, verifiedCacheFile, slowTop, null, out);
     }
 
+    static final class ColumnKills {
+        final String feature;
+        final int outline;
+        final String scenario;
+        final String column;
+        int killed;
+        int lookupKilled;
+        int line;
+        final Set<String> types = new LinkedHashSet<>();
+
+        ColumnKills(String feature, int outline, String scenario, String column) {
+            this.feature = feature;
+            this.outline = outline;
+            this.scenario = scenario;
+            this.column = column;
+        }
+    }
+
     static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
                        int slowTop, Path featureTimingsFile, PrintStream out) throws IOException {
+        return verdict(mutantsDir, resultsDir, glue, messages, verifiedCacheFile, slowTop, featureTimingsFile,
+                Path.of("."), null, out);
+    }
+
+    static int verdict(Path mutantsDir, Path resultsDir, Glue glue, Path messages, Path verifiedCacheFile,
+                       int slowTop, Path featureTimingsFile, Path root, Path allowlistFile, PrintStream out)
+            throws IOException {
         Path manifestFile = mutantsDir.resolve("manifest.tsv");
         if (!Files.isRegularFile(manifestFile)) {
             out.println("Gherkin mutation: no manifest at " + manifestFile + " - nothing to judge.");
@@ -34290,6 +34444,7 @@ final class GherkinVerdict {
         List<String> survived = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         Set<String> failedFeatures = new HashSet<>();
+        Map<ColumnId, ColumnKills> columns = new LinkedHashMap<>();
         for (Map.Entry<String, String[]> e : manifest.entrySet()) {
             String[] f = e.getValue();
             String what = f[1] + ":" + f[2] + " \"" + f[3] + "\" " + f[4] + ": " + f[5] + " -> " + f[6];
@@ -34333,6 +34488,23 @@ final class GherkinVerdict {
                 } else if (!assertionType(o.type())) {
                     byOtherException++;
                 }
+                if (f.length > 9 && f[8].matches("\\d+")) {
+                    int outlineLine = Integer.parseInt(f[8]);
+                    ColumnKills ck = columns.computeIfAbsent(new ColumnId(f[1], outlineLine, f[4]),
+                            k -> new ColumnKills(f[1], outlineLine, f[3], f[4]));
+                    ck.killed++;
+                    List<Outcome> runAttempts = attempts.getOrDefault(e.getKey(), List.of());
+                    boolean allLookup = !runAttempts.isEmpty() && (f[9].equals("context") || f[9].equals("action"))
+                            && uses > 0 && runAttempts.stream().allMatch(a -> !a.kind().equals("undefined")
+                                    && !assertionType(a.type()) && a.line() == uses && a.thrownInGlue());
+                    if (allLookup) {
+                        ck.lookupKilled++;
+                        ck.types.add(thrown(o));
+                        if (ck.line <= 0) {
+                            ck.line = uses;
+                        }
+                    }
+                }
             }
         }
         int controlsPassed = 0;
@@ -34350,6 +34522,27 @@ final class GherkinVerdict {
                         + "  " + f[1] + ":" + f[2] + " \"" + f[3] + "\"");
             }
         }
+        Path normRoot = realPath(root == null ? Path.of(".") : root);
+        Path resolvedAllow = allowlistFile == null ? null
+                : (allowlistFile.isAbsolute() ? allowlistFile : normRoot.resolve(allowlistFile));
+        List<Allow> allows = readAllowlist(resolvedAllow);
+        List<String> lookups = new ArrayList<>();
+        int lookupAllowed = 0;
+        for (ColumnKills ck : columns.values()) {
+            if (ck.killed > 0 && ck.lookupKilled == ck.killed) {
+                Path fp = Path.of(ck.feature);
+                String relFeature = relative(normRoot, realPath(fp.isAbsolute() ? fp : normRoot.resolve(fp)));
+                if (allowed(relFeature, ck.outline, "F4", allows)) {
+                    lookupAllowed++;
+                } else {
+                    failedFeatures.add(ck.feature);
+                    lookups.add("GHERKIN LOOKUP " + ck.feature + ":" + ck.outline + " \"" + ck.scenario + "\" "
+                            + ck.column + ": " + ck.killed + " of " + ck.killed + " mutant(s) killed by "
+                            + String.join(", ", ck.types) + " thrown in glue code at the step that first uses it (line "
+                            + ck.line + ") - the value selects prepared data in Java, the service never checks it");
+                }
+            }
+        }
         if (messages != null) {
             order.addAll(runOrder(streams, manifest, controls, attempts, readShardPlan(mutantsDir, manifest, controls)));
             if (errors.isEmpty() && brokenControls.isEmpty() && order.isEmpty()) {
@@ -34364,13 +34557,16 @@ final class GherkinVerdict {
                 + (byUndefinedStep > 0 ? " (" + byUndefinedStep + " only because no step definition matched the new value)" : "")
                 + (byOtherException > 0 ? " (" + byOtherException + " by a non-assertion exception thrown in a step)" : "")
                 + ", " + survived.size() + " survived, " + errors.size() + " error(s)"
-                + (controls.isEmpty() ? "" : "; " + controls.size() + " control(s) - " + controlsPassed + " passed"));
+                + (controls.isEmpty() ? "" : "; " + controls.size() + " control(s) - " + controlsPassed + " passed")
+                + (lookups.isEmpty() ? "" : "; " + lookups.size() + " lookup column(s)")
+                + (lookupAllowed > 0 ? "; " + lookupAllowed + " lookup column(s) accepted by F4" : ""));
         formatSlowMutants(streams, manifest, controls, mutantsDir, slowTop).forEach(out::println);
         survived.forEach(out::println);
+        lookups.forEach(out::println);
         errors.forEach(out::println);
         brokenControls.forEach(out::println);
         order.forEach(out::println);
-        if (survived.isEmpty() && errors.isEmpty() && brokenControls.isEmpty() && order.isEmpty()) {
+        if (survived.isEmpty() && lookups.isEmpty() && errors.isEmpty() && brokenControls.isEmpty() && order.isEmpty()) {
             out.println("Gherkin mutation: OK");
             return 0;
         }
@@ -34379,6 +34575,14 @@ final class GherkinVerdict {
             out.println("  that receives the value ignores it or asserts too weakly. Fix the step definition or the");
             out.println("  production code - not the feature file. If the column truly does not matter, the");
             out.println("  specifier should remove it from the Examples (human approval required).");
+        }
+        if (!lookups.isEmpty()) {
+            out.println("  Lookup column: every mutant of the column failed at the first step that uses it with an");
+            out.println("  exception thrown in glue code, so the value only selects prepared data in Java and never");
+            out.println("  reaches the service. Put the actual values the step sends into Examples (the specifier");
+            out.println("  rewrites the feature, human approval required), pass them into the request and assert the");
+            out.println("  outcome. Only the human can accept a lookup column in gauntlet/config/integrity-allowlist.txt");
+            out.println("  with <feature path glob>:<outline line> F4.");
         }
         if (!errors.isEmpty()) {
             out.println("  Errors: the mutant scenario did not run to a verdict - it failed outside every step (a hook, a");
@@ -34579,11 +34783,13 @@ final class GherkinVerdict {
         int step = trace.indexOf("✽.");
         if (step >= 0) {
             String before = trace.substring(0, step);
-            if (before.contains(RUNNER) || glue != null && glue.isTransformer(lastFrame(before))) {
+            Frame stepMethod = lastFrame(before);
+            if (before.contains(RUNNER) || glue != null && glue.isTransformer(stepMethod)) {
                 return new Outcome("rejected", type);
             }
             Matcher line = stepLine(id).matcher(trace);
-            return new Outcome("failed", type, line.find(step) ? Integer.parseInt(line.group(1)) : -1);
+            boolean inGlue = glue != null && glue.thrownInGlueCode(before, stepMethod);
+            return new Outcome("failed", type, line.find(step) ? Integer.parseInt(line.group(1)) : -1, inGlue);
         }
         if (trace.contains(RUNNER)) {
             return new Outcome("rejected", type);
@@ -34592,11 +34798,13 @@ final class GherkinVerdict {
             int sfStep = sf.trace().indexOf("✽.");
             if (sfStep >= 0) {
                 String before = sf.trace().substring(0, sfStep);
-                if (before.contains(RUNNER) || glue != null && glue.isTransformer(lastFrame(before))) {
+                Frame stepMethod = lastFrame(before);
+                if (before.contains(RUNNER) || glue != null && glue.isTransformer(stepMethod)) {
                     return new Outcome("rejected", type);
                 }
                 Matcher line = stepLine(id).matcher(sf.trace());
-                return new Outcome("failed", type, line.find(sfStep) ? Integer.parseInt(line.group(1)) : sf.line());
+                boolean inGlue = glue != null && glue.thrownInGlueCode(before, stepMethod);
+                return new Outcome("failed", type, line.find(sfStep) ? Integer.parseInt(line.group(1)) : sf.line(), inGlue);
             }
             if (sf.trace().contains(RUNNER) || glue != null && glue.hasTransformerFrame(trace + "\n" + sf.trace())) {
                 return new Outcome("rejected", type);

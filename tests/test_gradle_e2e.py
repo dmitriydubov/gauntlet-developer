@@ -605,6 +605,47 @@ public class RateSteps {
         self.assertIn("2 control(s) - 0 passed", r.out)
         self.assertRegex(r.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) failed in a step")
 
+    def test_lookup_switch_column_fails_gherkin_mutation_and_passes_with_f4(self):
+        self.project(example=False)
+        self.file(FEATURES + "promo.feature",
+                  "# language: ru\nФункция: Промокоды\n\n  Структура сценария: Отклонение некорректного запроса\n"
+                  "    Когда клиент отправляет случай \"<случай>\"\n    Тогда ответ имеет статус <статус>\n\n"
+                  "    Примеры:\n      | случай      | статус |\n      | нет поля    | 400    |\n      | пустой код  | 400    |\n")
+        self.file(GLUE + "PromoSteps.java", """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+
+public class PromoSteps {
+    private int status;
+
+    @Когда("клиент отправляет случай {string}")
+    public void sendCase(String c) {
+        status = switch (c) {
+            case "нет поля", "пустой код" -> 400;
+            default -> throw new IllegalArgumentException("Unknown case: " + c);
+        };
+    }
+
+    @Тогда("ответ имеет статус {int}")
+    public void hasStatus(int expected) {
+        assertEquals(expected, status);
+    }
+}
+""")
+        self.commit("lookup switch")
+        r_red = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(r_red, False)
+        self.assertIn("GHERKIN LOOKUP ", r_red.out)
+        self.assertIn("1 lookup column(s)", r_red.out)
+        self.file("gauntlet/config/integrity-allowlist.txt",
+                  "src/acceptanceTest/resources/features/promo.feature:4 F4 # legacy lookup\n")
+        self.commit("allow F4")
+        r_ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(r_ok, True)
+        self.assertIn("1 lookup column(s) accepted by F4", r_ok.out)
+
 
 class GherkinRetry(GradleCase):
     """The test-retry plugin runs a failed scenario again - every scenario of the run, in fact: Cucumber reports one

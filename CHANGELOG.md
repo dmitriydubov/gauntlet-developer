@@ -3,6 +3,48 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.20.0 — 2026-12-05
+
+Правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 (issue `#26`). Манифест насчитывает
+`88` файлов; самопроверка `selftest.py` — `3745` проверок (`0 failed`).
+
+### Что изменилось
+
+- **Вердикт `GHERKIN LOOKUP` для колонок `Examples`, выбирающих готовые данные в Java (`GherkinModel.java`,
+  `GherkinGenerator.java`, `GherkinGlue.java`, `GherkinVerdict.java`, `GherkinCli.java`, `gherkin-tasks.gradle`,
+  `integrity-allowlist.txt`, `stop_gate.py`, роли, `CLAUDE.md`, `REFERENCE.md`):** до правок любой сбой в шаге считался
+  убийством мутанта, поэтому колонка с именем случая (`<случай>`), по которой `switch` или `Map` в коде шага выбирал
+  готовый JSON и бросал `IllegalArgumentException` на изменённом символе, проходила гейт зелёной, хотя сервис мутированное
+  значение не видел. Генератор теперь пишет в `manifest.tsv` столбцы `outline` и `uses_kind` (`context`/`action`/`outcome`
+  для `en` и `ru` с наследованием вида у `And`/`But`/`*`/`И`/`Но`; старые 7- и 8-колоночные манифесты читаются как раньше),
+  `failureOutcome` отмечает исключения, чей верхний не-JDK кадр лежит в том же элементе classpath glue, что и класс метода
+  шага перед `✽.`, а вердикт группирует убитых мутантов по колонке и при падении всех мутантов колонки не-assertion
+  исключением из glue на первом использующем её шаге `context`/`action` выдаёт `GHERKIN LOOKUP …` с кодом `1` и не заносит
+  фичу в кэш проверенных (разрешение человека — `<путь>:<строка структуры> F4` в `integrity-allowlist.txt`); строка
+  выносится в краткие сводки Stop-хука и `--run-logged`, а правило добавлено в `specifier`, `hardener`, `reviewer` обоих
+  адаптеров, `CLAUDE.md` и `REFERENCE.md`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.19.0), байт | Стало (4.20.0), байт |
+|---|---:|---:|
+| `.claude/agents/hardener.md` | 6752 | 7182 |
+| `.claude/agents/reviewer.md` | 16953 | 17126 |
+| `.claude/agents/specifier.md` | 6780 | 7038 |
+| `gauntlet/CLAUDE.md` | 21552 | 21529 |
+| `gauntlet/REFERENCE.md` | 69979 | 71561 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4595 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 5410 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 3620 |
+| `gauntlet/config/integrity-allowlist.txt` | 1141 | 1457 |
+| `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
+| `gauntlet/hooks/stop_gate.py` | 100543 | 100612 |
+| `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
+| `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
+| `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 18923 |
+| `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32515 |
+
 ## Ревизия 4.19.0 — 2026-12-04
 
 Правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`). Манифест насчитывает `88` файлов;

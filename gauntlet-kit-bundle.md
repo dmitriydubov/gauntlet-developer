@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (74082 байт)
+- `gauntlet/REFERENCE.md` (74220 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -90,7 +90,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13577 байт)
-- `gauntlet/config/integrity-allowlist.txt` (1457 байт)
+- `gauntlet/config/integrity-allowlist.txt` (1484 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinGenerator.java` (28594 байт)
 - `gauntlet/tools/gherkin/GherkinGlue.java` (18923 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
-- `gauntlet/tools/gherkin/GherkinIo.java` (22278 байт)
+- `gauntlet/tools/gherkin/GherkinIo.java` (22370 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
 - `gauntlet/tools/gherkin/GherkinModel.java` (6962 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
@@ -135,7 +135,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12109 байт)
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
-- `gauntlet/tools/gherkin/GherkinVerdict.java` (32515 байт)
+- `gauntlet/tools/gherkin/GherkinVerdict.java` (32581 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
@@ -3765,7 +3765,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
-- `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - the value selects prepared data in Java, the service never checks it` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага (например, `<случай>` попадает в `switch (caseName)` с `default -> throw new IllegalArgumentException(...)` и выбирает заготовленный JSON в Java, а сервис изменённое значение не видит). Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt`.
+- `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - the value selects prepared data in Java, the service never checks it` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага (например, `<случай>` попадает в `switch (caseName)` с `default -> throw new IllegalArgumentException(...)` и выбирает заготовленный JSON в Java, а сервис изменённое значение не видит). Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
 - `INTEGRITY T6 <путь>  compiled but not run by test  |  <класс>` — что-то не пускает тестовый класс в прогон: фильтр в
   скрипте сборки или в тестовых ресурсах, движок, которого нет у задачи, TestNG `enabled = false`, пропущенная задача
   тестов (`onlyIf`, `enabled = false`).
@@ -7038,9 +7038,9 @@ gate.java.version=21
 # archTest compiled but did not run; the path is its source file), by acceptanceCheck (F2: a scenario
 # a feature file defines did not run; the path is the feature file), by gherkinMutants (F3: a
 # parameterless scenario has no Examples value to mutate; optional :<line> scopes the exemption to that
-# scenario only), and by gherkinMutation (F4: an Examples column whose mutated values all fail with a
-# non-assertion exception in glue code at the first step that uses it; :<line> scopes the exemption to
-# that Scenario Outline). Agents cannot edit this file.
+# scenario only), and by gherkinMutation (F4: an Examples column whose killed mutants all fail with a
+# non-assertion exception in glue code at the first step that uses it; :<line> of that Scenario Outline
+# is required, F4 without :<line> is not accepted). Agents cannot edit this file.
 #
 # src/main/java/**/entity/*.java          M1   # Hibernate @Generated on DB-generated columns
 # build.gradle.kts                        B2   # excludeTags("slow") reviewed by a human
@@ -32313,7 +32313,8 @@ final class GherkinIo {
 
     static boolean allowed(String path, int line, String ruleId, List<Allow> allows) {
         for (Allow a : allows) {
-            if (a.ruleId().equals(ruleId) && (a.line() < 0 || a.line() == line) && a.matcher().matches(Path.of(path))) {
+            boolean lineOk = ruleId.equals("F4") ? (line > 0 && a.line() == line) : (a.line() < 0 || a.line() == line);
+            if (a.ruleId().equals(ruleId) && lineOk && a.matcher().matches(Path.of(path))) {
                 return true;
             }
         }
@@ -34669,7 +34670,7 @@ final class GherkinVerdict {
             out.println("  reaches the service. Put the actual values the step sends into Examples (the specifier");
             out.println("  rewrites the feature, human approval required), pass them into the request and assert the");
             out.println("  outcome. Only the human can accept a lookup column in gauntlet/config/integrity-allowlist.txt");
-            out.println("  with <feature path glob>:<outline line> F4.");
+            out.println("  with <feature path glob>:<outline line> F4 (F4 requires :<outline line>; an entry without a line is ignored).");
         }
         if (!errors.isEmpty()) {
             out.println("  Errors: the mutant scenario did not run to a verdict - it failed outside every step (a hook, a");

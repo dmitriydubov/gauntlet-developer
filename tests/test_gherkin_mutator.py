@@ -3054,8 +3054,13 @@ class LookupVerdictTest(Sandbox):
         self.assertIn("integrity-allowlist.txt", out)
         self.assertIn("F4", out)
 
-        # 2. Same with F4 allowlist -> exit 0 and summary note
+        # 2. F4 without :<outline line> is rejected (exit 1); with :<outline line> -> exit 0 and summary note
         allow = self.path("integrity-allowlist.txt")
+        write(allow, "features/promo.feature F4 # missing outline line\n")
+        code_no_ln, out_no_ln = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir, "--allowlist", allow)
+        self.assertEqual(1, code_no_ln, out_no_ln)
+        self.assertIn(expected, out_no_ln)
+        self.assertIn("F4 requires :<outline line>", out_no_ln)
         write(allow, "features/promo.feature:4 F4 # legacy lookup column\n")
         code_f4, out_f4 = self.run_verdict("--glue", "glue", "--glue", jar_path, "--root", self.dir, "--allowlist", allow)
         self.assertEqual(0, code_f4, out_f4)

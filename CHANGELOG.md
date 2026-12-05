@@ -77,7 +77,7 @@
 | `.claude/agents/reviewer.md` | 16953 | 17983 |
 | `.claude/agents/specifier.md` | 6780 | 7595 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 74082 |
+| `gauntlet/REFERENCE.md` | 69979 | 74220 |
 | `gauntlet/subagents.md` | 93628 | 94547 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
@@ -89,15 +89,16 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4356 |
 | `gauntlet/config/architecture.properties` | 1420 | 1436 |
 | `gauntlet/config/gauntlet.properties` | 13215 | 13577 |
-| `gauntlet/config/integrity-allowlist.txt` | 1141 | 1457 |
+| `gauntlet/config/integrity-allowlist.txt` | 1141 | 1484 |
 | `gauntlet/config/pmd-ruleset.xml` | 11398 | 11443 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
 | `gauntlet/hooks/stop_gate.py` | 100543 | 101352 |
 | `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
 | `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
 | `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 18923 |
+| `gauntlet/tools/gherkin/GherkinIo.java` | 22278 | 22370 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
-| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32515 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 32581 |
 
 ## Ревизия 4.19.0 — 2026-12-04
 

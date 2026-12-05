@@ -88,7 +88,7 @@
 | `.claude/agents/checker.md` | 8546 | 8833 |
 | `.claude/agents/hardener.md` | 7330 | 7836 |
 | `gauntlet/REFERENCE.md` | 74606 | 75311 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 25621 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 26108 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
 | `gauntlet/config/checkstyle.xml` | 4593 | 4946 |

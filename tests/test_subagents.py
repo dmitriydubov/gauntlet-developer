@@ -497,11 +497,14 @@ class Revision421(unittest.TestCase):
         start = method_start_of_series()
         for text in ("`./gradlew gauntlet -Pgauntlet.scope=all`", "на голове основной ветки",
                      "`git worktree add ../verify <SHA>`", "шаг гигиены первым шагом серии", "«долг базы принят»",
-                     "SHA и итог по гейтам"):
+                     "SHA и итог по гейтам", "`module=`", "для каждой охраняемой сборки", "`--module <m>`",
+                     "по модулям", "код выхода 2 выбора модуля — ошибка команды, не красный гейт"):
             self.assertIn(text, start)
         agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[0]
         for text in ('GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all"', "--run-logged gauntlet --timeout 0",
-                     "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам"):
+                     "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам",
+                     "`module=`", "для каждой охраняемой сборки", "`--module <m>`",
+                     "по модулям", "код выхода 2 выбора модуля — ошибка команды, не красный гейт"):
             self.assertIn(text, agy)
 
     def test_item_2_the_coordinator_keeps_the_registry_from_step_1(self):

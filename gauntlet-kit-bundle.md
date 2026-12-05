@@ -70,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (25621 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (26108 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
@@ -5565,8 +5565,11 @@ if __name__ == "__main__":
   коммите, поэтому долг базы проверь до первой задачи: в копии на голове основной ветки (`git worktree add ../verify
   <SHA>`, Docker поднят) на переднем плане `GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all" python3 -B "$(git rev-parse
   --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0` (не заканчивай ход до конца прогона).
-  В план — строка с SHA и итогом по гейтам (строки `> Task`). Красный прогон — в план: шаг гигиены первым шагом серии
-  или решение владельца «долг базы принят» с перечнем красных гейтов.
+  При `module=` в `gauntlet/config/gauntlet.properties` (несколько сборок) — прогон для каждой охраняемой сборки, из её
+  каталога (`./gradlew gauntlet -Pgauntlet.scope=all`) или с `--module <m>` в команде `stop_gate.py`; код выхода 2 выбора
+  модуля — ошибка команды, не красный гейт. В план — строка с SHA и итогом по гейтам (строки `> Task`; при нескольких
+  сборках — по модулям, с SHA). Красный прогон — в план: шаг гигиены первым шагом серии или решение владельца «долг базы
+  принят» с перечнем красных гейтов.
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи

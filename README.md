@@ -83,7 +83,16 @@
 
 - **4.20.0 (2026-12-05)** — правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 (issue `#26`):
   вердикт `GHERKIN LOOKUP` с кодом `1` для колонок `Examples`, выбирающих готовые данные в Java (`manifest.tsv` со столбцами
-  `outline` и `uses_kind`, проверка элемента classpath glue перед `✽.`, исключение `F4` в `integrity-allowlist.txt`).
+  `outline` и `uses_kind`, проверка элемента classpath glue перед `✽.`, разрешение `F4` в `integrity-allowlist.txt` и отказ от
+  кэширования непрошедшей фичи); перевод `stop_gate.py --verify-green` на read-only проверку только записей `logged-green-*` в
+  `.git/gauntlet-hook` этой рабочей копии (сверка `gradle_environment` и `log_sha256` через `read_regular_no_follow`, отказ от
+  соседнего штампа и `build/gauntlet/<задача>-hook.log`); пересмотр причины обрывов в адаптере Antigravity по логам `agy`
+  (прокси/VPN на пути до модели, предел `write_file`/`edit_file` `60` строк и `6` КБ, `30` строк и `3` КБ после обрыва, нарезка
+  карточек по `3–5` пунктов, запрет `send_message` сабагентам, временные файлы в `/tmp`, раздел «Проверка пути до модели»);
+  правила слепой панели в `specifier`, `hardener`, `reviewer` обоих адаптеров, карточках `4.1`/`4.3`, `REFERENCE.md` и пустой
+  по умолчанию ключ `shared.files=` в `gauntlet.properties`; снятие `GAUNTLET_GUARD`/`GAUNTLET_STOP_HOOK` в `tests/run.py`,
+  описание запрета ссылки `<module>/build` в `REFERENCE.md`, уточнение комментария `TooManyMethods` по XPath `pmd-java` `7.27.0`
+  и добавление `tools.jackson..` в `forbidden.domain` шаблона `architecture.properties`.
 - **4.19.0 (2026-12-04)** — правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`) и ревью PR #29: в
   `stop_gate.py --run-logged` лог и соседний штамп пишутся через дескрипторы с `O_NOFOLLOW` и проверкой `fstat`
   (`st_nlink == 1`, владелец) без следования ссылкам, ошибка записи лога или штампа и неудалимый старый штамп возвращают код

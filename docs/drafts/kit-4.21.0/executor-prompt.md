@@ -1,12 +1,12 @@
-# Задание исполнителю: ревизия набора Gauntlet 4.21.0 (agy, Gemini 4 Carbon, High)
+# Задание исполнителю: ревизия набора Gauntlet 4.21.0 (agy, Claude Opus 5.5, High)
 
 Ты — исполнитель ревизии 4.21.0 эталонного набора Gauntlet в репозитории `dmitriydubov/gauntlet-developer`. Что и зачем
-менять — в контракте `docs/drafts/kit-4.21.0/contract.md` (редакция 1). Решения владельца — в разделе 5 этого задания;
-без них не начинай.
+менять — в контракте `docs/drafts/kit-4.21.0/contract.md` (редакция 2). Решения владельца — в разделе 13 контракта и в
+разделе 5 этого задания.
 
 ## 0. Среда и правила agy
 
-- Модель Gemini 4 Carbon, уровень High. Не режим `Orchestrator`; без `/learn`, `/swarm`, `run_workflow`,
+- Модель Claude Opus 5.5, уровень High. Не режим `Orchestrator`; без `/learn`, `/swarm`, `run_workflow`,
   `define_subagent`, `--dangerously-skip-permissions`.
 - Ветка от `main` 4.20.0:
   `git fetch origin main claude/focused-bohr-ufeymy && git switch -c kit/release-4.21.0 origin/main`
@@ -86,4 +86,6 @@
 
 ## 5. Решения владельца
 
-(вписываются после ответа владельца на раздел 13 контракта)
+1. Состав ревизии — пункты 1–11 контракта. Предупреждение `IntegrityCheck` о таймингах в тестах не делай.
+2. `UnusedImports` включается в шаблон (п. 9); последствия для `scope=all` — в `CHANGELOG.md`.
+3. Исполнитель — ты (agy, Claude Opus 5.5, High).

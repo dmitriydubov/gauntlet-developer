@@ -1458,6 +1458,32 @@ class ChangedScope(GradleCase):
         self.assert_build(r, False)
         self.assertIn("cannot read src/main/java/com/example/service/domain/Tarifs.java as UTF-8", r.out)
 
+    def test_empty_changed_scope_names_unrun_gates_and_nonempty_does_not(self):
+        self.project()
+        self.file(DOMAIN + "Obsolete.java", "package com.example.service.domain;\n\nclass Obsolete {}\n")
+        self.commit("base with obsolete")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        sha = self.git("rev-parse", "origin/main").strip()[:10]
+        r_empty = self.gradle("gauntletScope")
+        self.assert_build(r_empty, True)
+        self.assertIn(
+            f"gauntlet scope: empty - nothing changed vs origin/main (merge-base {sha}); "
+            "Checkstyle, PMD, PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance",
+            r_empty.out,
+        )
+        self.git("rm", "-q", DOMAIN + "Obsolete.java")
+        self.commit("delete obsolete file")
+        r_del = self.gradle("gauntletScope")
+        self.assert_build(r_del, True)
+        self.assertNotIn("gauntlet scope: empty -", r_del.out)
+        self.assertIn(f"gauntlet scope: changed vs origin/main (merge-base {sha}): 0 file(s)", r_del.out)
+        self.file(DOMAIN + "Extra.java", "package com.example.service.domain;\n\nclass Extra {}\n")
+        self.commit("one changed file")
+        r_nonempty = self.gradle("gauntletScope")
+        self.assert_build(r_nonempty, True)
+        self.assertNotIn("gauntlet scope: empty -", r_nonempty.out)
+        self.assertIn(f"gauntlet scope: changed vs origin/main (merge-base {sha}): 1 file(s)", r_nonempty.out)
+
     def test_type_name_written_with_a_unicode_escape(self):
         # javac translates the escape before it reads the name: the class is Tarifé, and so is the changed type
         self.project()

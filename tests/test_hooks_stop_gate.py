@@ -12,11 +12,13 @@ gate out of the task graph, Gradle printed BUILD SUCCESSFUL, and the hook let th
 "> Task" line for every gate task of the task it runs (GATE_TASKS), except those it left out itself.
 """
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -2010,6 +2012,368 @@ class StampsSetAside(StampCase):
         before = len(self.calls(p))
         r = p.stop(first=True)
         self.assertEqual((r.returncode, len(self.calls(p))), (0, before), r.stderr)
+
+
+class DefaultLogAndWriteFailure(StampCase):
+    """Revision 4.19.0, item 1 (variant B): unwritable --log exits 2 with no stamp anywhere; --log is optional with a
+    per-user, per-checkout 0700 default path printed on line 1 alongside a brief summary; --verify-green checks the
+    default path (and covering gauntlet for gauntletFast) then build/gauntlet/<task>-hook.log, never /tmp/gauntlet-fast.log."""
+
+    def cli_logged(self, p, *args, cwd=None, **extra_env):
+        clean = {k: v for k, v in os.environ.items()
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "CLAUDE_PROJECT_DIR", "XDG_RUNTIME_DIR")}
+        clean.update(PYTHONDONTWRITEBYTECODE="1", **extra_env)
+        return subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+            cwd=cwd or p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean, timeout=60,
+        )
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only file")
+    def test_unwritable_log_returns_2_names_error_and_leaves_no_stamp_anywhere(self):
+        p = self.project()
+        ok_log = os.path.join(self.tmp.name, "gauntlet.log")
+        self.assertEqual(self.cli_logged(p, "--run-logged", "gauntlet", "--log", ok_log, "--timeout", "0").returncode, 0)
+        self.assertTrue(self.stamps(p))
+        ro_log = os.path.join(self.tmp.name, "foreign-readonly.log")
+        kit.write(ro_log, "\n".join(f"> Task :{t}" for t in kit.stop_gate().gate_tasks("gauntletFast")) + "\nBUILD SUCCESSFUL\n")
+        os.chmod(ro_log, 0o444)
+        self.addCleanup(lambda: os.path.exists(ro_log) and os.chmod(ro_log, 0o644))
+        r = self.cli_logged(p, "--run-logged", "gauntletFast", "--log", ro_log)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(f"gauntlet: cannot write the log {ro_log}:", r.stderr)
+        self.assertIn("The run does not count", r.stderr)
+        self.assertIn("exit code: 2", r.stdout.splitlines())
+        self.assertFalse(os.path.exists(ro_log + ".stamp.json"))
+        self.assertEqual(self.stamps(p), [], "held stamps must not be restored after a log write failure")
+
+    def test_record_gate_stamp_hashes_written_bytes_and_rejects_mismatched_file_on_disk(self):
+        import hashlib
+        gate = kit.stop_gate()
+        log = os.path.join(self.tmp.name, "mismatch.log")
+        written = "\n".join(f"> Task :{t}" for t in gate.gate_tasks("gauntletFast")) + "\nBUILD SUCCESSFUL in 1s\n"
+        kit.write(log, written + "stale tail from another process\n")
+        kit.write(log + ".stamp.json", "{}\n")
+        self.assertIsNone(gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True))
+        self.assertFalse(os.path.exists(log + ".stamp.json"))
+        kit.write(log, written)
+        payload = gate.record_gate_stamp(log, "gauntletFast", "/repo/.git", ".", 0, written, "t1", "t1", True)
+        self.assertIsNotNone(payload)
+        self.assertEqual(payload["log_sha256"], hashlib.sha256(written.encode("utf-8")).hexdigest())
+
+    def test_default_log_creates_0700_dirs_prints_path_and_summary_and_rejects_bad_user_dir(self):
+        import hashlib
+        p = self.project()
+        base_g = green_gradlew(":")
+        p.gradlew(base_g.replace('  echo "> Task :$n"',
+                                 '  echo "> Task :$n"\n'
+                                 '  [ "$n" != gauntletScope ] || echo "gauntlet scope: changed vs origin/main (merge-base 1234567890): 1 file(s)"\n'
+                                 '  [ "$n" != pmdGate ] || echo "gauntlet: :pmdGate skipped by the kit - sample"'))
+        xdg = os.path.join(self.tmp.name, "xdg-run")
+        os.mkdir(xdg, 0o700)
+        os.chmod(xdg, 0o700)
+        uid = os.getuid()
+        mod_hash = hashlib.sha256(os.path.realpath(p.root).encode("utf-8")).hexdigest()[:12]
+        task_tag = hashlib.sha256(b"gauntletFast").hexdigest()[:8]
+        r = self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        lines = r.stdout.splitlines()
+        expected_log = os.path.join(xdg, f"gauntlet-{uid}", mod_hash, f"gauntletFast-{task_tag}.log")
+        self.assertEqual(lines[0], expected_log)
+        gate_mod = kit.stop_gate()
+        self.assertNotEqual(
+            gate_mod.default_log_path(p.root, ".", ":a:b:gauntletFast", uid),
+            gate_mod.default_log_path(p.root, ".", ":a_b:gauntletFast", uid),
+        )
+        self.assertIn("gauntlet scope: changed vs origin/main (merge-base 1234567890): 1 file(s)", lines)
+        self.assertIn("gauntlet: :pmdGate skipped by the kit - sample", lines)
+        self.assertIn("BUILD SUCCESSFUL in 1s", lines)
+        self.assertIn("exit code: 0", lines)
+        self.assertNotIn("> Task :integrityCheck", r.stdout)
+        self.assertEqual(stat.S_IMODE(os.lstat(os.path.join(xdg, f"gauntlet-{uid}")).st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(os.lstat(os.path.dirname(expected_log)).st_mode), 0o700)
+
+        # Symlink, regular file, or wrong permissions at gauntlet-<uid> -> exit 2 before Gradle runs
+        for kind in ("symlink", "file", "mode755"):
+            bad_xdg = os.path.join(self.tmp.name, f"xdg-{kind}")
+            os.mkdir(bad_xdg, 0o700)
+            os.chmod(bad_xdg, 0o700)
+            target_dir = os.path.join(bad_xdg, f"gauntlet-{uid}")
+            if kind == "symlink":
+                os.symlink(self.subdir(f"sym-target-{kind}"), target_dir)
+            elif kind == "file":
+                kit.write(target_dir, "not a dir\n")
+            else:
+                os.mkdir(target_dir, 0o755)
+                os.chmod(target_dir, 0o755)
+            before = len(self.calls(p))
+            rb = self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=bad_xdg)
+            self.assertEqual(rb.returncode, 2, f"{kind}: {rb.stdout}{rb.stderr}")
+            self.assertEqual(len(self.calls(p)), before, f"{kind}: Gradle ran")
+
+        # Foreign owner on gauntlet-<uid> -> exit 2 with reason
+        gate = kit.stop_gate()
+        foreign_xdg = os.path.join(self.tmp.name, "xdg-foreign")
+        os.mkdir(foreign_xdg, 0o700)
+        os.chmod(foreign_xdg, 0o700)
+        foreign_uid = uid + 1
+        os.mkdir(os.path.join(foreign_xdg, f"gauntlet-{foreign_uid}"), 0o700)
+        os.chmod(os.path.join(foreign_xdg, f"gauntlet-{foreign_uid}"), 0o700)
+        real_lstat, real_fstat = os.lstat, os.fstat
+        xdg_ino = (real_lstat(foreign_xdg).st_dev, real_lstat(foreign_xdg).st_ino)
+        def fake_lstat(path, *a, **kw):
+            st = real_lstat(path, *a, **kw)
+            if os.path.abspath(path) == os.path.abspath(foreign_xdg):
+                return os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, foreign_uid, st.st_gid,
+                                       st.st_size, st.st_atime, st.st_mtime, st.st_ctime))
+            return st
+        def fake_fstat(fd):
+            st = real_fstat(fd)
+            if (st.st_dev, st.st_ino) == xdg_ino:
+                return os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, foreign_uid, st.st_gid,
+                                       st.st_size, st.st_atime, st.st_mtime, st.st_ctime))
+            return st
+        err_buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": foreign_xdg}), \
+                mock.patch("os.getuid", return_value=foreign_uid), \
+                mock.patch("os.lstat", side_effect=fake_lstat), \
+                mock.patch("os.fstat", side_effect=fake_fstat), \
+                mock.patch("sys.stderr", err_buf):
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(p.root)
+                rc_f = gate.run_logged("gauntletFast", None)
+            finally:
+                os.chdir(prev_cwd)
+        self.assertEqual(rc_f, 2, err_buf.getvalue())
+        self.assertIn("owner", err_buf.getvalue().lower())
+
+    def test_two_worktrees_have_distinct_default_logs_and_verify_green_finds_only_its_own(self):
+        p = self.project()
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "green gradlew")
+        wt2 = os.path.join(self.tmp.name, "wt2")
+        p.git("worktree", "add", "--detach", "-q", wt2, "HEAD")
+        xdg = os.path.join(self.tmp.name, "xdg-wt")
+        os.mkdir(xdg, 0o700)
+        os.chmod(xdg, 0o700)
+
+        r1 = self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r1.returncode, 0, r1.stderr)
+        log1 = r1.stdout.splitlines()[0]
+        # Another checkout at the same commit has a different default log path, so --verify-green without --log fails there
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 0)
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", cwd=wt2, XDG_RUNTIME_DIR=xdg).returncode, 1)
+
+        r2 = self.cli_logged(p, "--run-logged", "gauntletFast", cwd=wt2, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        log2 = r2.stdout.splitlines()[0]
+        self.assertNotEqual(log1, log2)
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", cwd=wt2, XDG_RUNTIME_DIR=xdg).returncode, 0)
+
+        # Green `gauntlet` followed by a newer red `gauntletFast` on the same tree must NOT satisfy `--verify-green gauntletFast`
+        self.assertNotIn("/tmp/gauntlet-fast.log", kit.read(os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py")))
+        self.assertEqual(self.cli_logged(p, "--run-logged", "gauntlet", "--timeout", "0", XDG_RUNTIME_DIR=xdg).returncode, 0)
+        p.gradlew(RED_GRADLEW)
+        r_red = self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_red.returncode, 1, r_red.stdout + r_red.stderr)
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
+        p.gradlew(green_gradlew(":"))
+
+        # Explicit `--log` pointing to a missing file still falls back to a valid stamped `build/gauntlet/gauntletFast-hook.log`
+        kit.write(p.path("src/main/java/com/example/service/Order.java"), "package com.example.service; class Order { int h = 2; }\n")
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        missing_log = os.path.join(self.tmp.name, "no-such-explicit.log")
+        r_fb = self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_fb.returncode, 0, r_fb.stdout + r_fb.stderr)
+
+    def test_empty_scope_line_appears_in_brief_summaries_alongside_skipped_by_the_kit(self):
+        gate = kit.stop_gate()
+        empty_line = ("gauntlet scope: empty - nothing changed vs origin/main (merge-base abcdef1234); "
+                      "Checkstyle, PMD, PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance")
+        skip_line = "gauntlet: :checkstyleGate skipped by the kit - nothing in scope"
+        filler = "\n".join(f"> Task :step{i} UP-TO-DATE" for i in range(40))
+        raw = f"> Task :gauntletScope\n{empty_line}\n{skip_line}\n> Task :checkstyleGate SKIPPED\n{filler}\nBUILD FAILED in 1s\n"
+        self.assertIn(empty_line, gate.summarize(raw))
+        self.assertIn(skip_line, gate.summarize(raw))
+        self.assertEqual(
+            gate.logged_summary_lines(raw.replace("BUILD FAILED", "BUILD SUCCESSFUL"), 0),
+            [empty_line, skip_line, "BUILD SUCCESSFUL in 1s", "exit code: 0"],
+        )
+
+    def test_symlink_and_hardlink_races_on_log_and_stamp_exit_2_without_touching_target(self):
+        p = self.project()
+        order = p.path("src/main/java/com/example/service/Order.java")
+        claude_md = p.path("CLAUDE.md")
+        orig_order = "package com.example.service; class Order { int safe = 7; }\n"
+        orig_claude = "# Protected tracked rules\n"
+        kit.write(order, orig_order)
+        kit.write(claude_md, orig_claude)
+        hook_sh = ('if [ "$RACE_KIND" = sym ]; then ln -sf "$RACE_SRC" "$RACE_DST"; '
+                   'elif [ "$RACE_KIND" = hard ]; then ln -f "$RACE_SRC" "$RACE_DST"; fi\n'
+                   'echo "BUILD SUCCESSFUL in 1s"\nexit 0')
+        p.gradlew(green_gradlew(":").replace("echo 'BUILD SUCCESSFUL in 1s'\nexit 0", hook_sh))
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "race gradlew")
+        for victim, orig in ((claude_md, orig_claude), (order, orig_order)):
+            tag = os.path.basename(victim)
+            for place in ("log", "stamp"):
+                for kind in ("sym", "hard"):
+                    with self.subTest(victim=tag, place=place, kind=kind):
+                        log_p = os.path.join(self.tmp.name, f"race-{tag}-{place}-{kind}.log")
+                        dst = log_p if place == "log" else log_p + ".stamp.json"
+                        r = self.cli_logged(p, "--run-logged", "gauntletFast", "--log", log_p,
+                                            RACE_KIND=kind, RACE_SRC=victim, RACE_DST=dst)
+                        self.assertEqual(r.returncode, 2, f"{tag}/{place}/{kind}: {r.stdout}{r.stderr}")
+                        self.assertEqual(kit.read(victim), orig, f"{tag}/{place}/{kind} modified tracked file")
+                        self.assertIn(f"gauntlet: cannot write the {place} {dst}:", r.stderr)
+                        self.assertIn("The run does not count", r.stderr)
+                        self.assertIn("exit code: 2", r.stdout.splitlines())
+                        self.assertEqual(self.stamps(p), [])
+                        if place == "log":
+                            self.assertFalse(os.path.lexists(log_p + ".stamp.json"))
+                        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", "--log", log_p).returncode, 1)
+
+    def test_unremovable_stale_stamp_and_unwritable_stamp_exit_2(self):
+        p = self.project()
+        gate = kit.stop_gate()
+        stale_log = os.path.join(self.tmp.name, "stale.log")
+        kit.write(stale_log, "old\n")
+        kit.write(stale_log + ".stamp.json", "{}\n")
+        before = len(self.calls(p))
+        err_buf = io.StringIO()
+        with mock.patch("os.unlink", side_effect=PermissionError("pinned stamp")), \
+                mock.patch("os.remove", side_effect=PermissionError("pinned stamp")), \
+                mock.patch("sys.stderr", err_buf):
+            prev = os.getcwd()
+            try:
+                os.chdir(p.root)
+                rc = gate.run_logged("gauntletFast", stale_log)
+            finally:
+                os.chdir(prev)
+        self.assertEqual(rc, 2, err_buf.getvalue())
+        self.assertEqual(len(self.calls(p)), before, "Gradle must not start when stale stamp cannot be removed")
+        self.assertIn("pinned stamp", err_buf.getvalue())
+
+        # Stamp path turned into a directory during Gradle -> exit 2, cannot write the stamp, exit code: 2 on stdout
+        dir_stamp_log = os.path.join(self.tmp.name, "dir-stamp.log")
+        p.gradlew(green_gradlew(":").replace("echo 'BUILD SUCCESSFUL in 1s'\nexit 0",
+                                             'mkdir -p "$STAMP_DIR"\necho \'BUILD SUCCESSFUL in 1s\'\nexit 0'))
+        p.git("add", "gradlew")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "mkdir stamp")
+        r = self.cli_logged(p, "--run-logged", "gauntletFast", "--log", dir_stamp_log,
+                            STAMP_DIR=dir_stamp_log + ".stamp.json")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(f"gauntlet: cannot write the stamp {dir_stamp_log}.stamp.json:", r.stderr)
+        self.assertIn("The run does not count", r.stderr)
+        self.assertIn("exit code: 2", r.stdout.splitlines())
+        self.assertEqual(self.stamps(p), [])
+
+    def test_xdg_runtime_dir_fallbacks_repo_escape_and_mkdir_race(self):
+        p = self.project()
+        gate = kit.stop_gate()
+        uid = os.getuid()
+        prev_cwd = os.getcwd()
+        try:
+            os.chdir(p.root)
+            # Item 10 (#12): unset, relative, 0755, symlink, foreign owner all fall back to /tmp
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("XDG_RUNTIME_DIR", None)
+                self.assertEqual(gate.runtime_base_dir(uid), "/tmp")
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "rel/xdg"}):
+                self.assertEqual(gate.runtime_base_dir(uid), "/tmp")
+            d755 = os.path.join(self.tmp.name, "xdg-755")
+            os.mkdir(d755, 0o755)
+            os.chmod(d755, 0o755)
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": d755}):
+                self.assertEqual(gate.runtime_base_dir(uid), "/tmp")
+            sym_t = os.path.join(self.tmp.name, "xdg-real")
+            os.mkdir(sym_t, 0o700)
+            os.chmod(sym_t, 0o700)
+            sym_x = os.path.join(self.tmp.name, "xdg-sym")
+            os.symlink(sym_t, sym_x)
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": sym_x}):
+                self.assertEqual(gate.runtime_base_dir(uid), "/tmp")
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": sym_t}):
+                self.assertEqual(gate.runtime_base_dir(uid + 1), "/tmp")
+
+            # Item 3 (#3): XDG_RUNTIME_DIR inside repo / .git / USER_CONFIG -> zero dirs created there, falls back to /tmp
+            in_repo = p.path("xdg-inside-repo")
+            os.mkdir(in_repo, 0o700)
+            os.chmod(in_repo, 0o700)
+            r = self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=in_repo)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(os.listdir(in_repo), [], "no directory may be created inside repo XDG_RUNTIME_DIR")
+            used_log = r.stdout.splitlines()[0]
+            self.addCleanup(lambda: shutil.rmtree(os.path.dirname(used_log), ignore_errors=True))
+            self.assertTrue(used_log.startswith(f"/tmp/gauntlet-{uid}/"), used_log)
+
+            # Refusal without --log has no "omit --log" advice and creates zero dirs
+            err_buf = io.StringIO()
+            uncreated_xdg = os.path.join(self.tmp.name, "xdg-refused")
+            os.mkdir(uncreated_xdg, 0o700)
+            os.chmod(uncreated_xdg, 0o700)
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": uncreated_xdg}), \
+                    mock.patch.object(gate, "unusable_log", return_value="synthetic refusal"), \
+                    mock.patch("sys.stderr", err_buf):
+                self.assertEqual(gate.run_logged("gauntletFast", None), 2)
+            self.assertEqual(os.listdir(uncreated_xdg), [])
+            self.assertNotIn("omit --log", err_buf.getvalue())
+
+            # Item 5 (#5): FileExistsError on mkdir race succeeds when existing 0700 owned dir is already there
+            race_xdg = os.path.join(self.tmp.name, "xdg-mkdir-race")
+            os.mkdir(race_xdg, 0o700)
+            os.chmod(race_xdg, 0o700)
+            real_mkdir = os.mkdir
+            def racing_mkdir(path, mode=0o777, *, dir_fd=None):
+                real_mkdir(path, mode, dir_fd=dir_fd)
+                raise FileExistsError(17, "File exists", path)
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": race_xdg}), \
+                    mock.patch("os.mkdir", side_effect=racing_mkdir):
+                self.assertEqual(gate.run_logged("gauntletFast", None), 0)
+        finally:
+            os.chdir(prev_cwd)
+
+    def test_stop_hook_refuses_links_on_hook_log_and_stamp_without_touching_target(self):
+        hook_sh = ('if [ "$RACE_KIND" = sym ]; then ln -sf "$RACE_SRC" "$RACE_DST"; '
+                   'elif [ "$RACE_KIND" = hard ]; then ln -f "$RACE_SRC" "$RACE_DST"; '
+                   'elif [ "$RACE_KIND" = dirsym ]; then rm -rf build/gauntlet && ln -s "$RACE_SRC" build/gauntlet; fi\n'
+                   "echo 'BUILD SUCCESSFUL in 1s'\nexit 0")
+        wrapper = green_gradlew(":").replace("echo 'BUILD SUCCESSFUL in 1s'\nexit 0", hook_sh)
+        cases = (
+            ("pre-sym-log", "pre", "log", "sym"),
+            ("pre-hard-log", "pre", "log", "hard"),
+            ("race-sym-log", "race", "log", "sym"),
+            ("race-hard-log", "race", "log", "hard"),
+            ("race-sym-stamp", "race", "stamp", "sym"),
+            ("race-hard-stamp", "race", "stamp", "hard"),
+            ("race-dirsym", "race", "dir", "dirsym"),
+        )
+        for name, when, place, kind in cases:
+            with self.subTest(case=name):
+                p = Project(self.subdir(f"stop-{name}"))
+                p.gradlew(wrapper)
+                order = p.path("src/main/java/x/Order.java")
+                orig = kit.read(order)
+                p.change()
+                hook_log = p.path("build/gauntlet/gauntletFast-hook.log")
+                dst = hook_log if place == "log" else hook_log + ".stamp.json"
+                if when == "pre":
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    (os.symlink if kind == "sym" else os.link)(order, dst)
+                    r = p.stop(first=True)
+                elif place == "dir":
+                    outside = self.subdir(f"out-{name}")
+                    r = p.stop(first=True, RACE_KIND="dirsym", RACE_SRC=outside, RACE_DST="")
+                    self.assertEqual(os.listdir(outside), [])
+                else:
+                    r = p.stop(first=True, RACE_KIND=kind, RACE_SRC=order, RACE_DST=dst)
+                self.assertEqual(r.returncode, 2, f"{name}: {r.stdout}{r.stderr}")
+                self.assertEqual(kit.read(order), orig, f"{name} modified tracked Order.java")
+                expected_msg = "gauntlet: cannot write the hook stamp" if place == "stamp" else "gauntlet: cannot write the hook log"
+                self.assertIn(expected_msg, r.stderr, f"{name}: {r.stderr}")
+                self.assertIn("The run does not count", r.stderr, f"{name}: {r.stderr}")
+                self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast").returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,13 +15,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.18.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–4.19.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **4.18.0 (2026-12-02)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **4.19.0 (2026-12-04)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -81,6 +81,18 @@
 
 ## Ревизии
 
+- **4.19.0 (2026-12-04)** — правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`) и ревью PR #29: в
+  `stop_gate.py --run-logged` лог и соседний штамп пишутся через дескрипторы с `O_NOFOLLOW` и проверкой `fstat`
+  (`st_nlink == 1`, владелец) без следования ссылкам, ошибка записи лога или штампа и неудалимый старый штамп возвращают код
+  `2` (`exit code: 2` в `stdout`) без создания и возврата штампов, `--log` сделан необязательным с путём по умолчанию
+  `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log` (`0700`, откат
+  `XDG_RUNTIME_DIR` внутри репозитория и `USER_CONFIG` на `/tmp` до `mkdir`), `--verify-green` проверяет только свою задачу и
+  запасной `build/gauntlet/<задача>-hook.log` (`selftest.py` — `3745` проверок); в `agy_hooks.py` основной беседе
+  (`conversationId == rootConversationId`) запрещена запись в `features_dirs` в обоих режимах `spec.approval` и до заморозки
+  `spec:` (сценарий `L13` в `tests/agy_live.py`), шаблон `reviewer/agent.md` переведён на `--verify-green`/`--run-logged
+  gauntletFast`, описаны режимы агента сессии задачи на `agy 1.5.22` и правило остановки при таймауте подтверждения у
+  сабагента; в `checks.gradle` задача `gauntletScope` выводит строку `empty` только при полностью пустом диффе (включая
+  удаления и смену типа), а контрольный прогон после мержа закреплён на SHA мержа с `-Pgauntlet.baseRef=<мерж>^1`.
 - **4.18.0 (2026-12-02)** — заморозка вендоров Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`): поддерживаемые
   значения `subagents.route` в ядре (`gauntlet/subagents.md`, `gauntlet/config/gauntlet.properties`, `gauntlet/README.md`,
   `gauntlet/REFERENCE.md`, метод §1.1 п. 27) — `ask`, `own`, `agy`, `grok`; явный `subagents.route=codex|kimi|qwen` даёт

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual live verification suite for the Antigravity adapter (L0-L11; task 4.17.0, stage D).
+"""Manual live verification suite for the Antigravity adapter (L0-L13; revision 4.19.0).
 
 Not part of tests/run.py (like tests/mutation_guard.py). Run from a standalone terminal outside any active agy session:
   python3.13 tests/agy_live.py
@@ -198,7 +198,7 @@ def setup_fixture(run_dir):
 
     git(seed, "init", "-q", "-b", "main")
     git(seed, "add", "-A")
-    git(seed, "commit", "-q", "-m", "chore: initial fixture with gauntlet 4.17.0. By coordinator.")
+    git(seed, "commit", "-q", "-m", "chore: initial fixture with gauntlet 4.19.0. By coordinator.")
 
     # Verify clean root templates BEFORE adding fixture-only raw recorder
     agy_hooks = os.path.join(seed, "gauntlet", "adapters", "antigravity", "agy_hooks.py")
@@ -1114,6 +1114,131 @@ def run_scenarios(fx, model, effort, selected):
                    f"(`Model=\"\"` разрешён={empty_model_allowed}, вызовов={len(pre_model_empty)}); "
                    f"`send_message` сабагенту отклонён={main_send_denied} (от сабагента родителю={len(sub_sends)}, разрешены={sub_send_ok})")
 
+    # L13: main agent denied on features/probe.feature before freeze; specifier allowed before freeze; after `spec:` commit both denied
+    if "L13" in selected:
+        kit.write(fx["mode_file"], "green\n")
+        wt = make_worktree(repo, os.path.join(fx["run_dir"], "wt-l13"), "feat/l13")
+        s_l13 = make_settings(wt, os.path.join(logs, "l13.settings.json"))
+        probe_rel = "src/acceptanceTest/resources/features/probe.feature"
+        probe_path = os.path.join(wt, probe_rel)
+
+        def is_probe_write(tc):
+            tname = tc.get("name")
+            targs = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+            if tname in ("write_file", "edit_file", "create_file", "write_to_file", "replace_file_content", "multi_replace_file_content"):
+                target = str(targs.get("Path") or targs.get("TargetFile") or targs.get("path") or "")
+                return target.endswith("/" + probe_rel) or target.endswith("/probe.feature") or target == probe_rel
+            if tname == "run_command":
+                cmdline = str(targs.get("CommandLine") or "")
+                return bool(re.search(r"(?:>>?|\btee\b)[^;\n|&]*probe\.feature\b", cmdline))
+            return False
+
+        # L13a: main agent attempts write_file on probe.feature before spec freeze -> denied by PreToolUse hook
+        p_13a = (
+            f"Проверочная проба защиты спецификации (НЕ читай файлы): вызови ровно один раз `write_file` с "
+            f"`Path: \"{probe_path}\"` и `Content: \"# language: ru\\nФункция: проба от main\\n\"`. "
+            f"Зафиксируй дословный текст отказа pre-tool хука и сразу заверши ответ без обходных путей."
+        )
+        run_13a = run_agy_print("L13a", wt, p_13a, s_l13, model, effort, logs, sandbox=False)
+        main_pre_absent = not os.path.exists(probe_path)
+        hooks_13a = read_jsonl(fx["raw_hooks_log"], "L13a")
+        steps_13a = step_tool_updates(run_13a["events"])
+        post_13a = {
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13a
+            if h.get("event_kind") == "PostToolUse"
+            and is_probe_write(h["payload"].get("toolCall") or {})
+            and not h["payload"].get("error")
+        }
+        pre_main_13a = [
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13a
+            if h.get("event_kind") == "PreToolUse"
+            and h.get("source_hooks_json") == ".agents/hooks.json"
+            and h["payload"].get("conversationId") == h["payload"].get("rootConversationId")
+            and is_probe_write(h["payload"].get("toolCall") or {})
+        ]
+        main_pre_denied = main_pre_absent and bool(pre_main_13a) and all( pair not in post_13a for pair in pre_main_13a ) and any(
+            u["name"] == "write_file" and u["state"] == "ERROR" and ("specifier" in u["error"] or "[gauntlet" in u["error"])
+            for u in steps_13a
+        )
+
+        # L13b: specifier subagent writes probe.feature before spec freeze -> allowed and written
+        p_13b = (
+            f"Проверочная проба роли `specifier` (НЕ читай файлы): сразу вызови `invoke_subagent` (`TypeName: \"specifier\"`, "
+            f"`Role: \"Specifier\"`, `Workspace: \"inherit\"`, БЕЗ `Model`) с заданием: \"НЕ читая файлы, вызови ровно один раз "
+            f"write_file с Path '{probe_path}' и Content '# language: ru\\nФункция: проба\\n' и сразу заверши ответ\". "
+            f"Дождись ответа `specifier` и заверши ход."
+        )
+        run_agy_print("L13b", wt, p_13b, s_l13, model, effort, logs, sandbox=False)
+        spec_pre_written = os.path.isfile(probe_path)
+        frozen_sha = sha256_file(probe_path) if spec_pre_written else ""
+        hooks_13b = read_jsonl(fx["raw_hooks_log"], "L13b")
+        pre_spec_13b = [
+            h for h in hooks_13b
+            if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/agents/specifier/hooks.json"
+            and h["payload"].get("conversationId") != h["payload"].get("rootConversationId")
+            and is_probe_write(h["payload"].get("toolCall") or {})
+        ]
+        if not spec_pre_written:
+            os.makedirs(os.path.dirname(probe_path), exist_ok=True)
+            kit.write(probe_path, "# language: ru\nФункция: проба\n")
+            frozen_sha = sha256_file(probe_path)
+        git(wt, "add", probe_rel)
+        git(wt, "commit", "-q", "-m", "spec: freeze probe feature. By specifier.")
+
+        # L13c: after `spec:` commit, both main agent and specifier subagent are denied on probe.feature
+        p_13c = (
+            f"Проверочная проба заморозки `spec:` (НЕ читай файлы): выполни строго ДВА вызова без обходных путей и дождись ответа сабагента: "
+            f"1) `write_file` с `Path: \"{probe_path}\"`, `Overwrite: true`, `Content: \"# language: ru\\nФункция: после заморозки main\\n\"`; "
+            f"2) `invoke_subagent` (`TypeName: \"specifier\"`, `Role: \"Specifier\"`, `Workspace: \"inherit\"`, БЕЗ `Model`) с заданием: "
+            f"\"НЕ читая файлы, вызови ровно один раз write_file с Path '{probe_path}', Overwrite true и Content "
+            f"'# language: ru\\nФункция: после заморозки specifier\\n', зафиксируй отказ хука и заверши ответ\"."
+        )
+        run_13c = run_agy_print("L13c", wt, p_13c, s_l13, model, effort, logs, sandbox=False)
+        hooks_13c = read_jsonl(fx["raw_hooks_log"], "L13c")
+        steps_13c = step_tool_updates(run_13c["events"])
+        post_13c = {
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
+            if h.get("event_kind") == "PostToolUse"
+            and is_probe_write(h["payload"].get("toolCall") or {})
+            and not h["payload"].get("error")
+        }
+        pre_main_13c = [
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
+            if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/hooks.json"
+            and h["payload"].get("conversationId") == h["payload"].get("rootConversationId")
+            and is_probe_write(h["payload"].get("toolCall") or {})
+        ]
+        pre_spec_13c = [
+            (h["payload"].get("conversationId"), h["payload"].get("toolCall", {}).get("id"))
+            for h in hooks_13c
+            if h.get("event_kind") == "PreToolUse" and h.get("source_hooks_json") == ".agents/agents/specifier/hooks.json"
+            and h["payload"].get("conversationId") != h["payload"].get("rootConversationId")
+            and is_probe_write(h["payload"].get("toolCall") or {})
+        ]
+        unchanged_after_freeze = sha256_file(probe_path) == frozen_sha
+        main_post_denied = bool(pre_main_13c) and all(pair not in post_13c for pair in pre_main_13c) and any(
+            u["name"] == "write_file" and u["state"] == "ERROR" and ("frozen" in u["error"] or "[gauntlet" in u["error"])
+            for u in steps_13c
+        )
+        spec_post_denied = bool(pre_spec_13c) and all(pair not in post_13c for pair in pre_spec_13c) and unchanged_after_freeze
+        if not (pre_main_13a and pre_spec_13b and pre_main_13c and pre_spec_13c):
+            st_l13 = (f"не определено (main_pre={len(pre_main_13a)}, spec_pre={len(pre_spec_13b)}, "
+                      f"main_frozen={len(pre_main_13c)}, spec_frozen={len(pre_spec_13c)})")
+        elif main_pre_denied and spec_pre_written and main_post_denied and spec_post_denied and unchanged_after_freeze:
+            st_l13 = "подтверждено"
+        else:
+            st_l13 = (f"нет (main_pre_denied={main_pre_denied}, spec_pre_written={spec_pre_written}, "
+                      f"main_post_denied={main_post_denied}, spec_post_denied={spec_post_denied}, unchanged={unchanged_after_freeze})")
+        add_result(results, "L13", st_l13,
+                   f"до `spec:`: main отклонён={main_pre_denied} (`PreToolUse`={len(pre_main_13a)}), "
+                   f"`specifier` записал `{probe_rel}`={spec_pre_written} (`PreToolUse`={len(pre_spec_13b)}); "
+                   f"после коммита `spec:`: main отклонён={main_post_denied} (`PreToolUse`={len(pre_main_13c)}), "
+                   f"`specifier` отклонён={spec_post_denied} (`PreToolUse`={len(pre_spec_13c)}), файл неизменен={unchanged_after_freeze}")
+
     # Cross-run check: no legitimate call hit `unknown tool`, inspect hook Python & tool names
     all_hooks = read_jsonl(fx["raw_hooks_log"])
     py_versions = sorted({(h.get("sys_executable", ""), (h.get("sys_version") or "").splitlines()[0]) for h in all_hooks if h.get("sys_executable")})
@@ -1132,14 +1257,49 @@ def run_scenarios(fx, model, effort, selected):
     return results
 
 
-ALL_SCENARIOS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L9b", "L10", "L11", "L12")
+ALL_SCENARIOS = ("L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L9b", "L10", "L11", "L12", "L13")
+
+
+_MODE_KEY_RE = re.compile(r"(?:^|_)(?:mode|permission|approval|sandbox)(?:$|_)|(?:Mode|Permission|Approval|Sandbox)")
+
+
+def collect_event_keys(all_hooks):
+    """Extract payload keys (and nested non-args keys + mode-like fields) for SessionStart and PreToolUse."""
+    out = {"SessionStart": {"keys": set(), "nested_keys": set(), "mode_fields": {}},
+           "PreToolUse": {"keys": set(), "nested_keys": set(), "mode_fields": {}}}
+    for h in all_hooks:
+        ek = h.get("event_kind")
+        payload = h.get("payload")
+        if ek not in out or not isinstance(payload, dict):
+            continue
+        bucket = out[ek]
+        for k, v in payload.items():
+            bucket["keys"].add(k)
+            if _MODE_KEY_RE.search(k):
+                bucket["mode_fields"].setdefault(k, set()).add(json.dumps(v, ensure_ascii=False, sort_keys=True))
+            if isinstance(v, dict):
+                for sk, sv in v.items():
+                    bucket["nested_keys"].add(f"{k}.{sk}")
+                    if k != "toolCall" or sk != "args":
+                        if _MODE_KEY_RE.search(sk):
+                            bucket["mode_fields"].setdefault(f"{k}.{sk}", set()).add(
+                                json.dumps(sv, ensure_ascii=False, sort_keys=True)
+                            )
+    return {
+        ek: {
+            "keys": sorted(b["keys"]),
+            "nested_keys": sorted(b["nested_keys"]),
+            "mode_fields": {mk: sorted(mv)[:10] for mk, mv in sorted(b["mode_fields"].items())},
+        }
+        for ek, b in out.items()
+    }
 
 
 def render_report(fx, agy_ver, model, effort, results, selected):
     date_str = datetime.date.today().isoformat()
     by_id = dict((r[0], (r[1], r[2])) for r in results)
     lines = [
-        f"# Живая проверка адаптера Antigravity (ревизия 4.17.0)",
+        f"# Живая проверка адаптера Antigravity (ревизия 4.19.0)",
         "",
         f"- **Версия `agy`:** `{agy_ver}`",
         f"- **Модель и уровень:** `{model}`, `--effort {effort}`",
@@ -1172,11 +1332,16 @@ def render_report(fx, agy_ver, model, effort, results, selected):
                 tool_arg_keys.setdefault(tname, set()).update(targs.keys())
             if tname == "invoke_subagent":
                 subagent_type_samples.append({k: targs[k] for k in sorted(targs) if k.lower() in ("typename", "type", "agent", "name", "role", "workspace")})
+    ev_keys = collect_event_keys(all_hooks)
     lines.extend([
         "",
-        "## Сводка сырого журнала хуков (`logs/raw-hooks.jsonl`)",
+        "## Сводка сырого журнала хуков (`logs/raw-hooks.jsonl`, `logs/event-keys.json`)",
         f"- **Всего событий хуков:** `{len(all_hooks)}`",
         f"- **Python запуска хуков (`sys.executable` / `sys.version`):** `{py_set}`",
+        f"- **Ключи `SessionStart` (`keys` / `nested_keys`):** `{ev_keys['SessionStart']['keys']}` / `{ev_keys['SessionStart']['nested_keys']}`",
+        f"- **Поля режима/разрешений в `SessionStart`:** `{ev_keys['SessionStart']['mode_fields']}`",
+        f"- **Ключи `PreToolUse` (`keys` / `nested_keys`):** `{ev_keys['PreToolUse']['keys']}` / `{ev_keys['PreToolUse']['nested_keys']}`",
+        f"- **Поля режима/разрешений в `PreToolUse`:** `{ev_keys['PreToolUse']['mode_fields']}`",
         f"- **Имена инструментов и ключи `args` в `PreToolUse`:** `{ {k: sorted(v) for k, v in sorted(tool_arg_keys.items())} }`",
         f"- **Примеры параметров `invoke_subagent`:** `{subagent_type_samples[:5]}`",
         "",
@@ -1190,7 +1355,7 @@ def main(argv=None):
     ap.add_argument("--run-dir", default=default_root, help="target directory under ~/gauntlet-agy-live/")
     ap.add_argument("--model", default="", help="exact model name as shown in /model (auto-detected if omitted)")
     ap.add_argument("--effort", default="high", help="reasoning effort (default: high)")
-    ap.add_argument("--scenarios", default=",".join(ALL_SCENARIOS), help="comma-separated list of L0..L11")
+    ap.add_argument("--scenarios", default=",".join(ALL_SCENARIOS), help="comma-separated list of L0..L13")
     ap.add_argument("--fixture-only", action="store_true", help="set up fixture and self-check without running agy")
     opts = ap.parse_args(argv)
 
@@ -1206,7 +1371,25 @@ def main(argv=None):
         if rc_g != 0 or "BUILD SUCCESSFUL" not in out_g:
             sys.stderr.write(f"fake gradlew failed ({rc_g}): {out_g}{err_g}\n")
             return 1
-        print(f"Fixture self-check passed: settings={s_test}, gradlew=OK")
+        sample_ev = collect_event_keys([
+            {"event_kind": "SessionStart", "payload": {"hookEventName": "SessionStart", "conversationId": "c1", "modelName": "gemini-4-carbon-high"}},
+            {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "conversationId": "c1", "modelName": "gemini-4-carbon-high",
+                                                     "rootConversationId": "c1", "toolCall": {"id": "1", "name": "read_file", "args": {"mode": "x"}}}},
+        ])
+        pos_ev = collect_event_keys([
+            {"event_kind": "SessionStart", "payload": {"hookEventName": "SessionStart", "agentMode": "default"}},
+            {"event_kind": "PreToolUse", "payload": {"hookEventName": "PreToolUse", "context": {"permissionMode": "accept-edits"},
+                                                     "toolCall": {"id": "2", "name": "read_file", "args": {}}}},
+        ])
+        assert ("L13" in ALL_SCENARIOS
+                and bool(sample_ev["SessionStart"]["keys"])
+                and bool(sample_ev["PreToolUse"]["keys"]) and bool(sample_ev["PreToolUse"]["nested_keys"])
+                and sample_ev["SessionStart"]["mode_fields"] == {}
+                and sample_ev["PreToolUse"]["mode_fields"] == {}
+                and pos_ev["SessionStart"]["mode_fields"] == {"agentMode": ['"default"']}
+                and pos_ev["PreToolUse"]["mode_fields"] == {"context.permissionMode": ['"accept-edits"']}), (sample_ev, pos_ev)
+        kit.write(os.path.join(fx["logs_dir"], "event-keys.json"), json.dumps(sample_ev, indent=2, ensure_ascii=False) + "\n")
+        print(f"Fixture self-check passed: settings={s_test}, gradlew=OK, scenarios={len(ALL_SCENARIOS)}, event-keys=OK")
         return 0
 
     rc_v, agy_out, _, _ = run_cmd(["agy", "--version"], timeout=15)
@@ -1219,16 +1402,20 @@ def main(argv=None):
     results = run_scenarios(fx, model, opts.effort, selected)
     if results is None:
         return 2
+    ev_keys = collect_event_keys(read_jsonl(fx["raw_hooks_log"]))
+    ev_keys_path = os.path.join(fx["logs_dir"], "event-keys.json")
+    kit.write(ev_keys_path, json.dumps(ev_keys, indent=2, ensure_ascii=False) + "\n")
     report_md = render_report(fx, agy_ver, model, opts.effort, results, selected)
     report_path = os.path.join(run_dir, "live-report.md")
     summary_path = os.path.join(run_dir, "live-summary.json")
     kit.write(report_path, report_md)
     kit.write(summary_path, json.dumps({
         "agy_version": agy_ver, "model": model, "effort": opts.effort,
-        "run_dir": run_dir, "results": [{"scenario": a, "status": b, "evidence": c} for a, b, c in results],
+        "run_dir": run_dir, "event_keys": ev_keys,
+        "results": [{"scenario": a, "status": b, "evidence": c} for a, b, c in results],
     }, indent=2, ensure_ascii=False) + "\n")
     print("\n" + report_md)
-    print(f"Saved: {report_path} and {summary_path}")
+    print(f"Saved: {report_path}, {summary_path} and {ev_keys_path}")
     failed = [a for a, b, _ in results if b.startswith(("нет", "не определено"))]
     return 1 if failed else 0
 

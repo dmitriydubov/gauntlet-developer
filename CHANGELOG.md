@@ -3,6 +3,72 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.19.0 — 2026-12-04
+
+Правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`). Манифест насчитывает `88` файлов;
+самопроверка `selftest.py` — `3745` проверок (`0 failed`, было `3732`).
+
+### Что изменилось
+
+- **Лог и штамп `stop_gate.py` в `--run-logged` и Stop-хуке (вариант Б, запись через дескрипторы и путь по умолчанию):**
+  каталог лога открывается как `O_DIRECTORY` (для пути по умолчанию — обход от базового каталога с `O_NOFOLLOW`, `fchmod` по
+  дескриптору при создании и проверкой `0700`/владельца без гонки `FileExistsError`; для Stop-хука `<модуль>/build/gauntlet/<задача>-hook.log` —
+  покомпонентный обход от каталога модуля по `build` и `gauntlet` с `O_NOFOLLOW` и `mkdir(..., dir_fd=…)`), а лог, соседний
+  штамп и чтение лога в `record_gate_stamp` выполняются через `O_NOFOLLOW` и проверку `fstat` до усечения (обычный файл,
+  `st_nlink == 1`, владелец) без следования ссылкам; при ошибке записи лога или штампа в `--run-logged` возвращается код `2`
+  (`gauntlet: cannot write the log|stamp <путь>: <ошибка>. The run does not count` в `stderr` и `exit code: 2` в `stdout`)
+  без создания и возврата удержанных штампов (неудалимый старый соседний штамп даёт код `2` до запуска Gradle), а в Stop-хуке
+  такой прогон не засчитывается зелёным и удерживает ход с причиной в выводе хука; флаг `--log` необязателен — путь по
+  умолчанию `<каталог>/gauntlet-<uid>/<12 hex sha256 пути модуля>/<safe(задача)>-<8 hex sha256 задачи>.log`
+  (`$XDG_RUNTIME_DIR` с правами `0700` вне репозитория и `USER_CONFIG`, иначе `/tmp`; при отказе до `mkdir` каталоги не
+  создаются и без `--log` нет совета `omit --log`) печатается первой строкой `stdout` вместе со сводкой (`gauntletScope`,
+  `skipped by the kit`, `BUILD …`, `exit code`); `--verify-green` проверяет явный `--log` или путь по умолчанию только этой
+  задачи и модуля, а затем в обоих случаях `build/gauntlet/<задача>-hook.log` (литерал `/tmp/gauntlet-fast.log` удалён).
+- **Адаптер Antigravity (`agy_hooks.py`, `reviewer/agent.md`, запрет записи `.feature` основному агенту):** в хуке
+  `PreToolUse` при `role == "shared"` и `conversationId == rootConversationId` (оба непустые строки) не снимается защита
+  `features_dirs` в обоих режимах (`spec.approval=chat` и `pr`) ни до, ни после коммита `spec:` — и для инструментов записи,
+  и для `run_command`; сабагент (`conversationId != rootConversationId`) и события без `rootConversationId` сохраняют допуск
+  до заморозки и блокируются после коммита `spec:` при `spec.approval=chat` (по умолчанию); шаблон `reviewer/agent.md`
+  переведён с прямого `./gradlew gauntletFast` на `--verify-green gauntletFast` и `--run-logged gauntletFast`; в `GEMINI.md`
+  зафиксированы запрет подменять сбой `specifier` основным агентом и указание фактического автора в `By <роль>.` (живая
+  проверка в VM на `agy 1.5.22`, `gemini-4-carbon` `high`: подтверждены `L3`, `L12` и `L13`).
+- **Режим агента сессии задачи в Antigravity (`README.md`, `GEMINI.md`):** в `gauntlet/adapters/antigravity/README.md`
+  добавлен раздел «Режим агента» с таблицей поведения `default`, `accept-edits`, `auto` и `plan` на `agy 1.5.22` (в `default`
+  наблюдался 60-секундный таймаут подтверждения у фонового сабагента и отсутствие `BypassSandbox` у сабагентов; в
+  `accept-edits` описано наблюдённое в `-p --mode accept-edits`, а интерактивное поведение помечено «не проверено», так как
+  интерактивная сессия с `--mode accept-edits` фактически шла в `default`; для `auto` зафиксированы ограничения песочницы в
+  `git worktree` и `~/.gradle` и требование непривилегированных пространств имён; проба `event-keys.json` подтвердила
+  отсутствие поля режима в `SessionStart` и `PreToolUse`); в `GEMINI.md` зафиксирована остановка с сообщением владельцу
+  проверить `/config` при таймауте подтверждения или отказе разрешения у сабагента без подмены роли основным агентом.
+- **Явный вывод пустой области в `gauntletScope` и контрольный прогон после мержа (`checks.gradle`, `stop_gate.py`,
+  метод, `coordinator.md`, `subagents.md`):** при `scope=changed` и полностью пустом диффе к базе (включая удаления и смену
+  типа) `gauntletScope` печатает `gauntlet scope: empty - nothing changed vs <baseRef> (merge-base <sha>); Checkstyle, PMD,
+  PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance`; строка включена в краткие
+  сводки `stop_gate.py` рядом со строками `skipped by the kit`; в методе (п. 21 и раздел 8.3 п. 7),
+  `gauntlet/adapters/antigravity/coordinator.md` (п. 8) и карточке 4.13 `gauntlet/subagents.md` контрольный прогон после
+  мержа закреплён в копии на SHA мержа (`git worktree add ../verify <SHA мержа>`) с `-Pgauntlet.baseRef=<мерж>^1` (прогон на
+  текущей голове основной ветки, если нужен, подписывается её SHA).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.18.0), байт | Стало (4.19.0), байт |
+|---|---:|---:|
+| `.claude/agents/hardener.md` | 6599 | 6752 |
+| `.claude/agents/reviewer.md` | 16839 | 16953 |
+| `gauntlet/CLAUDE.md` | 21598 | 21552 |
+| `gauntlet/README.md` | 197674 | 197674 |
+| `gauntlet/REFERENCE.md` | 68032 | 69979 |
+| `gauntlet/adapters/antigravity/README.md` | 46616 | 51602 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 46800 | 48295 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 22064 | 22432 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4218 | 4334 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 4780 | 5162 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23548 | 23928 |
+| `gauntlet/gradle/checks.gradle` | 15943 | 16448 |
+| `gauntlet/hooks/selftest.py` | 292910 | 296612 |
+| `gauntlet/hooks/stop_gate.py` | 87574 | 100543 |
+| `gauntlet/subagents.md` | 93160 | 93628 |
+
 ## Ревизия 4.18.0 — 2026-12-02
 
 Заморозка вендоров OpenAI Codex CLI (`codex`), Qwen Code (`qwen`) и Kimi Code (`kimi`) по плану issue `#26`.

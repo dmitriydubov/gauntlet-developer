@@ -81,7 +81,7 @@ class AgyProject:
         r.out = r.stdout
         return r
 
-    def pre_tool(self, role, name, args, cwd=None, extra_event=None, **extra_env):
+    def pre_tool(self, role, name, args, cwd=None, extra_event=None, drop_keys=(), **extra_env):
         ev = {
             "hookEventName": "PreToolUse",
             "conversationId": "s",
@@ -92,6 +92,8 @@ class AgyProject:
         }
         if extra_event:
             ev.update(extra_event)
+        for k in drop_keys:
+            ev.pop(k, None)
         r = self.hook(["pre-tool", "--role", role], ev, **extra_env)
         assert r.code == 0, r
         return json.loads(r.out)
@@ -341,13 +343,33 @@ class AgyHooksTests(unittest.TestCase):
 
     def test_role_scopes_and_spec_freeze(self):
         p = self.proj
-        feat = p.path("src/acceptanceTest/resources/features/order.feature")
+        feat_rel = "src/acceptanceTest/resources/features/order.feature"
+        feat = p.path(feat_rel)
+        feat_sh = f"cat > {feat_rel}"
         main_java = p.path("src/main/java/x/Order.java")
         test_java = p.path("src/test/java/x/OrderTest.java")
+        sub_ev = {"conversationId": "sub-1", "rootConversationId": "s"}
+        legacy_evs = ({"rootConversationId": ""}, {"rootConversationId": None})
 
-        # Before spec commit: specifier & shared allow .feature, main/hardener/reviewer deny .feature
+        # Before spec commit: main conversation on shared is denied .feature (write_file, edit_file, run_command);
+        # subagent conversation and legacy missing rootConversationId on shared are allowed (left to role hooks)
+        for dec in (
+            p.pre_tool("shared", "write_file", {"Path": feat}),
+            p.pre_tool("shared", "edit_file", {"Path": feat}),
+        ):
+            self.assertEqual(dec["decision"], "deny", dec)
+            self.assertIn("is the specification. Only the specifier subagent writes it", dec["reason"])
+        dec_sh = p.pre_tool("shared", "run_command", {"CommandLine": feat_sh})
+        self.assertEqual(dec_sh["decision"], "deny", dec_sh)
+        self.assertIn("could modify src/acceptanceTest/resources/features", dec_sh["reason"])
         self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat})["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "allow")
+        for leg in legacy_evs:
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "allow")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "allow")
         self.assertEqual(p.pre_tool("main", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": feat})["decision"], "deny")
@@ -361,12 +383,19 @@ class AgyHooksTests(unittest.TestCase):
         self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git commit -am x"})["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git diff origin/main"})["decision"], "allow")
 
-        # Commit spec -> frozen for everyone including specifier and shared
+        # Commit spec -> frozen for everyone including specifier, subagent shared, and missing rootConversationId
         kit.write(feat, "# language: ru\nФункция: заказ\n")
         p.git("add", feat)
         p.git("commit", "-q", "-m", "spec: order")
         self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "deny")
         self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat})["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "deny")
+        for leg in legacy_evs:
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "deny")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "deny")
 
     def test_stop_red_three_times_then_releases_with_note_and_green_stops_cleanly(self):
         p = self.proj
@@ -592,6 +621,13 @@ class AgyHooksTests(unittest.TestCase):
         self.assertNotIn("rm -rf .agents", adapter_readme)
         self.assertIn("mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/", adapter_readme)
         self.assertIn("13 файлов шаблона", adapter_readme)
+        for phrase in ("Режим агента", "| `default` |", "| `accept-edits` |", "| `auto` |", "| `plan` |",
+                       "timed out waiting for user response after 60s", "/config", "spec.approval=chat"):
+            self.assertIn(phrase, adapter_readme)
+        accept_row = next(ln for ln in adapter_readme.splitlines() if ln.startswith("| `accept-edits` |"))
+        self.assertIn("не проверено", accept_row)
+        for phrase in ("таймаут", "режим агента", "/config"):
+            self.assertIn(phrase, gemini_text)
         card_check_src = kit.read(os.path.join(os.path.dirname(project_dir), "agy_card_check.py"))
         self.assertIn("--sandbox", card_check_src.split('"""', 2)[1])
         self.assertIn("--reviewer", card_check_src.split('"""', 2)[1])
@@ -630,14 +666,19 @@ class AgyHooksTests(unittest.TestCase):
                     self.assertEqual(set(tools), {"read_file", "search_web", "run_command", "manage_task"})
                 self.assertIn("gauntlet/config/role-policy.md", text)
                 if role_name == "hardener":
-                    self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", " ".join(text.split()))
+                    self.assertIn("--run-logged mutationGate --timeout 3300", " ".join(text.split()))
+                if role_name == "reviewer":
+                    flat_role = " ".join(text.split())
+                    self.assertIn("--verify-green gauntletFast", flat_role)
+                    self.assertIn("--run-logged gauntletFast", flat_role)
+                    self.assertNotIn("./gradlew gauntletFast", flat_role)
                 if role_name in ("specifier", "hardener", "reviewer"):
                     self.assertIn(f".claude/agents/{role_name}.md", text)
                 else:
                     self.assertIn("gauntlet/subagents.md", text)
         flat_gemini = " ".join(gemini_text.split())
-        self.assertIn("--run-logged mutationGate --log /tmp/mutation-gate.log --timeout 3300", flat_gemini)
-        self.assertIn("--run-logged gauntlet --log /tmp/gauntlet-full.log --timeout 0", flat_gemini)
+        self.assertIn("--run-logged mutationGate --timeout 3300", flat_gemini)
+        self.assertIn("--run-logged gauntlet --timeout 0", flat_gemini)
         gemini_ref = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         self.assertTrue(os.path.isfile(gemini_ref), gemini_ref)
         ref_flat = " ".join(kit.read(gemini_ref).split())

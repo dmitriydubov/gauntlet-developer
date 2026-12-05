@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (135801 байт)
+- `gauntlet/tools/report_check.py` (136097 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -38396,9 +38396,17 @@ def split_groups(region):
 
 
 def bare(pieces, command=False):
-    """True when every group is a bare "…" (or, for a command, «… опущено K строк …»): it matches any output and quotes
-    nothing."""
-    return all(("…" in p and not squeeze(p.replace("…", ""))) or (command and bool(OMITTED.match(p))) for p in pieces)
+    """True when every group has no text after unescape_unicode and whitespace removal - either a bare "…" (matches
+    any line), an escape-only whitespace group such as «\\u00a0», or (for a command) «… опущено K строк …» - while
+    literally blank groups («», «   ») stay valid for genuinely blank lines."""
+    def empty_piece(p):
+        if command and OMITTED.match(p):
+            return True
+        if any(fragments(p)):
+            return False
+        return "…" in p or bool(squeeze(p))
+
+    return all(empty_piece(p) for p in pieces)
 
 
 def code_span(text):

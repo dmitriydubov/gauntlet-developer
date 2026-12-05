@@ -2223,6 +2223,17 @@ class Revision421QuoteEscapeTest(Base):
         self.assert_code(self.check(report(sha, self.claim(1, "Подмодуль", evidence=good)), "--run"), 0, "совпало 3")
         self.assertFalse(os.path.exists(marker), "submodule diff.external ran during diff/show/log")
 
+    def test_group_empty_after_unicode_unescape_is_bare(self):
+        b = chr(92)
+        for group in (f"«{b}u0020…»", f"«{b}u00a0…»", f"«{b}u00a0»"):
+            with self.subTest(kind="file", group=group):
+                claims = self.claim(1, "Пустая группа", evidence=(f"   - файл: `src/Order.java:4` {group}",))
+                self.assert_code(self.check(report(self.sha, claims)), 1, "группы «…» без текста")
+            with self.subTest(kind="command", group=group):
+                claims = self.claim(1, "Пустая группа", evidence=(
+                    f"   - команда: `git rev-parse HEAD` (код 0) → {group}",))
+                self.assert_code(self.check(report(self.sha, claims), "--run"), 1, "группы «…» без текста")
+
 
 if __name__ == "__main__":
     unittest.main()

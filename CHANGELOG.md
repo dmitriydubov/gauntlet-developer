@@ -98,7 +98,7 @@
 | `gauntlet/tools/TestCensus.java` | 37511 | 38271 |
 | `gauntlet/tools/gherkin/GherkinIo.java` | 22370 | 22845 |
 | `gauntlet/tools/gherkin/GherkinModel.java` | 6962 | 7030 |
-| `gauntlet/tools/report_check.py` | 128378 | 135801 |
+| `gauntlet/tools/report_check.py` | 128378 | 136097 |
 
 ## Ревизия 4.20.0 — 2026-12-05
 

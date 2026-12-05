@@ -550,6 +550,22 @@ class Revision421(unittest.TestCase):
         for text in ("You never edit a tracked file", "`diff -u`", "`git apply`"):
             self.assertIn(text, checker)
 
+    def test_item_5_the_hardener_exits_fast_on_a_green_start(self):
+        cc = flat(kit_text(os.path.join(AGENTS, "hardener.md")))
+        self.assertIn("**Fast exit on a green start.**", cc)
+        fast = cc.split("**Fast exit on a green start.**", 1)[1].split("## Rules", 1)[0]
+        for text in ("0 `SURVIVED`, 0 `NO_COVERAGE`, 0 `RUN_ERROR`", "`Gherkin mutation: OK` with no `GHERKIN LOOKUP`",
+                     "step definitions of the changed features", "every parameter is used", "rule 7",
+                     "latches or Awaitility, no `Thread.sleep`", "no manual hunt for mutants"):
+            self.assertIn(text, fast)
+        agy = flat(kit_text(os.path.join(AGY_AGENTS, "hardener", "agent.md")))
+        self.assertIn("**Быстрый выход при зелёном старте.**", agy)
+        fast = agy.split("**Быстрый выход при зелёном старте.**", 1)[1].split(" 6. ", 1)[0]
+        for text in ("0 `SURVIVED`, 0 `NO_COVERAGE`, 0", "`RUN_ERROR`", "`Gherkin mutation: OK` без строк `GHERKIN LOOKUP`",
+                     "step-определения изменённых фич", "каждый параметр используется", "правило 7",
+                     "защёлки или Awaitility, без `Thread.sleep`", "Ручной поиск мутантов сверх этого не нужен"):
+            self.assertIn(text, fast)
+
 
 if __name__ == "__main__":
     unittest.main()

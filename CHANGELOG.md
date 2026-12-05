@@ -33,13 +33,20 @@
   после отказа guard на `sed -i` внёс ту же правку через `sed >` и `cp`. Теперь карточка не правит отслеживаемые файлы ни
   в рабочем дереве, ни в копии: опыт с правкой идёт патчем (`diff -u`) в отчёте, его применяет координатор `git apply` в
   отдельной копии и прогоняет сам.
+- **Быстрый выход `hardener` при зелёном старте (роль `hardener` обоих адаптеров):** до правок роль вела ручной аудит и
+  при чистом старте (B1, шаг 2: 20 минут при `mutationGate` 220/220 и `gherkinMutation` 642/642). Теперь при первом
+  `mutationGate` без `SURVIVED`, `NO_COVERAGE` и `RUN_ERROR` и первом `Gherkin mutation: OK` без строк `GHERKIN LOOKUP`
+  роль проверяет только step-определения изменённых фич (каждый параметр используется, исход проверяется — правило 7) и
+  ожидание потоков в изменённых тестах (защёлки или Awaitility, без `Thread.sleep`) и завершает работу итогом.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.20.0), байт | Стало (4.21.0), байт |
 |---|---:|---:|
 | `.claude/agents/checker.md` | 8546 | 8833 |
+| `.claude/agents/hardener.md` | 7330 | 7836 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 23333 | 25338 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4927 | 5633 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4258 | 4624 |
 | `gauntlet/subagents.md` | 94608 | 96164 |
 

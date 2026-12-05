@@ -55,7 +55,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8833 байт)
-- `.claude/agents/hardener.md` (7330 байт)
+- `.claude/agents/hardener.md` (7836 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
 - `.claude/settings.json` (4067 байт)
@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (25338 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
@@ -288,6 +288,12 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
    that row prove nothing until both its controls pass.
 5. Repeat until both are green. A SubagentStop hook (`.claude/settings.json`, matcher `hardener`) re-runs
    `mutationGate` before you may finish.
+
+**Fast exit on a green start.** If your first `mutationGate` run is clean (0 `SURVIVED`, 0 `NO_COVERAGE`, 0
+`RUN_ERROR`) and your first `gherkinMutation` run prints `Gherkin mutation: OK` with no `GHERKIN LOOKUP` line, check
+only: the step definitions of the changed features (every parameter is used and the outcome is asserted - rule 7),
+and waiting on threads in the changed tests (latches or Awaitility, no `Thread.sleep`). Then finish with your final
+message: no manual hunt for mutants beyond that.
 
 ## Rules
 - You may only edit test code: `src/test/**` and `src/acceptanceTest/java/**` of the guarded module(s)
@@ -5757,7 +5763,11 @@ hooks:
    дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери. Никаких `Thread.sleep` (и коротких `get(…)` как
    доказательства ожидания): ожидание другого потока доказывают защёлки, барьеры или Awaitility с таймаутом, ассерты не
    зависят от порядка потоков.
-5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
+5. **Быстрый выход при зелёном старте.** Если первый `mutationGate` чистый (0 `SURVIVED`, 0 `NO_COVERAGE`, 0
+   `RUN_ERROR`) и первый `gherkinMutation` даёт `Gherkin mutation: OK` без строк `GHERKIN LOOKUP`, проверь только
+   step-определения изменённых фич (каждый параметр используется, исход проверяется — правило 7) и ожидание потоков в
+   изменённых тестах (защёлки или Awaitility, без `Thread.sleep`), затем итог. Ручной поиск мутантов сверх этого не нужен.
+6. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
    `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
    step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
 

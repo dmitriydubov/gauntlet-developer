@@ -1243,6 +1243,27 @@ class GherkinHarness(GradleCase):
                 if parallel:    # the project's own acceptance run keeps its parallel mode
                     self.assertIn("purchase on ForkJoinPool-", results("test-results/acceptanceTest"))
 
+    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario of
+    # credits.feature (line 9) and write the one message stream of acceptanceTest (jvm-1.ndjson) concurrently. Every
+    # outcome of GherkinStreams + GherkinCensus on this race is one of:
+    # - unreadable stream (interleaved JSON, empty file, or a testCaseStarted whose testCase/pickle was overwritten);
+    # - defined=1 (scenarios={9}): 1 of 1 (finished) or 0 of 1 with F2 (no testCaseFinished survived);
+    # - defined=2 (scenarios={-1, 9}, when one JVM's gherkinDocument was overwritten so its pickle's AST id resolves to
+    #   line -1 in GherkinStreams): 1 of 2 with F2, 0 of 2 with F2, or 2 of 2 (both -1 and 9 finished).
+    # Which one is the order of writes, not the kit; every outcome leaves the build red, and the gate's own refusal of
+    # the two JVMs is asserted on its own above. Any other output fails the test.
+    FORKS_CENSUS = (
+        ("Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran",),
+        ("ACCEPTANCE ERROR cannot read the message stream ",),
+        ("Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  0 of 1 scenario(s) ran"),
+        ("Acceptance census: 1 of 2 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  1 of 2 scenario(s) ran"),
+        ("Acceptance census: 0 of 2 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  0 of 2 scenario(s) ran"),
+        ("Acceptance census: 2 of 2 scenario(s) in 1 feature file(s) ran",),
+    )
+
     def test_a_mutant_run_the_project_changed_after_the_kit_is_refused(self):
         # a doFirst registered before the kit - tasks.withType(Test) above the apply line, as a convention plugin,
         # allprojects or an init script registers it - runs after the kit's: its provider won, the scenarios ran in
@@ -1269,7 +1290,7 @@ class GherkinHarness(GradleCase):
             "a provider that runs the scenarios in parallel": (provider(PARALLEL), CUCUMBER,
                                                                "cucumber.execution.parallel.enabled=true", None),
             "forks": ("        maxParallelForks = 2\n        forkEvery = 1\n", CUCUMBER,
-                      "maxParallelForks=2, forkEvery=1", "ACCEPTANCE ERROR cannot read the message stream "),    # or OK
+                      "maxParallelForks=2, forkEvery=1", None),     # the census: one of FORKS_CENSUS, by the race
             "a provider of a random order on Cucumber 8": (
                 provider({"cucumber.execution.order": "random", "cucumber.execution.order.random.seed": "7"}), "8.0.1",
                 "cucumber.execution.order=random", None),
@@ -1292,8 +1313,9 @@ class GherkinHarness(GradleCase):
                               "gauntlet: gherkinMutantsRun ran with " + named + ": its controls prove nothing", r.out)
                 self.assertNotIn("Gherkin mutation: OK", r.out)
                 counted = "Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran" in r.out
-                if what == "forks":         # whether the two JVMs wrote at the same time
-                    self.assertTrue(counted or census in r.out, r.out[-3000:])
+                if what == "forks":         # which JVM wrote the stream when: exactly one outcome, never another
+                    outcomes = [lines for lines in self.FORKS_CENSUS if all(line in r.out for line in lines)]
+                    self.assertEqual(len(outcomes), 1, r.out[-6000:])
                 elif census:
                     self.assertIn(census, r.out)
                 else:
@@ -1611,6 +1633,25 @@ class ChangedScope(GradleCase):
         r = self.gradle("checkstyleGate")
         self.assert_build(r, True)
         self.assertNotIn("SAXParseException", r.out)
+
+    def test_an_unused_import_in_scope_fails_checkstyle(self):
+        # revision 4.21.0, item 9: UnusedImports in the template; an import that only Javadoc names counts as used
+        # (processJavadoc, on by default)
+        fees = ("package com.example.service.domain;\n\n{imports}\n/** Fees; see {{@link Map}}. */\nclass Fees {{\n"
+                "    int fee(int amount) {{\n        return amount + 1;\n    }}\n}}\n")
+        self.project()
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.List;\nimport java.util.Map;\n"))
+        self.commit("an unused import")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, False)
+        self.assertIn("UnusedImports", r.out)
+        self.assertIn("Fees.java:3", r.out)
+        self.assertNotIn("Fees.java:4", r.out)
+        self.file(DOMAIN + "Fees.java", fees.format(imports="import java.util.Map;\n"))
+        self.commit("the unused import removed")
+        r = self.gradle("checkstyleGate")
+        self.assert_build(r, True)
+        self.assertNotIn("UnusedImports", r.out)
 
 
 class GateJvm(GradleCase):

@@ -550,7 +550,7 @@ class AllowlistTest(unittest.TestCase):
     ACCEPTED = [
         "git grep -n total", "git show HEAD:src/Order.java", "git log --oneline -3", "git ls-files",
         "git rev-parse HEAD", "git rev-parse --git-dir", "git cat-file -p HEAD", "git blame -L 5,5 src/Order.java",
-        "git status --porcelain",
+        "git status --porcelain", "git diff HEAD", "git diff --stat HEAD~1 HEAD -- src",
         "git grep --text -c x", "grep -rn 'a + b' src", "egrep -c 'a|b' data/list.txt", "fgrep -c b data/list.txt",
         "rg -n --pretty total src", "find . -name Order.java", "wc -l src/Order.java", "ls -la src",
         "cat data/list.txt", "head -n 3 src/Order.java", "tail -n 2 src/Order.java", "sed -n '4,5p' src/Order.java",
@@ -588,7 +588,9 @@ class AllowlistTest(unittest.TestCase):
         "git commit -m x": "не из списка подкоманд",
         "git checkout -- src": "не из списка подкоманд",
         "git config core.pager x": "не из списка подкоманд",
-        "git diff HEAD": "не из списка подкоманд",
+        "git diff --ext-diff HEAD": "пишет файл или запускает",
+        "git diff --output=/tmp/x HEAD": "пишет файл или запускает",
+        "git diff --textconv HEAD": "пишет файл или запускает",
         # rg: a preprocessor, decompression programs, a hostname program
         "rg --pre cat total": "запускает программу",
         "rg --pre=cat total": "запускает программу",
@@ -725,6 +727,9 @@ class AllowlistTest(unittest.TestCase):
         for sub in ("show", "log", "blame", "grep"):
             argv, _ = module().runnable(f"git {sub} x", self.root)
             self.assertEqual(argv[8:10], [sub, "--no-textconv"], sub)
+        # diff.external and diff.<driver>.command run an external diff program on git diff unless --no-ext-diff
+        argv, _ = module().runnable("git diff HEAD", self.root)
+        self.assertEqual(argv[8:11], ["diff", "--no-ext-diff", "--no-textconv"])
         for sub in ("cat-file", "ls-files", "rev-parse", "status"):
             argv, _ = module().runnable(f"git {sub}", self.root)
             self.assertNotIn("--no-textconv", argv, sub)
@@ -2044,6 +2049,90 @@ class ReviewerGitTest(unittest.TestCase):
                 self.assertEqual(m.reviewer_report_gaps(text, self.repo), gaps)
                 self.assertEqual(m.reviewer_report_gaps(text, os.path.join(self.repo, "src")), gaps)
                 self.assertEqual(code, 1 if gaps else 0)
+
+
+    def text(self, body, *args, cwd=None):
+        """(exit code, stdout) of report_check.py --reviewer without --json (revision 4.21.0, item 8.3)."""
+        self.counter += 1
+        path = kit.write(os.path.join(self.reports, f"mode-{self.counter}.md"),
+                         f"VERDICT: APPROVED\nОсмотрено: файлы диффа {body}\nResidual risks: нет\n")
+        r = subprocess.run([sys.executable, tool(), "--reviewer", *args, path], cwd=cwd or self.repo,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        return r.returncode, r.stdout.strip()
+
+    def test_the_verdict_names_git_and_the_base_or_the_form_alone(self):
+        # revision 4.21.0, item 8.3: an OK of the form alone (outside git) must not read as an OK against git
+        true, wrong = self.by_base(self.main_m, self.main_sha), self.by_base(self.main_m + 1, self.main_sha)
+        git = "(сверено с git, база refs/remotes/origin/main)"
+        self.assertEqual(self.text(true), (0, f"report_check (--reviewer): OK {git}"))
+        self.assertEqual(self.text(true, "--repo", self.repo, cwd=self.outside),
+                         (0, f"report_check (--reviewer): OK {git}"))
+        code, out = self.text(wrong)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith("report_check (--reviewer): в «Осмотрено» M=") and out.endswith(git), out)
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.properties("baseRef=origin/nowhere\n")
+        code, out = self.text(true)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("(сверено с git, база не определена)"), out)
+        if subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=self.outside, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            self.skipTest(f"{self.outside} lies inside a git work tree")
+        self.assertEqual(self.text(wrong, cwd=self.outside),
+                         (0, "report_check (--reviewer): OK (только форма: вне git)"))
+        code, out = self.text(f"{self.main_m} из {self.main_m}", cwd=self.outside)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("(только форма: вне git)"), out)
+
+    def test_json_gives_the_mode(self):
+        true = self.by_base(self.main_m, self.main_sha)
+        for cwd, mode in ((self.repo, "git"), (self.outside, "form")):
+            with self.subTest(mode=mode):
+                self.counter += 1
+                path = kit.write(os.path.join(self.reports, f"json-{self.counter}.md"),
+                                 f"VERDICT: APPROVED\nОсмотрено: файлы диффа {true}\nResidual risks: нет\n")
+                r = subprocess.run([sys.executable, tool(), "--reviewer", "--json", path], cwd=cwd,
+                                   stdout=subprocess.PIPE, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                self.assertEqual(json.loads(r.stdout)["mode"], mode, r.stdout)
+
+
+class Revision421QuoteEscapeTest(Base):
+    """Revision 4.21.0, item 8.1: a \\uXXXX escape and the character it names are one character on either side of a
+    quote (an agent CLI passes an escape in a tool parameter as the character itself); an escaped backslash is not."""
+
+    def test_an_escape_in_the_source_matches_the_character_in_the_quote_and_back(self):
+        b, nbsp = chr(92), chr(0xA0)
+        sha = self.add("src/Money.java", f'class Money {{\n    String a = "1{b}u00A0000";\n    String c = "x{nbsp}y";\n'
+                                         f'    String d = "{b}{b}u0041";\n    String e = "{b}uD83D{b}uDE00";\n}}\n')
+        for line, quote in ((2, f'String a = "1{nbsp}000";'), (3, f'String c = "x{b}u00A0y";'),
+                            (2, f'String a = "1{b}U000000A0000";'), (5, f'String e = "{chr(0x1F600)}";')):
+            with self.subTest(quote=quote):
+                claims = self.claim(1, "Строка", evidence=(f"   - файл: `src/Money.java:{line}` «{quote}»",))
+                self.assert_code(self.check(report(sha, claims)), 0, "совпало 1")
+        # «\\u0041» is a backslash and «u0041», not «A»: the escaped backslash stays as written
+        claims = self.claim(1, "Строка", evidence=('   - файл: `src/Money.java:4` «String d = "A";»',))
+        self.assert_code(self.check(report(sha, claims)), 1, "РАСХОЖДЕНИЕ src/Money.java:4")
+        claims = self.claim(1, "Строка", evidence=(f'   - файл: `src/Money.java:4` «String d = "{b}{b}u0041";»',))
+        self.assert_code(self.check(report(sha, claims)), 0, "совпало 1")
+
+    def test_git_diff_is_re_run_without_an_external_diff_or_textconv(self):
+        marker = os.path.join(self.tmp, "external-ran")
+        program = kit.write(os.path.join(self.tmp, "ext.sh"), f"#!/bin/sh\necho ran > {shlex.quote(marker)}\n")
+        os.chmod(program, 0o755)
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.java diff=demo\n")
+        sha = self.add("src/Order.java", ORDER.replace("a + b", "b + a"))
+        self.git("config", "diff.external", program)
+        self.git("config", "diff.demo.command", program)
+        self.git("config", "diff.demo.textconv", program)
+        before = tree_digest(self.repo)
+        evidence = ("   - команда: `git diff --name-only HEAD~1 HEAD` (код 0) → «.gitattributes» «src/Order.java»",
+                    "   - команда: `git diff HEAD~1 HEAD -- src/Order.java` (код 0) → «+        return b + a;»")
+        result = self.check(report(sha, self.claim(1, "Перестановка", evidence=evidence)), "--run")
+        self.assert_code(result, 0, "совпало 2")
+        self.assertNotIn("не перезапускалась", result[1])
+        self.assertFalse(os.path.exists(marker), "an external diff or textconv program ran during --run")
+        self.assertEqual(tree_digest(self.repo), before, "git diff wrote to the repository or .git")
 
 
 if __name__ == "__main__":

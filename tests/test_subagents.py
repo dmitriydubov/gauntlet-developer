@@ -477,5 +477,121 @@ class BlindPanelLessons(unittest.TestCase):
         self.assertNotIn("minor", hard_agy)
 
 
+AGY_COORDINATOR = os.path.join("gauntlet", "adapters", "antigravity", "coordinator.md")
+
+
+def flat(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def method_start_of_series():
+    """The paragraph «Старт по слову `coordinate`» of section 8.3 of the method, up to its numbered list."""
+    section = kit.read(kit.METHOD).split("### 8.3.", 1)[1].split("### 8.4.", 1)[0]
+    return flat(section.split("Старт по слову `coordinate`", 1)[1].split("\n1. ", 1)[0])
+
+
+class Revision421(unittest.TestCase):
+    """Revision 4.21.0 (docs/drafts/kit-4.21.0/contract.md, items 1-7): the coordinator's method and the roles."""
+
+    def test_item_1_the_series_starts_with_a_scope_all_run_on_the_base(self):
+        start = method_start_of_series()
+        for text in ("`./gradlew gauntlet -Pgauntlet.scope=all`", "на голове основной ветки",
+                     "`git worktree add ../verify <SHA>`", "шаг гигиены первым шагом серии", "«долг базы принят»",
+                     "SHA и итог по гейтам"):
+            self.assertIn(text, start)
+        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[0]
+        for text in ('GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all"', "--run-logged gauntlet --timeout 0",
+                     "шаг гигиены первым шагом серии", "«долг базы принят»", "SHA и итогом по гейтам"):
+            self.assertIn(text, agy)
+
+    def test_item_2_the_coordinator_keeps_the_registry_from_step_1(self):
+        cards = flat(core_section(4))
+        card_4_2 = cards.split("### 4.2.", 1)[1].split("### 4.3.", 1)[0]
+        card_4_4 = cards.split("### 4.4.", 1)[1].split("### 4.5.", 1)[0]
+        self.assertIn("Координатор ведёт `verified-docs.md` с шага 1", card_4_2)
+        self.assertIn("записывает в реестр при приёмке отчёта", card_4_2)
+        self.assertIn("На шагах 2..N карточка 4.2 идёт только по утверждениям без `VALID`-записи", card_4_2)
+        self.assertNotIn("Координатор может вести", card_4_2)
+        self.assertIn("только по новым несущим утверждениям", card_4_4)
+        item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
+        for doc in (item_2_6, flat(method_item("8.3", 2) or "")):
+            self.assertIn("ведёт с шага 1", doc)
+            self.assertIn("только по утверждениям без `VALID`-записи", doc)
+            self.assertIn("только по новым несущим утверждениям", doc)
+        agy = flat(kit_text(AGY_COORDINATOR))
+        for text in ("`verified-docs.md` (п. 4.2) ведёт координатор с шага 1", "при приёмке отчёта",
+                     "только по утверждениям без `VALID`-записи", "только по новым несущим утверждениям"):
+            self.assertIn(text, agy)
+
+    def test_item_3_the_session_echoes_the_task_line_and_the_coordinator_checks_it(self):
+        prompt = flat(kit.read(kit.METHOD).split("## Приложение D.", 1)[1].split("## Приложение E.", 1)[0])
+        intro = prompt.split("База — origin/", 1)[0]
+        self.assertIn("строку «Задача: <тема>, оценка <N> ч» из раздела «Задача»", intro)
+        self.assertIn("## Задача (Jira согласована, оценка <N> ч; заново не пиши)", prompt)
+        item_4 = flat(method_item("8.3", 4) or "")
+        for text in ("«Задача: <тема>, оценка <N> ч»", "сверяет", "промпт не дошёл", "передать промпт заново"):
+            self.assertIn(text, item_4)
+        agy = flat(kit_text(AGY_COORDINATOR))
+        cycle = agy.split("## 1. Цикл одной задачи", 1)[1].split("## 2.", 1)[0]
+        for text in ("«Задача: <тема>, оценка <N> ч»", "промпт не дошёл", "передать промпт заново"):
+            self.assertIn(text, cycle)
+        self.assertIn("строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним", agy.split("## 4.", 1)[1])
+
+    def test_item_4_a_card_never_edits_tracked_files_and_hands_a_patch(self):
+        rule_6 = flat(core_section(1).split("6. **Без правок", 1)[1].split("\n7. ", 1)[0])
+        card_4_4 = flat(core_section(4)).split("### 4.4.", 1)[1].split("### 4.5.", 1)[0]
+        refuter = flat(kit_text(os.path.join(AGY_AGENTS, "precheck-refuter", "agent.md")))
+        for doc in (rule_6, card_4_4, refuter):
+            self.assertIn("не правит отслеживаемые файлы", doc)
+            self.assertIn("`diff -u`", doc)
+            self.assertIn("`git apply`", doc)
+        self.assertIn("ни в рабочем дереве, ни в копии", rule_6)
+        checker = flat(kit_text(os.path.join(AGENTS, "checker.md")))
+        for text in ("You never edit a tracked file", "`diff -u`", "`git apply`"):
+            self.assertIn(text, checker)
+
+    def test_item_5_the_hardener_exits_fast_on_a_green_start(self):
+        cc = flat(kit_text(os.path.join(AGENTS, "hardener.md")))
+        self.assertIn("**Fast exit on a green start.**", cc)
+        fast = cc.split("**Fast exit on a green start.**", 1)[1].split("## Rules", 1)[0]
+        for text in ("0 `SURVIVED`, 0 `NO_COVERAGE`, 0 `RUN_ERROR`", "`Gherkin mutation: OK` with no `GHERKIN LOOKUP`",
+                     "step definitions of the changed features", "every parameter is used", "rule 7",
+                     "latches or Awaitility, no `Thread.sleep`", "no manual hunt for mutants"):
+            self.assertIn(text, fast)
+        agy = flat(kit_text(os.path.join(AGY_AGENTS, "hardener", "agent.md")))
+        self.assertIn("**Быстрый выход при зелёном старте.**", agy)
+        fast = agy.split("**Быстрый выход при зелёном старте.**", 1)[1].split(" 6. ", 1)[0]
+        for text in ("0 `SURVIVED`, 0 `NO_COVERAGE`, 0", "`RUN_ERROR`", "`Gherkin mutation: OK` без строк `GHERKIN LOOKUP`",
+                     "step-определения изменённых фич", "каждый параметр используется", "правило 7",
+                     "защёлки или Awaitility, без `Thread.sleep`", "Ручной поиск мутантов сверх этого не нужен"):
+            self.assertIn(text, fast)
+
+    def test_item_6_a_second_reviewer_of_another_model_is_recommended_for_the_high_class(self):
+        item_2_6 = flat(core_section(2).split("6. **Масштаб по риску.**", 1)[1].split("\n7. ", 1)[0])
+        for text in ("Второго ревьюера другой модели", "для шагов класса «высокий»", "— включить",
+                     "для «низкий» и «средний» — по решению владельца, по умолчанию без него", "Решение владельца — в плане",
+                     "внешний ревьюер на PR"):
+            self.assertIn(text, item_2_6)
+        turbo = flat(kit_text(CORE).split("### Режим Турбо", 1)[1].split("## 6.", 1)[0])
+        self.assertIn("рекомендует его по классу риска (п. 2.6) — для «высокий» включить", turbo)
+        item_32 = flat(method_item("1.1", 32) or "")
+        item_2 = flat(method_item("8.3", 2) or "")
+        for doc in (item_32, item_2):
+            self.assertIn("для шагов класса «высокий»", doc)
+            self.assertIn("по умолчанию без него", doc)
+            self.assertIn("внешний ревьюер на PR", doc)
+        agy = flat(kit_text(AGY_COORDINATOR)).split("## 1. Цикл одной задачи", 1)[1].split(" 3. ", 1)[0]
+        self.assertIn("для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR", agy)
+
+    def test_item_7_invisible_characters_are_named_by_code_and_inserted_from_a_script(self):
+        env = flat(kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        backslash = chr(92)
+        for text in ("невидимый или спорный символ называй кодом (`U+00A0`)", "вставляй из скрипта",
+                     "`chr(0x00A0)`", "`'" + backslash * 2 + "u00A0'`", "`od -c`",
+                     "`grep -P '" + backslash + "x{00A0}'`"):
+            self.assertIn(text, env)
+        self.assertNotIn(chr(0xA0), kit_text("gauntlet/REFERENCE.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

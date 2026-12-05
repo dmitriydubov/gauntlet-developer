@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.20.0 от 2026-12-05)
+# Бандл эталонного набора gauntlet (ревизия 4.21.0 от 2026-12-05)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.20.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.21.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -54,8 +54,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 ## Манифест
 
-- `.claude/agents/checker.md` (8546 байт)
-- `.claude/agents/hardener.md` (7330 байт)
+- `.claude/agents/checker.md` (8833 байт)
+- `.claude/agents/hardener.md` (7836 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
 - `.claude/settings.json` (4067 байт)
@@ -65,18 +65,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (74606 байт)
+- `gauntlet/REFERENCE.md` (75311 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (23333 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (25621 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4921 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4258 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4624 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6478 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
@@ -87,10 +87,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
-- `gauntlet/config/checkstyle.xml` (4593 байт)
+- `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
 - `gauntlet/config/gauntlet.properties` (13577 байт)
-- `gauntlet/config/integrity-allowlist.txt` (1484 байт)
+- `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/gauntlet.gradle` (24464 байт)
@@ -111,15 +111,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (94608 байт)
+- `gauntlet/subagents.md` (97293 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (80065 байт)
+- `gauntlet/tools/IntegrityCheck.java` (80959 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (37511 байт)
+- `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -127,9 +127,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinGenerator.java` (28594 байт)
 - `gauntlet/tools/gherkin/GherkinGlue.java` (22133 байт)
 - `gauntlet/tools/gherkin/GherkinGlueImpact.java` (22802 байт)
-- `gauntlet/tools/gherkin/GherkinIo.java` (22370 байт)
+- `gauntlet/tools/gherkin/GherkinIo.java` (22845 байт)
 - `gauntlet/tools/gherkin/GherkinJson.java` (7205 байт)
-- `gauntlet/tools/gherkin/GherkinModel.java` (6962 байт)
+- `gauntlet/tools/gherkin/GherkinModel.java` (7030 байт)
 - `gauntlet/tools/gherkin/GherkinParser.java` (11764 байт)
 - `gauntlet/tools/gherkin/GherkinShardRunner.java` (14360 байт)
 - `gauntlet/tools/gherkin/GherkinSlowest.java` (12528 байт)
@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (128378 байт)
+- `gauntlet/tools/report_check.py` (130894 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -198,7 +198,10 @@ beats a long one that does not.
    (`/tmp/notes.txt`, `<clone>/src/test/java/…/ReproTest.java`), `./name` after `cd`, or the target of a redirection
    (`> /tmp/x.log`). A name without a directory that does not exist yet (`touch R.java`, `mkdir repro`,
    `cp a R.java`) and a path with a variable, a substitution or `~` (`$CLONE/…`, `"$tmp/x"`, `${TMPDIR:-/tmp}/x`,
-   `$(mktemp)`, `~/x`) count as a change of this repository and are refused.
+   `$(mktemp)`, `~/x`) count as a change of this repository and are refused. You never edit a tracked file, neither
+   in this tree nor in a copy or clone (no `sed -i`, no `sed >`, no `cp` over it): an experiment that needs such an
+   edit goes into the report as a patch (`diff -u`); the coordinator applies it with `git apply` in a separate copy
+   and runs it.
 6. **Start no subagents** and do not hand the card on.
 7. **Stop by the card:** when every item is covered and every claim is proved or listed as not checked, or when the
    card's budget is spent (the rest goes to «Не проверено» as исчерпан бюджет) - not at the first plausible answer.
@@ -285,6 +288,12 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
    that row prove nothing until both its controls pass.
 5. Repeat until both are green. A SubagentStop hook (`.claude/settings.json`, matcher `hardener`) re-runs
    `mutationGate` before you may finish.
+
+**Fast exit on a green start.** If your first `mutationGate` run is clean (0 `SURVIVED`, 0 `NO_COVERAGE`, 0
+`RUN_ERROR`) and your first `gherkinMutation` run prints `Gherkin mutation: OK` with no `GHERKIN LOOKUP` line, check
+only: the step definitions of the changed features (every parameter is used and the outcome is asserted - rule 7),
+and waiting on threads in the changed tests (latches or Awaitility, no `Thread.sleep`). Then finish with your final
+message: no manual hunt for mutants beyond that.
 
 ## Rules
 - You may only edit test code: `src/test/**` and `src/acceptanceTest/java/**` of the guarded module(s)
@@ -3569,6 +3578,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
+- **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
+  инструмента записи уже самим символом: вместо шести знаков `\u00A0` в файл попадает U+00A0. В таком тексте
+  невидимый или спорный символ называй кодом (`U+00A0`). Если в файле нужен сам символ или его escape-запись —
+  вставляй из скрипта (`chr(0x00A0)`, `'\\u00A0'`) и проверяй байты (`od -c`, `grep -P '\x{00A0}'`).
 
 ## 2. Рабочий контур, адресация вопросов и внешний ревьюер
 
@@ -5548,6 +5561,12 @@ if __name__ == "__main__":
   1. содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt`;
   2. код выхода и вывод `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify`;
   3. подтверждение владельца о стартовых `/hooks` и `/permissions --settings <файл>` (чего-то нет — скажи до начала серии).
+- **Контрольный прогон базы до серии (метод, §8.3).** Выкат основной ветки требует зелёного `gauntlet (scope=all)` на её
+  коммите, поэтому долг базы проверь до первой задачи: в копии на голове основной ветки (`git worktree add ../verify
+  <SHA>`, Docker поднят) на переднем плане `GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all" python3 -B "$(git rev-parse
+  --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0` (не заканчивай ход до конца прогона).
+  В план — строка с SHA и итогом по гейтам (строки `> Task`). Красный прогон — в план: шаг гигиены первым шагом серии
+  или решение владельца «долг базы принят» с перечнем красных гейтов.
 - Жди команды владельца на первую задачу.
 
 ## 1. Цикл одной задачи
@@ -5560,6 +5579,8 @@ if __name__ == "__main__":
    `subagents.route=ask` в `gauntlet/config/gauntlet.properties`) задай вопрос о маршруте read-only карточек и ревьюера
    сессии (`gauntlet/subagents.md`, п. 5.2; вопрос о маршруте и `subagents.turbo` в наборе идёт одним пунктом, но при
    координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется: зафиксируй `Турбо: off`). Жди апрува владельца.
+   Второго ревьюера Турбо в `agy` нет: для шага класса «высокий» рекомендуй владельцу внешнего ревьюера на PR
+   (`gauntlet/subagents.md`, п. 2.6); решение владельца — в план.
 3. Пред-проверка по классу риска (раздел 2 ниже; `gauntlet/subagents.md`, пп. 2.6, 2.9). Журнал приёмки и сводка —
    в `<каталог плана>/precheck/step-<N>.md`. Если пред-проверка меняет объём, таблицу решений или оценку — дополнение и
    нумерованные решения о риске владельцу с рекомендацией в каждом пункте.
@@ -5571,7 +5592,9 @@ if __name__ == "__main__":
    <вне-репо>/step-<N>.settings.json`) и запустив из `../step-<N>` без `--sandbox` (в отдельной VM/контейнере при
    необходимости изоляции): `agy --mode accept-edits --model … --effort high|xhigh --settings
    <вне-репо>/step-<N>.settings.json` (при возобновлении: `agy -c --settings <вне-репо>/step-<N>.settings.json`). Запиши
-   в план ветку и id беседы.
+   в план ветку и id беседы. Первым сообщением сессия выводит строку «Задача: <тема>, оценка <N> ч» (приложение D):
+   ты или владелец сверяете её с промптом. Нет строки или оценка другая — промпт не дошёл: сессию остановить
+   и передать промпт заново.
 6. Решения владельца по ходу сессии владелец передаёт в неё сам (терминал или Remote Control). Команду вне твоей сессии
    `agy -p "<решение>" --conversation <id> --settings <вне-репо>/step-<N>.settings.json` владелец использует, только когда
    сессия нигде не открыта интерактивно (без `--settings` выпадает слой `deny`).
@@ -5604,7 +5627,10 @@ if __name__ == "__main__":
 опровержение 4.4 списком для несущих гарантий; `высокий` — плюс 4.9–4.11 по предмету и до трёх опровержений 4.4 по
 группам. Карточку 4.2 пропускай, только если каждое утверждение о фреймворке покрыто `VALID`-записью реестра фактов:
 `docs_registry.py --verify` с кодом `0` и `--query` с координатами из `./gradlew dependencies` (`project.*` и
-`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки.
+`gate.java.version` из `gauntletInfo` не засчитываются); вывод `docs_registry.py` — в журнал приёмки. Реестр
+`verified-docs.md` (п. 4.2) ведёт координатор с шага 1: каждый доказанный факт 4.2 записывай в него при приёмке отчёта.
+На шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи, а `precheck-refuter` — только по новым несущим
+утверждениям шага (факт с `VALID`-записью повторно не опровергается).
 
 Задание карточке — `<каталог плана>/precheck/step-<N>/<имя>.task.md`: цель, входы (ревизия `git rev-parse HEAD`, пути,
 символы, разрешённые версии сборки), чек-лист со знаменателем M и контрольными пунктами (п. 2.4), запреты, бюджет и
@@ -5670,7 +5696,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 Во вводном абзаце приложения D:
 - строка статуса `SessionStart` → содержимое `$(git rev-parse --git-path gauntlet-hook)/agy-session-status.txt` (нет его
   или старше 10 минут — `printenv GAUNTLET_GUARD` и работа по разделу 3 `GEMINI.md`; при `guard: off` не трогать набор,
-  `GEMINI.md` и `.agents/` без разрешения владельца);
+  `GEMINI.md` и `.agents/` без разрешения владельца); строка «Задача: <тема>, оценка <N> ч» остаётся рядом с ним;
 - чтение правил → работать по `GEMINI.md`, прочитать `gauntlet/CLAUDE.md` целиком (`GEMINI.md`, раздел 0) и
   `<модуль>/CLAUDE.md`;
 - на шаге 3 убрать `и повторно остановись на stop-hook-git-check.sh`: на остановке черновик фич не коммитить, ход просто
@@ -5743,7 +5769,11 @@ hooks:
    дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери. Никаких `Thread.sleep` (и коротких `get(…)` как
    доказательства ожидания): ожидание другого потока доказывают защёлки, барьеры или Awaitility с таймаутом, ассерты не
    зависят от порядка потоков.
-5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
+5. **Быстрый выход при зелёном старте.** Если первый `mutationGate` чистый (0 `SURVIVED`, 0 `NO_COVERAGE`, 0
+   `RUN_ERROR`) и первый `gherkinMutation` даёт `Gherkin mutation: OK` без строк `GHERKIN LOOKUP`, проверь только
+   step-определения изменённых фич (каждый параметр используется, исход проверяется — правило 7) и ожидание потоков в
+   изменённых тестах (защёлки или Awaitility, без `Thread.sleep`), затем итог. Ручной поиск мутантов сверх этого не нужен.
+6. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
    `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
    step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
 
@@ -5978,6 +6008,8 @@ hooks:
      `- опровергло бы: …; проверено: … → …`.
 - **Запрещено:** правки файлов и git, вызов сабагентов, вердикт «подтверждено» без собственного доказательства другой
   дорогой (при неуверенности — в «Не проверено»).
+- **Опыт с правкой:** карточка не правит отслеживаемые файлы ни в рабочем дереве, ни в копии; нужную правку опиши
+  патчем (`diff -u`) в отчёте — её применит координатор `git apply` в отдельной копии и прогонит сам.
 - **Остановка:** все пункты чек-листа разобраны или помечены в «Не проверено» с одной из трёх причин раздела 3.
 - **Вернуть:** последним сообщением — только Markdown-отчёт строго по разделу 3 `gauntlet/subagents.md` (его проверяют
   `agy_card_check.py` и `gauntlet/tools/report_check.py --run`).
@@ -6808,6 +6840,10 @@ max.distance=
         <module name="SimplifyBooleanExpression"/>
         <module name="SimplifyBooleanReturn"/>
         <module name="EqualsHashCode"/>
+        <!-- An import nothing uses. An import only Javadoc needs counts as used (processJavadoc, on by default).
+             Fully qualified class names in code are not caught by any Checkstyle rule: they stay with the review.
+             With scope=all old unused imports of the project fail the gate too. -->
+        <module name="UnusedImports"/>
         <!-- A number in the logic needs a name. -1, 0, 1, 2 and constant definitions are fine. -->
         <module name="MagicNumber">
             <property name="ignoreHashCodeMethod" value="true"/>
@@ -7045,10 +7081,14 @@ gate.java.version=21
 # scenario only), and by gherkinMutation (F4: an Examples column whose killed mutants all fail with a
 # non-assertion exception in glue code at the first step that uses it; :<line> of that Scenario Outline
 # is required, F4 without :<line> is not accepted). Agents cannot edit this file.
+# A line is read from its end: the last token is the rule id and everything before it is the path
+# glob, so a path may hold spaces. The reason always goes after '#', never as a bare word after
+# the rule id.
 #
 # src/main/java/**/entity/*.java          M1   # Hibernate @Generated on DB-generated columns
 # build.gradle.kts                        B2   # excludeTags("slow") reviewed by a human
 # src/test/java/**/*SlowTest.java         T6   # the same slow tests: they run in the nightly build
+# src/test/java/com/example/Slow Report Test.java  T6   # a path with spaces, as written
 # src/acceptanceTest/resources/features/reports.feature  F2   # its @slow scenarios: nightly, as above
 # src/acceptanceTest/resources/features/health.feature:18  F3   # parameterless smoke check reviewed by a human
 # src/acceptanceTest/resources/features/legacy.feature:24  F4   # legacy lookup column reviewed by a human
@@ -23813,6 +23853,9 @@ NEXT
      для нового файла (временный тест, воспроизведение) — клон `git clone --quiet --shared --no-checkout <корень>
      <каталог>` и `git -C <каталог> checkout --quiet --detach <ревизия>`: в рабочую копию того же репозитория роль
      только для чтения писать не может, guard судит её файлы как файлы проекта. `--tests` — только в копии.
+   - Карточка не правит отслеживаемые файлы ни в рабочем дереве, ни в копии (ни редактором, ни `sed`,
+     `cp` или перенаправлением). Опыт, которому нужна правка, она описывает патчем (`diff -u`) в отчёте;
+     применяет его координатор `git apply` в отдельной копии и прогоняет сам.
    - Ревьюер сессии — исключение: копия на коммите не содержит незакоммиченного кода задачи, поэтому он читает дерево
      сессии и может запустить в нём `./gradlew gauntletFast --continue` (`.claude/agents/reviewer.md`). Основной
      агент в это время ждёт, а Gradle пишет только в `build/` и `.gradle/`. Внешний маршрут ревьюера — в копии на
@@ -23906,13 +23949,21 @@ NEXT
    реестр фактов»): `docs_registry.py --verify` с кодом `0` и `--query` с координатами, которые разрешила сборка
    (`./gradlew dependencies`); ключи `project.*` и `gate.java.version` из `./gradlew gauntletInfo` не засчитываются —
    это записанные в `gauntlet.properties` значения, а не версии сборки. Вывод `docs_registry.py` — в журнал приёмки
-   (п. 2.9). Растут только опровержения и риск-карточки:
+   (п. 2.9). Реестр координатор ведёт с шага 1; на шагах 2..N карточка 4.2 — только по утверждениям без `VALID`-записи,
+   опровергатель 4.4 — только по новым несущим утверждениям шага (факт с `VALID`-записью повторно не опровергается).
+   Растут только опровержения и риск-карточки:
    - *низкий* — шаг без спецификации (гигиена, рефакторинг, логи, конфигурация без изменения поведения), без новых
      контрактов фреймворка, не больше 5 файлов: 4.1 (с выводом `symbol_map.py`) и критик 4.3 — одной карточкой
      `checker`; опровержения нет, приёмка по пп. 2.1–2.4 и 2.7;
    - *средний* — поведение со спецификацией: одно опровержение списком для несущих гарантий;
    - *высокий* — правило выбора, транзакции, ORM, брокер, таймауты, конкурентность, миграция, ПДн и безопасность:
      плюс 4.9–4.11 по предмету, до трёх опровержений по группам.
+
+   Второго ревьюера другой модели на шаге 7 (в Турбо — `subagents.turbo.reviewer`, 10–20 мин на шаг) координатор
+   рекомендует владельцу по классу: для шагов класса «высокий» (конкурентность, деньги, транзакции,
+   брокер, ПДн) — включить; для «низкий» и «средний» — по решению владельца, по умолчанию без него.
+   Решение владельца — в плане. В `agy` второго ревьюера Турбо нет: там для класса «высокий» рекомендация —
+   внешний ревьюер на PR.
 
    Больше — только по явному запросу владельца. Первые пять пред-проверок — в плане число запусков и, где среда их
    показывает, токены: по ним владелец уточняет шкалу.
@@ -24011,15 +24062,16 @@ gauntletInfo`: это ориентиры, записанные в `gauntlet.prop
 Overflow, ответы ИИ, «latest». Вернуть: «утверждение → версия (чем установлена) → источник → цитата → доказано /
 опровергнуто / не проверено».
 
-**Верифицированный реестр фактов (`verified-docs.md`).** Координатор может вести вне репозитория (рядом с `plan.md`)
-файл `verified-docs.md` с доказанными фактами 4.2 (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`)
-и проверять его против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
+**Верифицированный реестр фактов (`verified-docs.md`).** Координатор ведёт `verified-docs.md` с шага 1 вне репозитория
+(рядом с `plan.md`): каждый доказанный факт 4.2 (`version_key`, `topic`/`claim`, `source`, `quote`, `verified_date`) он
+записывает в реестр при приёмке отчёта и проверяет реестр против текущей сборки скриптом `gauntlet/tools/docs_registry.py`:
 - сверка актуальности всего реестра: `python3 -B gauntlet/tools/docs_registry.py --verify <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]`; при обновлении версии в BOM или пустых `source`/`quote` запись помечается `STALE`/`INVALID` (код `1`);
 - поиск подтверждённого факта: `python3 -B gauntlet/tools/docs_registry.py --query <подстрока> --registry <verified-docs.md> --gauntlet-info <file> [--dependencies <file>]` — возвращает только `VALID`-записи (`STALE` не выдаются).
 Карточка 4.2 для факта не нужна, когда реестр проходит `--verify` с кодом `0`, а `--query` (с `--dependencies` из
 `./gradlew dependencies`) находит его `VALID`-запись с координатами, которые разрешила сборка. Ключи `project.*` и
 `gate.java.version` не в счёт: `gauntletInfo` печатает значения из `gauntlet.properties`, а не версии, которые
-разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9).
+разрешила сборка. Вывод `docs_registry.py` — в журнал приёмки (п. 2.9). На шагах 2..N карточка 4.2 идёт только по
+утверждениям без `VALID`-записи.
 
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые
@@ -24035,9 +24087,12 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 ### 4.4. Опровергатель
 Цель — опровергнуть утверждения, не зная, кто и как их вывел (п. 2.5). Входы — утверждения без доказательств
 автора, ревизия, корень, дорога проверки; для утверждений об отсутствии — без найденных путей. Чек-лист: условие,
-при котором утверждение ложно; попытка его воспроизвести (в копии); источник другой дорогой. Запрещено: вывод
+при котором утверждение ложно; попытка его воспроизвести (в копии; карточка не правит отслеживаемые файлы:
+нужная для опыта правка — патчем `diff -u` в отчёте, его применяет координатор `git apply` в отдельной
+копии, п. 1.6); источник другой дорогой. Запрещено: вывод
 первого исполнителя. Вернуть по каждому: «подтверждено (доказательство другой дорогой) / опровергнуто (контрпример
-с доказательством) / не проверено (что пробовал и почему не вышло)».
+с доказательством) / не проверено (что пробовал и почему не вышло)». Опровергатель идёт только по новым несущим
+утверждениям шага: факт с `VALID`-записью реестра (п. 4.2) он повторно не опровергает.
 
 ### 4.5. Роли сессии задачи (specifier, hardener, reviewer)
 Формат итога ролей не меняется: он договор с основным агентом и с правилом раундов. Правило тщательности встроено
@@ -24332,6 +24387,8 @@ streaming-json --no-auto-update <<< "Продолжи карточку и вер
    `"kind": "reviewer"`. Оба ревьюера смотрят один коммит: перед ревью — обычный коммит `By coder.` без push, как
    в п. 5.6. Оба участвуют в обоих раундах, предел в 2 раунда не меняется. Находки сводятся вместе и сверяются по
    4.5, вердикт — по худшей подтверждённой находке. Промпт — по п. 5.6, дифф во входы не кладётся: в копии есть git.
+   Второй ревьюер добавляет 10–20 мин на шаг: координатор рекомендует его по классу риска (п. 2.6) — для
+   «высокий» включить, для «низкий» и «средний» по умолчанию без него; решение владельца — в плане.
 9. **Сбой и деградация.** Турбо никогда не блокирует задачу. Пункты `failed`, `rejected` и `skipped` доделывают свои
    сабагенты, как владелец согласовал на старте, с пометкой в плане и в отчёте PR. Ошибка входа, не тот набор
    инструментов, запись в копию или одна и та же ошибка CLI у двух пунктов останавливают запуск сразу (fail-fast):
@@ -25808,6 +25865,7 @@ public class IntegrityCheck {
             + "|bootDist\\w*|bootStartScripts|bootBuildImage|publish\\w*|generate\\w*|openApi\\w*|Jar|Javadoc|Zip|Tar)";
     static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
     static final Pattern DISABLED = Pattern.compile("\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false");
     /**
      * The end of a call chain that names tasks: {@code named("x")}, {@code getByName<T>("x")},
@@ -27233,19 +27291,37 @@ public class IntegrityCheck {
             if (line.isEmpty()) {
                 continue;
             }
-            String[] parts = line.split("\\s+");
-            if (parts.length >= 2) {
-                String glob = parts[0];
+            String[] entry = allowEntry(line);
+            if (entry != null) {
+                String glob = entry[0];
                 int allowLine = -1;
                 Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
                 if (lm.matches()) {
                     glob = lm.group(1);
                     allowLine = Integer.parseInt(lm.group(2));
                 }
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, entry[1]));
             }
         }
         return list;
+    }
+
+    /**
+     * One allowlist line without its comment as {glob, rule id}, read from its end: the last token is the rule id when
+     * it looks like one ([A-Z] and digits) and the glob is all before it, so a path may hold spaces; otherwise the
+     * first token is the glob and the second the rule id, as before. Null with fewer than two tokens. TestCensus and
+     * GherkinIo read a line the same way.
+     */
+    static String[] allowEntry(String line) {
+        String[] parts = line.split("\\s+");
+        if (parts.length < 2) {
+            return null;
+        }
+        String last = parts[parts.length - 1];
+        if (ALLOW_RULE.matcher(last).matches()) {
+            return new String[] {line.substring(0, line.length() - last.length()).trim(), last};
+        }
+        return new String[] {parts[0], parts[1]};
     }
 
     static Rule rule(String id, Kind kind, String regex, boolean includeComments, String why) {
@@ -27550,6 +27626,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
@@ -27659,6 +27736,9 @@ public class TestCensus {
 
     record Allow(PathMatcher matcher, String ruleId) {
     }
+
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
+    static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
 
     /** One Test task: its compiled classes, where their sources live, and its results (null: it ran nothing). */
     record Task(String name, List<Path> classDirs, List<Path> sourceRoots, Path results, String notRun,
@@ -28289,7 +28369,11 @@ public class TestCensus {
         return list;
     }
 
-    /** The integrity allowlist, read as IntegrityCheck reads it: a path glob and a rule id; '#' starts a comment. */
+    /**
+     * The integrity allowlist, read as IntegrityCheck reads it: the rule id is the last token when it looks like one
+     * and the path glob all before it (a path may hold spaces), otherwise a glob and a rule id; '#' starts a comment.
+     * T6 names no line: an entry with a :line suffix never matched a finding of the census and does not now.
+     */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
@@ -28301,8 +28385,14 @@ public class TestCensus {
                 continue;
             }
             String[] parts = line.split("\\s+");
-            if (parts.length >= 2) {
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + parts[0]), parts[1]));
+            if (parts.length < 2) {
+                continue;
+            }
+            String last = parts[parts.length - 1];
+            boolean fromEnd = ALLOW_RULE.matcher(last).matches();
+            String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
+            if (!ALLOW_LINE_SUFFIX.matcher(glob).matches()) {
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), fromEnd ? last : parts[1]));
             }
         }
         return list;
@@ -32366,8 +32456,11 @@ final class GherkinIo {
         }
     }
 
-    /** One line of the integrity allowlist: a path glob relative to the project, an optional 1-based line, and a rule id. */
-
+    /**
+     * One line of the integrity allowlist: a path glob relative to the project, an optional 1-based line, and a rule id,
+     * read from the end as IntegrityCheck reads it - the rule id is the last token when it looks like one ([A-Z] and
+     * digits) and the glob all before it, so a path may hold spaces; otherwise the first token and the second.
+     */
     static List<Allow> readAllowlist(Path file) throws IOException {
         List<Allow> list = new ArrayList<>();
         if (file == null || !Files.isRegularFile(file)) {
@@ -32378,14 +32471,17 @@ final class GherkinIo {
             String line = raw.replaceAll("#.*$", "").trim();
             String[] parts = line.split("\\s+");
             if (!line.isEmpty() && parts.length >= 2) {
-                String glob = parts[0];
+                String last = parts[parts.length - 1];
+                boolean fromEnd = ALLOW_RULE.matcher(last).matches();
+                String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
                 int allowLine = -1;
                 Matcher lm = ALLOW_LINE_SUFFIX.matcher(glob);
                 if (lm.matches()) {
                     glob = lm.group(1);
                     allowLine = Integer.parseInt(lm.group(2));
                 }
-                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine, parts[1]));
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), allowLine,
+                        fromEnd ? last : parts[1]));
             }
         }
         return list;
@@ -32829,6 +32925,7 @@ final class GherkinModel {
     }
 
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
+    static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
 }
 
 ===== END FILE gauntlet/tools/gherkin/GherkinModel.java =====
@@ -38080,9 +38177,11 @@ What it checks:
      prints for a file; a path in a worktree of the repository, such as the external route's copy, is read at the
      revision too when the revision has the file): each «…» group is one source line or a verbatim part of it that
      does not cut a word or a number of the line at either end («1» is not a part of «12»); "…" inside a group
-     marks an omitted part of that line, also at its start or end; whitespace does not count; bare «…» groups quote
-     nothing; the groups are consecutive and the first is within two lines of the stated one (a shift is reported
-     as a correction with the actual line). «рабочее дерево» reads the file on disk, and so does a path outside the
+     marks an omitted part of that line, also at its start or end; whitespace does not count; a \\uXXXX or
+     \\UXXXXXXXX escape counts as the character it names, in the quote and in the line (an escaped
+     backslash, \\\\u0041, stays); bare «…» groups quote nothing; the groups are
+     consecutive and the first is within two lines of the stated one (a shift is reported as a correction with the
+     actual line). «рабочее дерево» reads the file on disk, and so does a path outside the
      repository (absolute or with `../`) if it is a regular file - its lines are never printed. The same holds for
      the `проверено:` part of «опровергло бы:» when it names a `path:line`, or a command with its exit code, and
      quotes the result in «…» (a paraphrase of the result goes without «…»);
@@ -38109,7 +38208,9 @@ in; with no base that is a commit the report is not accepted. A base the report 
 its merge-base with HEAD is not the configured base's, that is a gap. In every form M is the actual count of changed
 paths. The compact form: sha256 is the actual digest, since is an ancestor of HEAD and K is its changed_since. «N из N
 — <paths>»: the paths are exactly the changed ones. N < M: «не прочитаны» names M - N of the changed paths, and the
-read paths, when they are listed before it, are all the others. Outside git only the form is checked. Exit code 0 -
+read paths, when they are listed before it, are all the others. Outside git only the form is checked. The verdict line
+names the mode - «OK (сверено с git, база <ref>)» or «OK (только форма: вне git)», the gaps likewise; --json gives it as
+"mode": "git" | "form". Exit code 0 -
 accepted, 1 - gaps, 2 - usage error.
 
 Hook mode reads the PreToolUse (`SubagentHandback`, `agent_type == "checker"`) or SubagentStop event from stdin and
@@ -38182,6 +38283,30 @@ BARE = "группы «…» без текста ничего не цитиру�
 def squeeze(text):
     """Whitespace does not count (section 3): compare texts with every whitespace character removed."""
     return "".join(text.split())
+
+
+# \uXXXX or \UXXXXXXXX after an even number of backslashes (none, or escaped backslashes): «\\u0041» stays as written
+UNICODE_ESCAPE = re.compile(r"(?<!\\)((?:\\\\)*)\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))")
+
+
+def unescape_unicode(text):
+    """The escapes \\uXXXX and \\UXXXXXXXX as the characters they name, so that a quote with the character matches a
+    source line with its escape and the other way round (an agent CLI passes an escape in a tool parameter as the
+    character itself). A surrogate pair of two \\u escapes is one character; a lone surrogate or a code point past
+    U+10FFFF stays as written."""
+    if "\\" not in text:
+        return text
+
+    def one(m):
+        code = int(m.group(2) or m.group(3), 16)
+        if code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+            return m.group(0)
+        return m.group(1) + chr(code)
+
+    pair = re.compile(r"(?<!\\)((?:\\\\)*)\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})")
+    text = pair.sub(lambda m: m.group(1) + chr(0x10000 + ((int(m.group(2), 16) - 0xD800) << 10)
+                                               + (int(m.group(3), 16) - 0xDC00)), text)
+    return UNICODE_ESCAPE.sub(one, text)
 
 
 def short(text, limit=120):
@@ -38749,8 +38874,9 @@ class Repo:
 # ------------------------------------------------------------------------------------------------- quote matching
 
 def fragments(text):
-    """A «…» group squeezed: "…" inside it marks an omitted part of the line, the rest is verbatim and in order."""
-    return tuple(squeeze(part) for part in text.split("…"))
+    """A «…» group squeezed: "…" inside it marks an omitted part of the line, the rest is verbatim and in order.
+    Unicode escapes count as the characters they name (unescape_unicode), on both sides of the comparison."""
+    return tuple(squeeze(unescape_unicode(part)) for part in text.split("…"))
 
 
 def wordish(ch):
@@ -38764,6 +38890,7 @@ class Line:
     __slots__ = ("raw", "text", "gaps")
 
     def __init__(self, raw):
+        raw = unescape_unicode(raw)        # as fragments() reads a group: an escape is the character it names
         self.raw, self.text, self.gaps = raw, squeeze(raw), None
 
     def edge(self, i):
@@ -39043,7 +39170,7 @@ def denied_short(words, letters):
     return None
 
 
-GIT_SUBCOMMANDS = ("grep", "show", "log", "ls-files", "rev-parse", "cat-file", "blame", "status")
+GIT_SUBCOMMANDS = ("grep", "show", "log", "diff", "ls-files", "rev-parse", "cat-file", "blame", "status")
 # options of the allowed subcommands that write a file (--output; --remerge-diff writes temporary objects into
 # .git/objects and leaves them when the re-run is stopped), run an external diff, grep, textconv or filter program
 # (--ext-diff, --ext-grep, --textconv, --filters), a pager (--open-files-in-pager, -O of git grep) or gpg
@@ -39535,8 +39662,14 @@ def runnable(command, root, repo=None):
         return [found, "-I", "-B", trusted_path, "--repo", real_root, *script_args], None
     if program == "git":
         # log.diffMerges=remerge in a config would make `git log -m` write temporary objects, as --remerge-diff does;
-        # diff.<driver>.textconv in a config runs an external converter on show, log, blame and grep unless disabled
-        tail = [args[0], "--no-textconv", *args[1:]] if args[0] in ("show", "log", "blame", "grep") else args
+        # diff.<driver>.textconv in a config runs an external converter on show, log, blame, grep and diff unless
+        # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled
+        if args[0] == "diff":
+            tail = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
+        elif args[0] in ("show", "log", "blame", "grep"):
+            tail = [args[0], "--no-textconv", *args[1:]]
+        else:
+            tail = args
         return [found, "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
                 "-c", "log.diffMerges=separate", *tail], None
     if program == "rg":
@@ -40462,18 +40595,25 @@ def main(argv=None):
     repo_path = opts.repo if repo_explicit else "."
     if opts.reviewer:
         if not repo_explicit:
-            gaps = reviewer_report_gaps(text, ".")
+            checked = reviewer_repo(".")            # what reviewer_report_gaps(text, ".") checks against
         elif not os.path.isdir(repo_path):
             return usage(opts, f"--repo {repo_path}: нет такого каталога")
         else:
-            gaps = reviewer_gaps(text, repo_path=reviewer_repo(repo_path) or repo_path)
-        if opts.json:
-            print(json.dumps({"report": opts.report, "ok": not gaps, "gaps": gaps, "exit_code": 0 if not gaps else 1},
-                             ensure_ascii=False, indent=2))
-        elif gaps:
-            print("report_check (--reviewer): " + "; ".join(gaps))
+            checked = reviewer_repo(repo_path) or repo_path
+        gaps = reviewer_gaps(text, repo_path=checked)
+        # the mode is printed with the verdict: an OK of the form alone (outside git) is not an OK against git
+        if checked:
+            base, _ = _reviewer_base(checked)
+            mode, how = "git", f"сверено с git, база {base or 'не определена'}"
         else:
-            print("report_check (--reviewer): OK")
+            mode, how = "form", "только форма: вне git"
+        if opts.json:
+            print(json.dumps({"report": opts.report, "ok": not gaps, "mode": mode, "gaps": gaps,
+                              "exit_code": 0 if not gaps else 1}, ensure_ascii=False, indent=2))
+        elif gaps:
+            print("report_check (--reviewer): " + "; ".join(gaps) + f" ({how})")
+        else:
+            print(f"report_check (--reviewer): OK ({how})")
         return 0 if not gaps else 1
     if not os.path.isdir(repo_path):
         return usage(opts, f"--repo {repo_path}: нет такого каталога")

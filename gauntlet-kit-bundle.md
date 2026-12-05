@@ -55,9 +55,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8546 байт)
-- `.claude/agents/hardener.md` (7182 байт)
-- `.claude/agents/reviewer.md` (17149 байт)
-- `.claude/agents/specifier.md` (7038 байт)
+- `.claude/agents/hardener.md` (7390 байт)
+- `.claude/agents/reviewer.md` (17983 байт)
+- `.claude/agents/specifier.md` (7595 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
@@ -65,22 +65,22 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (72290 байт)
+- `gauntlet/REFERENCE.md` (73544 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (23333 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4595 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4962 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (3848 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4648 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4822 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4258 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (5514 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6478 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (3620 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4356 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (23811 байт)
@@ -89,7 +89,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (1420 байт)
 - `gauntlet/config/checkstyle.xml` (4593 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (13215 байт)
+- `gauntlet/config/gauntlet.properties` (13577 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1457 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11398 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101352 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (93628 байт)
+- `gauntlet/subagents.md` (94547 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -304,8 +304,9 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
   (`./gradlew gauntletInfo`) and the versions the build actually resolves - not the reference versions or
   memory - and name the source in your final message.
 - Tests that need a database or a broker use the module's existing Testcontainers support; they fail without Docker - start `dockerd` as gauntlet/REFERENCE.md (section 1) says rather
-  than skipping anything. No `Thread.sleep`: wait with Awaitility and a timeout. Test data carries no real
-  personal data.
+  than skipping anything. Prove waiting on another thread with latches, barriers or Awaitility (with a timeout), and keep
+  assertions independent of thread order; `Thread.sleep` and a short `get(…)` used as proof of waiting are a `minor`
+  defect (`major` when they cause a false green). Test data carries no real personal data.
 - If you believe a mutant is equivalent (no test could ever detect it), explain why and leave it for the
   human, who may add an exclusion.
 
@@ -369,7 +370,8 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
   lock or verification metadata files `> 30 KB` (`verification-metadata.xml`, `*.lockfile`, `*-lock.json`) — inspect the
   full `git -c core.quotePath=false diff -U5 $(git merge-base <base> HEAD) -- <file>` and verify every added, removed or
   re-hashed coordinate.
-- The approved feature files touched by the change, and the module's architecture policy `gauntlet/config/<module>/architecture.properties` (fallback: the common
+- The approved feature files touched by the change, `shared.files` in `gauntlet/config/gauntlet.properties` (and module
+  overlay), and the module's architecture policy `gauntlet/config/<module>/architecture.properties` (fallback: the common
   template `gauntlet/config/architecture.properties`; `./gradlew gauntletInfo` shows which applies).
 - When the change relies on framework behaviour, property names or an API contract: the official
   reference for the `project.*` versions recorded by start in `gauntlet/config/gauntlet.properties`
@@ -410,14 +412,18 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
    gate log). Classify every behavioural finding:
    **«дефект»** — the behaviour contradicts the approved spec or an owner decision (fixable in code);
    **«правило»** — the spec does not define the behaviour the code decides (version selection, ordering,
-   refusal fate, a cleared field versus an absent one). A «правило» finding names the rule, the observable
+   refusal fate, a cleared field versus an absent one). Editing a file matched by `shared.files` in
+   `gauntlet.properties` or adding new global configuration (serialization, error handler) is also a
+   «правило» finding listing the affected endpoints. A «правило» finding names the rule, the observable
    outcomes and the variants with a recommendation; it goes to the human, never into another fix round —
    patching one case of an undefined rule invites the next case as a new finding.
 2. **Security & data protection**: missing authorisation checks, injection (SQL/JPQL, log, header),
    personal or other sensitive data in logs, errors or test fixtures, secrets in code, unsafe deserialisation,
    SSRF in outbound calls, overly broad CORS.
 3. **Integration robustness**: transaction boundaries, idempotency of message and HTTP handlers,
-   retries and timeouts on outbound calls, ordering and concurrency, pagination and limits; caching:
+   an operation that modifies two stores (requires a unit test with failure of the second store and a
+   recorded decision: compensation, operation order or transaction), retries and timeouts on outbound calls,
+   ordering and concurrency, pagination and limits; caching:
    missing on a hot path that re-reads the same rarely changing data, present without a key strategy,
    TTL, size bound and invalidation, or put on top of data that must be fresh.
 4. **Design**: adapters re-implementing a domain rule instead of calling it, framework types leaking
@@ -442,7 +448,9 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
    (log + reject/requeue/retry/rethrow), swallowed failures, mutable shared state, names that do not
    say what the thing is in the domain, mixed levels of abstraction in one method, comments that
    explain bad code, a new integration path without idempotency, timeouts or limits, a cheaper or
-   safer design the author did not consider.
+   safer design the author did not consider; in tests, waiting on another thread must be proved with
+   latches, barriers or Awaitility and assertions must not depend on thread order (`Thread.sleep` and a
+   short `get(…)` used as proof of waiting are a `minor` defect, or `major` when they cause a false green).
 10. **Comments, Javadoc and Russian prose in engineering style** (`gauntlet/CLAUDE.md`, rule 15;
    `gauntlet/REFERENCE.md`, section 3): in every file the change touches (including `README.md`,
    `design.md` and edited specifications), a reader in the company network -
@@ -477,8 +485,9 @@ Residual risks: <what — why (нет доступа: what you tried | вне к
 Every item must be actionable. For a «правило» item the expected correction is a spec decision for the
 human, not a code edit. Behavioural divergence from the approved spec or an owner decision, security or
 personal-data exposure, transaction / concurrency / idempotency bugs, gate gaming and missing build-version
-sources are never below `major`; `minor` is strictly local readability, naming or operational-table
-inaccuracies (`README.md`, `operations.md`) that do not change runtime behaviour. Return `CHANGES REQUESTED`
+sources are never below `major`; `minor` is strictly local readability, naming, operational-table
+inaccuracies (`README.md`, `operations.md`) that do not change runtime behaviour, or `Thread.sleep` / short
+`get(…)` wait proofs in tests without a false green (`major` on a false green). Return `CHANGES REQUESTED`
 only when at least one finding is `blocker`, `major` or «правило» (or when `N < M`); when `N из N` files are
 read and every finding is a `minor` «дефект», return `VERDICT: APPROVED` and list the numbered `minor` items so
 the main agent fixes straightforward ones (or records disputed/deferred ones under «Нужно решение человека» /
@@ -540,10 +549,14 @@ before any code is written; the coder must then make your scenarios pass without
   and never relies on another scenario having run before it. The Gherkin mutation gate runs every
   Examples row alone as a control, and a control that does not pass fails the gate.
 - Cover the rules, the boundaries (just below / at / above a limit) and the error cases the request
-  implies. Ask instead of inventing business rules.
-- **Selection rules need a decision table.** When the task picks a value or a version among several
+  implies. String length limits in the ТЗ count characters (Unicode code points, not UTF-16 code units),
+  so include a boundary string with characters outside the BMP in Examples. Ask instead of inventing business rules.
+- **Selection rules and request bodies need a decision table.** When the task picks a value or a version among several
   (row history, echo, redelivery, refusal, deletion, a cleared field versus an absent one), return a
-  decision table: event type × observable outcome (message sent, state saved). Every row becomes a
+  decision table: event type × observable outcome (message sent, state saved). For every field of a request body,
+  include rows for missing field, `null`, wrong JSON type and empty string → HTTP status and `detail` carrying the
+  field name. Concurrency and race rows (same key concurrently with different data, retry after failure of the first)
+  go to the human as open questions with variants, never as a silent decision left to the code. Every row becomes a
   scenario with its values in Examples. Before returning, check completeness: every rule the code must
   decide is pinned by a scenario or explicitly declared out of scope («Вне фичи») with an accepted risk;
   a rule neither pinned nor declared is an open question for the human, never a decision left to the code.
@@ -3583,6 +3596,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `M <= 15` — список путей, при `M > 15` допустим компактный `sha256=<16 hex>`, во 2-м раунде — `sha256=<16 hex>,
   since=<rev>: K изменено`; при `N < M` перечислены непрочитанные файлы. Во 2-м раунде ревьюеру передаются `<round1_sha>`
   и список замечаний (`--diff-digest <база> --since <round1_sha> --list`).
+- **Общие файлы проекта (`shared.files` в `gauntlet/config/gauntlet.properties`)**: глобы через запятую (по умолчанию
+  пусто; пример — конфигурация сериализации, общие типы денег и времени). Правка файла из `shared.files` или добавление
+  новой глобальной конфигурации (сериализация, обработчик ошибок) — находка `reviewer` класса «правило» со списком
+  затронутых эндпоинтов.
 
 ### Задача для Jira (к правилам владельца)
 - Задачу владельца в рабочем трекере координатор пишет в свой чат по правилу 15 — сухо, без нейрослопа и канцелярита:
@@ -3703,6 +3720,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - **Деление проектной документации (`docs/design.md`)**: когда файл дизайна модуля превышает 40 КБ, он делится по темам
   на `<module>/docs/design/<тема>.md` с кратким оглавлением в `design.md`, чтобы сессии и карточки читали только срез
   своей задачи.
+- **Соглашение о длине строк**: ограничения длины строк по ТЗ фиксируются в `<module>/README.md` и проверяются в символах
+  (кодовых точках Unicode, `String.codePointCount`), а не в единицах UTF-16 (`String.length()`).
 
 ### Закрытый рабочий контур и выкат в прод
 - **Правило выката в прод**: в PR выполняется ускоренная проверка (`scope=changed`), а ночью по расписанию (`schedule`)
@@ -3761,7 +3780,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   бросает `UnsupportedOperationException` вместо обещанного поведения; ISP — узкие интерфейсы без неиспользуемых
   клиентом методов; DIP — зависимость сервиса от абстракции (интерфейс, порт, `List`/`Map`), выбор реализации в
   конфигурации/адаптере.
-- **Кэширование (правило 14)**: закладывай сразу там, где данные читаются многократно и меняются редко (справочники,
+- **Два хранилища и кэширование (правило 14)**: операция, которая меняет два хранилища, получает unit-тест со сбоем
+  второго и записанное решение: компенсация, порядок операций или транзакция. Кэширование закладывай сразу там, где данные читаются многократно и меняются редко (справочники,
   реестры подразделений, конфигурация внешних систем, дорогие запросы) — только стандартный Spring Cache
   (`@Cacheable`/`@CacheEvict`, провайдер из конфигурации) с явным ключом, TTL, пределом размера и инвалидацией при
   смене источника; без кэша там, где нужна свежесть (статусы заявок, принятие решений); самописные `static Map`-кэши
@@ -5714,7 +5734,9 @@ hooks:
 4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но
    может не сработать). Ручные мутанты — только списком; продакшен-файлы не трогать даже временно, ни скриптом, ни
    патчем, ни stash. `switch`, `Map` или цепочка `if` по параметру шага, выбирающие готовые данные запроса в Java, —
-   дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери.
+   дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери. Ожидание другого потока доказывают защёлки,
+   барьеры или Awaitility, ассерты не зависят от порядка потоков; `Thread.sleep` и короткий `get(…)` как доказательство
+   ожидания — дефект `minor` (при ложном зелёном — `major`).
 5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
    `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
    step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
@@ -5781,9 +5803,11 @@ hooks:
 - **Входы** (задание координатора): вариант дизайна, таблица решений, оценка, пути, ревизия, знаменатель чек-листа M.
 - **Чек-лист:**
   1. каждая строка таблицы решений — граничный случай против неё (конкретный вход, `файл:строка` пути в коде, что
-     сломается и как это увидит приёмка);
-  2. конкурентность и повторы (повторная доставка, повторный запрос, гонка двух событий);
-  3. отказ внешней системы (таймаут, ошибка, частичный успех, границы транзакции);
+     сломается и как это увидит приёмка) и полнота строк ошибок полей тела (нет поля, `null`, неверный JSON-тип, пустая
+     строка → статус и `detail` с именем поля);
+  2. конкурентность, повторы и строки гонок (тот же ключ одновременно с другими данными, повтор после отказа первого);
+  3. отказ внешней системы (таймаут, ошибка, частичный успех, границы транзакции) и сбоя второго хранилища при изменении
+     двух хранилищ (unit-тест со сбоем второго и записанное решение: компенсация, порядок операций или транзакция);
   4. пустые и null-значения, очистка поля против его отсутствия;
   5. проверка оценки (4.12): точки изменения, сценарии, цели unit-тестов и шаги гигиены против оценки Jira.
 - **Запрещено:** правки файлов и git, вызов сабагентов, «таблица полна» без перечня проверенных строк и случаев.
@@ -5890,7 +5914,8 @@ hooks:
   корня без пайпов и редиректов):
   1. точки входа среза — `файл:строка` с дословной цитатой;
   2. все вызовы изменяемого API — чем искал, число совпадений, каждый вызов `файл:строка`;
-  3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями;
+  3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями, включая то, как база
+     разбирает JSON-типы и строит `detail` (`файл:строка`) и как считает длину строк;
   4. существующие тесты, покрывающие срез (имена и ассерты), и чего они не покрывают;
   5. потоки, пулы, транзакции, наблюдаемые поверхности (4.7) и лимиты размера/allowlist'ы (4.8).
 - **Запрещено:** правки файлов и git, вызов сабагентов, утверждения о поведении фреймворка из памяти (пометь в «Не
@@ -6042,7 +6067,12 @@ hooks:
 3. Правило тщательности для ревью: каждая находка — с дословной цитатой после `файл:строка` или воспроизведением
    (команда, код выхода и строка вывода); поведение фреймворка — по источнику разрешённой версии из сборки; сверь класс
    риска шага с диффом (п. 11 роли). `switch`, `Map` или цепочка `if` по параметру шага, выбирающие готовые данные
-   запроса в Java, — дефект `major`; строку `GHERKIN LOOKUP` в логе гейта разбери. Во 2-м раунде (если переданы `<round1_sha>` и замечания раунда 1) запускай
+   запроса в Java, — дефект `major`; строку `GHERKIN LOOKUP` в логе гейта разбери. Операция, меняющая два хранилища,
+   требует unit-теста со сбоем второго и записанного решения (компенсация, порядок операций или транзакция); правка
+   файла из `shared.files` в `gauntlet.properties` или новая глобальная конфигурация (сериализация, обработчик ошибок) —
+   находка класса «правило» со списком затронутых эндпоинтов; ожидание другого потока в тестах доказывают защёлки,
+   барьеры или Awaitility без зависимости ассертов от порядка потоков (`Thread.sleep` и короткий `get(…)` как
+   доказательство ожидания — дефект `minor`, при ложном зелёном — `major`). Во 2-м раунде (если переданы `<round1_sha>` и замечания раунда 1) запускай
    `stop_gate.py --diff-digest <base> --since <round1_sha> --list`, читай целиком `CHANGED`-файлы и связанные
    вызовы/интерфейсы, `UNCHANGED`-файлы перечитывать целиком не обязан. В строку `Осмотрено` пиши `Осмотрено: файлы
    диффа N из M — <path>, …` (при `M > 15` и `N == M` допустима компактная форма `Осмотрено: файлы диффа M из M
@@ -6111,7 +6141,11 @@ hooks:
    записи (только каталог фич охраняемых модулей) держишь ты. Отказ хука или запрета не обходи — сообщи.
 4. Не коммить, не вызывай других сабагентов, не правь `gauntlet/`, `.claude/`, `.agents/`, `GEMINI.md`, `AGENTS.md`,
    `CLAUDE.md`. В `Examples` помещай значения, которые шаг отправляет и проверяет (поле, JSON-фрагмент, сумма), а не
-   имена случаев, по которым код шага выбирает готовые данные в Java: такая колонка даёт `GHERKIN LOOKUP`.
+   имена случаев, по которым код шага выбирает готовые данные в Java: такая колонка даёт `GHERKIN LOOKUP`. В таблице
+   решений для тела запроса заведи строки на каждое поле: нет поля, `null`, неверный JSON-тип, пустая строка → статус и
+   `detail` с указанием, где имя поля; строки гонок (тот же ключ одновременно с другими данными, повтор после отказа
+   первого) выноси вопросом владельцу с вариантами, а не решением кода; длину строк по ТЗ задавай в символах (кодовых
+   точках) с граничной строкой из символов вне BMP в `Examples`.
 5. Итог — «Final message» роли (пп. 1–4; `gauntlet/subagents.md`, пп. 2.0, 4.5): у каждого допущения о семантике
    протокола или фреймворка — источник разрешённой версии из сборки (`./gradlew dependencies`; `project.*` в
    `gauntletInfo` — только ориентиры из `gauntlet.properties`) с дословной цитатой по карточке 4.2, иначе пометка
@@ -6892,6 +6926,10 @@ basePackage=com.example.service
 #                 are NOT excluded: they have WireMock/Mockito unit tests. Listeners, workers, dispatchers,
 #                 parsers, mappers, services and schedulers stay in.
 exclude.classes=*Application,*MapperImpl,*Config,*Configuration,*Properties,*Repository*
+# Comma-separated globs of shared module files whose edit can alter existing endpoints (e.g. serialization
+# configuration, shared money and time types: **/Json*Config*.java,**/Money*.java,**/Clock*.java). Empty by default;
+# editing a matched file or adding global serialization/error-handler configuration is a reviewer "правило" finding.
+shared.files=
 
 # --- CRAP (complexity x lack of coverage) -------------------------------------
 # CRAP = CC^2 * (1 - coverage)^3 + CC.  unclebob/crap4java fails above 8.0; his swarm-forge
@@ -23933,7 +23971,9 @@ NEXT
    числом совпадений на каждый запрос; вызовы контейнера: слушатели сообщений и событий, планировщики, обработчики
    по ключу маршрутизации, методы за прокси (`@Transactional`, `@Async`, `@Cacheable`), включая самовызов
    (поведение — по документации Spring версии сборки); переопределения и реализации интерфейса;
-3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями;
+3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями, включая то, как база
+   разбирает JSON-типы и строит `detail` в ответах об ошибках (`файл:строка`) и как считает длину строк (кодовые точки
+   против единиц UTF-16 `String.length()`);
 4. тесты среза (имена) и чего они не покрывают;
 5. потоки, пулы и транзакции на пути изменения;
 6. пункты 4.7 и 4.8.
@@ -23964,8 +24004,11 @@ Overflow, ответы ИИ, «latest». Вернуть: «утверждени�
 
 ### 4.3. Критик дизайна и таблица решений
 Цель — атаковать вариант дизайна и таблицу «тип события × наблюдаемый исход». Входы — дизайн, таблица, принятые
-факты пред-проверки. Чек-лист: каждая строка таблицы — граничный случай против неё; конкурентность и повторы; отказ
-внешней системы; пустые и null значения; что увидит приёмка, а что нет; пункты 4.12. Запрещено: решать за владельца.
+факты пред-проверки. Чек-лист: каждая строка таблицы — граничный случай против неё; строки ошибок полей тела запроса
+(нет поля, `null`, неверный JSON-тип, пустая строка → статус и `detail` с именем поля); конкурентность, повторы и строки
+гонок (тот же ключ одновременно с другими данными, повтор после отказа первого); отказ внешней системы и сбоя второго
+хранилища при изменении двух хранилищ (unit-тест со сбоем второго и записанное решение: компенсация, порядок операций
+или транзакция); пустые и null значения; что увидит приёмка, а что нет; пункты 4.12. Запрещено: решать за владельца.
 Вернуть: строки, которые ломаются, — рисками (вход, путь в коде, наблюдаемый исход); недостающие строки; цели
 граничных unit-тестов; черновик сценариев по строке для specifier; блокеры и вопросы владельцу нумерованным
 списком с рекомендацией.

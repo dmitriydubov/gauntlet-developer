@@ -44,22 +44,41 @@
   КБ без повтора того же вызова), против долгого первого ответа закреплены свежая сессия на шаг и короткий промпт, в
   `coordinator.md` добавлены нарезка карточки по `3–5` пунктов чек-листа и запрет `send_message` сабагентам, временные файлы
   закреплены только в `/tmp`, а в `README.md` адаптера добавлен раздел «Проверка пути до модели».
+- **Спецификация, критик и ревью: уроки слепой панели (`specifier`, `hardener`, `reviewer`, `subagents.md`, `REFERENCE.md`,
+  `gauntlet.properties`):** до правок в спецификации и пред-проверке не требовались по-полевые строки таблицы решений тела
+  запроса (неверный JSON-тип отдавал `detail: "body"` вместо имени поля), гонки идемпотентности решались кодом вместо вопроса
+  владельцу, длина строк проверялась через `String.length()` вместо кодовых точек Unicode, изменение общих файлов меняло
+  ответы старых эндпоинтов без остановки, операция на двух хранилищах не имела теста со сбоем второго, а ожидание потоков в
+  тестах доказывалось через `get(200 мс)`. В `specifier` обоих адаптеров закреплены строки на каждое поле тела (нет поля,
+  `null`, неверный JSON-тип, пустая строка → статус и `detail` с именем поля), вынос гонок вопросом владельцу с вариантами и
+  длина строк в символах (кодовых точках) с граничной строкой вне BMP (плюс соглашение о кодовых точках в `REFERENCE.md` для
+  `<module>/README.md`); в карточках `4.1` и `4.3` (`subagents.md`, `precheck-mapper`, `precheck-critic`) — разбор JSON-типов,
+  `detail`, длины строк, строк ошибок полей, гонок и сбоя второго хранилища; в правиле 14 `REFERENCE.md`, карточке `4.3` и
+  `reviewer` — обязательный unit-тест со сбоем второго хранилища и записанное решение (компенсация, порядок операций или
+  транзакция); в `gauntlet.properties` добавлен пустой по умолчанию ключ `shared.files=` (правка файла из `shared.files` или
+  новая глобальная конфигурация сериализации/обработчика ошибок — находка `reviewer` класса «правило» со списком затронутых
+  эндпоинтов); в `hardener` и `reviewer` обоих адаптеров — доказательство ожидания потока защёлками, барьерами или Awaitility
+  без зависимости от порядка потоков (`Thread.sleep` и короткий `get(…)` — дефект `minor`, при ложном зелёном — `major`).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.19.0), байт | Стало (4.20.0), байт |
 |---|---:|---:|
-| `.claude/agents/hardener.md` | 6752 | 7182 |
-| `.claude/agents/reviewer.md` | 16953 | 17149 |
-| `.claude/agents/specifier.md` | 6780 | 7038 |
+| `.claude/agents/hardener.md` | 6752 | 7390 |
+| `.claude/agents/reviewer.md` | 16953 | 17983 |
+| `.claude/agents/specifier.md` | 6780 | 7595 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 72290 |
+| `gauntlet/REFERENCE.md` | 69979 | 73544 |
+| `gauntlet/subagents.md` | 93628 | 94547 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23811 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4595 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 5514 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 3620 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4962 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 3848 | 4378 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4822 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 6478 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4356 |
+| `gauntlet/config/gauntlet.properties` | 13215 | 13577 |
 | `gauntlet/config/integrity-allowlist.txt` | 1141 | 1457 |
 | `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
 | `gauntlet/hooks/stop_gate.py` | 100543 | 101352 |

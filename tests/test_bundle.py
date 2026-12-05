@@ -248,6 +248,21 @@ class RevisionMarks(unittest.TestCase):
         wrong = {path: (int(new), sizes.get(path)) for path, _, new in table if sizes.get(path) != int(new)}
         self.assertEqual(wrong, {}, "changelog size vs manifest size")
 
+    def test_4_20_0_changelog_and_decisions_reflect_review_fixes(self):
+        sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 4.20.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
+        for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",
+                       "step code rejects the changed value before the service",
+                       "запись без `:<строка>` не принимается", "read_logged_green_stamp",
+                       "после любого обрыва", "No Thread.sleep", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, sec_cl)
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        sec_dec = re.sub(r"\s+", " ", decisions.split("## Ревизия 4.20.0:", 1)[1])
+        for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",
+                       "step code rejects the changed value before the service",
+                       "запись `F4` без `:<строка>` не принимается", "read_logged_green_stamp",
+                       "после любого обрыва", "No Thread.sleep", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, sec_dec)
+
 
 if __name__ == "__main__":
     unittest.main()

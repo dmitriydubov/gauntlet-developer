@@ -81,13 +81,15 @@
 
 ## Ревизии
 
-- **4.20.0 (2026-12-05)** — правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 (issue `#26`):
-  вердикт `GHERKIN LOOKUP` с кодом `1` для колонок `Examples`, выбирающих готовые данные в Java (`manifest.tsv` со столбцами
-  `outline` и `uses_kind`, проверка элемента classpath glue перед `✽.`, разрешение `F4` в `integrity-allowlist.txt` и отказ от
-  кэширования непрошедшей фичи); перевод `stop_gate.py --verify-green` на read-only проверку только записей `logged-green-*` в
-  `.git/gauntlet-hook` этой рабочей копии (сверка `gradle_environment` и `log_sha256` через `read_regular_no_follow`, отказ от
-  соседнего штампа и `build/gauntlet/<задача>-hook.log`); пересмотр причины обрывов в адаптере Antigravity по логам `agy`
-  (прокси/VPN на пути до модели, предел `write_file`/`edit_file` `60` строк и `6` КБ, `30` строк и `3` КБ после обрыва, нарезка
+- **4.20.0 (2026-12-05)** — правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 / #30 (issue
+  `#26`): вердикт `GHERKIN LOOKUP` с кодом `1` для колонок `Examples`, код шага которых отвергает изменённое значение до
+  сервиса (`manifest.tsv` со столбцами `outline` и `uses_kind`, проверка элемента classpath glue перед `✽.`, распознавание
+  подклассов `AssertionError` по иерархии классов на `--glue`, строка шага исходного `.feature`, разрешение `:<строка> F4` в
+  `integrity-allowlist.txt` и отказ от кэширования непрошедшей фичи); перевод `stop_gate.py --verify-green` на read-only
+  проверку только записей `logged-green-*` в `.git/gauntlet-hook` этой рабочей копии (чтение записей через
+  `read_logged_green_stamp`, сверка `gradle_environment` и `log_sha256` через `read_regular_no_follow`, отказ от соседнего
+  штампа и `build/gauntlet/<задача>-hook.log`); пересмотр причины обрывов в адаптере Antigravity по логам `agy` (прокси/VPN на
+  пути до модели, предел `write_file`/`edit_file` `60` строк и `6` КБ, `30` строк и `3` КБ после любого обрыва, нарезка
   карточек по `3–5` пунктов, запрет `send_message` сабагентам, временные файлы в `/tmp`, раздел «Проверка пути до модели»);
   правила слепой панели в `specifier`, `hardener`, `reviewer` обоих адаптеров, карточках `4.1`/`4.3`, `REFERENCE.md` и пустой
   по умолчанию ключ `shared.files=` в `gauntlet.properties`; снятие `GAUNTLET_GUARD`/`GAUNTLET_STOP_HOOK` в `tests/run.py`,

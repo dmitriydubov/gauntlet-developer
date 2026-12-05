@@ -191,6 +191,33 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(java_oversized, {})
         self.assertEqual(gradle_oversized, {})
 
+    def test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ(self):
+        self.assertNotIn("GAUNTLET_GUARD", os.environ)
+        self.assertNotIn("GAUNTLET_STOP_HOOK", os.environ)
+
+    def test_small_repo_fixes_run_py_build_symlink_pmd_and_arch_policy(self):
+        env = dict(os.environ, GAUNTLET_GUARD="off", GAUNTLET_STOP_HOOK="off")
+        r = subprocess.run(
+            [sys.executable, os.path.join(kit.REPO, "tests", "run.py"), "--fast",
+             "-k", "test_run_py_strips_gauntlet_guard_and_stop_hook_from_environ"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("Ran 1 test", r.stdout)
+        sec1 = kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0]
+        for needle in ("O_NOFOLLOW", "cannot write the hook log", "The run does not count"):
+            self.assertIn(needle, sec1)
+        pmd = kit.read(self.files["gauntlet/config/pmd-ruleset.xml"])
+        self.assertNotIn("Getters, setters, equals/hashCode/toString and overridden methods are not counted", pmd)
+        for needle in ("get*", "set*", "is*", "at most one statement"):
+            self.assertIn(needle, pmd)
+        arch = kit.read(self.files["gauntlet/config/architecture.properties"])
+        m = re.search(r"(?m)^forbidden\.domain=(.*)$", arch)
+        self.assertIsNotNone(m)
+        forbidden = {item.strip() for item in m.group(1).split(",") if item.strip()}
+        self.assertIn("com.fasterxml.jackson..", forbidden)
+        self.assertIn("tools.jackson..", forbidden)
+
 
 class RevisionMarks(unittest.TestCase):
     """The same revision in every document, and the changelog's size table equal to the manifest."""
@@ -220,6 +247,21 @@ class RevisionMarks(unittest.TestCase):
         sizes = manifest(self.bundle)
         wrong = {path: (int(new), sizes.get(path)) for path, _, new in table if sizes.get(path) != int(new)}
         self.assertEqual(wrong, {}, "changelog size vs manifest size")
+
+    def test_4_20_0_changelog_and_decisions_reflect_review_fixes(self):
+        sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 4.20.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
+        for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",
+                       "step code rejects the changed value before the service",
+                       "запись без `:<строка>` не принимается", "read_logged_green_stamp",
+                       "после любого обрыва", "No Thread.sleep", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, sec_cl)
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        sec_dec = re.sub(r"\s+", " ", decisions.split("## Ревизия 4.20.0:", 1)[1])
+        for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",
+                       "step code rejects the changed value before the service",
+                       "запись `F4` без `:<строка>` не принимается", "read_logged_green_stamp",
+                       "после любого обрыва", "No Thread.sleep", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, sec_dec)
 
 
 if __name__ == "__main__":

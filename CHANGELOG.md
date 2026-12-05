@@ -3,6 +3,115 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.20.0 — 2026-12-05
+
+Правки по итогам слепой панели пары 1 стенда `gauntlet-bench` и сверки ревью PR #29 / #30 (issue `#26`). Манифест насчитывает
+`88` файлов; самопроверка `selftest.py` — `3745` проверок (`0 failed`).
+
+### Что изменилось
+
+- **Вердикт `GHERKIN LOOKUP` для колонок `Examples`, код шага которых отвергает изменённое значение до сервиса
+  (`GherkinModel.java`, `GherkinGenerator.java`, `GherkinGlue.java`, `GherkinIo.java`, `GherkinSlowest.java`,
+  `GherkinVerdict.java`, `GherkinCli.java`, `gherkin-tasks.gradle`, `integrity-allowlist.txt`, `stop_gate.py`, роли,
+  `CLAUDE.md`, `REFERENCE.md`):** до правок любой сбой в шаге считался убийством мутанта, поэтому колонка с именем случая
+  (`<случай>`), по которой `switch` или `Map` в коде шага выбирал готовый JSON и бросал `IllegalArgumentException` на
+  изменённом символе (или шаг сам разбирал значение через `URI.create`/`LocalDate.parse` до запроса), проходила гейт зелёной,
+  хотя сервис мутированное значение не видел. Генератор теперь пишет в `manifest.tsv` столбцы `outline` и `uses_kind`
+  (`context`/`action`/`outcome` для `en` и `ru` с наследованием вида у `And`/`But`/`*`/`И`/`Но`; старые 7- и 8-колоночные
+  манифесты читаются как раньше), `failureOutcome` отмечает исключения, чей верхний не-JDK кадр лежит в том же элементе
+  classpath glue, что и класс метода шага перед `✽.`, `assertionType` проверяет как суффиксы имени, так и наследование от
+  `java.lang.AssertionError` по файлам классов на `--glue` (`GherkinBytecode.parseClass`, `superName`) и платформенному
+  загрузчику JDK (в том числе в счётчике «by a non-assertion exception»), а вердикт группирует убитых мутантов по колонке и
+  при падении всех убитых мутантов колонки не-assertion исключением из glue на первом использующем её шаге `context`/`action`
+  выдаёт `GHERKIN LOOKUP … (line <N>) - step code rejects the changed value before the service` (где `<N>` — строка шага в
+  исходном `.feature` по `GherkinSlowest.sourceLineMap`) с кодом `1` и не заносит фичу в кэш проверенных. Разрешение человека
+  в `integrity-allowlist.txt` — `<путь>:<строка структуры> F4` (номер строки структуры обязателен, запись без `:<строка>` не
+  принимается; путь фичи разрешается как для `F3` без разыменования ссылок); строка `GHERKIN LOOKUP` выносится в краткие
+  сводки Stop-хука и `--run-logged`, а правило добавлено в `specifier`, `hardener`, `reviewer` обоих адаптеров, `CLAUDE.md` и
+  `REFERENCE.md`.
+- **`--verify-green` проверяет только запись каталога состояния хука (`stop_gate.py`, `REFERENCE.md`, роли `reviewer`):**
+  до правок `--verify-green` доверял соседнему штампу `<лог>.stamp.json` вне репозитория (поля штампа агент того же
+  пользователя мог вычислить и записать сам), а также логу Stop-хука `build/gauntlet/<задача>-hook.log` и прогону другого
+  связанного `worktree` того же коммита. Теперь `--verify-green <задача>` только читает существующий каталог состояния
+  `.git/gauntlet-hook` (не создавая его), через общий с `logged_green` помощник `read_logged_green_stamp` (`O_DIRECTORY |
+  O_NOFOLLOW` + `read_regular_no_follow`, без следования ссылкам и без блокировки на FIFO) ищет запись
+  `logged-green-<задача>-<модуль>-<тег>.json` этой или покрывающей задачи (`gauntlet` для `gauntletFast`) с совпадающими
+  `exit_code == 0`, модулем, `repo_common`, отпечатком дерева и окружением Gradle (`gradle_environment`), а затем через
+  `read_regular_no_follow` сверяет `log_sha256` записи с кандидатами (`--log`, чей родитель открывается как в `--run-logged`,
+  и путь по умолчанию той задачи, чья запись подошла, с `O_NOFOLLOW` на родителе). Штамп рядом с логом и
+  `build/gauntlet/<задача>-hook.log` больше не принимаются: проверяется только прогон `--run-logged` этой рабочей копии
+  (после прогона самого Stop-хука или в связанном `worktree` без своего `--run-logged` возвращается код `1`, и `reviewer`
+  запускает `--run-logged gauntletFast`).
+- **Адаптер Antigravity: причина обрывов на пути до модели, предел записи `60 строк / 6 КБ`, нарезка карточек и `/tmp`
+  (`GEMINI.md`, `coordinator.md`, `gauntlet/adapters/antigravity/README.md`, `docs/decisions.md`):** до правок решение 2.14 и
+  файлы адаптера приписывали обрывы «network issue» / «Model unavailable» таймеру 60 с без данных в потоке и задавали предел
+  `100` строк на вызов `write_file`/`edit_file` (расходясь с шаблонами VM), без правила о размере карточки и без запрета на
+  запись временных файлов в собственный каталог `agy` под `~/.gemini` (закрытый `deny`). По логам `agy` (`29` повторов, `0`
+  ответов `503`/`429`, `20` `Post …: EOF`, `9` `unexpected EOF` по 30-секундному такту пробы VPN и коротких таймаутов простоя)
+  причина пересмотрена в решении 4.20.3: молчащее соединение закрывают прокси или VPN на пути до модели; предел записи в
+  `GEMINI.md` (`23 878` байт ≤ `24 000`) и `coordinator.md` приведён к `60` строкам и `6` КБ (после любого обрыва —
+  «Model unavailable», `unexpected EOF`, «network issue» — `30` строк и `3` КБ без повтора того же вызова), против долгого
+  первого ответа закреплены свежая сессия на шаг и короткий промпт, в `coordinator.md` добавлены нарезка карточки по `3–5`
+  пунктов чек-листа и запрет `send_message` сабагентам, временные файлы закреплены только в `/tmp`, а в `README.md` адаптера
+  добавлен раздел «Проверка пути до модели».
+- **Спецификация, критик и ревью: уроки слепой панели (`specifier`, `hardener`, `reviewer`, `subagents.md`, `REFERENCE.md`,
+  `gauntlet.properties`):** до правок в спецификации и пред-проверке не требовались по-полевые строки таблицы решений тела
+  запроса (неверный JSON-тип отдавал `detail: "body"` вместо имени поля), гонки идемпотентности решались кодом вместо вопроса
+  владельцу, длина строк проверялась через `String.length()` вместо кодовых точек Unicode, изменение общих файлов меняло
+  ответы старых эндпоинтов без остановки, операция на двух хранилищах не имела теста со сбоем второго, а ожидание потоков в
+  тестах доказывалось через `get(200 мс)`. В `specifier` обоих адаптеров закреплены строки на каждое поле тела (нет поля,
+  `null`, неверный JSON-тип, пустая строка → статус и `detail` с именем поля), вынос гонок вопросом владельцу с вариантами и
+  длина строк в символах (кодовых точках, если ТЗ не задаёт другую единицу) с граничной строкой вне BMP (плюс соглашение о
+  кодовых точках в `REFERENCE.md` для `<module>/README.md`); в карточках `4.1` и `4.3` (`subagents.md`, `precheck-mapper`,
+  `precheck-critic`) — разбор JSON-типов, `detail`, длины строк, строк ошибок полей, гонок и сбоя второго хранилища; в правиле
+  14 `REFERENCE.md`, карточке `4.3` и `reviewer` — обязательный unit-тест со сбоем второго хранилища и записанное решение
+  (компенсация, порядок операций или транзакция); в `gauntlet.properties` добавлен пустой по умолчанию ключ `shared.files=`
+  (правка файла из `shared.files` или новая глобальная конфигурация сериализации/обработчика ошибок — находка `reviewer`
+  класса «правило» со списком затронутых эндпоинтов); в `hardener` обоих адаптеров — прямой запрет `No Thread.sleep` и
+  коротких `get(…)` как доказательства ожидания (ожидание потока доказывается защёлками, барьерами или Awaitility с таймаутом
+  без зависимости от порядка потоков), а классификация дефекта (`minor`, при ложном зелёном — `major`) закреплена в `reviewer`.
+- **Мелкие правки репозитория и шаблонов (`tests/run.py`, `REFERENCE.md`, `pmd-ruleset.xml`, `architecture.properties`):**
+  до правок запуск `tests/run.py` с выставленной `GAUNTLET_GUARD=off` ложно ронял тест fail-closed прослойки `agy_hooks.py`,
+  в `REFERENCE.md` не отмечался отказ `O_NOFOLLOW` на ссылке `<модуль>/build`, комментарий к `TooManyMethods` в
+  `pmd-ruleset.xml` ошибочно обещал пропуск `equals`/`hashCode`/`toString` и переопределённых методов, а шаблон
+  `forbidden.domain` в `architecture.properties` закрывал только Jackson 2 (`com.fasterxml.jackson..`). Теперь `tests/run.py`
+  снимает `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK` до запуска тестов, раздел 1 `REFERENCE.md` описывает запрет ссылки на месте
+  `<модуль>/build` (обход — вся рабочая копия на целевом диске), комментарий `TooManyMethods` приведён к фактическому XPath
+  `pmd-java` `7.27.0` (не считаются только `get*`/`set*`/`is*` не более чем с одним оператором в теле), а в `forbidden.domain`
+  добавлен `tools.jackson..` (Jackson 3 в Spring Boot 4; установленная конфигурация проектов при обновлении набора не меняется).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.19.0), байт | Стало (4.20.0), байт |
+|---|---:|---:|
+| `.claude/agents/hardener.md` | 6752 | 7330 |
+| `.claude/agents/reviewer.md` | 16953 | 17983 |
+| `.claude/agents/specifier.md` | 6780 | 7634 |
+| `gauntlet/CLAUDE.md` | 21552 | 21529 |
+| `gauntlet/REFERENCE.md` | 69979 | 74606 |
+| `gauntlet/subagents.md` | 93628 | 94608 |
+| `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23878 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4927 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 3848 | 4378 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4921 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 6478 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4396 |
+| `gauntlet/config/architecture.properties` | 1420 | 1436 |
+| `gauntlet/config/gauntlet.properties` | 13215 | 13577 |
+| `gauntlet/config/integrity-allowlist.txt` | 1141 | 1484 |
+| `gauntlet/config/pmd-ruleset.xml` | 11398 | 11443 |
+| `gauntlet/gradle/gherkin-tasks.gradle` | 23227 | 23361 |
+| `gauntlet/hooks/stop_gate.py` | 100543 | 101739 |
+| `gauntlet/tools/gherkin/GherkinCli.java` | 5003 | 5105 |
+| `gauntlet/tools/gherkin/GherkinGenerator.java` | 27477 | 28594 |
+| `gauntlet/tools/gherkin/GherkinGlue.java` | 16210 | 22133 |
+| `gauntlet/tools/gherkin/GherkinIo.java` | 22278 | 22370 |
+| `gauntlet/tools/gherkin/GherkinModel.java` | 6258 | 6962 |
+| `gauntlet/tools/gherkin/GherkinSlowest.java` | 12109 | 12528 |
+| `gauntlet/tools/gherkin/GherkinVerdict.java` | 27900 | 33089 |
+
 ## Ревизия 4.19.0 — 2026-12-04
 
 Правки по итогам пары 1 стенда `gauntlet-bench` (прогоны A1 и B1, issue `#26`). Манифест насчитывает `88` файлов;

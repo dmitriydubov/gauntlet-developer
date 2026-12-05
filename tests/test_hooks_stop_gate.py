@@ -522,12 +522,15 @@ class VerifyGreenCli(HookCase):
         p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "green fix")
         self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log).returncode, 0)
 
-        # Detached worktree at the verified commit accepts the log; another worktree with different files rejects it
+        # Another worktree has its own hook state and gradlew path: without its own --run-logged it rejects the log
         wt_same = os.path.join(self.tmp.name, "wt-same")
         wt_diff = os.path.join(self.tmp.name, "wt-diff")
         p.git("worktree", "add", "--detach", "-q", wt_same, "HEAD")
         p.git("worktree", "add", "--detach", "-q", wt_diff, "HEAD~1")
-        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=wt_same).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=wt_same).returncode, 1)
+        wt_log = os.path.join(self.tmp.name, "wt-same-fast.log")
+        self.assertEqual(self.cli(p, "--run-logged", "gauntletFast", "--log", wt_log, cwd=wt_same).returncode, 0)
+        self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", wt_log, cwd=wt_same).returncode, 0)
         self.assertEqual(self.cli(p, "--verify-green", "gauntletFast", "--log", log, cwd=wt_diff).returncode, 1)
 
     def test_standalone_module_core_without_task_prefix_and_read_only_reviewer_guard(self):
@@ -892,7 +895,7 @@ class FastFailFast(HookCase):
         calls = kit.read(p.path("gradle-calls")).splitlines()
         self.assertEqual([c.split()[0] for c in calls], ["gauntletQuick", "gauntletFast"])
 
-        # Fix acceptanceTest and touch a file -> both stages pass and --verify-green gauntletFast succeeds
+        # Fix acceptanceTest and touch a file -> Stop hook runs both stages (verify-green still 1), --run-logged records 0
         os.remove(p.path("gradle-calls"))
         p.gradlew(self.staged_gradlew())
         kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int v = 2; }\n")
@@ -905,7 +908,20 @@ class FastFailFast(HookCase):
              "--verify-green", "gauntletFast"],
             cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
-        self.assertEqual(r_ver.returncode, 0, r_ver.stdout + r_ver.stderr)
+        self.assertEqual(r_ver.returncode, 1, r_ver.stdout + r_ver.stderr)
+        logged_ok = os.path.join(os.path.dirname(p.root), "staged-ok.log")
+        r_run = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+             "--run-logged", "gauntletFast", "--log", logged_ok],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_run.returncode, 0, r_run.stdout + r_run.stderr)
+        r_ver2 = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet/hooks/stop_gate.py"),
+             "--verify-green", "gauntletFast", "--log", logged_ok],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.assertEqual(r_ver2.returncode, 0, r_ver2.stdout + r_ver2.stderr)
 
         # GAUNTLET_FAST_FAILFAST=0 runs single-stage gauntletFast directly
         os.remove(p.path("gradle-calls"))
@@ -2015,9 +2031,9 @@ class StampsSetAside(StampCase):
 
 
 class DefaultLogAndWriteFailure(StampCase):
-    """Revision 4.19.0, item 1 (variant B): unwritable --log exits 2 with no stamp anywhere; --log is optional with a
-    per-user, per-checkout 0700 default path printed on line 1 alongside a brief summary; --verify-green checks the
-    default path (and covering gauntlet for gauntletFast) then build/gauntlet/<task>-hook.log, never /tmp/gauntlet-fast.log."""
+    """Revision 4.19.0, item 1 (variant B), updated in 4.20.0 item 2: unwritable --log exits 2 with no stamp anywhere;
+    --log is optional with a per-user, per-checkout 0700 default path printed on line 1 alongside a brief summary;
+    --verify-green checks the hook state record and the default path (plus --log when given), never hook.log."""
 
     def cli_logged(self, p, *args, cwd=None, **extra_env):
         clean = {k: v for k, v in os.environ.items()
@@ -2179,25 +2195,33 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
         p.gradlew(green_gradlew(":"))
 
-        # Explicit `--log` pointing to a missing file still falls back to a valid stamped `build/gauntlet/gauntletFast-hook.log`
+        # Stop hook green run leaves no logged-green state record (-> 1); --run-logged gauntletFast does (-> 0)
         kit.write(p.path("src/main/java/com/example/service/Order.java"), "package com.example.service; class Order { int h = 2; }\n")
         self.assertEqual(p.stop(first=True).returncode, 0)
         missing_log = os.path.join(self.tmp.name, "no-such-explicit.log")
         r_fb = self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg)
-        self.assertEqual(r_fb.returncode, 0, r_fb.stdout + r_fb.stderr)
+        self.assertEqual(r_fb.returncode, 1, r_fb.stdout + r_fb.stderr)
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
+        self.assertEqual(self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 0)
+        self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg).returncode, 0)
 
     def test_empty_scope_line_appears_in_brief_summaries_alongside_skipped_by_the_kit(self):
         gate = kit.stop_gate()
         empty_line = ("gauntlet scope: empty - nothing changed vs origin/main (merge-base abcdef1234); "
                       "Checkstyle, PMD, PIT and Gherkin mutation will not run; the scope does not limit unit tests and acceptance")
         skip_line = "gauntlet: :checkstyleGate skipped by the kit - nothing in scope"
+        lookup_line = ('GHERKIN LOOKUP features/promo.feature:8 "Некорректный промокод" случай: 3 of 3 mutant(s) killed by '
+                       'com.example.BadCase thrown in glue code at the step that first uses it (line 9) - '
+                       'step code rejects the changed value before the service')
         filler = "\n".join(f"> Task :step{i} UP-TO-DATE" for i in range(40))
-        raw = f"> Task :gauntletScope\n{empty_line}\n{skip_line}\n> Task :checkstyleGate SKIPPED\n{filler}\nBUILD FAILED in 1s\n"
+        raw = (f"> Task :gauntletScope\n{empty_line}\n{skip_line}\n{lookup_line}\n"
+               f"> Task :checkstyleGate SKIPPED\n{filler}\nBUILD FAILED in 1s\n")
         self.assertIn(empty_line, gate.summarize(raw))
         self.assertIn(skip_line, gate.summarize(raw))
+        self.assertIn(lookup_line, gate.summarize(raw))
         self.assertEqual(
             gate.logged_summary_lines(raw.replace("BUILD FAILED", "BUILD SUCCESSFUL"), 0),
-            [empty_line, skip_line, "BUILD SUCCESSFUL in 1s", "exit code: 0"],
+            [empty_line, skip_line, lookup_line, "BUILD SUCCESSFUL in 1s", "exit code: 0"],
         )
 
     def test_symlink_and_hardlink_races_on_log_and_stamp_exit_2_without_touching_target(self):
@@ -2373,6 +2397,159 @@ class DefaultLogAndWriteFailure(StampCase):
                 self.assertIn(expected_msg, r.stderr, f"{name}: {r.stderr}")
                 self.assertIn("The run does not count", r.stderr, f"{name}: {r.stderr}")
                 self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast").returncode, 1)
+
+
+class VerifyGreenHookState(StampCase):
+    """Revision 4.20.0, item 2: --verify-green trusts only logged-green records in .git/gauntlet-hook."""
+
+    def cli_vg(self, p, *args, cwd=None, **extra_env):
+        gate = kit.stop_gate()
+        clean = {k: v for k, v in os.environ.items()
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "CLAUDE_PROJECT_DIR",
+                              "XDG_RUNTIME_DIR", "CLAUDE_CODE_REMOTE")
+                 and not gate.GRADLE_ENVIRONMENT.match(k)}
+        clean.update(PYTHONDONTWRITEBYTECODE="1", **extra_env)
+        return subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+            cwd=cwd or p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean, timeout=30,
+        )
+
+    def test_forged_stamp_without_state_record_is_rejected_and_covering_and_invalidation_work(self):
+        import hashlib
+        gate = kit.stop_gate()
+        p = self.project()
+        xdg = self.subdir("xdg-vg")
+        os.chmod(xdg, 0o700)
+        forged = os.path.join(self.tmp.name, "forged-fast.log")
+        raw = "\n".join(f"> Task :{t}" for t in gate.gate_tasks("gauntletFast")) + "\nBUILD SUCCESSFUL in 1s\n"
+        kit.write(forged, raw)
+        prev = os.getcwd()
+        try:
+            os.chdir(p.root)
+            gate.configure_module()
+            tree = gate.module_tree_fingerprint(".")
+            repo_common = gate.real_git_common_dir()
+        finally:
+            os.chdir(prev)
+        kit.write(forged + ".stamp.json", json.dumps({
+            "task": "gauntletFast", "repo_common": repo_common, "module": ".",
+            "exit_code": 0, "tree": tree, "log_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        }))
+        r_forged = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", forged, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_forged.returncode, 1, r_forged.stdout + r_forged.stderr)
+        self.assertIn("no green gauntletFast run of . recorded in the hook state matches the current tree "
+                      "(a log with a stamp next to it is not proof)", r_forged.stdout)
+        # Acceptance 2: green --run-logged gauntletFast -> 0 and log path
+        r_fast = self.cli_vg(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_fast.returncode, 0, r_fast.stderr)
+        fast_log = r_fast.stdout.splitlines()[0]
+        r_ok = self.cli_vg(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout)
+        self.assertIn(fast_log, r_ok.stdout)
+        # Acceptance 3 & 4: covering gauntlet -> 0 (using gauntlet's default log); newer red gauntletFast -> 1
+        os.remove(fast_log)
+        r_g = self.cli_vg(p, "--run-logged", "gauntlet", "--timeout", "0", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_g.returncode, 0, r_g.stderr)
+        g_log = r_g.stdout.splitlines()[0]
+        r_cov = self.cli_vg(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_cov.returncode, 0, r_cov.stdout)
+        self.assertIn(g_log, r_cov.stdout)
+        p.gradlew(RED_GRADLEW)
+        self.assertEqual(self.cli_vg(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
+        self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", g_log, XDG_RUNTIME_DIR=xdg).returncode, 1)
+
+
+    def test_tampered_or_symlinked_log_changed_env_and_missing_state_dir_are_rejected(self):
+        p = self.project()
+        xdg = self.subdir("xdg-vg2")
+        os.chmod(xdg, 0o700)
+        log = os.path.join(self.tmp.name, "logged-fast.log")
+        self.assertEqual(self.cli_vg(p, "--run-logged", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg).returncode, 0)
+        valid_bytes = kit.read(log, encoding="latin1")
+        # Acceptance 6: changed Gradle environment -> 1
+        self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                     GAUNTLET_GRADLE_ARGS="-Pfoo=1", XDG_RUNTIME_DIR=xdg).returncode, 1)
+        self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                     ORG_GRADLE_PROJECT_bar="2", XDG_RUNTIME_DIR=xdg).returncode, 1)
+        # Acceptance 5a: replaced log content (different SHA-256) -> 1
+        kit.write(log, valid_bytes + "\nextra\n", encoding="latin1")
+        self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg).returncode, 1)
+        # Acceptance 5b: symlink to valid file -> 1; symlink to FIFO -> 1 immediately (target never opened/read)
+        valid_copy = os.path.join(self.tmp.name, "valid-copy.log")
+        kit.write(valid_copy, valid_bytes, encoding="latin1")
+        os.remove(log)
+        os.symlink(valid_copy, log)
+        self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg).returncode, 1)
+        fifo = os.path.join(self.tmp.name, "unopened.fifo")
+        os.mkfifo(fifo)
+        os.remove(log)
+        os.symlink(fifo, log)
+        r_fifo = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_fifo.returncode, 1)
+        # Acceptance 7: state directory missing -> 1, and state directory is not created
+        os.remove(log)
+        kit.write(log, valid_bytes, encoding="latin1")
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        shutil.rmtree(state)
+        r_nostate = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_nostate.returncode, 1)
+        self.assertFalse(os.path.exists(state), "--verify-green must not create .git/gauntlet-hook")
+
+    def test_state_record_symlink_and_fifo_are_rejected_without_blocking(self):
+        p = self.project()
+        log = os.path.join(self.tmp.name, "gauntletFast-root.log")
+        self.assertEqual(self.logged(p, "gauntletFast").returncode, 0)
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        [stamp_name] = self.stamps(p)
+        stamp_path = os.path.join(state, stamp_name)
+        saved = os.path.join(self.tmp.name, "saved-logged-green.json")
+        shutil.move(stamp_path, saved)
+        os.symlink(saved, stamp_path)
+        env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        r_sym = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--verify-green", "gauntletFast", "--log", log],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, timeout=5,
+        )
+        self.assertEqual(r_sym.returncode, 1, r_sym.stdout + r_sym.stderr)
+        before = len(self.calls(p))
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        self.assertGreater(len(self.calls(p)), before, "Stop hook must not trust a symlinked logged-green record")
+        os.remove(stamp_path)
+        os.mkfifo(stamp_path)
+        r_fifo = subprocess.run(
+            [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             "--verify-green", "gauntletFast", "--log", log],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, timeout=5,
+        )
+        self.assertEqual(r_fifo.returncode, 1, r_fifo.stdout + r_fifo.stderr)
+
+    def test_explicit_log_under_symlinked_parent_directory_verifies_green(self):
+        p = self.project()
+        xdg = self.subdir("xdg-symparent")
+        os.chmod(xdg, 0o700)
+        real_dir = self.subdir("real-log-dir")
+        sym_dir = os.path.join(self.tmp.name, "sym-log-dir")
+        os.symlink(real_dir, sym_dir)
+        sym_log = os.path.join(sym_dir, "fast.log")
+        r_run = self.cli_vg(p, "--run-logged", "gauntletFast", "--log", sym_log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_run.returncode, 0, r_run.stdout + r_run.stderr)
+        r_vg = self.cli_vg(p, "--verify-green", "gauntletFast", "--log", sym_log, XDG_RUNTIME_DIR=xdg)
+        self.assertEqual(r_vg.returncode, 0, r_vg.stdout + r_vg.stderr)
+        self.assertIn(sym_log, r_vg.stdout)
+
+    def test_cli_vg_isolates_inherited_gradle_environment(self):
+        p = self.project()
+        xdg = self.subdir("xdg-env")
+        os.chmod(xdg, 0o700)
+        log = os.path.join(self.tmp.name, "env-fast.log")
+        with mock.patch.dict(os.environ, {"GAUNTLET_GRADLE_ARGS": "-Pfoo=1", "ORG_GRADLE_PROJECT_bar": "2"}):
+            self.assertEqual(self.cli_vg(p, "--run-logged", "gauntletFast", "--log", log, XDG_RUNTIME_DIR=xdg).returncode, 0)
+            self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                         GAUNTLET_GRADLE_ARGS="-Pfoo=1", XDG_RUNTIME_DIR=xdg).returncode, 1)
+            self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
+                                         ORG_GRADLE_PROJECT_bar="2", XDG_RUNTIME_DIR=xdg).returncode, 1)
 
 
 if __name__ == "__main__":

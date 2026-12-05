@@ -24,6 +24,8 @@ import kit  # noqa: E402  (after the path is set)
 
 
 def main():
+    for env_key in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
+        os.environ.pop(env_key, None)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fast", action="store_true", help="skip gauntlet/hooks/selftest.py")
     ap.add_argument("--gradle", action="store_true", help="run the real-Gradle scenarios too")

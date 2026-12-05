@@ -412,5 +412,70 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
                       "(план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты;", claude)
 
 
+AGY_AGENTS = os.path.join("gauntlet", "adapters", "antigravity", "project", ".agents", "agents")
+
+
+class BlindPanelLessons(unittest.TestCase):
+    """Revision 4.20.0, item 4: blind-panel pair-1 rules in both adapters, cards 4.1/4.3, REFERENCE.md and properties."""
+
+    def flat(self, rel):
+        return re.sub(r"\s+", " ", kit_text(rel))
+
+    def test_specifier_cards_4_1_and_4_3_and_string_length_convention(self):
+        spec_cc = self.flat(os.path.join(AGENTS, "specifier.md"))
+        spec_agy = self.flat(os.path.join(AGY_AGENTS, "specifier", "agent.md"))
+        for needle in ("wrong JSON type", "empty string", "detail", "field name", "same key concurrently",
+                       "retry after failure of the first", "code points", "unless the ТЗ states another unit",
+                       "outside the BMP"):
+            self.assertIn(needle, spec_cc)
+        for needle in ("неверный JSON-тип", "пустая строка", "`detail` с именем поля", "тот же ключ одновременно",
+                       "повтор после отказа первого", "кодовых точках", "если ТЗ не задаёт другую единицу", "вне BMP"):
+            self.assertIn(needle, spec_agy)
+        self.assertNotIn("с указанием, где имя поля", spec_agy)
+        cards = re.sub(r"\s+", " ", core_section(4))
+        card_4_1 = cards.split("### 4.1.", 1)[1].split("### 4.2.", 1)[0]
+        card_4_3 = cards.split("### 4.3.", 1)[1].split("### 4.4.", 1)[0]
+        mapper_agy = self.flat(os.path.join(AGY_AGENTS, "precheck-mapper", "agent.md"))
+        critic_agy = self.flat(os.path.join(AGY_AGENTS, "precheck-critic", "agent.md"))
+        for doc in (card_4_1, mapper_agy):
+            for needle in ("JSON-типы", "detail", "длину строк", "если ТЗ не задаёт другую единицу"):
+                self.assertIn(needle, doc)
+        for doc in (card_4_3, critic_agy):
+            for needle in ("ошибок полей", "гонок", "второго хранилища"):
+                self.assertIn(needle, doc)
+        ref = self.flat("gauntlet/REFERENCE.md")
+        doc_sec = ref.split("### Документация модуля и эксплуатационные таблицы", 1)[1].split("### Закрытый", 1)[0]
+        for needle in ("кодовых точках", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, doc_sec)
+
+    def test_two_stores_shared_files_and_thread_waiting_timings(self):
+        props = kit_text(PROPERTIES)
+        self.assertEqual(re.findall(r"(?m)^shared\.files=(.*)$", props), [""])
+        m = re.search(r"(?m)((?:^#.*\n)+)^shared\.files=", props)
+        self.assertIsNotNone(m)
+        for needle in ("serialization", "money", "time"):
+            self.assertIn(needle, m.group(1).lower())
+        ref = self.flat("gauntlet/REFERENCE.md")
+        self.assertIn("`shared.files`", ref)
+        for needle in ("два хранилища", "сбоем второго", "компенсация, порядок операций или транзакция"):
+            self.assertIn(needle, ref)
+        rev_cc = self.flat(os.path.join(AGENTS, "reviewer.md"))
+        rev_agy = self.flat(os.path.join(AGY_AGENTS, "reviewer", "agent.md"))
+        hard_cc = self.flat(os.path.join(AGENTS, "hardener.md"))
+        hard_agy = self.flat(os.path.join(AGY_AGENTS, "hardener", "agent.md"))
+        for needle in ("two stores", "failure of the second", "compensation", "shared.files", "affected endpoints",
+                       "Thread.sleep", "get(", "minor", "major"):
+            self.assertIn(needle, rev_cc)
+        for needle in ("два хранилища", "сбоем второго", "shared.files", "затронутых эндпоинтов",
+                       "Thread.sleep", "get(", "minor", "major"):
+            self.assertIn(needle, rev_agy)
+        for needle in ("No `Thread.sleep`", "latches, barriers or Awaitility (with a timeout)", "get("):
+            self.assertIn(needle, hard_cc)
+        self.assertNotIn("minor", hard_cc)
+        for needle in ("Никаких `Thread.sleep`", "защёлки, барьеры или Awaitility с таймаутом", "get("):
+            self.assertIn(needle, hard_agy)
+        self.assertNotIn("minor", hard_agy)
+
+
 if __name__ == "__main__":
     unittest.main()

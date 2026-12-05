@@ -605,6 +605,47 @@ public class RateSteps {
         self.assertIn("2 control(s) - 0 passed", r.out)
         self.assertRegex(r.out, r"MUTANT ERROR +c1 control \(unmutated scenario\) failed in a step")
 
+    def test_lookup_switch_column_fails_gherkin_mutation_and_passes_with_f4(self):
+        self.project(example=False)
+        self.file(FEATURES + "promo.feature",
+                  "# language: ru\nФункция: Промокоды\n\n  Структура сценария: Отклонение некорректного запроса\n"
+                  "    Когда клиент отправляет случай \"<случай>\"\n    Тогда ответ имеет статус <статус>\n\n"
+                  "    Примеры:\n      | случай      | статус |\n      | нет поля    | 400    |\n      | пустой код  | 400    |\n")
+        self.file(GLUE + "PromoSteps.java", """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+
+public class PromoSteps {
+    private int status;
+
+    @Когда("клиент отправляет случай {string}")
+    public void sendCase(String c) {
+        status = switch (c) {
+            case "нет поля", "пустой код" -> 400;
+            default -> throw new IllegalArgumentException("Unknown case: " + c);
+        };
+    }
+
+    @Тогда("ответ имеет статус {int}")
+    public void hasStatus(int expected) {
+        assertEquals(expected, status);
+    }
+}
+""")
+        self.commit("lookup switch")
+        r_red = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(r_red, False)
+        self.assertIn("GHERKIN LOOKUP ", r_red.out)
+        self.assertIn("1 lookup column(s)", r_red.out)
+        self.file("gauntlet/config/integrity-allowlist.txt",
+                  "src/acceptanceTest/resources/features/promo.feature:4 F4 # legacy lookup\n")
+        self.commit("allow F4")
+        r_ok = self.gradle("gherkinMutation", "-Pgauntlet.scope=all")
+        self.assert_build(r_ok, True)
+        self.assertIn("1 lookup column(s) accepted by F4", r_ok.out)
+
 
 class GherkinRetry(GradleCase):
     """The test-retry plugin runs a failed scenario again - every scenario of the run, in fact: Cucumber reports one
@@ -1872,6 +1913,18 @@ class ArchPolicy(GradleCase):
             self.assert_build(r, False)
             self.assertIn("forbids domain -> [java.lang..]", r.out)
 
+    def test_shipped_forbidden_domain_rejects_jackson_3_tools_jackson_imports(self):
+        self.project()
+        self.file("src/main/java/tools/jackson/databind/JsonNode.java",
+                  "package tools.jackson.databind;\npublic class JsonNode {}\n")
+        self.file(DOMAIN + "Orders.java",
+                  "package com.example.service.domain;\nimport tools.jackson.databind.JsonNode;\n"
+                  "public class Orders {\n    public int total(int sum, int discount) {\n"
+                  "        JsonNode unused = new JsonNode();\n        return unused == null ? 0 : sum - discount;\n    }\n}\n")
+        r = self.gradle("archTest")
+        self.assert_build(r, False)
+        self.assertIn("tools.jackson..", r.out)
+
 
 CENSUS_DEPENDENCIES = """dependencies {
     testImplementation 'junit:junit:4.13.2'
@@ -2699,12 +2752,18 @@ class GateRan(GradleCase):
         self.assertEqual(r_acc.code, 2, r_acc)
         self.assertIn("acceptanceTest FAILED", r_acc.out)
 
-        # 3. Fix acceptance step (keeping a real change vs SessionStart) -> both stages pass and --verify-green succeeds
+        # 3. Fix acceptance step (keeping a real change vs SessionStart) -> Stop hook passes (verify-green 1), --run-logged -> 0
         self.file(GLUE + "DiscountSteps.java", "// verified\n" + (DISCOUNT_STEPS % "assertEquals(expected, total)"))
         r_ok = self.stops()
         self.assertEqual(r_ok.code, 0, r_ok)
+        r_ver_stop = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
+                              "--verify-green", "gauntletFast"], cwd=self.lab)
+        self.assertEqual(r_ver_stop.code, 1, r_ver_stop)
+        r_logged = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
+                            "--run-logged", "gauntletFast"], cwd=self.lab, env=kit.java_env())
+        self.assertEqual(r_logged.code, 0, r_logged)
         r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
-                         "--verify-green", "gauntletFast"], cwd=self.lab)
+                         "--verify-green", "gauntletFast"], cwd=self.lab, env=kit.java_env())
         self.assertEqual(r_ver.code, 0, r_ver)
 
 

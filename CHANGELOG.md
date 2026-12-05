@@ -71,6 +71,14 @@
   правило, строка читается по-прежнему (первый токен — глоб, второй — правило). `TestCensus` строку не учитывает: запись
   `T6` с `:<строка>`, как и в 4.20.0, ничего не принимает. В шапке `integrity-allowlist.txt` — пример с пробелом и
   напоминание, что причина пишется после `#`.
+- **Подпроверка `forks` в `tests/test_gradle_e2e.py` (репозиторий, в бандл не входит):** до правок вариант `forks`
+  (`maxParallelForks = 2`, `forkEvery = 1` в `tasks.withType(Test)` до строки `apply`) допускал для переписи приёмки
+  только «1 of 1» или `ACCEPTANCE ERROR cannot read the message stream` и иногда падал на третьем исходе гонки двух JVM,
+  которые пишут один поток сообщений. Сценарий не изменился, обязательные утверждения прежние (красная сборка, «gherkinMutantsRun
+  ran with maxParallelForks=2, forkEvery=1: its controls prove nothing», нет «Gherkin mutation: OK»); утверждение о
+  переписи перечисляет все три исхода (`FORKS_CENSUS`: «Acceptance census: 1 of 1 …», `ACCEPTANCE ERROR cannot read the
+  message stream`, «Acceptance census: 0 of 1 …» вместе с `ACCEPTANCE F2 … 0 of 1 scenario(s) ran`) и требует ровно один
+  из них — любой другой вывод роняет тест.
 
 ### Размеры затронутых файлов бандла
 

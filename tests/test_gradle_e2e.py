@@ -1243,6 +1243,18 @@ class GherkinHarness(GradleCase):
                 if parallel:    # the project's own acceptance run keeps its parallel mode
                     self.assertIn("purchase on ForkJoinPool-", results("test-results/acceptanceTest"))
 
+    # The acceptance census of the forks variant (revision 4.21.0, item 11). Its two JVMs both run the one scenario and
+    # write the one message stream of acceptanceTest (jvm-1.ndjson) at times the scheduler picks: the census reads it
+    # whole (1 of 1), cannot read it (interleaved lines, a test case of the other JVM's pickle), or reads a stream in
+    # which the scenario never finished (0 of 1, then F2). Which one is the order of the writes, not the kit; every
+    # outcome leaves the build red, and the gate's own refusal of the two JVMs is asserted on its own above.
+    FORKS_CENSUS = (
+        ("Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran",),
+        ("ACCEPTANCE ERROR cannot read the message stream ",),
+        ("Acceptance census: 0 of 1 scenario(s) in 1 feature file(s) ran",
+         "ACCEPTANCE F2 src/acceptanceTest/resources/features/credits.feature  0 of 1 scenario(s) ran"),
+    )
+
     def test_a_mutant_run_the_project_changed_after_the_kit_is_refused(self):
         # a doFirst registered before the kit - tasks.withType(Test) above the apply line, as a convention plugin,
         # allprojects or an init script registers it - runs after the kit's: its provider won, the scenarios ran in
@@ -1269,7 +1281,7 @@ class GherkinHarness(GradleCase):
             "a provider that runs the scenarios in parallel": (provider(PARALLEL), CUCUMBER,
                                                                "cucumber.execution.parallel.enabled=true", None),
             "forks": ("        maxParallelForks = 2\n        forkEvery = 1\n", CUCUMBER,
-                      "maxParallelForks=2, forkEvery=1", "ACCEPTANCE ERROR cannot read the message stream "),    # or OK
+                      "maxParallelForks=2, forkEvery=1", None),     # the census: one of FORKS_CENSUS, by the race
             "a provider of a random order on Cucumber 8": (
                 provider({"cucumber.execution.order": "random", "cucumber.execution.order.random.seed": "7"}), "8.0.1",
                 "cucumber.execution.order=random", None),
@@ -1292,8 +1304,9 @@ class GherkinHarness(GradleCase):
                               "gauntlet: gherkinMutantsRun ran with " + named + ": its controls prove nothing", r.out)
                 self.assertNotIn("Gherkin mutation: OK", r.out)
                 counted = "Acceptance census: 1 of 1 scenario(s) in 1 feature file(s) ran" in r.out
-                if what == "forks":         # whether the two JVMs wrote at the same time
-                    self.assertTrue(counted or census in r.out, r.out[-3000:])
+                if what == "forks":         # which JVM wrote the stream when: exactly one outcome, never another
+                    outcomes = [lines for lines in self.FORKS_CENSUS if all(line in r.out for line in lines)]
+                    self.assertEqual(len(outcomes), 1, r.out[-3000:])
                 elif census:
                     self.assertIn(census, r.out)
                 else:

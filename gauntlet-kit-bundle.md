@@ -55,9 +55,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8546 байт)
-- `.claude/agents/hardener.md` (7390 байт)
+- `.claude/agents/hardener.md` (7330 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
-- `.claude/agents/specifier.md` (7595 байт)
+- `.claude/agents/specifier.md` (7634 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
@@ -65,22 +65,22 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21529 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (74543 байт)
+- `gauntlet/REFERENCE.md` (74606 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (23333 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4962 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (4927 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4378 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` (5270 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4822 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4921 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4258 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4122 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6478 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4356 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4396 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (23878 байт)
@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (8096 байт)
 - `gauntlet/hooks/stop_gate.py` (101739 байт)
 - `gauntlet/install.sh` (25384 байт)
-- `gauntlet/subagents.md` (94547 байт)
+- `gauntlet/subagents.md` (94608 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
@@ -304,9 +304,9 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
   (`./gradlew gauntletInfo`) and the versions the build actually resolves - not the reference versions or
   memory - and name the source in your final message.
 - Tests that need a database or a broker use the module's existing Testcontainers support; they fail without Docker - start `dockerd` as gauntlet/REFERENCE.md (section 1) says rather
-  than skipping anything. Prove waiting on another thread with latches, barriers or Awaitility (with a timeout), and keep
-  assertions independent of thread order; `Thread.sleep` and a short `get(…)` used as proof of waiting are a `minor`
-  defect (`major` when they cause a false green). Test data carries no real personal data.
+  than skipping anything. No `Thread.sleep` (and no short `get(…)` as proof of waiting): prove waiting on another thread
+  with latches, barriers or Awaitility (with a timeout), and keep assertions independent of thread order. Test data
+  carries no real personal data.
 - If you believe a mutant is equivalent (no test could ever detect it), explain why and leave it for the
   human, who may add an exclusion.
 
@@ -549,8 +549,9 @@ before any code is written; the coder must then make your scenarios pass without
   and never relies on another scenario having run before it. The Gherkin mutation gate runs every
   Examples row alone as a control, and a control that does not pass fails the gate.
 - Cover the rules, the boundaries (just below / at / above a limit) and the error cases the request
-  implies. String length limits in the ТЗ count characters (Unicode code points, not UTF-16 code units),
-  so include a boundary string with characters outside the BMP in Examples. Ask instead of inventing business rules.
+  implies. String length limits in the ТЗ count characters (Unicode code points, not UTF-16 code units, unless the ТЗ
+  states another unit), so include a boundary string with characters outside the BMP in Examples. Ask instead of
+  inventing business rules.
 - **Selection rules and request bodies need a decision table.** When the task picks a value or a version among several
   (row history, echo, redelivery, refusal, deletion, a cleared field versus an absent one), return a
   decision table: event type × observable outcome (message sent, state saved). For every field of a request body,
@@ -3725,7 +3726,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   на `<module>/docs/design/<тема>.md` с кратким оглавлением в `design.md`, чтобы сессии и карточки читали только срез
   своей задачи.
 - **Соглашение о длине строк**: ограничения длины строк по ТЗ фиксируются в `<module>/README.md` и проверяются в символах
-  (кодовых точках Unicode, `String.codePointCount`), а не в единицах UTF-16 (`String.length()`).
+  (кодовых точках Unicode, `String.codePointCount`), а не в единицах UTF-16 (`String.length()`), если ТЗ не задаёт другую
+  единицу.
 
 ### Закрытый рабочий контур и выкат в прод
 - **Правило выката в прод**: в PR выполняется ускоренная проверка (`scope=changed`), а ночью по расписанию (`schedule`)
@@ -5738,9 +5740,9 @@ hooks:
 4. Область записи — только `src/test/**` и `src/acceptanceTest/java/**` охраняемых модулей (хук роли её держит, но
    может не сработать). Ручные мутанты — только списком; продакшен-файлы не трогать даже временно, ни скриптом, ни
    патчем, ни stash. `switch`, `Map` или цепочка `if` по параметру шага, выбирающие готовые данные запроса в Java, —
-   дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери. Ожидание другого потока доказывают защёлки,
-   барьеры или Awaitility, ассерты не зависят от порядка потоков; `Thread.sleep` и короткий `get(…)` как доказательство
-   ожидания — дефект `minor` (при ложном зелёном — `major`).
+   дефект `major`; каждую строку `GHERKIN LOOKUP` в логе гейта разбери. Никаких `Thread.sleep` (и коротких `get(…)` как
+   доказательства ожидания): ожидание другого потока доказывают защёлки, барьеры или Awaitility с таймаутом, ассерты не
+   зависят от порядка потоков.
 5. Итог — «Final message» роли (`gauntlet/subagents.md`, пп. 2.0, 4.5): дословные сводки `PIT summary: …`,
    `mutationGate: …` и `BUILD …` из первого и последнего прогона этого сеанса (и `Gherkin mutation: …` при правке
    step-классов), на каждый добавленный или усиленный тест — строка убитого им мутанта, выжившие мутанты с причиной.
@@ -5919,7 +5921,8 @@ hooks:
   1. точки входа среза — `файл:строка` с дословной цитатой;
   2. все вызовы изменяемого API — чем искал, число совпадений, каждый вызов `файл:строка`;
   3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями, включая то, как база
-     разбирает JSON-типы и строит `detail` (`файл:строка`) и как считает длину строк;
+     разбирает JSON-типы и строит `detail` (`файл:строка`) и как считает длину строк (в кодовых точках, если ТЗ не
+     задаёт другую единицу);
   4. существующие тесты, покрывающие срез (имена и ассерты), и чего они не покрывают;
   5. потоки, пулы, транзакции, наблюдаемые поверхности (4.7) и лимиты размера/allowlist'ы (4.8).
 - **Запрещено:** правки файлов и git, вызов сабагентов, утверждения о поведении фреймворка из памяти (пометь в «Не
@@ -6147,9 +6150,9 @@ hooks:
    `CLAUDE.md`. В `Examples` помещай значения, которые шаг отправляет и проверяет (поле, JSON-фрагмент, сумма), а не
    имена случаев, по которым код шага выбирает готовые данные в Java: такая колонка даёт `GHERKIN LOOKUP`. В таблице
    решений для тела запроса заведи строки на каждое поле: нет поля, `null`, неверный JSON-тип, пустая строка → статус и
-   `detail` с указанием, где имя поля; строки гонок (тот же ключ одновременно с другими данными, повтор после отказа
-   первого) выноси вопросом владельцу с вариантами, а не решением кода; длину строк по ТЗ задавай в символах (кодовых
-   точках) с граничной строкой из символов вне BMP в `Examples`.
+   `detail` с именем поля; строки гонок (тот же ключ одновременно с другими данными, повтор после отказа первого) выноси
+   вопросом владельцу с вариантами, а не решением кода; длину строк по ТЗ задавай в символах (кодовых точках, если ТЗ не
+   задаёт другую единицу) с граничной строкой из символов вне BMP в `Examples`.
 5. Итог — «Final message» роли (пп. 1–4; `gauntlet/subagents.md`, пп. 2.0, 4.5): у каждого допущения о семантике
    протокола или фреймворка — источник разрешённой версии из сборки (`./gradlew dependencies`; `project.*` в
    `gauntletInfo` — только ориентиры из `gauntlet.properties`) с дословной цитатой по карточке 4.2, иначе пометка
@@ -23989,7 +23992,7 @@ NEXT
    (поведение — по документации Spring версии сборки); переопределения и реализации интерфейса;
 3. конфигурация, влияющая на поведение (свойства, профили, бины), с фактическими значениями, включая то, как база
    разбирает JSON-типы и строит `detail` в ответах об ошибках (`файл:строка`) и как считает длину строк (кодовые точки
-   против единиц UTF-16 `String.length()`);
+   против единиц UTF-16 `String.length()`, если ТЗ не задаёт другую единицу);
 4. тесты среза (имена) и чего они не покрывают;
 5. потоки, пулы и транзакции на пути изменения;
 6. пункты 4.7 и 4.8.

@@ -425,25 +425,28 @@ class BlindPanelLessons(unittest.TestCase):
         spec_cc = self.flat(os.path.join(AGENTS, "specifier.md"))
         spec_agy = self.flat(os.path.join(AGY_AGENTS, "specifier", "agent.md"))
         for needle in ("wrong JSON type", "empty string", "detail", "field name", "same key concurrently",
-                       "retry after failure of the first", "code points", "outside the BMP"):
+                       "retry after failure of the first", "code points", "unless the ТЗ states another unit",
+                       "outside the BMP"):
             self.assertIn(needle, spec_cc)
-        for needle in ("неверный JSON-тип", "пустая строка", "detail", "имя поля", "тот же ключ одновременно",
-                       "повтор после отказа первого", "кодовых точках", "вне BMP"):
+        for needle in ("неверный JSON-тип", "пустая строка", "`detail` с именем поля", "тот же ключ одновременно",
+                       "повтор после отказа первого", "кодовых точках", "если ТЗ не задаёт другую единицу", "вне BMP"):
             self.assertIn(needle, spec_agy)
+        self.assertNotIn("с указанием, где имя поля", spec_agy)
         cards = re.sub(r"\s+", " ", core_section(4))
         card_4_1 = cards.split("### 4.1.", 1)[1].split("### 4.2.", 1)[0]
         card_4_3 = cards.split("### 4.3.", 1)[1].split("### 4.4.", 1)[0]
         mapper_agy = self.flat(os.path.join(AGY_AGENTS, "precheck-mapper", "agent.md"))
         critic_agy = self.flat(os.path.join(AGY_AGENTS, "precheck-critic", "agent.md"))
         for doc in (card_4_1, mapper_agy):
-            for needle in ("JSON-типы", "detail", "длину строк"):
+            for needle in ("JSON-типы", "detail", "длину строк", "если ТЗ не задаёт другую единицу"):
                 self.assertIn(needle, doc)
         for doc in (card_4_3, critic_agy):
             for needle in ("ошибок полей", "гонок", "второго хранилища"):
                 self.assertIn(needle, doc)
         ref = self.flat("gauntlet/REFERENCE.md")
         doc_sec = ref.split("### Документация модуля и эксплуатационные таблицы", 1)[1].split("### Закрытый", 1)[0]
-        self.assertIn("кодовых точках", doc_sec)
+        for needle in ("кодовых точках", "если ТЗ не задаёт другую единицу"):
+            self.assertIn(needle, doc_sec)
 
     def test_two_stores_shared_files_and_thread_waiting_timings(self):
         props = kit_text(PROPERTIES)
@@ -466,10 +469,12 @@ class BlindPanelLessons(unittest.TestCase):
         for needle in ("два хранилища", "сбоем второго", "shared.files", "затронутых эндпоинтов",
                        "Thread.sleep", "get(", "minor", "major"):
             self.assertIn(needle, rev_agy)
-        for needle in ("latches, barriers or Awaitility", "Thread.sleep", "get(", "minor", "major"):
+        for needle in ("No `Thread.sleep`", "latches, barriers or Awaitility (with a timeout)", "get("):
             self.assertIn(needle, hard_cc)
-        for needle in ("защёлки, барьеры или Awaitility", "Thread.sleep", "get(", "minor", "major"):
+        self.assertNotIn("minor", hard_cc)
+        for needle in ("Никаких `Thread.sleep`", "защёлки, барьеры или Awaitility с таймаутом", "get("):
             self.assertIn(needle, hard_agy)
+        self.assertNotIn("minor", hard_agy)
 
 
 if __name__ == "__main__":

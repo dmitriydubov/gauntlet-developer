@@ -73,20 +73,20 @@
 
 | Файл | Было (4.19.0), байт | Стало (4.20.0), байт |
 |---|---:|---:|
-| `.claude/agents/hardener.md` | 6752 | 7390 |
+| `.claude/agents/hardener.md` | 6752 | 7330 |
 | `.claude/agents/reviewer.md` | 16953 | 17983 |
-| `.claude/agents/specifier.md` | 6780 | 7595 |
+| `.claude/agents/specifier.md` | 6780 | 7634 |
 | `gauntlet/CLAUDE.md` | 21552 | 21529 |
-| `gauntlet/REFERENCE.md` | 69979 | 74543 |
-| `gauntlet/subagents.md` | 93628 | 94547 |
+| `gauntlet/REFERENCE.md` | 69979 | 74606 |
+| `gauntlet/subagents.md` | 93628 | 94608 |
 | `gauntlet/adapters/antigravity/README.md` | 51602 | 53656 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 22432 | 23333 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23928 | 23878 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4962 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 4334 | 4927 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 3848 | 4378 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4822 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4648 | 4921 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 5162 | 6478 |
-| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4356 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 3280 | 4396 |
 | `gauntlet/config/architecture.properties` | 1420 | 1436 |
 | `gauntlet/config/gauntlet.properties` | 13215 | 13577 |
 | `gauntlet/config/integrity-allowlist.txt` | 1141 | 1484 |

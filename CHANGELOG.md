@@ -47,6 +47,7 @@
 |---|---:|---:|
 | `.claude/agents/hardener.md` | 7836 | 8134 |
 | `gauntlet/CLAUDE.md` | 21529 | 21546 |
+| `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 75311 | 77150 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48312 |
 | `gauntlet/hooks/guard.py` | 213877 | 214799 |

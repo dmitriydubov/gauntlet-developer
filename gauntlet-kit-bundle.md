@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (137290 байт)
+- `gauntlet/tools/report_check.py` (137355 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -39125,28 +39125,34 @@ class Loaded:
         return self.lined
 
 
-FILTER_KEY_RE = re.compile(r"^filter\.(.+)\.(clean|process|smudge|required)$")
+FILTER_KEY_RE = re.compile(rb"^filter\.(.*)\.(clean|process|smudge|required)$", re.S)
 
 
 def git_filter_overrides(root):
     """([`-c`, ...], None) disabling clean/process/smudge/required for each configured filter driver, or (None, err)."""
-    fcode, fout, ferr = run_git(root, "config", "--null", "--name-only", "--get-regexp",
-                                r"^filter\..*\.(clean|process|smudge|required)$", binary=True)
+    fcode, fout, ferr = run_git(root, "config", "--null", "--name-only", "--list", binary=True)
     if fcode not in (0, 1):
         return None, "git config: " + ferr
     drivers, seen = [], set()
-    for key in (k for k in fout.decode("utf-8", "replace").split("\0") if k):
+    for key in (k for k in fout.split(b"\0") if k):
         m = FILTER_KEY_RE.match(key)
-        drv = m.group(1) if m else None
-        if not drv or "=" in drv or "\n" in drv:
-            return None, f"git config: unsupported filter key {key!r}"
+        if not m:
+            continue
+        drv = m.group(1)
+        if b"=" in drv or b"\n" in drv:
+            return None, f"git config: unsupported filter key {key.decode('utf-8', 'replace')!r}"
         if drv not in seen:
             seen.add(drv)
             drivers.append(drv)
     overrides = []
     for drv in drivers:
-        overrides += ["-c", f"filter.{drv}.clean=", "-c", f"filter.{drv}.process=",
-                      "-c", f"filter.{drv}.smudge=", "-c", f"filter.{drv}.required=false"]
+        try:
+            s = drv.decode("utf-8")
+            overrides += ["-c", f"filter.{s}.clean=", "-c", f"filter.{s}.process=",
+                          "-c", f"filter.{s}.smudge=", "-c", f"filter.{s}.required=false"]
+        except UnicodeDecodeError:
+            overrides += ["-c", b"filter." + drv + b".clean=", "-c", b"filter." + drv + b".process=",
+                          "-c", b"filter." + drv + b".smudge=", "-c", b"filter." + drv + b".required=false"]
     return overrides, None
 
 
@@ -40107,9 +40113,11 @@ def runnable(command, root, repo=None):
         # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled;
         # diff.submodule=diff spawns a nested `git diff` in each submodule without these flags unless --submodule=short;
         # diff.autoRefreshIndex=false keeps diff from rewriting .git/index
-        extra_cfg = []
+        checked_repo = repo if repo is not None else Repo(root)
+        extra_cfg, err = git_filter_overrides(checked_repo.root if checked_repo.git else root)
+        if err:
+            return None, err
         if args[0] == "diff":
-            checked_repo = repo if repo is not None else Repo(root)
             reason = check_git_diff(args[1:], checked_repo)
             if reason:
                 return None, reason
@@ -40118,12 +40126,6 @@ def runnable(command, root, repo=None):
             tail = [args[0], "--no-textconv", "--submodule=short", *args[1:]]
         elif args[0] in ("blame", "grep"):
             tail = [args[0], "--no-textconv", *args[1:]]
-        elif args[0] == "status":
-            checked_repo = repo if repo is not None else Repo(root)
-            extra_cfg, err = git_filter_overrides(checked_repo.root if checked_repo.git else root)
-            if err:
-                return None, err
-            tail = args
         else:
             tail = args
         return [found, "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",

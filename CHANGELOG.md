@@ -54,7 +54,7 @@
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
 | `gauntlet/hooks/stop_gate.py` | 101739 | 112032 |
-| `gauntlet/tools/report_check.py` | 136446 | 137290 |
+| `gauntlet/tools/report_check.py` | 136446 | 137355 |
 
 ## Ревизия 4.21.0 — 2026-12-05
 

@@ -2606,7 +2606,8 @@ class LiveLoggedRun(StampCase):
             self.assertRegex(
                 msg,
                 rf"^\[gauntlet\] your --run-logged gauntletFast \(pid {run.pid}, started \d{{2}}:\d{{2}}\) "
-                r"is still running: its result is not checked yet\. You will be re-invoked when it ends; "
+                r"is still running \(release 1/3 on this tree; after 3 stops the gate runs Gradle itself\): "
+                r"its result is not checked yet\. You will be re-invoked when it ends; "
                 r"do not report the work as done before that$",
             )
             self.assertEqual(len(self.calls(p)), 1, "Stop hook started a second Gradle while --run-logged was alive")

@@ -55,17 +55,17 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8833 байт)
-- `.claude/agents/hardener.md` (8134 байт)
+- `.claude/agents/hardener.md` (8282 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21546 байт)
+- `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (77150 байт)
+- `gauntlet/REFERENCE.md` (78751 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (112032 байт)
+- `gauntlet/hooks/stop_gate.py` (112232 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -257,10 +257,12 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
    --timeout 3300` — PIT on the classes changed against the base branch (line 1 of stdout prints the Gradle log path;
    `--log <path>` is optional); a green run stamps the tree, and your SubagentStop takes it instead of running PIT
    again. As a subagent waiting on your own background run, do not end your turn while it runs (SubagentStop holds the
-   turn with exit code 2 until the run ends): the Bash tool keeps a command in the foreground for at most 10 minutes,
-   so start a longer run with `run_in_background` (never `nohup` or `&`) and check the background task's own output with
-   short checks until its last line `exit code:` appears (`exit code:` is printed to the `--run-logged` output, not to
-   the Gradle log), then read `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines
+   turn with exit code 2 at most `--max-attempts` times — 2 for `hardener` — and then releases it with `NOT done`, while
+   you still must wait for the run's result): the Bash tool keeps a command in the foreground for at most 10 minutes,
+   so start a longer run with `run_in_background` (never `nohup`, `setsid`, `disown` or `&`) and check the background
+   task's own output with short checks until its last line `exit code:` appears (`exit code:` is printed to the
+   `--run-logged` output, not to the Gradle log), then read `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`,
+   `mutationGate:` and `BUILD` lines
    via `grep` on the Gradle log path printed on line 1 instead of dumping the raw log into context. `pitSummary` lists
    every `SURVIVED` and `NO_COVERAGE` mutant as `Class:line method() - description`, and every
    `RUN_ERROR` mutant as `UNVERIFIED` (the test JVM crashed on `redefineClasses`, usually on a record;
@@ -1800,7 +1802,10 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
-каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт — `stop_gate.py --run-logged <задача>` (штамп `reviewer`/Stop-хука; читай `> Task …`, сводки, падения): долгий — `run_in_background` (без `nohup`/`&`), закончи ход и жди уведомления без циклов (`tail -F`, `sleep`); `specifier`, `hardener`, `reviewer` — на переднем плане (`REFERENCE.md`, 1).
+каталога модуля (`--continue`; оверлей, отчёты, фичи — `REFERENCE.md`, 1). Гейт — `stop_gate.py --run-logged <задача>`
+(штамп, `> Task …`, падения): долгий — `run_in_background` (без `nohup`/`&`); основной агент: закончи ход и жди
+уведомления без циклов (`tail -F`, `sleep`), сабагент ждёт свой прогон, не заканчивая ход; `specifier`, `hardener`,
+`reviewer` — на переднем плане (`REFERENCE.md`, 1).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До сборки проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
@@ -3566,19 +3571,27 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `export`, который нужен перед Gradle). Форк хуков ради этой переменной не нужен.
 - **Ожидание долгих прогонов и сабагентов.** В Claude Code инструмент Bash держит команду на переднем плане не дольше
   10 минут (`BASH_MAX_TIMEOUT_MS`, по умолчанию 600 000 мс): более долгий `stop_gate.py --run-logged` (`mutationGate`,
-  `gauntlet` шага 8) основной агент запускает только с `run_in_background`, без `nohup` и `&`, и ждёт уведомлением
-  среды — ход можно закончить, сессия вернётся по завершении фоновой задачи, а Stop-хук видит живой прогон по блокировке
-  файла живости модуля и второй Gradle не запускает. Самодельные циклы ожидания на переднем плане (`tail -F | grep`,
-  `timeout … tail`, циклы со `sleep`) основному агенту запрещены: пока они идут, уведомления о фоновых задачах и
-  сабагентах не приходят. Сабагентов шага (`specifier`, `hardener`, `reviewer`) основной агент запускает на переднем
-  плане: результат приходит в том же вызове. Сабагент, который сам ждёт свой фоновый прогон, ход не заканчивает
-  (`SubagentStop` удержит ход кодом `2`): он короткими проверками ждёт последнюю строку `exit code:` в выводе самой
-  фоновой задачи, а причины и сводки читает в логе Gradle (путь из первой строки вывода). Итог шага (коммит финала,
-  отчёт, PR, «готово») — только после результата прогона. В адаптерах других вендоров — по их правилам: где фоновый
-  процесс теряет удержание хода (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity
+  `gauntlet` шага 8) основной агент запускает только с `run_in_background`, без `nohup`, `setsid`, `disown` и `&`
+  (фоновый запуск средствами оболочки `guard.py` отклоняет), и ждёт уведомлением среды — ход можно закончить, сессия
+  вернётся по завершении фоновой задачи. Stop-хук отпускает ход основного агента Claude Code без запуска второго Gradle
+  (не больше `3` раз подряд на одном дереве; счётчик сбрасывается при смене дерева и при зелёном результате), только
+  когда блокировку файла живости модуля держит живой процесс из метки очереди `.turn`, задача в метке связана с задачей
+  хука, а сессия в метке (`GAUNTLET_SESSION_ID` из `CLAUDE_ENV_FILE`, который выставляет `session_start.sh`) совпадает с
+  `session_id` события; иначе (чужая сессия, запуск из терминала без переменной сессии, чужая задача, мёртвый процесс,
+  держатель без метки или четвёртый `Stop` подряд на том же дереве) идёт прежний путь — штамп `logged-green` или свой
+  прогон Gradle. Самодельные циклы ожидания на переднем плане (`tail -F | grep`, `timeout … tail`, циклы со `sleep`)
+  основному агенту запрещены: пока они идут, уведомления о фоновых задачах и сабагентах не приходят. Сабагентов шага
+  (`specifier`, `hardener`, `reviewer`) основной агент запускает на переднем плане: результат приходит в том же вызове.
+  Сабагент, который сам ждёт свой фоновый прогон, ход не заканчивает (`SubagentStop` удерживает ход кодом `2` при живом
+  связанном прогоне не больше `--max-attempts` раз — у `hardener` это `2` — и затем отпускает ход с `NOT done`, но
+  дождаться результата прогона всё равно нужно): он короткими проверками ждёт последнюю строку `exit code:` в выводе
+  самой фоновой задачи, а причины и сводки читает в логе Gradle (путь из первой строки вывода). Итог шага (коммит
+  финала, отчёт, PR, «готово») — только после результата прогона. В адаптерах других вендоров — по их правилам: где
+  фоновый процесс теряет удержание хода (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity
   (`gauntlet/adapters/antigravity/`, `GEMINI.md`) гейт запускается без ухода в фон с числовым `WaitMsBeforeAsync` не
   меньше `10000` (максимум `agy`) и ожиданием завершения фоновой задачи через `manage_task` (`status`) — там Stop-хук
-  удерживает ход до конца прогона.
+  (и рабочей области, и роли) удерживает ход не больше `--max-attempts` раз (у `hardener` — `2`), после чего отпускает
+  ход с `NOT done`, а дождаться результата прогона всё равно нужно.
 - **Каталог `<module>/build` не может быть символической ссылкой.** С ревизии 4.19.0 Stop-хук открывает
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
@@ -21811,7 +21824,8 @@ def handle_live_logged_run(opts, event, state, key, affected, tree, live_desc):
         except OSError:
             return None
         print(json.dumps({"systemMessage":
-                          f"[gauntlet] {live_desc} is still running: its result is not checked yet. "
+                          f"[gauntlet] {live_desc} is still running (release {count}/{MAX_LIVE_RELEASES} on this tree; "
+                          f"after {MAX_LIVE_RELEASES} stops the gate runs Gradle itself): its result is not checked yet. "
                           f"You will be re-invoked when it ends; do not report the work as done before that"}))
         return 0
     attempts_file = os.path.join(state, key + ".attempts")
@@ -21823,7 +21837,8 @@ def handle_live_logged_run(opts, event, state, key, affected, tree, live_desc):
         remove(attempts_file)
         print(json.dumps({"systemMessage":
                           f"[gauntlet] {live_desc} is still running after {opts.max_attempts} attempts - stopping "
-                          f"anyway: its result is not checked yet. The work is NOT done - say so in your report."}))
+                          f"anyway: its result is not checked yet. Wait for the run to finish; the work is NOT done - "
+                          f"say so in your report."}))
         return 0
     if is_agy:
         sys.stderr.write(f"[gauntlet] {live_desc} is still running: wait for it with manage_task (status) "

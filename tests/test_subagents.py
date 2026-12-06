@@ -623,19 +623,31 @@ class Revision422WaitingProseTest(unittest.TestCase):
 
     def test_claude_md_reference_and_hardener_state_waiting_rules(self):
         claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
-        for needle in ("`run_in_background`", "`nohup`", "`&`", "закончи ход", "уведомления",
+        for needle in ("`run_in_background`", "`nohup`", "`&`", "основной агент: закончи ход",
+                       "сабагент ждёт свой прогон, не заканчивая ход", "уведомления",
                        "`tail -F`", "`sleep`", "`specifier`, `hardener`, `reviewer` — на переднем плане",
                        "отчёт и PR — только после результата прогона"):
             self.assertIn(needle, claude)
         ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
         for needle in ("`run_in_background`", "`nohup`", "`tail -F | grep`", "`sleep`",
                        "на переднем плане: результат приходит в том же вызове",
-                       "`exit code:`", "в выводе самой фоновой задачи", "отчёт, PR"):
+                       "`exit code:`", "в выводе самой фоновой задачи", "отчёт, PR",
+                       "не больше `3` раз подряд на одном дереве", "`CLAUDE_ENV_FILE`", "`session_id`",
+                       "штамп `logged-green` или свой прогон Gradle",
+                       "`NOT done`", "дождаться результата прогона всё равно нужно"):
             self.assertIn(needle, ref)
+        self.assertGreaterEqual(ref.count("`--max-attempts`"), 2)
+        self.assertNotIn("удерживает ход до конца прогона", ref)
         hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
-        for needle in ("do not end your turn while it runs", "`run_in_background`", "`nohup`",
-                       "`exit code:`", "not to the Gradle log"):
+        for needle in ("do not end your turn while it runs", "`--max-attempts`", "2 for `hardener`",
+                       "`NOT done`", "still must wait for the run's result",
+                       "`run_in_background`", "`nohup`", "`exit code:`", "not to the Gradle log"):
             self.assertIn(needle, hardener)
+        self.assertNotIn("until the run ends", hardener)
+        app_c = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение C.", 1)[1].split("## Приложение D.", 1)[0])
+        self.assertNotIn("Фоновый прогон дожидаться до конца хода либо запускать в копии рабочего дерева", app_c)
+        for needle in ("`stop_gate.py --run-logged`", "`run_in_background`", "блокировку файла живости"):
+            self.assertIn(needle, app_c)
 
     def test_reference_human_files_section_mentions_inline_code_and_variable_paths(self):
         sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])

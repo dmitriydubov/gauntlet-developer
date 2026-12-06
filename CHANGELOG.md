@@ -5,7 +5,7 @@
 
 ## Ревизия 4.22.0 — 2026-12-06
 
-Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 4): журналы и самодиагностики A1 пары 1 стенда
+Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 5): журналы и самодиагностики A1 пары 1 стенда
 `gauntlet-bench` (issue `#26`) и сверка ревью PR #31 / #32. Манифест насчитывает `88` файлов; самопроверка `selftest.py` —
 `3753` проверок (`0 failed`).
 
@@ -24,7 +24,10 @@
   читаемой метке `.turn` с живым `pid`, связанной задачей (`covering_tasks` / `covered_tasks`) и — для отпуска основного агента
   Claude Code — совпадающей сессией (иначе идёт прежний путь: штамп `logged-green` или свой Gradle): Gradle не запускается, метки
   `last-green`, `last-stop` и `last-red` не пишутся и не удаляются, основной агент Claude Code (`Stop`) отпускается с
-  `systemMessage` не больше `3` раз подряд на одном дереве (`<key>.live-releases`, сброс при смене дерева и при зелёном результате),
+  `systemMessage` не больше `3` раз подряд на одном дереве (`<key>.live-releases`: счётчик читается, сверяется с пределом, растёт и
+  сбрасывается под блокировкой ключа сессии; сбрасывают его смена дерева и новый зелёный результат, полученный после первого
+  отпуска на этом дереве, — зелёный Gradle хука, взятый хуком штамп `--run-logged` и конец зелёного прогона, после которого штамп
+  задачи хука есть у каждого затронутого модуля; ранние выходы по прежним `last-green` и `last-stop` счётчик не сбрасывают),
   а `SubagentStop` и события `agy` (`vendor: "agy"` из `agy_hooks.py` у рабочей области и роли `--agent`) удерживаются кодом `2`
   в пределах `--max-attempts` (у `hardener` — `2`, затем отпуск с `NOT done` и `Wait for the run to finish;`; при ошибке записи
   счётчика в каталог `0555` — прежний путь без traceback). В `CLAUDE.md`, `REFERENCE.md`, `hardener.md` и приложении C инструкции
@@ -58,12 +61,12 @@
 | `.claude/agents/hardener.md` | 7836 | 8282 |
 | `gauntlet/CLAUDE.md` | 21529 | 21593 |
 | `gauntlet/README.md` | 197674 | 197674 |
-| `gauntlet/REFERENCE.md` | 75311 | 78751 |
+| `gauntlet/REFERENCE.md` | 75311 | 79114 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
 | `gauntlet/hooks/guard.py` | 213877 | 217430 |
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
-| `gauntlet/hooks/stop_gate.py` | 101739 | 112232 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 118101 |
 | `gauntlet/tools/report_check.py` | 136446 | 137355 |
 
 ## Ревизия 4.21.0 — 2026-12-05

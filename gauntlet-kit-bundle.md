@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (78751 байт)
+- `gauntlet/REFERENCE.md` (79114 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (112232 байт)
+- `gauntlet/hooks/stop_gate.py` (118101 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -3574,7 +3574,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gauntlet` шага 8) основной агент запускает только с `run_in_background`, без `nohup`, `setsid`, `disown` и `&`
   (фоновый запуск средствами оболочки `guard.py` отклоняет), и ждёт уведомлением среды — ход можно закончить, сессия
   вернётся по завершении фоновой задачи. Stop-хук отпускает ход основного агента Claude Code без запуска второго Gradle
-  (не больше `3` раз подряд на одном дереве; счётчик сбрасывается при смене дерева и при зелёном результате), только
+  (не больше `3` раз подряд на одном дереве; счётчик сбрасывают смена дерева и новый зелёный результат, полученный
+  после первого отпуска на этом дереве, — штамп `--run-logged` по затронутым модулям или зелёный Gradle самого хука;
+  ранние выходы хука по прежним меткам `last-green` и `last-stop` счётчик отпусков не сбрасывают), только
   когда блокировку файла живости модуля держит живой процесс из метки очереди `.turn`, задача в метке связана с задачей
   хука, а сессия в метке (`GAUNTLET_SESSION_ID` из `CLAUDE_ENV_FILE`, который выставляет `session_start.sh`) совпадает с
   `session_id` события; иначе (чужая сессия, запуск из терминала без переменной сессии, чужая задача, мёртвый процесс,
@@ -21629,7 +21631,6 @@ def gate(opts, event, state, session):
         live_rc = handle_live_logged_run(opts, event, state, key, affected, tree, live_desc)
         if live_rc is not None:
             return live_rc
-    rel_file = os.path.join(state, key + ".live-releases")
     green_file = os.path.join(state, "last-green-" + safe(opts.task))
     # The last-stop mark (code tree without the spec | pending/approved | ok/red) remembers the state in
     # which this agent was last allowed to stop. Same code since then = this turn changed only an uncommitted
@@ -21644,7 +21645,6 @@ def gate(opts, event, state, session):
     if len(last) == 3 and last[0] == code_tree and not (last[1] == "pending" and not pending):
         if last[2] == "ok" and (pending or read(green_file) == fingerprint):
             try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
-            remove(rel_file)
             return 0
         if last[2] == "red" and (pending or not newer_than(mtime(stop_mark), REPORT_DIRS)):
             try_write(stop_mark, f"{code_tree}|{state_tag}|red")
@@ -21654,7 +21654,6 @@ def gate(opts, event, state, session):
             return 0
     if read(green_file) == fingerprint:
         try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
-        remove(rel_file)
         return 0
     attempts_file = os.path.join(state, key + ".attempts")
     red_file = os.path.join(state, "last-red-" + safe(opts.task))
@@ -21666,7 +21665,7 @@ def gate(opts, event, state, session):
         try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
         remove(attempts_file)
         remove(red_file)
-        remove(rel_file)
+        end_live_releases(state, key, opts.task, affected)
         if pending:
             print(json.dumps({"systemMessage": f"[gauntlet] {opts.task} is green (your --run-logged run).{note}"}))
         return 0
@@ -21686,7 +21685,7 @@ def gate(opts, event, state, session):
         try_write(stop_mark, f"{code_tree}|{state_tag}|ok")
         remove(attempts_file)
         remove(red_file)
-        remove(rel_file)
+        end_live_releases(state, key)
         if pending:
             print(json.dumps({"systemMessage": f"[gauntlet] {opts.task} is green.{note}"}))
         return 0
@@ -21717,6 +21716,118 @@ def gate(opts, event, state, session):
 
 MAX_LIVE_RELEASES = 3
 LIVE_LOCK_RETRY_S = 2.0
+
+
+def flock_within(fd, operation):
+    """flock without waiting, tried again while the file is busy (EAGAIN, EWOULDBLOCK) for at most LIVE_LOCK_RETRY_S
+    seconds. None when the lock is held, else why it is not: a holder that stays ("busy after 2s"), or an error that
+    is no busy file - waiting for that one would only lose the time. The pause between two tries grows from 1 ms to
+    20 ms: a holder that goes at once (another probe, another Stop of the session) costs a millisecond."""
+    deadline, pause = time.monotonic() + LIVE_LOCK_RETRY_S, 0.001
+    while True:
+        try:
+            fcntl.flock(fd, operation | fcntl.LOCK_NB)
+            return None
+        except OSError as e:
+            if e.errno not in (errno.EAGAIN, getattr(errno, "EWOULDBLOCK", errno.EAGAIN)):
+                return e.strerror or str(e)
+            if time.monotonic() >= deadline:
+                return f"busy after {LIVE_LOCK_RETRY_S:g}s"
+            time.sleep(pause)
+            pause = min(pause * 2, 0.02)
+
+
+def live_releases_file(state, key):
+    """The count of the releases a session's main agent got while its --run-logged was alive, kept by session key:
+    {"tree", "count", "since", "task", "modules"} - the tree the count is for, the time of its first release there,
+    and what a green result has to cover to end it: the gate's task and the builds the session's change touched."""
+    return os.path.join(state, key + ".live-releases")
+
+
+@contextlib.contextmanager
+def live_releases_lock(state, key):
+    """The lock of one session key (flock on <key>.live-releases.lock): the count is read, checked against the limit,
+    raised and ended only under it, so Stop events of one session that overlap get 1, 2, 3 and then the former path -
+    not the same number each. It is taken without waiting and tried again for at most LIVE_LOCK_RETRY_S: a holder from
+    outside must not hang the hook. Yields False when the lock cannot be had, and stderr says why: the caller then
+    neither releases nor ends the count."""
+    fd, why = None, "no flock on this platform"
+    if fcntl is not None:
+        try:
+            fd = os.open(live_releases_file(state, key) + ".lock",
+                         os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600)
+            why = flock_within(fd, fcntl.LOCK_EX) if stat.S_ISREG(os.fstat(fd).st_mode) else "not a regular file"
+        except OSError as e:
+            why = e.strerror or str(e)
+    if why is not None:
+        sys.stderr.write(f"gauntlet: no lock on the count of live releases ({live_releases_file(state, key)}.lock: "
+                         f"{why}): the count stays as it is\n")
+    try:
+        yield why is None
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def read_live_releases(rel_file):
+    """The count as the gate wrote it, or None: no file, or not what the gate writes."""
+    try:
+        stored = json.loads(read(rel_file))
+    except ValueError:
+        return None
+    count = stored.get("count") if isinstance(stored, dict) else None
+    if not isinstance(count, int) or isinstance(count, bool) or count < 0 or not isinstance(stored.get("tree"), str):
+        return None
+    return stored
+
+
+def written_since(path, since_ns):
+    try:
+        return os.lstat(path).st_mtime_ns >= since_ns
+    except OSError:
+        return False
+
+
+def end_live_releases(state, key, task=None, modules=()):
+    """A new green result ends the count of live releases of this session key: the gate's own green Gradle run, or -
+    with `task` and `modules` - a --run-logged stamp the gate just took, when a stamp that covers the task was written
+    at or after the first release on this tree (`since`). The stamp of an earlier run is green for the gate and no
+    new result. A former last-green or last-stop never comes here: after three releases the fourth Stop left by one,
+    ended the count on its way out, and the fifth was the first release again."""
+    rel_file = live_releases_file(state, key)
+    if not os.path.lexists(rel_file):
+        return
+    with live_releases_lock(state, key) as locked:
+        if not locked:
+            return
+        if task is not None:
+            since = (read_live_releases(rel_file) or {}).get("since")
+            if isinstance(since, int) and not isinstance(since, bool) and not any(
+                    written_since(logged_green_file(state, covering, module), since)
+                    for module in modules for covering in covering_tasks(task)):
+                return
+        remove(rel_file)
+
+
+def settle_live_releases(state, key, task, module):
+    """The green, stamped end of a run of this session ends the count of its live releases when every build the last
+    release named - `modules`, the builds the session's change touched - has a green stamp that covers the gate's
+    task. Not every build of the repository: one the session never touched has no stamp to show, and the count of a
+    green run of the other stayed at three. A count that names neither (an earlier revision wrote it) is judged by
+    this run's own task and build."""
+    rel_file = live_releases_file(state, key)
+    if not os.path.lexists(rel_file):
+        return
+    with live_releases_lock(state, key) as locked:
+        if not locked:
+            return
+        stored = read_live_releases(rel_file) or {}
+        modules = stored.get("modules")
+        if not (isinstance(modules, list) and modules and all(isinstance(m, str) for m in modules)):
+            modules = [module]
+        gate_task = stored.get("task") if isinstance(stored.get("task"), str) else task
+        if logged_green(state, gate_task, modules):
+            remove(rel_file)
 
 
 def pid_alive(pid):
@@ -21808,21 +21919,25 @@ def handle_live_logged_run(opts, event, state, key, affected, tree, live_desc):
     is_agy = bool(event.get("agy") or event.get("vendor") == "agy")
     is_subagent = event.get("hook_event_name") == "SubagentStop"
     if not is_agy and not is_subagent:
-        rel_file = os.path.join(state, key + ".live-releases")
-        try:
-            stored = json.loads(read(rel_file))
-        except ValueError:
-            stored = None
-        prev = (stored.get("count") if isinstance(stored, dict) and stored.get("tree") == tree
-                and isinstance(stored.get("count"), int) and not isinstance(stored.get("count"), bool)
-                and stored.get("count") >= 0 else 0)
-        count = prev + 1
-        if count > MAX_LIVE_RELEASES:
-            return None
-        try:
-            write(rel_file, json.dumps({"tree": tree, "count": count}))
-        except OSError:
-            return None
+        rel_file = live_releases_file(state, key)
+        with live_releases_lock(state, key) as locked:
+            if not locked:
+                return None
+            stored = read_live_releases(rel_file)
+            same_tree = stored is not None and stored["tree"] == tree
+            count = (stored["count"] if same_tree else 0) + 1
+            if count > MAX_LIVE_RELEASES:
+                return None
+            since = stored.get("since") if same_tree else None
+            doc = {"tree": tree, "count": count, "since": since, "task": opts.task, "modules": affected}
+            try:
+                write(rel_file, json.dumps(doc))
+                if not isinstance(since, int) or isinstance(since, bool):
+                    # the first release on this tree: the time of this file, on the clock of the stamps beside it
+                    doc["since"] = os.stat(rel_file).st_mtime_ns
+                    write(rel_file, json.dumps(doc))
+            except OSError:
+                return None
         print(json.dumps({"systemMessage":
                           f"[gauntlet] {live_desc} is still running (release {count}/{MAX_LIVE_RELEASES} on this tree; "
                           f"after {MAX_LIVE_RELEASES} stops the gate runs Gradle itself): its result is not checked yet. "
@@ -22995,9 +23110,7 @@ def settle_stamps(state, module, turn, held, own, fresh):
         except ValueError:
             turn_session = None
         if isinstance(turn_session, str) and turn_session.strip():
-            all_mods = MODULES if MODULES else [module]
-            if len(all_mods) == 1 or logged_green(state, fresh.get("task", "gauntletFast"), all_mods):
-                remove(os.path.join(state, safe(turn_session) + "-main.live-releases"))
+            settle_live_releases(state, safe(turn_session) + "-main", fresh.get("task", "gauntletFast"), module)
 
 
 def end_turn(state, module, turn):

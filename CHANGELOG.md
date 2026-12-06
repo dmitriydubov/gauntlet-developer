@@ -52,7 +52,8 @@
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48312 |
 | `gauntlet/hooks/guard.py` | 213877 | 214799 |
 | `gauntlet/hooks/selftest.py` | 296612 | 297912 |
-| `gauntlet/hooks/stop_gate.py` | 101739 | 107214 |
+| `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 112032 |
 | `gauntlet/tools/report_check.py` | 136446 | 137290 |
 
 ## Ревизия 4.21.0 — 2026-12-05

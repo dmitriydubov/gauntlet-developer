@@ -731,20 +731,28 @@ class AllowlistTest(unittest.TestCase):
         # diff.<driver>.textconv runs an external converter on show, log, blame and grep unless --no-textconv is passed
         if shutil.which("git") is None:
             self.skipTest("no git")
+        extra, err = module().git_filter_overrides(self.root)
+        self.assertIsNone(err)
+        at = 10 + len(extra)
         argv, _ = module().runnable("git log -1", self.root)
         self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
                                       "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"])
+        self.assertEqual(argv[10:at], extra)
         for sub in ("show", "log"):
             argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:13], [sub, "--no-textconv", "--submodule=short"], sub)
+            self.assertEqual(argv[10:at], extra, sub)
+            self.assertEqual(argv[at:at + 3], [sub, "--no-textconv", "--submodule=short"], sub)
         for sub in ("blame", "grep"):
             argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:12], [sub, "--no-textconv"], sub)
+            self.assertEqual(argv[10:at], extra, sub)
+            self.assertEqual(argv[at:at + 2], [sub, "--no-textconv"], sub)
         # diff.external and diff.<driver>.command run an external diff program on git diff unless --no-ext-diff
         argv, _ = module().runnable("git diff --cached", self.root)
-        self.assertEqual(argv[10:14], ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
+        self.assertEqual(argv[10:at], extra)
+        self.assertEqual(argv[at:at + 4], ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
         for sub in ("cat-file", "ls-files", "rev-parse", "status"):
             argv, _ = module().runnable(f"git {sub}", self.root)
+            self.assertEqual(argv[10:at], extra, sub)
             self.assertNotIn("--no-textconv", argv, sub)
 
     def test_rg_runs_without_config(self):
@@ -2277,6 +2285,69 @@ class Revision421QuoteEscapeTest(Base):
                 claims = self.claim(1, "Пустая группа", evidence=(
                     f"   - команда: `git rev-parse HEAD` (код 0) → {group}",))
                 self.assert_code(self.check(report(self.sha, claims), "--run"), 1, "группы «…» без текста")
+
+
+class Revision422GitStatusFilterTest(Base):
+    """Revision 4.22.0, item 3 / 8.4: re-running git in `--run` disables clean/process/smudge/required filters."""
+
+    def test_git_rerun_subcommands_do_not_execute_clean_filter_when_mtime_updated(self):
+        marker = os.path.join(self.tmp, "status-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=probe\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v1\n")
+        self.git("add", ".gitattributes", "f.txt")
+        self.commit("t1")
+        sha = self.add("f.txt", "v2\n")
+        self.git("config", "filter.probe.clean", prog)
+        self.git("config", "filter.probe.required", "true")
+        fp = os.path.join(self.repo, "f.txt")
+        idx = os.path.join(self.repo, ".git", "index")
+        idx_before = hashlib.sha256(open(idx, "rb").read()).hexdigest()
+        for cmd, exp in (
+            ("git status", "«nothing to commit»"),
+            ("git status -s", "пусто"),
+            ("git status --porcelain", "пусто"),
+            ("git ls-files -m", "пусто"),
+            ("git ls-files --modified", "пусто"),
+            ("git blame f.txt", "«v2»"),
+            ("git blame -s f.txt", "«v2»"),
+        ):
+            with self.subTest(cmd=cmd):
+                st = os.stat(fp)
+                os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+                evidence = (f"   - команда: `{cmd}` (код 0) → {exp}",)
+                res = self.check(report(sha, self.claim(1, "Без фильтров", evidence=evidence)), "--run")
+                self.assert_code(res, 0, "совпало 1")
+                self.assertFalse(os.path.exists(marker), f"filter.probe.clean executed during {cmd}")
+                self.assertEqual(hashlib.sha256(open(idx, "rb").read()).hexdigest(), idx_before)
+
+    def test_empty_driver_name_keeps_clean_tree_clean(self):
+        sha = self.add("f.txt", "v1\n")
+        self.git("config", "filter..clean", "")
+        self.assertEqual(module().Repo(self.repo).dirty(), [])
+        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        self.assert_code(self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run"), 0, "совпало 1")
+
+    def test_non_utf8_driver_name_passes_raw_bytes_and_suppresses_required_filter(self):
+        self.add("f.txt", "v1\n")
+        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        marker = os.path.join(self.tmp, "nonutf8-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean-ff.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\nexit 1\n")
+        os.chmod(prog, 0o755)
+        with open(os.path.join(self.repo, ".gitattributes"), "wb") as f:
+            f.write(b"*.txt filter=drv\xff\n")
+        self.git("add", ".gitattributes")
+        self.commit("non-utf8 filter attr")
+        sha2 = self.git("rev-parse", "--short=12", "HEAD").strip()
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "drv\xff"]\n\tclean = ' + prog.encode("utf-8") + b"\n\trequired = true\n")
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        self.assertEqual(module().Repo(self.repo).dirty(), [])
+        self.assert_code(self.check(report(sha2, self.claim(1, "Не-UTF-8 драйвер", evidence=ev)), "--run"), 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "non-UTF-8 filter.clean executed")
 
 
 if __name__ == "__main__":

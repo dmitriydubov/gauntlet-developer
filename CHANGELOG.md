@@ -3,6 +3,59 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 4.22.0 — 2026-12-06
+
+Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 4): журналы и самодиагностики A1 пары 1 стенда
+`gauntlet-bench` (issue `#26`) и сверка ревью PR #31 / #32. Манифест насчитывает `88` файлов; самопроверка `selftest.py` —
+`3753` проверок (`0 failed`).
+
+### Что изменилось
+
+- **Ожидание фонового прогона и сабагента (`stop_gate.py`, `agy_hooks.py`, `CLAUDE.md`, `REFERENCE.md`,
+  `.claude/agents/hardener.md`):** до правок набор запрещал заканчивать ход во время прогона (`CLAUDE.md:26`, `:69`,
+  `REFERENCE.md:209–213`), поэтому сессии A1 ждали фоновые задачи и сабагентов самодельными циклами на переднем плане
+  (~80 мин простоя на шаге 1 и ~18 мин на шаге 3: пока идёт `timeout … tail -F | grep`, среда не доставляет уведомления),
+  а Stop-хук не видел живой `--run-logged` этой рабочей копии и запускал второй Gradle в тот же `build/`. Теперь
+  `--run-logged` на всё время работы держит разделяемую блокировку `fcntl.flock` (`LOCK_SH`, без наследования дескриптора
+  дочерними процессами) файла живости модуля `logged-run-<модуль>-<тег>.live` рядом с JSON-меткой очереди `.turn` (`pid`,
+  `task`, `started`); `gate()` проверяет блокировку (`LOCK_EX | LOCK_NB`) для модулей из `affected` до ранних выходов по
+  `last-stop`/`last-green`, не запускает Gradle и не пишет и не удаляет `last-green`, `last-stop` и `last-red`: в Claude
+  Code основной агент (`Stop`) отпускается с `systemMessage` о живом прогоне, сабагент (`SubagentStop`) удерживается
+  кодом `2` с указанием ждать `exit code:` в выводе фоновой задачи в пределах `--max-attempts`, а в `agy` (`vendor: "agy"`
+  из `agy_hooks.py`) удерживаются и основной агент, и роль с указанием ждать через `manage_task (status)`. В `CLAUDE.md`,
+  `REFERENCE.md` и `hardener.md` закреплены запуск долгих прогонов только через `run_in_background` (без `nohup`/`&`),
+  запрет самодельных циклов ожидания основному агенту, запуск `specifier`/`hardener`/`reviewer` на переднем плане,
+  проверка сабагентом `exit code:` в выводе прогона (а причин — в логе Gradle) и запрет отчёта/PR до результата прогона.
+- **Подсказки в отказе guard на inline-коде и нераскрытых путях записи (`guard.py`, `REFERENCE.md`, `selftest.py`,
+  `gauntlet/README.md`):** до правок ложные отказы пары 1 на inline-коде (`python3 -c`, heredoc с упоминанием охраняемых
+  путей набора или настроек агентов) и на путях из переменных (`cp … $D/`, подстановки `$(…)`) возвращали только общий
+  текст о владельце файлов без причины и штатного способа чтения/записи. Решения `allow`/`deny` не изменились; к прежнему
+  тексту отказа текстовой сверки на `inline_code(words)` (`protected_reason` и `user_config_mention`) дописывается правило
+  о проверке всего текста inline-кода и путь без записи (`Read`/`Grep` или `cat`/`rg`/`sed -n` для чтения, `Write`/`Edit`
+  для записи вне охраняемых путей), а к отказам из-за переменной или подстановки в пути записи (`unresolvable(segment)`,
+  сегмент перед подстановкой `before_substitution` и отказ области роли с `unresolvable(target)`) — указание раскрыть путь
+  (`spell the path out`); строка о том же добавлена в раздел 3 `REFERENCE.md`.
+- **`report_check.py --run`: перезапуск `git status` без фильтров атрибутов (`tools/report_check.py`):** до правок
+  `Repo.dirty()` отключал фильтры, а перезапуск `git status` из отчёта оставлял `tail = args` (`:1596`) и при назначенном в
+  `.gitattributes` драйвере запускал `filter.<драйвер>.clean` на файлах с обновлённым `mtime`. Теперь оба места используют
+  общий помощник `git_filter_overrides()`, передающий `-c filter.<x>.clean=`, `-c filter.<x>.process=`,
+  `-c filter.<x>.smudge=` и `-c filter.<x>.required=false` для каждого драйвера из конфигурации Git.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.21.0), байт | Стало (4.22.0), байт |
+|---|---:|---:|
+| `.claude/agents/hardener.md` | 7836 | 8282 |
+| `gauntlet/CLAUDE.md` | 21529 | 21593 |
+| `gauntlet/README.md` | 197674 | 197674 |
+| `gauntlet/REFERENCE.md` | 75311 | 78751 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
+| `gauntlet/hooks/guard.py` | 213877 | 217430 |
+| `gauntlet/hooks/selftest.py` | 296612 | 298332 |
+| `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 112232 |
+| `gauntlet/tools/report_check.py` | 136446 | 137355 |
+
 ## Ревизия 4.21.0 — 2026-12-05
 
 Правки по контракту `docs/drafts/kit-4.21.0/contract.md` (редакция 3): журналы и отчёт пары 1 стенда `gauntlet-bench`

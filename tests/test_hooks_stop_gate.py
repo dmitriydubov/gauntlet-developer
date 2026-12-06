@@ -2557,11 +2557,11 @@ class LiveLoggedRun(StampCase):
 
     def gated_gradlew(self, p, gate_file):
         green = green_gradlew(":")
-        body = "\n".join(green.splitlines()[1:])
-        p.gradlew("#!/bin/sh\n"
-                  'echo "$*" >> gradle-calls\n'
-                  f'while [ -e "{gate_file}" ]; do sleep 0.05; done\n'
-                  + body + "\n")
+        p.gradlew(green.replace(
+            'echo "$*" >> gradle-calls\n',
+            f'echo "$*" >> gradle-calls\nwhile [ -e "{gate_file}" ]; do sleep 0.05; done\n',
+            1,
+        ))
 
     def start_bg(self, p, task, log_name="bg.log"):
         clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
@@ -2615,9 +2615,10 @@ class LiveLoggedRun(StampCase):
             out, err = run.communicate(timeout=30)
         self.assertEqual(run.returncode, 0, out + err)
         self.assertTrue(out.rstrip("\n").endswith("exit code: 0"), out)
-        done_calls = len(self.calls(p))
+        self.assertEqual(kit.read(p.path("gradlew")).splitlines()[0], "#!/usr/bin/env bash")
+        self.assertEqual(len(self.calls(p)), 2)
         r_after = p.stop(first=True)
-        self.assertEqual((r_after.returncode, len(self.calls(p))), (0, done_calls), r_after.stdout + r_after.stderr)
+        self.assertEqual((r_after.returncode, len(self.calls(p))), (0, 2), r_after.stdout + r_after.stderr)
         self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/last-green-gauntletFast")))
 
     def test_step_8_live_gauntlet_not_swallowed_by_earlier_last_green_and_marks_stay_untouched(self):

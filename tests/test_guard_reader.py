@@ -699,7 +699,7 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
         "cat <<EOF\n$($TOOL SRC DST)\nEOF", "diff <($TOOL SRC DST) /dev/null",
         # the code of eval and the command find runs
         "eval $(echo cp) SRC DST", "eval `echo cp` SRC DST", "eval $TOOL SRC DST", 'eval "$TOOL SRC DST"',
-        "bash -c '$TOOL SRC DST'", "find SRC -exec $(echo cp) {} DST \;", "find SRC -exec $TOOL {} DST \;",
+        "bash -c '$TOOL SRC DST'", "find SRC -exec $(echo cp) {} DST \\;", "find SRC -exec $TOOL {} DST \\;",
         "find SRC -execdir c$(printf p) {} DST +",
     )
 

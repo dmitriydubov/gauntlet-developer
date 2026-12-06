@@ -133,13 +133,15 @@ class Base(unittest.TestCase):
         self.commit("add " + path)
         return self.git("rev-parse", "HEAD").strip()
 
-    def check(self, text, *args, cwd=None, timeout=None):
-        """(exit code, stdout, stderr) of report_check.py on the report text (written outside the repository)."""
+    def check(self, text, *args, cwd=None, timeout=None, env=None):
+        """(exit code, stdout, stderr) of report_check.py on the report text (written outside the repository). `env`:
+        variables the tool gets whatever the environment of the tests has - LC_ALL=C where a test reads a message of
+        Git, which Git translates."""
         self.counter += 1
         path = kit.write(os.path.join(self.tmp, f"report-{self.counter}.md"), text)
         r = subprocess.run([sys.executable, tool(), "--repo", self.repo, *args, path], cwd=cwd or self.tmp,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=timeout,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **(env or {})))
         return r.returncode, r.stdout, r.stderr
 
     def assert_code(self, result, code, *needles):
@@ -733,29 +735,45 @@ class AllowlistTest(unittest.TestCase):
         # diff.<driver>.textconv runs an external converter on show, log, blame and grep unless --no-textconv is passed
         if shutil.which("git") is None:
             self.skipTest("no git")
-        extra, err = module().git_filter_overrides(self.root)
-        self.assertIsNone(err)
-        at = 10 + len(extra)
-        argv, _ = module().runnable("git log -1", self.root)
-        self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-                                      "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"])
-        self.assertEqual(argv[10:at], extra)
+        # a filter driver with a known name in the repository, and the four settings that switch it off written out
+        # here - not asked of the helper, which on a machine without drivers answers with nothing
+        subprocess.run(["git", "init", "-q", self.root], check=True, capture_output=True)
+        for setting, value in (("clean", "cat"), ("smudge", "cat"), ("required", "true")):
+            subprocess.run(["git", "-C", self.root, "config", "filter.known." + setting, value], check=True,
+                           capture_output=True)
+        known = ["-c", "filter.known.clean=", "-c", "filter.known.process=", "-c", "filter.known.smudge=",
+                 "-c", "filter.known.required=false"]
+
+        def after_settings(command):
+            """The argv of the command from its subcommand on; before it stand the fixed settings and those of the
+            filter drivers - of the known one for certain, four in a row."""
+            argv, reason = module().runnable(command, self.root)
+            self.assertIsNone(reason, command)
+            self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
+                                          "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"], command)
+            at = argv.index(command.split()[1], 10)
+            drivers = [argv[i:i + 8] for i in range(10, at, 8)]      # the machine's configuration may name more
+            self.assertIn(known, drivers, command)
+            for driver in drivers:
+                self.assertEqual(driver[0::2], ["-c"] * 4, command)
+                self.assertRegex(" ".join(map(os.fsdecode, driver[1::2])),
+                                 r"(?s)\Afilter\..*\.clean= filter\..*\.process= filter\..*\.smudge= "
+                                 r"filter\..*\.required=false\Z", command)
+            return argv[at:]
+
+        self.assertEqual(after_settings("git log -1"), ["log", "--no-textconv", "--submodule=short", "-1"])
         for sub in ("show", "log"):
-            argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:at], extra, sub)
-            self.assertEqual(argv[at:at + 3], [sub, "--no-textconv", "--submodule=short"], sub)
+            self.assertEqual(after_settings(f"git {sub} x")[:3], [sub, "--no-textconv", "--submodule=short"], sub)
         for sub in ("blame", "grep"):
-            argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:at], extra, sub)
-            self.assertEqual(argv[at:at + 2], [sub, "--no-textconv"], sub)
+            self.assertEqual(after_settings(f"git {sub} x")[:2], [sub, "--no-textconv"], sub)
         # diff.external and diff.<driver>.command run an external diff program on git diff unless --no-ext-diff
-        argv, _ = module().runnable("git diff --cached", self.root)
-        self.assertEqual(argv[10:at], extra)
-        self.assertEqual(argv[at:at + 4], ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
+        self.assertEqual(after_settings("git diff --cached")[:4],
+                         ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
         for sub in ("cat-file", "ls-files", "rev-parse", "status"):
-            argv, _ = module().runnable(f"git {sub}", self.root)
-            self.assertEqual(argv[10:at], extra, sub)
-            self.assertNotIn("--no-textconv", argv, sub)
+            self.assertNotIn("--no-textconv", after_settings(f"git {sub}"), sub)
+        # every subcommand of the allowlist went through the check above
+        self.assertEqual(set(module().GIT_SUBCOMMANDS),
+                         {"show", "log", "blame", "grep", "diff", "cat-file", "ls-files", "rev-parse", "status"})
 
     def test_rg_runs_without_config(self):
         if shutil.which("rg") is None:
@@ -2292,21 +2310,32 @@ class Revision421QuoteEscapeTest(Base):
 class Revision422GitStatusFilterTest(Base):
     """Revision 4.22.0, item 3 / 8.4: re-running git in `--run` disables clean/process/smudge/required filters."""
 
-    def test_git_rerun_subcommands_do_not_execute_clean_filter_when_mtime_updated(self):
-        marker = os.path.join(self.tmp, "status-clean-ran")
-        prog = kit.write(os.path.join(self.tmp, "clean.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+    def marker_program(self, name):
+        """(a clean filter that leaves a marker and passes its input on, the marker): one pair per sub-case."""
+        marker = os.path.join(self.tmp, name + "-ran")
+        prog = kit.write(os.path.join(self.tmp, name + ".sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
         os.chmod(prog, 0o755)
+        return prog, marker
+
+    def touch(self, path):
+        """Moves the file's times on: Git then reads the file again - through its clean filter, if one is on."""
+        st = os.stat(path)
+        os.utime(path, (st.st_atime + 10, st.st_mtime + 10))
+
+    def index_hash(self):
+        with open(os.path.join(self.repo, ".git", "index"), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+
+    def test_git_rerun_subcommands_do_not_execute_clean_filter_when_mtime_updated(self):
         kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=probe\n")
         kit.write(os.path.join(self.repo, "f.txt"), "v1\n")
         self.git("add", ".gitattributes", "f.txt")
         self.commit("t1")
         sha = self.add("f.txt", "v2\n")
-        self.git("config", "filter.probe.clean", prog)
         self.git("config", "filter.probe.required", "true")
         fp = os.path.join(self.repo, "f.txt")
-        idx = os.path.join(self.repo, ".git", "index")
-        idx_before = hashlib.sha256(open(idx, "rb").read()).hexdigest()
-        for cmd, exp in (
+        idx_before = self.index_hash()
+        for k, (cmd, exp) in enumerate((
             ("git status", "«nothing to commit»"),
             ("git status -s", "пусто"),
             ("git status --porcelain", "пусто"),
@@ -2314,22 +2343,47 @@ class Revision422GitStatusFilterTest(Base):
             ("git ls-files --modified", "пусто"),
             ("git blame f.txt", "«v2»"),
             ("git blame -s f.txt", "«v2»"),
-        ):
+        )):
             with self.subTest(cmd=cmd):
-                st = os.stat(fp)
-                os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+                # its own program and marker: a filter another sub-case started is not held against this one
+                prog, marker = self.marker_program(f"clean-{k}")
+                self.git("config", "filter.probe.clean", prog)
+                self.touch(fp)
                 evidence = (f"   - команда: `{cmd}` (код 0) → {exp}",)
-                res = self.check(report(sha, self.claim(1, "Без фильтров", evidence=evidence)), "--run")
+                # «nothing to commit» is a message of Git, and Git translates it: LC_ALL=C, set here and not left
+                # to what the environment of the tests has
+                res = self.check(report(sha, self.claim(1, "Без фильтров", evidence=evidence)), "--run", env={"LC_ALL": "C"})
                 self.assert_code(res, 0, "совпало 1")
                 self.assertFalse(os.path.exists(marker), f"filter.probe.clean executed during {cmd}")
-                self.assertEqual(hashlib.sha256(open(idx, "rb").read()).hexdigest(), idx_before)
+                self.assertEqual(self.index_hash(), idx_before)
 
     def test_empty_driver_name_keeps_clean_tree_clean(self):
+        # `filter=` in .gitattributes gives the files the driver with the empty name, and filter..clean is its
+        # program: with an empty program Git starts nothing, overrides or not, and the test told nothing
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=\n")
         sha = self.add("f.txt", "v1\n")
-        self.git("config", "filter..clean", "")
+        fp = os.path.join(self.repo, "f.txt")
+        prog, marker = self.marker_program("clean-empty-name")
+        self.git("config", "filter..clean", prog)
+        self.git("config", "filter..required", "true")
+        # the fixture is sharp: Git, run as it is, does start this driver
+        self.touch(fp)
+        self.git("status", "--porcelain")
+        self.assertTrue(os.path.exists(marker), "Git did not start the driver with the empty name")
+        os.remove(marker)
+        self.touch(fp)
         self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
-        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
-        self.assert_code(self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run"), 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "the driver with the empty name ran in Repo.dirty()")
+        for k, (cmd, exp) in enumerate((("git status --porcelain", "пусто"), ("git ls-files -m", "пусто"),
+                                        ("git blame f.txt", "«v1»"))):
+            with self.subTest(cmd=cmd):
+                prog, marker = self.marker_program(f"clean-empty-name-{k}")
+                self.git("config", "filter..clean", prog)
+                self.touch(fp)
+                ev = (f"   - команда: `{cmd}` (код 0) → {exp}",)
+                res = self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run")
+                self.assert_code(res, 0, "совпало 1")
+                self.assertFalse(os.path.exists(marker), f"the driver with the empty name ran during {cmd}")
 
     def test_non_utf8_driver_name_passes_raw_bytes_and_suppresses_required_filter(self):
         self.add("f.txt", "v1\n")

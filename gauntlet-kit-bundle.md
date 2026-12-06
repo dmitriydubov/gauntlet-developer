@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (137355 байт)
+- `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -39588,7 +39588,10 @@ FILTER_KEY_RE = re.compile(rb"^filter\.(.*)\.(clean|process|smudge|required)$", 
 
 
 def git_filter_overrides(root):
-    """([`-c`, ...], None) disabling clean/process/smudge/required for each configured filter driver, or (None, err)."""
+    """([`-c`, ...], None) disabling clean/process/smudge/required for each configured filter driver, or (None, why).
+    `git -c` takes the text up to the first = for the key, so a driver whose name holds = cannot be switched off this
+    way (a line break Git allows in no key): nothing is re-run then, and the reason shows the key as a bytes literal,
+    which gives its bytes back."""
     fcode, fout, ferr = run_git(root, "config", "--null", "--name-only", "--list", binary=True)
     if fcode not in (0, 1):
         return None, "git config: " + ferr
@@ -39599,7 +39602,8 @@ def git_filter_overrides(root):
             continue
         drv = m.group(1)
         if b"=" in drv or b"\n" in drv:
-            return None, f"git config: unsupported filter key {key.decode('utf-8', 'replace')!r}"
+            what = "«=»" if b"=" in drv else "перевод строки"
+            return None, f"фильтр Git не отключить: ключ {key!r} нельзя передать через git -c - в имени драйвера {what}"
         if drv not in seen:
             seen.add(drv)
             drivers.append(drv)
@@ -39633,11 +39637,15 @@ class Repo:
         return self.commit("HEAD")
 
     def dirty(self):
-        overrides, err = git_filter_overrides(self.root)
-        if err:
-            return [err]
+        """(the lines of git status --porcelain, None), or (None, why the state of the working tree is not known):
+        an error is no changed path."""
+        overrides, why = git_filter_overrides(self.root)
+        if why:
+            return None, why
         code, out, err = run_git(self.root, *overrides, "status", "--porcelain", "--untracked-files=normal")
-        return [l for l in out.splitlines() if l.strip()] if code == 0 else ["git status: " + err]
+        if code != 0:
+            return None, "git status: " + err
+        return [l for l in out.splitlines() if l.strip()], None
 
     def trees(self):
         """The real paths of the repository's working trees, the most nested first: the root and every linked
@@ -40664,8 +40672,10 @@ def check_commands(report, repo, rev, run):
         if head != rev:
             why_not = f"HEAD {str(head)[:12]} не равен ревизии отчёта {rev[:12]}"
         else:
-            dirty = repo.dirty()
-            if dirty:
+            dirty, unknown = repo.dirty()
+            if unknown:
+                why_not = unknown
+            elif dirty:
                 why_not = f"рабочее дерево не чистое ({len(dirty)} путей в git status --porcelain)"
     if why_not:
         for c in report.commands:

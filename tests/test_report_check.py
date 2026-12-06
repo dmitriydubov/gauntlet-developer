@@ -9,10 +9,12 @@ too («1» of «12») - the shape of section 3 is enforced, the allowlist accept
 leaves the repository byte for byte as it was, the lines of a file outside the repository are never printed, and
 the SubagentStop hook sends a bad report back twice and then lets the subagent stop.
 """
+import ast
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -2325,7 +2327,7 @@ class Revision422GitStatusFilterTest(Base):
     def test_empty_driver_name_keeps_clean_tree_clean(self):
         sha = self.add("f.txt", "v1\n")
         self.git("config", "filter..clean", "")
-        self.assertEqual(module().Repo(self.repo).dirty(), [])
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
         ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
         self.assert_code(self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run"), 0, "совпало 1")
 
@@ -2345,9 +2347,135 @@ class Revision422GitStatusFilterTest(Base):
         fp = os.path.join(self.repo, "f.txt")
         st = os.stat(fp)
         os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
-        self.assertEqual(module().Repo(self.repo).dirty(), [])
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
         self.assert_code(self.check(report(sha2, self.claim(1, "Не-UTF-8 драйвер", evidence=ev)), "--run"), 0, "совпало 1")
         self.assertFalse(os.path.exists(marker), "non-UTF-8 filter.clean executed")
+
+
+class Revision422FilterKeyGitCannotTakeTest(Base):
+    """Revision 4.22.0, contract 9.7: `git -c` takes the text up to the first = for the key, so a filter driver whose
+    name holds = cannot be switched off. The report says so - the reason and the key as a bytes literal that gives its
+    bytes back - instead of «рабочее дерево не чистое»."""
+
+    NAMES = (b"non\xff=x", b"a=b", "драйвер=x".encode("utf-8"), b"q\\=\"'", b"=", b"x=\xfe\xff y")
+
+    def driver(self, name, program):
+        """Appends [filter "<name>"] with the clean program to the repository's configuration; the file as it was."""
+        path = os.path.join(self.repo, ".git", "config")
+        with open(path, "rb") as f:
+            before = f.read()
+        quoted = name.replace(b"\\", b"\\\\").replace(b'"', b'\\"')
+        with open(path, "wb") as f:
+            f.write(before + b'\n[filter "' + quoted + b'"]\n\tclean = ' + program.encode("utf-8") + b"\n\trequired = true\n")
+        return path, before
+
+    def assign(self, name):
+        """Commits .gitattributes that gives *.txt the driver; the new revision."""
+        with open(os.path.join(self.repo, ".gitattributes"), "wb") as f:
+            f.write(b"*.txt filter=" + name + b"\n")
+        self.git("add", "-A")
+        self.commit("the driver of *.txt")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def shown_key(self, text):
+        """The key the reason shows, read back from its bytes literal."""
+        m = re.search(r"ключ (b(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")) нельзя передать через git -c", text)
+        self.assertIsNotNone(m, text)
+        return ast.literal_eval(m.group(1))
+
+    def test_97_the_reason_and_the_key_reach_the_report(self):
+        self.add("f.txt", "v1\n")
+        evidence = ("   - команда: `git status --porcelain` (код 0) → пусто", "   - команда: `git ls-files -m` (код 0) → пусто")
+        for k, name in enumerate(self.NAMES):
+            marker = os.path.join(self.tmp, f"clean-ran-{k}")
+            prog = kit.write(os.path.join(self.tmp, f"clean-{k}.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+            os.chmod(prog, 0o755)
+            # a name without a blank can stand in .gitattributes: git status, run as it is, would start the filter
+            sha = self.assign(name) if b" " not in name else self.git("rev-parse", "HEAD").strip()
+            text = report(sha, self.claim(1, "Ключ фильтра", evidence=evidence))
+            path, before = self.driver(name, prog)
+            key = b"filter." + name + b".clean"
+            try:
+                with self.subTest(name=name):
+                    st = os.stat(os.path.join(self.repo, "f.txt"))
+                    os.utime(os.path.join(self.repo, "f.txt"), (st.st_atime + 10, st.st_mtime + 10))
+                    code, out, err = self.check(text, "--run")
+                    self.assertEqual(code, 3, out + err)
+                    self.assertNotIn("рабочее дерево не чистое", out)
+                    lines = [l for l in out.splitlines() if "НЕ ПЕРЕЗАПУСКАЛАСЬ" in l]
+                    self.assertEqual(len(lines), 2, out)                 # every command of the report, the same reason
+                    for line in lines:
+                        self.assertIn("фильтр Git не отключить: ключ ", line)
+                        self.assertTrue(line.endswith(" нельзя передать через git -c - в имени драйвера «=»"), line)
+                        self.assertEqual(self.shown_key(line), key)
+                    self.assertIn("НЕ ВСЁ ПЕРЕПРОВЕРЕНО: не перезапускалось команд 2 из 2", out)
+                    # the same through --json, through Repo.dirty() and through the argv of a git command
+                    _, as_json, _ = self.check(text, "--run", "--json")
+                    data = json.loads(as_json)
+                    self.assertEqual(data["exit_code"], 3)
+                    self.assertEqual([c["status"] for c in data["commands"]], ["skipped", "skipped"])
+                    for c in data["commands"]:
+                        self.assertEqual(self.shown_key(c["detail"]), key)
+                    paths, why = module().Repo(self.repo).dirty()
+                    self.assertIsNone(paths)
+                    self.assertEqual(self.shown_key(why), key)
+                    argv, reason = module().runnable("git status --porcelain", self.repo)
+                    self.assertIsNone(argv)
+                    self.assertEqual(reason, why)
+                    self.assertFalse(os.path.exists(marker), "the filter ran")
+            finally:
+                with open(path, "wb") as f:
+                    f.write(before)
+
+    def test_97_a_dirty_tree_and_a_failed_git_status_are_told_apart(self):
+        sha = self.add("f.txt", "v1\n")
+        text = report(sha, self.claim(1, "Дерево", evidence=("   - команда: `git ls-files -m` (код 0) → пусто",)))
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        self.assert_code(self.check(text, "--run"), 0, "совпало 1")
+        kit.write(os.path.join(self.repo, "new.txt"), "x\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v2\n")
+        paths, why = module().Repo(self.repo).dirty()
+        self.assertEqual((len(paths), why), (2, None))
+        self.assert_code(self.check(text, "--run"), 3, "рабочее дерево не чистое (2 путей в git status --porcelain)")
+        os.remove(os.path.join(self.repo, "new.txt"))
+        self.git("checkout", "-q", "--", "f.txt")
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        # git status that fails says nothing about the tree: its message is the reason, not one more changed path
+        index = os.path.join(self.repo, ".git", "index")
+        with open(index, "rb") as f:
+            saved = f.read()
+        with open(index, "wb") as f:
+            f.write(b"not an index\n")
+        try:
+            paths, why = module().Repo(self.repo).dirty()
+            self.assertIsNone(paths)
+            self.assertTrue(why.startswith("git status: "), why)
+            code, out, err = self.check(text, "--run")
+            self.assertEqual(code, 3, out + err)
+            self.assertNotIn("рабочее дерево не чистое", out)
+            self.assertIn("НЕ ПЕРЕЗАПУСКАЛАСЬ `git ls-files -m` (строка отчёта 6): git status: ", out)
+        finally:
+            with open(index, "wb") as f:
+                f.write(saved)
+
+    def test_97_git_cuts_a_key_at_nul_and_no_driver_comes_of_it(self):
+        # CHANGELOG and decision 4.22.3 say what happens with NUL: Git itself ends the name there, the section defines
+        # no driver, and the helper - which reads the list of names split at NUL - has nothing to switch off
+        self.add("f.txt", "v1\n")
+        marker = os.path.join(self.tmp, "nul-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean-nul.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        sha = self.assign(b"a")
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "a\x00b"]\n\tclean = ' + prog.encode("utf-8") + b"\n\trequired = true\n")
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        self.assertEqual(module().git_filter_overrides(self.repo), ([], None))
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        self.assert_code(self.check(report(sha, self.claim(1, "NUL в имени", evidence=ev)), "--run"), 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "a driver came of the key with NUL")
 
 
 if __name__ == "__main__":

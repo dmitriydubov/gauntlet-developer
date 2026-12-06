@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (118101 байт)
+- `gauntlet/hooks/stop_gate.py` (118911 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -21843,26 +21843,30 @@ def pid_alive(pid):
 
 
 def _probe_module_live(dfd, state, module, busy):
+    """True when a --run-logged holds the liveness file of the module. The probe first takes the module's .probe file:
+    two probes at once would each take the other's exclusive try at .live for a run. That lock is asked for without
+    waiting and tried again for at most LIVE_LOCK_RETRY_S (flock_within): any process may hold the file, and a probe
+    that waited for it kept Stop and SubagentStop from answering. A .probe that cannot be opened, is no regular file
+    or stays with its holder gives no answer - False, .live is not tried, stderr says why -, and the gate goes on as
+    it does without a live run."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     nonblock = getattr(os, "O_NONBLOCK", 0)
     pfd, lfd = None, None
     probe_name = os.path.basename(live_probe_lock_file(state, module))
     try:
         try:
-            pfd = os.open(probe_name, os.O_RDWR | os.O_CREAT | nofollow | nonblock, 0o600, dir_fd=dfd)
-        except OSError:
-            pfd = os.open(probe_name, os.O_RDONLY | nofollow | nonblock, dir_fd=dfd)
-        if not stat.S_ISREG(os.fstat(pfd).st_mode):
-            os.close(pfd)
-            pfd = None
-        else:
+            try:
+                pfd = os.open(probe_name, os.O_RDWR | os.O_CREAT | nofollow | nonblock, 0o600, dir_fd=dfd)
+            except OSError:
+                pfd = os.open(probe_name, os.O_RDONLY | nofollow | nonblock, dir_fd=dfd)
             os.set_inheritable(pfd, False)
-            fcntl.flock(pfd, fcntl.LOCK_EX)
-    except OSError:
-        if pfd is not None:
-            os.close(pfd)
-            pfd = None
-    try:
+            why = flock_within(pfd, fcntl.LOCK_EX) if stat.S_ISREG(os.fstat(pfd).st_mode) else "not a regular file"
+        except OSError as e:
+            why = e.strerror or str(e)
+        if why is not None:
+            sys.stderr.write(f"gauntlet: no lock on {live_probe_lock_file(state, module)} ({why}): a live "
+                             f"--run-logged of this build is not looked for\n")
+            return False
         lfd = os.open(os.path.basename(live_run_lock_file(state, module)), os.O_RDONLY | nofollow | nonblock, dir_fd=dfd)
         if not stat.S_ISREG(os.fstat(lfd).st_mode):
             return False

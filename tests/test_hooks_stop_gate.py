@@ -2582,6 +2582,49 @@ sys.exit(sg.main())
 """
 
 
+# stop_gate.py - a hook or a --run-logged run - in this process, with every flock call of it written down and, when
+# asked, refused (contract 9.2, 9.3, 9.8.3). Each call adds the line "<file name> <sh|ex|un> <ok or the errno name>"
+# to the file `calls`. `refuse` is "<end of the file name>:<sh|ex>:<errno name>" or "-": such a call is not made, it
+# raises that error.
+FLOCK_WATCH = """\
+import errno, importlib.util, os, sys
+sg_path, state, calls, refuse = sys.argv[1:5]
+spec = importlib.util.spec_from_file_location("sg", sg_path)
+sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)
+real = sg.fcntl
+def name_of(fd):
+    held = os.fstat(fd)
+    for name in sorted(os.listdir(state)):
+        try:
+            if os.path.samestat(os.lstat(os.path.join(state, name)), held):
+                return name
+        except OSError:
+            pass
+    return "?"
+def note(*words):
+    with open(calls, "a") as f:
+        f.write(" ".join(words) + "\\n")
+class Watched:
+    def __getattr__(self, attribute):
+        return getattr(real, attribute)
+    def flock(self, fd, operation):
+        kind = "un" if operation & real.LOCK_UN else "sh" if operation & real.LOCK_SH else "ex"
+        name, want = name_of(fd), refuse.split(":")
+        if len(want) == 3 and name.endswith(want[0]) and kind == want[1]:
+            note(name, kind, want[2])
+            raise OSError(getattr(errno, want[2]), os.strerror(getattr(errno, want[2])))
+        try:
+            real.flock(fd, operation)
+        except OSError as e:
+            note(name, kind, errno.errorcode.get(e.errno, str(e.errno)))
+            raise
+        note(name, kind, "ok")
+sg.fcntl = Watched()
+sys.argv = [sg_path] + sys.argv[5:]
+sys.exit(sg.main())
+"""
+
+
 class LiveLoggedRun(StampCase):
     """Revision 4.22.0, item 1: Stop / SubagentStop / agy while --run-logged holds the module liveness flock."""
 
@@ -2673,6 +2716,49 @@ class LiveLoggedRun(StampCase):
         for n in (1, 2, 3):
             r = self.stop_fast(p, first=(n == 1), session=session)
             self.assertEqual((r.returncode, self.release_number(r)), (0, n), r.stdout + r.stderr)
+
+    def flock_watch(self, p, name, argv, refuse="-", event=None, **env):
+        """stop_gate.py with `argv` under FLOCK_WATCH: (the process, the file its flock calls are written to)."""
+        calls = os.path.join(self.tmp.name, "flock-" + name)
+        clean = {k: v for k, v in os.environ.items()
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_SESSION_ID", "GAUNTLET_TEST_HOLD")}
+        clean.update(CLAUDE_PROJECT_DIR=p.root, PYTHONDONTWRITEBYTECODE="1", **env)
+        stdin = subprocess.DEVNULL
+        if event is not None:
+            stdin = open(kit.write(os.path.join(self.tmp.name, f"event-{name}.json"), json.dumps(event)))
+            self.addCleanup(stdin.close)
+        process = subprocess.Popen(
+            [sys.executable, "-B", "-c", FLOCK_WATCH, os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             os.path.join(p.root, ".git", "gauntlet-hook"), calls, refuse, *argv],
+            cwd=p.root, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+        return process, calls
+
+    def flock_calls(self, calls, end=""):
+        """[(file name, sh|ex|un, ok or the errno name)] of the watched process so far, for the files named ...`end`."""
+        rows = [tuple(line.split(" ")) for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
+        return [row for row in rows if row[0].endswith(end)]
+
+    def watched_hook(self, p, hook, name, wait=20):
+        """Stop of the main agent or SubagentStop of the hardener under FLOCK_WATCH, which has to answer within
+        `wait` seconds: (exit code, stdout, stderr, the file of its flock calls)."""
+        event = {"session_id": "s", "hook_event_name": hook, "stop_hook_active": False}
+        argv = ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1"]
+        if hook == "SubagentStop":
+            event.update(agent_type="hardener", agent_id="h1")
+            argv = ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "1"]
+        process, calls = self.flock_watch(p, name, argv, event=event)
+        try:
+            out, err = process.communicate(timeout=wait)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            out, err = process.communicate()
+            self.fail(f"{hook} did not answer in {wait} s: {self.flock_calls(calls)}\n{out}{err}")
+        return process.returncode, out, err, calls
+
+    def probe_file(self, p):
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        [name] = [n for n in os.listdir(state) if n.endswith(".probe")]
+        return os.path.join(state, name)
 
     def two_builds(self):
         """A repository with the builds a and b (module=a,b) and the session s2 that starts on their commit."""
@@ -3426,6 +3512,94 @@ class LiveLoggedRun(StampCase):
         self.assertEqual(numbers, [None, None], "a stamp older than the first release reopened the releases")
         self.assertEqual(self.releases(p), 3)
         self.finish(run, hold)
+
+
+    def test_921_a_holder_of_the_probe_file_from_outside_does_not_hang_the_hook(self):
+        # 9.2.1 (Fable 3): the probe waited for .probe with a blocking LOCK_EX. Any process may hold that file, and
+        # then Stop and SubagentStop did not answer until the hook's timeout - the turn ended with no check at all.
+        # Now the lock is asked for without waiting and tried again for 2 s; after that the hook goes its former way
+        # - no look at .live, its own Gradle beside the live run - and stderr says why.
+        import fcntl
+        for kind in ("LOCK_SH", "LOCK_EX"):
+            for hook in ("Stop", "SubagentStop"):
+                with self.subTest(holder=kind, hook=hook):
+                    self.tmp = tempfile.TemporaryDirectory()
+                    self.addCleanup(self.tmp.cleanup)
+                    p = self.project()
+                    self.switched_gradlew(p)
+                    run, hold = self.held_run(p, "gauntlet", "full-921")     # .probe is there, .live is held
+                    probe = self.probe_file(p)
+                    fd = os.open(probe, os.O_RDWR)
+                    self.addCleanup(os.close, fd)
+                    fcntl.flock(fd, getattr(fcntl, kind))
+                    calls = len(self.calls(p))
+                    started = time.monotonic()
+                    code, out, err, flocks = self.watched_hook(p, hook, "921")
+                    waited = time.monotonic() - started
+                    self.assertEqual((code, out.strip()), (0, ""), out + err)
+                    self.assertGreater(len(self.calls(p)), calls, "the hook did not run Gradle itself")
+                    tries = self.flock_calls(flocks, ".probe")
+                    self.assertGreater(len(tries), 1, "the probe lock was not tried again")
+                    self.assertEqual(set(tries), {(os.path.basename(probe), "ex", "EAGAIN")})
+                    self.assertGreaterEqual(waited, 2.0)
+                    self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
+                    self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} "
+                                          r"\(busy after 2s\): ")
+                    self.finish(run, hold)
+
+    def test_921_the_probe_lock_is_tried_again_until_its_holder_lets_go(self):
+        # ... and "tried again": a probe that found .probe taken - by another probe; here by the test, until the hook
+        # has been refused once - still gets it within the 2 s and sees the live run.
+        import fcntl
+        p = self.project()
+        self.switched_gradlew(p)
+        run, hold = self.held_run(p, "gauntlet", "full-921-again")
+        fd = os.open(self.probe_file(p), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        calls = len(self.calls(p))
+        stop, flocks = self.flock_watch(p, "921-again", ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1"],
+                                        event={"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False})
+        try:
+            deadline = time.time() + 10
+            while not self.flock_calls(flocks, ".probe") and time.time() < deadline:
+                time.sleep(0.002)
+            refused = self.flock_calls(flocks, ".probe")
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            out, err = stop.communicate(timeout=30)
+        self.assertEqual([row[1:] for row in refused[:1]], [("ex", "EAGAIN")], "the hook waited for the probe lock")
+        self.assertEqual((stop.returncode, self.release_number(out), len(self.calls(p))), (0, 1, calls), out + err)
+        self.assertEqual(self.flock_calls(flocks, ".probe")[-1][1:], ("ex", "ok"))
+        self.assertEqual(err, "")
+        self.finish(run, hold)
+
+    def test_922_a_probe_file_the_hook_cannot_lock_means_the_former_path_without_a_look_at_live(self):
+        # 9.2.2: where .probe is a link (not opened: O_NOFOLLOW), a directory or a fifo (no regular file), the probe
+        # went on to .live without the lock that keeps two probes apart - and released the turn by what it saw.
+        for what in ("link", "directory", "fifo"):
+            with self.subTest(probe=what):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                self.switched_gradlew(p)
+                run, hold = self.held_run(p, "gauntlet", "full-922")
+                probe = self.probe_file(p)
+                os.remove(probe)
+                if what == "link":
+                    os.symlink(kit.write(os.path.join(self.tmp.name, "elsewhere.probe"), ""), probe)
+                elif what == "directory":
+                    os.mkdir(probe)
+                else:
+                    os.mkfifo(probe)
+                calls = len(self.calls(p))
+                code, out, err, flocks = self.watched_hook(p, "Stop", "922")
+                self.assertEqual((code, out.strip()), (0, ""), out + err)
+                self.assertGreater(len(self.calls(p)), calls, "the hook did not run Gradle itself")
+                self.assertEqual([row for row in self.flock_calls(flocks) if row[0].endswith((".probe", ".live"))], [],
+                                 "the hook locked .probe or .live")
+                self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} \(")
+                self.finish(run, hold)
 
 
 if __name__ == "__main__":

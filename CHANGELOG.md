@@ -19,7 +19,9 @@
   экспортирует `GAUNTLET_SESSION_ID` через `CLAUDE_ENV_FILE`, а `--run-logged` до конца вывода сводки (`exit code:`, `flush`)
   держит разделяемую блокировку `fcntl.flock` (`LOCK_SH`, без наследования дескриптора дочерними процессами, с повтором до `2` с
   на `EWOULDBLOCK`/`EAGAIN` и предупреждением в `stderr` при занятости) файла живости `logged-run-<модуль>-<тег>.live` и JSON-метку
-  очереди `.turn` (`pid`, `task`, `started`, `session`). В `gate()` проверки модуля сериализуются блокировкой `.probe` (`LOCK_EX`),
+  очереди `.turn` (`pid`, `task`, `started`, `session`). В `gate()` проверки модуля сериализуются блокировкой `.probe`
+  (`LOCK_EX | LOCK_NB` с повтором до `2` с: посторонний держатель файла не задерживает хук дольше; `.probe` не взят, не открыт или
+  не обычный файл — прежний путь без проверки `.live` и строка о причине в `stderr`),
   проверяют `.live` (`LOCK_EX | LOCK_NB`) до ранних выходов по `last-stop`/`last-green` и включают ветку живого прогона только при
   читаемой метке `.turn` с живым `pid`, связанной задачей (`covering_tasks` / `covered_tasks`) и — для отпуска основного агента
   Claude Code — совпадающей сессией (иначе идёт прежний путь: штамп `logged-green` или свой Gradle): Gradle не запускается, метки
@@ -66,7 +68,7 @@
 | `gauntlet/hooks/guard.py` | 213877 | 217430 |
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
-| `gauntlet/hooks/stop_gate.py` | 101739 | 118101 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 118911 |
 | `gauntlet/tools/report_check.py` | 136446 | 137355 |
 
 ## Ревизия 4.21.0 — 2026-12-05

@@ -2520,12 +2520,20 @@ class Revision422FilterKeyGitCannotTakeTest(Base):
         prog = kit.write(os.path.join(self.tmp, "clean-nul.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
         os.chmod(prog, 0o755)
         sha = self.assign(b"a")
+        # what the helper answers before the section is written: the configuration of the machine may name drivers
+        # of its own (git-lfs on a CI runner), so the answer is compared with this one and not with an empty list
+        before = module().git_filter_overrides(self.repo)
+        self.assertIsNone(before[1])
         with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
             f.write(b'\n[filter "a\x00b"]\n\tclean = ' + prog.encode("utf-8") + b"\n\trequired = true\n")
+        listed = subprocess.run(["git", "config", "--null", "--name-only", "--list"], cwd=self.repo, check=True,
+                                capture_output=True).stdout.split(b"\0")
+        self.assertIn(b"filter.a", listed)                       # the key as Git lists it: cut at NUL
+        self.assertEqual([key for key in listed if key.startswith(b"filter.a.")], [])
         fp = os.path.join(self.repo, "f.txt")
         st = os.stat(fp)
         os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
-        self.assertEqual(module().git_filter_overrides(self.repo), ([], None))
+        self.assertEqual(module().git_filter_overrides(self.repo), before)
         self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
         ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
         self.assert_code(self.check(report(sha, self.claim(1, "NUL в имени", evidence=ev)), "--run"), 0, "совпало 1")

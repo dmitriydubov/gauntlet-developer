@@ -784,6 +784,115 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                 self.assertIsNone(self.judge("reviewer", command), command)
 
 
+class InstallDirectoryMode(unittest.TestCase):
+    """Revision 4.22.0, contract 9.6: `install -d` and `--directory` copy nothing and create every operand. Each
+    operand is what the command writes, as written; a refusal on one of them does not say that the path comes from a
+    substitution."""
+
+    VAR_HINT = "the written path comes from a variable or a substitution: spell the path out."
+    OWNER = "Human-owned files and the specification change only through the human."
+    FEATURES = "src/acceptanceTest/resources/features"
+    MODES = ("-d", "--directory", "--dir", "-d -m 755", "-m 755 -d", "-dv", "-vd", "-d -o root -g wheel", "--mode=755 -d")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.guard = load_guard()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="gauntlet-install-")
+        self.addCleanup(self.tmp.cleanup)
+        self.project = os.path.join(os.path.realpath(self.tmp.name), "service")
+        for rel, text in (("gauntlet/CLAUDE.md", "# kit\n"), (".claude/settings.json", "{}\n"), ("docs/x.md", "x\n"),
+                          ("src/main/java/x/Order.java", "package x; class Order {}\n"), ("src/test/java/T.java", "class T {}\n"),
+                          (self.FEATURES + "/order.feature", "Feature: order\n")):
+            kit.write(os.path.join(self.project, rel), text)
+        # a branch without a base to compare with: the specification is not frozen, the specifier may write it
+        subprocess.run(["git", "init", "-q", self.project], check=True, capture_output=True)
+        self.ctx = self.guard.Context(self.project)
+
+    def judge(self, agent, command):
+        return self.guard.bash_violation(agent, command, self.ctx, self.project)
+
+    def test_96_every_operand_of_the_directory_mode_is_written(self):
+        # the guard took the last operand for what install writes, in this mode as well
+        kept = "This command could modify {}, which the {} agent must not change. " + self.OWNER
+        read_only = "The {} is read-only: no file or git state changes. Report findings instead."
+        refused = (
+            ("main", "gauntlet/newdir /tmp/out", kept.format("gauntlet", "main")),
+            ("main", "gauntlet/hooks/new docs/newdir", kept.format("gauntlet", "main")),
+            ("main", ".claude/newdir docs/newdir /tmp/out", kept.format(".claude", "main")),
+            ("main", "docs/a gauntlet/a docs/b", kept.format("gauntlet", "main")),
+            ("hardener", "src/main/java/newdir src/test/java/newdir", kept.format("src/main", "hardener")),
+            ("hardener", "docs/newdir src/test/java/newdir",
+             "The hardener may only change files under src/test/, src/acceptanceTest/java/ (this command touches "
+             "docs/newdir)."),
+            ("specifier", f"src/test/java/newdir {self.FEATURES}/new",
+             f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+            ("reviewer", "docs/newdir /tmp/out", read_only.format("reviewer")),
+            ("checker", "src/test/java/newdir /tmp/out", read_only.format("checker")),
+        )
+        for mode in self.MODES:
+            for agent, operands, said in refused:
+                command = f"install {mode} {operands}"
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), said)
+        # every operand where the role may write: no refusal
+        for mode in self.MODES:
+            for agent, operands in (("main", "docs/a build/b /tmp/out"), ("main", "src/main/java/a src/test/java/b"),
+                                    ("hardener", "src/test/java/a src/acceptanceTest/java/b"),
+                                    ("specifier", f"{self.FEATURES}/a {self.FEATURES}/b"), ("reviewer", "/tmp/out/a /tmp/out/b")):
+                command = f"install {mode} {operands}"
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+
+    def test_96_without_the_directory_mode_install_writes_its_last_operand_as_before(self):
+        for agent, command in (("main", "install -m 644 gauntlet/CLAUDE.md /tmp/out"),
+                               ("main", "install gauntlet/CLAUDE.md .claude/settings.json docs/"),
+                               ("main", "install -D gauntlet/CLAUDE.md /tmp/out/a/b"),
+                               ("hardener", "install -m 644 src/main/java/x/Order.java src/test/java/Order.java"),
+                               ("hardener", "install -D docs/x.md src/test/java/a/b/x.md")):
+            with self.subTest(agent=agent, allowed=command):
+                self.assertIsNone(self.judge(agent, command), command)
+        for agent, command in (("main", "install -m 644 /tmp/x gauntlet/CLAUDE.md"), ("main", "install -t gauntlet /tmp/x"),
+                               ("main", "install -D /tmp/x gauntlet/a/b"), ("hardener", "install /tmp/x src/main/java/x/A.java")):
+            with self.subTest(agent=agent, refused=command):
+                self.assertIn(self.OWNER, self.judge(agent, command) or "")
+
+    def test_96_a_refusal_on_an_operand_of_the_directory_mode_carries_no_path_hint(self):
+        kept = "This command could modify {}, which the {} agent must not change. " + self.OWNER
+        for mode in self.MODES:
+            for agent, rest, said in (
+                ("main", "gauntlet/newdir $(echo x)", kept.format("gauntlet", "main")),
+                ("main", "gauntlet/newdir `echo x`", kept.format("gauntlet", "main")),
+                ("main", "docs/a gauntlet/newdir <(echo x)", kept.format("gauntlet", "main")),
+                ("main", "gauntlet/newdir$(echo x)", kept.format("gauntlet", "main")),
+                ("hardener", "src/main/java/newdir $(echo x)", kept.format("src/main", "hardener")),
+                ("specifier", "src/test/java/newdir $(echo x)",
+                 f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+            ):
+                command = f"install {mode} {rest}"
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), said)
+        # the hint stays where the path does come from a variable or a substitution ...
+        for agent, command in (("main", "install -d $(echo gauntlet)/x"), ("main", "D=gauntlet; install -d $D/x"),
+                               ("hardener", "install -d $D/x"), ("hardener", "install -d src/test/java/newdir $(echo x)"),
+                               ("specifier", "install --directory `echo x`/new")):
+            with self.subTest(agent=agent, hint=command):
+                self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
+        # ... and where the command copies: there the last word before the substitution is not what it writes
+        # (8.3.2); -d of cp is no directory mode
+        for agent, command in (("main", "install -m 644 /tmp/x gauntlet/CLAUDE.md $(echo x)"),
+                               ("main", "install /tmp/x gauntlet/CLAUDE.md`echo x`"),
+                               ("main", "cp -d /tmp/x gauntlet/CLAUDE.md $(echo x)"),
+                               ("specifier", "install /tmp/x src/test/java/T.java $(date)")):
+            with self.subTest(agent=agent, hint=command):
+                self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
+        # what the guard does not refuse in this mode it did not refuse before: a name outside the protected paths
+        for command in ("install -d local-alpha $(echo x)", "install --directory local-alpha docs/$(date +%s)"):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+
+
 class BackgroundLoggedRun(unittest.TestCase):
     """Revision 4.22.0, contract 9.5: stop_gate.py --run-logged in the shell background, a table of forms with the
     decision expected for each. `RUN` is the run as it is written in the foreground."""

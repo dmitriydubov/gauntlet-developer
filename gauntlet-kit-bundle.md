@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (235876 байт)
+- `gauntlet/hooks/guard.py` (236354 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -14223,6 +14223,8 @@ def token_needs_unresolved_hint(item, words, cwd, project, in_substituted):
     cmd = os.path.basename(words[0])
     if cmd not in ("cp", "mv", "ln", "install") or copy_arguments(cmd, words[1:])[1] is not None:
         return False
+    if cmd == "install" and install_directories(words[1:]):
+        return False                            # every operand is a target of its own, written out
     last = words[-1]
     if item == last:
         return True
@@ -16151,8 +16153,13 @@ def move_operands(args):
     return every_operand("mv", args)
 
 
+def install_directories(args):
+    """True for `install -d` / `--directory`: it copies nothing, every operand is a directory it creates."""
+    return any(flag == "d" or long_opt(flag, "--directory", 4) for flag in copy_arguments("install", args)[0])
+
+
 def install_destination(args):
-    return copy_destination("install", args)
+    return every_operand("install", args) if install_directories(args) else copy_destination("install", args)
 
 
 def rsync_destination(args):

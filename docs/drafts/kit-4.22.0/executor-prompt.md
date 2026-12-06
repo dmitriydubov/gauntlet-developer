@@ -6,8 +6,8 @@
 
 ## 0. Среда и правила agy
 
-- Модель Gemini 4 Carbon, уровень High (решение владельца 2026-12-06). Не режим `Orchestrator`; без `/learn`, `/swarm`, `run_workflow`,
-  `define_subagent`, `--dangerously-skip-permissions`.
+- Модель Gemini 4 Carbon, уровень High (решение владельца 2026-12-06). Не режим `Orchestrator`; без `/learn`,
+  `/swarm`, `run_workflow`, `define_subagent`, `--dangerously-skip-permissions`.
 - Ветка от `main` 4.21.0:
   `git fetch origin main claude/focused-bohr-ufeymy && git switch -c kit/release-4.22.0 origin/main`
   (`git rev-parse HEAD` — `d084fc2…`). Контракт читай из ветки, в `main` его нет:

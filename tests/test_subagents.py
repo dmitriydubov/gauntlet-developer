@@ -631,7 +631,8 @@ class Revision422WaitingProseTest(unittest.TestCase):
         ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
         for needle in ("`run_in_background`", "`nohup`", "`tail -F | grep`", "`sleep`",
                        "на переднем плане: результат приходит в том же вызове",
-                       "`exit code:`", "в выводе самой фоновой задачи", "отчёт, PR",
+                       "`exit code:`", "в выводе самой фоновой задачи",
+                       "Итог шага (коммит финала, отчёт, PR, «готово») — только после результата прогона.",
                        "не больше `3` раз подряд на одном дереве", "`CLAUDE_ENV_FILE`", "`session_id`",
                        "штамп `logged-green` или свой прогон Gradle",
                        "`NOT done`", "дождаться результата прогона всё равно нужно"):

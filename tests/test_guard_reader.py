@@ -475,10 +475,23 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
         ):
             with self.subTest(agent=agent, cmd=cmd):
                 self.assertIn(self.VAR_HINT, self.guard.bash_violation(agent, cmd, self.ctx, self.tmp.name) or "")
-        # Unchanged per 7.6.3: known path, read-only unexpanded_reason, and cd not followed
-        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("main", "cp /tmp/x gauntlet/CLAUDE.md", self.ctx, self.tmp.name) or "")
-        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("reviewer", "D=/tmp/out; cp /tmp/x $D/", self.ctx, self.tmp.name) or "")
-        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("main", "cd - && touch agents.md", self.ctx, self.tmp.name) or "")
+        # Unchanged per 7.6.3 (8.6.4): exact refusal text for known path, read-only unexpanded_reason, and cd not followed
+        for agent, cmd, expected in (
+            ("main", "cp /tmp/x gauntlet/CLAUDE.md",
+             "This command could modify gauntlet, which the main agent must not change. "
+             "Human-owned files and the specification change only through the human."),
+            ("reviewer", "D=/tmp/out; cp /tmp/x $D/",
+             "The reviewer is read-only: outside the project it writes only where the guard reads the path as written, "
+             "and $D/ holds a variable, a substitution or ~ whose value the same line may set. "
+             "Write the full path (/tmp/notes.txt, <clone>/src/...) or ./name after cd; else report findings instead."),
+            ("main", "cd - && touch agents.md",
+             "This command could modify AGENTS.md, which the main agent must not change. "
+             "Human-owned files and the specification change only through the human."),
+        ):
+            with self.subTest(unchanged_763=(agent, cmd)):
+                got = self.guard.bash_violation(agent, cmd, self.ctx, self.tmp.name)
+                self.assertEqual(got, expected)
+                self.assertNotIn(self.VAR_HINT, got)
         # 8.3.2: no hint on resolved target when substitution follows, hint when real destination went into substitution
         for cmd in (
             "rm gauntlet/CLAUDE.md $(cat /tmp/list)",

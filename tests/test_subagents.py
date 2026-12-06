@@ -650,6 +650,16 @@ class Revision422WaitingProseTest(unittest.TestCase):
         for needle in ("`stop_gate.py --run-logged`", "`run_in_background`", "блокировку файла живости"):
             self.assertIn(needle, app_c)
 
+    def test_reference_names_the_busy_liveness_file_and_the_live_pid_as_two_checks(self):
+        # contract 9.3.3: the hook does not find out who holds the liveness file. It checks that the file is busy, and
+        # - apart from that - that the process of the turn mark is alive; the text said the one held the other.
+        ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        for needle in ("только когда сошлись отдельные проверки: файл живости модуля занят (кто держит блокировку, хук "
+                       "не устанавливает), процесс с `pid` из метки очереди `.turn` жив, задача в метке связана с "
+                       "задачей хука, а сессия в метке",):
+            self.assertIn(needle, ref)
+        self.assertNotIn("держит живой процесс из метки", ref)
+
     def test_reference_human_files_section_mentions_inline_code_and_variable_paths(self):
         sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
         for needle in ("`python3 -c`", "`node -e`", "`ruby -e`", "`python3 - <<EOF`",

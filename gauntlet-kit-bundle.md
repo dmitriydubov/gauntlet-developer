@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (79114 байт)
+- `gauntlet/REFERENCE.md` (79232 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (118911 байт)
+- `gauntlet/hooks/stop_gate.py` (118822 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -3576,12 +3576,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   вернётся по завершении фоновой задачи. Stop-хук отпускает ход основного агента Claude Code без запуска второго Gradle
   (не больше `3` раз подряд на одном дереве; счётчик сбрасывают смена дерева и новый зелёный результат, полученный
   после первого отпуска на этом дереве, — штамп `--run-logged` по затронутым модулям или зелёный Gradle самого хука;
-  ранние выходы хука по прежним меткам `last-green` и `last-stop` счётчик отпусков не сбрасывают), только
-  когда блокировку файла живости модуля держит живой процесс из метки очереди `.turn`, задача в метке связана с задачей
-  хука, а сессия в метке (`GAUNTLET_SESSION_ID` из `CLAUDE_ENV_FILE`, который выставляет `session_start.sh`) совпадает с
-  `session_id` события; иначе (чужая сессия, запуск из терминала без переменной сессии, чужая задача, мёртвый процесс,
-  держатель без метки или четвёртый `Stop` подряд на том же дереве) идёт прежний путь — штамп `logged-green` или свой
-  прогон Gradle. Самодельные циклы ожидания на переднем плане (`tail -F | grep`, `timeout … tail`, циклы со `sleep`)
+  ранние выходы хука по прежним меткам `last-green` и `last-stop` счётчик отпусков не сбрасывают), только когда
+  сошлись отдельные проверки: файл живости модуля занят (кто держит блокировку, хук не устанавливает), процесс с `pid`
+  из метки очереди `.turn` жив, задача в метке связана с задачей хука, а сессия в метке (`GAUNTLET_SESSION_ID` из
+  `CLAUDE_ENV_FILE`, который выставляет `session_start.sh`) совпадает с `session_id` события; иначе (чужая сессия,
+  запуск из терминала без переменной сессии, чужая задача, мёртвый процесс, держатель без метки или четвёртый `Stop`
+  подряд на том же дереве) идёт прежний путь — штамп `logged-green` или свой прогон Gradle.
+  Самодельные циклы ожидания на переднем плане (`tail -F | grep`, `timeout … tail`, циклы со `sleep`)
   основному агенту запрещены: пока они идут, уведомления о фоновых задачах и сабагентах не приходят. Сабагентов шага
   (`specifier`, `hardener`, `reviewer`) основной агент запускает на переднем плане: результат приходит в том же вызове.
   Сабагент, который сам ждёт свой фоновый прогон, ход не заканчивает (`SubagentStop` удерживает ход кодом `2` при живом
@@ -21831,6 +21832,8 @@ def settle_live_releases(state, key, task, module):
 
 
 def pid_alive(pid):
+    """True when a process with this pid exists (one of another user too: PermissionError). The pid comes from the
+    turn mark, a file: a number that fits no pid (OverflowError, ValueError of os.kill) is no process."""
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
     try:
@@ -21838,7 +21841,7 @@ def pid_alive(pid):
         return True
     except PermissionError:
         return True
-    except OSError:
+    except (OSError, OverflowError, ValueError):
         return False
 
 
@@ -23008,24 +23011,14 @@ def hold_live_run(state, module):
             if dfd is not None:
                 os.close(dfd)
         if lfd is not None:
-            busy = (errno.EACCES, errno.EAGAIN, getattr(errno, "EWOULDBLOCK", errno.EAGAIN))
-            deadline = time.monotonic() + LIVE_LOCK_RETRY_S
-            while True:
-                try:
-                    fcntl.flock(lfd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-                    break
-                except OSError as e:
-                    if e.errno not in busy:
-                        os.close(lfd)
-                        lfd = None
-                        break
-                    if time.monotonic() >= deadline:
-                        os.close(lfd)
-                        lfd = None
-                        sys.stderr.write(f"gauntlet: {live_run_lock_file(state, module)} busy after "
-                                         f"{LIVE_LOCK_RETRY_S:g}s; running --run-logged without liveness lock\n")
-                        break
-                    time.sleep(0.02)
+            # tried again only while the file is busy (EAGAIN, EWOULDBLOCK: a probe holds it for a moment); EACCES
+            # or any other error will not pass by waiting - the run goes on without the lock and says why
+            why = flock_within(lfd, fcntl.LOCK_SH)
+            if why is not None:
+                os.close(lfd)
+                lfd = None
+                sys.stderr.write(f"gauntlet: no lock on {live_run_lock_file(state, module)} ({why}); running "
+                                 f"--run-logged without liveness lock\n")
     try:
         yield
     finally:

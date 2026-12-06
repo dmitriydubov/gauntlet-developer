@@ -2593,7 +2593,7 @@ spec = importlib.util.spec_from_file_location("sg", sg_path)
 sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)
 real = sg.fcntl
 def name_of(fd):
-    held = os.fstat(fd)
+    held = os.fstat(fd if isinstance(fd, int) else fd.fileno())
     for name in sorted(os.listdir(state)):
         try:
             if os.path.samestat(os.lstat(os.path.join(state, name)), held):
@@ -2657,14 +2657,16 @@ class LiveLoggedRun(StampCase):
             time.sleep(0.05)
         self.assertGreaterEqual(len(self.calls(p)), count, "Gradle did not start")
 
-    def stop_fast(self, p, first=True, session="s"):
+    def stop_fast(self, p, first=True, session="s", timeout=1):
+        """`timeout`: the seconds the hook gives its own Gradle. A test that expects that run to finish passes 60:
+        the first start of a wrapper the test has just written can take longer than a second."""
         ev = {"session_id": session, "hook_event_name": "Stop", "stop_hook_active": not first}
-        return p.hook(ev, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1")
+        return p.hook(ev, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", str(timeout))
 
-    def hardener_fast(self, p):
+    def hardener_fast(self, p, timeout=1):
         ev = {"session_id": "s", "hook_event_name": "SubagentStop", "agent_type": "hardener", "agent_id": "h1",
               "stop_hook_active": False}
-        return p.hook(ev, "--task", "mutationGate", "--max-attempts", "2", "--timeout", "1")
+        return p.hook(ev, "--task", "mutationGate", "--max-attempts", "2", "--timeout", str(timeout))
 
     def switched_gradlew(self, p, wrapper=None):
         """A green wrapper with two switches outside the tree. It waits while the file named by GAUNTLET_TEST_HOLD
@@ -2742,10 +2744,10 @@ class LiveLoggedRun(StampCase):
         """Stop of the main agent or SubagentStop of the hardener under FLOCK_WATCH, which has to answer within
         `wait` seconds: (exit code, stdout, stderr, the file of its flock calls)."""
         event = {"session_id": "s", "hook_event_name": hook, "stop_hook_active": False}
-        argv = ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1"]
+        argv = ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"]
         if hook == "SubagentStop":
             event.update(agent_type="hardener", agent_id="h1")
-            argv = ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "1"]
+            argv = ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "60"]
         process, calls = self.flock_watch(p, name, argv, event=event)
         try:
             out, err = process.communicate(timeout=wait)
@@ -3434,7 +3436,7 @@ class LiveLoggedRun(StampCase):
         self.assertEqual(self.releases(p, "s2"), 3)
         run2, hold2 = self.held_run(p, "gauntletFast", "ab-2", session="s2", module="a")
         calls_b = len(self.calls(p, "b/"))
-        r = self.stop_fast(p, first=True, session="s2")
+        r = self.stop_fast(p, first=True, session="s2", timeout=60)
         self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
         self.assertGreater(len(self.calls(p, "b/")), calls_b, "the fourth Stop did not run Gradle itself")
         self.finish(run2, hold2)
@@ -3464,7 +3466,7 @@ class LiveLoggedRun(StampCase):
         self.assertEqual(self.finish(run1, hold1)[0], 1)                     # red: no stamp, no new result
         self.assertEqual((self.stamps(p), self.releases(p)), ([], 3))
         run2, hold2 = self.held_run(p, "gauntletFast", "after-red-914")
-        r = self.stop_fast(p, first=True)
+        r = self.stop_fast(p, first=True, timeout=60)
         # the count is still three: the former path, and the gate's own Gradle is red
         self.assertEqual((r.returncode, self.release_number(r)), (2, None), r.stdout + r.stderr)
         self.assertIn("is RED (attempt 1/3)", r.stderr)
@@ -3600,6 +3602,54 @@ class LiveLoggedRun(StampCase):
                                  "the hook locked .probe or .live")
                 self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} \(")
                 self.finish(run, hold)
+
+
+    def test_931_only_a_busy_liveness_file_is_tried_again(self):
+        # 9.3.1 (Astra 6): EACCES stood among the errors of a busy file. A liveness file the run may not lock cost it
+        # the whole 2 s of tries, and stderr said "busy after 2s". Only EAGAIN and EWOULDBLOCK are a holder that may
+        # go; any other error is one try, the run goes on without the lock, and stderr gives the error.
+        for name in ("EACCES", "EIO", "ENOLCK"):
+            with self.subTest(error=name):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                log = os.path.join(self.tmp.name, "no-lock.log")
+                run, flocks = self.flock_watch(p, "931", ["--run-logged", "gauntletFast", "--log", log],
+                                               refuse=f".live:sh:{name}", GAUNTLET_SESSION_ID="s")
+                out, err = run.communicate(timeout=60)
+                self.assertEqual(run.returncode, 0, out + err)
+                self.assertEqual([row[1:] for row in self.flock_calls(flocks, ".live")], [("sh", name)],
+                                 "the liveness lock was tried again after an error that is no busy file")
+                self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*\.live \({re.escape(os.strerror(getattr(errno, name)))}\); "
+                                      r"running --run-logged without liveness lock$")
+                self.assertNotIn("busy after", err)
+                # the run held nothing: the gate takes its green stamp like that of any finished run
+                calls = len(self.calls(p))
+                r = self.stop_fast(p, first=True)
+                self.assertEqual((r.returncode, len(self.calls(p))), (0, calls), r.stdout + r.stderr)
+
+    def test_932_a_pid_no_process_can_have_is_no_live_run(self):
+        # 9.3.2 (Astra 5): the turn mark is a file anyone can write, and os.kill raises OverflowError for a number
+        # that fits no pid: the hook died with a traceback before the gate (exit code 1 - the turn ends unchecked).
+        # Such a number is no live process: the former path.
+        import fcntl
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        before = len(self.calls(p))
+        with open(sg.live_run_lock_file(state, "."), "w") as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_SH)               # a holder of the liveness file there is
+            for pid in (2 ** 31, 2 ** 32, 2 ** 64, 10 ** 30):
+                with self.subTest(pid=pid):
+                    self.assertFalse(sg.pid_alive(pid))
+                    kit.write(sg.stamp_turn_file(state, "."),
+                              json.dumps({"pid": pid, "task": "gauntletFast", "started": "12:00", "session": "s"}))
+                    for hook in (self.stop_fast, self.hardener_fast):
+                        r = hook(p, timeout=60)
+                        self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+                        self.assertNotIn("Traceback", r.stderr)
+        self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (79232 байт)
+- `gauntlet/REFERENCE.md` (79726 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (217430 байт)
+- `gauntlet/hooks/guard.py` (225914 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -3799,6 +3799,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   тексту команды, поэтому охраняемый путь или имя в нём даёт отказ независимо от того, пишет ли код: читай через
   `Read`/`Grep` (`cat`, `rg`, `sed -n`), пиши вне охраняемых путей через `Write`/`Edit`, а путь записи не прячь в
   переменную или подстановку.
+- Путь или имя команды, собранные подстановкой или переменной, guard не раскрывает: он сверяет текст команды и ловит
+  только явно названные охраняемые пути, поэтому путь записи и имя команды пиши целиком. Страховка от того, что сверка
+  пропустит, — проверка CI `gauntlet kit unchanged`.
 
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
@@ -12235,6 +12238,7 @@ def frozen_reason(rel):
 # ----------------------------------------------------------------------------- shell
 
 def command_violation(agent, command, ctx, cwd=None, agy=False):
+    expression = isinstance(command, Expression)        # the body of $(( ... )), from nested_violation
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
     reason = human_only(command, ctx, cwd)
     if reason:
@@ -12259,6 +12263,17 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
     hidden = unexpanded_redirect(neutral) if read_only else None
     if hidden:
         return unexpanded_reason(agent, hidden)
+    # A command whose name bash makes from a variable or a substitution: the guard does not know what runs, so no
+    # rule below that goes by the name of a command applies. The read-only roles are refused; for the others the
+    # whole command line is matched as text, like inline code.
+    made = None if expression else made_command_word(neutral, cwd, ctx.project)
+    if made:
+        if read_only:
+            return unexpanded_reason(agent, made) + " " + MADE_COMMAND_HINT
+        hit = next((p for p in protected if mentions(command, p)), None)
+        reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
+        if reason:
+            return reason + " " + MADE_COMMAND_HINT
     substituted = before_substitution(neutral)
     for segment, words, cwd in walk(segments_scoped(neutral), cwd, ctx.project):
         for target in redirect_targets(segment, cwd, ctx.project):
@@ -12317,23 +12332,25 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
                 add_hint = token_needs_unresolved_hint(word, words, cwd, ctx.project, in_sub)
                 return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         # What the tokens cannot tell is matched as text. Inline code (`python -c ...`): the whole command. A
-        # write whose path comes from a variable or after a cd the hook could not follow: the whole command
-        # outside quotes - the value may be set anywhere in it. A write that names no path at all, takes its
-        # paths from a pipe (`git pull`, `... | xargs rm`) or names a file that does not exist yet, which the
-        # tokens leave out (`mv /tmp/x AGENTS.md`, `dd of=.mcp.json`): its own statement - a neighbour that only
-        # reads gauntlet/ is not its target.
+        # write whose path comes from a variable, whose words go on into a substitution (the segment ends where
+        # `$(`, a backtick, `<(` or `>(` starts, so what follows is not among its words) or that runs after a cd
+        # the hook could not follow: the whole command outside quotes - the value may be set, and the path may go
+        # on, anywhere in it - and the words of the same command after the substitution, whatever their quotes.
+        # A write that names no path at all, takes its paths from a pipe (`git pull`, `... | xargs rm`) or names
+        # a file that does not exist yet, which the tokens leave out (`mv /tmp/x AGENTS.md`, `dd of=.mcp.json`):
+        # its own statement - a neighbour that only reads gauntlet/ is not its target.
         hint = ""
         if inline_code(words):
             text = command
             hint = " " + INLINE_CODE_HINT
-        elif unresolvable(segment) or not known(cwd):
+        elif unresolvable(segment) or in_sub or not known(cwd):
             text = without_gradle_tasks(QUOTED.sub("''", command))
-            if unresolvable(segment):
-                hint = " " + UNRESOLVED_PATH_HINT
-        elif in_sub or not tokens or XARGS.search(segment) or unseen(words, cwd):
-            text = without_gradle_tasks(QUOTED.sub("''", next((s for s in statements if segment in s), command)))
             if in_sub:
+                text += " " + " ".join(substituted[segment])    # its own words after the substitution, quoted or not
+            if unresolvable(segment) or in_sub:
                 hint = " " + UNRESOLVED_PATH_HINT
+        elif not tokens or XARGS.search(segment) or unseen(words, cwd):
+            text = without_gradle_tasks(QUOTED.sub("''", next((s for s in statements if segment in s), command)))
         else:
             continue
         hit = next((p for p in protected if mentions(text, p)), None)
@@ -12345,6 +12362,11 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
             or XARGS.search(segment) else None
         if reason:
             return reason + hint
+        if in_sub and scope:
+            # a role with a scope: the text match knows the protected paths, not the scope - and what follows the
+            # substitution may lie outside it. Refused like a path from a variable, whatever the text names.
+            return (f"The {agent} may only change files under {', '.join(scope)} (the words of this command go on "
+                    f"into a substitution, and the guard does not know what it writes). {UNRESOLVED_PATH_HINT}")
     return None
 
 
@@ -13908,6 +13930,98 @@ INLINE_CODE_HINT = (
     "the protected paths, use the file write or edit tool."
 )
 UNRESOLVED_PATH_HINT = "the written path comes from a variable or a substitution: spell the path out."
+MADE_COMMAND_HINT = ("the name of this command comes from a variable or a substitution, so the guard cannot tell what "
+                     "it runs: write the command's name out.")
+ASSIGNMENT_WORD = re.compile(r"\w+(?:\[[^\]]*\])?\+?=")       # X=..., X+=..., arr[0]=...: a value, no command
+FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")           # the word after it is the command find runs
+
+
+class Expression(str):
+    """The body of $(( ... )): an arithmetic expression, where a variable is a number and no command word."""
+
+
+def command_words(piece):
+    """The words of a simple command from its command word on, as they are written: after what words_of passes
+    (wrappers, keywords, X=... assignments; redirections are no words), the other assignments (arr[0]=..., X+=...)
+    and `eval`, whose first operand is the command word of the code it runs. [] when the piece has no command word."""
+    words = words_of(piece)
+    while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
+        words = words_of(shlex.join(words[1:]))         # the wrappers and keywords that follow
+    return words
+
+
+def made_command_word(neutral, cwd, project):
+    """The first command word of the neutralised command line that bash makes from a variable or a substitution, as
+    the guard reads it - `$TOOL x`, `"$X" x`, `${X:-cp} x`, `$(echo cp) x`, `` `echo cp` x ``, `c$(printf p) x` -,
+    or None. The command lines inside ( ... ), $( ... ), backticks, <( ... ) and >( ... ) are read as well.
+    No command word: the value of an assignment (`X=$(...)`, `X=a$(...)b cmd`, `arr=($X $(...))`), an argument
+    (`echo $(date)`, `cp a $D`), an arithmetic expression (`$(( $X + 1 ))`, `(( $X > 1 ))`), the words of
+    `[[ ... ]]` and a variable whose value the guard knows (expand: $CLAUDE_PROJECT_DIR, $PWD)."""
+    frames = []                         # for each open ( $( `: the state of the command line around it
+    named = inert = value = test = False
+    # named: the simple command being read has its command word; inert: an expression, an array or a group of
+    # `[[ ]]` - no commands; value: the word of an assignment goes on; test: inside `[[ ... ]]`
+    last, backtick = 0, False
+    for m in [*separators(neutral), None]:
+        if m and not unescaped(neutral, m.start()):
+            continue                            # \( \) \; are characters of a word: find . \( ... \) -exec ... \;
+        piece = neutral[last:m.start()] if m else neutral[last:]
+        sep = m.group(0) if m else ""
+        tick_opens = sep == "`" and not backtick
+        substitution = sep == "$(" or tick_opens
+        if value:
+            # the word of an assignment goes on after the substitution that is its value: X=$(a)b, X=$(a)$(b)
+            piece = piece[re.match(r"\S*", piece).end():]
+            value = substitution and not piece
+        glued = piece[-1:].strip() != ""        # the last word of the piece goes on into what the separator opens
+        assigned = glued and ASSIGNMENT_WORD.match(piece.split()[-1])
+        if test:
+            if "]]" in piece.split():
+                test, named = False, True
+        elif not (inert or named or value):
+            words = command_words(piece)
+            if words:
+                if unresolvable(expand(words[0], cwd, project)):
+                    return words[0]
+                if substitution and glued and len(words) == 1:
+                    return words[0] + "$( ... )"                # c$(printf p): the name goes on into the substitution
+                if substitution and os.path.basename(words[0]) == "find" and (
+                        words[-1] in FIND_RUNS or glued and words[-2] in FIND_RUNS):
+                    return "$( ... )"                           # find ... -exec $(...): the command find runs
+                named = True
+                test = words[0] == "[[" and "]]" not in piece.split()
+            elif substitution:
+                if not assigned:
+                    return "$( ... )"                           # the substitution is the name
+                value = True
+        if sep in ("$(", "(") or tick_opens:
+            arithmetic = sep != "`" and neutral.startswith("(", m.end()) and arithmetic_at(neutral, m.end() - 1)
+            if tick_opens:
+                goes_on, within = True, False
+            elif sep == "$(":
+                goes_on, within = True, arithmetic
+            elif inert or test:
+                goes_on, within = True, True                    # a ( that groups inside an expression, an array, [[ ]]
+            elif m.start() and neutral[m.start() - 1] in "<>":
+                goes_on, within = True, False                   # <( ... ), >( ... )
+            elif assigned and ASSIGNMENT_WORD.fullmatch(piece.split()[-1]):
+                goes_on, within = True, True                    # arr=( ... ), arr+=( ... )
+            else:
+                # (( ... )) or a subshell - and the () of a function definition: what follows is a new command
+                goes_on, within = False, arithmetic
+            frames.append((named, inert, value, test, goes_on))
+            named, inert, value, test = False, within, False, False
+        elif sep == ")" or sep == "`":
+            was_named, inert, value, test, goes_on = frames.pop() if frames else (False, False, False, False, False)
+            named = was_named and goes_on       # the simple command around a substitution goes on after it
+            value = value and goes_on
+        elif not test:
+            named = value = False
+        if sep == "`":
+            backtick = not backtick
+        if m:
+            last = m.end()
+    return None
 
 
 def token_needs_unresolved_hint(item, words, cwd, project, in_substituted):
@@ -14351,7 +14465,8 @@ def command_substitutions(command):
             i = ansi_c_end(command, i + 2) - 1
         elif command.startswith("$(", i):
             end = substitution_end(command, i + 2)
-            bodies.append(command[i + 2:end - 1])
+            arithmetic = command.startswith("(", i + 2) and arithmetic_at(command, i + 1)
+            bodies.append((Expression if arithmetic else str)(command[i + 2:end - 1]))
             i = end - 1
         elif c == "`":
             end = backtick_end(command, i + 1)
@@ -15980,16 +16095,37 @@ def unexpanded_redirect(neutral):
 
 
 def before_substitution(neutral):
-    """The simple commands of the neutralised command line whose words go on into a command substitution: segments()
-    ends `cp /tmp/x $(echo dir)/A.java` where the substitution starts, so the destination is not among its words."""
-    found, last, backtick = set(), 0, False
-    for m in separators(neutral):
-        sep = m.group(0)
-        if sep == "$(" or (sep == "`" and not backtick):
-            found.add(neutral[last:m.start()])
+    """The simple commands of the neutralised command line whose words go on into a substitution - $( ... ),
+    backticks, $(( ... )), and a process substitution <( ... ) or >( ... ): segments() ends
+    `cp /tmp/x $(echo dir)/A.java` where the substitution starts, so the destination is not among its words.
+    Each such segment with the words of the same simple command that follow its substitutions, quotes removed:
+    in `cp /tmp/x$(...) 'dir/A.java'` the destination is written out, and no segment of its own."""
+    found, frames, current, last, backtick = {}, [], None, 0, False
+    for m in [*separators(neutral), None]:
+        piece = neutral[last:m.start()] if m else neutral[last:]
+        sep = m.group(0) if m else ""
+        if current is not None:
+            try:
+                found[current] += shlex.split(piece, posix=True)
+            except ValueError:
+                found[current] += piece.split()
+        tick_opens = sep == "`" and not backtick
+        if sep == "$(" or tick_opens or (sep == "(" and neutral[m.start() - 1:m.start()] in ("<", ">")):
+            current = piece if current is None else current
+            found.setdefault(current, [])
+            frames.append(current)
+            current = None
+        elif sep == "(":
+            frames.append(None)
+            current = None
+        elif sep == ")" or sep == "`":
+            current = frames.pop() if frames else None
+        else:
+            current = None
         if sep == "`":
             backtick = not backtick
-        last = m.end()
+        if m:
+            last = m.end()
     return found
 
 

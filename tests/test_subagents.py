@@ -637,6 +637,12 @@ class Revision422WaitingProseTest(unittest.TestCase):
                        "`exit code:`", "not to the Gradle log"):
             self.assertIn(needle, hardener)
 
+    def test_reference_human_files_section_mentions_inline_code_and_variable_paths(self):
+        sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
+        for needle in ("`python3 -c`", "`node -e`", "`ruby -e`", "`python3 - <<EOF`",
+                       "`Read`", "`Grep`", "`Write`", "`Edit`", "переменную или подстановку"):
+            self.assertIn(needle, sec3)
+
 
 if __name__ == "__main__":
     unittest.main()

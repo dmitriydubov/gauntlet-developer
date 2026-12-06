@@ -429,5 +429,57 @@ class UnreadableCommand(unittest.TestCase):
         self.assertIn("could modify gauntlet", reason or "")
 
 
+class InlineCodeAndVariableRefusalHints(unittest.TestCase):
+    """Revision 4.22.0, item 2: guard refusal hints on inline code and unresolved written paths."""
+
+    INLINE_HINT = (
+        "inline code is judged by its whole text: a protected path or name anywhere in it is a refusal, whatever it "
+        "really writes. To read, use the Read or Grep tool (or `cat`, `rg`, `sed -n`); to write a file outside the "
+        "protected paths, use the Write or Edit tool"
+    )
+    VAR_HINT = "the written path comes from a variable or a substitution: spell the path out"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.guard = load_guard()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="gauntlet-hints-")
+        self.addCleanup(self.tmp.cleanup)
+        kit.write(os.path.join(self.tmp.name, "gauntlet", "CLAUDE.md"), "# kit\n")
+        self.ctx = self.guard.Context(self.tmp.name)
+
+    def test_inline_code_and_heredoc_refusals_carry_the_hint_and_owner_text(self):
+        for cmd in (
+            "python3 -c \"print(open('gauntlet/CLAUDE.md').read())\"",
+            "node -e \"console.log(require('fs').readFileSync('.claude/settings.json','utf8'))\"",
+            "ruby -e \"puts File.read('gauntlet/CLAUDE.md')\"",
+            "python3 - <<'EOF'\nprint(open('gauntlet/CLAUDE.md').read())\nEOF",
+            "python3 <<EOF\nprint(open('gauntlet/CLAUDE.md').read())\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                r = self.guard.bash_violation("main", cmd, self.ctx, self.tmp.name)
+                self.assertIn("Human-owned files and the specification change only through the human.", r or "")
+                self.assertIn(self.INLINE_HINT, r or "")
+        uc = self.guard.bash_violation("main", "python3 -c \"open('~/.env').read()\"", self.ctx, self.tmp.name)
+        self.assertIn("Do not touch it.", uc or "")
+        self.assertIn(self.INLINE_HINT, uc or "")
+
+    def test_variable_and_substitution_refusals_carry_spell_the_path_out_where_specified(self):
+        for agent, cmd in (
+            ("main", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
+            ("main", "cp gauntlet/CLAUDE.md $(mktemp -d)/"),
+            ("main", "cp ~/.env $D/"),
+            ("hardener", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
+            ("specifier", "D=/tmp/out; cp gauntlet/CLAUDE.md `mktemp -d`/"),
+        ):
+            with self.subTest(agent=agent, cmd=cmd):
+                self.assertIn(self.VAR_HINT, self.guard.bash_violation(agent, cmd, self.ctx, self.tmp.name) or "")
+        # Unchanged per 7.6.3: known path, read-only unexpanded_reason, and cd not followed
+        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("main", "cp /tmp/x gauntlet/CLAUDE.md", self.ctx, self.tmp.name) or "")
+        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("reviewer", "D=/tmp/out; cp /tmp/x $D/", self.ctx, self.tmp.name) or "")
+        self.assertNotIn(self.VAR_HINT, self.guard.bash_violation("main", "cd - && touch agents.md", self.ctx, self.tmp.name) or "")
+
+
 if __name__ == "__main__":
     unittest.main()

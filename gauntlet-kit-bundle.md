@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (225914 байт)
+- `gauntlet/hooks/guard.py` (235876 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -12253,7 +12253,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
     neutral = QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
     if not agy:
-        bg_reason = logged_run_background_violation(neutral)
+        bg_reason = logged_run_background_violation(command)
         if bg_reason:
             return bg_reason
     statements = STATEMENT_END.split(neutral)
@@ -13325,26 +13325,217 @@ def is_logged_run(words):
             and any(long_opt(a, "--run-logged", 4) for a in words[1:]))
 
 
-def logged_run_background_violation(neutral):
-    segs = segments(neutral)
-    if not any(is_logged_run(words_of(s)) for s in segs):
-        return None
-    for s in segs:
+SEARCH_PROGRAMS = frozenset({"rg", "grep", "egrep", "fgrep", "zgrep", "ag", "ack"})     # and `git grep`: they run nothing
+LIST_OPENERS = frozenset({"{", "if", "while", "until", "for", "select", "case"})        # a compound command starts ...
+LIST_CLOSERS = frozenset({"}", "fi", "done", "esac"})                                   # ... and ends
+LIST_WORDS = frozenset({"then", "else", "elif", "do", "!", "time"})                     # a command follows them
+
+
+def starts_logged_run(words):
+    """The simple command starts stop_gate.py --run-logged: the option stands after the word of the script - the
+    program itself or an operand of the program that runs it (python3, behind any wrapper). A word whose file name
+    comes from a variable or a substitution may be the script: with it the option counts from `--run-` on (`--run`
+    alone is an option of other tools). A program that searches (rg, grep, git grep) runs nothing: there the script
+    and the option are what it looks for, and what it looks in."""
+    if not words:
+        return False
+    program = os.path.basename(words[0])
+    if program in SEARCH_PROGRAMS or program == "git" and git_subcommand(words[1:]) == "grep":
+        return False
+    script = made = False
+    for word in words:
+        if script and long_opt(word, "--run-logged", 4) or made and long_opt(word, "--run-logged", 6):
+            return True
+        name = os.path.basename(word)
+        script = script or name == "stop_gate.py"
+        made = made or unresolvable(name)
+    return False
+
+
+def substitutions_apart(command):
+    """(the command line with every substitution written as one `$___` of the same length, [(its body, True for a
+    process substitution)]): $( ... ), backticks, <( ... ) and >( ... ), unquoted or inside double quotes. What a
+    substitution runs is a command line of its own; in the line it stands in it is a part of a word, so the words
+    of a command go on after it, and its ; & | ( ) end nothing there."""
+    out, bodies = [], []
+    i, n, quote = 0, len(command), None
+    while i < n:
+        c = command[i]
+        end = None
+        if quote == "'":
+            if c == "'":
+                quote = None
+        elif c == "\\":
+            out.append(command[i:i + 2])        # an escaped character, also inside double quotes
+            i += 2
+            continue
+        elif quote is None and command.startswith("$'", i):
+            end = min(ansi_c_end(command, i + 2), n)
+            out.append(command[i:end])
+            i = end
+            continue
+        elif command.startswith("$(", i) or quote is None and command.startswith(("<(", ">("), i):
+            end = min(substitution_end(command, i + 2), n)
+            closed = command[end - 1:end] == ")" and end > i + 2
+            bodies.append((command[i + 2:end - 1] if closed else command[i + 2:end], c != "$"))
+        elif c == "`":
+            end = min(backtick_end(command, i + 1), n)
+            closed = command[end - 1:end] == "`" and end > i + 1
+            # the shell removes one level of backslashes before it runs the body
+            bodies.append((re.sub(r"\\([`$\\])", r"\1", command[i + 1:end - 1] if closed else command[i + 1:end]), False))
+        elif c == '"':
+            quote = None if quote == '"' else '"'
+        elif c == "'" and quote is None:
+            quote = "'"
+        if end is None:
+            out.append(c)
+            i += 1
+        else:
+            out.append("$" + "_" * (end - i - 1))
+            i = end
+    return "".join(out), bodies
+
+
+def neutralised(command):
+    """The command line with the characters that are text inside quotes written as _; every offset stays."""
+    return QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
+
+
+def run_words(piece):
+    """The words of a simple command; `coproc` takes its command like a wrapper does, a compound one after a name."""
+    words = words_of(piece)
+    while words and words[0] == "coproc":
+        named = len(words) > 2 and words[2] in LIST_OPENERS and words[1] not in LIST_OPENERS
+        words = words_of(shlex.join(words[2 if named else 1:]))
+    return words
+
+
+def carried_code(piece):
+    """The command lines a simple command hands on to run: the code of another shell (bash -c, su -c, find -exec),
+    of eval, and a program a shell reads from a here-string or a heredoc."""
+    return shell_payloads(run_words(piece)) + stdin_programs(piece)
+
+
+def holds_logged_run(code, depth=0):
+    """True when this piece of a command line starts stop_gate.py --run-logged anywhere in it: as a command of its
+    own, in the code a command hands on (carried_code), in a program piped into a shell, in a substitution. In code
+    nested deeper than the reader follows the text decides: the option is there or it is not."""
+    if depth > 8:
+        return "--run-" in code
+    code = shell_code(code)
+    flat, bodies = substitutions_apart(code)
+    neutral = neutralised(flat)
+    last = 0
+    for m in [*separators(neutral), None]:
+        if m and not unescaped(neutral, m.start()):
+            continue                            # \( \) \; are characters of a word
+        end = m.start() if m else len(neutral)
+        if starts_logged_run(run_words(neutral[last:end])):
+            return True
+        if any(holds_logged_run(inner, depth + 1) for inner in carried_code(code[last:end])):
+            return True
+        if m:
+            last = m.end()
+    return any(holds_logged_run(inner, depth + 1) for inner in [body for body, _ in bodies] + piped_shell_code(code))
+
+
+def logged_run_background_violation(command):
+    """The refusal of stop_gate.py --run-logged that the shell would leave running behind the command line, or None.
+    The run is behind it when the list it stands in ends with & - the whole list: `a && b &`, `a || b &`, a pipeline,
+    a group `{ ...; } &`, a subshell `( ... ) &`, an if / while / for / case command, at the nesting level of that & -
+    and when it is the command of `coproc`, of nohup or of setsid. The run counts wherever the job holds it
+    (holds_logged_run). `|&` is a pipe, `;&` ends a case clause; a job without the run - `sleep 5 & RUN`,
+    `./server.sh & disown; RUN` - refuses nothing. What a substitution, a nested shell or eval runs is a command line
+    of its own and is judged as one by command_violation; a process substitution - here.
+    When the compound commands of the line do not pair up, the reader does not know where its lists start, and
+    every & after the run counts."""
+    flat, bodies = substitutions_apart(command)
+    for body, process in bodies:
+        reason = logged_run_background_violation(shell_code(body)) if process else None
+        if reason:
+            return reason
+    neutral = neutralised(flat)
+    jobs, background, disowned, lost = [], [], [], False    # jobs: (start, end, what leaves it running)
+    frames = [[0, None, None]]      # per open ( or compound command: [where its list starts, ( or the keyword, coproc]
+    last, test, joined = 0, False, False
+    for m in [*separators(neutral), None]:
+        if m and not unescaped(neutral, m.start()):
+            continue                            # \( \) \; are characters of a word
+        end = m.start() if m else len(neutral)
+        piece, sep = neutral[last:end], m.group(0) if m else ""
+        tokens = piece.split()
         seen = []
-        words = words_of(s, seen)
-        if is_logged_run(words):
-            bg_wrap = next((w for w in seen if w in ("nohup", "setsid")), None)
-            if bg_wrap:
-                return LOGGED_RUN_BG_REASON.format(bg_wrap)
+        words = words_of(piece, seen)
+        wrapper = next((w for w in seen if w in ("nohup", "setsid")), None)
+        if wrapper and (starts_logged_run(words)
+                        or any(holds_logged_run(code) for code in carried_code(command[last:end]))):
+            return LOGGED_RUN_BG_REASON.format(wrapper)
         if words and words[0] == "disown":
-            return LOGGED_RUN_BG_REASON.format("disown")
-    for stmt in STATEMENT_END.split(neutral):
-        last = 0
-        for m in separators(stmt):
-            if m.group(0) == "&" and stmt[m.start() - 1:m.start()] != ";":
-                if any(is_logged_run(words_of(s)) for s in segments(stmt[last:m.start()])):
-                    return LOGGED_RUN_BG_REASON.format("&")
-                last = m.end()
+            disowned.append(last)
+        coproc = None
+        if test:                                # the words of [[ ... ]]: no command, no keyword
+            test = "]]" not in tokens
+        else:
+            k = 0
+            while k < len(tokens):
+                token = tokens[k]
+                if token == "coproc" and coproc is None:
+                    coproc = last
+                    if tokens[k + 2:k + 3] and tokens[k + 2] in LIST_OPENERS and tokens[k + 1] not in LIST_OPENERS:
+                        k += 1                  # coproc NAME { ...; }
+                elif token in LIST_CLOSERS:
+                    if frames[-1][1] in (None, "("):
+                        lost = True
+                    else:
+                        held = frames.pop()[2]
+                        if held is not None:
+                            jobs.append((held, end, "coproc"))
+                elif token in LIST_OPENERS:
+                    frames.append([last, token, coproc])
+                    coproc = None
+                elif token == "time" and tokens[k + 1:k + 2] == ["-p"]:
+                    k += 1
+                elif token not in LIST_WORDS:
+                    break
+                k += 1
+            rest = tokens[k:]
+            if coproc is not None and not (sep == "(" and len(rest) <= 1):
+                jobs.append((coproc, end, "coproc"))        # coproc and a simple command
+                coproc = None
+            if rest[:1] == ["function"] and "{" in rest[2:4]:
+                frames.append([last, "{", None])            # function name { ...; }
+            test = rest[:1] == ["[["] and "]]" not in rest
+        if tokens:
+            joined = False
+        if sep == "(":
+            frames.append([m.end(), "(", coproc])           # a subshell, the () of a function, a case pattern, (( ))
+        elif sep == ")":
+            while len(frames) > 1 and frames[-1][1] != "(":
+                frames.pop()                    # the words of an array or of a pattern are no commands
+            if len(frames) > 1:
+                held = frames.pop()[2]
+                if held is not None:
+                    jobs.append((held, m.end(), "coproc"))
+            else:
+                lost = True
+        elif sep in ("&&", "||", "|"):
+            joined = True                       # the list goes on, on the next line as well
+        elif sep == "&" and neutral[m.start() - 1:m.start()] not in ("|", ";"):     # |& is a pipe, ;& ends a case clause
+            jobs.append((frames[-1][0], m.start(), "&"))
+            background.append(m.start())
+            frames[-1][0] = m.end()
+        elif sep == ";" or sep == "\n" and not joined:
+            if not test:
+                frames[-1][0] = m.end()
+        if m:
+            last = m.end()
+    if (lost or len(frames) > 1) and background:
+        jobs.append((0, background[-1], "&"))
+    for start, end, how in jobs:
+        if holds_logged_run(command[start:end]):
+            if how == "&" and any(at > end for at in disowned):
+                how = "disown"
+            return LOGGED_RUN_BG_REASON.format(how)
     return None
 
 

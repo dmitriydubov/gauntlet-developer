@@ -12,6 +12,7 @@ The files a redirection writes are compared with bash the same way: every file b
 import importlib.util
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -527,11 +528,14 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
         base = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
         for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
             self.assertIsNone(self.guard.bash_violation(agent, base, self.ctx, self.tmp.name), agent)
-            for cmd in (f"{base} &", f"nohup {base}", f"setsid {base}", f"{base} & disown", f"{base} ; disown"):
+            for cmd in (f"{base} &", f"nohup {base}", f"setsid {base}", f"{base} & disown"):
                 with self.subTest(agent=agent, bg=cmd):
                     r = self.guard.bash_violation(agent, cmd, self.ctx, self.tmp.name)
                     self.assertIsNotNone(r, cmd)
                     self.assertIn("run_in_background", r)
+            # contract 9.5.2: a disown with no background job that holds the run refuses nothing - the run of
+            # `RUN ; disown` is over, in the foreground, before disown is read
+            self.assertIsNone(self.guard.bash_violation(agent, f"{base} ; disown", self.ctx, self.tmp.name), agent)
 
 
 class SubstitutedWritesAndCommandWords(unittest.TestCase):
@@ -778,6 +782,228 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                 continue
             with self.subTest(agent="reviewer", allowed=command):
                 self.assertIsNone(self.judge("reviewer", command), command)
+
+
+class BackgroundLoggedRun(unittest.TestCase):
+    """Revision 4.22.0, contract 9.5: stop_gate.py --run-logged in the shell background, a table of forms with the
+    decision expected for each. `RUN` is the run as it is written in the foreground."""
+
+    RUN = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
+    REFUSED = "Running stop_gate.py --run-logged in the shell background ({}) is refused: "
+    # (the command, what the refusal names as the way into the background - or None for no refusal)
+    TABLE = (
+        # the foreground
+        ("RUN", None), ("RUN && echo ok", None), ("RUN || echo red", None), ("RUN; echo done", None),
+        ("( RUN )", None), ("{ RUN; }", None), ("(cd . && RUN)", None), ("RUN &&\n echo ok", None),
+        ("if true; then RUN; fi", None), ("if RUN; then echo green; else echo red; fi", None),
+        ("for i in 1; do RUN; done", None), ("while ! RUN; do sleep 5; done", None),
+        ('case "$1" in fast) RUN ;; *) echo no ;; esac', None), ('case "$1" in fast) RUN ;& *) echo ;; esac', None),
+        ("bash -c 'RUN'", None), ('sh -c "RUN"', None), ('eval "RUN"', None), ("eval RUN", None),
+        ("RUN > /tmp/run.log 2>&1", None), ("RUN &> /tmp/run.log", None), ("RUN >& /tmp/run.log", None),
+        ("{ RUN; } &>/tmp/run.log", None), ("RUN > /tmp/run.log 2>&1; tail -5 /tmp/run.log", None),
+        ("X=gauntlet/hooks/stop_gate.py; python3 $X --run-logged gauntletFast", None),
+        ("for t in gauntletFast gauntlet; do python3 gauntlet/hooks/stop_gate.py --run-logged $t; done", None),
+        # a pipe with stderr is no background
+        ("RUN |& tail -3", None), ("RUN 2>&1 | tail -3", None), ("RUN |& tee /tmp/run.log | tail -3", None),
+        ("{ RUN; } 2>&1 | tail -3", None), ("RUN |&\n tail -3", None),
+        # another job in the background, the run in the foreground - with a disown of that other job as well
+        ("sleep 5 & RUN", None), ("./server.sh & disown; RUN", None), ("RUN; ./server.sh & disown", None),
+        ("sleep 1 & disown; RUN", None), ("RUN ; disown", None), ("sleep 1 & RUN; wait", None),
+        ("( sleep 1 & ) ; RUN", None), ("{ sleep 1 & } ; RUN", None), ("true & false & RUN", None),
+        ("sleep 3 &\nRUN", None), ("( sleep 5 & RUN )", None), ("sleep 1 & { RUN; }", None), ("sleep 1 & ( RUN )", None),
+        ("true && sleep 1 & RUN", None), ("sleep 1 & PID=$!; RUN; kill $PID", None), ("RUN; echo \"exit=$?\" &", None),
+        ("if true; then sleep 1 & fi; RUN", None), ("for i in 1 2; do sleep 1 & done; RUN", None),
+        ("while read l; do echo $l & done < /tmp/x; wait; RUN", None), ("sleep 1 & if true; then RUN; fi", None),
+        ("case x in a) sleep 1 & ;; b) echo ;; esac; RUN", None), ('case "$1" in fast) sleep 1 & ;; *) RUN ;; esac', None),
+        ("f() { sleep 1 & }; f; RUN", None), ("function f { sleep 1 & }; RUN", None), ("[[ -f x ]] & RUN", None),
+        ("(( 1 )) & RUN", None), ("arr=(a b c); sleep 1 & RUN", None), ("(cd web && npm start &) ; RUN", None),
+        ("nohup ./server.sh > /tmp/s.log 2>&1 & RUN", None), ("RUN; nohup ./gradlew bootRun > /tmp/app.log 2>&1 &", None),
+        ("./gradlew bootRun > /tmp/app.log 2>&1 & echo $! > /tmp/app.pid; RUN", None),
+        ("find . -name x -exec echo {} \\; & RUN", None), ("RUN; find . \\( -name a -o -name b \\) -print &", None),
+        ("diff <(sleep 1 &) /tmp/x; RUN", None), ('echo "$(sleep 1 &)"; RUN', None), ('eval "sleep 1 &"; RUN', None),
+        ("bash <<'EOF'\nsleep 1 &\nRUN\nEOF", None), ("coproc cat; RUN", None), ("coproc cat && RUN", None),
+        ("coproc CAT { cat; }; RUN", None), ("coproc SRV { ./server.sh; } ; RUN ; kill $SRV_PID", None),
+        # the run inside a compound command that has ended, then another job in the background
+        ("{ RUN; }; sleep 1 &", None), ("( RUN ); sleep 1 &", None), ("if true; then RUN; fi; sleep 1 &", None),
+        ("while false; do RUN; done; sleep 1 &", None), ("until true; do RUN; done; sleep 1 &", None),
+        ("for i in 1; do RUN; done; sleep 1 &", None), ("select x in a; do RUN; break; done; sleep 1 &", None),
+        ("case x in x) RUN ;; esac; sleep 1 &", None), ("f() { echo; }; RUN; sleep 1 &", None),
+        ("function f { echo; }; RUN; sleep 1 &", None), ("if true; then { RUN; }; fi; sleep 1 &", None),
+        ("if false; then :; else { RUN; }; fi; sleep 1 &", None), ("for i in 1; do { RUN; }; done; sleep 1 &", None),
+        ("if false; then :; elif { true; }; then RUN; fi; sleep 1 &", None), ("! { RUN; }; sleep 1 &", None),
+        ("time { RUN; }; sleep 1 &", None), ("time -p { RUN; }; sleep 1 &", None),
+        ("[[ a == b || c == d ]]; RUN; sleep 1 &", None), ("[[ a == b\n|| c == d ]]; RUN; sleep 1 &", None),
+        ("arr=(if then { ); RUN; sleep 1 &", None), ("arr=(if then { ); sleep 1 & RUN", None),
+        ("RUN\nsleep 1 &", None), ("RUN && echo ok\nsleep 1 &", None), ("RUN && ( sleep 1 & )", None),
+        ("RUN && { sleep 1 & }", None),
+        # the script and the option as arguments of a program that searches; the option before the script
+        ("rg -- --run-logged gauntlet/hooks/stop_gate.py &", None),
+        ("grep -n -- --run-logged gauntlet/hooks/stop_gate.py | head -5 &", None),
+        ("rg -e stop_gate.py -e --run-logged gauntlet/ &", None),
+        ("grep -rn -e stop_gate.py -e --run-logged gauntlet docs &", None),
+        ("cat gauntlet/hooks/stop_gate.py | grep -c -- --run-logged &", None),
+        ("git grep -n -e stop_gate.py -e --run-logged &", None), ("git -C . grep -n -e stop_gate.py -e --run-logged &", None),
+        ("git log -G --run-logged -- gauntlet/hooks/stop_gate.py &", None),
+        ("nohup rg -e stop_gate.py -e --run-logged gauntlet", None),
+        ("setsid grep -rn -- --run-logged gauntlet/hooks/stop_gate.py", None),
+        ("coproc rg -e stop_gate.py -e --run-logged gauntlet", None),
+        # a text that names the run
+        ("echo 'RUN' > /tmp/how-to-run.txt &", None), ('echo "RUN &"', None), ("RUN # not in the background &", None),
+        ("sed -n '/--run-logged/p' gauntlet/hooks/stop_gate.py &", None),
+        ('git commit -m "docs: stop_gate.py --run-logged in the background" &', None),
+        ("cat <<EOF > /tmp/how.txt &\nRUN\nEOF", None), ("cat > /tmp/run.sh <<'EOF' &\n#!/bin/sh\nRUN &\nEOF", None),
+        ('nohup echo "$(RUN)"', None), ("echo coproc RUN", None), ("cat nohup.out; RUN", None),
+        ('echo "usage: diff <(RUN &) file"', None),
+        # other modes of the script, other scripts
+        ("python3 gauntlet/hooks/stop_gate.py --verify-green gauntletFast &", None),
+        ("python3 gauntlet/tools/report_check.py --run /tmp/report.md &", None),
+        ('python3 "$TOOLS/report_check.py" --run /tmp/report.md &', None), ("python3 $TOOL --run /tmp/report.md &", None),
+        ('python3 "$TOOLS/other_gate.py" --run-logged gauntletFast &', None), ("echo '$(RUN)' &", None),
+        ("./gradlew gauntletFast > /tmp/g.log 2>&1 &", None),
+        # the run itself in the background
+        ("RUN &", "&"), ("RUN &\necho next", "&"), ("sleep 1; RUN &", "&"), ("true & RUN &", "&"),
+        ("RUN & wait", "&"), ("time RUN &", "&"), ("env A=1 RUN &", "&"), ("sleep 1 & disown; RUN &", "&"),
+        ("RUN & echo started", "&"), ("sleep 3 &\nRUN &", "&"), ("RUN \\\n  &", "&"), ("RUN & # in the background", "&"),
+        ("RUN &!", "&"), ("RUN &|", "&"), ("! RUN &", "&"), ("RUN; echo \"exit=$?\" & RUN &", "&"),
+        ("gauntlet/hooks/stop_gate.py --run-logged gauntletFast &", "&"),
+        ("python3 -u gauntlet/hooks/stop_gate.py --run-lo gauntletFast --log /tmp/run.log &", "&"),
+        ("python3 gauntlet/hooks/stop_gate.py --run-logged=gauntletFast &", "&"),
+        ("python3 gauntlet/hooks/stop_gate.py --module app --run-logged gauntletFast --log /tmp/x.log &", "&"),
+        ("cd gauntlet/hooks && python3 stop_gate.py --ru gauntletFast &", "&"),
+        ("python3 gauntlet/hooks/'stop_gate.py' '--run-logged' gauntletFast &", "&"),
+        ('python3 gauntlet/hooks/stop_gate.p"y" --r"un-logged" gauntletFast &', "&"),
+        ("timeout 600 RUN &", "&"), ("caffeinate -i RUN &", "&"), ("uv run RUN &", "&"),
+        ("echo gauntletFast | xargs python3 gauntlet/hooks/stop_gate.py --run-logged &", "&"),
+        ("find . -maxdepth 0 -exec python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast \\; &", "&"),
+        ("git bisect run python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast &", "&"),
+        ("python3 gauntlet/hooks/stop_gate.py --log /tmp/a\\;b.log --run-logged gauntletFast &", "&"),
+        # the list that holds it: && and ||, a pipeline, a list that goes on on the next line
+        ("RUN && echo ok &", "&"), ("RUN || true &", "&"), ("true && RUN &", "&"), ("cd . && RUN || echo red &", "&"),
+        ("RUN 2>&1 | tail -3 &", "&"), ("RUN |& tail -3 &", "&"), ("RUN &&\n echo ok &", "&"), ("RUN |\n tail -3 &", "&"),
+        ("RUN |&\n tail -3 &", "&"), ("RUN ||\n echo red &", "&"), ("[[ -f x ]] && RUN &", "&"),
+        ("[[ -f x &&\n -f y ]] && RUN &", "&"), ("RUN && [[ a == b &&\n c == d ]] &", "&"),
+        ("RUN && [[ a == b\n&& c == d ]] &", "&"), ("(( 1 )) && RUN &", "&"), ("arr=(a b c); RUN &", "&"),
+        ("arr=(if then { ); RUN &", "&"),
+        # the group and the subshell
+        ("{ RUN; } &", "&"), ("{ cd . && RUN; echo done; } &", "&"), ("{ echo a; { RUN; }; } &", "&"),
+        ("{ RUN; } > /tmp/run.log 2>&1 &", "&"), ("{ RUN; } 2>&1 | tee /tmp/run.log &", "&"), ("{ RUN; } &>/tmp/run.log &", "&"),
+        ("( RUN ) &", "&"), ("(RUN) &", "&"), ("( cd .; RUN ) > /tmp/run.log 2>&1 &", "&"), ("(RUN &)", "&"),
+        ("{ RUN & }", "&"), ("{ ( RUN ); } &", "&"), ("( { RUN; } ) &", "&"), ("( sleep 5 & RUN ) &", "&"),
+        ("time -p { RUN; } &", "&"), ("! { RUN; } &", "&"),
+        # the compound command, the function
+        ("if true; then RUN; fi &", "&"), ("if true; then RUN & fi", "&"), ("if false; then :; else RUN; fi &", "&"),
+        ("if RUN; then echo ok; fi &", "&"), ("if true\nthen\n  RUN\nfi &", "&"), ("if true; then { RUN; }; fi &", "&"),
+        ("if false; then :; elif true; then RUN; fi &", "&"), ("if false; then :; else if true; then RUN; fi; fi &", "&"),
+        ("{ if true; then RUN; fi } &", "&"), ("{ if true; then if true; then RUN; fi fi } &", "&"),
+        ("if [[ a == b || fi == c ]]; then RUN; fi &", "&"),
+        ("for i in 1; do RUN; done &", "&"), ("while true; do RUN; break; done &", "&"),
+        ("until RUN; do sleep 1; done &", "&"), ("while true; do if true; then RUN; break; fi; done &", "&"),
+        ("for t in gauntletFast gauntlet; do python3 gauntlet/hooks/stop_gate.py --run-logged $t & done", "&"),
+        ("case x in x) RUN ;; esac &", "&"), ('case "$1" in fast) RUN & ;; *) echo no ;; esac', "&"),
+        ('case "$1" in fast) echo ;& *) RUN ;; esac &', "&"),
+        ("f() { RUN & }; f", "&"), ("function f { RUN & }", "&"), ("f() ( RUN & )", "&"),
+        # another shell, eval, a program on stdin, a substitution
+        ("bash -c 'RUN' &", "&"), ('sh -c "RUN" &', "&"), ("bash -lc 'cd . && RUN' &", "&"), ("bash -c 'RUN &'", "&"),
+        ('bash -c "cd . && { RUN; }" &', "&"), ("bash -c 'bash -c \"RUN\"' &", "&"), ("sh -c 'eval \"RUN\"' &", "&"),
+        ('eval "RUN" &', "&"), ("eval RUN &", "&"), ('eval "RUN &"', "&"), ("eval 'eval \"RUN\"' &", "&"),
+        ('eval "{ RUN; }" &', "&"), ("su -c 'RUN' builder &", "&"),
+        ("echo 'RUN' | bash &", "&"), ("printf '%s\\n' 'RUN' | sh &", "&"), ("cat <<EOF | bash &\nRUN\nEOF", "&"),
+        ("bash <<EOF &\nRUN\nEOF", "&"), ("bash <<'EOF' &\nset -e\nRUN\nEOF", "&"), ("bash <<'EOF'\nRUN &\nEOF", "&"),
+        ("X=$(RUN &)", "&"), ('X="$(RUN &)"', "&"), ("echo $(RUN) &", "&"), ('echo "$(RUN)" &', "&"), ("echo `RUN` &", "&"),
+        ("diff <(RUN) /tmp/x &", "&"), ("diff <(RUN &) /tmp/x", "&"),
+        # the script named by a variable or a substitution
+        ("X=gauntlet/hooks/stop_gate.py; python3 $X --run-logged gauntletFast &", "&"),
+        ('python3 "$X" --run-logged gauntletFast &', "&"), ("$GATE --run-logged gauntletFast &", "&"),
+        ("python3 ${HOOKS}/${NAME} --run-logged gauntletFast &", "&"), ("python3 $TOOL --run-l gauntletFast &", "&"),
+        ("python3 $(echo gauntlet/hooks/stop_gate.py) --run-logged gauntletFast &", "&"),
+        ('python3 "$(echo gauntlet/hooks/stop_gate.py)" --run-logged gauntletFast &', "&"),
+        ("python3 `echo gauntlet/hooks/stop_gate.py` --run-logged gauntletFast &", "&"),
+        ('python3 "$HOOKS/stop_gate.py" --run-logged gauntletFast &', "&"),
+        ("python3 gauntlet/hooks/$(echo stop_gate.py) --run-logged gauntletFast &", "&"),
+        ("python3 <(cat gauntlet/hooks/stop_gate.py) --run-logged gauntletFast &", "&"),
+        # the compound commands of the line do not pair up: every & after the run counts - and ;& is no &
+        ("RUN; }; sleep 1 &", "&"), ("{ RUN; sleep 1 &", "&"), ("for t in a b; { RUN }; sleep 1 &", "&"),
+        ("RUN ) ; sleep 1 &", "&"), ("sleep 1 & RUN; }; sleep 2 &", "&"), ("{ sleep 1 & RUN", None),
+        ('case "$1" in fast) RUN ;& *) echo ;; esac; }', None),
+        # disown is named when it follows a background job that holds the run
+        ("RUN & disown", "disown"), ("RUN & disown %1", "disown"), ("RUN && echo ok & disown", "disown"),
+        ("{ RUN; } &\ndisown -h", "disown"), ("bash -c 'RUN' & disown", "disown"),
+        # nohup and setsid
+        ("nohup RUN", "nohup"), ("setsid RUN", "setsid"), ("setsid -f RUN", "setsid"), ("/usr/bin/nohup RUN", "nohup"),
+        ("nohup RUN > /tmp/run.log 2>&1 &", "nohup"), ("nohup env A=1 RUN", "nohup"), ("env A=1 nohup RUN", "nohup"),
+        ("nohup timeout 600 RUN", "nohup"), ("nohup bash -c 'RUN'", "nohup"), ("nohup sh -c 'RUN' &", "nohup"),
+        ("setsid sh -c 'sleep 1; RUN'", "setsid"), ("nohup su -c 'RUN' builder", "nohup"), ('nohup eval "RUN"', "nohup"),
+        ("nohup bash <<EOF\nRUN\nEOF", "nohup"), ("nohup find . -maxdepth 0 -exec sh -c 'RUN' \\;", "nohup"),
+        # coproc
+        ("coproc RUN", "coproc"), ("coproc RUN; wait", "coproc"), ("true; coproc RUN; echo next", "coproc"),
+        ("coproc time RUN", "coproc"), ("coproc env A=1 RUN", "coproc"), ("true && coproc RUN", "coproc"),
+        ("coproc GATE { RUN; }", "coproc"), ("coproc { cd . ; RUN; }", "coproc"), ("coproc CAT { cat; RUN; }", "coproc"),
+        ("coproc ( RUN )", "coproc"), ("coproc GATE ( RUN )", "coproc"), ("coproc if true; then RUN; fi", "coproc"),
+        ("coproc while true; do RUN; done", "coproc"), ("if true; then coproc RUN; fi", "coproc"),
+        ("{ coproc RUN; }", "coproc"), ("( coproc RUN )", "coproc"),
+        ("coproc bash -c 'RUN'", "coproc"), ("coproc sh -c 'RUN'", "coproc"), ('coproc eval "RUN"', "coproc"),
+        ("coproc G { bash -c 'RUN'; }", "coproc"),
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.guard = load_guard()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="gauntlet-background-")
+        self.addCleanup(self.tmp.cleanup)
+        self.project = os.path.realpath(self.tmp.name)
+        kit.write(os.path.join(self.project, "gauntlet", "CLAUDE.md"), "# kit\n")
+        self.ctx = self.guard.Context(self.project)
+
+    def judge(self, agent, form, **how):
+        return self.guard.bash_violation(agent, form.replace("RUN", self.RUN), self.ctx, self.project, **how)
+
+    def test_95_the_table_of_forms(self):
+        self.assertEqual(len(self.TABLE), len({form for form, _ in self.TABLE}), "a form stands in the table twice")
+        for form, how in self.TABLE:
+            with self.subTest(form=form, how=how):
+                reason = self.judge("main", form)
+                if how is None:
+                    self.assertIsNone(reason, form)
+                else:
+                    self.assertIsNotNone(reason, form)
+                    self.assertIn(self.REFUSED.format(how), reason)
+                    self.assertIn("pass run_in_background on the Bash tool call", reason)
+
+    def test_95_in_code_nested_deeper_than_the_reader_follows_the_text_decides(self):
+        for levels in (3, 8, 9, 12, 20):
+            nested, plain, shells, named = "RUN", "sleep 5", self.RUN, "echo --run-logged gauntletFast"
+            for _ in range(levels):
+                nested, plain, named = f"echo $({nested})", f"echo $({plain})", f"echo $({named})"
+            for _ in range(min(levels, 9)):                 # the quoting doubles the line at every level
+                shells = "bash -c " + shlex.quote(shells)
+            with self.subTest(levels=levels):
+                self.assertIsNone(self.judge("main", nested))
+                self.assertIsNone(self.judge("main", shells))
+                self.assertIn(self.REFUSED.format("&"), self.judge("main", nested + " &") or "")
+                self.assertIn(self.REFUSED.format("&"), self.judge("main", shells + " &") or "")
+                self.assertIsNone(self.judge("main", plain + " &"))
+                # the option as a word of echo is no run - as far as the reader follows: eight levels
+                self.assertEqual(self.judge("main", named + " &") is None, levels <= 8)
+
+    def test_95_every_role_is_refused_the_background_and_none_the_foreground(self):
+        for agent in ("hardener", "specifier", "reviewer", "checker"):
+            for form, how in self.TABLE:
+                if how is not None:
+                    with self.subTest(agent=agent, refused=form):
+                        self.assertIn("run_in_background", self.judge(agent, form) or "")
+            for form in ("RUN", "RUN && echo ok", "RUN |& tail -3", "sleep 5 & RUN", "RUN ; disown", "bash -c 'RUN'",
+                         "{ sleep 1 & } ; RUN", "rg -- --run-logged gauntlet/hooks/stop_gate.py &"):
+                with self.subTest(agent=agent, allowed=form):
+                    self.assertIsNone(self.judge(agent, form))
+
+    def test_95_the_antigravity_adapter_keeps_its_own_rule(self):
+        # decision 2.13: in agy the wait before an asynchronous command is the adapter's rule, not this refusal
+        for form, how in self.TABLE:
+            if how is not None:
+                with self.subTest(agy=form):
+                    self.assertNotIn("in the shell background", self.judge("main", form, agy=True) or "")
 
 
 if __name__ == "__main__":

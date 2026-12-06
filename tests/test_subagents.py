@@ -399,10 +399,16 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
         claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
         step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
         self.assertIn("--run-logged gauntlet --timeout 0", step_8)
-        self.assertIn("ход не заканчивай до конца прогона", step_8)
+        self.assertIn("`run_in_background`", step_8)
+        self.assertIn("без циклов ожидания", step_8)
+        self.assertIn("отчёт и PR — только после результата прогона", step_8)
+        self.assertNotIn("ход не заканчивай до конца прогона", claude)
+        self.assertNotIn("Ход не заканчивай, пока идёт прогон", claude)
         self.assertNotIn("./gradlew gauntlet --continue", step_8)
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
         self.assertIn("`run_in_background`", reference)
+        self.assertNotIn("дождись его завершения до конца хода", reference)
+        self.assertNotIn("Ход не заканчивай, пока идёт прогон гейтов", reference)
         self.assertIn("Qwen Code, `QWEN.md`", reference)
         self.assertIn("Лог — только файл вне репозитория", reference)
         self.assertIn("`sizing:` в строке статуса `SessionStart`", reference)
@@ -610,6 +616,26 @@ class Revision421(unittest.TestCase):
                      "`grep -P '" + backslash + "x{00A0}'`"):
             self.assertIn(text, env)
         self.assertNotIn(chr(0xA0), kit_text("gauntlet/REFERENCE.md"))
+
+
+class Revision422WaitingProseTest(unittest.TestCase):
+    """Revision 4.22.0, item 1: background --run-logged waiting rules in CLAUDE.md, REFERENCE.md and hardener.md."""
+
+    def test_claude_md_reference_and_hardener_state_waiting_rules(self):
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        for needle in ("`run_in_background`", "`nohup`", "`&`", "закончи ход", "уведомления",
+                       "`tail -F`", "`sleep`", "`specifier`, `hardener`, `reviewer` — на переднем плане",
+                       "отчёт и PR — только после результата прогона"):
+            self.assertIn(needle, claude)
+        ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        for needle in ("`run_in_background`", "`nohup`", "`tail -F | grep`", "`sleep`",
+                       "на переднем плане: результат приходит в том же вызове",
+                       "`exit code:`", "в выводе самой фоновой задачи", "отчёт, PR"):
+            self.assertIn(needle, ref)
+        hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
+        for needle in ("do not end your turn while it runs", "`run_in_background`", "`nohup`",
+                       "`exit code:`", "not to the Gradle log"):
+            self.assertIn(needle, hardener)
 
 
 if __name__ == "__main__":

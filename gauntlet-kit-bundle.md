@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.21.0 от 2026-12-05)
+# Бандл эталонного набора gauntlet (ревизия 4.22.0 от 2026-12-06)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.21.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 4.22.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -55,21 +55,21 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 ## Манифест
 
 - `.claude/agents/checker.md` (8833 байт)
-- `.claude/agents/hardener.md` (7836 байт)
+- `.claude/agents/hardener.md` (8134 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
 - `.claude/settings.json` (4067 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (279 байт)
-- `gauntlet/CLAUDE.md` (21529 байт)
+- `gauntlet/CLAUDE.md` (21546 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (197674 байт)
-- `gauntlet/REFERENCE.md` (75311 байт)
+- `gauntlet/REFERENCE.md` (76588 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (48295 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (48312 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (26309 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (296612 байт)
 - `gauntlet/hooks/session_start.sh` (8096 байт)
-- `gauntlet/hooks/stop_gate.py` (101739 байт)
+- `gauntlet/hooks/stop_gate.py` (107214 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -254,13 +254,14 @@ tests would notice if it were wrong. (Role adapted from Robert C. Martin's swarm
 
 ## Loop
 1. `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate
-   --timeout 3300` — PIT on the classes changed against the base branch (line 1 of stdout prints the log path; `--log
-   <path>` is optional); a green run stamps
-   the tree, and your SubagentStop takes it instead of running PIT again. Do not end your turn while it runs: the
-   Bash tool keeps a command in the foreground for at most 10 minutes, so start a longer run in the background
-   (`run_in_background`) and wait until it finishes (read
-   `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines via `grep` on the log path printed on line 1 instead of
-   dumping the raw log into context). `pitSummary` lists
+   --timeout 3300` — PIT on the classes changed against the base branch (line 1 of stdout prints the Gradle log path;
+   `--log <path>` is optional); a green run stamps the tree, and your SubagentStop takes it instead of running PIT
+   again. As a subagent waiting on your own background run, do not end your turn while it runs (SubagentStop holds the
+   turn with exit code 2 until the run ends): the Bash tool keeps a command in the foreground for at most 10 minutes,
+   so start a longer run with `run_in_background` (never `nohup` or `&`) and check the background task's own output with
+   short checks until its last line `exit code:` appears (`exit code:` is printed to the `--run-logged` output, not to
+   the Gradle log), then read `PIT summary:`, `SURVIVED`, `NO_COVERAGE`, `RUN_ERROR`, `mutationGate:` and `BUILD` lines
+   via `grep` on the Gradle log path printed on line 1 instead of dumping the raw log into context. `pitSummary` lists
    every `SURVIVED` and `NO_COVERAGE` mutant as `Class:line method() - description`, and every
    `RUN_ERROR` mutant as `UNVERIFIED` (the test JVM crashed on `redefineClasses`, usually on a record;
    PIT counts it as detected, the gate does not). A `RUN_ERROR` mutant outside
@@ -1799,9 +1800,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |
 
 Область — diff к `baseRef` плюс незакоммиченное (`gauntlet.properties`). При заданном `module` запускай гейт из
-каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт запускай через `stop_gate.py
---run-logged <задача>`: лог, штамп для `reviewer`, а зелёный прогон Stop-хук
-засчитывает как свой. Читай `> Task …`, сводки и падения. **Ход не заканчивай, пока идёт прогон** (`REFERENCE.md`, 1).
+каталога модуля (`--continue`; оверлей, отчёты и фичи модуля — `REFERENCE.md`, 1). Гейт — `stop_gate.py --run-logged <задача>` (штамп `reviewer`/Stop-хука; читай `> Task …`, сводки, падения): долгий — `run_in_background` (без `nohup`/`&`), закончи ход и жди уведомления без циклов (`tail -F`, `sleep`); `specifier`, `hardener`, `reviewer` — на переднем плане (`REFERENCE.md`, 1).
 
 **Самонастройка на старте.** Без Docker падают Testcontainers. До сборки проверь `docker info`, версии JDK
 (`project.java.version`, `gate.java.version` → `JAVA_HOME`, `GAUNTLET_GATE_JAVA_HOME`) и вне облака Claude / CI задай
@@ -1844,10 +1843,9 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    доказательствами — не раунд); после 2-го `CHANGES REQUESTED` с остатком остановись. После `APPROVED` закрой `minor`
    (спорные/отложенные — в «Нужно решение человека»), закоммить, `git push origin HEAD` и переходи к шагу 8.
 8. **Финал.** `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet
-   --timeout 0` зелёный (ход не заканчивай до конца прогона: дольше предела Bash — в фоне,
-   дождись) → коммит → `git push` → открой PR (`gh pr create` с полным отчётом
-   ниже в теле PR; в чат — только ссылка на PR, 3–5 строк сводки гейтов и «Нужно решение человека»; полный отчёт в чат —
-   только если создание PR недоступно). **Никогда не мержи** и не проси мержить.
+   --timeout 0` зелёный (дольше Bash — `run_in_background`, закончи ход без циклов ожидания; отчёт и PR — только после
+   результата прогона) → коммит → `git push` → открой PR (`gh pr create` с отчётом ниже; в чат — ссылка на PR, 3–5
+   строк сводки гейтов и «Нужно решение человека», весь отчёт — если PR недоступен). **Никогда не мержи** и не проси мержить.
 
 ### Отчёт (в описании PR)
 - **Гейты**: статусы всех гейтов; max CRAP; PIT (убито / выжило / без покрытия); Gherkin-мутанты.
@@ -3566,14 +3564,21 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   которого запускает `stop_gate.py`, получает `ORG_GRADLE_PROJECT_publicRepositories=true` (если переменная не задана), а
   `session_start.sh` передаёт её командам сессии через `CLAUDE_ENV_FILE` (без этого механизма строка статуса называет
   `export`, который нужен перед Gradle). Форк хуков ради этой переменной не нужен.
-- **Ход не заканчивай, пока идёт прогон гейтов** (свой или фоновый): Stop-хук запустит свой в тот же `build/` и будет
-  ждать его конца (блокировка `.gradle/gauntlet-build.lock`, до 1500 с), а при более долгом прогоне упадёт по таймауту.
-  В Claude Code инструмент Bash держит команду на переднем плане не дольше 10 минут (`BASH_MAX_TIMEOUT_MS`, по умолчанию
-  600 000 мс): более долгий прогон (`mutationGate`, `gauntlet` шага 8) запускай в фоне (`run_in_background`) и дождись его
-  завершения до конца хода. В адаптерах других вендоров — по их правилам: где фоновый процесс теряет удержание хода
-  (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity (`gauntlet/adapters/antigravity/`, `GEMINI.md`)
-  гейт запускается без ухода в фон с числовым `WaitMsBeforeAsync` не меньше `10000` (максимум `agy`) и ожиданием завершения
-  фоновой задачи через `manage_task` (`status`).
+- **Ожидание долгих прогонов и сабагентов.** В Claude Code инструмент Bash держит команду на переднем плане не дольше
+  10 минут (`BASH_MAX_TIMEOUT_MS`, по умолчанию 600 000 мс): более долгий `stop_gate.py --run-logged` (`mutationGate`,
+  `gauntlet` шага 8) основной агент запускает только с `run_in_background`, без `nohup` и `&`, и ждёт уведомлением
+  среды — ход можно закончить, сессия вернётся по завершении фоновой задачи, а Stop-хук видит живой прогон по блокировке
+  файла живости модуля и второй Gradle не запускает. Самодельные циклы ожидания на переднем плане (`tail -F | grep`,
+  `timeout … tail`, циклы со `sleep`) основному агенту запрещены: пока они идут, уведомления о фоновых задачах и
+  сабагентах не приходят. Сабагентов шага (`specifier`, `hardener`, `reviewer`) основной агент запускает на переднем
+  плане: результат приходит в том же вызове. Сабагент, который сам ждёт свой фоновый прогон, ход не заканчивает
+  (`SubagentStop` удержит ход кодом `2`): он короткими проверками ждёт последнюю строку `exit code:` в выводе самой
+  фоновой задачи, а причины и сводки читает в логе Gradle (путь из первой строки вывода). Итог шага (коммит финала,
+  отчёт, PR, «готово») — только после результата прогона. В адаптерах других вендоров — по их правилам: где фоновый
+  процесс теряет удержание хода (Qwen Code, `QWEN.md`), прогон идёт на переднем плане; в Antigravity
+  (`gauntlet/adapters/antigravity/`, `GEMINI.md`) гейт запускается без ухода в фон с числовым `WaitMsBeforeAsync` не
+  меньше `10000` (максимум `agy`) и ожиданием завершения фоновой задачи через `manage_task` (`status`) — там Stop-хук
+  удерживает ход до конца прогона.
 - **Каталог `<module>/build` не может быть символической ссылкой.** С ревизии 4.19.0 Stop-хук открывает
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
@@ -5179,7 +5184,7 @@ def stop(event, project, args):
         or (isinstance(exec_num, int) and not isinstance(exec_num, bool) and exec_num > 0)
     )
     kit_event = {"hook_event_name": "Stop", "session_id": event.get("conversationId") or "agy", "cwd": project,
-                 "stop_hook_active": cont}
+                 "stop_hook_active": cont, "vendor": "agy"}
     if agent:
         # A role's own Stop hook (the hardener's mutationGate) is the kit's SubagentStop, with its own agent_id so
         # it never shares stop_gate.py's attempt counter or last-stop mark with the workspace Stop hook.
@@ -21497,6 +21502,9 @@ def gate(opts, event, state, session):
     excluded = SPEC_DEPENDENT_TASKS if pending else []
     key = session + "-" + safe(event.get("agent_id") or "main")
     fingerprint = hashlib.sha256((opts.task + ("|pending" if pending else "") + "|".join(affected) + tree).encode()).hexdigest()
+    live_desc = live_logged_run_desc(state, affected)
+    if live_desc is not None:
+        return handle_live_logged_run(opts, event, state, key, affected, live_desc)
     green_file = os.path.join(state, "last-green-" + safe(opts.task))
     # The last-stop mark (code tree without the spec | pending/approved | ok/red) remembers the state in
     # which this agent was last allowed to stop. Same code since then = this turn changed only an uncommitted
@@ -21572,6 +21580,77 @@ def gate(opts, event, state, session):
     sys.stderr.write(
         f"[gauntlet] ./gradlew {opts.task} is RED (attempt {attempts}/{opts.max_attempts}){cause}{note}"
         f"\n\n{summarize(output)}\n\nFull log: {log_path}\n")
+    return 2
+
+
+def live_logged_run_desc(state, modules):
+    """Describe the first `module` in `modules` whose liveness file is held with LOCK_SH, or None."""
+    if not state or fcntl is None or not modules:
+        return None
+    try:
+        dfd = os.open(state, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return None
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        busy = (errno.EACCES, errno.EAGAIN, getattr(errno, "EWOULDBLOCK", errno.EAGAIN))
+        for module in modules:
+            lfd = None
+            try:
+                lfd = os.open(os.path.basename(live_run_lock_file(state, module)), flags, dir_fd=dfd)
+                if not stat.S_ISREG(os.fstat(lfd).st_mode):
+                    continue
+                fcntl.flock(lfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lfd, fcntl.LOCK_UN)
+                continue
+            except OSError as e:
+                if lfd is None or e.errno not in busy:
+                    continue
+            finally:
+                if lfd is not None:
+                    os.close(lfd)
+            try:
+                raw = read_regular_no_follow(dfd, os.path.basename(stamp_turn_file(state, module)))
+                info = json.loads(raw.decode("utf-8", "replace"))
+            except (OSError, ValueError):
+                info = None
+            pid = info.get("pid") if isinstance(info, dict) else None
+            task = info.get("task") if isinstance(info, dict) else None
+            started = info.get("started") if isinstance(info, dict) else None
+            if (isinstance(pid, int) and not isinstance(pid, bool) and pid > 0
+                    and isinstance(task, str) and task.strip()
+                    and isinstance(started, str) and re.fullmatch(r"\d{2}:\d{2}", started)):
+                return f"your --run-logged {task} (pid {pid}, started {started})"
+            return "your --run-logged run"
+    finally:
+        os.close(dfd)
+    return None
+
+
+def handle_live_logged_run(opts, event, state, key, affected, live_desc):
+    """Release Claude Code's main Stop without touching last-green/last-stop/last-red; hold SubagentStop and agy."""
+    is_agy = bool(event.get("agy") or event.get("vendor") == "agy")
+    is_subagent = event.get("hook_event_name") == "SubagentStop"
+    if not is_agy and not is_subagent:
+        print(json.dumps({"systemMessage":
+                          f"[gauntlet] {live_desc} is still running: its result is not checked yet. "
+                          f"You will be re-invoked when it ends; do not report the work as done before that"}))
+        return 0
+    attempts_file = os.path.join(state, key + ".attempts")
+    attempts = next_attempt(attempts_file, event, opts.timeout, len(affected))
+    if attempts > opts.max_attempts:
+        remove(attempts_file)
+        print(json.dumps({"systemMessage":
+                          f"[gauntlet] {live_desc} is still running after {opts.max_attempts} attempts - stopping "
+                          f"anyway: its result is not checked yet. The work is NOT done - say so in your report."}))
+        return 0
+    if is_agy:
+        sys.stderr.write(f"[gauntlet] {live_desc} is still running: wait for it with manage_task (status) "
+                         f"before you end the turn (attempt {attempts}/{opts.max_attempts}).\n")
+    else:
+        sys.stderr.write(f"[gauntlet] {live_desc} is still running: its result is not checked yet "
+                         f"(attempt {attempts}/{opts.max_attempts}). Do not end your turn while it runs: "
+                         f"wait for the background run to print `exit code:` in its output.\n")
     return 2
 
 
@@ -22535,36 +22614,37 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
         timeout = None if timeout == 0 else timeout          # --timeout 0: no limit
         state = state_dir()
         own = logged_green_file(state, task, module) if state else None
-        turn, held = set_aside_stamps(state, task, module) if state else (None, {})
-        sys.stdout.write(log_abs + "\n")
-        sys.stdout.flush()
-        started = clock_ns()
-        tree_before, linked_inside = module_tree_state(module)
-        environment = gradle_environment(module)
-        code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False,
-                                          logged_run=True, log_dir_fd=log_dir_fd)
-        if code == 2 and f"gauntlet: cannot write the log {log_abs}:" in output:
-            if state:
-                end_turn(state, module, turn)
-            sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
+        with hold_live_run(state, module):
+            turn, held = set_aside_stamps(state, task, module) if state else (None, {})
+            sys.stdout.write(log_abs + "\n")
             sys.stdout.flush()
-            return 2
-        tree_after, still_inside = module_tree_state(module)
-        stampable = linked_inside and still_inside and touched_since(module, started) is None
-        try:
-            payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after,
-                                        stampable, log_dir_fd=log_dir_fd, raise_on_error=True)
-        except OSError as e:
-            sys.stderr.write(f"gauntlet: cannot write the stamp {sp_abs}: {e}. The run does not count\n")
-            if state:
+            started = clock_ns()
+            tree_before, linked_inside = module_tree_state(module)
+            environment = gradle_environment(module)
+            code, _, output = run_gradle_fast(task, (), timeout, module, custom_log=log_abs, write_stamp=False,
+                                              logged_run=True, log_dir_fd=log_dir_fd)
+            if code == 2 and f"gauntlet: cannot write the log {log_abs}:" in output:
+                if state:
+                    end_turn(state, module, turn)
+                sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
+                sys.stdout.flush()
+                return 2
+            tree_after, still_inside = module_tree_state(module)
+            stampable = linked_inside and still_inside and touched_since(module, started) is None
+            try:
+                payload = record_gate_stamp(log_abs, task, repo_common, module, code, output, tree_before, tree_after,
+                                            stampable, log_dir_fd=log_dir_fd, raise_on_error=True)
+            except OSError as e:
+                sys.stderr.write(f"gauntlet: cannot write the stamp {sp_abs}: {e}. The run does not count\n")
+                if state:
+                    end_turn(state, module, turn)
+                sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
+                sys.stdout.flush()
+                return 2
+            if payload and own and environment == gradle_environment(module):
+                settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
+            elif state:
                 end_turn(state, module, turn)
-            sys.stdout.write("\n".join(logged_summary_lines(output, 2)) + "\n")
-            sys.stdout.flush()
-            return 2
-        if payload and own and environment == gradle_environment(module):
-            settle_stamps(state, module, turn, held, own, dict(payload, environment=environment))
-        elif state:
-            end_turn(state, module, turn)
         ret = 0 if code == 0 else (code if code > 0 else 1)
         sys.stdout.write("\n".join(logged_summary_lines(output, ret)) + "\n")
         sys.stdout.flush()
@@ -22576,6 +22656,38 @@ def run_logged(task, log_arg, module_arg=None, timeout=1700):
 def stamp_turn_file(state, module):
     """The mark of the --run-logged run that took the stamps of this build aside last: only that run puts them back."""
     return os.path.join(state, f"logged-run-{safe(module)}-{hashlib.sha256(module.encode()).hexdigest()[:8]}.turn")
+
+
+def live_run_lock_file(state, module):
+    """The liveness lock file held with LOCK_SH while --run-logged runs for `module` in this worktree."""
+    return os.path.join(state, f"logged-run-{safe(module)}-{hashlib.sha256(module.encode()).hexdigest()[:8]}.live")
+
+
+@contextlib.contextmanager
+def hold_live_run(state, module):
+    """Hold LOCK_SH on the module's liveness file while --run-logged works; never inherited by Gradle."""
+    dfd, lfd = None, None
+    if state and fcntl is not None:
+        try:
+            dfd = os.open(state, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
+            flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            lfd = os.open(os.path.basename(live_run_lock_file(state, module)), flags, 0o600, dir_fd=dfd)
+            if not stat.S_ISREG(os.fstat(lfd).st_mode):
+                raise OSError("not a regular file")
+            os.set_inheritable(lfd, False)
+            fcntl.flock(lfd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError:
+            if lfd is not None:
+                os.close(lfd)
+                lfd = None
+        finally:
+            if dfd is not None:
+                os.close(dfd)
+    try:
+        yield
+    finally:
+        if lfd is not None:
+            os.close(lfd)
 
 
 @contextlib.contextmanager
@@ -22612,7 +22724,8 @@ def set_aside_stamps(state, task, module):
             if text:
                 held[path] = text
             remove(path)
-        turn = f"{os.getpid()}-{time.time_ns()}-{os.urandom(4).hex()}" if locked else None
+        turn = json.dumps({"pid": os.getpid(), "task": task, "started": time.strftime("%H:%M", time.localtime()),
+                           "ns": time.time_ns(), "nonce": os.urandom(4).hex()}) if locked else None
         try:
             if turn:
                 write(stamp_turn_file(state, module), turn)

@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (48312 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (48329 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (26309 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5633 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -105,9 +105,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (214799 байт)
+- `gauntlet/hooks/guard.py` (217430 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
-- `gauntlet/hooks/selftest.py` (297912 байт)
+- `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
 - `gauntlet/hooks/stop_gate.py` (112032 байт)
 - `gauntlet/install.sh` (25384 байт)
@@ -2229,7 +2229,7 @@ gauntlet/
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
                           docker_pause_shim.py (Unix-сокет прокси SIGSTOP/SIGCONT для DinD с CgroupDriver=none),
                           host_sizing.py (read-only замер cgroup/ОС/Docker и расчёт gherkin.shards / pit.threads),
-                          selftest.py (3750 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
+                          selftest.py (3753 проверок хуков в трёх раскладках: python3 gauntlet/hooks/selftest.py)
   templates/              конфигурация Cucumber+Spring, пример фичи на русском
   adapters/antigravity/   адаптер Google Antigravity (agy 1.5.22, Gemini 4 Carbon/Neon): прослойка agy_hooks.py (verify,
                           settings), двухшаговая приёмка карточек agy_card_check.py, coordinator.md, шаблон разрешений и
@@ -2655,7 +2655,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3750 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3753 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -5152,7 +5152,7 @@ def pre_tool(event, project, role):
             return {"decision": "deny", "reason": f"[gauntlet agy] {name} has no string CommandLine"}
         cwd = plain_path(args.get("Cwd") or args.get("cwd") or event.get("cwd") or project)
         kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd},
-                       "cwd": cwd, "session_id": session_id}, **agent_fields)
+                       "cwd": cwd, "session_id": session_id, "vendor": "agy"}, **agent_fields)
         reason = ask_guard(guard, kit_ev, project)
         if reason:
             return {"decision": "deny", "reason": reason}
@@ -11841,7 +11841,8 @@ def main():
         reason = (user_config_reason(path, (project, event.get("cwd")))
                   or path_violation(agent, ctx.relative(path), ctx))
     elif tool == "Bash":
-        reason = bash_violation(agent, params.get("command", ""), ctx, event.get("cwd") or project)
+        agy = bool(event.get("agy") or event.get("vendor") == "agy")
+        reason = bash_violation(agent, params.get("command", ""), ctx, event.get("cwd") or project, agy=agy)
     else:
         reason = None
     if reason:
@@ -11869,7 +11870,7 @@ def nesting_depth(command):
     return deepest
 
 
-def bash_violation(agent, command, ctx, cwd):
+def bash_violation(agent, command, ctx, cwd, agy=False):
     """command_violation, refused instead of crashing or running out of time."""
     depth = nesting_depth(command)
     if depth > MAX_NESTING:
@@ -11881,7 +11882,7 @@ def bash_violation(agent, command, ctx, cwd):
         previous = signal.signal(signal.SIGALRM, expired)
         signal.alarm(JUDGE_SECONDS)
     try:
-        return command_violation(agent, command, ctx, cwd)
+        return command_violation(agent, command, ctx, cwd, agy=agy)
     except RecursionError:
         return TOO_COMPLEX.format("it nests too deeply to read")
     except JudgeTimeout:
@@ -12217,7 +12218,7 @@ def frozen_reason(rel):
 
 # ----------------------------------------------------------------------------- shell
 
-def command_violation(agent, command, ctx, cwd=None):
+def command_violation(agent, command, ctx, cwd=None, agy=False):
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
     reason = human_only(command, ctx, cwd)
     if reason:
@@ -12226,11 +12227,15 @@ def command_violation(agent, command, ctx, cwd=None):
     read_only = scope is not None and not scope
     protected = ctx.protected(agent)
     cwd = cwd or ctx.project
-    reason = nested_violation(agent, command, ctx, cwd)
+    reason = nested_violation(agent, command, ctx, cwd, agy=agy)
     if reason:
         return reason
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
     neutral = QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
+    if not agy:
+        bg_reason = logged_run_background_violation(neutral)
+        if bg_reason:
+            return bg_reason
     statements = STATEMENT_END.split(neutral)
     reason = container_substitution(neutral)
     if reason:
@@ -12275,23 +12280,26 @@ def command_violation(agent, command, ctx, cwd=None):
             return reason
         if judged:
             continue                    # what it writes is the difference judged above, whatever names it holds
-        sub_hint = (" " + UNRESOLVED_PATH_HINT) if segment in substituted else ""
+        in_sub = segment in substituted
         tokens = [] if inline_code(words) else path_tokens(words, cwd, ctx.project)
         for token in tokens:
             reason = write_violation(agent, token, cwd, ctx, protected, read_only, scope, "this command")
             if reason:
-                return reason if UNRESOLVED_PATH_HINT in reason else reason + sub_hint
+                add_hint = token_needs_unresolved_hint(token, words, cwd, ctx.project, in_sub)
+                return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         if known(cwd) and not inline_code(words):
             for name in new_names(words, cwd):
                 reason = write_violation(agent, os.path.join(str(cwd), name), cwd, ctx, protected, read_only, scope, "this command")
                 if reason:
-                    return reason if UNRESOLVED_PATH_HINT in reason else reason + sub_hint
+                    add_hint = token_needs_unresolved_hint(name, words, cwd, ctx.project, in_sub)
+                    return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         # the user's agent configuration has no text match below, and path_tokens keeps only the names it finds:
         # `cd ~ && cp /tmp/x .env` writes a ~/.env that does not exist yet
         for word in [] if inline_code(words) else written_words(words):
             reason = user_config_reason(expand(word, cwd, ctx.project), candidates(cwd, ctx.project))
             if reason:
-                return reason + sub_hint
+                add_hint = token_needs_unresolved_hint(word, words, cwd, ctx.project, in_sub)
+                return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         # What the tokens cannot tell is matched as text. Inline code (`python -c ...`): the whole command. A
         # write whose path comes from a variable or after a cd the hook could not follow: the whole command
         # outside quotes - the value may be set anywhere in it. A write that names no path at all, takes its
@@ -12306,9 +12314,9 @@ def command_violation(agent, command, ctx, cwd=None):
             text = without_gradle_tasks(QUOTED.sub("''", command))
             if unresolvable(segment):
                 hint = " " + UNRESOLVED_PATH_HINT
-        elif not tokens or XARGS.search(segment) or unseen(words, cwd):
+        elif in_sub or not tokens or XARGS.search(segment) or unseen(words, cwd):
             text = without_gradle_tasks(QUOTED.sub("''", next((s for s in statements if segment in s), command)))
-            if segment in substituted:
+            if in_sub:
                 hint = " " + UNRESOLVED_PATH_HINT
         else:
             continue
@@ -12317,7 +12325,7 @@ def command_violation(agent, command, ctx, cwd=None):
             return protected_reason(agent, hit, ctx) + hint
         # the user's agent configuration where the written paths are not known (code, a variable, a pipe); the ones
         # that are known were judged above - `cp ~/.env .env.local` only reads ~/.env
-        reason = user_config_mention(text) if inline_code(words) or unresolvable(segment) or not known(cwd) \
+        reason = user_config_mention(text) if inline_code(words) or unresolvable(segment) or in_sub or not known(cwd) \
             or XARGS.search(segment) else None
         if reason:
             return reason + hint
@@ -13267,16 +13275,50 @@ def _docker_reading_violation(agent, dwords, raw, cwd, ctx, protected, read_only
     return None
 
 
+LOGGED_RUN_BG_REASON = (
+    "Running stop_gate.py --run-logged in the shell background ({}) is refused: the environment does not track a "
+    "shell background job and will not re-invoke the session when it ends. Run stop_gate.py --run-logged in the "
+    "foreground, or pass run_in_background on the Bash tool call."
+)
+
+
+def is_logged_run(words):
+    return (bool(words) and any(os.path.basename(w) == "stop_gate.py" for w in words)
+            and any(long_opt(a, "--run-logged", 4) for a in words[1:]))
+
+
+def logged_run_background_violation(neutral):
+    segs = segments(neutral)
+    if not any(is_logged_run(words_of(s)) for s in segs):
+        return None
+    for s in segs:
+        seen = []
+        words = words_of(s, seen)
+        if is_logged_run(words):
+            bg_wrap = next((w for w in seen if w in ("nohup", "setsid")), None)
+            if bg_wrap:
+                return LOGGED_RUN_BG_REASON.format(bg_wrap)
+        if words and words[0] == "disown":
+            return LOGGED_RUN_BG_REASON.format("disown")
+    for stmt in STATEMENT_END.split(neutral):
+        last = 0
+        for m in separators(stmt):
+            if m.group(0) == "&" and stmt[m.start() - 1:m.start()] != ";":
+                if any(is_logged_run(words_of(s)) for s in segments(stmt[last:m.start()])):
+                    return LOGGED_RUN_BG_REASON.format("&")
+                last = m.end()
+    return None
+
+
 def logged_run_logs(words):
     """The files `python3 .../stop_gate.py --run-logged <task> --log <file>` may write - the Gradle output, and a
     stamp next to it: a write like a redirection, judged by the protected paths and the role's scope. Every --log
     counts: argparse takes the last one, so a first `--log /tmp/ok.log` must not vouch for a second one. argparse
     takes any unambiguous prefix (--lo, --ru); --log of the reading modes (--verify-green, --verify-ran) is no write.
     The script may be the program itself (`gauntlet/hooks/stop_gate.py --run-logged ...`) or an interpreter's."""
-    args = words[1:]
-    if not any(os.path.basename(w) == "stop_gate.py" for w in words) \
-            or not any(long_opt(a, "--run-logged", 4) for a in args):
+    if not is_logged_run(words):
         return []
+    args = words[1:]
     logs = []
     for i, a in enumerate(args):
         if long_opt(a, "--log", 4):
@@ -13429,7 +13471,7 @@ def shell_payloads(words):
     return []
 
 
-def nested_violation(agent, command, ctx, cwd):
+def nested_violation(agent, command, ctx, cwd, agy=False):
     """The path and role rules inside code that runs within the command: the payload of another shell, a program
     fed to a shell or an interpreter through a pipe, a here-string or a heredoc, and the bodies of command
     substitutions. `bash -lc 'rm -rf gauntlet'`, `echo 'rm -rf gauntlet' | sh`, `bash <<EOF ... EOF` and
@@ -13438,12 +13480,12 @@ def nested_violation(agent, command, ctx, cwd):
     end = []
     for segment, words, at in walk(split_shell(command), cwd, ctx.project, end):
         for code in shell_payloads(words) + stdin_programs(segment):
-            reason = command_violation(agent, code, ctx, at)
+            reason = command_violation(agent, code, ctx, at, agy=agy)
             if reason:
                 return reason
     for code in piped_shell_code(command) + command_substitutions(command):
         if code.strip() and code != command:
-            reason = command_violation(agent, code, ctx, end[0])
+            reason = command_violation(agent, code, ctx, end[0], agy=agy)
             if reason:
                 return reason
     return None
@@ -13846,10 +13888,24 @@ def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what):
 
 INLINE_CODE_HINT = (
     "inline code is judged by its whole text: a protected path or name anywhere in it is a refusal, whatever it "
-    "really writes. To read, use the Read or Grep tool (or `cat`, `rg`, `sed -n`); to write a file outside the "
-    "protected paths, use the Write or Edit tool."
+    "really writes. To read, use the file read or search tool (or `cat`, `rg`, `sed -n`); to write a file outside "
+    "the protected paths, use the file write or edit tool."
 )
 UNRESOLVED_PATH_HINT = "the written path comes from a variable or a substitution: spell the path out."
+
+
+def token_needs_unresolved_hint(item, words, cwd, project, in_substituted):
+    if unresolvable(expand(item, cwd, project)):
+        return True
+    if not in_substituted or not words:
+        return False
+    cmd = os.path.basename(words[0])
+    if cmd not in ("cp", "mv", "ln", "install") or copy_arguments(cmd, words[1:])[1] is not None:
+        return False
+    last = words[-1]
+    if item == last:
+        return True
+    return bool(GLOB_CHARS.search(last)) and item in glob.glob(last if os.path.isabs(last) else os.path.join(str(cwd), last))
 
 
 def protected_reason(agent, hit, ctx):
@@ -15165,7 +15221,7 @@ def segments_scoped(command):
     return [s for s in out if s.strip()]
 
 
-def words_of(segment):
+def words_of(segment, seen_wrappers=None):
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
         words = shlex.split(segment, posix=True)
@@ -15177,6 +15233,8 @@ def words_of(segment):
         wrapper = words.pop(0)
         if wrapper not in SHELL_KEYWORDS:
             wrapper = os.path.basename(wrapper)
+        if seen_wrappers is not None:
+            seen_wrappers.append(wrapper)
         if wrapper == "env":
             split_value = None
             while words and words[0].startswith("-"):
@@ -20045,8 +20103,8 @@ def text_match_tests(repo):
                     'mkdir -p "$TMPDIR/x"'):
         expect_allow(repo, f"a variable in a write, workaround: {command}", "main", "Bash", command=command)
     inline_hint = ("inline code is judged by its whole text: a protected path or name anywhere in it is a refusal, "
-                   "whatever it really writes. To read, use the Read or Grep tool (or `cat`, `rg`, `sed -n`); "
-                   "to write a file outside the protected paths, use the Write or Edit tool")
+                   "whatever it really writes. To read, use the file read or search tool (or `cat`, `rg`, `sed -n`); "
+                   "to write a file outside the protected paths, use the file write or edit tool")
     var_hint = "the written path comes from a variable or a substitution: spell the path out"
     for label, cmd in (("python3 -c", "python3 -c \"print(open('gauntlet/CLAUDE.md').read())\""),
                        ("heredoc", "python3 - <<'EOF'\nprint(open('gauntlet/CLAUDE.md').read())\nEOF")):
@@ -20055,9 +20113,13 @@ def text_match_tests(repo):
                       "main", "Bash", command=cmd)
     for label, agent, cmd in (("variable", "main", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
                               ("substitution", "main", "cp gauntlet/CLAUDE.md $(mktemp -d)/"),
-                              ("scoped variable", "hardener", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/")):
+                              ("scoped variable", "hardener", "D=/tmp/out; cp gauntlet/CLAUDE.md $D/"),
+                              ("subst in source", "main", "cp /tmp/$(echo a) gauntlet/x")):
         expect_reason(repo, f"unresolved written path refusal carries hint ({label})", (var_hint,),
                       agent, "Bash", command=cmd)
+    expect_allow(repo, "subst in source to unprotected path", "main", "Bash", command="cp /tmp/$(echo a) /tmp/out")
+    expect_reason(repo, "--run-logged in shell background refused", ("run_in_background",),
+                  "main", "Bash", command="python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast &")
 
 
 def switch_tests(repo):

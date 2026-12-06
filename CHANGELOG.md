@@ -5,9 +5,9 @@
 
 ## Ревизия 4.22.0 — 2026-12-06
 
-Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 3): журналы и самодиагностики A1 пары 1 стенда
-`gauntlet-bench` (issue `#26`) и сверка ревью PR #31. Манифест насчитывает `88` файлов; самопроверка `selftest.py` —
-`3750` проверок (`0 failed`).
+Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 4): журналы и самодиагностики A1 пары 1 стенда
+`gauntlet-bench` (issue `#26`) и сверка ревью PR #31 / #32. Манифест насчитывает `88` файлов; самопроверка `selftest.py` —
+`3753` проверок (`0 failed`).
 
 ### Что изменилось
 
@@ -49,9 +49,9 @@
 | `gauntlet/CLAUDE.md` | 21529 | 21546 |
 | `gauntlet/README.md` | 197674 | 197674 |
 | `gauntlet/REFERENCE.md` | 75311 | 77150 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48312 |
-| `gauntlet/hooks/guard.py` | 213877 | 214799 |
-| `gauntlet/hooks/selftest.py` | 296612 | 297912 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
+| `gauntlet/hooks/guard.py` | 213877 | 217430 |
+| `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
 | `gauntlet/hooks/stop_gate.py` | 101739 | 112032 |
 | `gauntlet/tools/report_check.py` | 136446 | 137290 |

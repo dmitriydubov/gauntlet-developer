@@ -305,11 +305,23 @@ class AgyHooksTests(unittest.TestCase):
             "./gradlew gauntletFast & disown",
             "./gradlew gauntletFast &",
             "sh -c './gradlew gauntletFast &'",
+            "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast &",
+            "nohup python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast",
         ):
             with self.subTest(bg_gate=bg_gate):
                 bg_dec = p.pre_tool("shared", "run_command", {"CommandLine": bg_gate, "WaitMsBeforeAsync": 10000})
                 self.assertEqual(bg_dec["decision"], "deny", (bg_gate, bg_dec))
                 self.assertIn("фоновый запуск", bg_dec["reason"])
+                self.assertNotIn("run_in_background", bg_dec["reason"])
+
+        # 8.3.3: inline-code refusal through agy_hooks.py pre-tool carries vendor-neutral tool names
+        ic_dec = p.pre_tool("shared", "run_command",
+                            {"CommandLine": "python3 -c \"print(open('gauntlet/CLAUDE.md').read())\""})
+        self.assertEqual(ic_dec["decision"], "deny", ic_dec)
+        self.assertIn("file read or search tool", ic_dec["reason"])
+        self.assertIn("file write or edit tool", ic_dec["reason"])
+        for vendor_tool in ("Read tool", "Write tool", "Read or Grep", "Write or Edit"):
+            self.assertNotIn(vendor_tool, ic_dec["reason"])
 
         # Legitimate foreground compound command / redirection / non-gate info tasks stay allowed
         self.assertEqual(p.pre_tool("shared", "run_command",

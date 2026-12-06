@@ -2279,5 +2279,31 @@ class Revision421QuoteEscapeTest(Base):
                 self.assert_code(self.check(report(self.sha, claims), "--run"), 1, "группы «…» без текста")
 
 
+class Revision422GitStatusFilterTest(Base):
+    """Revision 4.22.0, item 3: re-running `git status` in `--run` disables clean/process/smudge/required filters."""
+
+    def test_git_status_rerun_does_not_execute_clean_filter_when_mtime_updated(self):
+        marker = os.path.join(self.tmp, "status-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=probe\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v1\n")
+        self.git("add", ".gitattributes", "f.txt")
+        self.commit("t1")
+        sha = self.add("f.txt", "v2\n")
+        self.git("config", "filter.probe.clean", prog)
+        self.git("config", "filter.probe.required", "true")
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        idx = os.path.join(self.repo, ".git", "index")
+        idx_before = hashlib.sha256(open(idx, "rb").read()).hexdigest()
+        evidence = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        res = self.check(report(sha, self.claim(1, "Статус без фильтров", evidence=evidence)), "--run")
+        self.assert_code(res, 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "filter.probe.clean executed during git status --porcelain re-run")
+        self.assertEqual(hashlib.sha256(open(idx, "rb").read()).hexdigest(), idx_before)
+
+
 if __name__ == "__main__":
     unittest.main()

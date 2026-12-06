@@ -139,7 +139,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (46507 байт)
-- `gauntlet/tools/report_check.py` (136446 байт)
+- `gauntlet/tools/report_check.py` (137290 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -38932,6 +38932,31 @@ class Loaded:
         return self.lined
 
 
+FILTER_KEY_RE = re.compile(r"^filter\.(.+)\.(clean|process|smudge|required)$")
+
+
+def git_filter_overrides(root):
+    """([`-c`, ...], None) disabling clean/process/smudge/required for each configured filter driver, or (None, err)."""
+    fcode, fout, ferr = run_git(root, "config", "--null", "--name-only", "--get-regexp",
+                                r"^filter\..*\.(clean|process|smudge|required)$", binary=True)
+    if fcode not in (0, 1):
+        return None, "git config: " + ferr
+    drivers, seen = [], set()
+    for key in (k for k in fout.decode("utf-8", "replace").split("\0") if k):
+        m = FILTER_KEY_RE.match(key)
+        drv = m.group(1) if m else None
+        if not drv or "=" in drv or "\n" in drv:
+            return None, f"git config: unsupported filter key {key!r}"
+        if drv not in seen:
+            seen.add(drv)
+            drivers.append(drv)
+    overrides = []
+    for drv in drivers:
+        overrides += ["-c", f"filter.{drv}.clean=", "-c", f"filter.{drv}.process=",
+                      "-c", f"filter.{drv}.smudge=", "-c", f"filter.{drv}.required=false"]
+    return overrides, None
+
+
 class Repo:
     def __init__(self, directory):
         self.dir = os.path.abspath(directory)
@@ -38950,16 +38975,9 @@ class Repo:
         return self.commit("HEAD")
 
     def dirty(self):
-        # disable clean/process/smudge filters so checking tree cleanliness never runs repo-configured programs
-        fcode, fout, ferr = run_git(self.root, "config", "--null", "--name-only", "--get-regexp",
-                                    r"^filter\..*\.(clean|process|smudge|required)$", binary=True)
-        if fcode not in (0, 1):
-            return ["git config: " + ferr]
-        overrides = []
-        for key in (k for k in fout.decode("utf-8", "replace").split("\0") if k):
-            if "=" in key or "\n" in key:
-                return [f"git config: unsupported filter key {key!r}"]
-            overrides += ["-c", f"{key}=false" if key.endswith(".required") else f"{key}="]
+        overrides, err = git_filter_overrides(self.root)
+        if err:
+            return [err]
         code, out, err = run_git(self.root, *overrides, "status", "--porcelain", "--untracked-files=normal")
         return [l for l in out.splitlines() if l.strip()] if code == 0 else ["git status: " + err]
 
@@ -39896,6 +39914,7 @@ def runnable(command, root, repo=None):
         # disabled; diff.external and diff.<driver>.command run an external diff program on diff unless disabled;
         # diff.submodule=diff spawns a nested `git diff` in each submodule without these flags unless --submodule=short;
         # diff.autoRefreshIndex=false keeps diff from rewriting .git/index
+        extra_cfg = []
         if args[0] == "diff":
             checked_repo = repo if repo is not None else Repo(root)
             reason = check_git_diff(args[1:], checked_repo)
@@ -39906,10 +39925,16 @@ def runnable(command, root, repo=None):
             tail = [args[0], "--no-textconv", "--submodule=short", *args[1:]]
         elif args[0] in ("blame", "grep"):
             tail = [args[0], "--no-textconv", *args[1:]]
+        elif args[0] == "status":
+            checked_repo = repo if repo is not None else Repo(root)
+            extra_cfg, err = git_filter_overrides(checked_repo.root if checked_repo.git else root)
+            if err:
+                return None, err
+            tail = args
         else:
             tail = args
         return [found, "--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-                "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false", *tail], None
+                "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false", *extra_cfg, *tail], None
     if program == "rg":
         return [found, "--no-config", *args], None
     return [found, *args], None

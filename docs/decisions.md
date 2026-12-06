@@ -4417,3 +4417,10 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   (`before_substitution`, включая ранний отказ по оставшимся словам сегмента и ветку `not tokens`) и отказа области роли с
   нераскрытым `target` после `expand()` — «the written path comes from a variable or a substitution: spell the path out»
   (`unexpanded_reason` read-only ролей, отказ по известному пути и `not known(cwd)` после `cd -`/`popd` оставлены прежними).
+- **4.22.3. Перезапуск `git status` без фильтров атрибутов в `report_check.py --run` (`contract.md`, п. 3).**
+  Сверка PR #31 на Git 2.43 показала, что при наличии `.gitattributes` с `filter=<драйвер>` и обновлённого времени файла
+  `git status --porcelain` запускает `filter.<драйвер>.clean`: в 4.21.0 собственная проверка `Repo.dirty()` гасила фильтры,
+  а перезапуск `git status` из отчёта (`runnable`, `:1596`) их не переопределял. Общий помощник `git_filter_overrides`
+  собирает для каждого драйвера из `git config --get-regexp '^filter\..*\.(clean|process|smudge|required)$'` четвёрку
+  `-c filter.<x>.clean=`, `.process=`, `.smudge=`, `.required=false` (отклоняя ключи с `=` и переводом строки fail-closed)
+  и применяется как в `Repo.dirty()`, так и при перезапуске `git status` в `runnable()`.

@@ -35,6 +35,11 @@
   для записи вне охраняемых путей), а к отказам из-за переменной или подстановки в пути записи (`unresolvable(segment)`,
   сегмент перед подстановкой `before_substitution` и отказ области роли с `unresolvable(target)`) — указание раскрыть путь
   (`spell the path out`); строка о том же добавлена в раздел 3 `REFERENCE.md`.
+- **`report_check.py --run`: перезапуск `git status` без фильтров атрибутов (`tools/report_check.py`):** до правок
+  `Repo.dirty()` отключал фильтры, а перезапуск `git status` из отчёта оставлял `tail = args` (`:1596`) и при назначенном в
+  `.gitattributes` драйвере запускал `filter.<драйвер>.clean` на файлах с обновлённым `mtime`. Теперь оба места используют
+  общий помощник `git_filter_overrides()`, передающий `-c filter.<x>.clean=`, `-c filter.<x>.process=`,
+  `-c filter.<x>.smudge=` и `-c filter.<x>.required=false` для каждого драйвера из конфигурации Git.
 
 ### Размеры затронутых файлов бандла
 
@@ -47,6 +52,7 @@
 | `gauntlet/hooks/guard.py` | 213877 | 214799 |
 | `gauntlet/hooks/selftest.py` | 296612 | 297912 |
 | `gauntlet/hooks/stop_gate.py` | 101739 | 107214 |
+| `gauntlet/tools/report_check.py` | 136446 | 137290 |
 
 ## Ревизия 4.21.0 — 2026-12-05
 

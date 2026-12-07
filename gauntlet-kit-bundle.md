@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (289253 байт)
+- `gauntlet/hooks/guard.py` (289796 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -16552,16 +16552,22 @@ def without_gradle_tasks(text):
 def assigned_words(command):
     """The words of the command line that give a variable its value, as bash reads them - quotes removed, the
     pieces of a word joined: `NAME=value` wherever it stands (before a command, after export, declare, local or
-    env), the elements of `NAME=( ... )` and the list of `for NAME in ...`."""
+    env), the elements of `NAME=( ... )` and the list of `for NAME in ...`. The words are those of the line as it
+    is written, offset for offset; the neutralised line only says where a simple command ends: a value in quotes
+    that starts with a line break or a `;` is returned as it is written. An escaped separator (`\\;`) is a character
+    of its word; a piece whose quotes do not pair is returned whole beside its words."""
     neutral = neutralised(command)
     found, frames, last = [], [], 0             # frames: the open ( and $(, True for the list of an array
     for m in [*separators(neutral), None]:
-        piece = neutral[last:m.start()] if m else neutral[last:]
+        if m and not unescaped(neutral, m.start()):
+            continue
+        piece = command[last:m.start()] if m else command[last:]
         sep = m.group(0) if m else ""
         try:
             words = shell_words(piece)
         except ValueError:
             words = piece.split()
+            found.append(piece)                 # split at blanks, a quoted value loses its words: all of it counts
         if frames and frames[-1]:
             found += words
         else:

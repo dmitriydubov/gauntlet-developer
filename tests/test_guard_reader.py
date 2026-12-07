@@ -2327,6 +2327,49 @@ class UnresolvedWritePath(GuardedProject):
             with self.subTest(agent="main", refused=command):
                 self.assertEqual(self.judge("main", command), owner)
 
+    def test_1155_the_words_of_an_assignment_are_returned_as_they_are_written(self):
+        # contract 11.5.5: the words come from the line as it is written, and the neutralised line only says where
+        # a simple command ends - a value in quotes that starts with a line break or a `;` is what it is
+        for command, words in (('D="\ngauntlet/x"; cp a $D', ["D=\ngauntlet/x"]), ("D=';gauntlet/x'", ["D=;gauntlet/x"]),
+                               ('A=("\ngauntlet/x" \'b;c\')', ["A=", "\ngauntlet/x", "b;c"]),
+                               ('for D in "\ngauntlet/x" "a|b"; do :; done', ["\ngauntlet/x", "a|b"]),
+                               ('export D="(x) & `y` > z"', ["D=(x) & `y` > z"]), ("D=\"a b\" E='c'\"d\" cp x y", ["D=a b", "E=cd"]),
+                               # an escaped separator is a character of its word
+                               ('D="\ngauntlet/x" F=a\\;b; :', ["D=\ngauntlet/x", "F=a;b"]),
+                               # the words the function gave before
+                               ("D='gauntlet/CLAUDE.md'; cp a \"$D\"", ["D=gauntlet/CLAUDE.md"]),
+                               ("D='gaunt'\"let\"; A=(x 'y z'); for E in p 'q r'; do :; done", ["D=gauntlet", "A=", "x", "y z", "p", "q r"]),
+                               ("env D='a' E=b cmd; echo 'F=c' \"G=d\"", ["D=a", "E=b", "F=c", "G=d"])):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard.assigned_words(command), words)
+
+    def test_1155_a_value_in_quotes_names_its_path_whatever_it_starts_with(self):
+        # the forms handed over with the finding and their neighbours: the main agent alone was allowed them
+        owner = "This command could modify {}, which the main agent must not change. " + self.OWNER + " " + self.HINT
+        for command, hit in (('D="\ngauntlet/hooks/stop_gate.py"; cp SRC $D', "gauntlet"),
+                             ('D="\n.claude/settings.json"; echo OVERWRITTEN > $D', ".claude"),
+                             ('for D in "\ngauntlet/hooks/stop_gate.py"; do cp SRC $D; done', "gauntlet"),
+                             ('A=("\ngauntlet/hooks/stop_gate.py"); cp SRC ${A[0]}', "gauntlet"),
+                             ('D=";gauntlet/hooks/stop_gate.py"; cp SRC ${D#;}', "gauntlet"),
+                             ("D='&gauntlet/hooks/stop_gate.py'; cp SRC ${D#?}", "gauntlet"),
+                             ('D="(gauntlet/hooks/stop_gate.py"; cp SRC ${D#?}', "gauntlet"),
+                             ('D="\n\tgauntlet/hooks/stop_gate.py"; cp SRC $D', "gauntlet"),
+                             ('D="\ngauntlet/hooks/stop_gate.py" F=x\\;y; cp SRC $D', "gauntlet"),
+                             ('D="\ngauntlet/hooks/stop_gate.py"; echo a\\;b; cp SRC $D', "gauntlet"),
+                             ('D="\ngauntlet/hooks/stop_gate.py"; bash -c \'cp SRC $D\'', "gauntlet")):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command), owner.format(hit))
+        # the other roles were refused before and are refused now
+        for agent in ("hardener", "specifier", "reviewer", "checker"):
+            for command in ('D="\ngauntlet/hooks/stop_gate.py"; cp SRC $D', 'A=("\ngauntlet/hooks/stop_gate.py"); cp SRC ${A[0]}',
+                            'D="\n.claude/settings.json"; echo OVERWRITTEN > $D'):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIsNotNone(self.judge(agent, command), command)
+        # a value that names no protected path is allowed as before, whatever it starts with
+        for command in ('D="\n/tmp/out"; cp SRC $D', 'D=";/tmp/out"; cp SRC ${D#;}', 'MSG="a;b|c (d)"; D=/tmp/out; cp SRC $D'):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+
 
 class LoggedRunLogPath(GuardedProject):
     """Revision 4.22.0, contract 10.5: `stop_gate.py --run-logged TASK --log FILE` writes FILE. A --log whose word

@@ -1038,6 +1038,31 @@ class BackgroundLoggedRun(unittest.TestCase):
         ("nohup rg -e stop_gate.py -e --run-logged gauntlet", None),
         ("setsid grep -rn -- --run-logged gauntlet/hooks/stop_gate.py", None),
         ("coproc rg -e stop_gate.py -e --run-logged gauntlet", None),
+        # contract 11.7: the script and the option as arguments of a program that prints (echo, printf, print) are
+        # what it says, as they are what a program that searches looks for - no run, behind nohup or in a group as well
+        ("echo stop_gate.py --run-logged x &", None), ('if true; then printf "%s" stop_gate.py --run-logged; fi &', None),
+        ('rg -e stop_gate.py -e --run-logged -- --log "$TMPDIR"', None), ("echo RUN &", None),
+        ("printf '%s\\n' stop_gate.py --run-logged gauntletFast &", None), ("print stop_gate.py --run-logged x &", None),
+        ("nohup echo stop_gate.py --run-logged x", None), ("setsid printf '%s' stop_gate.py --run-logged", None),
+        ("{ echo stop_gate.py --run-logged x; } &", None),
+        ("( echo stop_gate.py --run-logged x ) &", None), ("for t in a b; do echo stop_gate.py --run-logged $t; done &", None),
+        ("bash -c 'echo stop_gate.py --run-logged x' &", None), ("echo stop_gate.py --run-logged x > /tmp/how.txt &", None),
+        ("command echo stop_gate.py --run-logged x &", None), ("env LC_ALL=C printf '%s' stop_gate.py --run-logged &", None),
+        ("echo stop_gate.py --run-logged $(date) &", None), ("echo stop_gate.py --run-logged x; sleep 1 &", None),
+        # ... unless what it prints is handed on. A shell that reads it down a pipe runs it - and the guard does not
+        # tell the readers of a pipe apart: a pipe after a printing program is judged as before
+        ('echo "RUN" | sh &', "&"), ("echo RUN | sh &", "&"), ("echo RUN | bash -s &", "&"), ("{ echo RUN; } | sh &", "&"),
+        ("if true; then echo RUN; fi | sh &", "&"), ("echo RUN | cat &", "&"), ("printf '%s ' RUN | sh &", "&"),
+        ("echo RUN |& sh &", "&"), ("echo RUN > >(sh) &", "&"),
+        # what the command of a coproc prints goes down a pipe the shell holds, and whoever reads it may run it
+        ("coproc echo stop_gate.py --run-logged x", "coproc"), ("coproc echo RUN; sh <&${COPROC[0]}", "coproc"),
+        ("coproc P { printf '%s\\n' RUN; }", "coproc"),
+        # the value of a substitution makes the words of the command it stands in
+        ("python3 $(echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast) &", "&"), ("bash <(echo RUN) &", "&"),
+        ("python3 `echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast` &", "&"),
+        # and a line that may give the name of the printing program another meaning is read as before
+        ('echo() { "$@"; }; echo RUN &', "&"), ("alias echo=command; echo RUN &", "&"), ('function printf { "$@"; }; printf RUN &', "&"),
+        ('eval "echo RUN" &', "&"),
         # a text that names the run
         ("echo 'RUN' > /tmp/how-to-run.txt &", None), ('echo "RUN &"', None), ("RUN # not in the background &", None),
         ("sed -n '/--run-logged/p' gauntlet/hooks/stop_gate.py &", None),
@@ -1185,7 +1210,10 @@ class BackgroundLoggedRun(unittest.TestCase):
                     with self.subTest(agent=agent, refused=form):
                         self.assertIn("run_in_background", self.judge(agent, form) or "")
             for form in ("RUN", "RUN && echo ok", "RUN |& tail -3", "sleep 5 & RUN", "RUN ; disown", "bash -c 'RUN'",
-                         "{ sleep 1 & } ; RUN", "rg -- --run-logged gauntlet/hooks/stop_gate.py &"):
+                         "{ sleep 1 & } ; RUN", "rg -- --run-logged gauntlet/hooks/stop_gate.py &",
+                         # contract 11.7: allowed to every role
+                         "echo stop_gate.py --run-logged x &", 'if true; then printf "%s" stop_gate.py --run-logged; fi &',
+                         'rg -e stop_gate.py -e --run-logged -- --log "$TMPDIR"', "nohup echo stop_gate.py --run-logged x"):
                 with self.subTest(agent=agent, allowed=form):
                     self.assertIsNone(self.judge(agent, form))
 
@@ -2435,6 +2463,52 @@ class LoggedRunLogPath(GuardedProject):
                         "python3 $(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py --run-logged gauntletFast"):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
+
+    def test_117_what_a_printing_program_hands_to_a_shell_is_refused_to_every_role(self):
+        # the forms of contract 9.5.1 around a printing program: the code a shell is handed is the value of a
+        # substitution or the {} of xargs - the name of a command the guard cannot read, refused before this rule
+        run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
+        for command in (f'eval "$(echo {run})" &', f'bash -c "$(echo {run})" &', f'sh <<< "$(echo {run})" &',
+                        f"echo {run} | xargs -I{{}} sh -c {{}} &", f"$(echo {run}) &", f'echo "{run}" | sh &',
+                        f'echo "{run} --log $D" | sh', f'eval "$(echo {run} --log $D)"', f"echo {run} --log $D > >(sh)",
+                        f"echo {run} --log $D | xargs -I{{}} sh -c {{}}",
+                        # the pipe of a coproc is one the shell holds: a shell that reads it runs what was printed
+                        f"coproc echo {run}; sh <&${{COPROC[0]}} &", f"coproc echo {run}; sh <&${{COPROC[0]}}",
+                        f"coproc P {{ printf '%s\\n' {run}; }}; bash <&${{P[0]}}"):
+            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIsNotNone(self.judge(agent, command), command)
+
+    def test_117_a_program_that_prints_or_searches_writes_no_log(self):
+        # contract 11.7: the script and the option among the arguments of echo, printf, print and of a program that
+        # searches are no run of the gate, and the --log beside them is no file anybody writes
+        for command in ("echo stop_gate.py --run-logged x --log $D", "echo stop_gate.py --run-logged x --log $(mktemp)",
+                        'rg -e stop_gate.py -e --run-logged -- --log "$TMPDIR"',
+                        "grep -n -- '--run-logged' gauntlet/hooks/stop_gate.py --log $D",
+                        "git grep -n -e stop_gate.py -e --run-logged -- --log",
+                        "printf '%s\\n' gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log gauntlet/CLAUDE.md",
+                        "print gauntlet/hooks/stop_gate.py --run-logged x --log=$D",
+                        "bash -c 'echo stop_gate.py --run-logged x --log $D'",
+                        "nohup echo gauntlet/hooks/stop_gate.py --run-logged x --log .claude/settings.json"):
+            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        # handed on, the words are the run and its --log is judged: down a pipe, as the value of a substitution, in a
+        # line that may give the name of the printing program another meaning
+        run = self.RUNS[0]
+        for command in (f'echo "{run} --log $D" | sh', f"echo {run} --log $D | sh", f"echo {run} --log $D | cat",
+                        "python3 $(echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $D)", f"X=$(echo {run} --log $D)",
+                        'echo() { python3 "$@"; }; echo gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $D',
+                        f"alias echo=command; echo {run} --log $D"):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), self.REFUSED.format("$D"))
+            for agent in ("reviewer", "checker"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
+        for command in (f"echo {run} --log gauntlet/CLAUDE.md | sh", "python3 $(echo gauntlet/hooks/stop_gate.py --run-logged x --log gauntlet/x.log)"):
+            with self.subTest(agent="main", refused=command):
+                self.assertTrue((self.judge("main", command) or "").startswith("This command could modify gauntlet"), command)
 
     def test_1161_the_log_is_checked_at_every_substitution_of_the_run(self):
         # contract 11.6.1: the guard looked at the words up to the first substitution of the simple command, and a

@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (291008 байт)
+- `gauntlet/hooks/guard.py` (293549 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -12290,11 +12290,13 @@ def frozen_reason(rel):
 
 # ----------------------------------------------------------------------------- shell
 
-def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line=None, again=False):
+def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line=None, again=False, handed=False):
     """whole: the text of the command line this command is a part of - what a write is matched against, with the
     text of the command itself, when the guard does not know its path (whole_text). None for the command line.
     line: the command lines this command is a part of, as they are written - where a variable may be given a
-    value (line_sets). again: the command is code that the shell reads once more, see made_name."""
+    value (line_sets). again: the command is code that the shell reads once more, see made_name. handed: what a
+    command of it prints is handed on - it is the body of a substitution, or code of a line that pipes on what it
+    prints or may give the name of a program another meaning (says_only)."""
     expression = isinstance(command, Expression)        # the body of $(( ... )), from nested_violation
     line = (line + "\n" if line else "") + (command if expression else printed_apart(command, line or ""))
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
@@ -12306,13 +12308,14 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
     protected = ctx.protected(agent)
     cwd = cwd or ctx.project
     whole = (whole + "\n" if whole else "") + whole_text(command)
-    reason = nested_violation(agent, command, ctx, cwd, agy=agy, whole=whole, line=line, again=again)
+    handed = handed or handed_on(command) or REDEFINES.search(line) is not None
+    reason = nested_violation(agent, command, ctx, cwd, agy=agy, whole=whole, line=line, again=again, handed=handed)
     if reason:
         return reason
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
     neutral = neutralised(command)
     if not agy:
-        bg_reason = logged_run_background_violation(command)
+        bg_reason = logged_run_background_violation(command, handed)
         if bg_reason:
             return bg_reason
     statements = STATEMENT_END.split(neutral)
@@ -12357,8 +12360,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         # cannot read: every role is refused - at every substitution of the simple command, not at the first one
         # alone. A read-only role is told what its role may write, and the same hint.
         run = words + substituted.get(segment, [])
+        logged = is_logged_run(run) and not says_only(words, handed)    # what only names the run writes no log
         made = None
-        if segment in substituted and is_logged_run(run):
+        if segment in substituted and logged:
             made = made_log(words, segment[-1:].strip() != "")
             for count, glued in later.get(segment, ()):
                 before = substituted[segment][:count]
@@ -12369,7 +12373,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             if read_only:
                 return unexpanded_reason(agent, made) + " " + UNRESOLVED_PATH_HINT
             return LOGGED_RUN_LOG_REASON.format(with_backticks(made)) + " " + UNRESOLVED_PATH_HINT
-        for log in logged_run_logs(run):
+        for log in logged_run_logs(run) if logged else ():
             if read_only and unexpanded_word(log):
                 # the hint is for a variable and a substitution; a ~ is neither
                 return (unexpanded_reason(agent, as_written(log, neutral, command))
@@ -13432,16 +13436,34 @@ LIST_CLOSERS = frozenset({"}", "fi", "done", "esac"})                           
 LIST_WORDS = frozenset({"then", "else", "elif", "do", "!", "time"})                     # a command follows them
 
 
-def starts_logged_run(words):
+PRINT_PROGRAMS = frozenset({"echo", "printf", "print"})     # they say their arguments and run nothing
+
+
+def says_only(words, handed):
+    """True when the simple command runs nothing, whatever its arguments name. A program that searches (rg, grep,
+    git grep): the script and the option are what it looks for, and what it looks in. A program that prints (echo,
+    printf, print): they are what it says - unless what it says is handed on (`handed`, see handed_on): a shell
+    that reads it runs it, and the value of a substitution makes the words of another command."""
+    program = os.path.basename(words[0]) if words else ""
+    if program in SEARCH_PROGRAMS or program == "git" and git_subcommand(words[1:]) == "grep":
+        return True
+    return program in PRINT_PROGRAMS and not handed
+
+
+def handed_on(code):
+    """True when what a command of this code prints may be read by another command of it: the code holds a pipe
+    (`echo ... | sh`, behind a filter or a compound command as well) or a process substitution (`> >(sh)`, and
+    zsh's `=( ... )`, which an array is written like)."""
+    return (bool(pipe_points(code)) or any(kind in ("<(", ">(") for _, _, kind in substitutions(code, True))
+            or "=(" in neutralised(code))
+
+
+def starts_logged_run(words, handed=True):
     """The simple command starts stop_gate.py --run-logged: the option stands after the word of the script - the
     program itself or an operand of the program that runs it (python3, behind any wrapper). A word whose file name
     comes from a variable or a substitution may be the script: with it the option counts from `--run-` on (`--run`
-    alone is an option of other tools). A program that searches (rg, grep, git grep) runs nothing: there the script
-    and the option are what it looks for, and what it looks in."""
-    if not words:
-        return False
-    program = os.path.basename(words[0])
-    if program in SEARCH_PROGRAMS or program == "git" and git_subcommand(words[1:]) == "grep":
+    alone is an option of other tools). A program that searches or prints runs nothing (says_only)."""
+    if not words or says_only(words, handed):
         return False
     script = made = False
     for word in words:
@@ -13576,30 +13598,33 @@ def carried_code(piece):
     return shell_payloads(words_of(piece)) + stdin_programs(piece)
 
 
-def holds_logged_run(code, depth=0):
+def holds_logged_run(code, depth=0, handed=False):
     """True when this piece of a command line starts stop_gate.py --run-logged anywhere in it: as a command of its
     own, in the code a command hands on (carried_code), in a program piped into a shell, in a substitution. In code
-    nested deeper than the reader follows the text decides: the option is there or it is not."""
+    nested deeper than the reader follows the text decides: the option is there or it is not.
+    handed: what a command of this piece prints is handed on - then the words of an echo count as a run, as they
+    do where the piece itself pipes them on, and in the body of a substitution (says_only)."""
     if depth > 8:
         return "--run-" in code
     code = shell_code(code)
     flat, bodies = substitutions_apart(code)
     neutral = neutralised(flat)
+    handed = handed or bool(pipe_points(flat)) or any(process for _, process in bodies) or "=(" in neutral
     last = 0
     for m in [*separators(neutral), None]:
         if m and not unescaped(neutral, m.start()):
             continue                            # \( \) \; are characters of a word
         end = m.start() if m else len(neutral)
-        if starts_logged_run(words_of(neutral[last:end])):
+        if starts_logged_run(words_of(neutral[last:end]), handed):
             return True
-        if any(holds_logged_run(inner, depth + 1) for inner in carried_code(code[last:end])):
+        if any(holds_logged_run(inner, depth + 1, handed) for inner in carried_code(code[last:end])):
             return True
         if m:
             last = m.end()
-    return any(holds_logged_run(inner, depth + 1) for inner in [body for body, _ in bodies] + piped_shell_code(code))
+    return any(holds_logged_run(inner, depth + 1, True) for inner in [body for body, _ in bodies] + piped_shell_code(code))
 
 
-def logged_run_background_violation(command):
+def logged_run_background_violation(command, handed=False):
     """The refusal of stop_gate.py --run-logged that the shell would leave running behind the command line, or None.
     The run is behind it when the list it stands in ends with & - the whole list: `a && b &`, `a || b &`, a pipeline,
     a group `{ ...; } &`, a subshell `( ... ) &`, an if / while / for / case command, at the nesting level of that & -
@@ -13608,13 +13633,17 @@ def logged_run_background_violation(command):
     `sleep 5 & RUN`, `./server.sh & disown; RUN` - refuses nothing. What a substitution, a nested shell or eval runs
     is a command line of its own and is judged as one by command_violation; a process substitution - here.
     When the compound commands of the line do not pair up, the reader does not know where its lists start, and
-    every & after the run counts."""
+    every & after the run counts.
+    handed: what a command of the line prints is handed on, see says_only - the caller knows of the lines this one
+    is a part of, the pipes and the process substitutions of the line itself count here. What the command of a
+    coproc prints goes down a pipe that the shell holds: it is handed on as well, whoever reads that pipe."""
     flat, bodies = substitutions_apart(command)
     for body, process in bodies:
-        reason = logged_run_background_violation(shell_code(body)) if process else None
+        reason = logged_run_background_violation(shell_code(body), True) if process else None
         if reason:
             return reason
     neutral = neutralised(flat)
+    handed = handed or bool(pipe_points(flat)) or any(process for _, process in bodies) or "=(" in neutral
     jobs, background, disowned, lost = [], [], [], False    # jobs: (start, end, what leaves it running)
     frames = [[0, None, None]]      # per open ( or compound command: [where its list starts, ( or the keyword, coproc]
     last, test, joined = 0, False, False
@@ -13627,8 +13656,8 @@ def logged_run_background_violation(command):
         seen = []
         words = words_of(piece, seen)
         wrapper = next((w for w in seen if w in ("nohup", "setsid")), None)
-        if wrapper and (starts_logged_run(words)
-                        or any(holds_logged_run(code) for code in carried_code(command[last:end]))):
+        if wrapper and (starts_logged_run(words, handed)
+                        or any(holds_logged_run(code, 0, handed) for code in carried_code(command[last:end]))):
             return LOGGED_RUN_BG_REASON.format(wrapper)
         if words and words[0] == "disown":
             disowned.append(last)
@@ -13694,7 +13723,7 @@ def logged_run_background_violation(command):
     if (lost or len(frames) > 1) and background:
         jobs.append((0, background[-1], "&"))
     for start, end, how in jobs:
-        if holds_logged_run(command[start:end]):
+        if holds_logged_run(command[start:end], 0, handed or how == "coproc"):
             if how == "&" and any(at > end for at in disowned):
                 how = "disown"
             return LOGGED_RUN_BG_REASON.format(how)
@@ -13897,7 +13926,7 @@ def shell_payloads(words):
     return []
 
 
-def nested_violation(agent, command, ctx, cwd, agy=False, whole=None, line=None, again=False):
+def nested_violation(agent, command, ctx, cwd, agy=False, whole=None, line=None, again=False, handed=False):
     """The path and role rules inside code that runs within the command: the payload of another shell, a program
     fed to a shell or an interpreter through a pipe, a here-string or a heredoc, and the bodies of command
     substitutions. `bash -lc 'rm -rf gauntlet'`, `echo 'rm -rf gauntlet' | sh`, `bash <<EOF ... EOF` and
@@ -13907,13 +13936,15 @@ def nested_violation(agent, command, ctx, cwd, agy=False, whole=None, line=None,
     end = []
     for segment, words, at in walk(split_shell(command), cwd, ctx.project, end):
         for code in shell_payloads(words) + stdin_programs(segment):
-            reason = command_violation(agent, code, ctx, at, agy=agy, whole=whole, line=line, again=True)
+            reason = command_violation(agent, code, ctx, at, agy=agy, whole=whole, line=line, again=True, handed=handed)
             if reason:
                 return reason
     codes = [(code, True) for code in piped_shell_code(command)] + [(code, again) for code in command_substitutions(command)]
     for code, read_again in codes:
         if code.strip() and code != command:
-            reason = command_violation(agent, code, ctx, end[0], agy=agy, whole=whole, line=line, again=read_again)
+            # what the body of a substitution prints is the words of the command it stands in: handed on
+            reason = command_violation(agent, code, ctx, end[0], agy=agy, whole=whole, line=line, again=read_again,
+                                       handed=True)
             if reason:
                 return reason
     return None

@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (116515 байт)
+- `gauntlet/hooks/stop_gate.py` (116653 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -23685,8 +23685,10 @@ def live_probe_lock_file(state, module):
 
 @contextlib.contextmanager
 def hold_live_run(state, module):
-    """Hold LOCK_SH on the module's liveness file while --run-logged works; never inherited by Gradle."""
-    dfd, lfd = None, None
+    """Hold LOCK_SH on the module's liveness file while --run-logged works; never inherited by Gradle. Where the
+    lock cannot be had - the file does not open (a link, a directory, a state directory that cannot be written), it
+    is no regular file, it stays busy, flock fails - the run goes on without it, and stderr says why."""
+    dfd, lfd, why = None, None, None
     if state and fcntl is not None:
         nofollow, nonblock = getattr(os, "O_NOFOLLOW", 0), getattr(os, "O_NONBLOCK", 0)
         try:
@@ -23702,22 +23704,20 @@ def hold_live_run(state, module):
             if not stat.S_ISREG(os.fstat(lfd).st_mode):
                 raise OSError("not a regular file")
             os.set_inheritable(lfd, False)
-        except OSError:
-            if lfd is not None:
-                os.close(lfd)
-                lfd = None
+            # tried again only while the file is busy (EAGAIN, EWOULDBLOCK: a probe holds it for a moment); EACCES
+            # or any other error will not pass by waiting
+            why = flock_within(lfd, fcntl.LOCK_SH)
+        except OSError as e:
+            why = e.strerror or str(e)
         finally:
             if dfd is not None:
                 os.close(dfd)
-        if lfd is not None:
-            # tried again only while the file is busy (EAGAIN, EWOULDBLOCK: a probe holds it for a moment); EACCES
-            # or any other error will not pass by waiting - the run goes on without the lock and says why
-            why = flock_within(lfd, fcntl.LOCK_SH)
-            if why is not None:
+        if why is not None:
+            if lfd is not None:
                 os.close(lfd)
                 lfd = None
-                sys.stderr.write(f"gauntlet: no lock on {live_run_lock_file(state, module)} ({why}); running "
-                                 f"--run-logged without liveness lock\n")
+            sys.stderr.write(f"gauntlet: no lock on {live_run_lock_file(state, module)} ({why}); running "
+                             f"--run-logged without liveness lock\n")
     try:
         yield
     finally:

@@ -3846,6 +3846,60 @@ class LiveLoggedRun(StampCase):
         self.assertEqual((r.returncode, r.stdout.strip(), len(self.calls(p))), (0, "", calls), r.stdout + r.stderr)
         self.finish(run, hold)
 
+    def test_114_a_liveness_file_that_does_not_open_is_named_in_stderr(self):
+        # 11.4 (Astra 7): the run said why it works without the liveness lock only when flock failed. A .live that
+        # does not open - a link (O_NOFOLLOW), a directory - or opens and is no regular file (a fifo) left it without
+        # the lock and without a word. stderr gives the reason now, in the line a busy file gets; the run goes on and
+        # ends with the code of Gradle.
+        sg = kit.stop_gate()
+        reasons = {"link": os.strerror(errno.ELOOP), "directory": os.strerror(errno.EISDIR), "fifo": "not a regular file"}
+        for what, reason in reasons.items():
+            for code in (0, 1):
+                with self.subTest(live=what, gradle=code):
+                    self.tmp = tempfile.TemporaryDirectory()
+                    self.addCleanup(self.tmp.cleanup)
+                    p = self.project()
+                    red = self.switched_gradlew(p)
+                    if code:
+                        kit.write(red, "1")
+                    state = p.path(".git/gauntlet-hook")
+                    os.makedirs(state, exist_ok=True)
+                    live = sg.live_run_lock_file(state, ".")
+                    if what == "link":
+                        os.symlink(kit.write(os.path.join(self.tmp.name, "elsewhere.live"), ""), live)
+                    elif what == "directory":
+                        os.mkdir(live)
+                    else:
+                        os.mkfifo(live)
+                    run = self.start_bg(p, "gauntletFast", "no-live.log")
+                    out, err = run.communicate(timeout=60)
+                    self.assertEqual(run.returncode, code, out + err)
+                    self.assertTrue(out.rstrip("\n").endswith(f"exit code: {code}"), out)
+                    self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(live))} "
+                                          rf"\({re.escape(reason)}\); running --run-logged without liveness lock$")
+                    self.assertNotIn("Traceback", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only directory")
+    def test_114_a_liveness_file_the_run_cannot_make_is_named_in_stderr(self):
+        # ... and the case of the finding: a state directory the run cannot write, with no .live in it yet
+        p = self.project()
+        self.switched_gradlew(p)
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        self.assertEqual([n for n in os.listdir(state) if n.endswith(".live")], [])
+        os.chmod(state, 0o555)
+        self.addCleanup(os.chmod, state, 0o755)
+        try:
+            run = self.start_bg(p, "gauntletFast", "ro-live.log")
+            out, err = run.communicate(timeout=60)
+        finally:
+            os.chmod(state, 0o755)
+        self.assertEqual(run.returncode, 0, out + err)
+        self.assertEqual([n for n in os.listdir(state) if n.endswith(".live")], [])
+        self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*\.live \({re.escape(os.strerror(errno.EACCES))}\); "
+                              r"running --run-logged without liveness lock$")
+        self.assertNotIn("Traceback", err)
+
 
 if __name__ == "__main__":
     unittest.main()

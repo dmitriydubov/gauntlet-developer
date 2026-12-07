@@ -20,7 +20,8 @@ another session, a continued context - and ends with the last event before the n
 sum of the turns; the gap before a prompt is waiting, by what ended it: the owner, a background run or a subagent
 (the notification), something else. Tool calls inside turns are timed from the call to its result, a background one
 to its notification: gates (`gradlew` gauntlet tasks, `stop_gate.py --run-logged`), other Gradle, waiting in the
-foreground (`sleep`, polling a background task), subagents by type (from the subagent's own log).
+foreground (`sleep`, polling a background task, any other command that holds the turn for 5 minutes or more),
+subagents by type (from the subagent's own log).
 """
 import glob
 import json
@@ -37,6 +38,7 @@ REFUSAL_HINTS = ("hook", "guard", "[gauntlet")
 WAIT_TOOLS = {"BashOutput", "TaskOutput", "Monitor"}
 AGENT_TOOLS = {"Agent", "Task"}
 RED = {"failure", "timed_out"}
+LONG_CALL_S = 300           # a foreground command that is no gate and no Gradle and runs this long: a wait
 
 
 # ---------------------------------------------------------------- sessions
@@ -147,7 +149,7 @@ def session_metrics(path):
     entries = read_log(path)
     stamps = [e.get("timestamp") for e, _ in entries if activity(e)]
     models, tokens, cost = tokens_of(entries)
-    turns, calls, branches = [], {}, set()
+    turns, calls, branches, stop_hooks = [], {}, set(), []
     counts = {"owner": 0, "notification": 0, "peer": 0, "continuation": 0, "refusals": 0, "releases": 0,
               "stop_blocks": 0}
     last_ts = None
@@ -157,8 +159,12 @@ def session_metrics(path):
             branches.add(entry["gitBranch"])
         if entry.get("type") in ("system", "attachment") and RELEASE_MARK in raw:
             counts["releases"] += 1                         # the hook's message, not an agent quoting it
-        if entry.get("subtype") == "stop_hook_summary" and "[gauntlet]" in json.dumps(entry.get("hookErrors") or []):
-            counts["stop_blocks"] += 1
+        if entry.get("subtype") == "stop_hook_summary":
+            # the Stop hook runs when the agent ends its turn; the gate's hook may run Gradle there
+            blocked = "[gauntlet]" in json.dumps(entry.get("hookErrors") or [])
+            counts["stop_blocks"] += int(blocked)
+            if last_ts and ts:
+                stop_hooks.append({"start": last_ts, "end": ts, "blocked": blocked})
         message = entry.get("message") if isinstance(entry.get("message"), dict) else {}
         content = message.get("content")
         cause = None
@@ -184,9 +190,18 @@ def session_metrics(path):
                 if cause == "notification" and done and done.group(1) in calls:
                     calls[done.group(1)]["end"] = ts
         elif entry.get("type") == "attachment":
+            # A message that came in while the agent worked waits in a queue and is handed over inside the same turn:
+            # counted, never the start of a turn. Its timestamp is when it came in - for a background run or a
+            # subagent, when that ended - and the log writes it later, out of order.
             att = entry.get("attachment") or {}
             if att.get("type") == "queued_command" and not att.get("isMeta"):
-                cause = "owner"
+                text = str(att.get("prompt", ""))
+                queued = prompt_cause(text)
+                if queued:
+                    counts[queued] += 1
+                done = re.search(r"<tool-use-id>([^<]+)</tool-use-id>", text)
+                if queued == "notification" and done and done.group(1) in calls:
+                    calls[done.group(1)]["end"] = ts
         elif entry.get("type") == "assistant" and isinstance(content, list):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
@@ -208,7 +223,7 @@ def session_metrics(path):
     return {"id": os.path.basename(path)[:-6], "first": stamps[0] if stamps else None,
             "last": stamps[-1] if stamps else None, "models": models, "branches": sorted(branches),
             "tokens": tokens, "cost_usd": cost, "turns": turns, "tools": tools, "open_calls": open_calls,
-            "counts": counts}
+            "stop_hooks": stop_hooks, "counts": counts}
 
 
 def subagent_metrics(path):
@@ -352,15 +367,31 @@ def out_tokens(tokens):
     return sum(row.get("out", 0) for row in tokens.values())
 
 
+def merged_turns(turns):
+    """Turns with a turn that starts before the one before it ends joined to that one: a message handed over inside
+    a turn, whose timestamp is older than the work before it (a log written by a collector before queued messages
+    were told apart)."""
+    out = []
+    for turn in turns:
+        if out and parse_ts(turn["start"]) and parse_ts(out[-1]["end"]) and \
+                parse_ts(turn["start"]) <= parse_ts(out[-1]["end"]):
+            if parse_ts(turn["end"]) and parse_ts(turn["end"]) > parse_ts(out[-1]["end"]):
+                out[-1] = dict(out[-1], end=turn["end"])
+            continue
+        out.append(dict(turn))
+    return out
+
+
 def phases(session, subagents):
     """Seconds by phase of one main session and of its subagents."""
-    turns, tools = session["turns"], session["tools"]
+    turns, tools = merged_turns(session["turns"]), session["tools"]
     wait = {"owner": 0.0, "notification": 0.0, "peer": 0.0, "continuation": 0.0}
     for turn in turns:
         if turn.get("gap_from"):
             wait[turn["cause"]] += seconds(turn["gap_from"], turn["start"])
     gates = [(t["start"], t["end"]) for t in tools if t["kind"] == "gate"]
-    fg_wait = [(t["start"], t["end"]) for t in tools if t["kind"] == "wait"]
+    fg_wait = [(t["start"], t["end"]) for t in tools if t["kind"] == "wait" or t["kind"] == "bash"
+               and not t["background"] and seconds(t["start"], t["end"]) >= LONG_CALL_S]
     by_type = {}
     for sub in subagents:
         by_type.setdefault(sub["type"], []).append((sub["first"], sub["last"]))
@@ -370,6 +401,8 @@ def phases(session, subagents):
         "wait_owner": wait["owner"], "wait_background": wait["notification"],
         "wait_other": wait["peer"] + wait["continuation"],
         "gates": union(gates), "gate_runs": len(gates), "fg_wait": union(fg_wait),
+        "stop_hook": union([(h["start"], h["end"]) for h in session.get("stop_hooks", [])]),
+        "stop_hook_runs": len(session.get("stop_hooks", [])),
         "subagents": {k: (len(v), union(v)) for k, v in sorted(by_type.items())},
     }
 
@@ -394,7 +427,8 @@ def render_sessions(dump, pulls, lines):
             lines.append(
                 f"| {role} `{directory['copy']}` {session['id'][:8]} | {'#' + str(number) if number else '—'} "
                 f"| {hm(p['wall'])} | {hm(p['active'])} | {hm(p['wait_owner'])} | {hm(p['wait_background'])} "
-                f"| {hm(p['gates'])} ({p['gate_runs']}) | {hm(p['fg_wait'])} | {types} "
+                f"| {hm(p['gates'])} ({p['gate_runs']}) | {hm(p['stop_hook'])} ({p['stop_hook_runs']}) "
+                f"| {hm(p['fg_wait'])} | {types} "
                 f"| {kilo(out_tokens(session['tokens']))} / {kilo(sub_out)} | {session['counts']['refusals']} "
                 f"| {session['counts']['stop_blocks']} | {session['counts']['releases']} |")
 
@@ -439,10 +473,15 @@ def render_report(paths):
         lines += ["", "## Сессии Claude Code", "",
                   "Активное время — сумма ходов; ожидание — промежутки перед ходом по тому, что его начало. Гейты — "
                   "вызовы гейтов от запуска до результата, фоновые — до уведомления (в скобках — число запусков). "
+                  "Stop-хук — от конца хода до ответа хука: в нём гейт набора может сам гонять Gradle (в скобках — "
+                  "число срабатываний; в журналах до версии сборщика с этой колонкой — пусто). "
+                  "Ожидание на переднем плане — `sleep`, опрос фоновой задачи и другие команды, которые держат ход "
+                  "5 мин и дольше. "
                   "Токены — выходные, сессия / сабагенты.", "",
-                  "| Сессия | PR | Всего | Активно | Ждёт владельца | Ждёт фон | Гейты | Ожидание на переднем плане | "
+                  "| Сессия | PR | Всего | Активно | Ждёт владельца | Ждёт фон | Гейты | Stop-хук | "
+                  "Ожидание на переднем плане | "
                   "Сабагенты | Токены | Отказы guard | Stop держал | Отпуски |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for dump in dumps:
             render_sessions(dump, pulls, lines)
         lines += ["", "## Токены по ролям", "",

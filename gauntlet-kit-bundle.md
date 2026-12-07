@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (198031 байт)
-- `gauntlet/REFERENCE.md` (79726 байт)
+- `gauntlet/README.md` (198224 байт)
+- `gauntlet/REFERENCE.md` (79887 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (253688 байт)
+- `gauntlet/hooks/guard.py` (255793 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -3073,7 +3073,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     пишет в `DIR`; у `rsync` `-t` — это `--times`. Предел: прочие пишущие опции `rsync` (`--backup-dir`, `--log-file`,
     `--temp-dir`, `--write-batch`) и `install -d` с несколькими каталогами целью записи не считаются.
   - `stop_gate.py --run-logged`: `--log` даётся один раз (повтор — код 2 до запуска Gradle), guard судит каждое
-    вхождение; лог не пишется в пользовательскую конфигурацию агентов, которую guard охраняет вне репозитория
+    вхождение, а `--log`, слово которого даёт переменная или подстановка, отклоняет для всех ролей (путь пишется
+    целиком); лог не пишется в пользовательскую конфигурацию агентов, которую guard охраняет вне репозитория
     (`~/.claude`, `~/.codex`, `$CODEX_HOME`, init-скрипты Gradle и остальные места его таблицы; тест сверяет обе
     таблицы), — и под `$HOME`, и под домашним каталогом учётной записи. Предел: каталог из `CLAUDE_CONFIG_DIR` и
     место, которое переменная окружения (`CODEX_HOME` и т. п.) называла бы, не будь она снята в команде запуска.
@@ -3453,10 +3454,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   нельзя удалить, возвращается код 2 до запуска Gradle). Первой строкой вывода печатается путь лога, после прогона —
   строка `gauntletScope`, строки `skipped by the kit`, итоговая `BUILD …` и `exit code: …` (полный вывод Gradle — только
   в файле лога). Лог — только файл вне репозитория, `.git` и пользовательской конфигурации агентов, в существующем
-  каталоге (при явном `--log` guard судит `--log` как запись); лог и соседний штамп пишутся через `O_NOFOLLOW` с
-  проверкой `fstat` (обычный файл, `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп
-  `--run-logged` не удалось записать, команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run
-  does not count` в stderr и `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
+  каталоге (при явном `--log` guard судит `--log` как запись, а слово `--log` из переменной или подстановки отклоняет
+  для всех ролей: путь пиши целиком); лог и соседний штамп пишутся через `O_NOFOLLOW` с проверкой `fstat` (обычный файл,
+  `st_nlink == 1`, владелец) без следования ссылкам. Если лог или соседний штамп `--run-logged` не удалось записать,
+  команда завершается с кодом 2 (`gauntlet: cannot write the log|stamp …: …. The run does not count` в stderr и
+  `exit code: 2` в stdout), штампы не создаются и удержанные штампы не возвращаются.
   Зелёный прогон `--run-logged` оставляет штамп рядом с логом (по байтам этого прогона при совпадении с файлом на диске) и
   запись `logged-green-<задача>-<модуль>-<тег>.json` в каталоге состояния хуков `.git/gauntlet-hook` (туда агент не пишет).
   `--verify-green <задача>` проверяет только прогон `--run-logged` этой рабочей копии: ищет запись в каталоге состояния
@@ -12318,9 +12320,18 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None):
             cli = vendor_cli(words, segment)
             if cli:
                 return VENDOR_CLI_MAIN_ONLY.format(cli, agent)
-        for log in logged_run_logs(words):
+        # The --log of a logged run is a file the run writes. The words of the run go on after a substitution, and a
+        # --log among them counts; a --log whose word a substitution or a variable makes is a path the guard
+        # cannot read: every role is refused.
+        run = words + substituted.get(segment, [])
+        made = made_log(words, segment) if segment in substituted and is_logged_run(run) else None
+        if made:
+            return LOGGED_RUN_LOG_REASON.format(made) + " " + UNRESOLVED_PATH_HINT
+        for log in logged_run_logs(run):
             if read_only and unexpanded_word(log):
                 return unexpanded_reason(agent, log)
+            if unresolvable(expand(log, cwd, ctx.project)) or set_on_the_line(log, whole):
+                return LOGGED_RUN_LOG_REASON.format(as_written(log, neutral, command)) + " " + UNRESOLVED_PATH_HINT
             for target in (log, log + ".stamp.json"):
                 reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope,
                                          "writing the --run-logged log " + target)
@@ -13573,6 +13584,32 @@ def logged_run_background_violation(command):
                 how = "disown"
             return LOGGED_RUN_BG_REASON.format(how)
     return None
+
+
+LOGGED_RUN_LOG_REASON = ("This command is refused for every role: the guard cannot read {} as the path of the --log that "
+                         "stop_gate.py --run-logged writes. Leave --log out (the run prints the path of its default log) "
+                         "or give it a path as written.")
+
+
+def made_log(words, segment):
+    """The word of a --log that a substitution makes, as the refusal names it, or None. `words` are the words of
+    a logged run up to the substitution its simple command goes on into: `--log $(...)`, `--log=$(...)`,
+    `--log=/tmp/x$(...)`, `--log /tmp/x$(...)`. A --log whose word ends before the substitution is written out."""
+    if not words:
+        return None
+    glued = segment[-1:].strip() != ""          # the last word goes on into the substitution
+    last = words[-1]
+    if long_opt(last, "--log", 4) and ("=" not in last or glued):
+        return (last.split("=", 1)[1] if "=" in last else "") + "$( ... )"
+    if glued and len(words) > 1 and long_opt(words[-2], "--log", 4) and "=" not in words[-2]:
+        return last + "$( ... )"
+    return None
+
+
+def as_written(word, neutral, command):
+    """A word of the neutralised command line as the command spells it: neutralising keeps every offset."""
+    at = neutral.find(word)
+    return command[at:at + len(word)] if at >= 0 and len(neutral) == len(command) else word
 
 
 def logged_run_logs(words):

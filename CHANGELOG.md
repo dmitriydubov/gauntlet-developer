@@ -126,7 +126,7 @@
 | `gauntlet/README.md` | 197674 | 199115 |
 | `gauntlet/REFERENCE.md` | 75311 | 80577 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
-| `gauntlet/hooks/guard.py` | 213877 | 262729 |
+| `gauntlet/hooks/guard.py` | 213877 | 262720 |
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
 | `gauntlet/hooks/stop_gate.py` | 101739 | 118822 |

@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (262729 байт)
+- `gauntlet/hooks/guard.py` (262720 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -14263,8 +14263,8 @@ def marked(text):
 
 def line_sets(name, line):
     """True when the command line may give the variable a value: its name stands in the line as a word that is no
-    use of the value - `D=dir`, `read D`, `for D in ...`, `export D`, `printf -v D` - or in an expansion with an
-    operator, which may assign (`${D:=dir}`). A line that is not known may."""
+    use of the value - in an assignment or as an argument of a command, which may set it - or in an expansion
+    with an operator, which may assign. A line that is not known may."""
     return line is None or re.search(r"(?<![\w$])(?<!\$\{)%s(?!\w)|\$\{%s(?![\w}])" % (name, name), line) is not None
 
 

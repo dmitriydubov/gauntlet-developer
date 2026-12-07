@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (236354 байт)
+- `gauntlet/hooks/guard.py` (238583 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -12263,17 +12263,18 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
     hidden = unexpanded_redirect(neutral) if read_only else None
     if hidden:
         return unexpanded_reason(agent, hidden)
-    # A command whose name bash makes from a variable or a substitution: the guard does not know what runs, so no
-    # rule below that goes by the name of a command applies. The read-only roles are refused; for the others the
-    # whole command line is matched as text, like inline code.
-    made = None if expression else made_command_word(neutral, cwd, ctx.project)
+    # A command whose name bash makes - from a variable, a substitution or a brace expansion - or matches as a
+    # pattern: the guard does not know what runs, so no rule that goes by the name of a command applies, the rules
+    # of git that only the human passes among them. Every role is refused. The reason names what the role was
+    # told before: a read-only role the word, the others a protected path that the line names.
+    made = None if expression else made_command_word(neutral, cwd, ctx.project, command)
     if made:
         if read_only:
-            return unexpanded_reason(agent, made) + " " + MADE_COMMAND_HINT
-        hit = next((p for p in protected if mentions(command, p)), None)
-        reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
-        if reason:
-            return reason + " " + MADE_COMMAND_HINT
+            reason = unexpanded_reason(agent, made) if unresolvable(made) else None
+        else:
+            hit = next((p for p in protected if mentions(command, p)), None)
+            reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
+        return (reason or MADE_COMMAND_REASON.format(made)) + " " + MADE_COMMAND_HINT
     substituted = before_substitution(neutral)
     for segment, words, cwd in walk(segments_scoped(neutral), cwd, ctx.project):
         for target in redirect_targets(segment, cwd, ctx.project):
@@ -13973,6 +13974,9 @@ def read_heredocs(command, i, pending):
     return i
 
 
+NAMED_FD = re.compile(r"(?<![^ \t])\{[A-Za-z_]\w*\}$")
+
+
 def here_strings(segment):
     """(the arguments of the segment, [(text, expanded by the shell)]): the segment without its redirections and
     here-strings. `2>&1`, `>/dev/null`, `<file` say where the command reads and writes and `<<< word` is what it
@@ -14015,6 +14019,10 @@ def here_strings(segment):
                 del out[k:]                     # the file descriptor of 2>file
             elif out and out[-1] == "&":
                 out.pop()                       # &>file
+            else:
+                named = NAMED_FD.search("".join(out))
+                if named:
+                    out[:] = ["".join(out)[:named.start()]]     # {fd}>file: the variable that takes the descriptor
             out.append(" ")
             i = REDIRECTION.match(segment, i).end()
             continue
@@ -14121,8 +14129,9 @@ INLINE_CODE_HINT = (
     "the protected paths, use the file write or edit tool."
 )
 UNRESOLVED_PATH_HINT = "the written path comes from a variable or a substitution: spell the path out."
-MADE_COMMAND_HINT = ("the name of this command comes from a variable or a substitution, so the guard cannot tell what "
-                     "it runs: write the command's name out.")
+MADE_COMMAND_REASON = "This command is refused for every role: the guard cannot read {} as the name of a command."
+MADE_COMMAND_HINT = ("the name of this command comes from a variable, a substitution, a brace expansion or a pattern, so "
+                     "the guard cannot tell what it runs: spell the command out.")
 ASSIGNMENT_WORD = re.compile(r"\w+(?:\[[^\]]*\])?\+?=")       # X=..., X+=..., arr[0]=...: a value, no command
 FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")           # the word after it is the command find runs
 
@@ -14134,20 +14143,38 @@ class Expression(str):
 def command_words(piece):
     """The words of a simple command from its command word on, as they are written: after what words_of passes
     (wrappers, keywords, X=... assignments; redirections are no words), the other assignments (arr[0]=..., X+=...)
-    and `eval`, whose first operand is the command word of the code it runs. [] when the piece has no command word."""
-    words = words_of(piece)
+    and `eval`, whose first operand is the command word of the code it runs. [] when the piece has no command word.
+    `command -v name` and `command -V name` look the name up and run nothing: their command word is `command`."""
+    wrappers = []
+    words = words_of(piece, wrappers)
     while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
-        words = words_of(shlex.join(words[1:]))         # the wrappers and keywords that follow
-    return words
+        words = words_of(shlex.join(words[1:]), wrappers)       # the wrappers and keywords that follow
+    return ["command"] if "command" in wrappers and CLI_LOOKUP.search(piece) else words
 
 
-def made_command_word(neutral, cwd, project):
-    """The first command word of the neutralised command line that bash makes from a variable or a substitution, as
-    the guard reads it - `$TOOL x`, `"$X" x`, `${X:-cp} x`, `$(echo cp) x`, `` `echo cp` x ``, `c$(printf p) x` -,
-    or None. The command lines inside ( ... ), $( ... ), backticks, <( ... ) and >( ... ) are read as well.
+def made_name(word, cwd, project):
+    """True when the text of a command word is not the name of the program it runs: bash makes the name from a
+    variable or a substitution (`$TOOL`, `c$(printf p)`), from a brace expansion (`{cp,a,b}`, `c{p,}`) or by
+    matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`) - or find and xargs put a name in place of `{}`. The
+    commands `[` and `[[` are names. A variable the guard knows ($PWD, $CLAUDE_PROJECT_DIR) is read where it gives
+    the directory of a program whose name is written out - `"$CLAUDE_PROJECT_DIR"/gradlew`; as the name itself
+    it is not, since the line may set it: `PWD=/bin/cp; $PWD a b`."""
+    if word in ("[", "[["):
+        return False
+    written = re.sub(r"\$\{(?:CLAUDE_PROJECT_DIR|PWD)\}", "", word)        # the braces of a variable expand() reads
+    return (unresolvable(expand(word, cwd, project)) or unresolvable(word.rsplit("/", 1)[-1]) or "{" in written
+            or "*" in word or "?" in word or re.search(r"\[.*\]", word) is not None)
+
+
+def made_command_word(neutral, cwd, project, written=None):
+    """The first command word of the neutralised command line whose text is not the name of the program it runs
+    (made_name), as the guard reads it - `$TOOL x`, `"$X" x`, `${X:-cp} x`, `$(echo cp) x`, `` `echo cp` x ``,
+    `c$(printf p) x`, `{cp,a,b}`, `/bin/c? a b` -, or None. The command lines inside ( ... ), $( ... ), backticks,
+    <( ... ) and >( ... ) are read as well. `written` is the command line before its quoted text was neutralised,
+    offset for offset: the word is returned as it stands there.
     No command word: the value of an assignment (`X=$(...)`, `X=a$(...)b cmd`, `arr=($X $(...))`), an argument
-    (`echo $(date)`, `cp a $D`), an arithmetic expression (`$(( $X + 1 ))`, `(( $X > 1 ))`), the words of
-    `[[ ... ]]` and a variable whose value the guard knows (expand: $CLAUDE_PROJECT_DIR, $PWD)."""
+    (`echo $(date)`, `cp a $D`, `ls *.md`, `echo {a,b}`), an arithmetic expression (`$(( $X + 1 ))`, `(( $X > 1 ))`),
+    the words of `[[ ... ]]` and the name `command -v` looks up."""
     frames = []                         # for each open ( $( `: the state of the command line around it
     named = inert = value = test = False
     # named: the simple command being read has its command word; inert: an expression, an array or a group of
@@ -14157,12 +14184,14 @@ def made_command_word(neutral, cwd, project):
         if m and not unescaped(neutral, m.start()):
             continue                            # \( \) \; are characters of a word: find . \( ... \) -exec ... \;
         piece = neutral[last:m.start()] if m else neutral[last:]
+        start = last
         sep = m.group(0) if m else ""
         tick_opens = sep == "`" and not backtick
         substitution = sep == "$(" or tick_opens
         if value:
             # the word of an assignment goes on after the substitution that is its value: X=$(a)b, X=$(a)$(b)
-            piece = piece[re.match(r"\S*", piece).end():]
+            start += re.match(r"\S*", piece).end()
+            piece = neutral[start:start + len(piece) - (start - last)]
             value = substitution and not piece
         glued = piece[-1:].strip() != ""        # the last word of the piece goes on into what the separator opens
         assigned = glued and ASSIGNMENT_WORD.match(piece.split()[-1])
@@ -14172,8 +14201,9 @@ def made_command_word(neutral, cwd, project):
         elif not (inert or named or value):
             words = command_words(piece)
             if words:
-                if unresolvable(expand(words[0], cwd, project)):
-                    return words[0]
+                if made_name(words[0], cwd, project):
+                    as_written = command_words(written[start:start + len(piece)]) if written else []
+                    return as_written[0] if as_written else words[0]
                 if substitution and glued and len(words) == 1:
                     return words[0] + "$( ... )"                # c$(printf p): the name goes on into the substitution
                 if substitution and os.path.basename(words[0]) == "find" and (

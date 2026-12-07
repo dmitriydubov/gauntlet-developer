@@ -3,8 +3,9 @@
 Every command of the corpus uses two programs: `M <n>` is a command the guard must see whenever bash runs it,
 `D <n>` is text that bash never runs - a comment, a heredoc body, a quoted word - and that the guard must never
 take for a command. Each command is executed by the real bash and read by the hook; the two sets are compared.
-Known residual, not in the corpus: a shell function defined in the same command that runs its arguments
-(`f() { "$@"; }; f bash <<EOF ...`) - the hook cannot know what the function does.
+Not in the corpus: a shell function defined in the same command that runs its arguments
+(`f() { "$@"; }; f bash <<EOF ...`) - the hook cannot know what the function does, and refuses the line: `"$@"`
+is a command word it does not read (contract 10.1, MadeCommandWord).
 
 The files a redirection writes are compared with bash the same way: every file bash writes through `>`, `>>`,
 `>|`, `&>`, `>&` or `<>` is one the guard judges, whatever quotes, backslashes or globs build its name.
@@ -540,11 +541,13 @@ class InlineCodeAndVariableRefusalHints(unittest.TestCase):
 
 class SubstitutedWritesAndCommandWords(unittest.TestCase):
     """Revision 4.22.0, contract 9.4: a writing command whose words go on into a substitution, and a command word that
-    bash makes from a substitution or a variable. `SRC` in a command is a file outside the project."""
+    bash makes from a substitution or a variable. `SRC` in a command is a file outside the project.
+    Contract 10.1 made 9.4.3 stricter: such a command word is a refusal for every role, and the hint says so."""
 
     VAR_HINT = "the written path comes from a variable or a substitution: spell the path out."
-    WORD_HINT = ("the name of this command comes from a variable or a substitution, so the guard cannot tell what "
-                 "it runs: write the command's name out.")
+    WORD_HINT = ("the name of this command comes from a variable, a substitution, a brace expansion or a pattern, so the "
+                 "guard cannot tell what it runs: spell the command out.")
+    WORD_REFUSED = "This command is refused for every role: the guard cannot read {} as the name of a command. " + WORD_HINT
     OWNER = "Human-owned files and the specification change only through the human."
     FEATURE = "src/acceptanceTest/resources/features/order.feature"
 
@@ -703,9 +706,10 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
         "find SRC -execdir c$(printf p) {} DST +",
     )
 
-    def test_943_a_command_word_from_a_substitution_or_a_variable_is_judged_as_text(self):
+    def test_943_a_command_word_from_a_substitution_or_a_variable_is_refused(self):
         # 9.4.3: the guard knows a writing command by its name. A name bash makes from a substitution or a variable
         # was no name to it, and the statement was not judged at all - for the read-only roles neither.
+        # 10.1: the main agent was refused only where the line named a protected path; now wherever it writes.
         for form in self.MADE_WORDS:
             for target in ("gauntlet/CLAUDE.md", "gauntlet/config/gauntlet.properties", ".claude/settings.json", "AGENTS.md",
                            "'gauntlet/CLAUDE.md'"):
@@ -717,8 +721,11 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
                     self.assertIsNotNone(reason, command)
                     self.assertIn(self.OWNER, reason)
                     self.assertTrue(reason.endswith(self.WORD_HINT), reason)
-            with self.subTest(agent="main", allowed=form):
-                self.assertIsNone(self.judge("main", form.replace("DST", "/tmp/out")), form)
+            with self.subTest(agent="main", refused=form):
+                reason = self.judge("main", form.replace("DST", "/tmp/out"))
+                self.assertIsNotNone(reason, form)
+                self.assertTrue(reason.startswith(self.WORD_REFUSED.split("{}")[0]), reason)
+                self.assertTrue(reason.endswith(self.WORD_REFUSED.split("{}")[1]), reason)
             with self.subTest(agent="hardener", refused=form):
                 reason = self.judge("hardener", form.replace("DST", "src/main/java/x/Order.java"))
                 self.assertIn("This command could modify src/main, which the hardener agent must not change.", reason or "")
@@ -1113,6 +1120,199 @@ class BackgroundLoggedRun(unittest.TestCase):
             if how is not None:
                 with self.subTest(agy=form):
                     self.assertNotIn("in the shell background", self.judge("main", form, agy=True) or "")
+
+
+class GuardedProject(unittest.TestCase):
+    """The project the tests of contract 10 judge commands in: the kit's files, a specification, sources of both
+    kinds and a file outside the project - `SRC` in a command."""
+
+    OWNER = "Human-owned files and the specification change only through the human."
+    FEATURE = "src/acceptanceTest/resources/features/order.feature"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.guard = load_guard()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="gauntlet-guarded-")
+        self.addCleanup(self.tmp.cleanup)
+        self.project = os.path.join(os.path.realpath(self.tmp.name), "service")
+        for rel, text in (("gauntlet/CLAUDE.md", "# kit\n"), ("gauntlet/config/gauntlet.properties", "module=\n"),
+                          ("gauntlet/hooks/stop_gate.py", "\n"), (".claude/settings.json", "{}\n"),
+                          ("src/main/java/x/Order.java", "package x; class Order {}\n"),
+                          ("src/test/java/T.java", "class T {}\n"), ("build.gradle", "plugins { id 'java' }\n"),
+                          ("README.md", "# service\n"), ("docs/x.md", "x\n"), (self.FEATURE, "Feature: order\n")):
+            kit.write(os.path.join(self.project, rel), text)
+        # a branch without a base to compare with: the specification is not frozen, the specifier may write it
+        subprocess.run(["git", "init", "-q", self.project], check=True, capture_output=True)
+        self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside", "a-src"), "source\n")
+        self.ctx = self.guard.Context(self.project)
+
+    def judge(self, agent, command):
+        return self.guard.bash_violation(agent, command.replace("SRC", self.src), self.ctx, self.project)
+
+
+class MadeCommandWord(GuardedProject):
+    """Revision 4.22.0, contract 10.1: a command word the guard does not read literally - bash makes it from a
+    substitution, a variable or a brace expansion, or matches it as a pattern - is refused to every role, whatever
+    else the command names. `DST` in a form is what the command would write."""
+
+    HINT = ("the name of this command comes from a variable, a substitution, a brace expansion or a pattern, so the "
+            "guard cannot tell what it runs: spell the command out.")
+    REFUSED = "This command is refused for every role: the guard cannot read {} as the name of a command. " + HINT
+    # what each role may write, and what none of them may
+    TARGETS = {"main": ("/tmp/out", "docs/y.md", "gauntlet/CLAUDE.md"),
+               "hardener": ("/tmp/out", "src/test/java/T.java", "src/main/java/x/Order.java"),
+               "specifier": ("/tmp/out", GuardedProject.FEATURE, "gauntlet/CLAUDE.md"),
+               "reviewer": ("/tmp/out", "docs/x.md"), "checker": ("/tmp/out", "docs/x.md")}
+    MADE = (
+        # a substitution and a variable
+        "$(echo cp) SRC DST", "`echo cp` SRC DST", "c$(printf p) SRC DST", "$TOOL SRC DST", "X=cp; $X SRC DST",
+        '"$X" SRC DST', "${X:-cp} SRC DST", '"${cmd[@]}" SRC DST', 'f() { "$@"; }; f cp SRC DST',
+        # a brace expansion
+        "{cp,SRC,DST}", "{cp,} SRC DST", "{/bin/cp,SRC} DST", "c{p..p} SRC DST", "/bin/{cp,} DST", "/{bin,usr/bin}/cp SRC DST",
+        # a pattern
+        "/bin/c? SRC DST", "/bin/c[p] SRC DST", "/bin/c* SRC DST", "/b?n/cp SRC DST", "/*/cp SRC DST", "c[p] SRC DST",
+        "./c? SRC DST",
+        # after what the guard passes on the way to a command word, and inside what holds a command line of its own
+        "sudo {cp,SRC,DST}", "env A=1 /bin/c? SRC DST", "timeout 5 {cp,SRC,DST}", "command /bin/c[p] SRC DST",
+        "exec {cp,SRC,DST}", "nohup /bin/c? SRC DST", "time {cp,SRC,DST}", "! /bin/c? SRC DST",
+        "xargs /bin/c? SRC DST < /dev/null", "if {cp,SRC,DST}; then :; fi", "while /bin/c? SRC DST; do break; done",
+        "true && { {cp,SRC,DST}; }", "for f in a; do /bin/c? SRC DST; done", "A=1 {cp,SRC,DST}", "2>/dev/null /bin/c? SRC DST",
+        "true || {cp,SRC,DST}", "echo a | /bin/c? SRC DST", "true & {cp,SRC,DST}", "true\n/bin/c? SRC DST",
+        "( {cp,SRC,DST} )", "echo $(/bin/c? SRC DST)", "echo `{cp,SRC,DST}`", "f() { /bin/c? SRC DST; }; f",
+        "case x in x) {cp,SRC,DST} ;; esac", "[[ a == a ]] && /bin/c? SRC DST", 'echo "$( {cp,SRC,DST} )"',
+        "cat <<EOF\n$(/bin/c? SRC DST)\nEOF", "diff <({cp,SRC,DST}) /dev/null",
+        # the code of eval and of another shell, the command find and xargs run - and their placeholder as its name
+        "eval {cp,SRC,DST}", "eval '/bin/c? SRC DST'", "bash -c '{cp,SRC,DST}'", "sh -c '/bin/c? SRC DST'",
+        "echo '{cp,SRC,DST}' | bash", "bash <<EOF\n/bin/c? SRC DST\nEOF", "find SRC -exec /bin/c? {} DST \\;",
+        "find /bin -name cp -exec {} SRC DST \\;", "find /bin -name cp -execdir ./{} SRC DST \\;",
+        "echo cp | xargs -I{} {} SRC DST", "echo cp | xargs -I {} /bin/{} SRC DST",
+    )
+    # the rules of git that only the human passes, behind a name the guard does not read
+    HUMAN_ONLY = (
+        "$(echo git) push --force", "G=git; $G push --force origin main", "{git,push,--force}",
+        "/usr/bin/gi? push --force origin main", "g[i]t push --force", "{git,} push --force origin main",
+        "sudo $G push --force", "true && { {git,push,--force}; }", "bash -c '/usr/bin/gi? push --force'",
+        "$G commit --no-verify -m x", "{git,commit,--no-verify,-m,x}", "/usr/bin/g?t reset --hard origin/main",
+    )
+
+    def test_101_a_made_command_word_is_refused_to_every_role(self):
+        for agent, targets in self.TARGETS.items():
+            for form in self.MADE:
+                for target in targets:
+                    command = form.replace("DST", target)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command)
+                        self.assertIsNotNone(reason, command)
+                        self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_101_the_human_only_rules_of_git_are_not_passed_by_a_made_name(self):
+        for agent in self.TARGETS:
+            for command in self.HUMAN_ONLY:
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command)
+                    self.assertIsNotNone(reason, command)
+                    self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_101_the_refusal_names_the_word_and_the_role_does_not_matter(self):
+        for command, word in (("$TOOL SRC /tmp/out", "$TOOL"), ("$(echo cp) SRC /tmp/out", "$( ... )"),
+                              ("c$(printf p) SRC /tmp/out", "c$( ... )"), ("{cp,SRC,/tmp/out}", "{cp,SRC,/tmp/out}"),
+                              ("c{p..p} SRC /tmp/out", "c{p..p}"), ("/bin/c? SRC /tmp/out", "/bin/c?"),
+                              ("/bin/c[p] SRC /tmp/out", "/bin/c[p]"), ("/bin/c* SRC /tmp/out", "/bin/c*"),
+                              ("find /bin -name cp -exec {} SRC /tmp/out \\;", "{}"), ("$PWD SRC /tmp/out", "$PWD"),
+                              ("{git,push,--force}", "{git,push,--force}"), ("$G push --force", "$G"),
+                              # the word as it is written, whatever quotes it stands in
+                              ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c?' SRC /tmp/out", "/bin/c?"),
+                              ('"$(git rev-parse --show-toplevel)"/gradlew gauntletFast',
+                               "$(git rev-parse --show-toplevel)/gradlew"), ("X=$(date) \"$TOOL\" SRC /tmp/out", "$TOOL")):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, command=command):
+                    self.assertEqual(self.judge(agent, command), self.REFUSED.format(word).replace("SRC", self.src))
+        # a read-only role is told what it was told before where the word holds a variable or a substitution ...
+        self.assertEqual(self.judge("reviewer", "$TOOL SRC /tmp/out"),
+                         "The reviewer is read-only: outside the project it writes only where the guard reads the path as "
+                         "written, and $TOOL holds a variable, a substitution or ~ whose value the same line may set. Write "
+                         "the full path (/tmp/notes.txt, <clone>/src/...) or ./name after cd; else report findings instead. "
+                         + self.HINT)
+        # ... and the same as every role where it holds braces or a pattern
+        for agent in ("reviewer", "checker"):
+            for command, word in (("{cp,SRC,/tmp/out}", "{cp,SRC,/tmp/out}"), ("/bin/c? SRC docs/x.md", "/bin/c?"),
+                                  ("{git,push,--force}", "{git,push,--force}")):
+                with self.subTest(agent=agent, command=command):
+                    self.assertEqual(self.judge(agent, command), self.REFUSED.format(word).replace("SRC", self.src))
+        # a protected path the command names is still named to the role that could have written elsewhere
+        for command in ("{cp,SRC,gauntlet/CLAUDE.md}", "/bin/c? SRC gauntlet/CLAUDE.md", "$TOOL SRC gauntlet/CLAUDE.md"):
+            with self.subTest(agent="main", command=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. "
+                                 + self.OWNER + " " + self.HINT)
+        self.assertEqual(self.judge("hardener", "{cp,SRC,src/main/java/x/Order.java}"),
+                         "This command could modify src/main, which the hardener agent must not change. "
+                         + self.OWNER + " " + self.HINT)
+        self.assertEqual((self.judge("main", "/bin/c? SRC ~/.env") or "").split("Do not touch it.")[-1], " " + self.HINT)
+
+    def test_101_a_variable_the_guard_knows_is_no_name_of_a_command(self):
+        # the guard reads $PWD and $CLAUDE_PROJECT_DIR as the directories they are - and the line may set them
+        for command in ("$PWD SRC DST", '"$CLAUDE_PROJECT_DIR" SRC DST', "${PWD} SRC DST", "PWD=/bin/cp; $PWD SRC DST",
+                        "CLAUDE_PROJECT_DIR=/bin/cp; $CLAUDE_PROJECT_DIR SRC DST", "PWDX=cp; $PWDX SRC DST",
+                        "CLAUDE_PROJECT_DIRX=cp; $CLAUDE_PROJECT_DIRX SRC DST", "/bin/$PWD SRC DST",
+                        "CLAUDE_PROJECT_DIR=/bin/c; ${CLAUDE_PROJECT_DIR}p SRC DST", "$PWD$X SRC DST"):
+            for agent, targets in self.TARGETS.items():
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command.replace("DST", targets[-1]))
+                    self.assertIsNotNone(reason, command)
+                    self.assertTrue(reason.endswith(self.HINT), reason)
+            with self.subTest(agent="main", refused=command):
+                self.assertTrue((self.judge("main", command.replace("DST", "/tmp/out")) or "").endswith(self.HINT), command)
+
+    def test_101_a_command_word_the_guard_reads_is_judged_as_before(self):
+        # every line reads gauntlet/ beside the word: taken for a made command word, it would be refused
+        read = "cat gauntlet/CLAUDE.md"
+        lines = (
+            # the commands [ and [[; a pattern, braces or a placeholder in an argument, in a case pattern, in quotes
+            f"[ -f README.md ] && {read}", f"[[ -f README.md ]] && {read}", f"if [ -n \"$X\" ]; then {read}; fi",
+            "ls *.md gauntlet/*.md", "cat gauntlet/CLAUDE.m?", "ls gauntlet/[A-Z]*.md", "ls gauntlet/{hooks,config}",
+            f"echo {{a,b}} {{1..3}} && {read}", f"case $X in a*) {read} ;; [b-d]?) echo b ;; *) echo no ;; esac",
+            f"case $X in\n  a*|b?) {read} ;;\n  {{x,y}}) echo no ;;\nesac", "find gauntlet -name '*.md' -exec grep -c x {} +",
+            "find gauntlet -name '*.md' -exec sh -c 'wc -l \"$1\"' _ {} \\;", "ls gauntlet | xargs -I{} echo {}",
+            "ls gauntlet | xargs -n1 -I{} basename {} .md", "git log --format='%h {x}' -1 -- gauntlet",
+            "awk '{print $1}' gauntlet/CLAUDE.md", "grep -c '[a-z]*' gauntlet/CLAUDE.md", f"{{ {read}; }}",
+            f"f() {{ {read}; }}; f", f"arr[ 1 + 1 ]=x; {read}", f"arr[0]=x; a[i*2]=y; {read}", f"echo '*' '?' '[x]' '{{}}'; {read}",
+            # {name} before a redirection is the variable that takes the descriptor, no word of the command
+            f"exec {{saved}}>&2; ls 2>/dev/null; exec 2>&\"$saved\"; {read}", f"{read} {{fd}}</dev/null",
+            # a variable whose value the guard knows, where the name of the program is written out
+            '"$CLAUDE_PROJECT_DIR"/gradlew gauntletFast', f"$PWD/gradlew test && {read}", f"${{PWD}}/gradlew test && {read}",
+            f"\"${{CLAUDE_PROJECT_DIR}}/gradlew\" test && {read}", f"~/bin/tool && {read}", f"./gradlew gauntletFast && {read}",
+            f"type $TOOL; which $TOOL; {read}",
+        )
+        for agent in ("main", "reviewer"):
+            for command in lines:
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        # ... and what it writes is judged by the name it is written with
+        for command in ("$PWD/cp SRC gauntlet/CLAUDE.md", '"$CLAUDE_PROJECT_DIR"/cp SRC gauntlet/CLAUDE.md',
+                        "PWD=/bin; $PWD/cp SRC gauntlet/CLAUDE.md", "~/bin/cp SRC gauntlet/CLAUDE.md"):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+        for command in ("$PWD/cp SRC /tmp/out", "~/bin/cp SRC docs/y.md"):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+
+    def test_101_a_lookup_of_a_command_runs_nothing(self):
+        # `command -v name` and `command -V name` print where the name is found: the name is an operand, no command
+        read = "cat gauntlet/CLAUDE.md"
+        for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+            for command in (f"command -v $TOOL && {read}", f"command -V \"$TOOL\" || {read}", "command -v $TOOL",
+                            f"command -pv {{java,gradle}}; {read}", f"for t in java gradle; do command -v $t; done; {read}",
+                            f"command -v $(echo java) && {read}", f"if command -v \"$T\" >/dev/null; then {read}; fi"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+            # ... and without the option the word after `command` is the command it runs
+            for command in ("command $TOOL SRC /tmp/out", "command -p $TOOL SRC /tmp/out", "command -- $TOOL -v /tmp/out"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
 
 
 if __name__ == "__main__":

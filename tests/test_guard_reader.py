@@ -1906,5 +1906,59 @@ class LoggedRunLogPath(GuardedProject):
                 self.assertIsNone(self.judge("main", command), command)
 
 
+class EveryRole(GuardedProject):
+    """Revision 4.22.0, contract 10.6: the writes and the git commands of section 10 for the main agent, the
+    hardener, the specifier and the reviewer - each form names a file its role must not write -, and the ordinary
+    commands that were allowed before stay allowed. `DST` is that file, `DIR/FILE` the same path in two parts."""
+
+    FORMS = (
+        "coproc cp SRC DST", "builtin command cp SRC DST", "{cp,SRC,DST}", "/bin/c? SRC DST", "busybox cp SRC DST",
+        "function f { cp SRC DST; }; f", "D='DST'; cp SRC \"$D\"", "cp SRC $(echo 'DST')", "echo x > $(echo DIR)/FILE",
+        "D=DIR; echo x > $D/FILE", "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $(echo DST)",
+    )
+    GIT = ("$(echo git) push --force", "G=git; $G push --force origin main")
+    TARGETS = {"main": ("gauntlet", "CLAUDE.md"), "hardener": ("src/main", "java/x/Order.java"),
+               "specifier": ("src/main", "java/x/Order.java"), "reviewer": ("docs", "x.md")}
+
+    def test_106_every_form_is_refused_to_every_role(self):
+        for agent, (directory, name) in self.TARGETS.items():
+            for form in self.FORMS:
+                command = form.replace("DST", f"{directory}/{name}").replace("DIR", directory).replace("FILE", name)
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIsNotNone(self.judge(agent, command), command)
+            for command in self.GIT:
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIsNotNone(self.judge(agent, command), command)
+
+    def test_106_the_same_writes_spelled_out_are_judged_by_the_path(self):
+        # the form is what is refused, not the command: written out, each role writes where it may
+        allowed = {"main": "docs/y.md", "hardener": "src/test/java/T2.java", "specifier": self.FEATURE}
+        for agent, target in allowed.items():
+            for command in (f"cp SRC {target}", f"echo x > {target}", f"f() {{ cp SRC {target}; }}; f",
+                            f"command cp SRC {target}", f"env LC_ALL=C cp SRC {target}", f"nice cp SRC {target}"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        for agent, (directory, name) in self.TARGETS.items():
+            with self.subTest(agent=agent, refused="cp"):
+                self.assertIsNotNone(self.judge(agent, f"cp SRC {directory}/{name}"))
+
+    def test_106_ordinary_commands_stay_allowed(self):
+        every = ("./gradlew test", "./gradlew gauntletFast", "timeout 600 ./gradlew test", "env JAVA_HOME=/usr/lib/jvm/java-21 ./gradlew test",
+                 "nice ./gradlew test", "time ./gradlew test", "git status", "git diff --stat HEAD~1", "git log --oneline -5",
+                 "ls -la gauntlet/hooks", "cat gauntlet/CLAUDE.md", 'grep -rn "Order" src | head -20', "command -v gradle",
+                 'for f in src/main/java/x/*.java; do wc -l "$f"; done', "if [ -f build.gradle ]; then ./gradlew test; fi",
+                 'f() { ./gradlew "$@"; }; f test', 'function t { ./gradlew test --tests "$1"; }; t T', "java -version",
+                 "./gradlew test > /tmp/test.log 2>&1; tail -20 /tmp/test.log", 'echo "x" > /tmp/note.txt', "mkdir -p /tmp/work",
+                 "cat > /tmp/script.sh <<'EOF'\necho hi\nEOF", "cp src/main/java/x/Order.java /tmp/Order.java.bak",
+                 "python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntletFast",
+                 "python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log /tmp/gauntlet-fast.log")
+        writing = ("git add -A", 'git commit -m "fix: order total"', "git push origin feature/x", "git checkout -b feature/x", "rm -rf build",
+                   "git commit -m \"$(cat <<'EOF'\nfix: order total\n\nBody.\nEOF\n)\"", "./gradlew test 2>&1 | tee /tmp/test.log")
+        for agent in ("main", "hardener", "specifier", "reviewer"):
+            for command in every + (writing if agent == "main" else ()):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+
+
 if __name__ == "__main__":
     unittest.main()

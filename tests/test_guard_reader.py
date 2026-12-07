@@ -1403,9 +1403,6 @@ class WrittenCommandName(GuardedProject):
         # the name is made, whatever gives the directory
         "$D/$TOOL SRC DST", "/bin/$TOOL SRC DST", '"$D"/$(echo cp) SRC DST', "$D/c? SRC DST", "$D/{cp,x} SRC DST",
         '"$D/c$X" SRC DST', "$D/ SRC DST", "${D}cp SRC DST", '"$(echo /bin/cp)" SRC DST', '"$(dirname x)/$TOOL" SRC DST',
-        # ... by backticks in double quotes as well
-        '"`echo cp`" SRC DST', '"`echo /bin/cp`" SRC DST', '"/bin/`echo cp`" SRC DST', 'c"`echo p`" SRC DST',
-        'sudo "`echo cp`" SRC DST', 'f() { "`echo cp`" SRC DST; }; f', 'true && "`echo cp`" SRC DST',
         # what stands before the name is no single word: a substitution outside quotes, an expansion that gives
         # several words or one the guard does not read, braces, a pattern
         "$(dirname x)/cp SRC DST", "`dirname x`/cp SRC DST", '"$@"/cp SRC DST', '"${A[@]}"/cp SRC DST', "$1/cp SRC DST",
@@ -1418,7 +1415,6 @@ class WrittenCommandName(GuardedProject):
         # command -, that the shell sets itself, or that is no variable of the environment by its name
         "D=/bin; $D/cp SRC DST", "export D=/bin && $D/cp SRC DST", "read D <<< /bin; $D/cp SRC DST",
         "read 'D' <<< /bin; $D/cp SRC DST", "for D in /bin; do $D/cp SRC DST; done", "printf -v D /bin; ${D}/cp SRC DST",
-        "PWD=/bin; $PWD/cp SRC DST", "CLAUDE_PROJECT_DIR=/bin; $CLAUDE_PROJECT_DIR/cp SRC DST",
         ": ${D:=/bin}; $D/cp SRC DST", "typeset D=/bin; $D/cp SRC DST", "(( D = 1 )); $D/cp SRC DST",
         "f() { $D/cp SRC DST; }; D=/bin; f", "D=/bin; echo \"$($D/cp SRC DST)\"", "$OLDPWD/cp SRC DST", "$DIRSTACK/cp SRC DST",
         "read <<< /bin; $REPLY/cp SRC DST", "mapfile -t <<< /bin; $MAPFILE/cp SRC DST",
@@ -1430,9 +1426,16 @@ class WrittenCommandName(GuardedProject):
         'D=/bin; env -S "\\"$D\\"/cp SRC DST"', "echo '\"$(dirname x)\"/cp SRC DST' | sh",
         'D=/bin; bash <<EOF\n"$D"/cp SRC DST\nEOF',
     )
-    MADE_GIT = ('"`echo git`" push --force', '"`echo git`" push --force origin main',
-                '"/usr/bin/`echo git`" commit --no-verify -m x', 'sudo "`echo git`" push --force',
-                "G='git push'; $G/x --force", "read <<< 'git push'; $REPLY/x --force")
+    MADE_GIT = ("G='git push'; $G/x --force", "read <<< 'git push'; $REPLY/x --force")
+    # what the reader of 10.1 took for a written name: a name that backticks in double quotes make, and a variable
+    # the guard knows ($PWD, $CLAUDE_PROJECT_DIR) that the line sets and uses outside quotes
+    READ_AS_WRITTEN = (
+        '"`echo cp`" SRC DST', '"`echo /bin/cp`" SRC DST', '"/bin/`echo cp`" SRC DST', 'c"`echo p`" SRC DST',
+        'sudo "`echo cp`" SRC DST', 'f() { "`echo cp`" SRC DST; }; f', 'true && "`echo cp`" SRC DST',
+        "PWD=/bin; $PWD/cp SRC DST", "CLAUDE_PROJECT_DIR=/bin; $CLAUDE_PROJECT_DIR/cp SRC DST",
+    )
+    READ_AS_WRITTEN_GIT = ('"`echo git`" push --force', '"`echo git`" push --force origin main',
+                           '"/usr/bin/`echo git`" commit --no-verify -m x', 'sudo "`echo git`" push --force')
 
     def test_108_a_written_name_behind_a_made_directory_is_the_program_of_that_name(self):
         for agent in self.TARGETS:
@@ -1476,20 +1479,26 @@ class WrittenCommandName(GuardedProject):
                 with self.subTest(refused=f"{made}{wrapper}"):
                     self.assertEqual(self.judge("main", f"{made}{wrapper} {self.RUN}"), spelled)
 
-    def test_108_a_made_name_is_refused_as_before(self):
+    def refused_as_made(self, forms, git):
         for agent, targets in self.TARGETS.items():
-            for form in self.MADE:
+            for form in forms:
                 for target in targets:
                     command = form.replace("DST", target)
                     with self.subTest(agent=agent, refused=command):
                         reason = self.judge(agent, command)
                         self.assertIsNotNone(reason, command)
                         self.assertTrue(reason.endswith(self.HINT), reason)
-            for command in self.MADE_GIT:
+            for command in git:
                 with self.subTest(agent=agent, refused=command):
                     reason = self.judge(agent, command)
                     self.assertIsNotNone(reason, command)
                     self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_108_a_made_name_is_refused_as_before(self):
+        self.refused_as_made(self.MADE, self.MADE_GIT)
+
+    def test_108_a_name_the_reader_took_for_a_written_one_is_made(self):
+        self.refused_as_made(self.READ_AS_WRITTEN, self.READ_AS_WRITTEN_GIT)
 
     def test_108_the_refusal_names_the_word_as_it_is_written(self):
         for command, word in (('"`echo cp`" SRC /tmp/out', "`echo cp`"), ("D=/bin; $D/cp SRC /tmp/out", "$D/cp"),

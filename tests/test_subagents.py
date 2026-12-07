@@ -672,8 +672,9 @@ class Revision422WaitingProseTest(unittest.TestCase):
             self.assertIn(needle, sec3)
 
     def test_reference_states_the_limit_of_the_guard_without_examples(self):
-        # contract 9.4.4 and 10.6: how the guard knows a write, what it refuses, what the text match catches, what it
-        # does not see, and what stands behind it
+        # contract 9.4.4, 10.6 and 11.10.2: how the guard knows a write (by closed lists of programs), what it refuses,
+        # what the text match catches, what it does not see (a path made when the line runs, code that runs later),
+        # and what stands behind it - with what that check sees and what it does not
         sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
         limit = sec3.split("- Запись guard узнаёт по имени команды.", 1)
         self.assertEqual(len(limit), 2, sec3)
@@ -682,10 +683,16 @@ class Revision422WaitingProseTest(unittest.TestCase):
                        "всем ролям", "имя команды пиши целиком", "Путь записи из переменной или подстановки guard не раскрывает",
                        "сверяет текст команды и ловит только явно названные охраняемые пути", "путь записи пиши целиком",
                        "Путь, собранный при исполнении из частей без явного охраняемого имени, guard не видит",
-                       "проверка CI `gauntlet kit unchanged`"):
+                       "проверка CI `gauntlet kit unchanged`",
+                       # 11.10.2 (Astra 24): the two limits of contract 10.9.3 and what the CI check covers
+                       "Имена он берёт из закрытых списков программ", "программу, которой в списках нет, записью он не считает",
+                       "Отложенный код", "guard не разбирает", "она видит файлы набора и агентных инструментов в pull request'е",
+                       "(`gauntlet/README.md`, раздел 5)", "не домашние настройки агентов и Gradle",
+                       "не состояние гейта в `build/`"):
             self.assertIn(needle, limit)
-        # no examples: the only code in the statement is the name of the CI check
-        self.assertEqual(re.findall(r"`[^`]*`", limit), ["`gauntlet kit unchanged`"])
+        # no examples: the only code in the statement is the name of the CI check, the document that describes it and
+        # the directory of the gate's state
+        self.assertEqual(re.findall(r"`[^`]*`", limit), ["`gauntlet kit unchanged`", "`gauntlet/README.md`", "`build/`"])
         self.assertNotIn("$", limit)
 
 

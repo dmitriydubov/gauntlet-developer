@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (197674 байт)
+- `gauntlet/README.md` (198031 байт)
 - `gauntlet/REFERENCE.md` (79726 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (247506 байт)
+- `gauntlet/hooks/guard.py` (253688 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -3153,12 +3153,14 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `find "$CLAUDE_PROJECT_DIR/src" … -delete` тоже отказ. Ниже корня (`cd src/main/resources && cp /tmp/x.yml .`)
   отказа нет.
 - Если в команде записи есть переменная или подстановка — и в кавычках тоже (`cp $HOME/.env …`,
-  `mkdir -p "$TMPDIR/x"`), — guard сверяет как текст всю командную строку, кроме текста в кавычках: значение могло
-  быть задано в любом её месте. Защищённое имя или настройки агентов пользователя в любой части строки — отказ,
-  даже если там только чтение: `cp $HOME/.env .env.local`, `cp $HOME/.codex/config.toml /tmp/codex.toml`,
-  `ls ~/.codex 2>/dev/null; mkdir -p "$TMPDIR/x"` (два последних — «could modify .codex», о `.codex` проекта). Это
-  редкость. Обход — `~` или `$HOME` в кавычках (`cp ~/.env .env.local`, `cp "$HOME/.env" .env.local`), путь без
-  переменной (`mkdir -p /tmp/x`) или чтение отдельным вызовом Bash.
+  `mkdir -p "$TMPDIR/x"`) — или вывод перенаправлен в путь из переменной или подстановки (`… > "$OUT"`), guard сверяет
+  как текст всю командную строку: значение могло быть задано в любом её месте. Из текста в кавычках сверяются значения
+  присваиваний и тела подстановок, прочий текст в кавычках — нет. Защищённое имя или настройки агентов пользователя в
+  сверяемой части строки — отказ, даже если там только чтение: `cp $HOME/.env .env.local`,
+  `cp $HOME/.codex/config.toml /tmp/codex.toml`, `ls ~/.codex 2>/dev/null; mkdir -p "$TMPDIR/x"` (два последних —
+  «could modify .codex», о `.codex` проекта), `cat gauntlet/REFERENCE.md > "$TMPDIR/ref.md"`. Это редкость. Обход —
+  `~` или `$HOME` в кавычках (`cp ~/.env .env.local`, `cp "$HOME/.env" .env.local`), путь без переменной
+  (`mkdir -p /tmp/x`, `… > /tmp/ref.md`) или чтение отдельным вызовом Bash.
 - Запись ревьюера и `checker` вне проекта — в клон из карточки и в `/tmp` — guard пропускает, только если видит её
   путь таким, как он написан: абсолютный (`cp /tmp/R.java <клон>/src/test/java/…/R.java`,
   `mkdir -p /tmp/checker-scratch`), `./имя` после `cd` (`cd <клон>/… && cp /tmp/R.java ./R.java`) или цель
@@ -12259,7 +12261,9 @@ def frozen_reason(rel):
 
 # ----------------------------------------------------------------------------- shell
 
-def command_violation(agent, command, ctx, cwd=None, agy=False):
+def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None):
+    """whole: the text of the command line this command is a part of - what a write is matched against, with the
+    text of the command itself, when the guard does not know its path (whole_text). None for the command line."""
     expression = isinstance(command, Expression)        # the body of $(( ... )), from nested_violation
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
     reason = human_only(command, ctx, cwd)
@@ -12269,7 +12273,8 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
     read_only = scope is not None and not scope
     protected = ctx.protected(agent)
     cwd = cwd or ctx.project
-    reason = nested_violation(agent, command, ctx, cwd, agy=agy)
+    whole = (whole + "\n" if whole else "") + whole_text(command)
+    reason = nested_violation(agent, command, ctx, cwd, agy=agy, whole=whole)
     if reason:
         return reason
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
@@ -12357,8 +12362,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
         # What the tokens cannot tell is matched as text. Inline code (`python -c ...`): the whole command. A
         # write whose path comes from a variable, whose words go on into a substitution (the segment ends where
         # `$(`, a backtick, `<(` or `>(` starts, so what follows is not among its words) or that runs after a cd
-        # the hook could not follow: the whole command outside quotes - the value may be set, and the path may go
-        # on, anywhere in it - and the words of the same command after the substitution, whatever their quotes.
+        # the hook could not follow: the whole command line outside quotes, the values of its assignments and the
+        # bodies of its substitutions (whole_text) - the value may be set, and the path may go on, anywhere in
+        # it - and the words of the same command after the substitution, whatever their quotes.
         # A write that names no path at all, takes its paths from a pipe (`git pull`, `... | xargs rm`) or names
         # a file that does not exist yet, which the tokens leave out (`mv /tmp/x AGENTS.md`, `dd of=.mcp.json`):
         # its own statement - a neighbour that only reads gauntlet/ is not its target.
@@ -12367,9 +12373,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
             text = command
             hint = " " + INLINE_CODE_HINT
         elif unresolvable(segment) or in_sub or not known(cwd):
-            text = without_gradle_tasks(QUOTED.sub("''", command))
+            text = whole
             if in_sub:
-                text += " " + " ".join(substituted[segment])    # its own words after the substitution, quoted or not
+                text += "\n" + " ".join(substituted[segment])   # its own words after the substitution, quoted or not
             if unresolvable(segment) or in_sub:
                 hint = " " + UNRESOLVED_PATH_HINT
         elif not tokens or XARGS.search(segment) or unseen(words, cwd):
@@ -12390,6 +12396,22 @@ def command_violation(agent, command, ctx, cwd=None, agy=False):
             # substitution may lie outside it. Refused like a path from a variable, whatever the text names.
             return (f"The {agent} may only change files under {', '.join(scope)} (the words of this command go on "
                     f"into a substitution, and the guard does not know what it writes). {UNRESOLVED_PATH_HINT}")
+    # A redirection whose file comes from a variable or a substitution: the value may be set, and the path may go
+    # on, anywhere in the command line - a protected name or the user's agent configuration in its text
+    # (whole_text) is a refusal. What the guard reads of such a word was judged above, and a read-only role was
+    # refused before that. A role with a scope is refused whatever the line names: for a variable by
+    # write_violation above, and here where the word starts with a substitution - the statement ends where the
+    # substitution starts, so its file is no word of it - or holds a variable the guard reads and the line may
+    # set. A word that starts as written (`> /tmp/run-$(date +%s).log`) was judged by that start.
+    hidden = unresolved_redirect(neutral, ctx.project, whole)
+    if hidden:
+        hit = next((p for p in protected if mentions(whole, p)), None)
+        reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(whole)
+        if reason:
+            return reason + " " + UNRESOLVED_PATH_HINT
+        if scope and (hidden == "$" or hidden.startswith("`") or set_on_the_line(hidden, whole)):
+            return (f"The {agent} may only change files under {', '.join(scope)} (the file of a redirection comes from "
+                    f"a variable or a substitution, and the guard does not know what it writes). {UNRESOLVED_PATH_HINT}")
     return None
 
 
@@ -13714,7 +13736,7 @@ def shell_payloads(words):
     return []
 
 
-def nested_violation(agent, command, ctx, cwd, agy=False):
+def nested_violation(agent, command, ctx, cwd, agy=False, whole=None):
     """The path and role rules inside code that runs within the command: the payload of another shell, a program
     fed to a shell or an interpreter through a pipe, a here-string or a heredoc, and the bodies of command
     substitutions. `bash -lc 'rm -rf gauntlet'`, `echo 'rm -rf gauntlet' | sh`, `bash <<EOF ... EOF` and
@@ -13723,12 +13745,12 @@ def nested_violation(agent, command, ctx, cwd, agy=False):
     end = []
     for segment, words, at in walk(split_shell(command), cwd, ctx.project, end):
         for code in shell_payloads(words) + stdin_programs(segment):
-            reason = command_violation(agent, code, ctx, at, agy=agy)
+            reason = command_violation(agent, code, ctx, at, agy=agy, whole=whole)
             if reason:
                 return reason
     for code in piped_shell_code(command) + command_substitutions(command):
         if code.strip() and code != command:
-            reason = command_violation(agent, code, ctx, end[0], agy=agy)
+            reason = command_violation(agent, code, ctx, end[0], agy=agy, whole=whole)
             if reason:
                 return reason
     return None
@@ -14099,13 +14121,14 @@ def unresolvable(segment):
     return "$" in segment or "`" in segment
 
 
+KNOWN_VARIABLE = re.compile(r"\$\{(CLAUDE_PROJECT_DIR|PWD)\}|\$(CLAUDE_PROJECT_DIR|PWD)(?!\w)")
+
+
 def expand(token, cwd, project):
-    """The few variables whose value the hook knows; anything else stays literal and triggers text matching."""
+    """The few variables whose value the hook knows; anything else stays literal and triggers text matching -
+    $PWDX and $CLAUDE_PROJECT_DIR_OLD are other variables."""
     token = token.strip("'\"")
-    for var in ("${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR"):
-        token = token.replace(var, project)
-    for var in ("${PWD}", "$PWD"):
-        token = token.replace(var, cwd)
+    token = KNOWN_VARIABLE.sub(lambda m: str(cwd) if "PWD" in m.group(0) else project, token)
     return os.path.expanduser(token)
 
 
@@ -15781,7 +15804,7 @@ def follow_cd(words, cwd, project, substitution=None):
     if TOPLEVEL.search(target):
         target = TOPLEVEL.sub(lambda m: git(str(cwd), "rev-parse", "--show-toplevel") or project, target)
     home = os.path.expanduser("~")
-    target = expand(target, cwd, project).replace("${HOME}", home).replace("$HOME", home)
+    target = HOME_VARIABLE.sub(lambda m: home, expand(target, cwd, project))
     if "$" in target or "`" in target or GLOB_CHARS.search(target):
         return directory(cwd, seen, False)
     if not os.path.isabs(target) and not known(cwd):
@@ -15870,18 +15893,101 @@ def mentions(command, path):
 
 def without_gradle_tasks(text):
     """`./gradlew gauntlet` names a task, not the directory: drop task names (bare words of a Gradle call that are
-    neither options nor option values) before the text match; everything else of the command stays."""
-    for segment in segments(text):
-        words = words_of(segment)
-        if not words or os.path.basename(words[0]) not in GRADLE:
+    neither options nor option values) before the text match; everything else of the command stays, a quoted
+    string as it is written - a separator inside quotes ends no command."""
+    neutral = neutralised(text)
+    out, last = [], 0
+    for m in [*separators(neutral), None]:
+        end = m.start() if m else len(text)
+        piece = text[last:end]
+        words = words_of(neutral[last:end])
+        if words and os.path.basename(words[0]) in GRADLE:      # only inside the Gradle call itself
+            tasks = {w for i, w in enumerate(words[1:], 1)
+                     if not w.startswith("-") and "/" not in w and words[i - 1] not in GRADLE_PATH_OPTIONS}
+            for task in tasks:
+                piece = re.sub(r"(?<!\S)([\"']?)" + re.escape(task) + r"\1(?!\S)", " ", piece)
+        out.append(piece)
+        if m:
+            out.append(m.group(0))
+            last = m.end()
+    return "".join(out)
+
+
+def assigned_words(command):
+    """The words of the command line that give a variable its value, as bash reads them - quotes removed, the
+    pieces of a word joined: `NAME=value` wherever it stands (before a command, after export, declare, local or
+    env), the elements of `NAME=( ... )` and the list of `for NAME in ...`."""
+    neutral = neutralised(command)
+    found, frames, last = [], [], 0             # frames: the open ( and $(, True for the list of an array
+    for m in [*separators(neutral), None]:
+        piece = neutral[last:m.start()] if m else neutral[last:]
+        sep = m.group(0) if m else ""
+        try:
+            words = shlex.split(piece, posix=True)
+        except ValueError:
+            words = piece.split()
+        if frames and frames[-1]:
+            found += words
+        else:
+            found += [w for w in words if ASSIGNMENT_WORD.match(w)]
+            loop = next((i for i, w in enumerate(words[:-2]) if w in ("for", "select") and words[i + 2] == "in"), None)
+            if loop is not None:
+                found += words[loop + 3:]
+        if sep in ("(", "$("):
+            glued = piece[-1:].strip() != "" and words
+            frames.append(bool(sep == "(" and glued and ASSIGNMENT_WORD.fullmatch(words[-1])))
+        elif sep == ")" and frames:
+            frames.pop()
+        if m:
+            last = m.end()
+    return found
+
+
+def whole_text(command):
+    """The command line as the text a write is matched against when the guard does not know its path: the line
+    outside quotes, and what its quotes hold where the value of a path is set - the words of its assignments
+    (`D='dir/file'`, `export D="dir"`, `A=('dir/file')`, `for D in 'dir/file'`) and the bodies of its
+    substitutions (`$(echo 'dir/file')`), these also without their quote characters: bash joins the pieces of a
+    word, and `dir'/file'` names dir/file. Any other quoted string is the text of an argument (`cat "dir/file"`,
+    `echo "dir"`, `cp "$HOME/.env" .env.local`) and is not matched. The task names of a Gradle call are dropped."""
+    parts = [without_gradle_tasks(QUOTED.sub("''", command))] + assigned_words(command)
+    for body in command_substitutions(command):
+        body = without_gradle_tasks(str(body))
+        parts += [body, body.replace("'", "").replace('"', "")]
+    return "\n".join(parts)
+
+
+def set_on_the_line(word, whole):
+    """True when the word holds a variable whose value the guard knows (expand) and the command line may give it
+    another one: the name stands in the line as a word that is no use of the value - `PWD=dir`, `read PWD`,
+    `for PWD in ...`, `export CLAUDE_PROJECT_DIR=dir`."""
+    names = {m.group(1) or m.group(2) for m in KNOWN_VARIABLE.finditer(word)}
+    return any(re.search(r"(?<![\w$])(?<!\$\{)" + name + r"(?!\w)", whole) for name in names)
+
+
+def unresolved_redirect(neutral, project, whole):
+    """The first redirection of the neutralised command line whose file the guard cannot know - a variable or a
+    substitution in its word that expand() does not read (`> $D/x`, `> "$tmp"`, `> $(mktemp)`, `` > `mktemp` ``,
+    `> dir$(echo /x)`), or a variable it reads that the line `whole` may set (`PWD=dir; ... > $PWD/x`) -, or None.
+    A descriptor is no file (`>&2`, `2>&"$saved"`), `> "$PWD/x"` is a path the guard reads, and the > of
+    `[[ a > b ]]` compares."""
+    for m in REDIRECT.finditer(neutral):
+        word = HERE_WORD.match(neutral, m.end()).group(1)
+        if not word or not unescaped(neutral, m.start()):
             continue
-        tasks = {w for i, w in enumerate(words[1:], 1)
-                 if not w.startswith("-") and "/" not in w and words[i - 1] not in GRADLE_PATH_OPTIONS}
-        cleaned = segment
-        for task in tasks:
-            cleaned = re.sub(r"(?<!\S)" + re.escape(task) + r"(?!\S)", " ", cleaned)
-        text = text.replace(segment, cleaned, 1)     # only inside the Gradle call itself
-    return text
+        try:
+            plain = "".join(shlex.split(word))
+        except ValueError:
+            plain = word
+        if m.group(1) == ">&" and (FD_WORD.fullmatch(plain) or into_descriptor(neutral, m.start())):
+            continue
+        before = neutral[:m.start()]
+        if before.rfind("[[ ") > before.rfind(" ]]"):
+            continue
+        word = SINGLE_QUOTED.sub("", word)
+        if unresolvable(expand(word, "/", project)) or set_on_the_line(word, whole):
+            return word
+    return None
 
 
 def inline_code(words):

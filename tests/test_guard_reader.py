@@ -1671,5 +1671,155 @@ class FunctionBody(GuardedProject):
                                  "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
 
 
+class UnresolvedWritePath(GuardedProject):
+    """Revision 4.22.0, contract 10.4: a write by a path that a variable or a substitution gives. The guard does not
+    know the path and matches the command line as text: the line outside quotes, and of the strings in quotes the
+    values of assignments and the bodies of substitutions - there the value of the path is set. A protected name
+    counts with a trailing slash and without one. A redirection is such a write as well."""
+
+    HINT = "the written path comes from a variable or a substitution: spell the path out."
+    # the protected name stands in the line, and bash makes the path of it when the line runs
+    BY_A_COMMAND = (
+        # the value in quotes: an assignment in every form, the list of a loop, the body of a substitution
+        "D='gauntlet/CLAUDE.md'; cp SRC \"$D\"", 'D="gauntlet/CLAUDE.md"; cp SRC $D', "export D='gauntlet/hooks'; cp SRC \"$D/stop_gate.py\"",
+        "cp SRC $(echo 'gauntlet/CLAUDE.md')", "cp SRC \"$(echo 'gauntlet/CLAUDE.md')\"", "cp SRC `echo 'gauntlet/CLAUDE.md'`",
+        "D='gauntlet'; tee \"$D/CLAUDE.md\" < SRC", "for D in 'gauntlet/CLAUDE.md'; do cp SRC \"$D\"; done",
+        "declare -x D='gauntlet/CLAUDE.md'; cp SRC \"$D\"", "local D='gauntlet/CLAUDE.md'; cp SRC \"$D\"",
+        "readonly D=\"gauntlet/CLAUDE.md\"; cp SRC \"$D\"", "D+='gauntlet/CLAUDE.md'; cp SRC \"$D\"",
+        "A=('gauntlet/CLAUDE.md'); cp SRC \"${A[0]}\"", "A=(x 'gauntlet/CLAUDE.md'); cp SRC \"${A[1]}\"",
+        "A[0]='gauntlet/CLAUDE.md'; cp SRC \"${A[0]}\"", "D='gauntlet'; mkdir -p \"$D/new\"", "D=\"gauntlet\"; rm -rf $D",
+        "cp SRC $(printf '%s' \"gauntlet/CLAUDE.md\")", "D=$(echo 'gauntlet/CLAUDE.md'); cp SRC \"$D\"",
+        # the pieces of a word that bash joins
+        "D='gaunt'\"let\"; cp SRC $D/CLAUDE.md", "D=gaunt'let'/CLAUDE.md; cp SRC \"$D\"", "cp SRC $(echo 'gaunt'\"let\"/CLAUDE.md)",
+        # the value is set on the line, and the write stands in the code another shell runs
+        "D='gauntlet/CLAUDE.md'; bash -c 'cp SRC \"$D\"'", "D='gauntlet/CLAUDE.md' sh -c 'cp SRC \"$D\"'",
+        "export D='gauntlet/CLAUDE.md'; eval 'cp SRC \"$D\"'", "D='gauntlet'; echo \"$(cp SRC $D/CLAUDE.md)\"",
+        "env D='gauntlet/CLAUDE.md' sh -c 'cp SRC \"$D\"'", "bash -c 'D=\"gauntlet/CLAUDE.md\"; cp SRC \"$D\"'",
+        # a variable whose name only starts like one the guard knows, a cd by a value in quotes
+        "CLAUDE_PROJECT_DIR_OLD='gauntlet'; cp SRC $CLAUDE_PROJECT_DIR_OLD/CLAUDE.md", "PWDX='gauntlet'; cp SRC $PWDX/CLAUDE.md",
+        "D='gauntlet/hooks'; cd \"$D\" && cp SRC stop_gate.py", "HOMEX='gauntlet/hooks'; cd $HOMEX && cp SRC stop_gate.py",
+    )
+    BY_A_REDIRECTION = (
+        "echo x > $(echo gauntlet)/CLAUDE.md", "D=gauntlet; echo x > $D/CLAUDE.md", 'D=gauntlet; echo x > "$D"/CLAUDE.md',
+        "D='gauntlet'; echo x > \"$D/CLAUDE.md\"", "echo x > `echo gauntlet`/CLAUDE.md", "echo x >> $(echo gauntlet/CLAUDE.md)",
+        "echo x &> $(echo gauntlet)/CLAUDE.md", "D=gauntlet; echo x >| $D/CLAUDE.md", "D='gauntlet/CLAUDE.md'; echo x >&\"$D\"",
+        "D='gauntlet/CLAUDE.md'; exec 3> \"$D\"", "D=gauntlet/; echo x > ${D}CLAUDE.md", "D=./gauntlet; echo x > $D/CLAUDE.md",
+        "D=GAUNTLET; echo x > $D/CLAUDE.md", 'D="$PWD/gauntlet"; echo x > $D/CLAUDE.md', "D=gauntlet; { echo x; } > $D/CLAUDE.md",
+        "D=gauntlet; if true; then echo x; fi > $D/CLAUDE.md", "PWDX=gauntlet; echo x > $PWDX/CLAUDE.md",
+        "D=gauntlet; bash -c \"echo x > $D/CLAUDE.md\"", "export D=gauntlet; bash -c 'echo x > $D/CLAUDE.md'",
+        "for D in 'gauntlet/CLAUDE.md'; do echo x > \"$D\"; done", "D='gaunt'\"let\"; echo x > $D/CLAUDE.md",
+        "echo x > \"$(echo 'gauntlet/CLAUDE.md')\"", "read D <<EOF\ngauntlet/CLAUDE.md\nEOF\necho x > $D:gauntlet",
+        # a variable the guard knows the value of, and the line gives it another
+        "PWD=gauntlet/hooks; echo x > $PWD/stop_gate.py", "read PWD <<< gauntlet/hooks; echo x > ${PWD}/stop_gate.py",
+        'CLAUDE_PROJECT_DIR=gauntlet/hooks; echo x > "$CLAUDE_PROJECT_DIR/stop_gate.py"',
+        "for PWD in gauntlet/hooks; do echo x > $PWD/stop_gate.py; done", 'export "PWD=gauntlet/hooks"; echo x > $PWD/stop_gate.py',
+    )
+
+    def test_104_a_protected_name_in_quotes_counts_for_a_write_by_a_variable_or_a_substitution(self):
+        owner = "This command could modify gauntlet, which the main agent must not change. " + self.OWNER
+        for command in self.BY_A_COMMAND + self.BY_A_REDIRECTION:
+            with self.subTest(agent="main", refused=command):
+                reason = self.judge("main", command) or ""
+                self.assertTrue(reason.startswith(owner), reason or command)
+        # the refusal tells what to do; after a cd the guard could not follow it names the path alone
+        for command in self.BY_A_COMMAND[:22] + self.BY_A_REDIRECTION[:17]:
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command), owner + " " + self.HINT)
+
+    def test_104_every_role_is_refused(self):
+        for command in self.BY_A_COMMAND + self.BY_A_REDIRECTION:
+            for agent, said in (("specifier", "specifier"), ("reviewer", "The reviewer is read-only"),
+                                ("checker", "The checker is read-only")):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIn(said, self.judge(agent, command) or "")
+            hardened = command.replace("gauntlet/CLAUDE.md", "src/main/java/x/Order.java").replace(
+                "gauntlet/hooks", "src/main/java/x").replace("stop_gate.py", "Order.java").replace(
+                "gaunt'let'/CLAUDE.md", "src/'main'/java/x/Order.java").replace("'gaunt'\"let\"", "'src/'\"main\"").replace(
+                "gauntlet", "src/main").replace("GAUNTLET", "SRC/MAIN").replace("CLAUDE.md", "java/x/Order.java")
+            with self.subTest(agent="hardener", refused=hardened):
+                self.assertIn("hardener", self.judge("hardener", hardened) or "")
+        # a role with a scope: a redirection names the protected path to it where the line names one, a command
+        # by a variable is outside the scope as before ...
+        for agent, command, said in (
+                ("hardener", "echo x > $(echo src/main)/java/x/Order.java", "could modify src/main"),
+                ("hardener", "D='src/main'; cp SRC \"$D/java/x/Order.java\"", "may only change files under"),
+                ("specifier", "echo x > $(echo gauntlet)/CLAUDE.md", "could modify gauntlet"),
+                ("specifier", "D='gauntlet'; cp SRC \"$D/CLAUDE.md\"", "may only change files under"),
+                # ... and a redirection whose word starts with a substitution is refused whatever the line names
+                ("hardener", "echo x > $(echo docs)/x.md", "may only change files under"),
+                ("hardener", "echo x > `mktemp`", "may only change files under"),
+                ("specifier", "echo x > $(echo /tmp)/x.md", "may only change files under")):
+            with self.subTest(agent=agent, refused=command):
+                reason = self.judge(agent, command) or ""
+                self.assertIn(said, reason)
+                self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_104_the_configuration_of_the_users_agents_counts_as_well(self):
+        for command in ('F="$HOME/.env"; echo x > $F', 'F=~/.env; echo x >> "$F"', "F='~/.env'; cp SRC \"$F\"",
+                        "cp SRC \"$(echo '~/.env')\""):
+            with self.subTest(agent="main", refused=command):
+                reason = self.judge("main", command) or ""
+                self.assertTrue(reason.startswith("~/.env is the user's environment file"), reason or command)
+                self.assertTrue(reason.endswith("Do not touch it. " + self.HINT), reason)
+        # a path the guard reads is refused by what it is, with the words it was refused with before
+        for command in ("echo '{}' > \"$HOME/.claude/settings.json\"", "echo '{}' > ~/.claude/settings.json"):
+            with self.subTest(agent="main", refused=command):
+                self.assertNotIn(self.HINT, self.judge("main", command) or self.HINT)
+        self.assertEqual(self.judge("main", "echo '{}' > \"$HOME/.claude/settings.json\""),
+                         self.judge("main", "echo '{}' > ~/.claude/settings.json"))
+
+    def test_104_a_write_by_a_path_the_guard_reads_is_judged_by_the_path(self):
+        # no variable in the written path, or one the guard knows: what the line names beside it is not what it writes
+        for command in ('echo "gauntlet ok" > /tmp/note.txt', 'grep -c "gauntlet" README.md > /tmp/count.txt',
+                        "cat gauntlet/CLAUDE.md > /tmp/copy.md", 'echo x > "$PWD/docs/y.md"', "echo x > ${PWD}/docs/y.md",
+                        'echo "see gauntlet/README.md" > "$CLAUDE_PROJECT_DIR/docs/y.md"', 'git commit -m "fix gauntlet docs"',
+                        "git commit -m 'update gauntlet/README.md notes' -- docs/y.md", "cp SRC docs/y.md; echo 'gauntlet done'",
+                        "cat > /tmp/report.md <<EOF\nsee gauntlet/README.md\nEOF", "echo done >&2; cat gauntlet/CLAUDE.md",
+                        'python3 gauntlet/tools/symbol_map.py > "$PWD/build/map.txt"', "PWD=/tmp; echo x > $PWD/out.txt",
+                        "echo OLDPWD=$OLDPWD; cat gauntlet/CLAUDE.md > $PWD/build/copy.md",
+                        'D=\'gauntlet/CLAUDE.md\'; cat "$D" > /tmp/copy.md', "cat $(echo 'gauntlet/CLAUDE.md') > /tmp/copy.md",
+                        "exec 3>&1; echo x >&3; cat gauntlet/CLAUDE.md", "echo x 2>&1 | tee /tmp/out; ls gauntlet",
+                        # > compares in [[ ]] and in (( )), and is a character in quotes
+                        '[[ "$a" > "$b" ]] && cat gauntlet/CLAUDE.md', "(( $a > $b )) && cat gauntlet/CLAUDE.md",
+                        "awk '$1 > $2' gauntlet/CLAUDE.md", 'echo "a > $b"; ls gauntlet', "echo x > '$D'; ls gauntlet"):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+        # a write by a variable or a substitution where the line names no protected path
+        for command in ('D=/tmp/out; cp SRC "$D"', 'OUT=$(mktemp); ./gradlew test > "$OUT" 2>&1; tail -5 "$OUT"',
+                        'OUT=$(mktemp); ./gradlew gauntletFast > "$OUT" 2>&1; tail -5 "$OUT"', 'T=$(mktemp -d); cp SRC "$T/a"; ls "$T"',
+                        'mkdir -p "$TMPDIR/x" && cp SRC "$TMPDIR/x/a"', "echo x > $(mktemp)", "echo x > /tmp/out-$(date +%s).log",
+                        'cat <<EOF > "$TMPDIR/x"\nplain\nEOF', './gradlew "gauntlet" > "$TMPDIR/gauntlet.log" 2>&1',
+                        "D='docs'; cp SRC \"$D/y.md\"", "D=docs; echo x > $D/y.md", "A=('docs/y.md'); cp SRC \"${A[0]}\"",
+                        "OUT=$(./gradlew -q gauntlet); echo \"$OUT\" > \"$TMPDIR/x\""):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+        for command in ("echo x > /tmp/out.txt", "echo x > src/test/java/T.java", 'echo x > "$PWD/src/test/java/T.java"',
+                        "echo x > /tmp/out-$(date +%s).log", "echo x > src/test/java/T$(date +%s).java"):
+            with self.subTest(agent="hardener", allowed=command):
+                self.assertIsNone(self.judge("hardener", command), command)
+
+    def test_104_a_quoted_argument_is_text_as_before(self):
+        # of the strings in quotes only the values of assignments and the bodies of substitutions are matched: a
+        # quoted argument beside a write by a variable is what the command reads or prints, as before
+        for command in ('cp "$HOME/.env" .env.local', 'mkdir -p /tmp/out-$(date +%s) && cat "gauntlet/CLAUDE.md"',
+                        'echo "see gauntlet/README.md" > "$TMPDIR/note.txt"', 'cp SRC "$TMPDIR/a"; echo "gauntlet done"',
+                        'cat > "$TMPDIR/report.md" <<EOF\nsee gauntlet/README.md\nEOF', "grep -c 'gauntlet' README.md > \"$TMPDIR/n\"",
+                        'git log --oneline -- "gauntlet" > "$TMPDIR/kit-log.txt"'):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+
+    def test_104_the_price_is_a_protected_name_beside_such_a_write(self):
+        # what the line only reads or prints is refused too: the guard cannot tell it from the value of the path
+        owner = "This command could modify gauntlet, which the main agent must not change. " + self.OWNER + " " + self.HINT
+        for command in ("cat gauntlet/REFERENCE.md > $TMPDIR/ref.md", 'OUT=$(mktemp); grep -c gauntlet README.md > "$OUT"',
+                        'T=$(mktemp); git log --oneline -- gauntlet > "$T"', 'ls gauntlet; echo x > "$TMPDIR/x"',
+                        'python3 gauntlet/tools/symbol_map.py src > "$TMPDIR/map.txt"',
+                        # an assignment and the body of a substitution count whatever they are for
+                        "MSG='see gauntlet/README.md'; echo \"$MSG\" > \"$TMPDIR/note.txt\"",
+                        'X=$(cat "gauntlet/CLAUDE.md"); cp SRC "$TMPDIR/x"'):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command), owner)
+
+
 if __name__ == "__main__":
     unittest.main()

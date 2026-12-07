@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (199489 байт)
+- `gauntlet/README.md` (199823 байт)
 - `gauntlet/REFERENCE.md` (80754 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (289796 байт)
+- `gauntlet/hooks/guard.py` (291008 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -3077,8 +3077,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     пишет в `DIR`; у `rsync` `-t` — это `--times`. Предел: прочие пишущие опции `rsync` (`--backup-dir`, `--log-file`,
     `--temp-dir`, `--write-batch`) и `install -d` с несколькими каталогами целью записи не считаются.
   - `stop_gate.py --run-logged`: `--log` даётся один раз (повтор — код 2 до запуска Gradle), guard судит каждое
-    вхождение, а `--log`, слово которого даёт переменная или подстановка, отклоняет для всех ролей (путь пишется
-    целиком); лог не пишется в пользовательскую конфигурацию агентов, которую guard охраняет вне репозитория
+    вхождение, а `--log`, слово которого даёт переменная или подстановка, отклоняет для всех ролей (путь
+    пишется целиком), кроме `$PWD` и `$CLAUDE_PROJECT_DIR`, значения которых guard знает: основной агент и роли
+    с областью получают такой путь как написанный, если строка эти переменные не задаёт, read-only ролям —
+    отказ; лог не пишется в пользовательскую конфигурацию агентов, которую guard охраняет вне репозитория
     (`~/.claude`, `~/.codex`, `$CODEX_HOME`, init-скрипты Gradle и остальные места его таблицы; тест сверяет обе
     таблицы), — и под `$HOME`, и под домашним каталогом учётной записи. Предел: каталог из `CLAUDE_CONFIG_DIR` и
     место, которое переменная окружения (`CODEX_HOME` и т. п.) называла бы, не будь она снята в команде запуска.
@@ -12333,7 +12335,8 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             hit = next((p for p in protected if mentions(command, p)), None)
             reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
         return (reason or MADE_COMMAND_REASON.format(with_backticks(made))) + " " + MADE_COMMAND_HINT
-    substituted = before_substitution(neutral)
+    later = {}
+    substituted = before_substitution(neutral, later)
     for segment, words, cwd in alternatives(walk(segments_scoped(neutral), cwd, ctx.project)):
         for target in redirect_targets(segment, cwd, ctx.project):
             reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope, "writing " + target)
@@ -12351,14 +12354,26 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
                 return VENDOR_CLI_MAIN_ONLY.format(cli, agent)
         # The --log of a logged run is a file the run writes. The words of the run go on after a substitution, and a
         # --log among them counts; a --log whose word a substitution or a variable makes is a path the guard
-        # cannot read: every role is refused.
+        # cannot read: every role is refused - at every substitution of the simple command, not at the first one
+        # alone. A read-only role is told what its role may write, and the same hint.
         run = words + substituted.get(segment, [])
-        made = made_log(words, segment) if segment in substituted and is_logged_run(run) else None
+        made = None
+        if segment in substituted and is_logged_run(run):
+            made = made_log(words, segment[-1:].strip() != "")
+            for count, glued in later.get(segment, ()):
+                before = substituted[segment][:count]
+                if glued and before[-1:] in (["<"], [">"]):
+                    before, glued = before[:-1], False          # <( ... ) and >( ... ): the word is the substitution
+                made = made or made_log(words + before, glued)
         if made:
+            if read_only:
+                return unexpanded_reason(agent, made) + " " + UNRESOLVED_PATH_HINT
             return LOGGED_RUN_LOG_REASON.format(with_backticks(made)) + " " + UNRESOLVED_PATH_HINT
         for log in logged_run_logs(run):
             if read_only and unexpanded_word(log):
-                return unexpanded_reason(agent, log)
+                # the hint is for a variable and a substitution; a ~ is neither
+                return (unexpanded_reason(agent, as_written(log, neutral, command))
+                        + (" " + UNRESOLVED_PATH_HINT if unresolvable(log) else ""))
             if unresolvable(expand(log, cwd, ctx.project)) or set_on_the_line(log, whole):
                 return (LOGGED_RUN_LOG_REASON.format(with_backticks(as_written(log, neutral, command))) + " "
                         + UNRESOLVED_PATH_HINT)
@@ -13691,13 +13706,13 @@ LOGGED_RUN_LOG_REASON = ("This command is refused for every role: the guard cann
                          "or give it a path as written.")
 
 
-def made_log(words, segment):
+def made_log(words, glued):
     """The word of a --log that a substitution makes, as the refusal names it, or None. `words` are the words of
-    a logged run up to the substitution its simple command goes on into: `--log $(...)`, `--log=$(...)`,
-    `--log=/tmp/x$(...)`, `--log /tmp/x$(...)`. A --log whose word ends before the substitution is written out."""
+    a logged run up to a substitution its simple command goes on into: `--log $(...)`, `--log=$(...)`,
+    `--log=/tmp/x$(...)`, `--log /tmp/x$(...)`; `glued`: the last of them goes on into the substitution. A --log
+    whose word ends before the substitution is written out."""
     if not words:
         return None
-    glued = segment[-1:].strip() != ""          # the last word goes on into the substitution
     last = words[-1]
     if long_opt(last, "--log", 4) and ("=" not in last or glued):
         return (last.split("=", 1)[1] if "=" in last else "") + "$( ... )"
@@ -17208,12 +17223,14 @@ def unexpanded_redirect(neutral):
     return None
 
 
-def before_substitution(neutral):
+def before_substitution(neutral, later=None):
     """The simple commands of the neutralised command line whose words go on into a substitution - $( ... ),
     backticks, $(( ... )), and a process substitution <( ... ) or >( ... ): segments() ends
     `cp /tmp/x $(echo dir)/A.java` where the substitution starts, so the destination is not among its words.
     Each such segment with the words of the same simple command that follow its substitutions, quotes removed:
-    in `cp /tmp/x$(...) 'dir/A.java'` the destination is written out, and no segment of its own."""
+    in `cp /tmp/x$(...) 'dir/A.java'` the destination is written out, and no segment of its own.
+    later, when given, collects for each such segment its substitutions after the first one: (how many of the
+    following words stand before the substitution, whether the last of them goes on into it)."""
     found, frames, current, last, backtick = {}, [], None, 0, False
     for m in [*separators(neutral), None]:
         piece = neutral[last:m.start()] if m else neutral[last:]
@@ -17225,6 +17242,8 @@ def before_substitution(neutral):
                 found[current] += piece.split()
         tick_opens = sep == "`" and not backtick
         if sep == "$(" or tick_opens or (sep == "(" and neutral[m.start() - 1:m.start()] in ("<", ">")):
+            if current is not None and later is not None:
+                later.setdefault(current, []).append((len(found[current]), piece[-1:].strip() != ""))
             current = piece if current is None else current
             found.setdefault(current, [])
             frames.append(current)

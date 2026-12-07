@@ -2372,14 +2372,20 @@ class UnresolvedWritePath(GuardedProject):
 
 
 class LoggedRunLogPath(GuardedProject):
-    """Revision 4.22.0, contract 10.5: `stop_gate.py --run-logged TASK --log FILE` writes FILE. A --log whose word
-    comes from a variable or a substitution is a path the guard cannot read: refused to every role, with the hint
-    to spell the path out. `RUN` in a form is the logged run up to its --log."""
+    """Revision 4.22.0, contract 10.5 as section 11.6 reads it: `stop_gate.py --run-logged TASK --log FILE` writes
+    FILE. A --log whose word comes from a variable or a substitution is a path the guard cannot read: refused to
+    every role, with the hint to spell the path out - at every substitution of the run, and a read-only role is
+    told what its role may write. The exception is $PWD and $CLAUDE_PROJECT_DIR (${...} as well), whose values the
+    guard knows: the main agent and a role with a scope get such a path as it is written, if the line does not set
+    the variable; a read-only role is refused. `RUN` in a form is the logged run up to its --log."""
 
     HINT = "the written path comes from a variable or a substitution: spell the path out."
     REFUSED = ("This command is refused for every role: the guard cannot read {} as the path of the --log that "
                "stop_gate.py --run-logged writes. Leave --log out (the run prints the path of its default log) or give it "
                "a path as written. " + HINT)
+    READ_ONLY = ("The {} is read-only: outside the project it writes only where the guard reads the path as written, and "
+                 "{} holds a variable, a substitution or ~ whose value the same line may set. Write the full path "
+                 "(/tmp/notes.txt, <clone>/src/...) or ./name after cd; else report findings instead.")
     RUNS = ("python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast", "python3 -B gauntlet/hooks/stop_gate.py --run-logged gauntlet",
             "gauntlet/hooks/stop_gate.py --run-logged gauntletFast", './gauntlet/hooks/stop_gate.py --ru gauntletFast',
             'python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast',
@@ -2403,9 +2409,8 @@ class LoggedRunLogPath(GuardedProject):
                         self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
                 for agent in ("reviewer", "checker"):
                     with self.subTest(agent=agent, refused=command):
-                        reason = self.judge(agent, command) or ""
-                        # a read-only role is told what it was told before where the guard read the word
-                        self.assertTrue(reason == self.REFUSED.format(word) or reason.startswith(f"The {agent} is read-only"), reason)
+                        # contract 11.6.3: a read-only role is told what its role may write, and the same hint
+                        self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
         # the same in the code another shell runs, behind a wrapper, in the body of a function
         run = self.RUNS[0]
         for command in (f"bash -c '{run} --log $D'", f"eval '{run} --log $(mktemp)'", f"nice {run} --log $D",
@@ -2431,19 +2436,97 @@ class LoggedRunLogPath(GuardedProject):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
 
-    def test_105_a_log_that_is_written_out_is_judged_as_before(self):
+    def test_1161_the_log_is_checked_at_every_substitution_of_the_run(self):
+        # contract 11.6.1: the guard looked at the words up to the first substitution of the simple command, and a
+        # --log behind a second one was a path nobody judged
+        gate = "python3 gauntlet/hooks/stop_gate.py --run-logged"
+        for command, word in (
+                ("python3 $(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $(mktemp)", "$( ... )"),
+                (f"{gate} $(echo gauntletFast) --log /tmp/run-$(date +%s).log", "/tmp/run-$( ... )"),
+                (f"{gate} $(echo gauntletFast) --log=$(mktemp)", "$( ... )"),
+                (f"{gate} $(echo gauntletFast) --log=/tmp/run-$(date +%s).log", "/tmp/run-$( ... )"),
+                (f"{gate} $(echo gauntletFast) --timeout $(echo 0) --log `mktemp`", "$( ... )"),
+                (f"{gate} `echo gauntletFast` --lo $(mktemp) --timeout 0", "$( ... )"),
+                ("python3 `git rev-parse --show-toplevel`/gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $(echo /tmp)/x.log", "$( ... )"),
+                (f"{gate} gauntletFast --module app$(true) --log /tmp/ok.log --log $(mktemp)", "$( ... )"),
+                (f"{gate} gauntletFast --timeout $(echo 0) --log <(cat)", "$( ... )"),
+                (f"bash -c '{gate} $(echo gauntletFast) --log $(mktemp)'", "$( ... )")):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
+            for agent in ("reviewer", "checker"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
+        # a log that is written out behind any number of substitutions is the file it names, as before
+        for command in (f"{gate} $(echo gauntletFast) --timeout $(echo 0) --log /tmp/ok.log",
+                        f"{gate} $(echo gauntletFast) --log /tmp/ok.log --module $(echo app)",
+                        f"{gate} $(echo gauntletFast) --module $(echo app) --timeout $(echo 0)"):
+            for agent in ("main", "hardener", "specifier", "reviewer", "checker"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        for command in (f"{gate} $(echo gauntletFast) --timeout $(echo 0) --log gauntlet/CLAUDE.md",
+                        f"{gate} $(echo gauntletFast) --log gauntlet/x.log --module $(echo app)"):
+            with self.subTest(agent="main", refused=command):
+                self.assertTrue((self.judge("main", command) or "").startswith("This command could modify gauntlet"), command)
+
+    def test_1163_a_read_only_role_is_told_what_it_may_write_and_to_spell_the_path_out(self):
+        # contract 11.6.3: the refusal of a --log from a variable or a substitution explains the role and carries
+        # the hint - the reviewer and the checker got the explanation alone
+        run = self.RUNS[0]
+        for agent in ("reviewer", "checker"):
+            for log, word in (('--log "$TMPDIR/fast.log"', "$TMPDIR/fast.log"), ("--log $D", "$D"), ("--log=$D/x.log", "$D/x.log"),
+                              ('--log "$(mktemp)"', "$(mktemp)"), ("--log $(mktemp)", "$( ... )"), ("--log `mktemp`", "$( ... )"),
+                              ("--log /tmp/run-$(date +%s).log", "/tmp/run-$( ... )"),
+                              # the two variables the guard knows: a read-only role is refused them as well
+                              ('--log "$PWD/build/fast.log"', "$PWD/build/fast.log"),
+                              ("--log ${CLAUDE_PROJECT_DIR}/build/fast.log", "${CLAUDE_PROJECT_DIR}/build/fast.log")):
+                with self.subTest(agent=agent, refused=f"{run} {log}"):
+                    reason = self.judge(agent, f"{run} {log}")
+                    self.assertEqual(reason, self.READ_ONLY.format(agent, word) + " " + self.HINT)
+            # a ~ is no variable and no substitution: the explanation of the role, as before
+            with self.subTest(agent=agent, refused=f"{run} --log ~/fast.log"):
+                self.assertEqual(self.judge(agent, f"{run} --log ~/fast.log"), self.READ_ONLY.format(agent, "~/fast.log"))
+            # a path as written outside the project is the file it names
+            with self.subTest(agent=agent, allowed=f"{run} --log /tmp/fast.log"):
+                self.assertIsNone(self.judge(agent, f"{run} --log /tmp/fast.log"))
+
+    def test_105_a_log_written_out_or_under_a_directory_the_guard_knows_is_judged_as_the_file_it_names(self):
+        # contract 11.6.2 (the owner's decision 2): $PWD and $CLAUDE_PROJECT_DIR, ${...} as well, are the variables
+        # whose values the guard knows - the main agent and a role with a scope get such a path as it is written
         for run in self.RUNS:
             for log in ("", "--log /tmp/gauntlet-fast.log", "--log=/tmp/gauntlet-fast.log", "--lo /tmp/a.log", '--log "/tmp/a b.log"',
                         "--log ~/gauntlet-fast.log", '--log "$PWD/build/fast.log"', "--log $CLAUDE_PROJECT_DIR/build/fast.log",
-                        "--module app --timeout 0"):
-                for agent in ("main", "hardener"):
+                        '--log "${PWD}/build/fast.log"', "--log=${CLAUDE_PROJECT_DIR}/build/fast.log", "--module app --timeout 0"):
+                for agent in ("main", "hardener", "specifier"):
                     command = f"{run} {log}".strip()
                     with self.subTest(agent=agent, allowed=command):
                         self.assertIsNone(self.judge(agent, command), command)
             for log, said in (("--log gauntlet/CLAUDE.md", "could modify gauntlet"), ("--log=.claude/settings.json", "could modify .claude"),
-                              ('--log "$PWD/gauntlet/x.log"', "could modify gauntlet"), ("--log /tmp/ok.log --log gauntlet/x.log", "could modify gauntlet")):
+                              ('--log "$PWD/gauntlet/x.log"', "could modify gauntlet"), ("--log /tmp/ok.log --log gauntlet/x.log", "could modify gauntlet"),
+                              ("--log ${CLAUDE_PROJECT_DIR}/.claude/x.log", "could modify .claude")):
                 with self.subTest(agent="main", refused=f"{run} {log}"):
                     self.assertIn(said, self.judge("main", f"{run} {log}") or "")
+        run = self.RUNS[0]
+        # ... as it is written: where the role may not write, the refusal is the one of that file
+        for agent, said in (("hardener", "The hardener may only change files under"), ("specifier", "The specifier may only change files under")):
+            with self.subTest(agent=agent, refused=f"{run} --log $PWD/docs/x.log"):
+                reason = self.judge(agent, f"{run} --log $PWD/docs/x.log") or ""
+                self.assertTrue(reason.startswith(said) and reason.endswith("touches docs/x.log)."), reason)
+        # ... if the line does not set the variable: one it sets is a variable like any other, for every role
+        for command, word in ((f"PWD=/tmp; {run} --log $PWD/x.log", "$PWD/x.log"),
+                              (f'CLAUDE_PROJECT_DIR=/tmp {run} --log "$CLAUDE_PROJECT_DIR/x.log"', "$CLAUDE_PROJECT_DIR/x.log"),
+                              (f"read PWD; {run} --log ${{PWD}}/x.log", "${PWD}/x.log"),
+                              (f"for PWD in /tmp; do {run} --log $PWD/x.log; done", "$PWD/x.log"),
+                              (f"export CLAUDE_PROJECT_DIR=gauntlet; {run} --log $CLAUDE_PROJECT_DIR/x.log", "$CLAUDE_PROJECT_DIR/x.log"),
+                              # and no other variable is known: one whose name only starts alike, an expansion with an operator
+                              (f"{run} --log $PWDX/x.log", "$PWDX/x.log"), (f"{run} --log $OLDPWD/x.log", "$OLDPWD/x.log"),
+                              (f"{run} --log ${{PWD:-/tmp}}/x.log", "${PWD:-/tmp}/x.log")):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), self.REFUSED.format(word))
+            for agent in ("reviewer", "checker"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), self.READ_ONLY.format(agent, word) + " " + self.HINT)
         # the modes that read a log, a run that is none, and a variable that is no --log
         for command in ('python3 gauntlet/hooks/stop_gate.py --verify-green gauntletFast --log "$LOG"',
                         'python3 gauntlet/hooks/stop_gate.py --verify-ran gauntlet --log $(ls -t /tmp/*.log | head -1)',

@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (238583 байт)
+- `gauntlet/hooks/guard.py` (244054 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -11785,21 +11785,43 @@ HOOK_RUNNING = {"commit", "push", "merge", "pull", "am", "rebase", "cherry-pick"
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "mksh", "ash"}                # `-c` may sit in a cluster: bash -lc '...'
 INTERPRETERS = {"python", "python3", "node", "ruby"} | SHELLS              # with -c / -e inline code
 SHELL_LONG_VALUE_OPTIONS = ("--rcfile", "--init-file")
-WRAPPERS = {"sudo", "command", "exec", "nohup", "time", "env", "timeout", "nice", "setsid", "stdbuf", "xargs"}
-# options of wrappers that take a separate value: skipped together with the value so the wrapped command surfaces
+# A wrapper runs the command that stands behind it: that command is judged as if it stood alone. Words of the shell
+# (coproc, builtin, command, exec, time), programs that start another one (env, nice, nohup, setsid, timeout, stdbuf,
+# sudo, doas, ionice, chrt, taskset, caffeinate, arch, flock, xargs) and the multi-call binaries busybox and toybox,
+# whose first operand names the applet. The table holds the options of each that take a separate value: they are
+# skipped together with the value, so that the wrapped command surfaces. A launcher that is not here is a command the
+# guard does not know: what stands behind it is not judged.
+WRAPPERS = {"sudo", "doas", "command", "builtin", "exec", "coproc", "nohup", "time", "env", "timeout", "nice", "ionice",
+            "chrt", "taskset", "setsid", "stdbuf", "caffeinate", "arch", "flock", "busybox", "toybox", "xargs"}
 WRAPPER_VALUE_OPTS = {
-    "sudo": {"-u", "-g", "-p", "-r", "-t", "-C", "-U", "-h", "--user", "--group", "--prompt", "--role",
-             "--type", "--close-from", "--other-user", "--host"},
-    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "sudo": {"-u", "-g", "-p", "-r", "-t", "-C", "-U", "-h", "-D", "-R", "-T", "-c", "-a", "--user", "--group",
+             "--prompt", "--role", "--type", "--close-from", "--other-user", "--host", "--chdir", "--chroot",
+             "--command-timeout", "--login-class", "--auth-type"},
+    "doas": {"-a", "-C", "-u"},
+    "env": {"-u", "-C", "-P", "-a", "--unset", "--chdir", "--argv0"},      # -P: BSD env, -a: GNU env; -S apart
     "exec": {"-a", "--argv0"},
     "time": {"-o", "-f", "--output", "--format"},
-    "command": set(), "nohup": set(), "setsid": set(),
+    "command": set(), "builtin": set(), "nohup": set(), "setsid": set(), "taskset": set(),
+    "busybox": set(), "toybox": set(),
     "timeout": {"-s", "--signal", "-k", "--kill-after"},
     "nice": {"-n", "--adjustment"},
+    "ionice": {"-c", "-n", "-p", "-P", "-u", "--class", "--classdata", "--pid", "--pgid", "--uid"},
+    "chrt": {"-T", "-P", "-D", "--sched-runtime", "--sched-period", "--sched-deadline"},
+    "caffeinate": {"-t", "-w"},
+    "arch": {"-arch", "-d", "-e"},
+    "flock": {"-w", "-E", "--wait", "--timeout", "--conflict-exit-code"},
     "stdbuf": {"-i", "-o", "-e", "--input", "--output", "--error"},
-    "xargs": {"-n", "-P", "-L", "-I", "-d", "-E", "-s", "-a", "--max-args", "--max-procs", "--max-lines",
-              "--delimiter", "--eof", "--max-chars", "--arg-file", "--process-slot-var"},
+    "xargs": {"-n", "-P", "-L", "-I", "-J", "-R", "-S", "-d", "-E", "-s", "-a", "--max-args", "--max-procs",
+              "--max-lines", "--delimiter", "--eof", "--max-chars", "--arg-file", "--process-slot-var"},
 }
+WRAPPER_OPERANDS = {"timeout": 1, "chrt": 1, "taskset": 1, "flock": 1}   # the duration, the priority, the mask, the lock
+WRAPPER_LONG_NAMES = {"arch"}               # -x86_64, -arm64e: one option each, no cluster of letters
+GNU_NAMES = {"gtimeout": "timeout", "genv": "env", "gnice": "nice", "gnohup": "nohup", "gstdbuf": "stdbuf",
+             "gtime": "time", "gxargs": "xargs"}        # coreutils and findutils beside the BSD programs of macOS
+# Behind these a command still runs in the shell itself; behind any other wrapper it is another process, and its
+# `cd` moves nothing: `env cd /tmp` runs /usr/bin/cd, `coproc cd /tmp` a subshell, `exec cd /tmp` leaves no shell.
+SHELL_OWN_WRAPPERS = {"command", "builtin"}
+OTHER_PROCESS = "(another process)"        # the mark words_of leaves among the wrappers it has seen
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}   # `then rm x` runs rm
 GRADLE = {"gradlew", "gradle"}
 GRADLE_PATH_OPTIONS = {"-p", "--project-dir", "-g", "--gradle-user-home", "--project-cache-dir", "-b", "--build-file",
@@ -13402,19 +13424,10 @@ def neutralised(command):
     return QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
 
 
-def run_words(piece):
-    """The words of a simple command; `coproc` takes its command like a wrapper does, a compound one after a name."""
-    words = words_of(piece)
-    while words and words[0] == "coproc":
-        named = len(words) > 2 and words[2] in LIST_OPENERS and words[1] not in LIST_OPENERS
-        words = words_of(shlex.join(words[2 if named else 1:]))
-    return words
-
-
 def carried_code(piece):
     """The command lines a simple command hands on to run: the code of another shell (bash -c, su -c, find -exec),
     of eval, and a program a shell reads from a here-string or a heredoc."""
-    return shell_payloads(run_words(piece)) + stdin_programs(piece)
+    return shell_payloads(words_of(piece)) + stdin_programs(piece)
 
 
 def holds_logged_run(code, depth=0):
@@ -13431,7 +13444,7 @@ def holds_logged_run(code, depth=0):
         if m and not unescaped(neutral, m.start()):
             continue                            # \( \) \; are characters of a word
         end = m.start() if m else len(neutral)
-        if starts_logged_run(run_words(neutral[last:end])):
+        if starts_logged_run(words_of(neutral[last:end])):
             return True
         if any(holds_logged_run(inner, depth + 1) for inner in carried_code(code[last:end])):
             return True
@@ -15575,40 +15588,93 @@ def segments_scoped(command):
     return [s for s in out if s.strip()]
 
 
+def wrapper_name(word):
+    """The wrapper a word names, or None. A wrapper is the same program whatever path it is called by
+    (/usr/bin/env, /usr/bin/sudo) and under the name GNU's build has beside the BSD one (gtimeout)."""
+    name = os.path.basename(word)
+    name = GNU_NAMES.get(name, name)
+    return name if name in WRAPPERS else None
+
+
+def skip_options(wrapper, words):
+    """Takes the options of a wrapper off the front of words, with their values, up to `--`: {option: its value}."""
+    value_opts, taken = WRAPPER_VALUE_OPTS[wrapper], {}
+    while words and words[0].startswith("-") and words[0] != "-":
+        opt = words.pop(0)
+        if opt == "--":
+            break
+        if opt in value_opts:
+            taken[opt] = words.pop(0) if words else None
+        elif opt.startswith("--") or wrapper in WRAPPER_LONG_NAMES:
+            name, _, value = opt.partition("=")
+            taken[name] = value if "=" in opt else None
+        else:
+            for i, flag in enumerate(opt[1:], 1):       # a cluster: -iu root, -n5, -oL
+                taken["-" + flag] = None
+                if "-" + flag in value_opts:
+                    taken["-" + flag] = opt[i + 1:] or (words.pop(0) if words else None)
+                    break
+    return taken
+
+
 def words_of(segment, seen_wrappers=None):
+    """The words of a simple command from its command word on: the assignments, keywords and wrappers before it
+    are taken off, with the options and operands of each wrapper. seen_wrappers, when given, collects what was
+    taken off, in order: an assignment as it is written, a keyword, the name of a wrapper - and after a wrapper
+    behind which the command is another process the mark OTHER_PROCESS, and ("chdir", directory) for the
+    directory a wrapper runs its command in (env -C, sudo -D)."""
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
         words = shlex.split(segment, posix=True)
     except ValueError:
         words = segment.split()
-    # a wrapper is the same program whatever path it is called by: /usr/bin/env, /usr/bin/sudo
-    while words and (re.match(r"^\w+=", words[0]) or os.path.basename(words[0]) in WRAPPERS
-                     or words[0] in SHELL_KEYWORDS):
-        wrapper = words.pop(0)
-        if wrapper not in SHELL_KEYWORDS:
-            wrapper = os.path.basename(wrapper)
-        if seen_wrappers is not None:
-            seen_wrappers.append(wrapper)
+    seen = [] if seen_wrappers is None else seen_wrappers
+    plain = True                            # only keywords so far: `time` is still the keyword of the shell
+    while words:
+        if re.match(r"^\w+=", words[0]):    # NAME=value before a command: no wrapper, whatever its value names
+            seen.append(words.pop(0))
+            plain = False
+            continue
+        if words[0] in SHELL_KEYWORDS:
+            seen.append(words.pop(0))
+            continue
+        wrapper = wrapper_name(words[0])
+        if wrapper is None:
+            break
+        own = wrapper in SHELL_OWN_WRAPPERS or plain and words[0] == "time"
+        words.pop(0)
+        seen.append(wrapper)
+        if not own:
+            seen.append(OTHER_PROCESS)
+        plain = False
+        if wrapper == "coproc":
+            if len(words) > 1 and words[1] in LIST_OPENERS and words[0] not in LIST_OPENERS:
+                words.pop(0)                # coproc NAME { ...; }: the name of the coprocess
+            continue
         if wrapper == "env":
             split_value = None
             while words and words[0].startswith("-"):
                 opt = words.pop(0)
-                name = opt.split("=", 1)[0]
                 if opt.startswith("--"):
                     if long_opt(opt, "--split-string", 3):
                         # the value IS the command: env splits and executes it, so surface it
                         split_value = opt.split("=", 1)[1] if "=" in opt else (words.pop(0) if words else None)
                         break
-                    if "=" not in opt and name in WRAPPER_VALUE_OPTS["env"] and words:
-                        words.pop(0)
+                    value = opt.split("=", 1)[1] if "=" in opt else None
+                    # env takes every unambiguous prefix of a long option: --chd, --uns
+                    if "=" not in opt and any(long_opt(opt, o, 3) for o in WRAPPER_VALUE_OPTS["env"]) and words:
+                        value = words.pop(0)
+                    if long_opt(opt, "--chdir", 3) and value is not None:
+                        seen.append(("chdir", value))
                     continue
                 for i, flag in enumerate(opt[1:], 1):     # a short cluster: -iS 'cmd', -S'cmd', -uNAME, -C dir
                     if flag == "S":
                         split_value = opt[i + 1:] or (words.pop(0) if words else None)
                         break
-                    if flag in "uC":                      # takes a value: the rest of the cluster or the next word
-                        if not opt[i + 1:] and words:
-                            words.pop(0)
+                    if "-" + flag in WRAPPER_VALUE_OPTS["env"]:   # its value: the rest of the cluster or the next word
+                        value = opt[i + 1:] or (words.pop(0) if words else None)
+                        if flag == "C" and value is not None:
+                            seen.append(("chdir", value))
                         break
                 if split_value is not None:
                     break
@@ -15621,18 +15687,27 @@ def words_of(segment, seen_wrappers=None):
                 continue                       # re-strip wrappers on the surfaced command (nested env/sudo)
             while words and re.match(r"^\w+=", words[0]):
                 words.pop(0)   # env NAME=VALUE assignments before the wrapped command
-        elif wrapper in WRAPPER_VALUE_OPTS:
-            value_opts = WRAPPER_VALUE_OPTS[wrapper]
-            while words and words[0].startswith("-"):
-                opt = words.pop(0)
-                name = opt.split("=", 1)[0]
-                if "=" not in opt and name in value_opts and words:
-                    words.pop(0)
-            if wrapper == "timeout" and words:
-                words.pop(0)   # the duration
-            while words and re.match(r"^\w+=", words[0]):
-                words.pop(0)   # env NAME=VALUE assignments before the wrapped command
+            continue
+        taken = skip_options(wrapper, words)
+        if wrapper == "sudo":
+            for option in ("-D", "--chdir"):    # the directory sudo runs the command in
+                if taken.get(option):
+                    seen.append(("chdir", taken[option]))
+        if wrapper == "busybox" and "--install" in taken:
+            return ["install", "-d"] + words    # busybox --install [-s] DIR links every applet into DIR: a write there
+        for _ in range(WRAPPER_OPERANDS.get(wrapper, 0)):
+            if words:
+                words.pop(0)
+        if wrapper == "flock" and len(words) > 1 and words[0] in ("-c", "--command"):
+            words = ["sh", "-c", words[1]]      # flock FILE -c 'code' hands the code to a shell
+        while words and re.match(r"^\w+=", words[0]):
+            words.pop(0)   # env NAME=VALUE assignments before the wrapped command
     return words
+
+
+def shell_own(seen_wrappers):
+    """True when the command behind these wrappers runs in the shell itself, so that its `cd` moves the shell."""
+    return OTHER_PROCESS not in seen_wrappers
 
 
 class Dir(str):
@@ -15700,9 +15775,9 @@ def follow_cd(words, cwd, project, substitution=None):
 
 
 def walk(parts, cwd, project, end=None):
-    """The simple commands of a split command line, each with its words and the directory it runs in: a cd is
-    followed, and one made inside ( ... ), $( ... ) or backticks ends with them. The directory the command line
-    ends in is appended to `end`."""
+    """The simple commands of a split command line, each with its words and the directory it runs in: a cd of the
+    shell is followed, and one made inside ( ... ), $( ... ) or backticks ends with them. A cd behind a wrapper
+    that runs another process moves nothing. The directory the command line ends in is appended to `end`."""
     stack = []
     for i, segment in enumerate(parts):
         if segment == "(":
@@ -15711,10 +15786,19 @@ def walk(parts, cwd, project, end=None):
             if stack:
                 cwd = stack.pop()
         else:
-            words = words_of(segment)
-            substituted = words in (["cd"], ["pushd"]) and parts[i + 1:i + 2] == ["("]
-            cwd = follow_cd(words, cwd, project, parts[i + 2:i + 4] if substituted else None)
-            yield segment, words, cwd
+            seen = []
+            words = words_of(segment, seen)
+            if shell_own(seen):
+                substituted = words in (["cd"], ["pushd"]) and parts[i + 1:i + 2] == ["("]
+                cwd = follow_cd(words, cwd, project, parts[i + 2:i + 4] if substituted else None)
+                yield segment, words, cwd
+            else:
+                # another process: its cd is its own, and a wrapper may give it a directory (env -C, sudo -D)
+                here = cwd
+                for mark in seen:
+                    if isinstance(mark, tuple) and mark[0] == "chdir":
+                        here = follow_cd(["cd", mark[1]], here, project)
+                yield segment, words, here
     if end is not None:
         end.append(cwd)
 

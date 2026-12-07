@@ -1315,5 +1315,169 @@ class MadeCommandWord(GuardedProject):
                     self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
 
 
+class WrappedCommand(GuardedProject):
+    """Revision 4.22.0, contract 10.2: a command behind a wrapper that runs it is judged as the command itself -
+    behind a word of the shell (coproc, builtin, command, exec, time), a program that starts another one (env, nice,
+    nohup, setsid, timeout, stdbuf, sudo, doas, ionice, chrt, taskset, caffeinate, arch, flock, xargs, and GNU's
+    gtimeout, genv, gnice, gnohup, gstdbuf, gtime, gxargs) and an applet of busybox or toybox. `CMD` in a form is
+    the wrapped command."""
+
+    WRAPPED = (
+        # the words of the shell
+        "coproc CMD", "coproc C { CMD; }", "coproc { CMD; }", "coproc C if CMD; then :; fi", "builtin command CMD",
+        "command CMD", "command -p CMD", "command -- CMD", "exec CMD", "exec -a name CMD", "exec -cl CMD", "time CMD",
+        "time -p CMD",
+        # the programs, with the options of each that take a value and the operand some of them take first
+        "env CMD", "env -i A=1 CMD", "env -u A CMD", "env -uA -i CMD", "env --unset=A CMD", "env --uns A CMD", "env - CMD",
+        "env -P /usr/bin CMD", "env -a name CMD", "env --argv0=name CMD", "env -S 'CMD'", "nice CMD", "nice -n 5 CMD",
+        "nice -5 CMD", "nice --adjustment=5 CMD", "nohup CMD", "nohup -- CMD", "setsid CMD", "setsid -w CMD", "timeout 5 CMD",
+        "timeout -s KILL -k 1 5 CMD", "timeout --signal=KILL 5s CMD", "timeout -k1 -sKILL 5 CMD", "stdbuf -oL CMD",
+        "stdbuf -o L -eL CMD", "sudo CMD", "sudo -u root CMD", "sudo -iu root CMD", "sudo -Eu root -- CMD", "sudo -nu root CMD",
+        "sudo -T 5 -u root CMD", "sudo --user=root --preserve-env=A CMD", "doas CMD", "doas -u root CMD", "doas -nu root CMD",
+        "ionice -c3 CMD", "ionice -c 3 -n 7 CMD", "ionice -tc 3 CMD", "ionice --class idle CMD", "chrt -b 0 CMD", "chrt 10 CMD",
+        "chrt -r -T 1 5 CMD", "taskset 1 CMD", "taskset -c 0-3 CMD", "taskset --cpu-list 0 CMD", "caffeinate CMD",
+        "caffeinate -i -t 60 CMD", "caffeinate -it 60 CMD", "caffeinate -w 1 CMD", "arch -x86_64 CMD", "arch -arch arm64 CMD",
+        "arch -arm64e -e A=1 -d B CMD", "flock /tmp/l CMD", "flock -n -w 5 /tmp/l CMD", "flock -xE 3 /tmp/l CMD",
+        "flock /tmp/l -c 'CMD'", "flock -n /tmp/l --command 'CMD'", "xargs CMD < /dev/null", "xargs -n 1 -P 2 CMD < /dev/null",
+        "xargs -J % CMD < /dev/null", "xargs -0n1 CMD < /dev/null",
+        # GNU's programs beside the BSD ones, a program by its path
+        "gtimeout 5 CMD", "genv A=1 CMD", "gnice -n 5 CMD", "gnohup CMD", "gstdbuf -oL CMD", "gtime -p CMD", "gxargs CMD < /dev/null",
+        "/usr/bin/env CMD", "/opt/homebrew/bin/gtimeout 5 CMD", "/usr/bin/sudo -u root CMD",
+        # the applets
+        "busybox CMD", "toybox CMD", "/bin/busybox CMD", "/usr/bin/toybox CMD", "busybox sh -c 'CMD'", "toybox sh -c 'CMD'",
+        "busybox ash -c 'CMD'", "busybox env CMD", "busybox nice -n 5 CMD", "busybox timeout 5 CMD", "busybox xargs CMD < /dev/null",
+        # one behind another, behind keywords, assignments and separators
+        "sudo env nice CMD", "command builtin command CMD", "nohup timeout 5 busybox CMD", "env A=1 sudo -u root ionice -c3 CMD",
+        "if busybox CMD; then :; fi", "true && coproc CMD", "A=1 busybox CMD", "! doas CMD", "true | caffeinate -i CMD",
+        "( taskset 1 CMD )", "echo $(busybox CMD)", "bash -c 'coproc CMD'", "eval 'builtin command CMD'",
+        # a NAME=value before the command is no wrapper, whatever its value names
+        "P=/usr/bin/timeout CMD", "P=/x/env Q=/y/sudo CMD", "PAGER=/usr/bin/nice CMD", "A=/x/flock B=1 CMD",
+    )
+    GIT = ("coproc CMD", "coproc G { CMD; }", "builtin command CMD", "busybox CMD", "toybox CMD", "doas CMD", "ionice -c3 CMD",
+           "chrt 10 CMD", "taskset 1 CMD", "caffeinate -i CMD", "arch -x86_64 CMD", "flock /tmp/l CMD", "flock /tmp/l -c 'CMD'",
+           "gtimeout 5 CMD", "genv CMD", "sudo -iu root CMD", "P=/usr/bin/timeout CMD", "env -P /usr/bin CMD")
+
+    def test_102_what_the_command_writes_is_judged_behind_every_wrapper(self):
+        refused = {"main": ("gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),
+                   "hardener": ("src/main/java/x/Order.java",
+                                "This command could modify src/main, which the hardener agent must not change. "),
+                   "specifier": ("gauntlet/CLAUDE.md",
+                                 "This command could modify gauntlet, which the specifier agent must not change. ")}
+        for form in self.WRAPPED:
+            for agent, (target, said) in refused.items():
+                command = form.replace("CMD", f"cp SRC {target}")
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), said + self.OWNER)
+            command = form.replace("CMD", "cp SRC src/test/java/T.java")
+            with self.subTest(agent="specifier", refused=command):
+                self.assertEqual(self.judge("specifier", command),
+                                 "The specifier may only change files under src/acceptanceTest/resources/features/ (this "
+                                 "command touches src/test/java/T.java).")
+            for agent in ("reviewer", "checker"):
+                for write in ("cp SRC docs/x.md", "rm docs/x.md", "touch gauntlet/CLAUDE.md"):
+                    command = form.replace("CMD", write)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertIn(f"The {agent} is read-only", self.judge(agent, command) or "")
+
+    def test_102_the_wrapper_itself_refuses_nothing(self):
+        allowed = {"main": ("cp SRC /tmp/out", "cp SRC docs/y.md", "cat gauntlet/CLAUDE.md", "./gradlew gauntletFast"),
+                   "hardener": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
+                   "specifier": (f"cp SRC {self.FEATURE}", "cat gauntlet/CLAUDE.md"),
+                   "reviewer": ("cat gauntlet/CLAUDE.md", "ls gauntlet", "./gradlew test")}
+        for form in self.WRAPPED:
+            for agent, commands in allowed.items():
+                for wrapped in commands:
+                    command = form.replace("CMD", wrapped)
+                    with self.subTest(agent=agent, allowed=command):
+                        self.assertIsNone(self.judge(agent, command), command)
+
+    def test_102_the_human_only_rules_of_git_hold_behind_every_wrapper(self):
+        for agent in ("main", "hardener", "specifier", "reviewer"):
+            for form in self.GIT + self.WRAPPED[:13]:
+                for git, said in (("git push --force", "Force-pushing is reserved for the human."),
+                                  ("git commit --no-verify -m x", "Skipping git hooks (--no-verify) is reserved for the human.")):
+                    command = form.replace("CMD", git)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertEqual(self.judge(agent, command), said)
+
+    def test_102_a_cd_behind_a_wrapper_that_starts_a_process_does_not_move_the_shell(self):
+        # `env cd /tmp` runs the program /usr/bin/cd, `coproc cd /tmp` a subshell, `exec cd /tmp` leaves no shell:
+        # the command that follows still runs in the project
+        for wrapper in ("env", "env -i", "nice", "nohup", "timeout 5", "stdbuf -oL", "setsid", "sudo", "doas", "busybox",
+                        "toybox", "coproc", "exec", "xargs", "caffeinate", "ionice -c3", "flock /tmp/l", "gtimeout 5",
+                        # `time` is the keyword of the shell only where it starts the pipeline
+                        "/usr/bin/time", "command time", "A=1 time", "env time"):
+            for join in ("; ", " && ", " || ", "\n"):
+                command = f"{wrapper} cd /tmp{join}cp SRC gauntlet/CLAUDE.md"
+                with self.subTest(agent="main", refused=command):
+                    self.assertEqual(self.judge("main", command),
+                                     "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+            with self.subTest(agent="hardener", wrapper=wrapper):
+                self.assertIn("could modify src/main",
+                              self.judge("hardener", f"{wrapper} cd /tmp; cp SRC src/main/java/x/Order.java") or "")
+            with self.subTest(agent="reviewer", wrapper=wrapper):
+                self.assertIn("read-only", self.judge("reviewer", f"{wrapper} cd /tmp; touch docs/x.md") or "")
+        # ... and the shell's own cd does, behind the words that leave the command in the shell
+        for wrapper in ("command", "command -p", "builtin", "builtin command", "time", "time -p", "!", "A=1", "A=1 B=2 command"):
+            with self.subTest(agent="main", allowed=wrapper):
+                self.assertIsNone(self.judge("main", f"{wrapper} cd /tmp && cp SRC gauntlet/CLAUDE.md"))
+            command = f"{wrapper} cd gauntlet/hooks && cp SRC stop_gate.py"
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+
+    def test_102_the_directory_a_wrapper_gives_its_command(self):
+        # env -C and sudo -D run the command in another directory, and only that command
+        for wrapper in ("env -C gauntlet/hooks", "env -Cgauntlet/hooks", "env -iC gauntlet/hooks", "env --chdir=gauntlet/hooks",
+                        "env --chdir gauntlet/hooks", "env --chd=gauntlet/hooks", "genv -C gauntlet/hooks",
+                        "sudo -D gauntlet/hooks", "sudo -u root -D gauntlet/hooks", "sudo --chdir=gauntlet/hooks",
+                        "sudo --chdir gauntlet/hooks -u root", "nice env -C gauntlet/hooks"):
+            command = f"{wrapper} cp SRC stop_gate.py"
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+            command = f"{wrapper} true; cp SRC gauntlet/CLAUDE.md"
+            with self.subTest(agent="main", refused=command):
+                self.assertIn("could modify gauntlet", self.judge("main", command) or "")
+            with self.subTest(agent="main", allowed=wrapper):
+                self.assertIsNone(self.judge("main", f"{wrapper} true; cp SRC docs/y.md"))
+        for agent, command in (("main", "env -C /tmp cp SRC gauntlet/CLAUDE.md"), ("main", "env -C docs cp SRC y.md"),
+                               ("hardener", "env -C src/test/java cp SRC T.java"),
+                               ("hardener", "env --chdir=src/test cp SRC java/T.java")):
+            with self.subTest(agent=agent, allowed=command):
+                self.assertIsNone(self.judge(agent, command), command)
+        for agent, command, said in (("hardener", "env -C src/main/java/x cp SRC Order.java", "could modify src/main"),
+                                     ("hardener", "env -C docs cp SRC x.md", "may only change files under"),
+                                     ("reviewer", "env -C docs touch x.md", "read-only")):
+            with self.subTest(agent=agent, refused=command):
+                self.assertIn(said, self.judge(agent, command) or "")
+
+    def test_102_busybox_install_writes_the_directory_it_names(self):
+        for agent, command, said in (("main", "busybox --install gauntlet/hooks", "could modify gauntlet"),
+                                     ("main", "busybox --install -s gauntlet/hooks", "could modify gauntlet"),
+                                     ("main", "/bin/busybox --install -s .claude", "could modify .claude"),
+                                     ("hardener", "busybox --install -s src/main/java", "could modify src/main"),
+                                     ("reviewer", "busybox --install -s docs", "read-only")):
+            with self.subTest(agent=agent, refused=command):
+                self.assertIn(said, self.judge(agent, command) or "")
+        for agent, command in (("main", "busybox --install -s /tmp/bb"), ("main", "busybox --list"), ("reviewer", "busybox --list"),
+                               ("reviewer", "busybox"), ("reviewer", "toybox --long")):
+            with self.subTest(agent=agent, allowed=command):
+                self.assertIsNone(self.judge(agent, command), command)
+
+    def test_102_a_logged_run_is_not_in_the_background_behind_a_word_that_is_no_wrapper(self):
+        run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
+        for command in (f"P=/x/nohup {run}", f"NOHUP=1 A=/usr/bin/setsid {run}", f"caffeinate -i {run}", f"time {run}",
+                        f"gtimeout 900 {run}", f"busybox nice {run}"):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+        for command, how in ((f"gnohup {run}", "nohup"), (f"busybox nohup {run}", "nohup"), (f"coproc {run}", "coproc"),
+                             (f"env setsid {run}", "setsid")):
+            with self.subTest(agent="main", refused=command):
+                reason = self.judge("main", command) or ""
+                self.assertIn("run_in_background", reason)
+                self.assertIn(how, reason)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2841,7 +2841,8 @@ class LiveLoggedRun(StampCase):
             self.assertRegex(
                 msg,
                 rf"^\[gauntlet\] your --run-logged gauntletFast \(pid {run.pid}, started \d{{2}}:\d{{2}}\) "
-                r"is still running \(release 1/3 on this tree; after 3 stops the gate runs Gradle itself\): "
+                r"is still running \(release 1/3 on this tree; after 3 releases the gate checks the tree as usual: "
+                r"a green result of this tree counts, otherwise the gate runs Gradle itself\): "
                 r"its result is not checked yet\. You will be re-invoked when it ends; "
                 r"do not report the work as done before that$",
             )
@@ -3822,6 +3823,28 @@ class LiveLoggedRun(StampCase):
         self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
         self.assertRegex(err, r"(?m)^gauntlet: no lock on .*\.probe \(busy after 2s\): ")
         self.assertRegex(err, r"(?m)^gauntlet: the 2s to look for a live --run-logged are out: not looked for in [ab]$")
+
+    def test_113_the_release_says_what_the_gate_does_after_the_third_and_promises_no_gradle(self):
+        # 11.3 (Astra 6): the release said "after 3 stops the gate runs Gradle itself". It does not always: after
+        # three releases on a tree the gate checks that tree the usual way - a green result of the tree counts, and
+        # only without one the gate runs Gradle. Here the tree has the green mark of the gate's earlier run: the
+        # fourth Stop is silent and starts no Gradle. The message says what the gate does.
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)          # the gate's own green gauntletFast
+        run, hold = self.held_run(p, "gauntlet", "full-113")
+        calls = len(self.calls(p))
+        for n in (1, 2, 3):
+            r = self.stop_fast(p, first=(n == 1))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            message = json.loads(r.stdout)["systemMessage"]
+            self.assertIn(f"is still running (release {n}/3 on this tree; after 3 releases the gate checks the tree as "
+                          f"usual: a green result of this tree counts, otherwise the gate runs Gradle itself): its "
+                          f"result is not checked yet. You will be re-invoked when it ends; ", message)
+            self.assertNotIn("after 3 stops", message)
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, r.stdout.strip(), len(self.calls(p))), (0, "", calls), r.stdout + r.stderr)
+        self.finish(run, hold)
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (199115 байт)
-- `gauntlet/REFERENCE.md` (80445 байт)
+- `gauntlet/REFERENCE.md` (80708 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (116401 байт)
+- `gauntlet/hooks/stop_gate.py` (116515 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -3587,8 +3587,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   файл живости модуля занят (кто держит блокировку, хук не устанавливает), процесс с `pid` из метки очереди
   `.turn` жив, задача в метке связана с задачей хука, а сессия в метке (`GAUNTLET_SESSION_ID` из
   `CLAUDE_ENV_FILE`, который выставляет `session_start.sh`) совпадает с `session_id` события; иначе (чужая
-  сессия, запуск из терминала без переменной сессии, чужая задача, мёртвый процесс, держатель без метки или
-  четвёртый `Stop` на том же дереве) идёт прежний путь — штамп `logged-green` или свой прогон Gradle.
+  сессия, запуск из терминала без переменной сессии, чужая задача, мёртвый процесс, держатель
+  без метки или четвёртый `Stop` на том же дереве) хук проверяет дерево обычным путём:
+  засчитывает зелёный результат этого дерева (прежнюю зелёную метку или штамп `logged-green`),
+  иначе запускает Gradle сам. Сообщение отпуска говорит то же и Gradle не обещает.
   Самодельные циклы ожидания на переднем плане (`tail -F | grep`, `timeout … tail`, циклы со `sleep`)
   основному агенту запрещены: пока они идут, уведомления о фоновых задачах и сабагентах не приходят. Сабагентов шага
   (`specifier`, `hardener`, `reviewer`) основной агент запускает на переднем плане: результат приходит в том же вызове.
@@ -22643,7 +22645,8 @@ def handle_live_logged_run(opts, event, state, key, affected, tree, live_desc):
                 return None
         print(json.dumps({"systemMessage":
                           f"[gauntlet] {live_desc} is still running (release {count}/{MAX_LIVE_RELEASES} on this tree; "
-                          f"after {MAX_LIVE_RELEASES} stops the gate runs Gradle itself): its result is not checked yet. "
+                          f"after {MAX_LIVE_RELEASES} releases the gate checks the tree as usual: a green result of this "
+                          f"tree counts, otherwise the gate runs Gradle itself): its result is not checked yet. "
                           f"You will be re-invoked when it ends; do not report the work as done before that"}))
         return 0
     attempts_file = os.path.join(state, key + ".attempts")

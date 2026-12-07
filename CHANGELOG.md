@@ -25,8 +25,10 @@
   до которых срок не дошёл, не пробуются; `.probe` не взят, не открыт или не обычный файл — прежний путь без проверки `.live` и
   строка о причине в `stderr`), проверяют `.live` (`LOCK_EX | LOCK_NB`) до ранних выходов по `last-stop`/`last-green` и включают
   ветку живого прогона только при читаемой метке `.turn` с живым `pid` (число, которое не помещается в PID, — не живой процесс),
-  связанной задачей (`covering_tasks` / `covered_tasks`) и — для отпуска основного агента Claude Code — совпадающей сессией (иначе
-  идёт прежний путь: штамп `logged-green` или свой Gradle): Gradle не запускается, метки `last-green`, `last-stop` и `last-red` не
+  связанной задачей (`covering_tasks` / `covered_tasks`) и — для отпуска основного агента Claude Code —
+  совпадающей сессией (иначе хук проверяет дерево обычным путём: засчитывает зелёный результат этого дерева —
+  прежнюю зелёную метку или штамп `logged-green`, — иначе запускает Gradle сам; то же после трёх отпусков, и
+  сообщение отпуска Gradle не обещает): Gradle не запускается, метки `last-green`, `last-stop` и `last-red` не
   пишутся и не удаляются, основной агент Claude Code (`Stop`) отпускается с `systemMessage` не больше `3` раз на
   одном дереве (`<key>.live-releases`, запись `{"tree", "count"}`: отпуски считаются по ключу сессии и дереву,
   счёт читается, сверяется с пределом и растёт под блокировкой ключа сессии; на другом дереве он начинается с `1`,
@@ -125,12 +127,12 @@
 | `.claude/agents/hardener.md` | 7836 | 8282 |
 | `gauntlet/CLAUDE.md` | 21529 | 21593 |
 | `gauntlet/README.md` | 197674 | 199115 |
-| `gauntlet/REFERENCE.md` | 75311 | 80445 |
+| `gauntlet/REFERENCE.md` | 75311 | 80708 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
 | `gauntlet/hooks/guard.py` | 213877 | 262720 |
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
-| `gauntlet/hooks/stop_gate.py` | 101739 | 116401 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 116515 |
 | `gauntlet/tools/report_check.py` | 136446 | 138038 |
 
 ## Ревизия 4.21.0 — 2026-12-05

@@ -1354,6 +1354,41 @@ class MadeCommandWord(GuardedProject):
                 with self.subTest(agent=agent, refused=command):
                     self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
 
+    def test_1151_a_lookup_is_what_the_options_of_command_say(self):
+        # 11.5.1 (Carbon 1, Astra 12): a lookup was told by the text `command -v` anywhere in the simple command.
+        # That text in an argument or in the value of an assignment took the refusal of 10.1 off a command that
+        # runs - and the rules of git that only the human passes with it -, while `command -p -v` was no lookup.
+        # The options of the wrapper `command` itself say it now: -p, -v, -V in one word or apart, in any order,
+        # up to `--`.
+        read = "cat gauntlet/CLAUDE.md"
+        for agent, targets in self.TARGETS.items():
+            for form in ('T=cp; A=" command -v" command $T SRC DST', 'A="x command -V" command $TOOL SRC DST',
+                         'T=cp; command $T SRC DST " command -v"', 'env A=" command -v" command $TOOL SRC DST',
+                         "command -p $TOOL -v SRC DST", "command -- $TOOL -v DST", "command $TOOL -v DST"):
+                for target in targets + ("gauntlet/hooks/stop_gate.py",):
+                    command = form.replace("DST", target)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
+            for command in ('G=git; A=" command -v" command $G push --force origin main',
+                            'X=1 Y="; command -v" command $G push --force origin main',
+                            'A=" command -V" command $G commit --no-verify -m x'):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
+            for command in (f'command -p -v "$BASH" && {read}', f"command -pv git && {read}", f"command -vp git && {read}",
+                            f"command -p -V $TOOL || {read}", f"command -v -p $TOOL; {read}", f"command -v -- $TOOL; {read}",
+                            f'command -pV "$T" >/dev/null && {read}', f"builtin command -p -v $TOOL; {read}"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        # the CLI of another vendor, which only the main agent starts, is read the same way
+        for agent in ("hardener", "specifier", "reviewer", "checker"):
+            for command in ('A=" command -v" command grok review', 'grok " command -v"', "command -p grok --version",
+                            "command grok -v"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIn("CLI of another vendor", self.judge(agent, command) or "allowed")
+            for command in ("command -v grok", "command -p -v grok", "command -pv codex", "command -V qwen", "command -vp agy"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+
 
 class WrittenCommandName(GuardedProject):
     """Revision 4.22.0, contract 10.8: a command word whose last path part is written out is the program of that

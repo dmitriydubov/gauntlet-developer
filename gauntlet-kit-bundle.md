@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (262720 байт)
+- `gauntlet/hooks/guard.py` (263616 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -11837,6 +11837,7 @@ GNU_NAMES = {"gtimeout": "timeout", "genv": "env", "gnice": "nice", "gnohup": "n
 SHELL_OWN_WRAPPERS = {"command", "builtin"} | ZSH_MODIFIERS
 OTHER_PROCESS = "(another process)"        # the mark words_of leaves among the wrappers it has seen
 SPLIT_AGAIN = "(split again)"              # ... and its mark for words that are split out of one word of the line
+LOOKS_UP = "(looks up)"                    # ... and for `command -v`, `command -V`: the words that follow are looked up
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}   # `then rm x` runs rm
 GRADLE = {"gradlew", "gradle"}
 GRADLE_PATH_OPTIONS = {"-p", "--project-dir", "-g", "--gradle-user-home", "--project-cache-dir", "-b", "--build-file",
@@ -13657,7 +13658,6 @@ VENDOR_CLIS = frozenset({"grok", "codex", "agy", "kimi", "qwen"})
 VENDOR_CLI_MAIN_ONLY = ("`{}` is the CLI of another vendor: the external route hands the code to that vendor, and only "
                         "the main agent takes it, by the owner's decision (gauntlet/subagents.md, section 5). The {} does "
                         "not start it; say what you need in your report instead.")
-CLI_LOOKUP = re.compile(r"(?:^|[\s;&|(])command\s+-[A-Za-z]*[vV]")       # `command -v grok` looks the program up
 
 
 def python_target(args):
@@ -13711,14 +13711,24 @@ def turbo_started(words, segment="", raw=None):
     return kind == "script" and os.path.basename(name) == TURBO
 
 
+def looks_up(piece):
+    """True when the simple command only looks a program up: `command -v name`, `command -V name`. The options of
+    the wrapper `command` itself say so, as words_of reads them - in one word or apart, in any order (`-pv`, `-p -v`,
+    `-vp`), up to `--`. The same text anywhere else in the simple command - in an argument, in the value of an
+    assignment - is no lookup: `A=" command -v" command cp a b` runs cp."""
+    seen = []
+    words_of(piece, seen)
+    return LOOKS_UP in seen
+
+
 def vendor_cli(words, segment=""):
     """The CLI of another vendor that the command starts (grok, codex, agy, kimi, qwen - by the name of the program,
-    behind any wrapper and any path), or None. `command -v grok` only looks the program up; `which grok`, `ls`, `grep`
-    and a text that names a CLI start nothing."""
+    behind any wrapper and any path), or None. `command -v grok` only looks the program up (looks_up); `which grok`,
+    `ls`, `grep` and a text that names a CLI start nothing."""
     if not words:
         return None
     name = os.path.basename(words[0]).lower()
-    return name if name in VENDOR_CLIS and not CLI_LOOKUP.search(segment) else None
+    return name if name in VENDOR_CLIS and not looks_up(segment) else None
 
 
 def unexpanded_reason(agent, word):
@@ -14238,7 +14248,8 @@ def command_words(piece, seen=None):
     and `eval`. eval runs its operands, joined, as one line of code, and the command word is the first word of that
     line: `cp` in `eval cp a b`, `ls` in `eval 'ls *.md'`, `$TOOL` in `eval "$TOOL a b"`. [] when the piece has no
     command word. `command -v name` and `command -V name` look the name up and run nothing: their command word is
-    `command`. seen, when given, collects what words_of took off, and SPLIT_AGAIN for the code of eval."""
+    `command` - where the options of `command` itself say so (LOOKS_UP), not where the piece holds that text. seen,
+    when given, collects what words_of took off, and SPLIT_AGAIN for the code of eval."""
     wrappers = [] if seen is None else seen
     words = words_of(piece, wrappers)
     while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
@@ -14246,7 +14257,7 @@ def command_words(piece, seen=None):
             wrappers.append(SPLIT_AGAIN)        # its operands are joined and split into words once more
         # the wrappers and keywords that follow are taken off as well
         words = words_of(" ".join(words[1:]) if words[0] == "eval" else shlex.join(words[1:]), wrappers)
-    return ["command"] if "command" in wrappers and CLI_LOOKUP.search(piece) else words
+    return ["command"] if LOOKS_UP in wrappers else words
 
 
 QUOTED_MARK = str.maketrans("$`", "\x01\x02")       # a $ and a backtick that stand inside quotes, in a word as written
@@ -15774,8 +15785,9 @@ def words_of(segment, seen_wrappers=None):
     function, whose first command stands in the same simple command (`function f { cp a b; }`). seen_wrappers,
     when given, collects what was taken off, in order: an assignment as it is written, a keyword, `function`, the
     name of a wrapper - and after a wrapper behind which the command is another process the mark OTHER_PROCESS,
-    ("chdir", directory) for the directory a wrapper runs its command in (env -C, sudo -D), and SPLIT_AGAIN where
-    the words that follow are split out of one word (env -S)."""
+    ("chdir", directory) for the directory a wrapper runs its command in (env -C, sudo -D), SPLIT_AGAIN where the
+    words that follow are split out of one word (env -S), and LOOKS_UP after a `command` whose options hold -v or
+    -V: it runs nothing, the words that follow are the names it looks up."""
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
         words = shlex.split(segment, posix=True)
@@ -15861,6 +15873,8 @@ def words_of(segment, seen_wrappers=None):
                 words.pop(0)   # env NAME=VALUE assignments before the wrapped command
             continue
         taken = skip_options(wrapper, words)
+        if wrapper == "command" and ("-v" in taken or "-V" in taken):
+            seen.append(LOOKS_UP)               # command -v, -V, -pv, -p -v, -vp: a lookup, by its own options
         if wrapper == "sudo":
             for option in ("-D", "--chdir"):    # the directory sudo runs the command in
                 if taken.get(option):

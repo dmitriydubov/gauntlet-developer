@@ -23,18 +23,9 @@
 
 ## Подготовка
 
-1. Пустые репозитории `dmitriydubov/exp3` и `dmitriydubov/exp4` на GitHub, доступ к ним в PAT VM.
-2. Копии баз (на Mac, из домашнего каталога):
-
-   ```bash
-   git clone https://github.com/dmitriydubov/exp1.git exp3 && git -C exp3 remote set-url origin https://github.com/dmitriydubov/exp3.git && git -C exp3 push -u origin main
-   ```
-
-   ```bash
-   git clone https://github.com/dmitriydubov/exp2.git exp4 && git -C exp4 remote set-url origin https://github.com/dmitriydubov/exp4.git && git -C exp4 push -u origin main
-   ```
-
-   Проверка: `main` в `exp3` — `ed92c62`, в `exp4` — `6b76aca`.
+1. Репозитории созданы 2026-12-07, приватные: `dmitriydubov/exp3` — `main` = `ed92c62` (база `exp1`, CI `ci.yml`),
+   `dmitriydubov/exp4` — `main` = `6b76aca` (база `exp2`, набор 4.21.0, CI `gauntlet.yml` и `gauntlet-kit.yml`).
+2. Доступ PAT в VM — к обоим репозиториям.
 3. Подключение к VM: `agy-vm init dmitriydubov/exp3`, `agy-vm init dmitriydubov/exp4`.
 4. Для `exp4` — промпт шага `exp2` и выжимка его сессии шага. По ним координатор готовит промпт `exp4` (меняются
    только строки о модели и репозитории) и лист ответов из 25 ответов владельца:

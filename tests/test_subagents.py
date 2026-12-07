@@ -667,13 +667,17 @@ class Revision422WaitingProseTest(unittest.TestCase):
             self.assertIn(needle, sec3)
 
     def test_reference_states_the_limit_of_the_guard_without_examples(self):
-        # contract 9.4.4: what the guard does not expand, what the text match catches, and what stands behind it
+        # contract 9.4.4 and 10.6: how the guard knows a write, what it refuses, what the text match catches, what it
+        # does not see, and what stands behind it
         sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
-        limit = sec3.split("- Путь или имя команды, собранные подстановкой или переменной, guard не раскрывает", 1)
+        limit = sec3.split("- Запись guard узнаёт по имени команды.", 1)
         self.assertEqual(len(limit), 2, sec3)
         limit = limit[1].split(" - ", 1)[0]
-        for needle in ("сверяет текст команды и ловит только явно названные охраняемые пути",
-                       "путь записи и имя команды пиши целиком", "проверка CI `gauntlet kit unchanged`"):
+        for needle in ("Имя команды, собранное подстановкой, переменной, раскрытием фигурных скобок или шаблоном, — отказ "
+                       "всем ролям", "имя команды пиши целиком", "Путь записи из переменной или подстановки guard не раскрывает",
+                       "сверяет текст команды и ловит только явно названные охраняемые пути", "путь записи пиши целиком",
+                       "Путь, собранный при исполнении из частей без явного охраняемого имени, guard не видит",
+                       "проверка CI `gauntlet kit unchanged`"):
             self.assertIn(needle, limit)
         # no examples: the only code in the statement is the name of the CI check
         self.assertEqual(re.findall(r"`[^`]*`", limit), ["`gauntlet kit unchanged`"])

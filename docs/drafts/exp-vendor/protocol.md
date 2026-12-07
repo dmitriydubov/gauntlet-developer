@@ -25,8 +25,8 @@
 ## Подготовка
 
 1. Репозитории созданы 2026-12-07, приватные: `dmitriydubov/exp3` — `main` = `ed92c62` (база `exp1`, CI `ci.yml`),
-   `dmitriydubov/exp4` — чистая база в ветке `agy-base` (`b9a2445`: `exp2@5757bf8`, набор 4.21.0, адаптер agy, CI
-   `gauntlet.yml` и `gauntlet-kit.yml`); её нужно поставить в `main` вместо `6b76aca`.
+   `dmitriydubov/exp4` — `main` = `b9a2445` (`exp2@5757bf8`, набор 4.21.0, адаптер agy, настройки agy; CI
+   `gauntlet.yml` и `gauntlet-kit.yml`).
 2. Доступ PAT в VM — к обоим репозиториям.
 3. Подключение к VM: `agy-vm init dmitriydubov/exp3`, `agy-vm init dmitriydubov/exp4`.
 4. Для ответов в `exp4` по решениям `exp2` — выжимка сессий `exp2` (по желанию, для листа ответов):
@@ -44,8 +44,8 @@
 
 ## Прогон `exp4` (agy с набором 4.21.0)
 
-1. `main` в `exp4` — чистая база (`b9a2445`, ветка `agy-base`). Копии `exp4` в VM, созданные до этого, удалить и
-   выполнить `agy-vm init dmitriydubov/exp4` заново.
+1. `main` в `exp4` — чистая база `b9a2445`. Копии `exp4` в VM, созданные до 2026-12-07 23:00, удалить и выполнить
+   `agy-vm init dmitriydubov/exp4` заново.
 2. `agy-vm coord exp4` (Gemini 4 Carbon High); в окне `/config` → `Agent Mode` → `auto`.
 3. Первое сообщение — стартовый промпт координатора: `agy-vm prompt exp4`.
 4. Второе сообщение — `exp4-coordinator-task.md`: промпт координатора `exp2` с заменой Claude на Antigravity,

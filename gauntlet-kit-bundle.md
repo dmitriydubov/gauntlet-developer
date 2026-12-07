@@ -109,7 +109,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
-- `gauntlet/hooks/stop_gate.py` (115486 байт)
+- `gauntlet/hooks/stop_gate.py` (116401 байт)
 - `gauntlet/install.sh` (25384 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -22458,12 +22458,15 @@ MAX_LIVE_RELEASES = 3
 LIVE_LOCK_RETRY_S = 2.0
 
 
-def flock_within(fd, operation):
+def flock_within(fd, operation, deadline=None):
     """flock without waiting, tried again while the file is busy (EAGAIN, EWOULDBLOCK) for at most LIVE_LOCK_RETRY_S
-    seconds. None when the lock is held, else why it is not: a holder that stays ("busy after 2s"), or an error that
+    seconds - or, with `deadline` (a value of time.monotonic()), until then: the caller has one time for several
+    files. None when the lock is held, else why it is not: a holder that stays ("busy after 2s"), or an error that
     is no busy file - waiting for that one would only lose the time. The pause between two tries grows from 1 ms to
     20 ms: a holder that goes at once (another probe, another Stop of the session) costs a millisecond."""
-    deadline, pause = time.monotonic() + LIVE_LOCK_RETRY_S, 0.001
+    if deadline is None:
+        deadline = time.monotonic() + LIVE_LOCK_RETRY_S
+    pause = 0.001
     while True:
         try:
             fcntl.flock(fd, operation | fcntl.LOCK_NB)
@@ -22536,13 +22539,13 @@ def pid_alive(pid):
         return False
 
 
-def _probe_module_live(dfd, state, module, busy):
+def _probe_module_live(dfd, state, module, busy, deadline=None):
     """True when a --run-logged holds the liveness file of the module. The probe first takes the module's .probe file:
     two probes at once would each take the other's exclusive try at .live for a run. That lock is asked for without
-    waiting and tried again for at most LIVE_LOCK_RETRY_S (flock_within): any process may hold the file, and a probe
-    that waited for it kept Stop and SubagentStop from answering. A .probe that cannot be opened, is no regular file
-    or stays with its holder gives no answer - False, .live is not tried, stderr says why -, and the gate goes on as
-    it does without a live run."""
+    waiting and tried again for at most LIVE_LOCK_RETRY_S, or until `deadline` (flock_within): any process may hold
+    the file, and a probe that waited for it kept Stop and SubagentStop from answering. A .probe that cannot be
+    opened, is no regular file or stays with its holder gives no answer - False, .live is not tried, stderr says why
+    -, and the gate goes on as it does without a live run."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     nonblock = getattr(os, "O_NONBLOCK", 0)
     pfd, lfd = None, None
@@ -22554,7 +22557,8 @@ def _probe_module_live(dfd, state, module, busy):
             except OSError:
                 pfd = os.open(probe_name, os.O_RDONLY | nofollow | nonblock, dir_fd=dfd)
             os.set_inheritable(pfd, False)
-            why = flock_within(pfd, fcntl.LOCK_EX) if stat.S_ISREG(os.fstat(pfd).st_mode) else "not a regular file"
+            why = (flock_within(pfd, fcntl.LOCK_EX, deadline) if stat.S_ISREG(os.fstat(pfd).st_mode)
+                   else "not a regular file")
         except OSError as e:
             why = e.strerror or str(e)
         if why is not None:
@@ -22577,7 +22581,10 @@ def _probe_module_live(dfd, state, module, busy):
 
 
 def live_logged_run_desc(state, modules, gate_task="gauntletFast", require_session=None):
-    """Describe the first `module` with a live, related (and, when required, session-matched) --run-logged, or None."""
+    """Describe the first `module` with a live, related (and, when required, session-matched) --run-logged, or None.
+    The look at all the modules has one LIVE_LOCK_RETRY_S, not one for each: a holder of their .probe files from
+    outside delays the hook by that time, however many builds the change touched. When the time is out the modules
+    that are left are not looked at - None, the gate goes on as it does without a live run -, and stderr names them."""
     if not state or fcntl is None or not modules:
         return None
     related = set(covering_tasks(gate_task)) | set(covered_tasks(gate_task))
@@ -22587,8 +22594,13 @@ def live_logged_run_desc(state, modules, gate_task="gauntletFast", require_sessi
         return None
     try:
         busy = (errno.EACCES, errno.EAGAIN, getattr(errno, "EWOULDBLOCK", errno.EAGAIN))
-        for module in modules:
-            if not _probe_module_live(dfd, state, module, busy):
+        deadline = time.monotonic() + LIVE_LOCK_RETRY_S
+        for i, module in enumerate(modules):
+            if time.monotonic() >= deadline:
+                sys.stderr.write(f"gauntlet: the {LIVE_LOCK_RETRY_S:g}s to look for a live --run-logged are out: "
+                                 f"not looked for in {', '.join(modules[i:])}\n")
+                break
+            if not _probe_module_live(dfd, state, module, busy, deadline):
                 continue
             try:
                 raw = read_regular_no_follow(dfd, os.path.basename(stamp_turn_file(state, module)))

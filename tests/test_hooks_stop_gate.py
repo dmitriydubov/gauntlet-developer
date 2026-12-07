@@ -2583,9 +2583,9 @@ sys.exit(sg.main())
 
 
 # stop_gate.py - a hook or a --run-logged run - in this process, with every flock call of it written down and, when
-# asked, refused (contract 9.2, 9.3, 9.8.3). Each call adds the line "<file name> <sh|ex|un> <ok or the errno name>"
-# to the file `calls`. `refuse` is "<end of the file name>:<sh|ex>:<errno name>" or "-": such a call is not made, it
-# raises that error.
+# asked, refused (contract 9.2, 9.3, 9.8.3). Each call adds the line "<file name> <sh|ex|un> <ok or the errno name>
+# <time.monotonic() of this process>" to the file `calls`. `refuse` is "<end of the file name>:<sh|ex>:<errno name>"
+# or "-": such a call is not made, it raises that error.
 FLOCK_WATCH = """\
 import errno, importlib.util, os, sys, time
 sg_path, state, calls, refuse = sys.argv[1:5]
@@ -2604,7 +2604,7 @@ def name_of(fd):
     return "?"
 def note(*words):
     with open(calls, "a") as f:
-        f.write(" ".join(words) + "\\n")
+        f.write(" ".join(words) + " " + repr(time.monotonic()) + "\\n")
 class Watched:
     def __getattr__(self, attribute):
         return getattr(real, attribute)
@@ -2769,8 +2769,15 @@ class LiveLoggedRun(StampCase):
 
     def flock_calls(self, calls, end=""):
         """[(file name, sh|ex|un, ok or the errno name)] of the watched process so far, for the files named ...`end`."""
-        rows = [tuple(line.split(" ")) for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
+        rows = [tuple(line.split(" ")[:3]) for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
         return [row for row in rows if row[0].endswith(end)]
+
+    def flock_times(self, calls, end=""):
+        """When the watched process made those calls: time.monotonic() of that process, one value per call. The time
+        from the first to the last is the time the process spent on the lock - the start of the interpreter and the
+        work after the last try are not in it."""
+        rows = [line.split(" ") for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
+        return [float(row[3]) for row in rows if row[0].endswith(end)]
 
     def watched_hook(self, p, hook, name, wait=20):
         """Stop of the main agent or SubagentStop of the hardener under FLOCK_WATCH, which has to answer within
@@ -3781,6 +3788,40 @@ class LiveLoggedRun(StampCase):
         self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
         self.assertEqual(json.loads(kit.read(count)), {"tree": doc["tree"], "count": 1})
         self.finish(run, hold)
+
+    def test_112_the_look_at_all_the_builds_has_one_time(self):
+        # 11.2 (Astra 5): every build the change touched had its own LIVE_LOCK_RETRY_S for the .probe file, so a
+        # holder of those files from outside kept Stop waiting 2 s for each build. The look at all the builds has one
+        # such time now: when it is out, the builds that are left are not looked at - their .probe is not tried -,
+        # the gate goes its former way, and stderr names them.
+        import fcntl
+        p = self.two_builds()
+        p.change()
+        kit.write(os.path.join(p.root, "b", "src/main/java/x/Port.java"), "package x; class Port { int a; }\n")
+        sg = kit.stop_gate()
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        for module in ("a", "b"):
+            fd = os.open(sg.live_probe_lock_file(state, module), os.O_RDWR | os.O_CREAT, 0o600)
+            self.addCleanup(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)                           # a holder from outside, of both
+        calls = (len(self.calls(p)), len(self.calls(p, "b/")))
+        stop, flocks = self.flock_watch(p, "112", ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
+                                        event={"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False})
+        out, err = stop.communicate(timeout=120)
+        self.assertEqual((stop.returncode, out.strip()), (0, ""), out + err)
+        self.assertGreater(len(self.calls(p)), calls[0], "the hook did not run Gradle itself in a")
+        self.assertGreater(len(self.calls(p, "b/")), calls[1], "the hook did not run Gradle itself in b")
+        tries = self.flock_calls(flocks, ".probe")
+        self.assertGreater(len(tries), 1, "the probe lock was not tried again")
+        self.assertEqual({row[1:] for row in tries}, {("ex", "EAGAIN")})
+        self.assertEqual(len({row[0] for row in tries}), 1, "the second build was looked at after the time was out")
+        times = self.flock_times(flocks, ".probe")
+        waited = times[-1] - times[0]
+        self.assertGreaterEqual(waited, sg.LIVE_LOCK_RETRY_S - 0.1)
+        self.assertLess(waited, 1.5 * sg.LIVE_LOCK_RETRY_S, "the look at two builds took more than one LIVE_LOCK_RETRY_S")
+        self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
+        self.assertRegex(err, r"(?m)^gauntlet: no lock on .*\.probe \(busy after 2s\): ")
+        self.assertRegex(err, r"(?m)^gauntlet: the 2s to look for a live --run-logged are out: not looked for in [ab]$")
 
 
 if __name__ == "__main__":

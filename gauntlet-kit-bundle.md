@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (198792 байт)
-- `gauntlet/REFERENCE.md` (80291 байт)
+- `gauntlet/README.md` (199115 байт)
+- `gauntlet/REFERENCE.md` (80577 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (257568 байт)
+- `gauntlet/hooks/guard.py` (262729 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -2521,7 +2521,9 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 
 Проверка shell-команд в guard эвристическая: сознательный обход через хитрый Bash возможен. Запись и команды git
 guard узнаёт по имени команды; имя, собранное подстановкой, переменной, раскрытием фигурных скобок или шаблоном, —
-отказ всем ролям. Известный остаток — путь, собранный при исполнении из частей без явного охраняемого имени,
+отказ всем ролям. Где имя написано, а каталог программы даёт переменная или подстановка в двойных кавычках,
+команда судится по этому имени; значения переменной и вывода подстановки guard не знает. Известный остаток —
+путь, собранный при исполнении из частей без явного охраняемого имени,
 закодированные payload'ы, функция оболочки, определённая в той же команде, которой подкоманда и опции даны
 аргументами вызова (тело функции guard судит, аргументы вызова в него не подставляет), код из файла (скрипт,
 который запускает интерпретатор), `cd` внутри конвейера (`cd x | cat; …` — bash каталог не меняет, zsh меняет, хук
@@ -3805,10 +3807,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `Read`/`Grep` (`cat`, `rg`, `sed -n`), пиши вне охраняемых путей через `Write`/`Edit`, а путь записи не прячь в
   переменную или подстановку.
 - Запись guard узнаёт по имени команды. Имя команды, собранное подстановкой, переменной, раскрытием фигурных скобок
-  или шаблоном, — отказ всем ролям: имя команды пиши целиком. Путь записи из переменной или подстановки guard не
-  раскрывает: он сверяет текст команды и ловит только явно названные охраняемые пути, поэтому путь записи пиши
-  целиком. Путь, собранный при исполнении из частей без явного охраняемого имени, guard не видит. Страховка от того,
-  что guard пропустит, — проверка CI `gauntlet kit unchanged`.
+  или шаблоном, — отказ всем ролям: имя команды пиши целиком. Каталог программы перед написанным именем может дать
+  переменная или подстановка в двойных кавычках: команда судится по этому имени, значения guard не знает. Путь записи
+  из переменной или подстановки guard не раскрывает: он сверяет текст команды и ловит только явно названные охраняемые
+  пути, поэтому путь записи пиши целиком. Путь, собранный при исполнении из частей без явного охраняемого имени, guard
+  не видит. Страховка от того, что guard пропустит, — проверка CI `gauntlet kit unchanged`.
 
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
@@ -11831,6 +11834,7 @@ GNU_NAMES = {"gtimeout": "timeout", "genv": "env", "gnice": "nice", "gnohup": "n
 # `cd` moves nothing: `env cd /tmp` runs /usr/bin/cd, `coproc cd /tmp` a subshell, `exec cd /tmp` leaves no shell.
 SHELL_OWN_WRAPPERS = {"command", "builtin"} | ZSH_MODIFIERS
 OTHER_PROCESS = "(another process)"        # the mark words_of leaves among the wrappers it has seen
+SPLIT_AGAIN = "(split again)"              # ... and its mark for words that are split out of one word of the line
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}   # `then rm x` runs rm
 GRADLE = {"gradlew", "gradle"}
 GRADLE_PATH_OPTIONS = {"-p", "--project-dir", "-g", "--gradle-user-home", "--project-cache-dir", "-b", "--build-file",
@@ -12268,10 +12272,13 @@ def frozen_reason(rel):
 
 # ----------------------------------------------------------------------------- shell
 
-def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None):
+def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line=None, again=False):
     """whole: the text of the command line this command is a part of - what a write is matched against, with the
-    text of the command itself, when the guard does not know its path (whole_text). None for the command line."""
+    text of the command itself, when the guard does not know its path (whole_text). None for the command line.
+    line: the command lines this command is a part of, as they are written - where a variable may be given a
+    value (line_sets). again: the command is code that the shell reads once more, see made_name."""
     expression = isinstance(command, Expression)        # the body of $(( ... )), from nested_violation
+    line = (line + "\n" if line else "") + command
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
     reason = human_only(command, ctx, cwd)
     if reason:
@@ -12281,7 +12288,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None):
     protected = ctx.protected(agent)
     cwd = cwd or ctx.project
     whole = (whole + "\n" if whole else "") + whole_text(command)
-    reason = nested_violation(agent, command, ctx, cwd, agy=agy, whole=whole)
+    reason = nested_violation(agent, command, ctx, cwd, agy=agy, whole=whole, line=line, again=again)
     if reason:
         return reason
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
@@ -12300,8 +12307,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None):
     # A command whose name bash makes - from a variable, a substitution or a brace expansion - or matches as a
     # pattern: the guard does not know what runs, so no rule that goes by the name of a command applies, the rules
     # of git that only the human passes among them. Every role is refused. The reason names what the role was
-    # told before: a read-only role the word, the others a protected path that the line names.
-    made = None if expression else made_command_word(neutral, cwd, ctx.project, command)
+    # told before: a read-only role the word, the others a protected path that the line names. A name that is
+    # written out behind a directory a variable or a quoted substitution gives is no such word (made_name).
+    made = None if expression else made_command_word(neutral, command, line, again)
     if made:
         if read_only:
             reason = unexpanded_reason(agent, made) if unresolvable(made) else None
@@ -13780,21 +13788,23 @@ def shell_payloads(words):
     return []
 
 
-def nested_violation(agent, command, ctx, cwd, agy=False, whole=None):
+def nested_violation(agent, command, ctx, cwd, agy=False, whole=None, line=None, again=False):
     """The path and role rules inside code that runs within the command: the payload of another shell, a program
     fed to a shell or an interpreter through a pipe, a here-string or a heredoc, and the bodies of command
     substitutions. `bash -lc 'rm -rf gauntlet'`, `echo 'rm -rf gauntlet' | sh`, `bash <<EOF ... EOF` and
     `echo "$(rm -rf gauntlet)"` write exactly like the bare command does - and `bash -lc 'cat gauntlet/README.md'`
-    reads exactly like the bare command does."""
+    reads exactly like the bare command does. A payload and a program on stdin are code that is read once more
+    (made_name); the body of a substitution is read where it stands, as the code around it is."""
     end = []
     for segment, words, at in walk(split_shell(command), cwd, ctx.project, end):
         for code in shell_payloads(words) + stdin_programs(segment):
-            reason = command_violation(agent, code, ctx, at, agy=agy, whole=whole)
+            reason = command_violation(agent, code, ctx, at, agy=agy, whole=whole, line=line, again=True)
             if reason:
                 return reason
-    for code in piped_shell_code(command) + command_substitutions(command):
+    codes = [(code, True) for code in piped_shell_code(command)] + [(code, again) for code in command_substitutions(command)]
+    for code, read_again in codes:
         if code.strip() and code != command:
-            reason = command_violation(agent, code, ctx, end[0], agy=agy, whole=whole)
+            reason = command_violation(agent, code, ctx, end[0], agy=agy, whole=whole, line=line, again=read_again)
             if reason:
                 return reason
     return None
@@ -14226,36 +14236,96 @@ def command_words(piece, seen=None):
     and `eval`. eval runs its operands, joined, as one line of code, and the command word is the first word of that
     line: `cp` in `eval cp a b`, `ls` in `eval 'ls *.md'`, `$TOOL` in `eval "$TOOL a b"`. [] when the piece has no
     command word. `command -v name` and `command -V name` look the name up and run nothing: their command word is
-    `command`. seen, when given, collects what words_of took off."""
+    `command`. seen, when given, collects what words_of took off, and SPLIT_AGAIN for the code of eval."""
     wrappers = [] if seen is None else seen
     words = words_of(piece, wrappers)
     while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
+        if words[0] == "eval":
+            wrappers.append(SPLIT_AGAIN)        # its operands are joined and split into words once more
         # the wrappers and keywords that follow are taken off as well
         words = words_of(" ".join(words[1:]) if words[0] == "eval" else shlex.join(words[1:]), wrappers)
     return ["command"] if "command" in wrappers and CLI_LOOKUP.search(piece) else words
 
 
-def made_name(word, cwd, project):
+QUOTED_MARK = str.maketrans("$`", "\x01\x02")       # a $ and a backtick that stand inside quotes, in a word as written
+UNMARK = str.maketrans("\x01\x02", "$`")
+PLAIN_VARIABLE = re.compile(r"\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*)")       # what follows the $ of ${NAME} and of $NAME
+ENVIRONMENT_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+SHELL_SET = re.compile(r"REPLY|MAPFILE|OPTARG|OLDPWD|DIRSTACK|BASH_\w+")     # the shell gives them a value as it runs the line
+WRITTEN_PATH = re.compile(r"(?:[\w.+@~ -]*/)+[\w.+@~ -]+")    # what follows the directory: the name, written out
+
+
+def marked(text):
+    """The text with the `$` and the backtick of its quoted strings marked (QUOTED_MARK), offset for offset: shlex
+    takes the quotes off a word, and made_name has to know which of its expansions stood inside them."""
+    return QUOTED.sub(lambda m: m.group(0).translate(QUOTED_MARK), text)
+
+
+def line_sets(name, line):
+    """True when the command line may give the variable a value: its name stands in the line as a word that is no
+    use of the value - `D=dir`, `read D`, `for D in ...`, `export D`, `printf -v D` - or in an expansion with an
+    operator, which may assign (`${D:=dir}`). A line that is not known may."""
+    return line is None or re.search(r"(?<![\w$])(?<!\$\{)%s(?!\w)|\$\{%s(?![\w}])" % (name, name), line) is not None
+
+
+def made_name(word, line=None, again=False):
     """True when the text of a command word is not the name of the program it runs: bash makes the name from a
-    variable or a substitution (`$TOOL`, `c$(printf p)`), from a brace expansion (`{cp,a,b}`, `c{p,}`) or by
-    matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`), zsh puts the path of a program in place of `=name` - or
-    find and xargs put a name in place of `{}`. The commands `[` and `[[` are names. A variable the guard knows
-    ($PWD, $CLAUDE_PROJECT_DIR) is read where it gives the directory of a program whose name is written out -
-    `"$CLAUDE_PROJECT_DIR"/gradlew`; as the name itself it is not, since the line may set it: `PWD=/bin/cp; $PWD a b`."""
+    variable or a substitution (`$TOOL`, `c$(printf p)`, `/bin/$TOOL`), from a brace expansion (`{cp,a,b}`, `c{p,}`)
+    or by matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`), zsh puts the path of a program in place of `=name` -
+    or find and xargs put a name in place of `{}`. The commands `[` and `[[` are names.
+    The name is the last part of the path. Where it is written out and a variable or a substitution gives only the
+    directory before it - `$JAVA_HOME/bin/java`, `"$(git rev-parse --show-toplevel)"/gradlew` -, the word is the
+    program of that name, and the command is judged as it (contract 10.8). What gives the directory has to give
+    one word:
+      - a variable written `$NAME` or `${NAME}`. In double quotes its value is one word. Outside them bash splits
+        the value into words, and the first one is the command (`D='cp a dir'; $D/x` runs cp): there it has to be
+        a variable of the environment - a name in capital letters that the line does not set (line_sets) and that
+        the shell does not set itself (SHELL_SET);
+      - a substitution in double quotes. Outside them every shell splits what it prints, and the reader ends the
+        word where it starts.
+    Any other expansion before the name (`${X:-dir}`, `$1`, `"$@"`, `"${A[@]}"`) is refused like a made name.
+    again: the word stands in code that is read once more - what eval and env -S run, the code handed to another
+    shell -, where the quotes of the line are gone by the time the code is split into words: a substitution is
+    refused there, and a variable in quotes counts as one outside them.
+    word: the command word as it is written, quotes removed, the `$` and the backtick that stood inside quotes
+    marked (marked). line: the command line as written, with every line it is a part of."""
     if word in ("[", "[["):
         return False
-    written = re.sub(r"\$\{(?:CLAUDE_PROJECT_DIR|PWD)\}", "", word)        # the braces of a variable expand() reads
-    return (unresolvable(expand(word, cwd, project)) or unresolvable(word.rsplit("/", 1)[-1]) or "{" in written
-            or "*" in word or "?" in word or re.search(r"\[.*\]", word) is not None
-            or re.match(r"=[^=\s]", word) is not None)
+    text = word.translate(UNMARK)
+    plain, i, name_at = [], 0, 0                # plain: what no expansion gives; name_at: the end of the last expansion
+    while i < len(text):
+        c, one_word = text[i], word[i] != text[i] and not again
+        if text.startswith("$(", i) or c == "`":
+            end = substitution_end(text, i + 2) if c == "$" else backtick_end(text, i + 1)
+            if not one_word or end > len(text):
+                return True
+            i = name_at = end
+        elif c == "$":
+            m = PLAIN_VARIABLE.match(text, i + 1)
+            name = m and (m.group(1) or m.group(2))
+            if not name or not one_word and (not ENVIRONMENT_NAME.fullmatch(name) or SHELL_SET.fullmatch(name)
+                                             or line_sets(name, line)):
+                return True
+            i = name_at = m.end()
+        else:
+            plain.append(c)
+            i += 1
+    plain = "".join(plain)
+    if name_at and not WRITTEN_PATH.fullmatch(text, name_at):
+        return True                             # no name is written out after what the expansion gives
+    return ("{" in plain or "*" in plain or "?" in plain or re.search(r"\[.*\]", plain) is not None
+            or re.match(r"=[^=\s]", text) is not None)
 
 
-def made_command_word(neutral, cwd, project, written=None):
+def made_command_word(neutral, written=None, line=None, again=False):
     """The first command word of the neutralised command line whose text is not the name of the program it runs
     (made_name), as the guard reads it - `$TOOL x`, `"$X" x`, `${X:-cp} x`, `$(echo cp) x`, `` `echo cp` x ``,
     `c$(printf p) x`, `{cp,a,b}`, `/bin/c? a b` -, or None. The command lines inside ( ... ), $( ... ), backticks,
     <( ... ) and >( ... ) are read as well. `written` is the command line before its quoted text was neutralised,
-    offset for offset: the word is returned as it stands there.
+    offset for offset: the word is judged and returned as it stands there. Without it, and where its words do not
+    pair with the neutralised ones (a quoted line break in a string that is split again), the neutralised word is
+    judged, and every variable and substitution it shows is a made name. `line` and `again` are those of
+    made_name; the code of eval and of env -S is read once more whatever `again` says.
     No command word: the value of an assignment (`X=$(...)`, `X=a$(...)b cmd`, `arr=($X $(...))`), an argument
     (`echo $(date)`, `cp a $D`, `ls *.md`, `echo {a,b}`), an arithmetic expression (`$(( $X + 1 ))`, `(( $X > 1 ))`),
     the words of `[[ ... ]]`, the name `command -v` looks up and the count of zsh's `repeat` (`repeat $(...) cmd`,
@@ -14290,9 +14360,10 @@ def made_command_word(neutral, cwd, project, written=None):
             if substitution and (words == ["repeat"] and not glued or not words and glued and taken[-1:] == ["repeat"]):
                 value = True                    # the count of zsh's repeat: its word goes on, the command word follows it
             elif words:
-                if made_name(words[0], cwd, project):
-                    as_written = command_words(written[start:start + len(piece)]) if written else []
-                    return as_written[0] if as_written else words[0]
+                shown = command_words(marked(written[start:start + len(piece)])) if written is not None else []
+                paired = len(shown) == len(words)
+                if made_name(shown[0] if paired else words[0], line if paired else None, again or SPLIT_AGAIN in taken):
+                    return (shown[0] if shown else words[0]).translate(UNMARK)
                 if substitution and glued and len(words) == 1:
                     return words[0] + "$( ... )"                # c$(printf p): the name goes on into the substitution
                 if substitution and words == ["function"]:
@@ -15701,7 +15772,8 @@ def words_of(segment, seen_wrappers=None):
     function, whose first command stands in the same simple command (`function f { cp a b; }`). seen_wrappers,
     when given, collects what was taken off, in order: an assignment as it is written, a keyword, `function`, the
     name of a wrapper - and after a wrapper behind which the command is another process the mark OTHER_PROCESS,
-    and ("chdir", directory) for the directory a wrapper runs its command in (env -C, sudo -D)."""
+    ("chdir", directory) for the directory a wrapper runs its command in (env -C, sudo -D), and SPLIT_AGAIN where
+    the words that follow are split out of one word (env -S)."""
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
         words = shlex.split(segment, posix=True)
@@ -15781,6 +15853,7 @@ def words_of(segment, seen_wrappers=None):
                 except ValueError:
                     inner = split_value.split()
                 words = inner + words
+                seen.append(SPLIT_AGAIN)
                 continue                       # re-strip wrappers on the surfaced command (nested env/sudo)
             while words and re.match(r"^\w+=", words[0]):
                 words.pop(0)   # env NAME=VALUE assignments before the wrapped command

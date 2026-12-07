@@ -746,7 +746,7 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
     def test_943_the_refusal_names_the_word_the_guard_does_not_read(self):
         for command, word in (("$TOOL SRC /tmp/out", "$TOOL"), ('"$X" SRC /tmp/out', "$X"), ("${X:-cp} SRC /tmp/out", "${X:-cp}"),
                               ("$(echo cp) SRC /tmp/out", "$( ... )"), ("`echo cp` SRC /tmp/out", "$( ... )"),
-                              ("c$(printf p) SRC /tmp/out", "c$( ... )"), ("$JAVA_HOME/bin/java -version", "$JAVA_HOME/bin/java")):
+                              ("c$(printf p) SRC /tmp/out", "c$( ... )"), ("$JAVA_HOME/bin/$TOOL -version", "$JAVA_HOME/bin/$TOOL")):
             with self.subTest(command=command):
                 self.assertEqual(
                     self.judge("reviewer", command),
@@ -1234,8 +1234,8 @@ class MadeCommandWord(GuardedProject):
                               ("repeat 1 $(echo cp) SRC /tmp/out", "$( ... )"), ("repeat $(echo 1) $TOOL SRC /tmp/out", "$TOOL"),
                               # the word as it is written, whatever quotes it stands in
                               ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c?' SRC /tmp/out", "/bin/c?"),
-                              ('"$(git rev-parse --show-toplevel)"/gradlew gauntletFast',
-                               "$(git rev-parse --show-toplevel)/gradlew"), ("X=$(date) \"$TOOL\" SRC /tmp/out", "$TOOL")):
+                              ('"$(git rev-parse --show-toplevel)/$TOOL" gauntletFast',
+                               "$(git rev-parse --show-toplevel)/$TOOL"), ("X=$(date) \"$TOOL\" SRC /tmp/out", "$TOOL")):
             for agent in ("main", "hardener", "specifier"):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format(word).replace("SRC", self.src))
@@ -1308,7 +1308,7 @@ class MadeCommandWord(GuardedProject):
                     self.assertIsNone(self.judge(agent, command), command)
         # ... and what it writes is judged by the name it is written with
         for command in ("$PWD/cp SRC gauntlet/CLAUDE.md", '"$CLAUDE_PROJECT_DIR"/cp SRC gauntlet/CLAUDE.md',
-                        "PWD=/bin; $PWD/cp SRC gauntlet/CLAUDE.md", "~/bin/cp SRC gauntlet/CLAUDE.md",
+                        'PWD=/bin; "$PWD"/cp SRC gauntlet/CLAUDE.md', "~/bin/cp SRC gauntlet/CLAUDE.md",
                         "repeat $(echo 1) cp SRC gauntlet/CLAUDE.md", "repeat 1$(echo 0) cp SRC gauntlet/CLAUDE.md"):
             with self.subTest(agent="main", refused=command):
                 self.assertEqual(self.judge("main", command),
@@ -1353,6 +1353,153 @@ class MadeCommandWord(GuardedProject):
             for command in ("command $TOOL SRC /tmp/out", "command -p $TOOL SRC /tmp/out", "command -- $TOOL -v /tmp/out"):
                 with self.subTest(agent=agent, refused=command):
                     self.assertTrue((self.judge(agent, command) or "").endswith(self.HINT), command)
+
+
+class WrittenCommandName(GuardedProject):
+    """Revision 4.22.0, contract 10.8: a command word whose last path part is written out is the program of that
+    name, and the command is judged as it - where what stands before the name gives one word: a variable or a
+    substitution in double quotes, or outside them a variable of the environment that the line does not set. The
+    refusal of 10.1 stays where the name itself is made, and where what stands before it may be more than a
+    directory. `DST` in a form is what the command would write, `PROG` the place of the made directory."""
+
+    HINT = MadeCommandWord.HINT
+    TARGETS = MadeCommandWord.TARGETS
+    RUN = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
+    # the commands of the contract and the ways such a command is written, each with the line that spells the program out
+    READS = (
+        ("$JAVA_HOME/bin/java -version", "java -version"),
+        ('"$JAVA_HOME/bin/javac" -version', "javac -version"),
+        ('"$(git rev-parse --show-toplevel)"/gradlew gauntletFast', "./gradlew gauntletFast"),
+        ("${JAVA_HOME}/bin/java -version", "java -version"),
+        ('"${JAVA_HOME}/bin/java" -version', "java -version"),
+        ('"$JAVA_HOME"/bin/java -version', "java -version"),
+        ('"$(git rev-parse --show-toplevel)/gradlew" gauntletFast', "./gradlew gauntletFast"),
+        ('"`git rev-parse --show-toplevel`"/gradlew gauntletFast', "./gradlew gauntletFast"),
+        ('"$(dirname "$0")"/gradlew gauntletFast', "./gradlew gauntletFast"),
+        ("$HOME/.sdkman/candidates/java/current/bin/java -version", "java -version"),
+        ('"$HOME/My Projects/app/gradlew" gauntletFast', "./gradlew gauntletFast"),
+        ('ROOT=$(git rev-parse --show-toplevel); "$ROOT"/gradlew gauntletFast',
+         "ROOT=$(git rev-parse --show-toplevel); ./gradlew gauntletFast"),
+        ('for d in .; do "$d/gradlew" gauntletFast; done', "for d in .; do ./gradlew gauntletFast; done"),
+        ('[ -x "$JAVA_HOME/bin/java" ] && "$JAVA_HOME/bin/java" -version', '[ -x "$JAVA_HOME/bin/java" ] && java -version'),
+        ('V=$("$JAVA_HOME/bin/java" -version 2>&1); echo "$V"', 'V=$(java -version 2>&1); echo "$V"'),
+        ('echo "$("$JAVA_HOME"/bin/java -version 2>&1)"', 'echo "$(java -version 2>&1)"'),
+        ("env A=1 $JAVA_HOME/bin/java -version", "env A=1 java -version"),
+        ('timeout 60 "$JAVA_HOME/bin/java" -version', "timeout 60 java -version"),
+        ("bash -c '$JAVA_HOME/bin/java -version'", "bash -c 'java -version'"),
+        ('eval "$JAVA_HOME/bin/java -version"', 'eval "java -version"'),
+        ("$JAVA_HOME/bin/java -version && cat gauntlet/CLAUDE.md", "java -version && cat gauntlet/CLAUDE.md"),
+    )
+    # what may stand before a written name: a variable of the environment, any variable or a substitution in double quotes
+    DIRECTORIES = ("$D/", '"$D"/', "${D}/bin/", '"${D}/bin"/', '"$(dirname x)"/', '"`dirname x`"/', '"$(dirname "$0")"/',
+                   "$D/x/$E/", '"$d"/', "$HOME/bin/", '"$D/a b"/')
+    # the writes of 10.1 to 10.3, `PROG` where a made directory stands before the name of the program
+    WRITES = ("PROGcp SRC DST", "PROGmv SRC DST", "PROGrm -f DST", "echo x | PROGtee DST", "sudo PROGcp SRC DST",
+              "env A=1 PROGcp SRC DST", "PROGenv cp SRC DST", "PROGbusybox cp SRC DST", "PROGbash -c 'cp SRC DST'",
+              "f() { PROGcp SRC DST; }; f", "true && PROGcp SRC DST", "echo $(PROGcp SRC DST)")
+    GIT = ("PROGgit push --force", "PROGgit push --force origin main", "PROGgit commit --no-verify -m x",
+           "PROGgit reset --hard origin/main", "sudo PROGgit push --force", "f() { PROGgit push --force; }; f")
+    MADE = (
+        # the name is made, whatever gives the directory
+        "$D/$TOOL SRC DST", "/bin/$TOOL SRC DST", '"$D"/$(echo cp) SRC DST', "$D/c? SRC DST", "$D/{cp,x} SRC DST",
+        '"$D/c$X" SRC DST', "$D/ SRC DST", "${D}cp SRC DST", '"$(echo /bin/cp)" SRC DST', '"$(dirname x)/$TOOL" SRC DST',
+        # ... by backticks in double quotes as well
+        '"`echo cp`" SRC DST', '"`echo /bin/cp`" SRC DST', '"/bin/`echo cp`" SRC DST', 'c"`echo p`" SRC DST',
+        'sudo "`echo cp`" SRC DST', 'f() { "`echo cp`" SRC DST; }; f', 'true && "`echo cp`" SRC DST',
+        # what stands before the name is no single word: a substitution outside quotes, an expansion that gives
+        # several words or one the guard does not read, braces, a pattern
+        "$(dirname x)/cp SRC DST", "`dirname x`/cp SRC DST", '"$@"/cp SRC DST', '"${A[@]}"/cp SRC DST', "$1/cp SRC DST",
+        "$*/cp SRC DST", "${D:-/bin}/cp SRC DST", '"${D:-/bin}"/cp SRC DST', "{/bin,/usr/bin}/cp SRC DST",
+        "$D/b?n/cp SRC DST", "$D[1]/cp SRC DST", "$D:h/cp SRC DST", "$=D/cp SRC DST", '"$D:h/cp" SRC DST',
+        # ... or the substitution itself gives the name, and what looks like a name stands inside it
+        '"$(case x in x) echo /bin/cp;; esac)" SRC DST', '"$(echo cp; : \')\' /x)" SRC DST',
+        '"$(echo cp; : \\) /x)" SRC DST',
+        # a variable outside quotes that the line sets - bash splits its value into words, and the first one is the
+        # command -, that the shell sets itself, or that is no variable of the environment by its name
+        "D=/bin; $D/cp SRC DST", "export D=/bin && $D/cp SRC DST", "read D <<< /bin; $D/cp SRC DST",
+        "read 'D' <<< /bin; $D/cp SRC DST", "for D in /bin; do $D/cp SRC DST; done", "printf -v D /bin; ${D}/cp SRC DST",
+        "PWD=/bin; $PWD/cp SRC DST", "CLAUDE_PROJECT_DIR=/bin; $CLAUDE_PROJECT_DIR/cp SRC DST",
+        ": ${D:=/bin}; $D/cp SRC DST", "typeset D=/bin; $D/cp SRC DST", "(( D = 1 )); $D/cp SRC DST",
+        "f() { $D/cp SRC DST; }; D=/bin; f", "D=/bin; echo \"$($D/cp SRC DST)\"", "$OLDPWD/cp SRC DST", "$DIRSTACK/cp SRC DST",
+        "read <<< /bin; $REPLY/cp SRC DST", "mapfile -t <<< /bin; $MAPFILE/cp SRC DST",
+        "[[ /bin =~ .* ]]; $BASH_REMATCH/cp SRC DST", "$OPTARG/cp SRC DST", "$_/cp SRC DST", "$d/cp SRC DST",
+        "$argv/cp SRC DST",
+        # code that is read once more: the quotes of the line are gone by the time it is split into words
+        'eval "$(dirname x)/cp SRC DST"', 'D=/bin; eval "\\"$D\\"/cp SRC DST"', "bash -c '\"$(dirname x)\"/cp SRC DST'",
+        'D=/bin; bash -c "\\"$D\\"/cp SRC DST"', "export D=/bin; bash -c '\"$D\"/cp SRC DST'",
+        'D=/bin; env -S "\\"$D\\"/cp SRC DST"', "echo '\"$(dirname x)\"/cp SRC DST' | sh",
+        'D=/bin; bash <<EOF\n"$D"/cp SRC DST\nEOF',
+    )
+    MADE_GIT = ('"`echo git`" push --force', '"`echo git`" push --force origin main',
+                '"/usr/bin/`echo git`" commit --no-verify -m x', 'sudo "`echo git`" push --force',
+                "G='git push'; $G/x --force", "read <<< 'git push'; $REPLY/x --force")
+
+    def test_108_a_written_name_behind_a_made_directory_is_the_program_of_that_name(self):
+        for agent in self.TARGETS:
+            for command, spelled in self.READS:
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, spelled), spelled)
+                    self.assertIsNone(self.judge(agent, command), command)
+
+    def test_108_a_writing_program_behind_a_made_directory_is_judged_as_that_program(self):
+        refused = allowed = 0
+        for agent, targets in self.TARGETS.items():
+            for form in self.WRITES:
+                for target in targets:
+                    spelled = self.judge(agent, form.replace("PROG", "").replace("DST", target))
+                    refused, allowed = refused + (spelled is not None), allowed + (spelled is None)
+                    for made in self.DIRECTORIES:
+                        command = form.replace("PROG", made).replace("DST", target)
+                        with self.subTest(agent=agent, command=command):
+                            self.assertEqual(self.judge(agent, command), spelled)
+        self.assertTrue(refused and allowed, (refused, allowed))     # the forms hold writes of both kinds
+
+    def test_108_the_human_only_rules_of_git_hold_behind_a_made_directory(self):
+        for agent in self.TARGETS:
+            for form in self.GIT:
+                spelled = self.judge(agent, form.replace("PROG", ""))
+                self.assertIsNotNone(spelled, form)
+                for made in self.DIRECTORIES:
+                    with self.subTest(agent=agent, refused=form.replace("PROG", made)):
+                        self.assertEqual(self.judge(agent, form.replace("PROG", made)), spelled)
+            # ... and where what stands before `git` is no directory the guard reads
+            for command in ("$(dirname x)/git push --force", "D=/usr/bin; $D/git push --force origin main",
+                            "`dirname x`/git commit --no-verify -m x"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertIsNotNone(self.judge(agent, command), command)
+
+    def test_108_a_logged_run_behind_such_a_wrapper_is_in_the_background(self):
+        for wrapper in ("nohup", "setsid"):
+            spelled = self.judge("main", f"{wrapper} {self.RUN}")
+            self.assertIn(wrapper, spelled or "")
+            for made in self.DIRECTORIES:
+                with self.subTest(refused=f"{made}{wrapper}"):
+                    self.assertEqual(self.judge("main", f"{made}{wrapper} {self.RUN}"), spelled)
+
+    def test_108_a_made_name_is_refused_as_before(self):
+        for agent, targets in self.TARGETS.items():
+            for form in self.MADE:
+                for target in targets:
+                    command = form.replace("DST", target)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command)
+                        self.assertIsNotNone(reason, command)
+                        self.assertTrue(reason.endswith(self.HINT), reason)
+            for command in self.MADE_GIT:
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command)
+                    self.assertIsNotNone(reason, command)
+                    self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_108_the_refusal_names_the_word_as_it_is_written(self):
+        for command, word in (('"`echo cp`" SRC /tmp/out', "`echo cp`"), ("D=/bin; $D/cp SRC /tmp/out", "$D/cp"),
+                              ("$D/$TOOL SRC /tmp/out", "$D/$TOOL"), ('"$(dirname x)/$TOOL" SRC /tmp/out', "$(dirname x)/$TOOL"),
+                              ("read <<< /bin; $REPLY/cp SRC /tmp/out", "$REPLY/cp"), ("$d/cp SRC /tmp/out", "$d/cp"),
+                              ('D=/bin; eval "\\"$D\\"/cp SRC /tmp/out"', "$D/cp")):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, command=command):
+                    self.assertEqual(self.judge(agent, command),
+                                     MadeCommandWord.REFUSED.format(word).replace("SRC", self.src))
 
 
 class WrappedCommand(GuardedProject):

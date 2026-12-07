@@ -399,10 +399,16 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
         claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
         step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
         self.assertIn("--run-logged gauntlet --timeout 0", step_8)
-        self.assertIn("ход не заканчивай до конца прогона", step_8)
+        self.assertIn("`run_in_background`", step_8)
+        self.assertIn("без циклов ожидания", step_8)
+        self.assertIn("отчёт и PR — только после результата прогона", step_8)
+        self.assertNotIn("ход не заканчивай до конца прогона", claude)
+        self.assertNotIn("Ход не заканчивай, пока идёт прогон", claude)
         self.assertNotIn("./gradlew gauntlet --continue", step_8)
         reference = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md"))
         self.assertIn("`run_in_background`", reference)
+        self.assertNotIn("дождись его завершения до конца хода", reference)
+        self.assertNotIn("Ход не заканчивай, пока идёт прогон гейтов", reference)
         self.assertIn("Qwen Code, `QWEN.md`", reference)
         self.assertIn("Лог — только файл вне репозитория", reference)
         self.assertIn("`sizing:` в строке статуса `SessionStart`", reference)
@@ -610,6 +616,84 @@ class Revision421(unittest.TestCase):
                      "`grep -P '" + backslash + "x{00A0}'`"):
             self.assertIn(text, env)
         self.assertNotIn(chr(0xA0), kit_text("gauntlet/REFERENCE.md"))
+
+
+class Revision422WaitingProseTest(unittest.TestCase):
+    """Revision 4.22.0, item 1: background --run-logged waiting rules in CLAUDE.md, REFERENCE.md and hardener.md."""
+
+    def test_claude_md_reference_and_hardener_state_waiting_rules(self):
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        for needle in ("`run_in_background`", "`nohup`", "`&`", "основной агент: закончи ход",
+                       "сабагент ждёт свой прогон, не заканчивая ход", "уведомления",
+                       "`tail -F`", "`sleep`", "`specifier`, `hardener`, `reviewer` — на переднем плане",
+                       "отчёт и PR — только после результата прогона"):
+            self.assertIn(needle, claude)
+        ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        for needle in ("`run_in_background`", "`nohup`", "`tail -F | grep`", "`sleep`",
+                       "на переднем плане: результат приходит в том же вызове",
+                       "`exit code:`", "в выводе самой фоновой задачи",
+                       "Итог шага (коммит финала, отчёт, PR, «готово») — только после результата прогона.",
+                       "не больше `3` раз на одном дереве", "отпуски считаются по сессии и дереву",
+                       "на другом дереве счёт начинается с `1`", "и конец прогона счёт не сбрасывают",
+                       "`CLAUDE_ENV_FILE`", "`session_id`",
+                       "хук проверяет дерево обычным путём", "засчитывает зелёный результат этого дерева",
+                       "иначе запускает Gradle сам", "Сообщение отпуска говорит то же и Gradle не обещает.",
+                       "`NOT done`", "дождаться результата прогона всё равно нужно"):
+            self.assertIn(needle, ref)
+        self.assertGreaterEqual(ref.count("`--max-attempts`"), 2)
+        self.assertNotIn("удерживает ход до конца прогона", ref)
+        self.assertNotIn("счётчик сбрасывают", ref)             # 11.1: no green result ends the count of releases
+        self.assertNotIn("или свой прогон Gradle", ref)         # 11.3: a green result of the tree counts first
+        hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
+        for needle in ("do not end your turn while it runs", "`--max-attempts`", "2 for `hardener`",
+                       "`NOT done`", "still must wait for the run's result",
+                       "`run_in_background`", "`nohup`", "`exit code:`", "not to the Gradle log"):
+            self.assertIn(needle, hardener)
+        self.assertNotIn("until the run ends", hardener)
+        app_c = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение C.", 1)[1].split("## Приложение D.", 1)[0])
+        self.assertNotIn("Фоновый прогон дожидаться до конца хода либо запускать в копии рабочего дерева", app_c)
+        for needle in ("`stop_gate.py --run-logged`", "`run_in_background`", "блокировку файла живости"):
+            self.assertIn(needle, app_c)
+
+    def test_reference_names_the_busy_liveness_file_and_the_live_pid_as_two_checks(self):
+        # contract 9.3.3: the hook does not find out who holds the liveness file. It checks that the file is busy, and
+        # - apart from that - that the process of the turn mark is alive; the text said the one held the other.
+        ref = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("## 1. ", 1)[1].split("## 2. ", 1)[0])
+        for needle in ("только когда сошлись отдельные проверки: файл живости модуля занят (кто держит блокировку, хук "
+                       "не устанавливает), процесс с `pid` из метки очереди `.turn` жив, задача в метке связана с "
+                       "задачей хука, а сессия в метке",):
+            self.assertIn(needle, ref)
+        self.assertNotIn("держит живой процесс из метки", ref)
+
+    def test_reference_human_files_section_mentions_inline_code_and_variable_paths(self):
+        sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
+        for needle in ("`python3 -c`", "`node -e`", "`ruby -e`", "`python3 - <<EOF`",
+                       "`Read`", "`Grep`", "`Write`", "`Edit`", "переменную или подстановку"):
+            self.assertIn(needle, sec3)
+
+    def test_reference_states_the_limit_of_the_guard_without_examples(self):
+        # contract 9.4.4, 10.6 and 11.10.2: how the guard knows a write (by closed lists of programs), what it refuses,
+        # what the text match catches, what it does not see (a path made when the line runs, code that runs later),
+        # and what stands behind it - with what that check sees and what it does not
+        sec3 = re.sub(r"\s+", " ", kit_text("gauntlet/REFERENCE.md").split("### Файлы человека", 1)[1].split("### ", 1)[0])
+        limit = sec3.split("- Запись guard узнаёт по имени команды.", 1)
+        self.assertEqual(len(limit), 2, sec3)
+        limit = limit[1].split(" - ", 1)[0]
+        for needle in ("Имя команды, собранное подстановкой, переменной, раскрытием фигурных скобок или шаблоном, — отказ "
+                       "всем ролям", "имя команды пиши целиком", "Путь записи из переменной или подстановки guard не раскрывает",
+                       "сверяет текст команды и ловит только явно названные охраняемые пути", "путь записи пиши целиком",
+                       "Путь, собранный при исполнении из частей без явного охраняемого имени, guard не видит",
+                       "проверка CI `gauntlet kit unchanged`",
+                       # 11.10.2 (Astra 24): the two limits of contract 10.9.3 and what the CI check covers
+                       "Имена он берёт из закрытых списков программ", "программу, которой в списках нет, записью он не считает",
+                       "Отложенный код", "guard не разбирает", "она видит файлы набора и агентных инструментов в pull request'е",
+                       "(`gauntlet/README.md`, раздел 5)", "не домашние настройки агентов и Gradle",
+                       "не состояние гейта в `build/`"):
+            self.assertIn(needle, limit)
+        # no examples: the only code in the statement is the name of the CI check, the document that describes it and
+        # the directory of the gate's state
+        self.assertEqual(re.findall(r"`[^`]*`", limit), ["`gauntlet kit unchanged`", "`gauntlet/README.md`", "`build/`"])
+        self.assertNotIn("$", limit)
 
 
 if __name__ == "__main__":

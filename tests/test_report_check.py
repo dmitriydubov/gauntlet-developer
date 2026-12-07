@@ -9,10 +9,13 @@ too («1» of «12») - the shape of section 3 is enforced, the allowlist accept
 leaves the repository byte for byte as it was, the lines of a file outside the repository are never printed, and
 the SubagentStop hook sends a bad report back twice and then lets the subagent stop.
 """
+import ast
+import collections
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -131,13 +134,15 @@ class Base(unittest.TestCase):
         self.commit("add " + path)
         return self.git("rev-parse", "HEAD").strip()
 
-    def check(self, text, *args, cwd=None, timeout=None):
-        """(exit code, stdout, stderr) of report_check.py on the report text (written outside the repository)."""
+    def check(self, text, *args, cwd=None, timeout=None, env=None):
+        """(exit code, stdout, stderr) of report_check.py on the report text (written outside the repository). `env`:
+        variables the tool gets whatever the environment of the tests has - LC_ALL=C where a test reads a message of
+        Git, which Git translates."""
         self.counter += 1
         path = kit.write(os.path.join(self.tmp, f"report-{self.counter}.md"), text)
         r = subprocess.run([sys.executable, tool(), "--repo", self.repo, *args, path], cwd=cwd or self.tmp,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=timeout,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **(env or {})))
         return r.returncode, r.stdout, r.stderr
 
     def assert_code(self, result, code, *needles):
@@ -731,21 +736,45 @@ class AllowlistTest(unittest.TestCase):
         # diff.<driver>.textconv runs an external converter on show, log, blame and grep unless --no-textconv is passed
         if shutil.which("git") is None:
             self.skipTest("no git")
-        argv, _ = module().runnable("git log -1", self.root)
-        self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-                                      "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"])
+        # a filter driver with a known name in the repository, and the four settings that switch it off written out
+        # here - not asked of the helper, which on a machine without drivers answers with nothing
+        subprocess.run(["git", "init", "-q", self.root], check=True, capture_output=True)
+        for setting, value in (("clean", "cat"), ("smudge", "cat"), ("required", "true")):
+            subprocess.run(["git", "-C", self.root, "config", "filter.known." + setting, value], check=True,
+                           capture_output=True)
+        known = ["-c", "filter.known.clean=", "-c", "filter.known.process=", "-c", "filter.known.smudge=",
+                 "-c", "filter.known.required=false"]
+
+        def after_settings(command):
+            """The argv of the command from its subcommand on; before it stand the fixed settings and those of the
+            filter drivers - of the known one for certain, four in a row."""
+            argv, reason = module().runnable(command, self.root)
+            self.assertIsNone(reason, command)
+            self.assertEqual(argv[1:10], ["--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
+                                          "-c", "log.diffMerges=separate", "-c", "diff.autoRefreshIndex=false"], command)
+            at = argv.index(command.split()[1], 10)
+            drivers = [argv[i:i + 8] for i in range(10, at, 8)]      # the machine's configuration may name more
+            self.assertIn(known, drivers, command)
+            for driver in drivers:
+                self.assertEqual(driver[0::2], ["-c"] * 4, command)
+                self.assertRegex(" ".join(map(os.fsdecode, driver[1::2])),
+                                 r"(?s)\Afilter\..*\.clean= filter\..*\.process= filter\..*\.smudge= "
+                                 r"filter\..*\.required=false\Z", command)
+            return argv[at:]
+
+        self.assertEqual(after_settings("git log -1"), ["log", "--no-textconv", "--submodule=short", "-1"])
         for sub in ("show", "log"):
-            argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:13], [sub, "--no-textconv", "--submodule=short"], sub)
+            self.assertEqual(after_settings(f"git {sub} x")[:3], [sub, "--no-textconv", "--submodule=short"], sub)
         for sub in ("blame", "grep"):
-            argv, _ = module().runnable(f"git {sub} x", self.root)
-            self.assertEqual(argv[10:12], [sub, "--no-textconv"], sub)
+            self.assertEqual(after_settings(f"git {sub} x")[:2], [sub, "--no-textconv"], sub)
         # diff.external and diff.<driver>.command run an external diff program on git diff unless --no-ext-diff
-        argv, _ = module().runnable("git diff --cached", self.root)
-        self.assertEqual(argv[10:14], ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
+        self.assertEqual(after_settings("git diff --cached")[:4],
+                         ["diff", "--no-ext-diff", "--no-textconv", "--submodule=short"])
         for sub in ("cat-file", "ls-files", "rev-parse", "status"):
-            argv, _ = module().runnable(f"git {sub}", self.root)
-            self.assertNotIn("--no-textconv", argv, sub)
+            self.assertNotIn("--no-textconv", after_settings(f"git {sub}"), sub)
+        # every subcommand of the allowlist went through the check above
+        self.assertEqual(set(module().GIT_SUBCOMMANDS),
+                         {"show", "log", "blame", "grep", "diff", "cat-file", "ls-files", "rev-parse", "status"})
 
     def test_rg_runs_without_config(self):
         if shutil.which("rg") is None:
@@ -2200,7 +2229,7 @@ class Revision421QuoteEscapeTest(Base):
         self.git("add", ".gitattributes", "f.txt")
         self.commit("t1")
         sha = self.add("f.txt", "v2\n")
-        self.git("config", "filter.probe.clean", prog)
+        self.git("config", "filter.probe.clean", shlex.quote(prog))    # a command line of the shell: TMPDIR may hold a space
         fp = os.path.join(self.repo, "f.txt")
         st = os.stat(fp)
         os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
@@ -2277,6 +2306,266 @@ class Revision421QuoteEscapeTest(Base):
                 claims = self.claim(1, "Пустая группа", evidence=(
                     f"   - команда: `git rev-parse HEAD` (код 0) → {group}",))
                 self.assert_code(self.check(report(self.sha, claims), "--run"), 1, "группы «…» без текста")
+
+
+class Revision422GitStatusFilterTest(Base):
+    """Revision 4.22.0, item 3 / 8.4: re-running git in `--run` disables clean/process/smudge/required filters."""
+
+    def marker_program(self, name):
+        """(a clean filter that leaves a marker and passes its input on, the marker): one pair per sub-case."""
+        marker = os.path.join(self.tmp, name + "-ran")
+        prog = kit.write(os.path.join(self.tmp, name + ".sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        return prog, marker
+
+    def touch(self, path):
+        """Moves the file's times on: Git then reads the file again - through its clean filter, if one is on."""
+        st = os.stat(path)
+        os.utime(path, (st.st_atime + 10, st.st_mtime + 10))
+
+    def index_hash(self):
+        with open(os.path.join(self.repo, ".git", "index"), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+
+    def test_git_rerun_subcommands_do_not_execute_clean_filter_when_mtime_updated(self):
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=probe\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v1\n")
+        self.git("add", ".gitattributes", "f.txt")
+        self.commit("t1")
+        sha = self.add("f.txt", "v2\n")
+        self.git("config", "filter.probe.required", "true")
+        fp = os.path.join(self.repo, "f.txt")
+        idx_before = self.index_hash()
+        for k, (cmd, exp) in enumerate((
+            ("git status", "«nothing to commit»"),
+            ("git status -s", "пусто"),
+            ("git status --porcelain", "пусто"),
+            ("git ls-files -m", "пусто"),
+            ("git ls-files --modified", "пусто"),
+            ("git blame f.txt", "«v2»"),
+            ("git blame -s f.txt", "«v2»"),
+        )):
+            with self.subTest(cmd=cmd):
+                # its own program and marker: a filter another sub-case started is not held against this one
+                prog, marker = self.marker_program(f"clean-{k}")
+                self.git("config", "filter.probe.clean", shlex.quote(prog))
+                self.touch(fp)
+                evidence = (f"   - команда: `{cmd}` (код 0) → {exp}",)
+                # «nothing to commit» is a message of Git, and Git translates it: LC_ALL=C, set here and not left
+                # to what the environment of the tests has
+                res = self.check(report(sha, self.claim(1, "Без фильтров", evidence=evidence)), "--run", env={"LC_ALL": "C"})
+                self.assert_code(res, 0, "совпало 1")
+                self.assertFalse(os.path.exists(marker), f"filter.probe.clean executed during {cmd}")
+                self.assertEqual(self.index_hash(), idx_before)
+
+    def test_empty_driver_name_keeps_clean_tree_clean(self):
+        # `filter=` in .gitattributes gives the files the driver with the empty name, and filter..clean is its
+        # program: with an empty program Git starts nothing, overrides or not, and the test told nothing
+        kit.write(os.path.join(self.repo, ".gitattributes"), "*.txt filter=\n")
+        sha = self.add("f.txt", "v1\n")
+        fp = os.path.join(self.repo, "f.txt")
+        prog, marker = self.marker_program("clean-empty-name")
+        # 11.9.5 (Astra 21): the value is a command line of the shell - a path with a space in it, unquoted, named
+        # another program, and the control below failed before report_check was asked anything
+        self.git("config", "filter..clean", shlex.quote(prog))
+        self.git("config", "filter..required", "true")
+        # the fixture is sharp: Git, run as it is, does start this driver
+        self.touch(fp)
+        self.git("status", "--porcelain")
+        self.assertTrue(os.path.exists(marker), "Git did not start the driver with the empty name")
+        os.remove(marker)
+        self.touch(fp)
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        self.assertFalse(os.path.exists(marker), "the driver with the empty name ran in Repo.dirty()")
+        for k, (cmd, exp) in enumerate((("git status --porcelain", "пусто"), ("git ls-files -m", "пусто"),
+                                        ("git blame f.txt", "«v1»"))):
+            with self.subTest(cmd=cmd):
+                prog, marker = self.marker_program(f"clean-empty-name-{k}")
+                self.git("config", "filter..clean", shlex.quote(prog))
+                self.touch(fp)
+                ev = (f"   - команда: `{cmd}` (код 0) → {exp}",)
+                res = self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run")
+                self.assert_code(res, 0, "совпало 1")
+                self.assertFalse(os.path.exists(marker), f"the driver with the empty name ran during {cmd}")
+
+    def test_non_utf8_driver_name_passes_raw_bytes_and_suppresses_required_filter(self):
+        self.add("f.txt", "v1\n")
+        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        marker = os.path.join(self.tmp, "nonutf8-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean-ff.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\nexit 1\n")
+        os.chmod(prog, 0o755)
+        with open(os.path.join(self.repo, ".gitattributes"), "wb") as f:
+            f.write(b"*.txt filter=drv\xff\n")
+        self.git("add", ".gitattributes")
+        self.commit("non-utf8 filter attr")
+        sha2 = self.git("rev-parse", "--short=12", "HEAD").strip()
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "drv\xff"]\n\tclean = ' + prog.encode("utf-8") + b"\n\trequired = true\n")
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        self.assert_code(self.check(report(sha2, self.claim(1, "Не-UTF-8 драйвер", evidence=ev)), "--run"), 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "non-UTF-8 filter.clean executed")
+
+
+class Revision422FilterKeyGitCannotTakeTest(Base):
+    """Revision 4.22.0, contract 9.7: `git -c` takes the text up to the first = for the key, so a filter driver whose
+    name holds = cannot be switched off. The report says so - the reason and the key as a bytes literal that gives its
+    bytes back - instead of «рабочее дерево не чистое»."""
+
+    NAMES = (b"non\xff=x", b"a=b", "драйвер=x".encode("utf-8"), b"q\\=\"'", b"=", b"x=\xfe\xff y")
+
+    def driver(self, name, program):
+        """Appends [filter "<name>"] with the clean program to the repository's configuration; the file as it was."""
+        path = os.path.join(self.repo, ".git", "config")
+        with open(path, "rb") as f:
+            before = f.read()
+        quoted = name.replace(b"\\", b"\\\\").replace(b'"', b'\\"')
+        with open(path, "wb") as f:
+            f.write(before + b'\n[filter "' + quoted + b'"]\n\tclean = ' + program.encode("utf-8") + b"\n\trequired = true\n")
+        return path, before
+
+    def assign(self, name):
+        """Commits .gitattributes that gives *.txt the driver; the new revision."""
+        with open(os.path.join(self.repo, ".gitattributes"), "wb") as f:
+            f.write(b"*.txt filter=" + name + b"\n")
+        self.git("add", "-A")
+        self.commit("the driver of *.txt")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def shown_key(self, text):
+        """The key the reason shows, read back from its bytes literal."""
+        m = re.search(r"ключ (b(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")) нельзя передать через git -c", text)
+        self.assertIsNotNone(m, text)
+        return ast.literal_eval(m.group(1))
+
+    def test_97_the_reason_and_the_key_reach_the_report(self):
+        self.add("f.txt", "v1\n")
+        evidence = ("   - команда: `git status --porcelain` (код 0) → пусто", "   - команда: `git ls-files -m` (код 0) → пусто")
+        for k, name in enumerate(self.NAMES):
+            marker = os.path.join(self.tmp, f"clean-ran-{k}")
+            prog = kit.write(os.path.join(self.tmp, f"clean-{k}.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+            os.chmod(prog, 0o755)
+            # a name without a blank can stand in .gitattributes: git status, run as it is, would start the filter
+            sha = self.assign(name) if b" " not in name else self.git("rev-parse", "HEAD").strip()
+            text = report(sha, self.claim(1, "Ключ фильтра", evidence=evidence))
+            path, before = self.driver(name, prog)
+            key = b"filter." + name + b".clean"
+            try:
+                with self.subTest(name=name):
+                    st = os.stat(os.path.join(self.repo, "f.txt"))
+                    os.utime(os.path.join(self.repo, "f.txt"), (st.st_atime + 10, st.st_mtime + 10))
+                    code, out, err = self.check(text, "--run")
+                    self.assertEqual(code, 3, out + err)
+                    self.assertNotIn("рабочее дерево не чистое", out)
+                    lines = [l for l in out.splitlines() if "НЕ ПЕРЕЗАПУСКАЛАСЬ" in l]
+                    self.assertEqual(len(lines), 2, out)                 # every command of the report, the same reason
+                    for line in lines:
+                        self.assertIn("фильтр Git не отключить: ключ ", line)
+                        self.assertTrue(line.endswith(" нельзя передать через git -c - в имени драйвера «=»"), line)
+                        self.assertEqual(self.shown_key(line), key)
+                    self.assertIn("НЕ ВСЁ ПЕРЕПРОВЕРЕНО: не перезапускалось команд 2 из 2", out)
+                    # the same through --json, through Repo.dirty() and through the argv of a git command
+                    _, as_json, _ = self.check(text, "--run", "--json")
+                    data = json.loads(as_json)
+                    self.assertEqual(data["exit_code"], 3)
+                    self.assertEqual([c["status"] for c in data["commands"]], ["skipped", "skipped"])
+                    for c in data["commands"]:
+                        self.assertEqual(self.shown_key(c["detail"]), key)
+                    paths, why = module().Repo(self.repo).dirty()
+                    self.assertIsNone(paths)
+                    self.assertEqual(self.shown_key(why), key)
+                    argv, reason = module().runnable("git status --porcelain", self.repo)
+                    self.assertIsNone(argv)
+                    self.assertEqual(reason, why)
+                    self.assertFalse(os.path.exists(marker), "the filter ran")
+            finally:
+                with open(path, "wb") as f:
+                    f.write(before)
+
+    def test_97_a_dirty_tree_and_a_failed_git_status_are_told_apart(self):
+        sha = self.add("f.txt", "v1\n")
+        text = report(sha, self.claim(1, "Дерево", evidence=("   - команда: `git ls-files -m` (код 0) → пусто",)))
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        self.assert_code(self.check(text, "--run"), 0, "совпало 1")
+        kit.write(os.path.join(self.repo, "new.txt"), "x\n")
+        kit.write(os.path.join(self.repo, "f.txt"), "v2\n")
+        paths, why = module().Repo(self.repo).dirty()
+        self.assertEqual((len(paths), why), (2, None))
+        self.assert_code(self.check(text, "--run"), 3, "рабочее дерево не чистое (2 путей в git status --porcelain)")
+        os.remove(os.path.join(self.repo, "new.txt"))
+        self.git("checkout", "-q", "--", "f.txt")
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        # git status that fails says nothing about the tree: its message is the reason, not one more changed path
+        index = os.path.join(self.repo, ".git", "index")
+        with open(index, "rb") as f:
+            saved = f.read()
+        with open(index, "wb") as f:
+            f.write(b"not an index\n")
+        try:
+            paths, why = module().Repo(self.repo).dirty()
+            self.assertIsNone(paths)
+            self.assertTrue(why.startswith("git status: "), why)
+            code, out, err = self.check(text, "--run")
+            self.assertEqual(code, 3, out + err)
+            self.assertNotIn("рабочее дерево не чистое", out)
+            self.assertIn("НЕ ПЕРЕЗАПУСКАЛАСЬ `git ls-files -m` (строка отчёта 6): git status: ", out)
+        finally:
+            with open(index, "wb") as f:
+                f.write(saved)
+
+    def test_97_git_cuts_a_key_at_nul_and_no_driver_comes_of_it(self):
+        # CHANGELOG and decision 4.22.3 say what happens with NUL: Git itself ends the name there, the section defines
+        # no driver, and the helper - which reads the list of names split at NUL - has nothing to switch off
+        self.add("f.txt", "v1\n")
+        marker = os.path.join(self.tmp, "nul-clean-ran")
+        prog = kit.write(os.path.join(self.tmp, "clean-nul.sh"), f"#!/bin/sh\necho ran >> {shlex.quote(marker)}\ncat\n")
+        os.chmod(prog, 0o755)
+        sha = self.assign(b"a")
+        # what the helper answers before the section is written: the configuration of the machine may name drivers
+        # of its own (git-lfs on a CI runner), so the answer is compared with this one and not with an empty list
+        before = module().git_filter_overrides(self.repo)
+        self.assertIsNone(before[1])
+        # 11.9.4 (Astra 20): the keys are compared with the ones listed before the section is written - a driver
+        # named `a` in the configuration of the user is none of this section
+        names = ["git", "config", "--null", "--name-only", "--list"]
+        was = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "a\x00b"]\n\tclean = ' + shlex.quote(prog).encode("utf-8") + b"\n\trequired = true\n")
+        listed = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        self.assertEqual(set(listed - was), {b"filter.a"})       # what the section adds: the key as Git lists it, cut at NUL
+        self.assertEqual(was - listed, collections.Counter())
+        fp = os.path.join(self.repo, "f.txt")
+        st = os.stat(fp)
+        os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
+        self.assertEqual(module().git_filter_overrides(self.repo), before)
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
+        ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
+        self.assert_code(self.check(report(sha, self.claim(1, "NUL в имени", evidence=ev)), "--run"), 0, "совпало 1")
+        self.assertFalse(os.path.exists(marker), "a driver came of the key with NUL")
+
+    def test_97_a_name_git_cuts_at_nul_into_a_whole_key_is_that_key(self):
+        # CHANGELOG (contract 11.10.1, Astra 22): what is left of a name cut at NUL may be a whole key of another
+        # driver. Git lists the section named <driver>.required<NUL>b as filter.<driver>.required, and the helper
+        # handles it as the key it is: that driver is switched off, as it is for a section that names it
+        self.add("f.txt", "v1\n")
+        before = module().git_filter_overrides(self.repo)
+        self.assertIsNone(before[1])
+        self.assertNotIn("gauntlet-cut-at-nul", " ".join(before[0]))
+        names = ["git", "config", "--null", "--name-only", "--list"]
+        was = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "gauntlet-cut-at-nul.required\x00b"]\n\trequired = false\n')
+        listed = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        self.assertEqual(listed - was, collections.Counter({b"filter.gauntlet-cut-at-nul.required": 1}))
+        overrides, reason = module().git_filter_overrides(self.repo)
+        self.assertIsNone(reason)
+        self.assertEqual(set(overrides[::2]), {"-c"})
+        self.assertEqual(sorted(value for value in overrides[1::2] if value not in before[0]),
+                         ["filter.gauntlet-cut-at-nul.clean=", "filter.gauntlet-cut-at-nul.process=",
+                          "filter.gauntlet-cut-at-nul.required=false", "filter.gauntlet-cut-at-nul.smudge="])
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
 
 
 if __name__ == "__main__":

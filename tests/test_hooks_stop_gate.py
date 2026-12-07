@@ -11,6 +11,7 @@ A green exit is not enough either: one line in a build script (gradle.startParam
 gate out of the task graph, Gradle printed BUILD SUCCESSFUL, and the hook let the agent stop. The hook now demands a
 "> Task" line for every gate task of the task it runs (GATE_TASKS), except those it left out itself.
 """
+import errno
 import importlib.util
 import io
 import json
@@ -1835,7 +1836,8 @@ class PublicRepositoriesInTheCloud(HookCase):
                 env_file = os.path.join(self.tmp.name, "claude-env.sh")
                 kit.write(env_file, "")
                 r = self.session_start(p, env_file, CLAUDE_CODE_REMOTE=remote)
-                self.assertEqual(kit.read(env_file), "")
+                self.assertEqual(kit.read(env_file), "export GAUNTLET_SESSION_ID=s\n")
+                self.assertNotIn("ORG_GRADLE_PROJECT_publicRepositories", kit.read(env_file))
                 self.assertNotIn("publicRepositories", r.stdout)
 
     def test_the_cloud_flag_is_read_alike_by_both_hooks(self):
@@ -2550,6 +2552,1405 @@ class VerifyGreenHookState(StampCase):
                                          GAUNTLET_GRADLE_ARGS="-Pfoo=1", XDG_RUNTIME_DIR=xdg).returncode, 1)
             self.assertEqual(self.cli_vg(p, "--verify-green", "gauntletFast", "--log", log,
                                          ORG_GRADLE_PROJECT_bar="2", XDG_RUNTIME_DIR=xdg).returncode, 1)
+
+
+# One Stop event of a session whose count of live releases is read at the same time by `expected` of them (contract
+# 9.1.2). The hook runs in this process: its entry into the count is recorded, and what it reads of the count is held
+# until every Stop has entered - without a lock around read, check and write they all hold the same number.
+OVERLAPPING_STOP = """\
+import importlib.util, os, sys, time
+sg_path, ready, arrived, go, expected = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+spec = importlib.util.spec_from_file_location("sg", sg_path)
+sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)
+real_handle, real_read = sg.handle_live_logged_run, sg.read
+def handle(*args, **kwargs):
+    open(os.path.join(arrived, str(os.getpid())), "w").close()
+    return real_handle(*args, **kwargs)
+def read(path):
+    text = real_read(path)
+    if path.endswith(".live-releases"):
+        deadline = time.monotonic() + 1.0
+        while len(os.listdir(arrived)) < expected and time.monotonic() < deadline:
+            time.sleep(0.005)
+    return text
+sg.handle_live_logged_run, sg.read = handle, read
+open(os.path.join(ready, str(os.getpid())), "w").close()
+while not os.path.exists(go):
+    time.sleep(0.005)
+sys.argv = [sg_path, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1"]
+sys.exit(sg.main())
+"""
+
+
+# stop_gate.py - a hook or a --run-logged run - in this process, with every flock call of it written down and, when
+# asked, refused (contract 9.2, 9.3, 9.8.3). Each call adds the line "<file name> <sh|ex|un> <ok or the errno name>
+# <time.monotonic() of this process>" to the file `calls`. `refuse` is "<end of the file name>:<sh|ex>:<errno name>"
+# or "-": such a call is not made, it raises that error.
+FLOCK_WATCH = """\
+import errno, importlib.util, os, sys, time
+sg_path, state, calls, refuse = sys.argv[1:5]
+pause = os.environ.get("FLOCK_PAUSE", "").split("|")
+spec = importlib.util.spec_from_file_location("sg", sg_path)
+sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)
+real = sg.fcntl
+def name_of(fd):
+    held = os.fstat(fd if isinstance(fd, int) else fd.fileno())
+    for name in sorted(os.listdir(state)):
+        try:
+            if os.path.samestat(os.lstat(os.path.join(state, name)), held):
+                return name
+        except OSError:
+            pass
+    return "?"
+def note(*words):
+    with open(calls, "a") as f:
+        f.write(" ".join(words) + " " + repr(time.monotonic()) + "\\n")
+class Watched:
+    def __getattr__(self, attribute):
+        return getattr(real, attribute)
+    def flock(self, fd, operation):
+        kind = "un" if operation & real.LOCK_UN else "sh" if operation & real.LOCK_SH else "ex"
+        name, want = name_of(fd), refuse.split(":")
+        if len(want) == 3 and name.endswith(want[0]) and kind == want[1]:
+            note(name, kind, want[2])
+            raise OSError(getattr(errno, want[2]), os.strerror(getattr(errno, want[2])))
+        try:
+            real.flock(fd, operation)
+        except OSError as e:
+            note(name, kind, errno.errorcode.get(e.errno, str(e.errno)))
+            raise
+        note(name, kind, "ok")
+        if len(pause) == 4 and name.endswith(pause[0]) and kind == pause[1] and not os.path.exists(pause[2]):
+            open(pause[2], "w").close()
+            while os.path.exists(pause[3]):
+                time.sleep(0.002)
+sg.fcntl = Watched()
+if os.environ.get("KILL_RAISES"):
+    import builtins
+    real_kill = os.kill
+    def kill(pid, signal):
+        if signal == 0:
+            raise getattr(builtins, os.environ["KILL_RAISES"])("no pid of a process")
+        return real_kill(pid, signal)
+    os.kill = kill
+if sys.argv[5:6] == ["--probes"]:
+    print(sum(1 for _ in range(int(sys.argv[6])) if sg.live_logged_run_desc(state, ["."]) is not None))
+    sys.exit(0)
+sys.argv = [sg_path] + sys.argv[5:]
+sys.exit(sg.main())
+"""
+
+
+class LiveLoggedRun(StampCase):
+    """Revision 4.22.0, item 1: Stop / SubagentStop / agy while --run-logged holds the module liveness flock."""
+
+    def gated_gradlew(self, p, gate_file):
+        green = green_gradlew(":")
+        p.gradlew(green.replace(
+            'echo "$*" >> gradle-calls\n',
+            f'echo "$*" >> gradle-calls\nwhile [ -e "{gate_file}" ]; do sleep 0.05; done\n',
+            1,
+        ))
+
+    def start_bg(self, p, task, log_name="bg.log", session="s", module=None, hold=None, env_file=None, env=None):
+        """A background --run-logged. With `env_file` the run starts the way a command of the session does: bash
+        reads that file - what the SessionStart hook wrote for CLAUDE_ENV_FILE - and then becomes the run (exec: the
+        pid of the returned process is the run's); the environment given to bash names no session. `env`: variables
+        the run gets whatever the environment of the tests has; None takes a variable away."""
+        clean = {k: v for k, v in os.environ.items()
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_SESSION_ID", "GAUNTLET_TEST_HOLD")}
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"
+        if session is not None:
+            clean["GAUNTLET_SESSION_ID"] = session
+        if hold is not None:
+            clean["GAUNTLET_TEST_HOLD"] = hold
+        for name, value in (env or {}).items():
+            if value is None:
+                clean.pop(name, None)
+            else:
+                clean[name] = value
+        argv = [sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+                "--run-logged", task, "--log", os.path.join(self.tmp.name, log_name),
+                *(["--module", module] if module else [])]
+        if env_file is not None:
+            argv = ["bash", "-c", '. "$1" && shift && exec "$@"', "bash", env_file, *argv]
+        return subprocess.Popen(argv, cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+
+    def wait_calls(self, p, count):
+        deadline = time.time() + 30
+        while len(self.calls(p)) < count and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertGreaterEqual(len(self.calls(p)), count, "Gradle did not start")
+
+    def wait_for(self, reached, what, seconds=30):
+        """Waits until reached() is true and returns its value; fails with `what` when the time is out."""
+        deadline = time.time() + seconds
+        while True:
+            value = reached()
+            if value:
+                return value
+            if time.time() >= deadline:
+                self.fail(what)
+            time.sleep(0.002)
+
+    def stop_fast(self, p, first=True, session="s", timeout=1):
+        """`timeout`: the seconds the hook gives its own Gradle. A test that expects that run to finish passes 60:
+        the first start of a wrapper the test has just written can take longer than a second."""
+        ev = {"session_id": session, "hook_event_name": "Stop", "stop_hook_active": not first}
+        return p.hook(ev, "--task", "gauntletFast", "--max-attempts", "3", "--timeout", str(timeout))
+
+    def hardener_fast(self, p, timeout=1):
+        ev = {"session_id": "s", "hook_event_name": "SubagentStop", "agent_type": "hardener", "agent_id": "h1",
+              "stop_hook_active": False}
+        return p.hook(ev, "--task", "mutationGate", "--max-attempts", "2", "--timeout", str(timeout))
+
+    def switched_gradlew(self, p, wrapper=None):
+        """A green wrapper with two switches outside the tree. It waits while the file named by GAUNTLET_TEST_HOLD
+        exists: only a run started with start_bg(hold=...) has that variable, so the hook's own Gradle never waits.
+        And it is red while the file this method returns exists."""
+        red = os.path.join(self.tmp.name, "red-now")
+        text = green_gradlew(":").replace(
+            'echo "$*" >> gradle-calls\n',
+            'echo "$*" >> gradle-calls\n'
+            'while [ -n "$GAUNTLET_TEST_HOLD" ] && [ -e "$GAUNTLET_TEST_HOLD" ]; do sleep 0.05; done\n'
+            f'if [ -e "{red}" ]; then echo "CRAP FAIL com.example.X#y"; exit 1; fi\n',
+            1,
+        )
+        os.chmod(kit.write(wrapper or p.path("gradlew"), text), 0o755)
+        return red
+
+    def held_run(self, p, task, name, session="s", module=None):
+        """(run, hold): a background --run-logged whose Gradle waits until `hold` is removed (finish)."""
+        hold = os.path.join(self.tmp.name, "hold-" + name)
+        kit.write(hold, "1")
+        before = len(self.calls(p))
+        run = self.start_bg(p, task, name + ".log", session=session, module=module, hold=hold)
+        self.addCleanup(self.finish, run, hold)
+        self.wait_calls(p, before + 1)
+        return run, hold
+
+    def finish(self, run, hold):
+        """Lets a held run go; (exit code, stdout, stderr). Safe to call again: a failed test still ends its run."""
+        if os.path.exists(hold):
+            os.remove(hold)
+        if not hasattr(run, "said"):
+            run.said = run.communicate(timeout=60)
+        return (run.returncode, *run.said)
+
+    def release_number(self, said):
+        """The N of "release N/3" in what a Stop printed (a result, or its stdout); None = the former path."""
+        text = (said if isinstance(said, str) else said.stdout).strip()
+        if not text:
+            return None
+        m = re.search(r"is still running \(release (\d)/3 on this tree", json.loads(text).get("systemMessage", ""))
+        return int(m.group(1)) if m else None
+
+    def releases(self, p, session="s"):
+        """The count of live releases the hook keeps for the session's main agent, or None."""
+        path = os.path.join(p.root, ".git", "gauntlet-hook", session + "-main.live-releases")
+        return json.loads(kit.read(path)).get("count") if os.path.exists(path) else None
+
+    def three_releases(self, p, session="s"):
+        for n in (1, 2, 3):
+            r = self.stop_fast(p, first=(n == 1), session=session)
+            self.assertEqual((r.returncode, self.release_number(r)), (0, n), r.stdout + r.stderr)
+
+    def flock_watch(self, p, name, argv, refuse="-", event=None, **env):
+        """stop_gate.py with `argv` under FLOCK_WATCH: (the process, the file its flock calls are written to).
+        `refuse` = "<end of a file name>:<sh, ex or un>:<errno name>" makes that flock call fail. The variable
+        FLOCK_PAUSE = "<end of a file name>|<sh, ex or un>|<file A>|<file B>" stops the process right after the first
+        such call that succeeded: it makes file A and waits until file B is gone. With ["--probes", N] in place of
+        the hook's arguments the process looks N times for a live run and prints how often it saw one. The variable
+        KILL_RAISES = "<name of an exception>" makes os.kill(pid, 0) of the process raise it, whatever the pid."""
+        calls = os.path.join(self.tmp.name, "flock-" + name)
+        clean = {k: v for k, v in os.environ.items()
+                 if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_SESSION_ID", "GAUNTLET_TEST_HOLD")}
+        clean.update(CLAUDE_PROJECT_DIR=p.root, PYTHONDONTWRITEBYTECODE="1", **env)
+        stdin = subprocess.DEVNULL
+        if event is not None:
+            stdin = open(kit.write(os.path.join(self.tmp.name, f"event-{name}.json"), json.dumps(event)))
+            self.addCleanup(stdin.close)
+        process = subprocess.Popen(
+            [sys.executable, "-B", "-c", FLOCK_WATCH, os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"),
+             os.path.join(p.root, ".git", "gauntlet-hook"), calls, refuse, *argv],
+            cwd=p.root, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+        return process, calls
+
+    def flock_calls(self, calls, end=""):
+        """[(file name, sh|ex|un, ok or the errno name)] of the watched process so far, for the files named ...`end`."""
+        rows = [tuple(line.split(" ")[:3]) for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
+        return [row for row in rows if row[0].endswith(end)]
+
+    def flock_times(self, calls, end=""):
+        """When the watched process made those calls: time.monotonic() of that process, one value per call. The time
+        from the first to the last is the time the process spent on the lock - the start of the interpreter and the
+        work after the last try are not in it."""
+        rows = [line.split(" ") for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
+        return [float(row[3]) for row in rows if row[0].endswith(end)]
+
+    def watched_hook(self, p, hook, name, wait=20, **env):
+        """Stop of the main agent or SubagentStop of the hardener under FLOCK_WATCH, which has to answer within
+        `wait` seconds: (exit code, stdout, stderr, the file of its flock calls). `env`: variables of the hook."""
+        event = {"session_id": "s", "hook_event_name": hook, "stop_hook_active": False}
+        argv = ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"]
+        if hook == "SubagentStop":
+            event.update(agent_type="hardener", agent_id="h1")
+            argv = ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "60"]
+        process, calls = self.flock_watch(p, name, argv, event=event, **env)
+        try:
+            out, err = process.communicate(timeout=wait)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            out, err = process.communicate()
+            self.fail(f"{hook} did not answer in {wait} s: {self.flock_calls(calls)}\n{out}{err}")
+        return process.returncode, out, err, calls
+
+    def probe_file(self, p):
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        [name] = [n for n in os.listdir(state) if n.endswith(".probe")]
+        return os.path.join(state, name)
+
+    def two_builds(self):
+        """A repository with the builds a and b (module=a,b) and the session s2 that starts on their commit."""
+        p = Project(self.tmp.name, module="a")
+        self.switched_gradlew(p)
+        kit.write(os.path.join(p.root, "b", "build.gradle.kts"), "plugins { java }\n")
+        kit.write(os.path.join(p.root, "b", "src/main/java/x/Port.java"), "package x; class Port {}\n")
+        self.switched_gradlew(p, os.path.join(p.root, "b", "gradlew"))
+        kit.set_property(p.root, "module", "a,b")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "two builds")
+        p.hook({"session_id": "s2", "hook_event_name": "SessionStart"}, "--record-start")
+        return p
+
+    def test_stop_releases_with_message_without_gradle_or_last_green_then_counts_logged_green(self):
+        # in both modes of the run, set here and not left to the environment of the tests: gauntletQuick before
+        # gauntletFast (the default), and gauntletFast alone (GAUNTLET_FAST_FAILFAST=0)
+        for failfast, tasks in ((None, ["gauntletQuick", "gauntletFast"]), ("0", ["gauntletFast"])):
+            with self.subTest(GAUNTLET_FAST_FAILFAST=failfast):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                self.released_then_counted(failfast, tasks)
+
+    def released_then_counted(self, failfast, tasks):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-fast")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        run = self.start_bg(p, "gauntletFast", "fast.log", env={"GAUNTLET_FAST_FAILFAST": failfast})
+        try:
+            self.wait_calls(p, 1)
+            # the calls of the wrapper are counted before and after each Stop: how many the run itself makes depends
+            # on its mode
+            before = len(self.calls(p))
+            r = self.stop_fast(p, first=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue(r.stdout.strip(), "Stop returned silently without systemMessage")
+            msg = json.loads(r.stdout.strip())["systemMessage"]
+            self.assertRegex(
+                msg,
+                rf"^\[gauntlet\] your --run-logged gauntletFast \(pid {run.pid}, started \d{{2}}:\d{{2}}\) "
+                r"is still running \(release 1/3 on this tree; after 3 releases the gate checks the tree as usual: "
+                r"a green result of this tree counts, otherwise the gate runs Gradle itself\): "
+                r"its result is not checked yet\. You will be re-invoked when it ends; "
+                r"do not report the work as done before that$",
+            )
+            self.assertEqual(len(self.calls(p)), before, "Stop hook started a second Gradle while --run-logged was alive")
+            state = p.path(".git/gauntlet-hook")
+            for mark in ("last-green-gauntletFast", "s-main.last-stop", "last-red-gauntletFast"):
+                self.assertFalse(os.path.exists(os.path.join(state, mark)), mark)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            out, err = run.communicate(timeout=30)
+        self.assertEqual(run.returncode, 0, out + err)
+        self.assertTrue(out.rstrip("\n").endswith("exit code: 0"), out)
+        self.assertEqual(kit.read(p.path("gradlew")).splitlines()[0], "#!/usr/bin/env bash")
+        done = len(self.calls(p))
+        self.assertEqual([call.split()[0] for call in self.calls(p)], tasks, "the run alone calls the wrapper")
+        r_after = p.stop(first=True)
+        self.assertEqual((r_after.returncode, len(self.calls(p)) - done), (0, 0), r_after.stdout + r_after.stderr)
+        self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/last-green-gauntletFast")))
+
+    def test_step_8_live_gauntlet_not_swallowed_by_earlier_last_green_and_marks_stay_untouched(self):
+        p = self.project()
+        self.assertEqual(p.stop(first=True).returncode, 0)
+        state = p.path(".git/gauntlet-hook")
+        green_before = kit.read(os.path.join(state, "last-green-gauntletFast"))
+        stop_before = kit.read(os.path.join(state, "s-main.last-stop"))
+        gate = os.path.join(self.tmp.name, "hold-full")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        before = len(self.calls(p))
+        run = self.start_bg(p, "gauntlet", "full.log")
+        try:
+            self.wait_calls(p, before + 1)
+            r = self.stop_fast(p, first=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue(r.stdout.strip(), "Stop returned silently without systemMessage")
+            msg = json.loads(r.stdout.strip())["systemMessage"]
+            self.assertIn(f"your --run-logged gauntlet (pid {run.pid}, started ", msg)
+            self.assertEqual(len(self.calls(p)), before + 1)
+            self.assertEqual(kit.read(os.path.join(state, "last-green-gauntletFast")), green_before)
+            self.assertEqual(kit.read(os.path.join(state, "s-main.last-stop")), stop_before)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    def test_subagent_stop_agy_and_missing_turn_mark_while_lock_held(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-mut")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        run = self.start_bg(p, "mutationGate", "mut.log")
+        try:
+            self.wait_calls(p, 1)
+            before = len(self.calls(p))
+            r1 = self.hardener_fast(p)
+            self.assertEqual(r1.returncode, 2, r1.stdout + r1.stderr)
+            self.assertIn(f"your --run-logged mutationGate (pid {run.pid}, started ", r1.stderr)
+            self.assertIn("exit code:", r1.stderr)
+            self.assertEqual(len(self.calls(p)), before, "the held SubagentStop started Gradle beside the live run")
+            r2 = self.hardener_fast(p)
+            self.assertEqual(r2.returncode, 2, r2.stdout + r2.stderr)
+            r3 = self.hardener_fast(p)
+            self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+            self.assertIn("not checked yet", json.loads(r3.stdout.strip())["systemMessage"])
+            self.assertIn("NOT done", json.loads(r3.stdout.strip())["systemMessage"])
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    def test_agy_hold_and_release_missing_turn_mark_and_dead_or_foreign_pid_without_lock(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-agy")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        run = self.start_bg(p, "gauntletFast", "agy.log")
+        try:
+            self.wait_calls(p, 1)
+            agy_script = os.path.join(p.root, "gauntlet", "adapters", "antigravity", "agy_hooks.py")
+            clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+            r_a1 = subprocess.run(
+                [sys.executable, "-I", "-B", agy_script, "stop", "--task", "gauntletFast", "--max-attempts", "1", "--timeout", "1"],
+                cwd=p.root, input=json.dumps({"hookEventName": "Stop", "conversationId": "c1", "cwd": p.root,
+                                              "workspacePaths": [p.root], "continuationActive": False}),
+                capture_output=True, text=True, env=clean,
+            )
+            doc1 = json.loads(r_a1.stdout)
+            self.assertEqual(doc1.get("decision"), "continue", doc1)
+            self.assertIn("wait for it with manage_task (status) before you end the turn", doc1.get("reason", ""))
+            r_a2 = subprocess.run(
+                [sys.executable, "-I", "-B", agy_script, "stop", "--task", "gauntletFast", "--max-attempts", "1", "--timeout", "1"],
+                cwd=p.root, input=json.dumps({"hookEventName": "Stop", "conversationId": "c1", "cwd": p.root,
+                                              "workspacePaths": [p.root], "continuationActive": True}),
+                capture_output=True, text=True, env=clean,
+            )
+            self.assertEqual(json.loads(r_a2.stdout), {}, r_a2.stdout + r_a2.stderr)
+            self.assertIn("not checked yet", kit.read(p.path(".git/gauntlet-hook/agy-last-stop.txt")))
+            state = p.path(".git/gauntlet-hook")
+            for n in os.listdir(state):
+                if n.endswith(".turn"):
+                    os.remove(os.path.join(state, n))
+            p.gradlew(green_gradlew(":"))
+            before_noturn = len(self.calls(p))
+            r_noturn = self.stop_fast(p, first=True)
+            self.assertEqual(r_noturn.returncode, 0, r_noturn.stdout + r_noturn.stderr)
+            self.assertEqual(r_noturn.stdout.strip(), "")
+            self.assertGreater(len(self.calls(p)), before_noturn, "lock holder without .turn mark skipped Gradle")
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+        p2 = Project(os.path.join(self.tmp.name, "p2"))
+        p2.gradlew(green_gradlew(":"))
+        p2.change()
+        st2 = p2.path(".git/gauntlet-hook")
+        os.makedirs(st2, exist_ok=True)
+        sg = kit.stop_gate()
+        turn_path = sg.stamp_turn_file(st2, ".")
+        live_path = sg.live_run_lock_file(st2, ".") if hasattr(sg, "live_run_lock_file") else turn_path[:-5] + ".live"
+        kit.write(live_path, "")
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait(timeout=10)
+        kit.write(turn_path, json.dumps({"pid": dead.pid, "task": "gauntletFast", "started": "12:00"}))
+        before = len(self.calls(p2))
+        self.assertEqual(p2.stop(first=True).returncode, 0)
+        self.assertGreater(len(self.calls(p2)), before, "dead pid without lock skipped Gradle")
+        kit.write(p2.path("src/main/java/x/Price.java"), "package x; class Price { int y = 2; }\n")
+        foreign = subprocess.Popen(
+            [sys.executable, "-c", "import sys; sys.stdout.write('r\\n'); sys.stdout.flush(); sys.stdin.read()"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        )
+        try:
+            self.assertEqual(foreign.stdout.readline(), "r\n")
+            self.assertIsNone(foreign.poll())
+            kit.write(turn_path, json.dumps({"pid": foreign.pid, "task": "gauntletFast", "started": "12:00", "session": "s"}))
+            before = len(self.calls(p2))
+            self.assertEqual(p2.stop(first=True).returncode, 0)
+            self.assertIsNone(foreign.poll(), "foreign pid exited before Stop finished")
+            self.assertGreater(len(self.calls(p2)), before, "foreign live pid without lock skipped Gradle")
+        finally:
+            if foreign.stdin:
+                foreign.stdin.close()
+            if foreign.stdout:
+                foreign.stdout.close()
+            foreign.wait(timeout=10)
+
+    def test_821_concurrent_probes_without_run_never_report_live(self):
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        kit.write(sg.live_run_lock_file(state, "."), "")
+        kit.write(sg.stamp_turn_file(state, "."),
+                  json.dumps({"pid": os.getpid(), "task": "gauntletFast", "started": "12:00", "session": "s"}))
+
+        def hits(process):
+            """What a probing process counted: it ended with code 0 and printed that number and nothing else."""
+            out, err = process.communicate(timeout=60)
+            self.assertEqual(process.returncode, 0, err)
+            self.assertRegex(out, r"\A\d+\n\Z", err)
+            return int(out)
+
+        # (a) the two checks cross for certain, not by the luck of the scheduler: the first probe stands inside its
+        # check - it holds .probe and its exclusive try at .live - until the second has been refused .probe
+        inside, hold = os.path.join(self.tmp.name, "probe-inside"), os.path.join(self.tmp.name, "probe-hold")
+        kit.write(hold, "1")
+        first, _ = self.flock_watch(p, "821-first", ["--probes", "1"], FLOCK_PAUSE=f".live|ex|{inside}|{hold}")
+        self.addCleanup(first.kill)
+        try:
+            self.wait_for(lambda: os.path.exists(inside) or first.poll() is not None, "the first probe did not start")
+            self.assertTrue(os.path.exists(inside), "the first probe did not reach its try at .live")
+            second, flocks = self.flock_watch(p, "821-second", ["--probes", "1"])
+            self.addCleanup(second.kill)
+            self.wait_for(lambda: self.flock_calls(flocks, ".probe") or second.poll() is not None,
+                          "the second probe did not start")
+            self.assertEqual([row[1:] for row in self.flock_calls(flocks, ".probe")[:1]], [("ex", "EAGAIN")],
+                             "the two probes did not cross at .probe")
+            self.assertEqual(self.flock_calls(flocks, ".live"), [], "the second probe tried .live beside the first")
+        finally:
+            os.remove(hold)
+        self.assertEqual([hits(first), hits(second)], [0, 0], "a probe took the other probe for a live run")
+        self.assertEqual({row[2] for row in self.flock_calls(flocks, ".live")} - {"ok"}, set(),
+                         "the second probe found .live busy")
+        # (b) and many checks at once, as they come
+        go = os.path.join(self.tmp.name, "probe-go")
+        code = (
+            "import importlib.util, os, sys, time\n"
+            "spec = importlib.util.spec_from_file_location('sg', sys.argv[1])\n"
+            "sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)\n"
+            "while not os.path.exists(sys.argv[3]): time.sleep(0.002)\n"
+            "hits = sum(1 for _ in range(3000) if sg.live_logged_run_desc(sys.argv[2], ['.']) is not None)\n"
+            "print(hits)\n"
+        )
+        sg_file = p.path("gauntlet/hooks/stop_gate.py")
+        procs = [subprocess.Popen([sys.executable, "-B", "-c", code, sg_file, state, go],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+        kit.write(go, "1")
+        counted = [hits(proc) for proc in procs]
+        self.assertEqual(counted, [0, 0], f"concurrent probes mistook each other for a live run: {counted}")
+
+    def test_822_run_logged_retries_busy_liveness_lock_up_to_two_seconds(self):
+        import fcntl
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        live_path = sg.live_run_lock_file(state, ".")
+        gate = os.path.join(self.tmp.name, "hold-822")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        # (a) the holder lets go when the run has been refused once - by that event, not by a timer: a run that
+        # does not try again never gets the lock, however fast or slow the machine is
+        with open(live_path, "w") as lock_f:
+            fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            run, flocks = self.flock_watch(
+                p, "822", ["--run-logged", "gauntletFast", "--log", os.path.join(self.tmp.name, "retry.log")],
+                GAUNTLET_SESSION_ID="s")
+            try:
+                self.wait_for(lambda: self.flock_calls(flocks, ".live") or run.poll() is not None,
+                              "the run did not reach the liveness file")
+                self.assertEqual([row[1:] for row in self.flock_calls(flocks, ".live")[:1]], [("sh", "EAGAIN")],
+                                 "the run was not refused the busy liveness file")
+                fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
+                self.wait_calls(p, 1)
+                before = len(self.calls(p))
+                r = self.stop_fast(p, first=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(len(self.calls(p)), before, "run lost liveness lock due to brief LOCK_EX at startup")
+                self.assertIn(f"pid {run.pid}", json.loads(r.stdout)["systemMessage"])
+            finally:
+                if os.path.exists(gate):
+                    os.remove(gate)
+                out, err = run.communicate(timeout=30)
+            self.assertEqual(run.returncode, 0, out + err)
+            self.assertEqual(self.flock_calls(flocks, ".live")[-1][1:], ("sh", "ok"))
+            self.assertNotIn("without liveness lock", err)
+        # (b) a holder that stays: the tries end when LIVE_LOCK_RETRY_S is out, the run goes on without the lock
+        # and says so
+        p.gradlew(green_gradlew(":"))
+        with open(live_path, "w") as lock_f:
+            fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            started = time.monotonic()
+            run2, flocks2 = self.flock_watch(
+                p, "822-out", ["--run-logged", "mutationGate", "--log", os.path.join(self.tmp.name, "busy-timeout.log")],
+                GAUNTLET_SESSION_ID="s")
+            out2, err2 = run2.communicate(timeout=60)
+            waited = time.monotonic() - started
+            self.assertEqual(run2.returncode, 0, out2 + err2)
+            tries = self.flock_calls(flocks2, ".live")
+            self.assertGreater(len(tries), 1, "the busy liveness file was tried once")
+            self.assertEqual({row[1:] for row in tries}, {("sh", "EAGAIN")})
+            self.assertGreaterEqual(waited, sg.LIVE_LOCK_RETRY_S)
+            # 11.9.2 (Astra 18): that was the lower limit alone, and by a clock that counts the start of Python and the
+            # Gradle of the run. The upper one is the time from the first try to the last, by the clock of the run:
+            # tries that go on for twice LIVE_LOCK_RETRY_S fail here
+            times = self.flock_times(flocks2, ".live")
+            self.assertGreaterEqual(times[-1] - times[0], sg.LIVE_LOCK_RETRY_S - 0.1)
+            self.assertLess(times[-1] - times[0], 1.5 * sg.LIVE_LOCK_RETRY_S, "the busy liveness file was tried for too long")
+            self.assertRegex(err2, r"(?m)^gauntlet: no lock on .*\.live \(busy after 2s\); "
+                                   r"running --run-logged without liveness lock$")
+
+    def test_823_liveness_lock_held_until_summary_flushed(self):
+        p = self.project()
+        paused = os.path.join(self.tmp.name, "paused-823")
+        hold = os.path.join(self.tmp.name, "hold-823")
+        kit.write(hold, "1")
+        log_path = os.path.join(self.tmp.name, "exit-hold.log")
+        driver = (
+            "import importlib.util, os, sys, time\n"
+            "spec = importlib.util.spec_from_file_location('sg', sys.argv[1])\n"
+            "sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)\n"
+            "real_out = sys.stdout\n"
+            "class GatedOut:\n"
+            "    summary = False\n"
+            "    def write(self, s):\n"
+            "        GatedOut.summary = GatedOut.summary or 'exit code:' in s\n"
+            "        return real_out.write(s)\n"
+            "    def flush(self):\n"
+            "        # the barrier stands on the flush that follows the summary: the line is written, not yet sent\n"
+            "        if GatedOut.summary and not os.path.exists(sys.argv[3]):\n"
+            "            open(sys.argv[3], 'w').write('1')\n"
+            "            while os.path.exists(sys.argv[4]): time.sleep(0.02)\n"
+            "        return real_out.flush()\n"
+            "sys.stdout = GatedOut()\n"
+            "sys.exit(sg.run_logged('mutationGate', sys.argv[2]))\n"
+        )
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean.update(PYTHONDONTWRITEBYTECODE="1", GAUNTLET_SESSION_ID="s")
+        proc = subprocess.Popen(
+            [sys.executable, "-B", "-c", driver, p.path("gauntlet/hooks/stop_gate.py"), log_path, paused, hold],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean,
+        )
+        try:
+            deadline = time.time() + 30
+            while not os.path.exists(paused) and time.time() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(os.path.exists(paused), "run_logged did not reach the flush of its summary")
+            r = self.hardener_fast(p)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("is still running", r.stderr)
+        finally:
+            if os.path.exists(hold):
+                os.remove(hold)
+            out, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, out + err)
+        self.assertTrue(out.rstrip("\n").endswith("exit code: 0"), out)
+
+    def test_824_turn_mark_live_pid_related_task_and_matching_session(self):
+        p = Project(os.path.join(self.tmp.name, "p824"))
+        p.gradlew(green_gradlew(":"))
+        env_file = os.path.join(self.tmp.name, "s1-env.sh")
+        s_env = {k: v for k, v in os.environ.items() if not k.startswith(("GAUNTLET_", "CLAUDE_"))}
+        s_env.update(CLAUDE_PROJECT_DIR=p.root, GAUNTLET_DOCKER="off", CLAUDE_ENV_FILE=env_file)
+        rs = subprocess.run(["bash", p.path("gauntlet/hooks/session_start.sh")], cwd=p.root,
+                            input='{"session_id": "s1"}', capture_output=True, text=True, env=s_env)
+        self.assertEqual(rs.returncode, 0, rs.stderr)
+        self.assertIn("GAUNTLET_SESSION_ID=s1", kit.read(env_file))
+        p.change()
+        # (a) green mutationGate stamp stays valid when unrelated gauntletFast is alive
+        self.assertEqual(self.logged(p, "mutationGate").returncode, 0)
+        gate = os.path.join(self.tmp.name, "hold-824")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        before_unrelated = len(self.calls(p))
+        # the run is given no session by the test: it has the one a command of the session gets - from the file the
+        # SessionStart hook wrote, read by the shell that starts the command
+        run = self.start_bg(p, "gauntletFast", "s1-fast.log", session=None, env_file=env_file)
+        try:
+            self.wait_calls(p, before_unrelated + 1)
+            turn = json.loads(kit.read(kit.stop_gate().stamp_turn_file(p.path(".git/gauntlet-hook"), ".")))
+            self.assertEqual((turn.get("pid"), turn.get("session")), (run.pid, "s1"),
+                             "the run did not get the session from the file the SessionStart hook wrote")
+            r_sub = self.hardener_fast(p)
+            self.assertEqual((r_sub.returncode, r_sub.stdout.strip(), len(self.calls(p))),
+                             (0, "", before_unrelated + 1), r_sub.stdout + r_sub.stderr)
+            # (b) session s1 releases; session s2 and terminal run without GAUNTLET_SESSION_ID run Gradle
+            p.gradlew(green_gradlew(":"))
+            c_before = len(self.calls(p))
+            r_s1 = self.stop_fast(p, first=True, session="s1")
+            self.assertEqual((r_s1.returncode, len(self.calls(p))), (0, c_before), r_s1.stdout + r_s1.stderr)
+            self.assertIn("You will be re-invoked", json.loads(r_s1.stdout)["systemMessage"])
+            r_s2 = self.stop_fast(p, first=True, session="s2")
+            self.assertEqual((r_s2.returncode, r_s2.stdout.strip()), (0, ""), r_s2.stdout + r_s2.stderr)
+            self.assertGreater(len(self.calls(p)), c_before, "other session s2 did not run Gradle")
+            # (c) live older run + dead newer pid in .turn -> Gradle, without dead pid details
+            dead = subprocess.Popen([sys.executable, "-c", "pass"])
+            dead.wait(timeout=10)
+            state = p.path(".git/gauntlet-hook")
+            kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int y = 9; }\n")
+            kit.write(kit.stop_gate().stamp_turn_file(state, "."),
+                      json.dumps({"pid": dead.pid, "task": "gauntletFast", "started": "23:59", "session": "s1"}))
+            c_dead = len(self.calls(p))
+            r_dead = self.stop_fast(p, first=True, session="s1")
+            self.assertEqual((r_dead.returncode, r_dead.stdout.strip()), (0, ""), r_dead.stdout + r_dead.stderr)
+            self.assertNotIn(str(dead.pid), r_dead.stdout + r_dead.stderr)
+            self.assertGreater(len(self.calls(p)), c_dead)
+            # (d) terminal run without GAUNTLET_SESSION_ID has no session in .turn -> Stop runs Gradle
+            kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int y = 10; }\n")
+            kit.write(kit.stop_gate().stamp_turn_file(state, "."),
+                      json.dumps({"pid": run.pid, "task": "gauntletFast", "started": "12:00"}))
+            c_nosid = len(self.calls(p))
+            r_nosid = self.stop_fast(p, first=True, session="s1")
+            self.assertEqual((r_nosid.returncode, r_nosid.stdout.strip()), (0, ""), r_nosid.stdout + r_nosid.stderr)
+            self.assertGreater(len(self.calls(p)), c_nosid)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    def test_825_main_stop_releases_at_most_three_times_per_tree_and_another_tree_starts_again(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-825")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        run = self.start_bg(p, "gauntletFast", "cap.log", session="s")
+        try:
+            self.wait_calls(p, 1)
+            p.gradlew(RED_GRADLEW.replace("exit 1", 'echo "$*" >> gradle-calls\nexit 1'))
+            c0 = len(self.calls(p))
+            for i in range(3):
+                r = self.stop_fast(p, first=(i == 0), session="s")
+                self.assertEqual((r.returncode, len(self.calls(p))), (0, c0), f"stop #{i+1}: {r.stdout}{r.stderr}")
+                self.assertIn("You will be re-invoked", json.loads(r.stdout)["systemMessage"])
+            r4_red = self.stop_fast(p, first=False, session="s")
+            self.assertEqual(r4_red.returncode, 2, r4_red.stdout + r4_red.stderr)
+            c_red = len(self.calls(p))
+            self.assertGreater(c_red, c0, "fourth Stop on same tree did not run Gradle")
+            # Editing the tree after RED (without any green result) starts the count again
+            kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int y = 11; }\n")
+            p.gradlew(green_gradlew(":"))
+            for i in range(3):
+                r = self.stop_fast(p, first=(i == 0), session="s")
+                self.assertEqual((r.returncode, len(self.calls(p))), (0, c_red), f"new-tree stop #{i+1}: {r.stdout}{r.stderr}")
+                self.assertIn("You will be re-invoked", json.loads(r.stdout)["systemMessage"])
+            r4_green = self.stop_fast(p, first=False, session="s")
+            self.assertEqual((r4_green.returncode, r4_green.stdout.strip()), (0, ""), r4_green.stdout + r4_green.stderr)
+            c_green = len(self.calls(p))
+            self.assertGreater(c_green, c_red)
+            # 11.1: the green Gradle of Stop #4 does not reopen the releases on the SAME tree - the fifth Stop goes
+            # the former way too, here by the green mark of this tree: silent, with no Gradle
+            r5 = self.stop_fast(p, first=True, session="s")
+            self.assertEqual((r5.returncode, r5.stdout.strip(), len(self.calls(p))), (0, "", c_green),
+                             r5.stdout + r5.stderr)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only directory")
+    def test_826_read_only_state_dir_on_hold_branch_falls_back_without_traceback(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-826")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        run = self.start_bg(p, "mutationGate", "ro.log", session="s")
+        state = p.path(".git/gauntlet-hook")
+        try:
+            self.wait_calls(p, 1)
+            p.gradlew(green_gradlew(":"))
+            c0 = len(self.calls(p))
+            os.chmod(state, 0o555)
+            self.addCleanup(os.chmod, state, 0o755)
+            r = self.hardener_fast(p)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertGreater(len(self.calls(p)), c0, "read-only state dir did not fall back to running Gradle")
+        finally:
+            os.chmod(state, 0o755)
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only directory")
+    def test_826_read_only_state_dir_on_release_branch_falls_back_without_traceback(self):
+        # 9.8.6: the same directory on the other branch - Stop of the main agent of the session whose run is alive.
+        # The release is counted in a file of that directory. Where the hook cannot make the lock of the count, and
+        # where it has the lock (left by an earlier release) but cannot make the count, it releases nothing: the
+        # former path - its own Gradle - with code 0 and no traceback.
+        for left in ("nothing", "the lock of the count"):
+            with self.subTest(left=left):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                self.switched_gradlew(p)
+                run, hold = self.held_run(p, "gauntletFast", "ro-main")
+                state = p.path(".git/gauntlet-hook")
+                count = os.path.join(state, "s-main.live-releases")
+                if left != "nothing":
+                    kit.write(count + ".lock", "")
+                calls = len(self.calls(p))
+                os.chmod(state, 0o555)
+                self.addCleanup(os.chmod, state, 0o755)
+                try:
+                    r = self.stop_fast(p, first=True, timeout=60)
+                finally:
+                    os.chmod(state, 0o755)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+                self.assertGreater(len(self.calls(p)), calls, "read-only state dir did not fall back to running Gradle")
+                self.assertFalse(os.path.exists(count), "a release was counted")
+                if left == "nothing":
+                    self.assertRegex(r.stderr, r"(?m)^gauntlet: no lock on the count of live releases \(")
+                self.assertEqual(self.finish(run, hold)[0], 0)
+
+    def test_861_marks_preserved_with_mtime_across_live_stop_hold_and_release(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-861")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        state = p.path(".git/gauntlet-hook")
+        agy_script = p.path("gauntlet/adapters/antigravity/agy_hooks.py")
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        marks = ("last-green-gauntletFast", "s-main.last-stop", "last-red-gauntletFast",
+                 "last-green-mutationGate", "s-h1.last-stop", "last-red-mutationGate", "c1-main.last-stop")
+        def agy_ws(cont):
+            return subprocess.run(
+                [sys.executable, "-I", "-B", agy_script, "stop", "--task", "gauntletFast", "--max-attempts", "1", "--timeout", "1"],
+                cwd=p.root, input=json.dumps({"hookEventName": "Stop", "conversationId": "c1", "cwd": p.root,
+                                              "workspacePaths": [p.root], "continuationActive": cont}),
+                capture_output=True, text=True, env=clean,
+            )
+        run = self.start_bg(p, "gauntlet", "marks.log", session="s")
+        try:
+            self.wait_calls(p, 1)
+            self.assertEqual(self.hardener_fast(p).returncode, 2)
+            self.assertEqual(self.hardener_fast(p).returncode, 2)
+            self.assertEqual(self.hardener_fast(p).returncode, 0)
+            self.assertEqual(json.loads(agy_ws(False).stdout).get("decision"), "continue")
+            self.assertEqual(json.loads(agy_ws(True).stdout), {})
+            for m in marks:
+                self.assertFalse(os.path.exists(os.path.join(state, m)), m)
+            past = time.time() - 120
+            snap = {}
+            for i, m in enumerate(marks):
+                mp = os.path.join(state, m)
+                kit.write(mp, f"seed-{i}\n")
+                os.utime(mp, (past, past))
+                snap[m] = (kit.read(mp), os.stat(mp).st_mtime_ns)
+            self.assertEqual(self.stop_fast(p, first=True, session="s").returncode, 0)
+            self.assertEqual(self.hardener_fast(p).returncode, 2)
+            self.assertEqual(self.hardener_fast(p).returncode, 2)
+            self.assertEqual(self.hardener_fast(p).returncode, 0)
+            self.assertEqual(json.loads(agy_ws(False).stdout).get("decision"), "continue")
+            self.assertEqual(json.loads(agy_ws(True).stdout), {})
+            for m in marks:
+                mp = os.path.join(state, m)
+                self.assertEqual((kit.read(mp), os.stat(mp).st_mtime_ns), snap[m], m)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    def test_862_agy_hardener_role_holds_with_manage_task_then_releases(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-862")
+        kit.write(gate, "1")
+        self.gated_gradlew(p, gate)
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        past = time.time() - 120
+        marks = ("last-green-mutationGate", "c1-hardener.last-stop", "last-red-mutationGate")
+        snap = {}
+        for i, m in enumerate(marks):
+            mp = os.path.join(state, m)
+            kit.write(mp, f"hd-{i}\n")
+            os.utime(mp, (past, past))
+            snap[m] = (kit.read(mp), os.stat(mp).st_mtime_ns)
+        agy_script = p.path("gauntlet/adapters/antigravity/agy_hooks.py")
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        def agy_hd(cont):
+            return subprocess.run(
+                [sys.executable, "-I", "-B", agy_script, "stop", "--agent", "hardener",
+                 "--task", "mutationGate", "--max-attempts", "2", "--timeout", "1"],
+                cwd=p.root, input=json.dumps({"hookEventName": "Stop", "conversationId": "c1", "cwd": p.root,
+                                              "workspacePaths": [p.root], "continuationActive": cont}),
+                capture_output=True, text=True, env=clean,
+            )
+        run = self.start_bg(p, "mutationGate", "agy-hd.log")
+        try:
+            self.wait_calls(p, 1)
+            for attempt, cont in ((1, False), (2, True)):
+                doc = json.loads(agy_hd(cont).stdout)
+                self.assertEqual(doc.get("decision"), "continue", doc)
+                self.assertIn(f"your --run-logged mutationGate (pid {run.pid}, started ", doc.get("reason", ""))
+                self.assertIn(f"wait for it with manage_task (status) before you end the turn (attempt {attempt}/2)",
+                              doc.get("reason", ""))
+                self.assertNotIn("exit code:", doc.get("reason", ""))
+            r3 = agy_hd(True)
+            self.assertEqual(json.loads(r3.stdout), {}, r3.stdout + r3.stderr)
+            note = kit.read(os.path.join(state, "agy-last-stop.txt"))
+            for needle in ("not checked yet", "Wait for the run to finish;", "NOT done"):
+                self.assertIn(needle, note)
+            for m in marks:
+                mp = os.path.join(state, m)
+                self.assertEqual((kit.read(mp), os.stat(mp).st_mtime_ns), snap[m], m)
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            run.communicate(timeout=30)
+
+    def test_863a_no_fcntl_runs_without_lock_and_stop_runs_gradle(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-863a")
+        once = os.path.join(self.tmp.name, "once-863a")
+        kit.write(gate, "1")
+        p.gradlew(green_gradlew(":").replace(
+            'echo "$*" >> gradle-calls\n',
+            f'echo "$*" >> gradle-calls\nif [ ! -e "{once}" ]; then touch "{once}"; '
+            f'while [ -e "{gate}" ]; do sleep 0.05; done; fi\n',
+            1,
+        ))
+        log_path = os.path.join(self.tmp.name, "nofcntl.log")
+        driver = (
+            "import importlib.util, sys\n"
+            "spec = importlib.util.spec_from_file_location('sg', sys.argv[1])\n"
+            "sg = importlib.util.module_from_spec(spec); spec.loader.exec_module(sg)\n"
+            "sg.fcntl = None\n"
+            "sys.exit(sg.run_logged('gauntletFast', sys.argv[2]))\n"
+        )
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean.update(PYTHONDONTWRITEBYTECODE="1", GAUNTLET_SESSION_ID="s")
+        proc = subprocess.Popen(
+            [sys.executable, "-B", "-c", driver, p.path("gauntlet/hooks/stop_gate.py"), log_path],
+            cwd=p.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean,
+        )
+        try:
+            self.wait_calls(p, 1)
+            before = len(self.calls(p))
+            r = self.stop_fast(p, first=True, session="s")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+            self.assertGreater(len(self.calls(p)), before, "run_logged with fcntl=None blocked Stop from running Gradle")
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            out, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 0, out + err)
+
+    def test_863b_killed_run_with_live_child_does_not_hold_lock(self):
+        p = self.project()
+        gate = os.path.join(self.tmp.name, "hold-863b")
+        pid_file = os.path.join(self.tmp.name, "child-863b.pid")
+        kit.write(gate, "1")
+        p.gradlew(green_gradlew(":").replace(
+            'echo "$*" >> gradle-calls\n',
+            f'echo "$*" >> gradle-calls\necho $$ > "{pid_file}"\nwhile [ -e "{gate}" ]; do sleep 0.05; done\n',
+            1,
+        ))
+        sg = kit.stop_gate()
+        state = p.path(".git/gauntlet-hook")
+        child_pid = None
+        run = self.start_bg(p, "gauntletFast", "kill863b.log", session="s")
+        try:
+            self.wait_calls(p, 1)
+            deadline = time.time() + 10
+            while not (os.path.exists(pid_file) and kit.read(pid_file).strip()) and time.time() < deadline:
+                time.sleep(0.02)
+            child_pid = int(kit.read(pid_file).strip())
+            with mock.patch.object(sg, "fcntl", None):
+                self.assertIsNone(sg.live_logged_run_desc(state, ["."]))
+            os.kill(run.pid, signal.SIGKILL)
+            run.wait(timeout=10)
+            for pipe in (run.stdout, run.stderr):
+                if pipe:
+                    pipe.close()
+            self.assertTrue(sg.pid_alive(child_pid), "child gradlew exited when parent was killed")
+            dfd = os.open(state, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                busy = (errno.EACCES, errno.EAGAIN, getattr(errno, "EWOULDBLOCK", errno.EAGAIN))
+                self.assertFalse(sg._probe_module_live(dfd, state, ".", busy), "child inherited liveness flock")
+            finally:
+                os.close(dfd)
+            p.gradlew(green_gradlew(":"))
+            before = len(self.calls(p))
+            r = self.stop_fast(p, first=True, session="s")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+            self.assertGreater(len(self.calls(p)), before, "killed run with live child skipped Gradle")
+            self.assertTrue(sg.pid_alive(child_pid), "child gradlew exited before Stop finished")
+        finally:
+            if os.path.exists(gate):
+                os.remove(gate)
+            if run.poll() is None:
+                run.kill()
+                run.wait(timeout=10)
+            if child_pid is not None:
+                end = time.time() + 10
+                while sg.pid_alive(child_pid) and time.time() < end:
+                    time.sleep(0.02)
+                if sg.pid_alive(child_pid):
+                    os.kill(child_pid, signal.SIGKILL)
+
+
+    # ---- contract of revision 4.22.0, section 9: fixes after the second round of review ----
+
+    def test_912_overlapping_stops_of_one_session_get_1_2_3_and_the_former_path(self):
+        # 9.1.2 (Astra 2): the count was read and written with no lock, so Stop events of one session that overlap
+        # all got the same number. Four of them now get 1, 2, 3 and the former path.
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)      # a former green mark: the former path is a silent 0
+        run, hold = self.held_run(p, "gauntlet", "full-912")
+        calls = len(self.calls(p))
+        ready, arrived = self.subdir("ready-912"), self.subdir("arrived-912")
+        go = os.path.join(self.tmp.name, "go-912")
+        event = kit.write(os.path.join(self.tmp.name, "event-912.json"),
+                          json.dumps({"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False}))
+        env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        env.update(CLAUDE_PROJECT_DIR=p.root, PYTHONDONTWRITEBYTECODE="1")
+        stops = []
+        for _ in range(4):
+            with open(event) as stdin:
+                stops.append(subprocess.Popen(
+                    [sys.executable, "-B", "-c", OVERLAPPING_STOP, p.path("gauntlet/hooks/stop_gate.py"),
+                     ready, arrived, go, "4"],
+                    cwd=p.root, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env))
+        try:
+            deadline = time.time() + 30
+            while len(os.listdir(ready)) < 4 and time.time() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(len(os.listdir(ready)), 4, "the four Stop hooks did not start")
+        finally:
+            kit.write(go, "1")
+            said = [s.communicate(timeout=60) for s in stops]
+        self.assertEqual([s.returncode for s in stops], [0, 0, 0, 0], said)
+        numbers = [self.release_number(out) for out, _ in said]
+        self.assertEqual(sorted(numbers, key=lambda n: (n is None, n)), [1, 2, 3, None], said)
+        self.assertEqual(self.releases(p), 3)
+        self.assertEqual(len(self.calls(p)), calls, "a Stop started Gradle beside the live run")
+        self.finish(run, hold)
+
+
+    def test_921_a_holder_of_the_probe_file_from_outside_does_not_hang_the_hook(self):
+        # 9.2.1 (Fable 3): the probe waited for .probe with a blocking LOCK_EX. Any process may hold that file, and
+        # then Stop and SubagentStop did not answer until the hook's timeout - the turn ended with no check at all.
+        # Now the lock is asked for without waiting and tried again for 2 s; after that the hook goes its former way
+        # - no look at .live, its own Gradle beside the live run - and stderr says why.
+        import fcntl
+        for kind in ("LOCK_SH", "LOCK_EX"):
+            for hook in ("Stop", "SubagentStop"):
+                with self.subTest(holder=kind, hook=hook):
+                    self.tmp = tempfile.TemporaryDirectory()
+                    self.addCleanup(self.tmp.cleanup)
+                    p = self.project()
+                    self.switched_gradlew(p)
+                    run, hold = self.held_run(p, "gauntlet", "full-921")     # .probe is there, .live is held
+                    probe = self.probe_file(p)
+                    fd = os.open(probe, os.O_RDWR)
+                    self.addCleanup(os.close, fd)
+                    fcntl.flock(fd, getattr(fcntl, kind))
+                    calls = len(self.calls(p))
+                    started = time.monotonic()
+                    code, out, err, flocks = self.watched_hook(p, hook, "921")
+                    waited = time.monotonic() - started
+                    self.assertEqual((code, out.strip()), (0, ""), out + err)
+                    self.assertGreater(len(self.calls(p)), calls, "the hook did not run Gradle itself")
+                    tries = self.flock_calls(flocks, ".probe")
+                    self.assertGreater(len(tries), 1, "the probe lock was not tried again")
+                    self.assertEqual(set(tries), {(os.path.basename(probe), "ex", "EAGAIN")})
+                    self.assertGreaterEqual(waited, 2.0)
+                    # 11.9.2 (Astra 18): the upper limit as well, by the clock of the hook - from its first try of
+                    # the file to its last; the start of Python and the hook's own Gradle are not in it
+                    limit = kit.stop_gate().LIVE_LOCK_RETRY_S
+                    times = self.flock_times(flocks, ".probe")
+                    self.assertGreaterEqual(times[-1] - times[0], limit - 0.1)
+                    self.assertLess(times[-1] - times[0], 1.5 * limit, "the busy probe file was tried for too long")
+                    self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
+                    self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} "
+                                          r"\(busy after 2s\): ")
+                    self.finish(run, hold)
+
+    def test_921_the_probe_lock_is_tried_again_until_its_holder_lets_go(self):
+        # ... and "tried again": a probe that found .probe taken - by another probe; here by the test, until the hook
+        # has been refused once - still gets it within the 2 s and sees the live run.
+        import fcntl
+        p = self.project()
+        self.switched_gradlew(p)
+        run, hold = self.held_run(p, "gauntlet", "full-921-again")
+        fd = os.open(self.probe_file(p), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        calls = len(self.calls(p))
+        stop, flocks = self.flock_watch(p, "921-again", ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1"],
+                                        event={"session_id": "s", "hook_event_name": "Stop", "stop_hook_active": False})
+        try:
+            deadline = time.time() + 10
+            while not self.flock_calls(flocks, ".probe") and time.time() < deadline:
+                time.sleep(0.002)
+            refused = self.flock_calls(flocks, ".probe")
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            out, err = stop.communicate(timeout=30)
+        self.assertEqual([row[1:] for row in refused[:1]], [("ex", "EAGAIN")], "the hook waited for the probe lock")
+        self.assertEqual((stop.returncode, self.release_number(out), len(self.calls(p))), (0, 1, calls), out + err)
+        self.assertEqual(self.flock_calls(flocks, ".probe")[-1][1:], ("ex", "ok"))
+        self.assertEqual(err, "")
+        self.finish(run, hold)
+
+    def test_922_a_probe_file_the_hook_cannot_lock_means_the_former_path_without_a_look_at_live(self):
+        # 9.2.2: where .probe is a link (not opened: O_NOFOLLOW), a directory or a fifo (no regular file), the probe
+        # went on to .live without the lock that keeps two probes apart - and released the turn by what it saw.
+        for what in ("link", "directory", "fifo"):
+            with self.subTest(probe=what):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                self.switched_gradlew(p)
+                run, hold = self.held_run(p, "gauntlet", "full-922")
+                probe = self.probe_file(p)
+                os.remove(probe)
+                if what == "link":
+                    os.symlink(kit.write(os.path.join(self.tmp.name, "elsewhere.probe"), ""), probe)
+                elif what == "directory":
+                    os.mkdir(probe)
+                else:
+                    os.mkfifo(probe)
+                calls = len(self.calls(p))
+                code, out, err, flocks = self.watched_hook(p, "Stop", "922")
+                self.assertEqual((code, out.strip()), (0, ""), out + err)
+                self.assertGreater(len(self.calls(p)), calls, "the hook did not run Gradle itself")
+                self.assertEqual([row for row in self.flock_calls(flocks) if row[0].endswith((".probe", ".live"))], [],
+                                 "the hook locked .probe or .live")
+                self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} \(")
+                self.finish(run, hold)
+
+
+    def test_931_only_a_busy_liveness_file_is_tried_again(self):
+        # 9.3.1 (Astra 6): EACCES stood among the errors of a busy file. A liveness file the run may not lock cost it
+        # the whole 2 s of tries, and stderr said "busy after 2s". Only EAGAIN and EWOULDBLOCK are a holder that may
+        # go; any other error is one try, the run goes on without the lock, and stderr gives the error.
+        for name in ("EACCES", "EIO", "ENOLCK"):
+            with self.subTest(error=name):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                log = os.path.join(self.tmp.name, "no-lock.log")
+                run, flocks = self.flock_watch(p, "931", ["--run-logged", "gauntletFast", "--log", log],
+                                               refuse=f".live:sh:{name}", GAUNTLET_SESSION_ID="s")
+                out, err = run.communicate(timeout=60)
+                self.assertEqual(run.returncode, 0, out + err)
+                self.assertEqual([row[1:] for row in self.flock_calls(flocks, ".live")], [("sh", name)],
+                                 "the liveness lock was tried again after an error that is no busy file")
+                self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*\.live \({re.escape(os.strerror(getattr(errno, name)))}\); "
+                                      r"running --run-logged without liveness lock$")
+                self.assertNotIn("busy after", err)
+                # the run held nothing: the gate takes its green stamp like that of any finished run
+                calls = len(self.calls(p))
+                r = self.stop_fast(p, first=True)
+                self.assertEqual((r.returncode, len(self.calls(p))), (0, calls), r.stdout + r.stderr)
+
+    def test_932_a_pid_no_process_can_have_is_no_live_run(self):
+        # 9.3.2 (Astra 5): the turn mark is a file anyone can write, and os.kill raises OverflowError for a number
+        # that fits no pid: the hook died with a traceback before the gate (exit code 1 - the turn ends unchecked).
+        # Such a number is no live process: the former path.
+        import fcntl
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        before = len(self.calls(p))
+        with open(sg.live_run_lock_file(state, "."), "w") as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_SH)               # a holder of the liveness file there is
+            for pid in (2 ** 31, 2 ** 32, 2 ** 64, 10 ** 30):
+                with self.subTest(pid=pid):
+                    self.assertFalse(sg.pid_alive(pid))
+                    kit.write(sg.stamp_turn_file(state, "."),
+                              json.dumps({"pid": pid, "task": "gauntletFast", "started": "12:00", "session": "s"}))
+                    for hook in (self.stop_fast, self.hardener_fast):
+                        r = hook(p, timeout=60)
+                        self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+                        self.assertNotIn("Traceback", r.stderr)
+        self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
+
+    def test_1191_a_pid_os_kill_refuses_with_a_value_error_is_no_live_run(self):
+        # 11.9.1 (Astra 17): every number of the test above makes os.kill raise OverflowError, and pid_alive() names
+        # a second exception - with ValueError taken out of it that test stayed green. Here os.kill raises ValueError
+        # for the pid of the mark, a pid of a live process: the answer is "no process", and the hook goes its
+        # former way - no traceback, its own Gradle.
+        import fcntl
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        self.assertTrue(sg.pid_alive(os.getpid()))
+        with mock.patch.object(sg.os, "kill", side_effect=ValueError("no pid of a process")) as kill:
+            self.assertFalse(sg.pid_alive(os.getpid()))
+            kill.assert_called_once_with(os.getpid(), 0)
+        with open(sg.live_run_lock_file(state, "."), "w") as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_SH)               # a holder of the liveness file there is
+            kit.write(sg.stamp_turn_file(state, "."),
+                      json.dumps({"pid": os.getpid(), "task": "gauntletFast", "started": "12:00", "session": "s"}))
+            # the control: to the Stop of the session this mark and this holder are a live run - a release, no Gradle
+            before = len(self.calls(p))
+            code, out, err, _ = self.watched_hook(p, "Stop", "1191-live", wait=120)
+            self.assertEqual((code, self.release_number(out), len(self.calls(p))), (0, 1, before), out + err)
+            # ... and with os.kill that raises ValueError for the pid it is none: the former path
+            for hook in ("Stop", "SubagentStop"):
+                with self.subTest(hook=hook):
+                    before = len(self.calls(p))
+                    code, out, err, _ = self.watched_hook(p, hook, "1191-" + hook, wait=120, KILL_RAISES="ValueError")
+                    self.assertEqual((code, out.strip()), (0, ""), out + err)
+                    self.assertNotIn("Traceback", err)
+                    self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
+
+
+    # ---- contract of revision 4.22.0, section 11: fixes after the third round of review ----
+
+    def count_file(self, p, session="s"):
+        return os.path.join(p.root, ".git", "gauntlet-hook", session + "-main.live-releases")
+
+    def test_111_no_green_result_reopens_the_three_releases(self):
+        # 11.1 (Astra 1-4, decision 1 of the owner; in place of 9.1.1 and 9.1.3): the releases are counted by session
+        # and tree, and only another tree starts the count again. A green result of any kind - the stamp of a
+        # --run-logged the gate takes, the gate's own green Gradle, a former last-stop or last-green - leaves the
+        # count: the next Stop beside a live run on the same tree gets the next number, and after the third the gate
+        # goes its former way. (A green result used to end the count, and each way of ending it had a race.)
+        for kind in ("the stamp of a run", "the Gradle of the hook", "a former last-stop", "a former last-green"):
+            with self.subTest(green=kind):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                red = self.switched_gradlew(p)
+                state = p.path(".git/gauntlet-hook")
+                numbers = []
+                if kind.startswith("a former"):
+                    self.assertEqual(p.stop(first=True).returncode, 0)      # the gate's own green gauntletFast
+                else:
+                    own = kind == "the Gradle of the hook"
+                    run1, hold1 = self.held_run(p, "gauntletFast", "first-111")
+                    r = self.stop_fast(p, first=True)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    numbers.append(self.release_number(r))
+                    if own:
+                        kit.write(red, "1")                                  # the run ends red: no stamp
+                    self.assertEqual(self.finish(run1, hold1)[0], int(own))
+                    if own:
+                        os.remove(red)
+                    self.assertEqual(len(self.stamps(p)), int(not own))
+                    calls = len(self.calls(p))
+                    r = self.stop_fast(p, first=False, timeout=60)           # no run is alive: the green result
+                    self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+                    self.assertEqual(len(self.calls(p)) > calls, own, "the stamp is taken, Gradle runs without one")
+                    self.assertEqual(kit.read(os.path.join(state, "s-main.last-stop")).split("|")[2:], ["ok"])
+                run, hold = self.held_run(p, "gauntlet", "full-111")
+                calls = len(self.calls(p))
+                for i in range(len(numbers), 5):
+                    if kind == "a former last-green" and os.path.exists(os.path.join(state, "s-main.last-stop")):
+                        os.remove(os.path.join(state, "s-main.last-stop"))
+                    r = self.stop_fast(p, first=(i == 0))
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    numbers.append(self.release_number(r))
+                self.assertEqual(numbers, [1, 2, 3, None, None], "a green result reopened the releases")
+                self.assertEqual(len(self.calls(p)), calls, "the hook started Gradle beside the live run")
+                self.assertEqual(self.releases(p), 3)
+                self.finish(run, hold)
+
+    def test_111_another_tree_starts_the_count_again(self):
+        # ... by session and tree: after three releases on one tree the gate goes its former way there, and on
+        # another tree the count starts with "release 1/3"
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)      # a green mark of this tree: the former path is a silent 0
+        run, hold = self.held_run(p, "gauntlet", "full-111-tree")
+        calls = len(self.calls(p))
+        self.three_releases(p)
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+        kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int other; }\n")
+        for n in (1, 2):
+            r = self.stop_fast(p, first=False)
+            self.assertEqual((r.returncode, self.release_number(r)), (0, n), r.stdout + r.stderr)
+        self.assertEqual(len(self.calls(p)), calls, "the hook started Gradle beside the live run")
+        self.finish(run, hold)
+
+    def test_111_the_end_of_a_run_leaves_the_count_as_it_is(self):
+        # 11.1: the end of a run does not touch the count - green or red, the file is the same byte for byte and is
+        # not written again. (The green end of a run of the session used to remove it; the next run on the same tree
+        # then was released as the first again.) On this tree the three releases are spent: the next Stop checks the
+        # tree the usual way - here with its own Gradle, the new run has taken the stamp aside.
+        for end in ("green", "red"):
+            with self.subTest(end=end):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                red = self.switched_gradlew(p)
+                run, hold = self.held_run(p, "gauntletFast", "end-111")
+                self.three_releases(p)
+                count = self.count_file(p)
+                before = (kit.read(count), os.stat(count).st_mtime_ns)
+                if end == "red":
+                    kit.write(red, "1")
+                self.assertEqual(self.finish(run, hold)[0], int(end == "red"))
+                self.assertEqual(len(self.stamps(p)), int(end == "green"))
+                self.assertTrue(os.path.exists(count), "the end of the run removed the count")
+                self.assertEqual((kit.read(count), os.stat(count).st_mtime_ns), before)
+                if end == "red":
+                    os.remove(red)
+                run2, hold2 = self.held_run(p, "gauntlet", "next-111")
+                calls = len(self.calls(p))
+                r = self.stop_fast(p, first=True, timeout=60)
+                self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+                self.assertGreater(len(self.calls(p)), calls, "the fourth Stop on this tree did not run Gradle itself")
+                self.assertEqual(self.releases(p), 3)
+                self.finish(run2, hold2)
+
+    def test_111_a_count_of_the_earlier_revision_is_the_count_of_its_tree(self):
+        # 11.1: the count is {"tree", "count"}. The earlier revision kept "since", "task" and "modules" beside them,
+        # for the reset alone: such a file reads as the count of its tree, and the next release writes the two fields.
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)      # a green mark: the former path is a silent 0
+        run, hold = self.held_run(p, "gauntlet", "full-111-old")
+        r = self.stop_fast(p, first=True)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
+        count = self.count_file(p)
+        doc = json.loads(kit.read(count))
+        self.assertEqual(sorted(doc), ["count", "tree"], "the count keeps what only the reset needed")
+        earlier = {"since": 1765000000000000000, "task": "gauntletFast", "modules": ["."]}
+        kit.write(count, json.dumps({"tree": doc["tree"], "count": 2, **earlier}))
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 3), r.stdout + r.stderr)
+        self.assertEqual(json.loads(kit.read(count)), {"tree": doc["tree"], "count": 3})
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+        # ... and the count of another tree is no count of this one
+        kit.write(count, json.dumps({"tree": "0" * 64, "count": 3, **earlier}))
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
+        self.assertEqual(json.loads(kit.read(count)), {"tree": doc["tree"], "count": 1})
+        self.finish(run, hold)
+
+    def test_112_the_look_at_all_the_builds_has_one_time(self):
+        # 11.2 (Astra 5): every build the change touched had its own LIVE_LOCK_RETRY_S for the .probe file, so a
+        # holder of those files from outside kept Stop waiting 2 s for each build. The look at all the builds has one
+        # such time now: when it is out, the builds that are left are not looked at - their .probe is not tried -,
+        # the gate goes its former way, and stderr names them.
+        import fcntl
+        p = self.two_builds()
+        p.change()
+        kit.write(os.path.join(p.root, "b", "src/main/java/x/Port.java"), "package x; class Port { int a; }\n")
+        sg = kit.stop_gate()
+        state = os.path.join(p.root, ".git", "gauntlet-hook")
+        for module in ("a", "b"):
+            fd = os.open(sg.live_probe_lock_file(state, module), os.O_RDWR | os.O_CREAT, 0o600)
+            self.addCleanup(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)                           # a holder from outside, of both
+        calls = (len(self.calls(p)), len(self.calls(p, "b/")))
+        stop, flocks = self.flock_watch(p, "112", ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"],
+                                        event={"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False})
+        out, err = stop.communicate(timeout=120)
+        self.assertEqual((stop.returncode, out.strip()), (0, ""), out + err)
+        self.assertGreater(len(self.calls(p)), calls[0], "the hook did not run Gradle itself in a")
+        self.assertGreater(len(self.calls(p, "b/")), calls[1], "the hook did not run Gradle itself in b")
+        tries = self.flock_calls(flocks, ".probe")
+        self.assertGreater(len(tries), 1, "the probe lock was not tried again")
+        self.assertEqual({row[1:] for row in tries}, {("ex", "EAGAIN")})
+        self.assertEqual(len({row[0] for row in tries}), 1, "the second build was looked at after the time was out")
+        times = self.flock_times(flocks, ".probe")
+        waited = times[-1] - times[0]
+        self.assertGreaterEqual(waited, sg.LIVE_LOCK_RETRY_S - 0.1)
+        self.assertLess(waited, 1.5 * sg.LIVE_LOCK_RETRY_S, "the look at two builds took more than one LIVE_LOCK_RETRY_S")
+        self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
+        self.assertRegex(err, r"(?m)^gauntlet: no lock on .*\.probe \(busy after 2s\): ")
+        self.assertRegex(err, r"(?m)^gauntlet: the 2s to look for a live --run-logged are out: not looked for in [ab]$")
+
+    def test_113_the_release_says_what_the_gate_does_after_the_third_and_promises_no_gradle(self):
+        # 11.3 (Astra 6): the release said "after 3 stops the gate runs Gradle itself". It does not always: after
+        # three releases on a tree the gate checks that tree the usual way - a green result of the tree counts, and
+        # only without one the gate runs Gradle. Here the tree has the green mark of the gate's earlier run: the
+        # fourth Stop is silent and starts no Gradle. The message says what the gate does.
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)          # the gate's own green gauntletFast
+        run, hold = self.held_run(p, "gauntlet", "full-113")
+        calls = len(self.calls(p))
+        for n in (1, 2, 3):
+            r = self.stop_fast(p, first=(n == 1))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            message = json.loads(r.stdout)["systemMessage"]
+            self.assertIn(f"is still running (release {n}/3 on this tree; after 3 releases the gate checks the tree as "
+                          f"usual: a green result of this tree counts, otherwise the gate runs Gradle itself): its "
+                          f"result is not checked yet. You will be re-invoked when it ends; ", message)
+            self.assertNotIn("after 3 stops", message)
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, r.stdout.strip(), len(self.calls(p))), (0, "", calls), r.stdout + r.stderr)
+        self.finish(run, hold)
+
+    def test_114_a_liveness_file_that_does_not_open_is_named_in_stderr(self):
+        # 11.4 (Astra 7): the run said why it works without the liveness lock only when flock failed. A .live that
+        # does not open - a link (O_NOFOLLOW), a directory - or opens and is no regular file (a fifo) left it without
+        # the lock and without a word. stderr gives the reason now, in the line a busy file gets; the run goes on and
+        # ends with the code of Gradle.
+        sg = kit.stop_gate()
+        reasons = {"link": os.strerror(errno.ELOOP), "directory": os.strerror(errno.EISDIR), "fifo": "not a regular file"}
+        for what, reason in reasons.items():
+            for code in (0, 1):
+                with self.subTest(live=what, gradle=code):
+                    self.tmp = tempfile.TemporaryDirectory()
+                    self.addCleanup(self.tmp.cleanup)
+                    p = self.project()
+                    red = self.switched_gradlew(p)
+                    if code:
+                        kit.write(red, "1")
+                    state = p.path(".git/gauntlet-hook")
+                    os.makedirs(state, exist_ok=True)
+                    live = sg.live_run_lock_file(state, ".")
+                    if what == "link":
+                        os.symlink(kit.write(os.path.join(self.tmp.name, "elsewhere.live"), ""), live)
+                    elif what == "directory":
+                        os.mkdir(live)
+                    else:
+                        os.mkfifo(live)
+                    run = self.start_bg(p, "gauntletFast", "no-live.log")
+                    out, err = run.communicate(timeout=60)
+                    self.assertEqual(run.returncode, code, out + err)
+                    self.assertTrue(out.rstrip("\n").endswith(f"exit code: {code}"), out)
+                    self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(live))} "
+                                          rf"\({re.escape(reason)}\); running --run-logged without liveness lock$")
+                    self.assertNotIn("Traceback", err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes a read-only directory")
+    def test_114_a_liveness_file_the_run_cannot_make_is_named_in_stderr(self):
+        # ... and the case of the finding: a state directory the run cannot write, with no .live in it yet
+        p = self.project()
+        self.switched_gradlew(p)
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        self.assertEqual([n for n in os.listdir(state) if n.endswith(".live")], [])
+        os.chmod(state, 0o555)
+        self.addCleanup(os.chmod, state, 0o755)
+        try:
+            run = self.start_bg(p, "gauntletFast", "ro-live.log")
+            out, err = run.communicate(timeout=60)
+        finally:
+            os.chmod(state, 0o755)
+        self.assertEqual(run.returncode, 0, out + err)
+        self.assertEqual([n for n in os.listdir(state) if n.endswith(".live")], [])
+        self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*\.live \({re.escape(os.strerror(errno.EACCES))}\); "
+                              r"running --run-logged without liveness lock$")
+        self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":

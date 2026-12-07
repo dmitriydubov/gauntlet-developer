@@ -3199,7 +3199,7 @@ class LiveLoggedRun(StampCase):
                 os.remove(gate)
             run.communicate(timeout=30)
 
-    def test_825_main_stop_releases_at_most_three_times_per_tree_and_resets(self):
+    def test_825_main_stop_releases_at_most_three_times_per_tree_and_another_tree_starts_again(self):
         p = self.project()
         gate = os.path.join(self.tmp.name, "hold-825")
         kit.write(gate, "1")
@@ -3217,7 +3217,7 @@ class LiveLoggedRun(StampCase):
             self.assertEqual(r4_red.returncode, 2, r4_red.stdout + r4_red.stderr)
             c_red = len(self.calls(p))
             self.assertGreater(c_red, c0, "fourth Stop on same tree did not run Gradle")
-            # Editing the tree after RED (without any green result) resets the counter
+            # Editing the tree after RED (without any green result) starts the count again
             kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int y = 11; }\n")
             p.gradlew(green_gradlew(":"))
             for i in range(3):
@@ -3228,11 +3228,11 @@ class LiveLoggedRun(StampCase):
             self.assertEqual((r4_green.returncode, r4_green.stdout.strip()), (0, ""), r4_green.stdout + r4_green.stderr)
             c_green = len(self.calls(p))
             self.assertGreater(c_green, c_red)
-            # Green result on Stop #4 reset the counter even on the SAME tree
-            r_green_reset = self.stop_fast(p, first=True, session="s")
-            self.assertEqual((r_green_reset.returncode, len(self.calls(p))), (0, c_green),
-                             r_green_reset.stdout + r_green_reset.stderr)
-            self.assertIn("You will be re-invoked", json.loads(r_green_reset.stdout)["systemMessage"])
+            # 11.1: the green Gradle of Stop #4 does not reopen the releases on the SAME tree - the fifth Stop goes
+            # the former way too, here by the green mark of this tree: silent, with no Gradle
+            r5 = self.stop_fast(p, first=True, session="s")
+            self.assertEqual((r5.returncode, r5.stdout.strip(), len(self.calls(p))), (0, "", c_green),
+                             r5.stdout + r5.stderr)
         finally:
             if os.path.exists(gate):
                 os.remove(gate)
@@ -3483,34 +3483,6 @@ class LiveLoggedRun(StampCase):
 
     # ---- contract of revision 4.22.0, section 9: fixes after the second round of review ----
 
-    def test_911_a_former_green_mark_does_not_reopen_the_three_releases(self):
-        # 9.1.1 (Astra 1): at step 8 the tree is the one gauntletFast was green on. After three releases the fourth
-        # Stop left by that former mark - and wiped the count on its way out, so the fifth read "release 1/3" again
-        # with no new result. Only a new green result ends the count; a former last-green or last-stop does not.
-        for name, without_stop_mark in (("last-stop says ok", False), ("last-green alone", True)):
-            with self.subTest(early_exit=name):
-                self.tmp = tempfile.TemporaryDirectory()
-                self.addCleanup(self.tmp.cleanup)
-                p = self.project()
-                self.switched_gradlew(p)
-                self.assertEqual(p.stop(first=True).returncode, 0)          # the gate's own green gauntletFast
-                state = p.path(".git/gauntlet-hook")
-                green_before = kit.read(os.path.join(state, "last-green-gauntletFast"))
-                run, hold = self.held_run(p, "gauntlet", "full-911")
-                calls = len(self.calls(p))
-                numbers = []
-                for i in range(5):
-                    if without_stop_mark and os.path.exists(os.path.join(state, "s-main.last-stop")):
-                        os.remove(os.path.join(state, "s-main.last-stop"))
-                    r = self.stop_fast(p, first=(i == 0))
-                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                    numbers.append(self.release_number(r))
-                self.assertEqual(numbers, [1, 2, 3, None, None], "a former green mark reopened the releases")
-                self.assertEqual(len(self.calls(p)), calls, "the hook started Gradle beside the live run")
-                self.assertEqual(kit.read(os.path.join(state, "last-green-gauntletFast")), green_before)
-                self.assertEqual(self.releases(p), 3)
-                self.finish(run, hold)
-
     def test_912_overlapping_stops_of_one_session_get_1_2_3_and_the_former_path(self):
         # 9.1.2 (Astra 2): the count was read and written with no lock, so Stop events of one session that overlap
         # all got the same number. Four of them now get 1, 2, 3 and the former path.
@@ -3545,115 +3517,6 @@ class LiveLoggedRun(StampCase):
         self.assertEqual(sorted(numbers, key=lambda n: (n is None, n)), [1, 2, 3, None], said)
         self.assertEqual(self.releases(p), 3)
         self.assertEqual(len(self.calls(p)), calls, "a Stop started Gradle beside the live run")
-        self.finish(run, hold)
-
-    def test_913_the_end_of_a_green_run_ends_the_count_by_the_builds_the_change_touched(self):
-        # 9.1.3 (Astra 3): module=a,b and a change of a alone. The end of the green run of a asked for green stamps
-        # of every build of the repository; b has none and needs none, the count stayed at three, and the first Stop
-        # of the next run started Gradle beside it.
-        p = self.two_builds()
-        p.change()                                                           # a/src/...: b is untouched
-        run1, hold1 = self.held_run(p, "gauntletFast", "a-1", session="s2", module="a")
-        self.three_releases(p, session="s2")
-        self.assertEqual(self.finish(run1, hold1)[0], 0)
-        self.assertIsNone(self.releases(p, "s2"), "the green end of the run of a left the count")
-        run2, hold2 = self.held_run(p, "gauntlet", "a-2", session="s2", module="a")
-        calls = (len(self.calls(p)), len(self.calls(p, "b/")))
-        r = self.stop_fast(p, first=True, session="s2")
-        self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
-        self.assertEqual((len(self.calls(p)), len(self.calls(p, "b/"))), calls,
-                         "the hook started Gradle beside the live run")
-        self.finish(run2, hold2)
-
-    def test_913_a_build_the_change_touched_without_a_green_stamp_keeps_the_count(self):
-        # ... and the other way round: b is changed too and has no green result. The green end of the run of a is no
-        # green result of the session's change, the count stays, and the next Stop goes the former way.
-        p = self.two_builds()
-        p.change()
-        kit.write(os.path.join(p.root, "b", "src/main/java/x/Port.java"), "package x; class Port { int a; }\n")
-        run1, hold1 = self.held_run(p, "gauntletFast", "ab-1", session="s2", module="a")
-        self.three_releases(p, session="s2")
-        self.assertEqual(self.finish(run1, hold1)[0], 0)
-        self.assertEqual(self.releases(p, "s2"), 3)
-        run2, hold2 = self.held_run(p, "gauntletFast", "ab-2", session="s2", module="a")
-        calls_b = len(self.calls(p, "b/"))
-        r = self.stop_fast(p, first=True, session="s2", timeout=60)
-        self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
-        self.assertGreater(len(self.calls(p, "b/")), calls_b, "the fourth Stop did not run Gradle itself")
-        self.finish(run2, hold2)
-
-    def test_914_the_end_of_a_green_run_ends_the_count(self):
-        # 9.1.4 (Fable 7a), one test per way the count ends and per way it must not. Here: three releases, the run
-        # ends green, and the next run on the same tree is released as the first again - with no Stop in between
-        # that could have taken the stamp.
-        p = self.project()
-        self.switched_gradlew(p)
-        run1, hold1 = self.held_run(p, "gauntletFast", "fast-914")
-        self.three_releases(p)
-        self.assertEqual(self.finish(run1, hold1)[0], 0)
-        self.assertIsNone(self.releases(p))
-        run2, hold2 = self.held_run(p, "gauntlet", "full-914")
-        calls = len(self.calls(p))
-        r = self.stop_fast(p, first=True)
-        self.assertEqual((r.returncode, self.release_number(r), len(self.calls(p))), (0, 1, calls), r.stdout + r.stderr)
-        self.finish(run2, hold2)
-
-    def test_914_a_red_end_keeps_the_count_and_a_stamp_the_gate_takes_ends_it(self):
-        p = self.project()
-        red = self.switched_gradlew(p)
-        run1, hold1 = self.held_run(p, "gauntletFast", "red-914")
-        self.three_releases(p)
-        kit.write(red, "1")
-        self.assertEqual(self.finish(run1, hold1)[0], 1)                     # red: no stamp, no new result
-        self.assertEqual((self.stamps(p), self.releases(p)), ([], 3))
-        run2, hold2 = self.held_run(p, "gauntletFast", "after-red-914")
-        r = self.stop_fast(p, first=True, timeout=60)
-        # the count is still three: the former path, and the gate's own Gradle is red
-        self.assertEqual((r.returncode, self.release_number(r)), (2, None), r.stdout + r.stderr)
-        self.assertIn("is RED (attempt 1/3)", r.stderr)
-        self.assertEqual(self.finish(run2, hold2)[0], 1)
-        self.assertEqual(self.releases(p), 3)
-        os.remove(red)
-        # a green run from a terminal: its turn mark names no session, so its end leaves the count to the gate
-        terminal = self.start_bg(p, "gauntletFast", "terminal-914.log", session=None)
-        out, err = terminal.communicate(timeout=60)
-        self.assertEqual(terminal.returncode, 0, out + err)
-        self.assertEqual((len(self.stamps(p)), self.releases(p)), (1, 3))
-        calls = len(self.calls(p))
-        r = self.stop_fast(p, first=False)                                   # the gate takes the stamp
-        self.assertEqual((r.returncode, r.stdout.strip(), len(self.calls(p))), (0, "", calls), r.stdout + r.stderr)
-        self.assertIsNone(self.releases(p), "the stamp the gate took did not end the count")
-        run3, hold3 = self.held_run(p, "gauntlet", "full-after-stamp-914")
-        calls = len(self.calls(p))
-        r = self.stop_fast(p, first=True)
-        self.assertEqual((r.returncode, self.release_number(r), len(self.calls(p))), (0, 1, calls), r.stdout + r.stderr)
-        self.finish(run3, hold3)
-
-    def test_914_a_stamp_older_than_the_first_release_keeps_the_count(self):
-        # 9.1.1: the stamp that ends the count is one obtained after the first release on this tree. The stamp of an
-        # earlier run, back in the state directory as it was, is green for the gate - and no new result.
-        p = self.project()
-        self.switched_gradlew(p)
-        earlier = self.start_bg(p, "gauntletFast", "earlier-914.log", session=None)
-        out, err = earlier.communicate(timeout=60)
-        self.assertEqual(earlier.returncode, 0, out + err)
-        state = p.path(".git/gauntlet-hook")
-        [stamp] = self.stamps(p)
-        text = kit.read(os.path.join(state, stamp))
-        run, hold = self.held_run(p, "gauntlet", "full-914-old")             # takes the stamp aside while it runs
-        self.assertEqual(self.stamps(p), [])
-        self.three_releases(p)
-        kit.write(os.path.join(state, stamp), text)
-        past = time.time() - 600
-        os.utime(os.path.join(state, stamp), (past, past))
-        calls = len(self.calls(p))
-        numbers = []
-        for _ in range(2):
-            r = self.stop_fast(p, first=False)
-            self.assertEqual((r.returncode, len(self.calls(p))), (0, calls), r.stdout + r.stderr)
-            numbers.append(self.release_number(r))
-        self.assertEqual(numbers, [None, None], "a stamp older than the first release reopened the releases")
-        self.assertEqual(self.releases(p), 3)
         self.finish(run, hold)
 
 
@@ -3791,6 +3654,133 @@ class LiveLoggedRun(StampCase):
                         self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
                         self.assertNotIn("Traceback", r.stderr)
         self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
+
+
+    # ---- contract of revision 4.22.0, section 11: fixes after the third round of review ----
+
+    def count_file(self, p, session="s"):
+        return os.path.join(p.root, ".git", "gauntlet-hook", session + "-main.live-releases")
+
+    def test_111_no_green_result_reopens_the_three_releases(self):
+        # 11.1 (Astra 1-4, decision 1 of the owner; in place of 9.1.1 and 9.1.3): the releases are counted by session
+        # and tree, and only another tree starts the count again. A green result of any kind - the stamp of a
+        # --run-logged the gate takes, the gate's own green Gradle, a former last-stop or last-green - leaves the
+        # count: the next Stop beside a live run on the same tree gets the next number, and after the third the gate
+        # goes its former way. (A green result used to end the count, and each way of ending it had a race.)
+        for kind in ("the stamp of a run", "the Gradle of the hook", "a former last-stop", "a former last-green"):
+            with self.subTest(green=kind):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                red = self.switched_gradlew(p)
+                state = p.path(".git/gauntlet-hook")
+                numbers = []
+                if kind.startswith("a former"):
+                    self.assertEqual(p.stop(first=True).returncode, 0)      # the gate's own green gauntletFast
+                else:
+                    own = kind == "the Gradle of the hook"
+                    run1, hold1 = self.held_run(p, "gauntletFast", "first-111")
+                    r = self.stop_fast(p, first=True)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    numbers.append(self.release_number(r))
+                    if own:
+                        kit.write(red, "1")                                  # the run ends red: no stamp
+                    self.assertEqual(self.finish(run1, hold1)[0], int(own))
+                    if own:
+                        os.remove(red)
+                    self.assertEqual(len(self.stamps(p)), int(not own))
+                    calls = len(self.calls(p))
+                    r = self.stop_fast(p, first=False, timeout=60)           # no run is alive: the green result
+                    self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
+                    self.assertEqual(len(self.calls(p)) > calls, own, "the stamp is taken, Gradle runs without one")
+                    self.assertEqual(kit.read(os.path.join(state, "s-main.last-stop")).split("|")[2:], ["ok"])
+                run, hold = self.held_run(p, "gauntlet", "full-111")
+                calls = len(self.calls(p))
+                for i in range(len(numbers), 5):
+                    if kind == "a former last-green" and os.path.exists(os.path.join(state, "s-main.last-stop")):
+                        os.remove(os.path.join(state, "s-main.last-stop"))
+                    r = self.stop_fast(p, first=(i == 0))
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    numbers.append(self.release_number(r))
+                self.assertEqual(numbers, [1, 2, 3, None, None], "a green result reopened the releases")
+                self.assertEqual(len(self.calls(p)), calls, "the hook started Gradle beside the live run")
+                self.assertEqual(self.releases(p), 3)
+                self.finish(run, hold)
+
+    def test_111_another_tree_starts_the_count_again(self):
+        # ... by session and tree: after three releases on one tree the gate goes its former way there, and on
+        # another tree the count starts with "release 1/3"
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)      # a green mark of this tree: the former path is a silent 0
+        run, hold = self.held_run(p, "gauntlet", "full-111-tree")
+        calls = len(self.calls(p))
+        self.three_releases(p)
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+        kit.write(p.path("src/main/java/x/Price.java"), "package x; class Price { int other; }\n")
+        for n in (1, 2):
+            r = self.stop_fast(p, first=False)
+            self.assertEqual((r.returncode, self.release_number(r)), (0, n), r.stdout + r.stderr)
+        self.assertEqual(len(self.calls(p)), calls, "the hook started Gradle beside the live run")
+        self.finish(run, hold)
+
+    def test_111_the_end_of_a_run_leaves_the_count_as_it_is(self):
+        # 11.1: the end of a run does not touch the count - green or red, the file is the same byte for byte and is
+        # not written again. (The green end of a run of the session used to remove it; the next run on the same tree
+        # then was released as the first again.) On this tree the three releases are spent: the next Stop checks the
+        # tree the usual way - here with its own Gradle, the new run has taken the stamp aside.
+        for end in ("green", "red"):
+            with self.subTest(end=end):
+                self.tmp = tempfile.TemporaryDirectory()
+                self.addCleanup(self.tmp.cleanup)
+                p = self.project()
+                red = self.switched_gradlew(p)
+                run, hold = self.held_run(p, "gauntletFast", "end-111")
+                self.three_releases(p)
+                count = self.count_file(p)
+                before = (kit.read(count), os.stat(count).st_mtime_ns)
+                if end == "red":
+                    kit.write(red, "1")
+                self.assertEqual(self.finish(run, hold)[0], int(end == "red"))
+                self.assertEqual(len(self.stamps(p)), int(end == "green"))
+                self.assertTrue(os.path.exists(count), "the end of the run removed the count")
+                self.assertEqual((kit.read(count), os.stat(count).st_mtime_ns), before)
+                if end == "red":
+                    os.remove(red)
+                run2, hold2 = self.held_run(p, "gauntlet", "next-111")
+                calls = len(self.calls(p))
+                r = self.stop_fast(p, first=True, timeout=60)
+                self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+                self.assertGreater(len(self.calls(p)), calls, "the fourth Stop on this tree did not run Gradle itself")
+                self.assertEqual(self.releases(p), 3)
+                self.finish(run2, hold2)
+
+    def test_111_a_count_of_the_earlier_revision_is_the_count_of_its_tree(self):
+        # 11.1: the count is {"tree", "count"}. The earlier revision kept "since", "task" and "modules" beside them,
+        # for the reset alone: such a file reads as the count of its tree, and the next release writes the two fields.
+        p = self.project()
+        self.switched_gradlew(p)
+        self.assertEqual(p.stop(first=True).returncode, 0)      # a green mark: the former path is a silent 0
+        run, hold = self.held_run(p, "gauntlet", "full-111-old")
+        r = self.stop_fast(p, first=True)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
+        count = self.count_file(p)
+        doc = json.loads(kit.read(count))
+        self.assertEqual(sorted(doc), ["count", "tree"], "the count keeps what only the reset needed")
+        earlier = {"since": 1765000000000000000, "task": "gauntletFast", "modules": ["."]}
+        kit.write(count, json.dumps({"tree": doc["tree"], "count": 2, **earlier}))
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 3), r.stdout + r.stderr)
+        self.assertEqual(json.loads(kit.read(count)), {"tree": doc["tree"], "count": 3})
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, None), r.stdout + r.stderr)
+        # ... and the count of another tree is no count of this one
+        kit.write(count, json.dumps({"tree": "0" * 64, "count": 3, **earlier}))
+        r = self.stop_fast(p, first=False)
+        self.assertEqual((r.returncode, self.release_number(r)), (0, 1), r.stdout + r.stderr)
+        self.assertEqual(json.loads(kit.read(count)), {"tree": doc["tree"], "count": 1})
+        self.finish(run, hold)
 
 
 if __name__ == "__main__":

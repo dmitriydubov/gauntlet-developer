@@ -26,11 +26,11 @@
   ветку живого прогона только при читаемой метке `.turn` с живым `pid` (число, которое не помещается в PID, — не живой процесс),
   связанной задачей (`covering_tasks` / `covered_tasks`) и — для отпуска основного агента Claude Code — совпадающей сессией (иначе
   идёт прежний путь: штамп `logged-green` или свой Gradle): Gradle не запускается, метки `last-green`, `last-stop` и `last-red` не
-  пишутся и не удаляются, основной агент Claude Code (`Stop`) отпускается с `systemMessage` не больше `3` раз подряд на одном дереве
-  (`<key>.live-releases`: счётчик читается, сверяется с пределом, растёт и сбрасывается под блокировкой ключа сессии; сбрасывают его
-  смена дерева и новый зелёный результат, полученный после первого отпуска на этом дереве, — зелёный Gradle хука, взятый хуком штамп
-  `--run-logged` и конец зелёного прогона, после которого штамп задачи хука есть у каждого затронутого модуля; ранние выходы по
-  прежним `last-green` и `last-stop` счётчик не сбрасывают), а `SubagentStop` и события `agy` (`vendor: "agy"` из `agy_hooks.py` у
+  пишутся и не удаляются, основной агент Claude Code (`Stop`) отпускается с `systemMessage` не больше `3` раз на
+  одном дереве (`<key>.live-releases`, запись `{"tree", "count"}`: отпуски считаются по ключу сессии и дереву,
+  счёт читается, сверяется с пределом и растёт под блокировкой ключа сессии; на другом дереве он начинается с `1`,
+  а зелёный результат любого вида — штамп `--run-logged`, зелёный Gradle хука, прежние `last-green` и `last-stop`
+  — и конец прогона его не сбрасывают), а `SubagentStop` и события `agy` (`vendor: "agy"` из `agy_hooks.py` у
   рабочей области и роли `--agent`) удерживаются кодом `2` в пределах `--max-attempts` (у `hardener` — `2`, затем отпуск с `NOT done`
   и `Wait for the run to finish;`; при ошибке записи счётчика в каталог `0555` — прежний путь без traceback). В `CLAUDE.md`,
   `REFERENCE.md`, `hardener.md` и приложении C инструкции закреплены запуск долгих прогонов только с `run_in_background` (без
@@ -124,12 +124,12 @@
 | `.claude/agents/hardener.md` | 7836 | 8282 |
 | `gauntlet/CLAUDE.md` | 21529 | 21593 |
 | `gauntlet/README.md` | 197674 | 199115 |
-| `gauntlet/REFERENCE.md` | 75311 | 80577 |
+| `gauntlet/REFERENCE.md` | 75311 | 80445 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48295 | 48329 |
 | `gauntlet/hooks/guard.py` | 213877 | 262720 |
 | `gauntlet/hooks/selftest.py` | 296612 | 298332 |
 | `gauntlet/hooks/session_start.sh` | 8096 | 8537 |
-| `gauntlet/hooks/stop_gate.py` | 101739 | 118822 |
+| `gauntlet/hooks/stop_gate.py` | 101739 | 115486 |
 | `gauntlet/tools/report_check.py` | 136446 | 138038 |
 
 ## Ревизия 4.21.0 — 2026-12-05

@@ -633,12 +633,15 @@ class Revision422WaitingProseTest(unittest.TestCase):
                        "на переднем плане: результат приходит в том же вызове",
                        "`exit code:`", "в выводе самой фоновой задачи",
                        "Итог шага (коммит финала, отчёт, PR, «готово») — только после результата прогона.",
-                       "не больше `3` раз подряд на одном дереве", "`CLAUDE_ENV_FILE`", "`session_id`",
+                       "не больше `3` раз на одном дереве", "отпуски считаются по сессии и дереву",
+                       "на другом дереве счёт начинается с `1`", "и конец прогона счёт не сбрасывают",
+                       "`CLAUDE_ENV_FILE`", "`session_id`",
                        "штамп `logged-green` или свой прогон Gradle",
                        "`NOT done`", "дождаться результата прогона всё равно нужно"):
             self.assertIn(needle, ref)
         self.assertGreaterEqual(ref.count("`--max-attempts`"), 2)
         self.assertNotIn("удерживает ход до конца прогона", ref)
+        self.assertNotIn("счётчик сбрасывают", ref)             # 11.1: no green result ends the count of releases
         hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
         for needle in ("do not end your turn while it runs", "`--max-attempts`", "2 for `hardener`",
                        "`NOT done`", "still must wait for the run's result",

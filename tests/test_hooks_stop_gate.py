@@ -2625,6 +2625,14 @@ class Watched:
             while os.path.exists(pause[3]):
                 time.sleep(0.002)
 sg.fcntl = Watched()
+if os.environ.get("KILL_RAISES"):
+    import builtins
+    real_kill = os.kill
+    def kill(pid, signal):
+        if signal == 0:
+            raise getattr(builtins, os.environ["KILL_RAISES"])("no pid of a process")
+        return real_kill(pid, signal)
+    os.kill = kill
 if sys.argv[5:6] == ["--probes"]:
     print(sum(1 for _ in range(int(sys.argv[6])) if sg.live_logged_run_desc(state, ["."]) is not None))
     sys.exit(0)
@@ -2752,7 +2760,8 @@ class LiveLoggedRun(StampCase):
         `refuse` = "<end of a file name>:<sh, ex or un>:<errno name>" makes that flock call fail. The variable
         FLOCK_PAUSE = "<end of a file name>|<sh, ex or un>|<file A>|<file B>" stops the process right after the first
         such call that succeeded: it makes file A and waits until file B is gone. With ["--probes", N] in place of
-        the hook's arguments the process looks N times for a live run and prints how often it saw one."""
+        the hook's arguments the process looks N times for a live run and prints how often it saw one. The variable
+        KILL_RAISES = "<name of an exception>" makes os.kill(pid, 0) of the process raise it, whatever the pid."""
         calls = os.path.join(self.tmp.name, "flock-" + name)
         clean = {k: v for k, v in os.environ.items()
                  if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_SESSION_ID", "GAUNTLET_TEST_HOLD")}
@@ -2779,15 +2788,15 @@ class LiveLoggedRun(StampCase):
         rows = [line.split(" ") for line in kit.read(calls).splitlines()] if os.path.exists(calls) else []
         return [float(row[3]) for row in rows if row[0].endswith(end)]
 
-    def watched_hook(self, p, hook, name, wait=20):
+    def watched_hook(self, p, hook, name, wait=20, **env):
         """Stop of the main agent or SubagentStop of the hardener under FLOCK_WATCH, which has to answer within
-        `wait` seconds: (exit code, stdout, stderr, the file of its flock calls)."""
+        `wait` seconds: (exit code, stdout, stderr, the file of its flock calls). `env`: variables of the hook."""
         event = {"session_id": "s", "hook_event_name": hook, "stop_hook_active": False}
         argv = ["--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60"]
         if hook == "SubagentStop":
             event.update(agent_type="hardener", agent_id="h1")
             argv = ["--task", "mutationGate", "--max-attempts", "2", "--timeout", "60"]
-        process, calls = self.flock_watch(p, name, argv, event=event)
+        process, calls = self.flock_watch(p, name, argv, event=event, **env)
         try:
             out, err = process.communicate(timeout=wait)
         except subprocess.TimeoutExpired:
@@ -3096,6 +3105,12 @@ class LiveLoggedRun(StampCase):
             self.assertGreater(len(tries), 1, "the busy liveness file was tried once")
             self.assertEqual({row[1:] for row in tries}, {("sh", "EAGAIN")})
             self.assertGreaterEqual(waited, sg.LIVE_LOCK_RETRY_S)
+            # 11.9.2 (Astra 18): that was the lower limit alone, and by a clock that counts the start of Python and the
+            # Gradle of the run. The upper one is the time from the first try to the last, by the clock of the run:
+            # tries that go on for twice LIVE_LOCK_RETRY_S fail here
+            times = self.flock_times(flocks2, ".live")
+            self.assertGreaterEqual(times[-1] - times[0], sg.LIVE_LOCK_RETRY_S - 0.1)
+            self.assertLess(times[-1] - times[0], 1.5 * sg.LIVE_LOCK_RETRY_S, "the busy liveness file was tried for too long")
             self.assertRegex(err2, r"(?m)^gauntlet: no lock on .*\.live \(busy after 2s\); "
                                    r"running --run-logged without liveness lock$")
 
@@ -3556,6 +3571,12 @@ class LiveLoggedRun(StampCase):
                     self.assertGreater(len(tries), 1, "the probe lock was not tried again")
                     self.assertEqual(set(tries), {(os.path.basename(probe), "ex", "EAGAIN")})
                     self.assertGreaterEqual(waited, 2.0)
+                    # 11.9.2 (Astra 18): the upper limit as well, by the clock of the hook - from its first try of
+                    # the file to its last; the start of Python and the hook's own Gradle are not in it
+                    limit = kit.stop_gate().LIVE_LOCK_RETRY_S
+                    times = self.flock_times(flocks, ".probe")
+                    self.assertGreaterEqual(times[-1] - times[0], limit - 0.1)
+                    self.assertLess(times[-1] - times[0], 1.5 * limit, "the busy probe file was tried for too long")
                     self.assertEqual(self.flock_calls(flocks, ".live"), [], "the hook tried .live without the probe lock")
                     self.assertRegex(err, rf"(?m)^gauntlet: no lock on .*{re.escape(os.path.basename(probe))} "
                                           r"\(busy after 2s\): ")
@@ -3662,6 +3683,37 @@ class LiveLoggedRun(StampCase):
                         self.assertEqual((r.returncode, r.stdout.strip()), (0, ""), r.stdout + r.stderr)
                         self.assertNotIn("Traceback", r.stderr)
         self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
+
+    def test_1191_a_pid_os_kill_refuses_with_a_value_error_is_no_live_run(self):
+        # 11.9.1 (Astra 17): every number of the test above makes os.kill raise OverflowError, and pid_alive() names
+        # a second exception - with ValueError taken out of it that test stayed green. Here os.kill raises ValueError
+        # for the pid of the mark, a pid of a live process: the answer is "no process", and the hook goes its
+        # former way - no traceback, its own Gradle.
+        import fcntl
+        p = self.project()
+        state = p.path(".git/gauntlet-hook")
+        os.makedirs(state, exist_ok=True)
+        sg = kit.stop_gate()
+        self.assertTrue(sg.pid_alive(os.getpid()))
+        with mock.patch.object(sg.os, "kill", side_effect=ValueError("no pid of a process")) as kill:
+            self.assertFalse(sg.pid_alive(os.getpid()))
+            kill.assert_called_once_with(os.getpid(), 0)
+        with open(sg.live_run_lock_file(state, "."), "w") as held:
+            fcntl.flock(held.fileno(), fcntl.LOCK_SH)               # a holder of the liveness file there is
+            kit.write(sg.stamp_turn_file(state, "."),
+                      json.dumps({"pid": os.getpid(), "task": "gauntletFast", "started": "12:00", "session": "s"}))
+            # the control: to the Stop of the session this mark and this holder are a live run - a release, no Gradle
+            before = len(self.calls(p))
+            code, out, err, _ = self.watched_hook(p, "Stop", "1191-live", wait=120)
+            self.assertEqual((code, self.release_number(out), len(self.calls(p))), (0, 1, before), out + err)
+            # ... and with os.kill that raises ValueError for the pid it is none: the former path
+            for hook in ("Stop", "SubagentStop"):
+                with self.subTest(hook=hook):
+                    before = len(self.calls(p))
+                    code, out, err, _ = self.watched_hook(p, hook, "1191-" + hook, wait=120, KILL_RAISES="ValueError")
+                    self.assertEqual((code, out.strip()), (0, ""), out + err)
+                    self.assertNotIn("Traceback", err)
+                    self.assertGreater(len(self.calls(p)), before, "the gate did not run Gradle")
 
 
     # ---- contract of revision 4.22.0, section 11: fixes after the third round of review ----

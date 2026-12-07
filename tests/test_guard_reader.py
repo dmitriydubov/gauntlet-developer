@@ -12,6 +12,7 @@ The files a redirection writes are compared with bash the same way: every file b
 """
 import importlib.util
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -22,6 +23,14 @@ import time
 import unittest
 
 import kit
+
+def as_word(path):
+    """The path as one word of a command line, wherever a form puts it: outside quotes, in the code a quoted string
+    hands to another shell, in the body of a substitution. Every character that is not of a plain name is escaped
+    (contract 11.9.3, Astra 19): written as it is, a path with a space in it was two operands, and with TMPDIR in
+    such a directory the fixtures judged other commands than the ones their tests name."""
+    return re.sub(r"[^\w/.+:@%,-]", lambda m: "\\" + m.group(0), path)
+
 
 CORPUS = (
     # comments
@@ -644,11 +653,12 @@ class SubstitutedWritesAndCommandWords(unittest.TestCase):
             kit.write(os.path.join(self.project, rel), text)
         # a branch without a base to compare with: the specification is not frozen, the specifier may write it
         subprocess.run(["git", "init", "-q", self.project], check=True, capture_output=True)
-        self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside", "a-src"), "source\n")
+        # SRC of a command: a file outside the project, in a directory with a space in its name
+        self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside dir", "a-src"), "source\n")
         self.ctx = self.guard.Context(self.project)
 
     def judge(self, agent, command):
-        return self.guard.bash_violation(agent, command.replace("SRC", self.src), self.ctx, self.project)
+        return self.guard.bash_violation(agent, command.replace("SRC", as_word(self.src)), self.ctx, self.project)
 
     def test_941_a_write_that_goes_on_into_a_substitution_is_judged_by_the_whole_command(self):
         # 9.4.1: the statement of such a segment was cut at ; && || and a newline with no regard to nesting, and taken
@@ -1307,11 +1317,12 @@ class GuardedProject(unittest.TestCase):
             kit.write(os.path.join(self.project, rel), text)
         # a branch without a base to compare with: the specification is not frozen, the specifier may write it
         subprocess.run(["git", "init", "-q", self.project], check=True, capture_output=True)
-        self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside", "a-src"), "source\n")
+        # SRC of a command: a file outside the project, in a directory with a space in its name
+        self.src = kit.write(os.path.join(os.path.realpath(self.tmp.name), "outside dir", "a-src"), "source\n")
         self.ctx = self.guard.Context(self.project)
 
     def judge(self, agent, command):
-        return self.guard.bash_violation(agent, command.replace("SRC", self.src), self.ctx, self.project)
+        return self.guard.bash_violation(agent, command.replace("SRC", as_word(self.src)), self.ctx, self.project)
 
 
 class MadeCommandWord(GuardedProject):

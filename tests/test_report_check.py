@@ -10,6 +10,7 @@ leaves the repository byte for byte as it was, the lines of a file outside the r
 the SubagentStop hook sends a bad report back twice and then lets the subagent stop.
 """
 import ast
+import collections
 import hashlib
 import importlib.util
 import json
@@ -2228,7 +2229,7 @@ class Revision421QuoteEscapeTest(Base):
         self.git("add", ".gitattributes", "f.txt")
         self.commit("t1")
         sha = self.add("f.txt", "v2\n")
-        self.git("config", "filter.probe.clean", prog)
+        self.git("config", "filter.probe.clean", shlex.quote(prog))    # a command line of the shell: TMPDIR may hold a space
         fp = os.path.join(self.repo, "f.txt")
         st = os.stat(fp)
         os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
@@ -2347,7 +2348,7 @@ class Revision422GitStatusFilterTest(Base):
             with self.subTest(cmd=cmd):
                 # its own program and marker: a filter another sub-case started is not held against this one
                 prog, marker = self.marker_program(f"clean-{k}")
-                self.git("config", "filter.probe.clean", prog)
+                self.git("config", "filter.probe.clean", shlex.quote(prog))
                 self.touch(fp)
                 evidence = (f"   - команда: `{cmd}` (код 0) → {exp}",)
                 # «nothing to commit» is a message of Git, and Git translates it: LC_ALL=C, set here and not left
@@ -2364,7 +2365,9 @@ class Revision422GitStatusFilterTest(Base):
         sha = self.add("f.txt", "v1\n")
         fp = os.path.join(self.repo, "f.txt")
         prog, marker = self.marker_program("clean-empty-name")
-        self.git("config", "filter..clean", prog)
+        # 11.9.5 (Astra 21): the value is a command line of the shell - a path with a space in it, unquoted, named
+        # another program, and the control below failed before report_check was asked anything
+        self.git("config", "filter..clean", shlex.quote(prog))
         self.git("config", "filter..required", "true")
         # the fixture is sharp: Git, run as it is, does start this driver
         self.touch(fp)
@@ -2378,7 +2381,7 @@ class Revision422GitStatusFilterTest(Base):
                                         ("git blame f.txt", "«v1»"))):
             with self.subTest(cmd=cmd):
                 prog, marker = self.marker_program(f"clean-empty-name-{k}")
-                self.git("config", "filter..clean", prog)
+                self.git("config", "filter..clean", shlex.quote(prog))
                 self.touch(fp)
                 ev = (f"   - команда: `{cmd}` (код 0) → {exp}",)
                 res = self.check(report(sha, self.claim(1, "Пустое имя драйвера", evidence=ev)), "--run")
@@ -2524,12 +2527,15 @@ class Revision422FilterKeyGitCannotTakeTest(Base):
         # of its own (git-lfs on a CI runner), so the answer is compared with this one and not with an empty list
         before = module().git_filter_overrides(self.repo)
         self.assertIsNone(before[1])
+        # 11.9.4 (Astra 20): the keys are compared with the ones listed before the section is written - a driver
+        # named `a` in the configuration of the user is none of this section
+        names = ["git", "config", "--null", "--name-only", "--list"]
+        was = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
         with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
-            f.write(b'\n[filter "a\x00b"]\n\tclean = ' + prog.encode("utf-8") + b"\n\trequired = true\n")
-        listed = subprocess.run(["git", "config", "--null", "--name-only", "--list"], cwd=self.repo, check=True,
-                                capture_output=True).stdout.split(b"\0")
-        self.assertIn(b"filter.a", listed)                       # the key as Git lists it: cut at NUL
-        self.assertEqual([key for key in listed if key.startswith(b"filter.a.")], [])
+            f.write(b'\n[filter "a\x00b"]\n\tclean = ' + shlex.quote(prog).encode("utf-8") + b"\n\trequired = true\n")
+        listed = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        self.assertEqual(set(listed - was), {b"filter.a"})       # what the section adds: the key as Git lists it, cut at NUL
+        self.assertEqual(was - listed, collections.Counter())
         fp = os.path.join(self.repo, "f.txt")
         st = os.stat(fp)
         os.utime(fp, (st.st_atime + 10, st.st_mtime + 10))
@@ -2538,6 +2544,28 @@ class Revision422FilterKeyGitCannotTakeTest(Base):
         ev = ("   - команда: `git status --porcelain` (код 0) → пусто",)
         self.assert_code(self.check(report(sha, self.claim(1, "NUL в имени", evidence=ev)), "--run"), 0, "совпало 1")
         self.assertFalse(os.path.exists(marker), "a driver came of the key with NUL")
+
+    def test_97_a_name_git_cuts_at_nul_into_a_whole_key_is_that_key(self):
+        # CHANGELOG (contract 11.10.1, Astra 22): what is left of a name cut at NUL may be a whole key of another
+        # driver. Git lists the section named <driver>.required<NUL>b as filter.<driver>.required, and the helper
+        # handles it as the key it is: that driver is switched off, as it is for a section that names it
+        self.add("f.txt", "v1\n")
+        before = module().git_filter_overrides(self.repo)
+        self.assertIsNone(before[1])
+        self.assertNotIn("gauntlet-cut-at-nul", " ".join(before[0]))
+        names = ["git", "config", "--null", "--name-only", "--list"]
+        was = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        with open(os.path.join(self.repo, ".git", "config"), "ab") as f:
+            f.write(b'\n[filter "gauntlet-cut-at-nul.required\x00b"]\n\trequired = false\n')
+        listed = collections.Counter(subprocess.run(names, cwd=self.repo, check=True, capture_output=True).stdout.split(b"\0"))
+        self.assertEqual(listed - was, collections.Counter({b"filter.gauntlet-cut-at-nul.required": 1}))
+        overrides, reason = module().git_filter_overrides(self.repo)
+        self.assertIsNone(reason)
+        self.assertEqual(set(overrides[::2]), {"-c"})
+        self.assertEqual(sorted(value for value in overrides[1::2] if value not in before[0]),
+                         ["filter.gauntlet-cut-at-nul.clean=", "filter.gauntlet-cut-at-nul.process=",
+                          "filter.gauntlet-cut-at-nul.required=false", "filter.gauntlet-cut-at-nul.smudge="])
+        self.assertEqual(module().Repo(self.repo).dirty(), ([], None))
 
 
 if __name__ == "__main__":

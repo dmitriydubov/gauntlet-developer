@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (293549 байт)
+- `gauntlet/hooks/guard.py` (296724 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -12365,6 +12365,8 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         if segment in substituted and logged:
             made = made_log(words, segment[-1:].strip() != "")
             for count, glued in later.get(segment, ()):
+                if glued is None:
+                    continue                    # a word that goes on from a substitution: no substitution of its own
                 before = substituted[segment][:count]
                 if glued and before[-1:] in (["<"], [">"]):
                     before, glued = before[:-1], False          # <( ... ) and >( ... ): the word is the substitution
@@ -12400,6 +12402,17 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         if judged:
             continue                    # what it writes is the difference judged above, whatever names it holds
         in_sub = segment in substituted
+        if in_sub and known(cwd):
+            # `install -d -m $(...) DIR`: the substitution is the value of an option, the directories are written
+            # out - one that is refused is refused as it is with `-m 755`, without the hint to spell a path out.
+            # What these words do not refuse is matched as text below, as before
+            written = directories_written_out(words, substituted[segment], segment[-1:].strip() != "", later.get(segment, ()))
+            for name in written_words(written) if written else ():
+                if not unresolvable(name):
+                    reason = (write_violation(agent, name, cwd, ctx, protected, read_only, scope, "this command")
+                              or user_config_reason(expand(name, cwd, ctx.project), candidates(cwd, ctx.project)))
+                    if reason:
+                        return reason
         tokens = [] if inline_code(words) else path_tokens(words, cwd, ctx.project)
         for token in tokens:
             reason = write_violation(agent, token, cwd, ctx, protected, read_only, scope, "this command")
@@ -17120,6 +17133,42 @@ def install_directories(args):
     return any(flag == "d" or long_opt(flag, "--directory", 4) for flag in copy_arguments("install", args)[0])
 
 
+def value_of_an_option(cmd, args, joined):
+    """True when the substitution these arguments of cp / ln / mv / install go on into stands in the value of an
+    option that names no file: `-m $(...)`, `-m$(...)`, `--mode=$(...)`, `-o $(id -un)`. joined: the last of the
+    arguments goes on into the substitution. An operand, a flag and the directory of -t are no such value."""
+    mark = "\0"
+    args = args[:-1] + [args[-1] + mark] if joined and args else args + [mark]
+    flags, target, operands = copy_arguments(cmd, args)
+    return not any(mark in word for word in [*flags, target or "", *operands])
+
+
+def directories_written_out(words, following, joined, later):
+    """The words of `install -d` whose substitutions all stand in the value of an option (value_of_an_option),
+    with 0 for each of them: the directories it creates are written out, and they are judged as they are with
+    `-m 755`. None for another command and where a substitution may be an operand, a flag or the directory of -t.
+    `words` are the words up to the first substitution and `following` the ones after it; `joined` and `later`
+    say where each substitution stands (before_substitution)."""
+    if not words or os.path.basename(words[0]) != "install":
+        return None
+    full, at = list(words), 0
+    for count, glued in [(0, joined), *later]:
+        if glued is None:                       # the word goes on from the substitution before it: `$(printf 7)55`
+            full[-1] += following[count]
+            at = count + 1
+            continue
+        full += following[at:count]
+        at = count
+        if not value_of_an_option("install", full[1:], glued):
+            return None
+        if glued:
+            full[-1] += "0"
+        else:
+            full.append("0")
+    full += following[at:]
+    return full if install_directories(full[1:]) else None
+
+
 def install_destination(args):
     return every_operand("install", args) if install_directories(args) else copy_destination("install", args)
 
@@ -17261,16 +17310,20 @@ def before_substitution(neutral, later=None):
     Each such segment with the words of the same simple command that follow its substitutions, quotes removed:
     in `cp /tmp/x$(...) 'dir/A.java'` the destination is written out, and no segment of its own.
     later, when given, collects for each such segment its substitutions after the first one: (how many of the
-    following words stand before the substitution, whether the last of them goes on into it)."""
+    following words stand before the substitution, whether the last of them goes on into it) - and, with None for
+    the second, each following word that goes on from the substitution before it (`$(printf 7)55`)."""
     found, frames, current, last, backtick = {}, [], None, 0, False
     for m in [*separators(neutral), None]:
         piece = neutral[last:m.start()] if m else neutral[last:]
         sep = m.group(0) if m else ""
         if current is not None:
             try:
-                found[current] += shell_words(piece)
+                more = shell_words(piece)
             except ValueError:
-                found[current] += piece.split()
+                more = piece.split()
+            if later is not None and more and piece[:1].strip():
+                later.setdefault(current, []).append((len(found[current]), None))
+            found[current] += more
         tick_opens = sep == "`" and not backtick
         if sep == "$(" or tick_opens or (sep == "(" and neutral[m.start() - 1:m.start()] in ("<", ">")):
             if current is not None and later is not None:

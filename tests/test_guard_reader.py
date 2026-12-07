@@ -974,6 +974,62 @@ class InstallDirectoryMode(unittest.TestCase):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
 
+    def test_118_a_substitution_in_the_value_of_an_option_leaves_the_directory_written_out(self):
+        # contract 11.8: `-m $(printf 755)` computes the mode, and the directory is written out - the refusal of it
+        # is the one of `-m 755`, and it told the agent to spell out a path that is spelled out
+        kept = "This command could modify {}, which the {} agent must not change. " + self.OWNER
+        refused = (
+            ("main", "gauntlet/newdir", kept.format("gauntlet", "main")),
+            ("main", "docs/a gauntlet/newdir", kept.format("gauntlet", "main")),
+            ("main", ".claude/newdir /tmp/out", kept.format(".claude", "main")),
+            ("hardener", "src/main/java/newdir", kept.format("src/main", "hardener")),
+            ("hardener", "docs/newdir",
+             "The hardener may only change files under src/test/, src/acceptanceTest/java/ (this command touches docs/newdir)."),
+            ("specifier", "gauntlet/newdir", kept.format("gauntlet", "specifier")),
+            ("specifier", "src/test/java/newdir",
+             f"The specifier may only change files under {self.FEATURES}/ (this command touches src/test/java/newdir)."),
+        )
+        options = ("-m $(printf 755)", "--mode=$(printf 755)", "--mode $(printf 755)", "-m$(printf 755)", "-m `printf 755`",
+                   "-m 7$(printf 55)", "-m $(printf 7)55", "--mode=7$(printf 5)5", "-o $(id -un) -g $(id -gn)",
+                   "-m $(printf 755) -o $(id -un)", "-m <(printf 755)")
+        for flag in ("-d", "--directory"):
+            for agent, rest, said in refused:
+                with self.subTest(agent=agent, refused=f"install {flag} -m 755 {rest}"):
+                    self.assertEqual(self.judge(agent, f"install {flag} -m 755 {rest}"), said)
+                for option in options:
+                    for command in (f"install {flag} {option} {rest}", f"install {option} {flag} {rest}"):
+                        with self.subTest(agent=agent, refused=command):
+                            self.assertEqual(self.judge(agent, command), said)
+        for command in ("install -dm$(printf 755) gauntlet/newdir", "sudo install -d -m $(printf 755) gauntlet/newdir",
+                        "cd gauntlet && install -d -m $(printf 755) newdir", "install -d -m $(printf 755) -- gauntlet/newdir"):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command), kept.format("gauntlet", "main"))
+        # a read-only role is refused the substitution as before - without this hint
+        for agent in ("reviewer", "checker"):
+            for command in ("install -d -m $(printf 755) gauntlet/newdir", "install -d --mode=$(printf 755) docs/newdir"):
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command)
+                    self.assertIsNotNone(reason, command)
+                    self.assertNotIn(self.VAR_HINT, reason)
+        # the hint stays where a substitution may be the directory: an operand, the directory of -t, a flag that goes
+        # on into it, what follows `--` - and where the command copies
+        for agent, command in (("main", "install -d -m $(printf 755) $(echo gauntlet)/x"),
+                               ("main", "install -d -m $(printf 755) gauntlet/newdir $(echo x)"),
+                               ("main", "install -d -t $(echo gauntlet) newdir"), ("main", "install -d$(printf m755) gauntlet/newdir"),
+                               ("main", "install -d -- -m $(printf 755) gauntlet/newdir"),
+                               ("main", "install -m $(printf 644) /tmp/x gauntlet/CLAUDE.md"),
+                               ("main", "mkdir -m $(printf 755) gauntlet/newdir"),
+                               ("hardener", "install -d -m $(printf 755) $D/x")):
+            with self.subTest(agent=agent, hint=command):
+                self.assertIn(self.VAR_HINT, self.judge(agent, command) or "")
+        # and nothing the guard allowed is refused, nothing it refused allowed: the decision is the one of before
+        for agent, command, allowed in (("main", "install -d -m $(printf 755) docs/newdir", True),
+                                        ("main", "install -d -m $(printf 755) /tmp/out", True),
+                                        ("hardener", "install -d -m $(printf 755) src/test/java/newdir", False),
+                                        ("specifier", "install -d -m $(printf 755) /tmp/out", False)):
+            with self.subTest(agent=agent, command=command):
+                self.assertEqual(self.judge(agent, command) is None, allowed, command)
+
 
 class BackgroundLoggedRun(unittest.TestCase):
     """Revision 4.22.0, contract 9.5: stop_gate.py --run-logged in the shell background, a table of forms with the

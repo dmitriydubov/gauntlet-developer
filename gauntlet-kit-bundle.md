@@ -64,8 +64,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (199319 байт)
-- `gauntlet/REFERENCE.md` (80708 байт)
+- `gauntlet/README.md` (199489 байт)
+- `gauntlet/REFERENCE.md` (80754 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (279816 байт)
+- `gauntlet/hooks/guard.py` (288288 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -2521,7 +2521,8 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 
 Проверка shell-команд в guard эвристическая: сознательный обход через хитрый Bash возможен. Запись и команды git
 guard узнаёт по имени команды; имя, собранное подстановкой, переменной, раскрытием фигурных скобок или шаблоном, —
-отказ всем ролям. Где имя написано, а каталог программы даёт переменная или подстановка в двойных кавычках,
+отказ всем ролям; в кавычках скобки, `&`, `[`, `]`, `{`, `}`, `*` и `?` — символы имени. Где имя написано, а каталог
+программы даёт переменная, подстановка или раскрытие с оператором (`"${JAVA_HOME:-/usr}"`) в двойных кавычках,
 команда судится по этому имени; значения переменной и вывода подстановки guard не знает. Известный остаток —
 путь, собранный при исполнении из частей без явного охраняемого имени,
 закодированные payload'ы, функция оболочки, определённая в той же команде, которой подкоманда и опции даны
@@ -3811,10 +3812,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   переменную или подстановку.
 - Запись guard узнаёт по имени команды. Имя команды, собранное подстановкой, переменной, раскрытием фигурных скобок
   или шаблоном, — отказ всем ролям: имя команды пиши целиком. Каталог программы перед написанным именем может дать
-  переменная или подстановка в двойных кавычках: команда судится по этому имени, значения guard не знает. Путь записи
-  из переменной или подстановки guard не раскрывает: он сверяет текст команды и ловит только явно названные охраняемые
-  пути, поэтому путь записи пиши целиком. Путь, собранный при исполнении из частей без явного охраняемого имени, guard
-  не видит. Страховка от того, что guard пропустит, — проверка CI `gauntlet kit unchanged`.
+  переменная, подстановка или раскрытие с оператором в двойных кавычках: команда судится по этому имени, значения
+  guard не знает. Путь записи из переменной или подстановки guard не раскрывает: он сверяет текст команды и ловит
+  только явно названные охраняемые пути, поэтому путь записи пиши целиком. Путь, собранный при исполнении из частей
+  без явного охраняемого имени, guard не видит. Страховка от того, что guard пропустит, — проверка CI
+  `gauntlet kit unchanged`.
 
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
@@ -12292,7 +12294,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
     line: the command lines this command is a part of, as they are written - where a variable may be given a
     value (line_sets). again: the command is code that the shell reads once more, see made_name."""
     expression = isinstance(command, Expression)        # the body of $(( ... )), from nested_violation
-    line = (line + "\n" if line else "") + command
+    line = (line + "\n" if line else "") + (command if expression else printed_apart(command, line or ""))
     command = shell_code(command)           # no comments, no continuation lines, no heredoc bodies
     reason = human_only(command, ctx, cwd)
     if reason:
@@ -14502,26 +14504,45 @@ def command_words(piece, seen=None):
 
 
 QUOTED_MARK = str.maketrans("$`", "\x01\x02")       # a $ and a backtick that stand inside quotes, in a word as written
-UNMARK = str.maketrans("\x01\x02", "$`")
+# ... and the characters that are literal there and make a name or a pattern outside: parentheses, &, brackets,
+# braces, * and ?
+LITERAL_MARK = str.maketrans("$`()&[]{}*?", "\x01\x02\x03\x04\x05\x06\x07\x08\x0e\x0f\x10")
+UNMARK = str.maketrans("\x01\x02\x03\x04\x05\x06\x07\x08\x0e\x0f\x10", "$`()&[]{}*?")
 PLAIN_VARIABLE = re.compile(r"\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*)")       # what follows the $ of ${NAME} and of $NAME
 ENVIRONMENT_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 SHELL_SET = re.compile(r"REPLY|MAPFILE|OPTARG|OLDPWD|DIRSTACK|BASH_\w+")     # the shell gives them a value as it runs the line
 WRITTEN_PATH = re.compile(r"(?:[\w.+@~ -]*/)+[\w.+@~ -]+")    # what follows the directory: the name, written out
+VARIABLE_NAME = re.compile(r"[A-Za-z_]\w*")
+PLAIN_USE = re.compile(r"\$\{[A-Za-z_]\w*\}|\$[A-Za-z_]\w*")       # the value of a variable, nothing else
+PRINTS = frozenset({"echo", "printf", "printenv"})            # they print their arguments and give nothing a value
+# what may give a command another meaning than its name has, written in the line itself: a function, an alias (also
+# through the tables of zsh and bash: functions, aliases, BASH_ALIASES), a builtin that is loaded, code that is read
+# once more. (Code from a file may give a variable a value with or without these commands.)
+REDEFINES = re.compile(r"\(\s*\)|(?i:function|alias)|(?<![\w./-])(?:eval|source|autoload|enable|zmodload)(?![\w./=-])")
+# the operators after NAME in "${NAME...}" with which the expansion is one word in bash and in zsh: a default, an
+# assignment, an alternative, an error (with and without the colon), a part taken off, a replacement, a substring
+# from a number. Not among them: a subscript, a modifier of zsh (:h, :s/a/b/) and what gives several words even
+# inside double quotes (`${A:^B}` of zsh)
+ONE_WORD_OPERATOR = re.compile(r":?[-=+?]|[#%/]|:(?=[0-9])")
 
 
-def marked(text):
+def marked(text, literal=False):
     """The text with the `$` and the backtick of its quoted strings marked (QUOTED_MARK), offset for offset:
     shell_words takes the quotes off a word, and made_name has to know which of its expansions stood inside them.
+    literal: the parentheses, brackets, braces, `&`, `*` and `?` of the quoted strings are marked as well
+    (LITERAL_MARK) - inside quotes they are characters of a name. Not for code that is read once more: there the
+    quoted `{` of `eval 'f() { ...; }'` is a word of the shell.
     Of what a double-quoted string holds - a substitution, a ${ ... } - the character that opens it is marked, and
     the rest stays as it is written: that is a context of its own."""
+    table = LITERAL_MARK if literal else QUOTED_MARK
     out, last = [], 0
     for start, end, parts in quoted_spans(text):
         out.append(text[last:start])
         at = start
         for _, a, b, _ in parts or ():
-            out.append(text[at:a + 1].translate(QUOTED_MARK) + text[a + 1:min(b, end)])
+            out.append(text[at:a + 1].translate(table) + text[a + 1:min(b, end)])
             at = min(b, end)
-        out.append(text[at:end].translate(QUOTED_MARK))
+        out.append(text[at:end].translate(table))
         last = end
     out.append(text[last:])
     return "".join(out)
@@ -14530,15 +14551,116 @@ def marked(text):
 def line_sets(name, line):
     """True when the command line may give the variable a value: its name stands in the line as a word that is no
     use of the value - in an assignment or as an argument of a command, which may set it - or in an expansion
-    with an operator, which may assign. A line that is not known may."""
+    with an operator, which may assign. A line that is not known may. (The line comes without the arguments of the
+    commands that only print or look up, printed_apart.)"""
     return line is None or re.search(r"(?<![\w$])(?<!\$\{)%s(?!\w)|\$\{%s(?![\w}])" % (name, name), line) is not None
+
+
+def printed_apart(command, before=""):
+    """The command line with the plain arguments of the commands that only print or look up written as blanks:
+    echo, printf without -v, printenv and the search programs (SEARCH_PROGRAMS, git grep). They give a variable no
+    value, so its name among their arguments is no sign that the line sets it (line_sets): `printenv JAVA_HOME`,
+    `echo "JAVA_HOME=$JAVA_HOME"`. An argument is plain when it holds no expansion but the value of a variable
+    (`${NAME:=x}` and `$(( NAME = 1 ))` assign wherever they stand), and no word before a redirection is
+    (`{NAME}>file` gives NAME a descriptor). The command is a simple command of a list: it stands at the start of
+    the line, after `;`, `&&`, `||`, `|`, `&` or a newline, at the start of `$( ... )` or of a subshell - not inside
+    an expression (`$(( echo, NAME = 1 ))`), an array (`A=(echo NAME)`) or after a `)`. The line stays as it is
+    written where the reader changes it (a comment, a heredoc, a backtick substitution) - the offsets would not be
+    those of the line - and where it, or the lines it is code of (before), may give one of these names another
+    meaning (REDEFINES)."""
+    try:
+        if REDEFINES.search(before) or REDEFINES.search(command) or shell_code(command) != command:
+            return command
+        return arguments_apart(command)
+    except (Unreadable, ValueError):
+        return command                          # the rules that follow say what cannot be read
+
+
+def arguments_apart(command):
+    """printed_apart for a command line the reader leaves as it is."""
+    neutral, out, last, opener = neutralised(command), list(command), 0, None
+    for m in [*separators(neutral), None]:
+        if m and not unescaped(neutral, m.start()):
+            continue
+        start, end, opened = last, m.start() if m else len(neutral), opener
+        if m:
+            last, opener = m.end(), m
+        if opened is not None:                  # what the simple command stands after
+            sign, at = opened.group(0), opened.start()
+            if sign == ")" or sign == "$(" and neutral.startswith("(", start):
+                continue
+            if sign == "(" and (neutral.startswith("(", start) or at and neutral[at - 1] not in " \t\n;&|"):
+                continue
+        words = words_of(neutral[start:end])
+        program = os.path.basename(words[0]) if words else ""
+        if not (program in PRINTS or program in SEARCH_PROGRAMS or program == "git" and git_subcommand(words[1:]) == "grep"):
+            continue
+        spans, i = [], start
+        while i < end:
+            if command[i].isspace() or command[i] in WORD_ENDS:
+                i += 1
+                continue
+            k = max(word_end(command, i), i + 1)
+            spans.append((i, min(k, end)))
+            i = k
+        texts = []
+        for a, b in spans:
+            try:
+                texts.append("".join(shell_words(command[a:b])))
+            except ValueError:
+                texts.append(command[a:b])
+        first = next((k for k, text in enumerate(texts) if os.path.basename(text) == program), None)
+        if first is None or program == "printf" and any(text.startswith("-v") for text in texts[first + 1:]):
+            continue
+        for a, b in spans[first + 1:]:
+            if command[b:b + 1] not in ("<", ">") and not re.search(r"[$`]", PLAIN_USE.sub("", command[a:b])):
+                out[a:b] = " " * (b - a)
+    return "".join(out)
+
+
+def one_word(text, i):
+    """The index just past the `${ ... }` whose `$` stands at i when the expansion, inside double quotes, gives one
+    word in bash and in zsh: `${NAME}`, or `${NAME<operator>...}` with an operator of ONE_WORD_OPERATOR - a default
+    (`:-`, `:=`, `:+`, `:?`), a part taken off (`#`, `%`, `:1`), a replacement (`/`). None for what may give several
+    words and for what the guard does not read: a positional parameter, a subscript, an indirection, a flag or a
+    modifier of zsh (`${=NAME}`, `${(s: :)NAME}`, `${NAME:^OTHER}`), an `@` anywhere in it - and an expansion
+    inside it that is no value of a variable, no substitution and no such `${ ... }` itself: zsh splits
+    `"${X:-$=Y}"` and `"${X:-${(z)Y}}"` into words."""
+    end, parts = string_rest(text, i + 2, "}")
+    name = VARIABLE_NAME.match(text, i + 2)
+    if end > len(text) or not name or "@" in text[i:end]:
+        return None
+    if name.end() == end - 1:
+        return end
+    if not ONE_WORD_OPERATOR.match(text, name.end()):
+        return None
+    judged = []                                 # what is judged on its own: a substitution, a ${ ... } read here
+
+    def held(parts):
+        for kind, a, b, inner in parts:
+            if kind in ("$(", "`"):
+                judged.append((a, b))
+            elif kind == "${" and one_word(text, a):
+                judged.append((a, b))
+            elif kind in ("${", "$[", "$(("):
+                return False
+            elif inner and not held(inner):
+                return False
+        return True
+
+    if not held(parts):
+        return None
+    for k in range(name.end(), end - 1):
+        if text[k] == "$" and not any(a <= k < b for a, b in judged) and not VARIABLE_NAME.match(text, k + 1):
+            return None
+    return end
 
 
 def made_name(word, line=None, again=False):
     """True when the text of a command word is not the name of the program it runs: bash makes the name from a
     variable or a substitution (`$TOOL`, `c$(printf p)`, `/bin/$TOOL`), from a brace expansion (`{cp,a,b}`, `c{p,}`)
     or by matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`), zsh puts the path of a program in place of `=name` -
-    or find and xargs put a name in place of `{}`. The commands `[` and `[[` are names.
+    or find and xargs put a name in place of `{}`, whatever quotes it stands in. The commands `[` and `[[` are names.
     The name is the last part of the path. Where it is written out and a variable or a substitution gives only the
     directory before it - `$JAVA_HOME/bin/java`, `"$(git rev-parse --show-toplevel)"/gradlew` -, the word is the
     program of that name, and the command is judged as it (contract 10.8). What gives the directory has to give
@@ -14548,8 +14670,11 @@ def made_name(word, line=None, again=False):
         a variable of the environment - a name in capital letters that the line does not set (line_sets) and that
         the shell does not set itself (SHELL_SET);
       - a substitution in double quotes. Outside them every shell splits what it prints, and the reader ends the
-        word where it starts.
-    Any other expansion before the name (`${X:-dir}`, `$1`, `"$@"`, `"${A[@]}"`) is refused like a made name.
+        word where it starts;
+      - an expansion with an operator in double quotes that gives one word (one_word): `"${JAVA_HOME:-/usr}"`.
+    Any other expansion before the name (`${X:-dir}` outside quotes, `$1`, `"$@"`, `"${A[@]}"`, `"${!P@}"`) is
+    refused like a made name. Inside quotes parentheses, brackets, braces, `&`, `*` and `?` are characters of the
+    name: `"$HOME/JDK (LTS)/bin/java"`, `"./[LTS]/bin/java"`.
     again: the word stands in code that is read once more - what eval and env -S run, the code handed to another
     shell -, where the quotes of the line are gone by the time the code is split into words: a substitution is
     refused there, and a variable in quotes counts as one outside them.
@@ -14558,26 +14683,37 @@ def made_name(word, line=None, again=False):
     if word in ("[", "[["):
         return False
     text = word.translate(UNMARK)
+    if "{}" in text:
+        return True                             # find and xargs put a name in its place, in quotes as well
+    quoted = [a != b and not again for a, b in zip(word, text)]     # the character stood inside quotes
     plain, i, name_at = [], 0, 0                # plain: what no expansion gives; name_at: the end of the last expansion
     while i < len(text):
-        c, one_word = text[i], word[i] != text[i] and not again
+        c, one = text[i], quoted[i]
         if text.startswith("$(", i) or c == "`":
             end = substitution_end(text, i + 2) if c == "$" else backtick_end(text, i + 1)
-            if not one_word or end > len(text):
+            if not one or end > len(text):
                 return True
             i = name_at = end
         elif c == "$":
             m = PLAIN_VARIABLE.match(text, i + 1)
             name = m and (m.group(1) or m.group(2))
-            if not name or not one_word and (not ENVIRONMENT_NAME.fullmatch(name) or SHELL_SET.fullmatch(name)
-                                             or line_sets(name, line)):
+            end = one_word(text, i) if one and not name and text.startswith("{", i + 1) else None
+            if end:
+                i = name_at = end               # "${NAME:-dir}": one word, whatever stands after the operator
+                continue
+            if not name or not one and (not ENVIRONMENT_NAME.fullmatch(name) or SHELL_SET.fullmatch(name)
+                                        or line_sets(name, line)):
                 return True
             i = name_at = m.end()
         else:
-            plain.append(c)
+            if not one:                         # inside quotes ( ) & [ ] { } * ? are characters of the name
+                plain.append(c)
             i += 1
     plain = "".join(plain)
-    if name_at and not WRITTEN_PATH.fullmatch(text, name_at):
+    # after the last expansion the name is written out. A quoted character is one of the name - but not right after
+    # the expansion, where zsh reads a subscript or a modifier of it ("$D[1]/x", "$D:h/x")
+    tail = "".join("_" if quoted[k] and k > name_at else text[k] for k in range(name_at, len(text)))
+    if name_at and not WRITTEN_PATH.fullmatch(tail):
         return True                             # no name is written out after what the expansion gives
     return ("{" in plain or "*" in plain or "?" in plain or re.search(r"\[.*\]", plain) is not None
             or re.match(r"=[^=\s]", text) is not None)
@@ -14626,9 +14762,10 @@ def made_command_word(neutral, written=None, line=None, again=False):
             if substitution and (words == ["repeat"] and not glued or not words and glued and taken[-1:] == ["repeat"]):
                 value = True                    # the count of zsh's repeat: its word goes on, the command word follows it
             elif words:
-                shown = command_words(marked(written[start:start + len(piece)])) if written is not None else []
+                once = not (again or SPLIT_AGAIN in taken)      # the quotes of the line stand when the word is read
+                shown = command_words(marked(written[start:start + len(piece)], once)) if written is not None else []
                 paired = len(shown) == len(words)
-                if made_name(shown[0] if paired else words[0], line if paired else None, again or SPLIT_AGAIN in taken):
+                if made_name(shown[0] if paired else words[0], line if paired else None, not once):
                     return (shown[0] if shown else words[0]).translate(UNMARK)
                 if substitution and glued and len(words) == 1:
                     return words[0] + "$( ... )"                # c$(printf p): the name goes on into the substitution

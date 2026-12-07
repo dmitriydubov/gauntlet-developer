@@ -1308,7 +1308,7 @@ class MadeCommandWord(GuardedProject):
                               ("=cp SRC /tmp/out", "=cp"), ("=git push --force", "=git"),
                               ("repeat 1 $(echo cp) SRC /tmp/out", "$( ... )"), ("repeat $(echo 1) $TOOL SRC /tmp/out", "$TOOL"),
                               # the word as it is written, whatever quotes it stands in
-                              ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c?' SRC /tmp/out", "/bin/c?"),
+                              ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c'? SRC /tmp/out", "/bin/c?"),
                               ('"$(git rev-parse --show-toplevel)/$TOOL" gauntletFast',
                                "$(git rev-parse --show-toplevel)/$TOOL"), ("X=$(date) \"$TOOL\" SRC /tmp/out", "$TOOL")):
             for agent in ("main", "hardener", "specifier"):
@@ -1516,7 +1516,7 @@ class WrittenCommandName(GuardedProject):
         # what stands before the name is no single word: a substitution outside quotes, an expansion that gives
         # several words or one the guard does not read, braces, a pattern
         "$(dirname x)/cp SRC DST", "`dirname x`/cp SRC DST", '"$@"/cp SRC DST', '"${A[@]}"/cp SRC DST', "$1/cp SRC DST",
-        "$*/cp SRC DST", "${D:-/bin}/cp SRC DST", '"${D:-/bin}"/cp SRC DST', "{/bin,/usr/bin}/cp SRC DST",
+        "$*/cp SRC DST", "${D:-/bin}/cp SRC DST", "{/bin,/usr/bin}/cp SRC DST",
         "$D/b?n/cp SRC DST", "$D[1]/cp SRC DST", "$D:h/cp SRC DST", "$=D/cp SRC DST", '"$D:h/cp" SRC DST',
         # ... or the substitution itself gives the name, and what looks like a name stands inside it
         '"$(case x in x) echo /bin/cp;; esac)" SRC DST', '"$(echo cp; : \')\' /x)" SRC DST',
@@ -1615,6 +1615,153 @@ class WrittenCommandName(GuardedProject):
                               ("$D/$TOOL SRC /tmp/out", "$D/$TOOL"), ('"$(dirname x)/$TOOL" SRC /tmp/out', "$(dirname x)/$TOOL"),
                               ("read <<< /bin; $REPLY/cp SRC /tmp/out", "$REPLY/cp"), ("$d/cp SRC /tmp/out", "$d/cp"),
                               ('D=/bin; eval "\\"$D\\"/cp SRC /tmp/out"', "$D/cp")):
+            for agent in ("main", "hardener", "specifier"):
+                with self.subTest(agent=agent, command=command):
+                    self.assertEqual(self.judge(agent, command),
+                                     MadeCommandWord.REFUSED.format(word).replace("SRC", self.src))
+
+
+class CommandWordInQuotes(GuardedProject):
+    """Revision 4.22.0, contract 11.5.3 - it adds to 10.8. In the quoted part of a command word parentheses, `&`,
+    brackets, braces, `*` and `?` are characters of the name and make no name; in double quotes an expansion
+    `${NAME<operator>...}` that gives one word gives the directory, like `${NAME}`; and the name of a variable among
+    the arguments of the programs that only print or look up (echo, printf without -v, printenv, the search programs
+    of the guard) gives it no value. What gives several words, the same characters outside quotes and a line that
+    may set the variable are refused as before. `PROG`, `SRC` and `DST` are those of WrittenCommandName."""
+
+    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
+    HINT = MadeCommandWord.HINT
+    TARGETS = MadeCommandWord.TARGETS
+    # the commands of the contract
+    ALLOWED = ('"$HOME/JDK (LTS)/bin/java" -version', '"./[LTS]/bin/java" -version',
+               '"${JAVA_HOME:-/usr}/bin/java" -version', "printenv JAVA_HOME && $JAVA_HOME/bin/java -version",
+               'echo "JAVA_HOME=$JAVA_HOME"; $JAVA_HOME/bin/java -version')
+    REFUSED = ('"${A[@]}/bin/java" -version', '"$@/bin/java" -version', "${X:-/usr}/bin/java -version", "read D; $D/x",
+               "D='cp a dir'; $D/x")
+    # a directory with such characters inside quotes ...
+    QUOTED = ('"$D/JDK (LTS)/bin"/', "'/opt/JDK (LTS)/bin'/", '"./[LTS]/bin"/', '"$HOME/R&D"/', '"/opt/a{b,c}/x*/what?"/',
+              "'/opt/[a]/{b}/(c)/d&e/f*/g?'/", '"$D"\'/a (b)\'/', '/opt/"(x)"/', '"$(dirname x)/a (b)"/')
+    # ... and one that an expansion with an operator gives, in double quotes
+    WITH_OPERATOR = ('"${D:-/bin}"/', '"${D:-/usr}/bin"/', '"${D-/usr}/bin"/', '"${D:=/usr}/bin"/', '"${D:+$D}"/',
+                     '"${D:?not set}"/', '"${D%/}"/', '"${D#/x}"/', '"${D/jre/jdk}"/', '"${D:1}"/', '"${D:-"$HOME/jdk"}"/',
+                     '"${D:-$(dirname x)}"/', '"${D:-${E:-/bin}}"/', '"${d:-/bin}"/', '"${D:-/opt/JDK (LTS)}"/')
+    # the same characters where no quotes stand around them, right after a variable (zsh reads a subscript), in code
+    # that is read once more - and `{}`, which find and xargs replace whatever quotes it stands in
+    OUTSIDE_QUOTES = ("./[LTS]/cp SRC DST", "/opt/a{b,c}/cp SRC DST", '"/bin/"c? SRC DST', "'/bin/c'? SRC DST",
+                      '"$D"/b?n/cp SRC DST', '"$D"/[b]in/cp SRC DST', '"$D"/b*/cp SRC DST', '"$D[1]/cp" SRC DST',
+                      'eval "./[LTS]/cp SRC DST"', 'eval "/bin/c? SRC DST"', "bash -c '/bin/c? SRC DST'",
+                      "find /bin -name cp -exec '{}' SRC DST \\;", "echo /bin/cp | xargs -I{} '{}' SRC DST",
+                      'echo cp | xargs -I{} "/bin/{}" SRC DST')
+    # what gives several words, what the guard does not read, an expansion outside quotes, no written name after it
+    SEVERAL_WORDS = ('"${A[@]}"/cp SRC DST', '"${!P@}"/cp SRC DST', '"${!D}"/cp SRC DST', '"${D:^E}"/cp SRC DST',
+                     '"${=D}"/cp SRC DST', '"${(s: :)D}"/cp SRC DST', '"${D:h}"/cp SRC DST', '"${D:-$@}"/cp SRC DST',
+                     '"${D:-${A[@]}}"/cp SRC DST', '"${D:-$=E}"/cp SRC DST', '"${D:-${(z)E}}"/cp SRC DST',
+                     '"${D:-${E:^F}}"/cp SRC DST', '"${1:-/bin}"/cp SRC DST', '"${D[1]:-/bin}"/cp SRC DST',
+                     "${D:-/bin}/cp SRC DST", "${D:-/usr}/bin/cp SRC DST", '"${D:-cp}" SRC DST', '"${D:-/bin/cp}" SRC DST',
+                     '"${D:-/bin}"/c? SRC DST', '"${D:-/bin}"/$TOOL SRC DST', 'eval "\\"${D:-/bin}\\"/cp SRC DST"',
+                     "bash -c '\"${D:-/bin}\"/cp SRC DST'")
+    # a command that prints or looks up, with the name of the variable among its arguments
+    PRINTS = ("printenv D", "echo D", 'echo "D=$D"', "printf '%s\\n' D", 'printf "D=%s\\n" "$D"', "rg D build.gradle",
+              "grep -rn D .", "git grep -n D", "env | grep D", "echo D | cat", "(printenv D)", "x=$(printenv D)",
+              "if printenv D; then :; fi", 'echo D ${D} "$D"', "command echo D", "env printenv D", "printenv D >/dev/null 2>&1")
+    # a line that may give the variable a value: an option, an expansion or a redirection that assigns, another
+    # command, a function or an alias under the name of the program, an expression, an array, a program off the list
+    MAY_SET = ("printf -v D /bin", "echo ${D:=/bin}", "echo $(( D = 1 ))", "echo x {D}>/dev/null",
+               "read D <<< /bin; printenv D", "echo D | read D", 'echo() { read "$1" <<< /bin; }; echo D',
+               "alias echo=read; echo D <<< /bin", "eval 'echo() { read \"$1\" <<< /bin; }'; echo D",
+               "functions[echo]='read \"$1\" <<< /bin'; echo D", "aliases[echo]=read\necho D <<< /bin",
+               "A=(echo D)", ": $(( echo, D = 1 ))", "for echo D in a /bin; do :; done", "true D")
+
+    def refused_as_made(self, forms):
+        for agent, targets in self.TARGETS.items():
+            for form in forms:
+                for target in targets:
+                    command = form.replace("DST", target)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command)
+                        self.assertIsNotNone(reason, command)
+                        self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def judged_as_spelled(self, directories):
+        refused = allowed = 0
+        for agent, targets in self.TARGETS.items():
+            for made in directories:
+                with self.subTest(agent=agent, allowed=f"{made}java -version"):
+                    self.assertIsNone(self.judge(agent, f"{made}java -version"))
+                for form in WrittenCommandName.WRITES:
+                    for target in targets:
+                        spelled = self.judge(agent, form.replace("PROG", "").replace("DST", target))
+                        refused, allowed = refused + (spelled is not None), allowed + (spelled is None)
+                        command = form.replace("PROG", made).replace("DST", target)
+                        with self.subTest(agent=agent, command=command):
+                            self.assertEqual(self.judge(agent, command), spelled)
+                for form in WrittenCommandName.GIT:
+                    spelled = self.judge(agent, form.replace("PROG", ""))
+                    self.assertIsNotNone(spelled, form)
+                    with self.subTest(agent=agent, refused=form.replace("PROG", made)):
+                        self.assertEqual(self.judge(agent, form.replace("PROG", made)), spelled)
+        self.assertTrue(refused and allowed, (refused, allowed))     # the forms hold writes of both kinds
+
+    def test_1153_the_commands_of_the_contract(self):
+        for agent in self.ROLES:
+            for command in self.ALLOWED:
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+            for command in self.REFUSED:
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command)
+                    self.assertIsNotNone(reason, command)
+                    self.assertTrue(reason.endswith(self.HINT), reason)
+
+    def test_1153_a_quoted_character_is_one_of_the_name(self):
+        self.judged_as_spelled(self.QUOTED)
+        # a name with such a character is the name of no program the guard knows
+        for agent in self.ROLES:
+            for command in ("'/bin/c?' --version", '"./run (old).sh" --help', "'./[x]/R&D/a*b{1,2}' --help"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+
+    def test_1153_outside_quotes_the_same_characters_make_the_name(self):
+        self.refused_as_made(self.OUTSIDE_QUOTES)
+
+    def test_1153_an_expansion_with_an_operator_in_double_quotes_gives_the_directory(self):
+        self.judged_as_spelled(self.WITH_OPERATOR)
+
+    def test_1153_what_gives_several_words_is_refused_as_before(self):
+        self.refused_as_made(self.SEVERAL_WORDS)
+
+    def test_1153_what_the_expansion_holds_is_judged_on_its_own(self):
+        refused = allowed = 0
+        for agent, targets in self.TARGETS.items():
+            for target in targets:
+                spelled = self.judge(agent, f'echo "$(cp SRC {target})"')
+                refused, allowed = refused + (spelled is not None), allowed + (spelled is None)
+                for command in (f'"${{X:-$(cp SRC {target})}}/bin/java" -version',
+                                f'"${{X:-`cp SRC {target}`}}/bin/java" -version',
+                                f'"${{X:-"$(cp SRC {target})"}}/bin/java" -version',
+                                f'"${{X:-${{Y:-$(cp SRC {target})}}}}/bin/java" -version'):
+                    with self.subTest(agent=agent, command=command):
+                        self.assertEqual(self.judge(agent, command), spelled)
+        self.assertTrue(refused and allowed, (refused, allowed))
+
+    def test_1153_what_only_prints_or_looks_up_gives_a_variable_no_value(self):
+        for agent, targets in self.TARGETS.items():
+            for prints in self.PRINTS:
+                with self.subTest(agent=agent, allowed=prints):
+                    self.assertIsNone(self.judge(agent, f"{prints}; $D/bin/java -version"), prints)
+                for target in targets:
+                    with self.subTest(agent=agent, prints=prints, target=target):
+                        self.assertEqual(self.judge(agent, f"{prints}; $D/cp SRC {target}"),
+                                         self.judge(agent, f"{prints}; cp SRC {target}"))
+
+    def test_1153_a_line_that_may_set_the_variable_is_refused_as_before(self):
+        self.refused_as_made(tuple(f"{may}; $D/cp SRC DST" for may in self.MAY_SET))
+
+    def test_1153_the_refusal_names_the_word_as_it_is_written(self):
+        for command, word in (('"$D[1]/a (b)/cp" SRC /tmp/out', "$D[1]/a (b)/cp"), ("'/bin/c{p,}'? SRC /tmp/out", "/bin/c{p,}?"),
+                              ('"${A[@]}/R&D/cp" SRC /tmp/out', "${A[@]}/R&D/cp"),
+                              ("echo /bin/cp | xargs -I{} '{}' SRC /tmp/out", "{}"),
+                              ('"${D:^E}/[x]/cp" SRC /tmp/out', "${D:^E}/[x]/cp")):
             for agent in ("main", "hardener", "specifier"):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command),

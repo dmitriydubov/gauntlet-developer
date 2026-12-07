@@ -1174,6 +1174,8 @@ class MadeCommandWord(GuardedProject):
         # a pattern
         "/bin/c? SRC DST", "/bin/c[p] SRC DST", "/bin/c* SRC DST", "/b?n/cp SRC DST", "/*/cp SRC DST", "c[p] SRC DST",
         "./c? SRC DST",
+        # zsh's =name, which stands for the path of the program of that name
+        "=cp SRC DST", "sudo =cp SRC DST", "true && =cp SRC DST", "f() { =cp SRC DST; }; f", "zsh -c '=cp SRC DST'",
         # after what the guard passes on the way to a command word, and inside what holds a command line of its own
         "sudo {cp,SRC,DST}", "env A=1 /bin/c? SRC DST", "timeout 5 {cp,SRC,DST}", "command /bin/c[p] SRC DST",
         "exec {cp,SRC,DST}", "nohup /bin/c? SRC DST", "time {cp,SRC,DST}", "! /bin/c? SRC DST",
@@ -1195,6 +1197,7 @@ class MadeCommandWord(GuardedProject):
         "/usr/bin/gi? push --force origin main", "g[i]t push --force", "{git,} push --force origin main",
         "sudo $G push --force", "true && { {git,push,--force}; }", "bash -c '/usr/bin/gi? push --force'",
         "$G commit --no-verify -m x", "{git,commit,--no-verify,-m,x}", "/usr/bin/g?t reset --hard origin/main",
+        "=git push --force", "noglob =git push --force origin main",
     )
 
     def test_101_a_made_command_word_is_refused_to_every_role(self):
@@ -1222,6 +1225,7 @@ class MadeCommandWord(GuardedProject):
                               ("/bin/c[p] SRC /tmp/out", "/bin/c[p]"), ("/bin/c* SRC /tmp/out", "/bin/c*"),
                               ("find /bin -name cp -exec {} SRC /tmp/out \\;", "{}"), ("$PWD SRC /tmp/out", "$PWD"),
                               ("{git,push,--force}", "{git,push,--force}"), ("$G push --force", "$G"),
+                              ("=cp SRC /tmp/out", "=cp"), ("=git push --force", "=git"),
                               # the word as it is written, whatever quotes it stands in
                               ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c?' SRC /tmp/out", "/bin/c?"),
                               ('"$(git rev-parse --show-toplevel)"/gradlew gauntletFast',
@@ -1238,7 +1242,7 @@ class MadeCommandWord(GuardedProject):
         # ... and the same as every role where it holds braces or a pattern
         for agent in ("reviewer", "checker"):
             for command, word in (("{cp,SRC,/tmp/out}", "{cp,SRC,/tmp/out}"), ("/bin/c? SRC docs/x.md", "/bin/c?"),
-                                  ("{git,push,--force}", "{git,push,--force}")):
+                                  ("{git,push,--force}", "{git,push,--force}"), ("=cp SRC docs/x.md", "=cp")):
                 with self.subTest(agent=agent, command=command):
                     self.assertEqual(self.judge(agent, command), self.REFUSED.format(word).replace("SRC", self.src))
         # a protected path the command names is still named to the role that could have written elsewhere
@@ -1285,6 +1289,9 @@ class MadeCommandWord(GuardedProject):
             '"$CLAUDE_PROJECT_DIR"/gradlew gauntletFast', f"$PWD/gradlew test && {read}", f"${{PWD}}/gradlew test && {read}",
             f"\"${{CLAUDE_PROJECT_DIR}}/gradlew\" test && {read}", f"~/bin/tool && {read}", f"./gradlew gauntletFast && {read}",
             f"type $TOOL; which $TOOL; {read}",
+            # = is an argument, an operator or the value of an assignment: no =name
+            f"[ a = a ] && {read}", f"test a == a && {read}", f"A==x; {read}", f"[[ a == a ]] && {read}",
+            "git log --format=%h -1 -- gauntlet", f"expr 1 = 1 && {read}",
         )
         for agent in ("main", "reviewer"):
             for command in lines:
@@ -1342,8 +1349,9 @@ class WrappedCommand(GuardedProject):
     """Revision 4.22.0, contract 10.2: a command behind a wrapper that runs it is judged as the command itself -
     behind a word of the shell (coproc, builtin, command, exec, time), a program that starts another one (env, nice,
     nohup, setsid, timeout, stdbuf, sudo, doas, ionice, chrt, taskset, caffeinate, arch, flock, xargs, and GNU's
-    gtimeout, genv, gnice, gnohup, gstdbuf, gtime, gxargs) and an applet of busybox or toybox. `CMD` in a form is
-    the wrapped command."""
+    gtimeout, genv, gnice, gnohup, gstdbuf, gtime, gxargs) and an applet of busybox or toybox - and behind the words
+    zsh has beside them: the precommand modifiers noglob, nocorrect and -, and repeat, a loop that needs no `do`.
+    `CMD` in a form is the wrapped command."""
 
     WRAPPED = (
         # the words of the shell
@@ -1369,6 +1377,10 @@ class WrappedCommand(GuardedProject):
         # the applets
         "busybox CMD", "toybox CMD", "/bin/busybox CMD", "/usr/bin/toybox CMD", "busybox sh -c 'CMD'", "toybox sh -c 'CMD'",
         "busybox ash -c 'CMD'", "busybox env CMD", "busybox nice -n 5 CMD", "busybox timeout 5 CMD", "busybox xargs CMD < /dev/null",
+        # the words of zsh: its precommand modifiers and repeat COUNT
+        "noglob CMD", "nocorrect CMD", "- CMD", "noglob nocorrect CMD", "builtin noglob CMD", "nocorrect command CMD",
+        "noglob env A=1 CMD", "repeat 1 CMD", "repeat 3 { CMD; }", "repeat 2 noglob CMD", "true && - CMD",
+        "if nocorrect CMD; then :; fi", "zsh -c 'noglob CMD'", "repeat $N CMD", "repeat 1 repeat 2 CMD",
         # one behind another, behind keywords, assignments and separators
         "sudo env nice CMD", "command builtin command CMD", "nohup timeout 5 busybox CMD", "env A=1 sudo -u root ionice -c3 CMD",
         "if busybox CMD; then :; fi", "true && coproc CMD", "A=1 busybox CMD", "! doas CMD", "true | caffeinate -i CMD",
@@ -1382,7 +1394,8 @@ class WrappedCommand(GuardedProject):
     GIT = ("coproc CMD", "coproc G { CMD; }", "builtin command CMD", "busybox CMD", "toybox CMD", "doas CMD", "ionice -c3 CMD",
            "chrt 10 CMD", "taskset 1 CMD", "caffeinate -i CMD", "arch -x86_64 CMD", "flock /tmp/l CMD", "flock /tmp/l -c 'CMD'",
            "gtimeout 5 CMD", "genv CMD", "sudo -iu root CMD", "P=/usr/bin/timeout CMD", "env -P /usr/bin CMD", "eval -- CMD",
-           "eval -- 'CMD'", "builtin eval 'CMD'", "builtin eval -- CMD")
+           "eval -- 'CMD'", "builtin eval 'CMD'", "builtin eval -- CMD", "noglob CMD", "nocorrect CMD", "- CMD",
+           "repeat 1 CMD", "repeat 2 { CMD; }", "noglob nocorrect CMD")
 
     def test_102_what_the_command_writes_is_judged_behind_every_wrapper(self):
         refused = {"main": ("gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),
@@ -1445,7 +1458,8 @@ class WrappedCommand(GuardedProject):
             with self.subTest(agent="reviewer", wrapper=wrapper):
                 self.assertIn("read-only", self.judge("reviewer", f"{wrapper} cd /tmp; touch docs/x.md") or "")
         # ... and the shell's own cd does, behind the words that leave the command in the shell
-        for wrapper in ("command", "command -p", "builtin", "builtin command", "time", "time -p", "!", "A=1", "A=1 B=2 command"):
+        for wrapper in ("command", "command -p", "builtin", "builtin command", "time", "time -p", "!", "A=1", "A=1 B=2 command",
+                        "noglob", "nocorrect", "-", "builtin noglob", "repeat 1"):
             with self.subTest(agent="main", allowed=wrapper):
                 self.assertIsNone(self.judge("main", f"{wrapper} cd /tmp && cp SRC gauntlet/CLAUDE.md"))
             command = f"{wrapper} cd gauntlet/hooks && cp SRC stop_gate.py"
@@ -1495,11 +1509,12 @@ class WrappedCommand(GuardedProject):
     def test_102_a_logged_run_is_not_in_the_background_behind_a_word_that_is_no_wrapper(self):
         run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
         for command in (f"P=/x/nohup {run}", f"NOHUP=1 A=/usr/bin/setsid {run}", f"caffeinate -i {run}", f"time {run}",
-                        f"gtimeout 900 {run}", f"busybox nice {run}"):
+                        f"gtimeout 900 {run}", f"busybox nice {run}", f"noglob {run}", f"repeat 1 {run}"):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
         for command, how in ((f"gnohup {run}", "nohup"), (f"busybox nohup {run}", "nohup"), (f"coproc {run}", "coproc"),
-                             (f"env setsid {run}", "setsid")):
+                             (f"env setsid {run}", "setsid"), (f"noglob nohup {run}", "nohup"),
+                             (f"nocorrect setsid {run}", "setsid")):
             with self.subTest(agent="main", refused=command):
                 reason = self.judge("main", command) or ""
                 self.assertIn("run_in_background", reason)
@@ -1915,8 +1930,9 @@ class EveryRole(GuardedProject):
         "coproc cp SRC DST", "builtin command cp SRC DST", "{cp,SRC,DST}", "/bin/c? SRC DST", "busybox cp SRC DST",
         "function f { cp SRC DST; }; f", "D='DST'; cp SRC \"$D\"", "cp SRC $(echo 'DST')", "echo x > $(echo DIR)/FILE",
         "D=DIR; echo x > $D/FILE", "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --log $(echo DST)",
+        "noglob cp SRC DST", "repeat 1 cp SRC DST", "=cp SRC DST",
     )
-    GIT = ("$(echo git) push --force", "G=git; $G push --force origin main")
+    GIT = ("$(echo git) push --force", "G=git; $G push --force origin main", "noglob git push --force", "=git push --force")
     TARGETS = {"main": ("gauntlet", "CLAUDE.md"), "hardener": ("src/main", "java/x/Order.java"),
                "specifier": ("src/main", "java/x/Order.java"), "reviewer": ("docs", "x.md")}
 

@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (255793 байт)
+- `gauntlet/hooks/guard.py` (256424 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -11793,13 +11793,15 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "mksh", "ash"}                # `-
 INTERPRETERS = {"python", "python3", "node", "ruby"} | SHELLS              # with -c / -e inline code
 SHELL_LONG_VALUE_OPTIONS = ("--rcfile", "--init-file")
 # A wrapper runs the command that stands behind it: that command is judged as if it stood alone. Words of the shell
-# (coproc, builtin, command, exec, time), programs that start another one (env, nice, nohup, setsid, timeout, stdbuf,
-# sudo, doas, ionice, chrt, taskset, caffeinate, arch, flock, xargs) and the multi-call binaries busybox and toybox,
-# whose first operand names the applet. The table holds the options of each that take a separate value: they are
-# skipped together with the value, so that the wrapped command surfaces. A launcher that is not here is a command the
-# guard does not know: what stands behind it is not judged.
+# (coproc, builtin, command, exec, time, and zsh's precommand modifiers noglob, nocorrect and -), programs that start
+# another one (env, nice, nohup, setsid, timeout, stdbuf, sudo, doas, ionice, chrt, taskset, caffeinate, arch, flock,
+# xargs) and the multi-call binaries busybox and toybox, whose first operand names the applet. The table holds the
+# options of each that take a separate value: they are skipped together with the value, so that the wrapped command
+# surfaces. A launcher that is not here is a command the guard does not know: what stands behind it is not judged.
 WRAPPERS = {"sudo", "doas", "command", "builtin", "exec", "coproc", "nohup", "time", "env", "timeout", "nice", "ionice",
-            "chrt", "taskset", "setsid", "stdbuf", "caffeinate", "arch", "flock", "busybox", "toybox", "xargs"}
+            "chrt", "taskset", "setsid", "stdbuf", "caffeinate", "arch", "flock", "busybox", "toybox", "xargs",
+            "noglob", "nocorrect", "-"}
+ZSH_MODIFIERS = {"noglob", "nocorrect", "-"}       # they take no options: the next word is the command
 WRAPPER_VALUE_OPTS = {
     "sudo": {"-u", "-g", "-p", "-r", "-t", "-C", "-U", "-h", "-D", "-R", "-T", "-c", "-a", "--user", "--group",
              "--prompt", "--role", "--type", "--close-from", "--other-user", "--host", "--chdir", "--chroot",
@@ -11827,7 +11829,7 @@ GNU_NAMES = {"gtimeout": "timeout", "genv": "env", "gnice": "nice", "gnohup": "n
              "gtime": "time", "gxargs": "xargs"}        # coreutils and findutils beside the BSD programs of macOS
 # Behind these a command still runs in the shell itself; behind any other wrapper it is another process, and its
 # `cd` moves nothing: `env cd /tmp` runs /usr/bin/cd, `coproc cd /tmp` a subshell, `exec cd /tmp` leaves no shell.
-SHELL_OWN_WRAPPERS = {"command", "builtin"}
+SHELL_OWN_WRAPPERS = {"command", "builtin"} | ZSH_MODIFIERS
 OTHER_PROCESS = "(another process)"        # the mark words_of leaves among the wrappers it has seen
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}   # `then rm x` runs rm
 GRADLE = {"gradlew", "gradle"}
@@ -14234,15 +14236,16 @@ def command_words(piece):
 def made_name(word, cwd, project):
     """True when the text of a command word is not the name of the program it runs: bash makes the name from a
     variable or a substitution (`$TOOL`, `c$(printf p)`), from a brace expansion (`{cp,a,b}`, `c{p,}`) or by
-    matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`) - or find and xargs put a name in place of `{}`. The
-    commands `[` and `[[` are names. A variable the guard knows ($PWD, $CLAUDE_PROJECT_DIR) is read where it gives
-    the directory of a program whose name is written out - `"$CLAUDE_PROJECT_DIR"/gradlew`; as the name itself
-    it is not, since the line may set it: `PWD=/bin/cp; $PWD a b`."""
+    matching a pattern (`/bin/c?`, `/bin/c[p]`, `/b*/cp`), zsh puts the path of a program in place of `=name` - or
+    find and xargs put a name in place of `{}`. The commands `[` and `[[` are names. A variable the guard knows
+    ($PWD, $CLAUDE_PROJECT_DIR) is read where it gives the directory of a program whose name is written out -
+    `"$CLAUDE_PROJECT_DIR"/gradlew`; as the name itself it is not, since the line may set it: `PWD=/bin/cp; $PWD a b`."""
     if word in ("[", "[["):
         return False
     written = re.sub(r"\$\{(?:CLAUDE_PROJECT_DIR|PWD)\}", "", word)        # the braces of a variable expand() reads
     return (unresolvable(expand(word, cwd, project)) or unresolvable(word.rsplit("/", 1)[-1]) or "{" in written
-            or "*" in word or "?" in word or re.search(r"\[.*\]", word) is not None)
+            or "*" in word or "?" in word or re.search(r"\[.*\]", word) is not None
+            or re.match(r"=[^=\s]", word) is not None)
 
 
 def made_command_word(neutral, cwd, project, written=None):
@@ -15714,6 +15717,11 @@ def words_of(segment, seen_wrappers=None):
                 body = next((k for k, w in enumerate(words) if w in LIST_OPENERS or w == "[["), 0)
                 del words[:body]
             continue
+        if words[0] == "repeat" and len(words) > 2:
+            # zsh: repeat COUNT command - a loop that needs no `do`; its command stands in the same simple command
+            seen.append(words.pop(0))
+            words.pop(0)
+            continue
         wrapper = wrapper_name(words[0])
         if wrapper is None:
             break
@@ -15724,6 +15732,8 @@ def words_of(segment, seen_wrappers=None):
         if not own:
             seen.append(OTHER_PROCESS)
         plain = keyword
+        if wrapper in ZSH_MODIFIERS:
+            continue
         if wrapper == "coproc":
             if len(words) > 1 and words[1] in LIST_OPENERS and words[0] not in LIST_OPENERS:
                 words.pop(0)                # coproc NAME { ...; }: the name of the coprocess

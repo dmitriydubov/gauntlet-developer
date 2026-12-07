@@ -2124,6 +2124,59 @@ class FunctionBody(GuardedProject):
                 self.assertEqual(self.judge("main", command),
                                  "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
 
+    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
+    MOVES = ("f() { cd gauntlet; }", "function f { cd gauntlet; }", "f() { cd gauntlet/hooks; }", "f() { pushd gauntlet; }",
+             "f() { echo hi; cd gauntlet; }", "f() if true; then cd gauntlet; fi")
+
+    def test_1154_after_the_body_a_command_is_judged_in_each_of_the_two_directories(self):
+        # contract 11.5.4: the directory before the body and the one the body ends in are both known. What follows
+        # is judged in each of them, as in a known directory: the protected name in the line alone refuses nothing
+        for agent in self.ROLES:
+            for body in self.MOVES:
+                for call in ("", "; f", "; f; f"):
+                    for write in ("cp SRC /tmp/out", "bash -c 'cp SRC /tmp/out'", "(cp SRC /tmp/out)", 'echo "$(cp SRC /tmp/out)"'):
+                        for join in ("; ", "\n", " && "):
+                            command = f"{body}{call}{join}{write}"
+                            with self.subTest(agent=agent, allowed=command):
+                                self.assertIsNone(self.judge(agent, command), command)
+            # ... and a write into the directory the body moves to is refused, called or not
+            for command in ("f() { cd gauntlet; }; f; cp SRC REFERENCE.md", "f() { cd gauntlet; }; cp SRC REFERENCE.md",
+                            "function f { cd gauntlet; }; f; cp SRC REFERENCE.md", "f() { cd gauntlet; }; bash -c 'cp SRC REFERENCE.md'",
+                            "f() { cd gauntlet; }; f; echo x > REFERENCE.md", 'f() { cd gauntlet; }; echo "$(cp SRC REFERENCE.md)"'):
+                with self.subTest(agent=agent, refused=command):
+                    reason = self.judge(agent, command)
+                    self.assertIsNotNone(reason, command)
+                    if agent == "main":         # the refusal of a write in that directory, with its text
+                        self.assertEqual(reason, self.judge("main", "cd gauntlet && " + command.split("; ")[-1]))
+                        self.assertEqual(reason, "This command could modify gauntlet, which the main agent must not change. "
+                                         + self.OWNER)
+
+    def test_1154_a_role_with_a_scope_writes_inside_it_in_both_directories(self):
+        # the write lies outside the scope in the directory before the body or in the one after it
+        for command in ("f() { cd /tmp; }; f; cp SRC out.txt", "f() { cd src/test; }; f; cp SRC java/T.java",
+                        "f() { cd docs; }; f; cp SRC y.md", "f() { cd src/test/java; }; cp SRC T.java"):
+            with self.subTest(agent="hardener", refused=command):
+                self.assertIn("may only change files under", self.judge("hardener", command) or "")
+        for command in ("f() { cd /tmp; }; f; cp SRC /tmp/out.txt", "f() { cd src/test; }; f; ./gradlew test",
+                        "f() { cd src/test; }; f; cp SRC /tmp/T.java",
+                        # inside the scope in both directories, and the path from the root of the project - the way out
+                        "f() { cd src/test; }; f; cp SRC src/test/java/T.java",
+                        'f() { cd src/test/java; }; f; cp SRC "$CLAUDE_PROJECT_DIR/src/test/java/T.java"'):
+            with self.subTest(agent="hardener", allowed=command):
+                self.assertIsNone(self.judge("hardener", command), command)
+
+    def test_1154_a_directory_the_guard_does_not_know_is_judged_as_before(self):
+        # one of the two is not known: the text of the whole line is matched, and it names the protected directory
+        for command in ('f() { cd gauntlet; cd "$D"; }; cp SRC /tmp/out', 'f() { cd gauntlet; }; cd "$D"; cp SRC /tmp/out',
+                        'f() { cd "$D"; cd gauntlet; }; f; cp SRC /tmp/out'):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+        # ... and a line that names none is allowed as before
+        for command in ('f() { cd "$D"; }; cp SRC /tmp/out', 'f() { cd "$D"; }; f; cp SRC docs/y.md'):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+
 
 class UnresolvedWritePath(GuardedProject):
     """Revision 4.22.0, contract 10.4: a write by a path that a variable or a substitution gives. The guard does not

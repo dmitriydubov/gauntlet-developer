@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (288288 байт)
+- `gauntlet/hooks/guard.py` (289253 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -12334,7 +12334,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
         return (reason or MADE_COMMAND_REASON.format(with_backticks(made))) + " " + MADE_COMMAND_HINT
     substituted = before_substitution(neutral)
-    for segment, words, cwd in walk(segments_scoped(neutral), cwd, ctx.project):
+    for segment, words, cwd in alternatives(walk(segments_scoped(neutral), cwd, ctx.project)):
         for target in redirect_targets(segment, cwd, ctx.project):
             reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope, "writing " + target)
             if reason:
@@ -16372,9 +16372,11 @@ def shell_own(seen_wrappers):
 class Dir(str):
     """A working directory with what the hook knows about it. `known` is False after a cd it could not follow
     (`cd "$DIR"`, `cd -`, popd): the text is then only the last directory it knew. `seen` lists the directories
-    the command has been in - the candidates for where it really is."""
+    the command has been in - the candidates for where it really is. `either` holds the two known directories the
+    command is in one of, after the body of a function that changes the directory (either)."""
     known = True
     seen = ()
+    either = ()
 
 
 def directory(path, seen, is_known=True):
@@ -16435,12 +16437,25 @@ def follow_cd(words, cwd, project, substitution=None):
 
 def either(before, after, project):
     """The directory after the body of a function that changes it: the function has been called by now, or it has
-    not. Not known - the directory before the body, with the candidates of both."""
+    not. Not known - the directory before the body, with the candidates of both. Where the guard knows both - the
+    directory before the body and the one the body ends in -, the directory is one of these two (`either`): a
+    command that follows is judged in each of them, as in a known directory (alternatives)."""
     seen = []
     for d in candidates(before, project) + candidates(after, project):
         if d not in seen:
             seen.append(d)
-    return directory(str(before), seen, False)
+    here = directory(str(before), seen, False)
+    if known(before) and known(after):
+        here.either = (before, after)
+    return here
+
+
+def alternatives(steps):
+    """The simple commands of walk, each once for every directory it may run in: after the body of a function that
+    changes the directory - in the directory before the body and in the one the body ends in, both known (either)."""
+    for segment, words, cwd in steps:
+        for here in getattr(cwd, "either", None) or (cwd,):
+            yield segment, words, here
 
 
 def walk(parts, cwd, project, end=None):
@@ -16448,8 +16463,9 @@ def walk(parts, cwd, project, end=None):
     shell is followed, and one made inside ( ... ), $( ... ) or backticks ends with them. A cd behind a wrapper
     that runs another process moves nothing. The body of a function - `f() { ...; }`, `function f { ...; }` - is
     read as the commands of the line, in the directory the definition stands in; a cd in the body runs when the
-    function is called, so after the body the directory is either one (either). Where a body has no braces
-    (`f() if ...; fi`) its end is not read, and every cd from there on leaves either directory.
+    function is called, so after the body the directory is either one (either): one of two known directories, or
+    not known where one of them is not. Where a body has no braces (`f() if ...; fi`) its end is not read, and
+    every cd from there on leaves either directory.
     The directory the command line ends in is appended to `end`."""
     stack = []
     groups = []         # the open { ... }: the directory before the body of a function, None for a list of commands

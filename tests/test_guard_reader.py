@@ -191,6 +191,9 @@ CORPUS = (
     'echo "${X:-`M 1`}"; M 2',
     'echo "${X:-${Y:-"D 1"}}"; M 2',
     'echo "${X:-\\}; D 1}"; M 2',
+    # a backslash before n, t or r between the single quotes of a pair in it means nothing to bash or to zsh
+    'X=a:b; echo "${X//:/$\'\\n\'}" && M 1 && : "\'"',
+    'echo "${X:-$\'D 1\\tD 2\'}"; M 3',
     # an arithmetic expansion in a string
     'echo "$(( 1 + $(M 1 >/dev/null; echo 2) ))"; M 2',
     'echo "$(( (1 + 2) * 3 ))"; M 1',
@@ -2696,6 +2699,8 @@ class QuotesInsideAString(GuardedProject):
         'echo "${X:-\'"\'}" ; CMD ; : "\'"', 'echo "${X:-\'}\'}" ; CMD', 'echo "${X:-\'$(CMD)\'}"',
         'echo "$(( "\'" ))" ; CMD ; : "\'"', 'echo "$[ "\'" ]" ; CMD ; : "\'"', 'echo "$[ (1 + 2) * 3 ]"; CMD',
         'echo "${X:-it\'s} and ${Y:-it\'s}"; CMD',
+        # an escape of a $'...' other than \n, \t and \r: what it gives is not the same text to the two shells
+        'echo "${X:-$\'\\x24(CMD)\'}"', 'echo "${X:-$\'\\140CMD\\140\'}"', 'echo "${X:-$\'\\n\\x24(CMD)\'}"',
     )
     UNREADABLE = "The guard cannot judge this command (a quote or a parenthesis inside"
 
@@ -2748,6 +2753,28 @@ class QuotesInsideAString(GuardedProject):
                         reason = self.judge(agent, command) or ""
                         self.assertTrue(reason.startswith(self.UNREADABLE), reason or command)
                         self.assertIn("bash and zsh read differently", reason)
+
+    def test_1152_a_backslash_before_n_t_or_r_between_paired_quotes_means_nothing_to_either_shell(self):
+        # `echo "${PATH//:/$'\\n'}"` is a line of every day, allowed on 8a6fe0d: between the single quotes of a pair
+        # inside "${ ... }" such a backslash ends no string in any reading and gives nothing a shell expands
+        for agent in self.ROLES:
+            for command in ('echo "${PATH//:/$\'\\n\'}"', 'printf "%s\\n" "${LINE%$\'\\r\'}"', 'echo "${X:-$\'a\\tb\'}"',
+                            'echo "${X:-\'a\\nb\'}"', 'echo "${X:-$\'\\n\'} ${Y:-it\'s}"'):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+            # what follows such a string is a command of the line
+            for form in ('echo "${X//:/$\'\\n\'}" && CMD && : "\'"', 'echo "${X%$\'\\r\'}"; CMD; : \'"\''):
+                for cmd in self.COMMANDS:
+                    command = form.replace("CMD", cmd)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command)
+                        self.assertIsNotNone(reason, command)
+                        self.assertEqual(reason, self.judge(agent, f"echo x && {cmd} && : x"), command)
+            # any other backslash there, and the same one in "$[ ... ]" and "$(( ... ))", is refused as before
+            for command in ('echo "${X:-$\'\\\\n\'}"', 'echo "${X:-$\'\\e[0m\'}"', 'echo "${X:-$\'\\N\'}"',
+                            'echo "$[ 1 + \'\\n\' ]"', 'echo "$(( 1 + \'\\n\' ))"'):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertTrue((self.judge(agent, command) or "").startswith(self.UNREADABLE), command)
 
     def test_1152_ordinary_quoting_is_read_as_before(self):
         every = ('echo "it\'s"', "echo 'say \"hi\"'", 'echo "$(date +\'%Y-%m-%d\')"', 'echo "${X:-"a b"}"', 'echo "${X:-\'a b\'}"',

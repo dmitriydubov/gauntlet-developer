@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (296724 байт)
+- `gauntlet/hooks/guard.py` (297179 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -14045,11 +14045,17 @@ def paired_quote(text, i, close):
     """The quote at i stands inside a ${ ... } or a $[ ... ] of a double-quoted string, which ends with `close`:
     bash pairs it with the next quote of its kind, zsh takes it for a character. The index just past the pair where
     both read the same - nothing between the two quotes means anything to either shell; i + 1 where the quote has
-    no pair, a character for both. Anything else is Unreadable."""
+    no pair, a character for both. Anything else is Unreadable.
+    Between the single quotes of a ${ ... } a backslash before `n`, `t` or `r` means nothing either: no reading of
+    it ends a string, and what a `$'...'` makes of it is a character no shell expands (`"${PATH//:/$'\\n'}"`). Any
+    other backslash stays Unreadable: what an escape of a `$'...'` gives is not the same text to the two shells."""
     end = text.find(text[i], i + 1)
     if end < 0:
         return i + 1
-    if re.search("[\\\\\"'$`\x01\x02" + re.escape(close) + "]", text[i + 1:end]):
+    between = text[i + 1:end]
+    if text[i] == "'" and close == "}":
+        between = re.sub(r"\\[ntr]", "", between)
+    if re.search("[\\\\\"'$`\x01\x02" + re.escape(close) + "]", between):
         raise Unreadable(BOTH_WAYS)
     return end + 1
 

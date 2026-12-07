@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (256424 байт)
+- `gauntlet/hooks/guard.py` (257568 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -13495,10 +13495,10 @@ def logged_run_background_violation(command):
     """The refusal of stop_gate.py --run-logged that the shell would leave running behind the command line, or None.
     The run is behind it when the list it stands in ends with & - the whole list: `a && b &`, `a || b &`, a pipeline,
     a group `{ ...; } &`, a subshell `( ... ) &`, an if / while / for / case command, at the nesting level of that & -
-    and when it is the command of `coproc`, of nohup or of setsid. The run counts wherever the job holds it
-    (holds_logged_run). `|&` is a pipe, `;&` ends a case clause; a job without the run - `sleep 5 & RUN`,
-    `./server.sh & disown; RUN` - refuses nothing. What a substitution, a nested shell or eval runs is a command line
-    of its own and is judged as one by command_violation; a process substitution - here.
+    and when it is the command of `coproc` (behind zsh's `repeat COUNT` as well), of nohup or of setsid. The run counts
+    wherever the job holds it (holds_logged_run). `|&` is a pipe, `;&` ends a case clause; a job without the run -
+    `sleep 5 & RUN`, `./server.sh & disown; RUN` - refuses nothing. What a substitution, a nested shell or eval runs
+    is a command line of its own and is judged as one by command_violation; a process substitution - here.
     When the compound commands of the line do not pair up, the reader does not know where its lists start, and
     every & after the run counts."""
     flat, bodies = substitutions_apart(command)
@@ -13547,6 +13547,8 @@ def logged_run_background_violation(command):
                     coproc = None
                 elif token == "time" and tokens[k + 1:k + 2] == ["-p"]:
                     k += 1
+                elif token == "repeat" and tokens[k + 1:k + 2]:
+                    k += 1                      # zsh: repeat COUNT - the command of the loop follows the count
                 elif token not in LIST_WORDS:
                     break
                 k += 1
@@ -14218,14 +14220,14 @@ class Expression(str):
     """The body of $(( ... )): an arithmetic expression, where a variable is a number and no command word."""
 
 
-def command_words(piece):
+def command_words(piece, seen=None):
     """The words of a simple command from its command word on, as they are written: after what words_of passes
     (wrappers, keywords, X=... assignments; redirections are no words), the other assignments (arr[0]=..., X+=...)
     and `eval`. eval runs its operands, joined, as one line of code, and the command word is the first word of that
     line: `cp` in `eval cp a b`, `ls` in `eval 'ls *.md'`, `$TOOL` in `eval "$TOOL a b"`. [] when the piece has no
     command word. `command -v name` and `command -V name` look the name up and run nothing: their command word is
-    `command`."""
-    wrappers = []
+    `command`. seen, when given, collects what words_of took off."""
+    wrappers = [] if seen is None else seen
     words = words_of(piece, wrappers)
     while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
         # the wrappers and keywords that follow are taken off as well
@@ -14256,7 +14258,9 @@ def made_command_word(neutral, cwd, project, written=None):
     offset for offset: the word is returned as it stands there.
     No command word: the value of an assignment (`X=$(...)`, `X=a$(...)b cmd`, `arr=($X $(...))`), an argument
     (`echo $(date)`, `cp a $D`, `ls *.md`, `echo {a,b}`), an arithmetic expression (`$(( $X + 1 ))`, `(( $X > 1 ))`),
-    the words of `[[ ... ]]` and the name `command -v` looks up."""
+    the words of `[[ ... ]]`, the name `command -v` looks up and the count of zsh's `repeat` (`repeat $(...) cmd`,
+    `repeat 1$(...) cmd`): the command word stands behind it. The name of a function that a substitution gives
+    (zsh: `function $(...) { ...; }`) is refused like a made command word: where the body starts is not read."""
     frames = []                         # for each open ( $( `: the state of the command line around it
     named = inert = value = test = False
     # named: the simple command being read has its command word; inert: an expression, an array or a group of
@@ -14281,13 +14285,18 @@ def made_command_word(neutral, cwd, project, written=None):
             if "]]" in piece.split():
                 test, named = False, True
         elif not (inert or named or value):
-            words = command_words(piece)
-            if words:
+            taken = []
+            words = command_words(piece, taken)
+            if substitution and (words == ["repeat"] and not glued or not words and glued and taken[-1:] == ["repeat"]):
+                value = True                    # the count of zsh's repeat: its word goes on, the command word follows it
+            elif words:
                 if made_name(words[0], cwd, project):
                     as_written = command_words(written[start:start + len(piece)]) if written else []
                     return as_written[0] if as_written else words[0]
                 if substitution and glued and len(words) == 1:
                     return words[0] + "$( ... )"                # c$(printf p): the name goes on into the substitution
+                if substitution and words == ["function"]:
+                    return "$( ... )"                           # zsh: function $(...) { ...; } - the name of the function
                 if substitution and os.path.basename(words[0]) == "find" and (
                         words[-1] in FIND_RUNS or glued and words[-2] in FIND_RUNS):
                     return "$( ... )"                           # find ... -exec $(...): the command find runs
@@ -15717,8 +15726,9 @@ def words_of(segment, seen_wrappers=None):
                 body = next((k for k, w in enumerate(words) if w in LIST_OPENERS or w == "[["), 0)
                 del words[:body]
             continue
-        if words[0] == "repeat" and len(words) > 2:
-            # zsh: repeat COUNT command - a loop that needs no `do`; its command stands in the same simple command
+        if words[0] == "repeat" and len(words) > 1:
+            # zsh: repeat COUNT command - a loop that needs no `do`; its command stands in the same simple command.
+            # The count goes also where the words end with it: the command word may be a substitution behind it
             seen.append(words.pop(0))
             words.pop(0)
             continue

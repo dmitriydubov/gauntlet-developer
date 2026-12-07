@@ -1176,6 +1176,10 @@ class MadeCommandWord(GuardedProject):
         "./c? SRC DST",
         # zsh's =name, which stands for the path of the program of that name
         "=cp SRC DST", "sudo =cp SRC DST", "true && =cp SRC DST", "f() { =cp SRC DST; }; f", "zsh -c '=cp SRC DST'",
+        # behind zsh's repeat, whose count is written out, a variable or a substitution
+        "repeat 1 $(echo cp) SRC DST", "repeat 1 `echo cp` SRC DST", "repeat $N $(echo cp) SRC DST",
+        "repeat $(echo 1) $(echo cp) SRC DST", "repeat $(echo 1) $TOOL SRC DST", "repeat $((1)) $(echo cp) SRC DST",
+        "repeat 1 repeat 2 $(echo cp) SRC DST", "repeat 1$(echo 0) $(echo cp) SRC DST", "repeat `echo 1` {cp,SRC,DST}",
         # after what the guard passes on the way to a command word, and inside what holds a command line of its own
         "sudo {cp,SRC,DST}", "env A=1 /bin/c? SRC DST", "timeout 5 {cp,SRC,DST}", "command /bin/c[p] SRC DST",
         "exec {cp,SRC,DST}", "nohup /bin/c? SRC DST", "time {cp,SRC,DST}", "! /bin/c? SRC DST",
@@ -1197,7 +1201,8 @@ class MadeCommandWord(GuardedProject):
         "/usr/bin/gi? push --force origin main", "g[i]t push --force", "{git,} push --force origin main",
         "sudo $G push --force", "true && { {git,push,--force}; }", "bash -c '/usr/bin/gi? push --force'",
         "$G commit --no-verify -m x", "{git,commit,--no-verify,-m,x}", "/usr/bin/g?t reset --hard origin/main",
-        "=git push --force", "noglob =git push --force origin main",
+        "=git push --force", "noglob =git push --force origin main", "repeat 1 $(echo git) push --force",
+        "repeat $(echo 2) $(echo git) push --force origin main", "repeat $(echo 1) $G commit --no-verify -m x",
     )
 
     def test_101_a_made_command_word_is_refused_to_every_role(self):
@@ -1226,6 +1231,7 @@ class MadeCommandWord(GuardedProject):
                               ("find /bin -name cp -exec {} SRC /tmp/out \\;", "{}"), ("$PWD SRC /tmp/out", "$PWD"),
                               ("{git,push,--force}", "{git,push,--force}"), ("$G push --force", "$G"),
                               ("=cp SRC /tmp/out", "=cp"), ("=git push --force", "=git"),
+                              ("repeat 1 $(echo cp) SRC /tmp/out", "$( ... )"), ("repeat $(echo 1) $TOOL SRC /tmp/out", "$TOOL"),
                               # the word as it is written, whatever quotes it stands in
                               ('"$(echo cp)" SRC /tmp/out', "$(echo cp)"), ("'/bin/c?' SRC /tmp/out", "/bin/c?"),
                               ('"$(git rev-parse --show-toplevel)"/gradlew gauntletFast',
@@ -1292,6 +1298,9 @@ class MadeCommandWord(GuardedProject):
             # = is an argument, an operator or the value of an assignment: no =name
             f"[ a = a ] && {read}", f"test a == a && {read}", f"A==x; {read}", f"[[ a == a ]] && {read}",
             "git log --format=%h -1 -- gauntlet", f"expr 1 = 1 && {read}",
+            # the count of zsh's repeat is no command word, whatever gives it: the command stands behind it
+            f"repeat 2 {read}", f"repeat $N {read}", f"repeat $(echo 2) {read}", f"repeat 2$(echo 0) {read}",
+            f"repeat $((1 + 1)) {read}", f"repeat `echo 2` {read}", f"repeat $(echo 1) repeat 2 {read}",
         )
         for agent in ("main", "reviewer"):
             for command in lines:
@@ -1299,11 +1308,12 @@ class MadeCommandWord(GuardedProject):
                     self.assertIsNone(self.judge(agent, command), command)
         # ... and what it writes is judged by the name it is written with
         for command in ("$PWD/cp SRC gauntlet/CLAUDE.md", '"$CLAUDE_PROJECT_DIR"/cp SRC gauntlet/CLAUDE.md',
-                        "PWD=/bin; $PWD/cp SRC gauntlet/CLAUDE.md", "~/bin/cp SRC gauntlet/CLAUDE.md"):
+                        "PWD=/bin; $PWD/cp SRC gauntlet/CLAUDE.md", "~/bin/cp SRC gauntlet/CLAUDE.md",
+                        "repeat $(echo 1) cp SRC gauntlet/CLAUDE.md", "repeat 1$(echo 0) cp SRC gauntlet/CLAUDE.md"):
             with self.subTest(agent="main", refused=command):
                 self.assertEqual(self.judge("main", command),
                                  "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
-        for command in ("$PWD/cp SRC /tmp/out", "~/bin/cp SRC docs/y.md"):
+        for command in ("$PWD/cp SRC /tmp/out", "~/bin/cp SRC docs/y.md", "repeat $(echo 1) cp SRC docs/y.md"):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
 
@@ -1509,12 +1519,19 @@ class WrappedCommand(GuardedProject):
     def test_102_a_logged_run_is_not_in_the_background_behind_a_word_that_is_no_wrapper(self):
         run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
         for command in (f"P=/x/nohup {run}", f"NOHUP=1 A=/usr/bin/setsid {run}", f"caffeinate -i {run}", f"time {run}",
-                        f"gtimeout 900 {run}", f"busybox nice {run}", f"noglob {run}", f"repeat 1 {run}"):
+                        f"gtimeout 900 {run}", f"busybox nice {run}", f"noglob {run}", f"repeat 1 {run}",
+                        f"repeat $(echo 1) {run}", f"repeat 1 coproc sleep 5; {run}"):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
         for command, how in ((f"gnohup {run}", "nohup"), (f"busybox nohup {run}", "nohup"), (f"coproc {run}", "coproc"),
                              (f"env setsid {run}", "setsid"), (f"noglob nohup {run}", "nohup"),
-                             (f"nocorrect setsid {run}", "setsid")):
+                             (f"nocorrect setsid {run}", "setsid"),
+                             # the command of zsh's repeat is in the background like the same command without it
+                             (f"repeat 1 coproc {run}", "coproc"), (f"repeat 2 repeat 1 coproc {run}", "coproc"),
+                             (f"repeat 1 time coproc {run}", "coproc"), (f"repeat 1 {{ coproc {run}; }}", "coproc"),
+                             (f"repeat $N coproc {run}", "coproc"), (f"repeat $(echo 1) coproc {run}", "coproc"),
+                             (f"repeat 1 coproc R {{ {run}; }}", "coproc"), (f"repeat 1 nohup {run}", "nohup"),
+                             (f"repeat 1 {run} &", "&")):
             with self.subTest(agent="main", refused=command):
                 reason = self.judge("main", command) or ""
                 self.assertIn("run_in_background", reason)
@@ -1583,6 +1600,15 @@ class FunctionBody(GuardedProject):
                     command = form.replace("CMD", f"{word} SRC /tmp/out")
                     with self.subTest(agent=agent, refused=command):
                         self.assertTrue((self.judge(agent, command) or "").endswith(MadeCommandWord.HINT), command)
+            # zsh takes the name of a function from a substitution: where its body starts the guard does not read
+            for command in ("function $(echo f) { $(echo cp) SRC /tmp/out; }; f", "function `echo f` { $TOOL SRC /tmp/out; }; f",
+                            "function $(echo f) g { $(echo cp) SRC /tmp/out; }; g", "function $(echo f) { cat README.md; }; f",
+                            "function f$(echo x) { cat README.md; }; fx"):
+                with self.subTest(agent=agent, refused=command):
+                    self.assertTrue((self.judge(agent, command) or "").endswith(MadeCommandWord.HINT), command)
+        # ... and with the name in a variable the body is read as before
+        self.assertIsNone(self.judge("main", "function $N { cat gauntlet/CLAUDE.md; }; f"))
+        self.assertIn("could modify gauntlet", self.judge("main", "function $N { cp SRC gauntlet/CLAUDE.md; }; f") or "")
 
     def test_103_what_the_body_writes_by_a_redirection_or_a_logged_run_is_judged(self):
         run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"

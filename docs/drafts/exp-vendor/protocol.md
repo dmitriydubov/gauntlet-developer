@@ -11,32 +11,25 @@
 | CLI | Claude Code, облако | Claude Code, VM | agy, VM | agy, VM |
 | Исполнитель | Opus 5.5 `xhigh` | Opus 5.5 `xhigh` | Gemini 4 Neon `XHigh` | Gemini 4 Neon `XHigh` |
 | Набор | нет | 4.21.0 | нет | 4.21.0 |
-| Пред-проверка | нет | координатор Opus 5.5 `max`, 9 карточек | нет | из `exp2`: тот же промпт шага |
-| Ответы владельца | вопросов не было | 25 вопросов на остановке | «решай сам» | лист ответов из `exp2` |
-| База | `exp1@ed92c62` | `exp2@6b76aca` | копия `exp1@ed92c62` | копия `exp2@6b76aca` |
+| Пред-проверка | нет | координатор Opus 5.5 `max`, 9 карточек | нет | координатор agy Gemini 4 Carbon `High` |
+| Ответы владельца | вопросов не было | 25 вопросов на остановке | «решай сам» | по решениям `exp2` |
+| База | `exp1@ed92c62` | `exp2@5757bf8` | копия `exp1@ed92c62` | `exp2@5757bf8` + адаптер agy + настройки agy (`b9a2445`) |
 
-В `exp4` пред-проверку не повторяем: квота agy, и между `exp2` и `exp4` меняется только исполнитель. Цена — набор в
-`exp4` включает пред-проверку, сделанную Opus.
+`exp4` — связка agy целиком, как B1 (решение владельца 2026-12-07): координатор Carbon High сам делает пред-проверку
+и промпт шага, исполнитель — Neon XHigh. База — старт `exp2` до работы координатора: план ревизии 1, без
+пред-проверки и решений Opus.
 
-Сравнения: `exp3 − exp1` — вендор без набора; `exp4 − exp2` — вендор с набором; `exp4 − exp3` — набор у agy против
+Сравнения: `exp3 − exp1` — вендор без набора; `exp4 − exp2` — вендор с набором (координатор и исполнитель); `exp4 − exp3` — набор у agy против
 `exp2 − exp1` у Claude Code. По одному прогону на связку: видна только разница от 10 баллов.
 
 ## Подготовка
 
 1. Репозитории созданы 2026-12-07, приватные: `dmitriydubov/exp3` — `main` = `ed92c62` (база `exp1`, CI `ci.yml`),
-   `dmitriydubov/exp4` — `main` = `6b76aca` (база `exp2`, набор 4.21.0, CI `gauntlet.yml` и `gauntlet-kit.yml`).
+   `dmitriydubov/exp4` — чистая база в ветке `agy-base` (`b9a2445`: `exp2@5757bf8`, набор 4.21.0, адаптер agy, CI
+   `gauntlet.yml` и `gauntlet-kit.yml`); её нужно поставить в `main` вместо `6b76aca`.
 2. Доступ PAT в VM — к обоим репозиториям.
 3. Подключение к VM: `agy-vm init dmitriydubov/exp3`, `agy-vm init dmitriydubov/exp4`.
-4. Для `exp4` — промпт шага `exp2` и выжимка его сессии шага. По ним координатор готовит промпт `exp4` (меняются
-   только строки о модели и репозитории) и лист ответов из 25 ответов владельца:
-
-   ```bash
-   limactl shell --workdir / agy-gauntlet sudo -u agy-coord -H ls /home/agy-coord/projects/exp2/plan/precheck/
-   ```
-
-   ```bash
-   limactl shell --workdir / agy-gauntlet sudo -u agy-coord -H cat /home/agy-coord/projects/exp2/plan/precheck/step-1-prompt.md > ~/exp2-step-1-prompt.md
-   ```
+4. Для ответов в `exp4` по решениям `exp2` — выжимка сессий `exp2` (по желанию, для листа ответов):
 
    ```bash
    limactl shell --workdir / agy-gauntlet sudo -u agy-exec -H python3 - exp2 --full < ~/session-digest.py > ~/exp2-exec-full.txt
@@ -51,11 +44,16 @@
 
 ## Прогон `exp4` (agy с набором 4.21.0)
 
-1. `agy-vm step exp4 1 billing-1-credit-plan-change xhigh`.
-2. В окне: `/config` → `Agent Mode` → `auto`; `/hooks` — хуки набора, `agy_hooks.py verify` при старте — PASSED.
-3. Первым сообщением — промпт шага `exp2`, где изменены только строки о модели и репозитории.
-4. На остановке спецификации — ответы по листу из `exp2`; вопрос, которого там нет, — решение в духе ответов `exp2`,
-   с пометкой в журнале. Дальше — как велит набор, до открытого PR, без мержа.
+1. `main` в `exp4` — чистая база (`b9a2445`, ветка `agy-base`). Копии `exp4` в VM, созданные до этого, удалить и
+   выполнить `agy-vm init dmitriydubov/exp4` заново.
+2. `agy-vm coord exp4` (Gemini 4 Carbon High); в окне `/config` → `Agent Mode` → `auto`.
+3. Первое сообщение — стартовый промпт координатора: `agy-vm prompt exp4`.
+4. Второе сообщение — `exp4-coordinator-task.md`: промпт координатора `exp2` с заменой Claude на Antigravity,
+   бизнес-требования дословно.
+5. Вопросы координатора и исполнителя — по решениям `exp2`; вопрос, которого в `exp2` не было, — решение в их духе,
+   с пометкой в журнале.
+6. Сессия шага — командой из промпта координатора (`agy-vm step exp4 1 <ветка> xhigh`), промпт — из файла
+   координатора. Дальше — как велит набор, до открытого PR, без мержа.
 
 ## Метрики
 

@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (279 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
-- `gauntlet/README.md` (199115 байт)
+- `gauntlet/README.md` (199319 байт)
 - `gauntlet/REFERENCE.md` (80708 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (263616 байт)
+- `gauntlet/hooks/guard.py` (279816 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -3328,8 +3328,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   не используется: падение её мутанта — ошибка, а не kill. Не вкладывайте плейсхолдер в значение.
 - Stop-хук следит за `src/`, `gradle/`, `buildSrc/` и файлами сборки; правку в другом корне main source set
   (`sourceSets.main.java.srcDir 'legacy/java'`) проверяет только CI.
-- Команду, которую guard не может прочитать (`$( … )` глубже 32 уровней или чтение дольше 20 с), он отклоняет —
-  разбейте её на несколько.
+- Команду, которую guard не может прочитать (`$( … )` глубже 32 уровней, чтение дольше 20 с или строка в двойных
+  кавычках, которую bash и zsh читают по-разному: кавычка или скобка внутри `"${ … }"`, `"$[ … ]"`, `"$(( … ))"`),
+  он отклоняет — разбейте её на несколько.
 - Чтение от записи в коде интерпретатора хук не отличает (`python3 -c`, `node -e`, `ruby -e`) или отличает только
   по словам (perl), поэтому может принять чтение за запись. Код python, node и ruby считается записью всегда. Код
   perl — когда в командной строке perl есть слово записи (`system`, `open`, `unlink` и т. п.) не в шаблоне поиска:
@@ -11753,7 +11754,9 @@ TEST_CODE = ("src/test/", "src/acceptanceTest/java/")
 GIT_VALUE_OPTIONS = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--template",
                      "--reuse-message", "--reedit-message", "--fixup", "--squash", "--trailer"}
 HOOK_SWITCH = re.compile(r"(?:^|[\s;&|(])(?:(?:export|unset)\s+GAUNTLET_(?:GUARD|STOP_HOOK)\b|GAUNTLET_(?:GUARD|STOP_HOOK)=)")
-QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+# a string literal in the code of an interpreter (python3 -c, node -e): no shell reads it, and it holds no context of
+# the shell. The quoted strings of a command line are read by quoted_spans.
+CODE_STRING = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 MUTATING_COMMANDS = {"mv", "cp", "rm", "rmdir", "truncate", "tee", "ln", "chmod", "chown", "touch", "dd",
                      "install", "patch", "unzip", "tar", "rsync", "vi", "vim", "nvim", "nano", "emacs", "ed", "ex",
                      "mkdir", "shred"}
@@ -11910,6 +11913,11 @@ def main():
     return 0
 
 
+class Unreadable(Exception):
+    """A command line the guard does not read the way every shell does - bash and zsh read it differently: no rule
+    judges such a line, bash_violation refuses it."""
+
+
 class JudgeTimeout(BaseException):
     """The reading ran out of time. A BaseException, so that no `except Exception` on the way swallows it."""
 
@@ -11929,6 +11937,7 @@ def nesting_depth(command):
 
 def bash_violation(agent, command, ctx, cwd, agy=False):
     """command_violation, refused instead of crashing or running out of time."""
+    TICKED.clear()
     depth = nesting_depth(command)
     if depth > MAX_NESTING:
         return TOO_COMPLEX.format(f"$( ... ) nested {depth} levels deep")
@@ -11940,6 +11949,8 @@ def bash_violation(agent, command, ctx, cwd, agy=False):
         signal.alarm(JUDGE_SECONDS)
     try:
         return command_violation(agent, command, ctx, cwd, agy=agy)
+    except Unreadable as unreadable:
+        return TOO_COMPLEX.format(unreadable)
     except RecursionError:
         return TOO_COMPLEX.format("it nests too deeply to read")
     except JudgeTimeout:
@@ -12295,7 +12306,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
     if reason:
         return reason
     # inside quotes these characters are text: a quoted payload on several lines stays one word of its carrier
-    neutral = QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
+    neutral = neutralised(command)
     if not agy:
         bg_reason = logged_run_background_violation(command)
         if bg_reason:
@@ -12319,7 +12330,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         else:
             hit = next((p for p in protected if mentions(command, p)), None)
             reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(command)
-        return (reason or MADE_COMMAND_REASON.format(made)) + " " + MADE_COMMAND_HINT
+        return (reason or MADE_COMMAND_REASON.format(with_backticks(made))) + " " + MADE_COMMAND_HINT
     substituted = before_substitution(neutral)
     for segment, words, cwd in walk(segments_scoped(neutral), cwd, ctx.project):
         for target in redirect_targets(segment, cwd, ctx.project):
@@ -12342,12 +12353,13 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         run = words + substituted.get(segment, [])
         made = made_log(words, segment) if segment in substituted and is_logged_run(run) else None
         if made:
-            return LOGGED_RUN_LOG_REASON.format(made) + " " + UNRESOLVED_PATH_HINT
+            return LOGGED_RUN_LOG_REASON.format(with_backticks(made)) + " " + UNRESOLVED_PATH_HINT
         for log in logged_run_logs(run):
             if read_only and unexpanded_word(log):
                 return unexpanded_reason(agent, log)
             if unresolvable(expand(log, cwd, ctx.project)) or set_on_the_line(log, whole):
-                return LOGGED_RUN_LOG_REASON.format(as_written(log, neutral, command)) + " " + UNRESOLVED_PATH_HINT
+                return (LOGGED_RUN_LOG_REASON.format(with_backticks(as_written(log, neutral, command))) + " "
+                        + UNRESOLVED_PATH_HINT)
             for target in (log, log + ".stamp.json"):
                 reason = write_violation(agent, target, cwd, ctx, protected, read_only, scope,
                                          "writing the --run-logged log " + target)
@@ -12406,7 +12418,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             if unresolvable(segment) or in_sub:
                 hint = " " + UNRESOLVED_PATH_HINT
         elif not tokens or XARGS.search(segment) or unseen(words, cwd):
-            text = without_gradle_tasks(QUOTED.sub("''", next((s for s in statements if segment in s), command)))
+            text = without_gradle_tasks(unquoted(next((s for s in statements if segment in s), command)))
         else:
             continue
         hit = next((p for p in protected if mentions(text, p)), None)
@@ -13424,53 +13436,121 @@ def starts_logged_run(words):
     return False
 
 
-def substitutions_apart(command):
-    """(the command line with every substitution written as one `$___` of the same length, [(its body, True for a
-    process substitution)]): $( ... ), backticks, <( ... ) and >( ... ), unquoted or inside double quotes. What a
-    substitution runs is a command line of its own; in the line it stands in it is a part of a word, so the words
-    of a command go on after it, and its ; & | ( ) end nothing there."""
-    out, bodies = [], []
-    i, n, quote = 0, len(command), None
+def substitutions(command, process=False):
+    """(start, end, how it opens) of every substitution the shell runs as it reads the command line: `$(` and a
+    backtick - outside quotes, inside a double-quoted string and inside what such a string holds
+    (`"${X:-$(...)}"`) - and, with process, a process substitution `<(` or `>(` outside quotes. Not the ones inside
+    single quotes, and not the ones inside the body of another substitution: a body is a command line of its own.
+    end is the index just past the parenthesis or the backtick that closes it - past the end of the line when it
+    never closes."""
+    found, i, n = [], 0, len(command)
+
+    def held(parts):
+        for kind, start, end, inner in parts:
+            if kind in ("$(", "`"):
+                found.append((start, end, kind))
+            elif inner:
+                held(inner)
+
     while i < n:
         c = command[i]
-        end = None
-        if quote == "'":
-            if c == "'":
-                quote = None
-        elif c == "\\":
-            out.append(command[i:i + 2])        # an escaped character, also inside double quotes
+        if c == "\\":
             i += 2
-            continue
-        elif quote is None and command.startswith("$'", i):
-            end = min(ansi_c_end(command, i + 2), n)
-            out.append(command[i:end])
-            i = end
-            continue
-        elif command.startswith("$(", i) or quote is None and command.startswith(("<(", ">("), i):
-            end = min(substitution_end(command, i + 2), n)
-            closed = command[end - 1:end] == ")" and end > i + 2
-            bodies.append((command[i + 2:end - 1] if closed else command[i + 2:end], c != "$"))
-        elif c == "`":
-            end = min(backtick_end(command, i + 1), n)
-            closed = command[end - 1:end] == "`" and end > i + 1
-            # the shell removes one level of backslashes before it runs the body
-            bodies.append((re.sub(r"\\([`$\\])", r"\1", command[i + 1:end - 1] if closed else command[i + 1:end]), False))
+        elif command.startswith("$'", i):
+            i = ansi_c_end(command, i + 2)
+        elif c == "'":
+            end = command.find("'", i + 1)
+            i = n if end < 0 else end + 1
         elif c == '"':
-            quote = None if quote == '"' else '"'
-        elif c == "'" and quote is None:
-            quote = "'"
-        if end is None:
-            out.append(c)
-            i += 1
-        else:
-            out.append("$" + "_" * (end - i - 1))
+            i, parts = string_parts(command, i)
+            held(parts)
+        elif command.startswith("$(", i) or process and command.startswith(("<(", ">("), i):
+            end = substitution_end(command, i + 2)
+            found.append((i, end, command[i:i + 2]))
             i = end
+        elif c == "`":
+            end = backtick_end(command, i + 1)
+            found.append((i, end, c))
+            i = end
+        else:
+            i += 1
+    return found
+
+
+def substitutions_apart(command):
+    """(the command line with every substitution written as one `$___` of the same length, [(its body, True for a
+    process substitution)]): $( ... ), backticks, <( ... ) and >( ... ), unquoted or inside double quotes
+    (substitutions). What a substitution runs is a command line of its own; in the line it stands in it is a part
+    of a word, so the words of a command go on after it, and its ; & | ( ) end nothing there."""
+    out, bodies, last, n = [], [], 0, len(command)
+    for start, end, kind in substitutions(command, True):
+        end, close = min(end, n), ("`" if kind == "`" else ")")
+        closed = command[end - 1:end] == close and end > start + len(kind)
+        body = command[start + len(kind):end - 1] if closed else command[start + len(kind):end]
+        if kind == "`":
+            body = re.sub(r"\\([`$\\])", r"\1", body)       # the shell removes one level of backslashes before it runs the body
+        bodies.append((body, kind in ("<(", ">(")))
+        out.append(command[last:start] + "$" + "_" * (end - start - 1))
+        last = end
+    out.append(command[last:])
     return "".join(out), bodies
 
 
+def quoted_spans(text):
+    """The quoted strings of a command line, as the shell pairs their quotes: [(start, end, parts)] - parts is None
+    for a single-quoted string and string_parts for a double-quoted one. A backslash outside quotes takes the next
+    character; a quote that never closes is a character."""
+    spans, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif text.startswith("$'", i):
+            end = ansi_c_end(text, i + 2)
+            if end <= n:
+                spans.append((i + 1, end, None))
+            i = end if end <= n else i + 2
+        elif c == "'":
+            end = text.find("'", i + 1)
+            if end >= 0:
+                spans.append((i, end + 1, None))
+            i = end + 1 if end >= 0 else i + 1
+        elif c == '"':
+            end, parts = string_parts(text, i)
+            if end <= n:
+                spans.append((i, end, parts))
+            i = end if end <= n else i + 1
+        else:
+            i += 1
+    return spans
+
+
 def neutralised(command):
-    """The command line with the characters that are text inside quotes written as _; every offset stays."""
-    return QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), command)
+    """The command line with the characters that are text inside quotes written as _; every offset stays. Inside a
+    double-quoted string the quotes of what it holds - of a substitution, of a ${ ... } - are text of that string
+    for the command line it stands in, and are written as _ too: what is left of a string holds no quote but its
+    own two, and whoever reads the line from here on pairs them alike."""
+    out, last = [], 0
+    for start, end, parts in quoted_spans(command):
+        text = list(re.sub(r"[>;&|()`\n]", "_", command[start:end]))
+        for _, a, b, _ in parts or ():
+            for k in range(a - start, min(b, end) - start):
+                if text[k] in "'\"":
+                    text[k] = "_"
+        out.append(command[last:start] + "".join(text))
+        last = end
+    out.append(command[last:])
+    return "".join(out)
+
+
+def unquoted(text):
+    """The command line with every quoted string written as ''."""
+    out, last = [], 0
+    for start, end, _ in quoted_spans(text):
+        out.append(text[last:start] + "''")
+        last = end
+    out.append(text[last:])
+    return "".join(out)
 
 
 def carried_code(piece):
@@ -13733,7 +13813,7 @@ def vendor_cli(words, segment=""):
 
 def unexpanded_reason(agent, word):
     return (f"The {agent} is read-only: outside the project it writes only where the guard reads the path as written, "
-            f"and {word} holds a variable, a substitution or ~ whose value the same line may set. Write the full path "
+            f"and {with_backticks(word)} holds a variable, a substitution or ~ whose value the same line may set. Write the full path "
             f"(/tmp/notes.txt, <clone>/src/...) or ./name after cd; else report findings instead.")
 
 
@@ -13747,11 +13827,11 @@ def redirect_targets(segment, cwd, project):
     `{fd}>&...`) no word is a file; `>&word` and `1>&word` write the file `word`, a variable as well."""
     targets = []
     for m in REDIRECT.finditer(segment):
-        word = HERE_WORD.match(segment, m.end()).group(1)
+        word = here_word(segment, m.end())[0]
         if not word:
             continue                            # >(...) is a process substitution, judged as the code it runs
         try:
-            target = "".join(shlex.split(word))
+            target = "".join(shell_words(word))
         except ValueError:
             target = word
         target = expand(target, cwd, project)
@@ -13825,23 +13905,33 @@ def nested_violation(agent, command, ctx, cwd, agy=False, whole=None, line=None,
 # ----------------------------------------------------------------------------- reading the command line
 
 HEREDOCS = {}                               # the here-string word that stands for a heredoc -> (body, expanded)
+TICKED = {}                                 # the $( ... ) the reader wrote for a backtick substitution -> as written
 HEREDOC_REF = "__GAUNTLET_HEREDOC_%d__"
-HEREDOC = re.compile(r"""<<(-?)[ \t]*((?:'[^']*'|"[^"]*"|\\.|[^\s;&|()<>'"\\])+)""")
-SHELL_WORD = r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|()<>'"\\])+"""
-HERE_WORD = re.compile(r"[ \t]*(" + SHELL_WORD + r")?")
-REDIRECTION = re.compile(r"[<>]{1,2}[|&]?[ \t]*(?:" + SHELL_WORD + r"|-)?")
+WORD_ENDS = ";&|()<>"                       # with a blank: what ends a word outside quotes
 RAW_WORD = re.compile(r"[^\s;&|()<>`]+")
 WORD_BREAK = " \t\n;&|()<>`"
 COMMAND_STARTERS = {"then", "do", "else", "elif", "if", "while", "until", "!", "time", "{"}
 READ_AS_ONE = COMMAND_STARTERS | {"case", "esac", "in"}
 
 
-class Frame:
-    """One level of the syntax being read: the command line, $( ... ), ` ... `, ( ... ), a double-quoted
-    string, or the body of a heredoc the shell expands."""
+class Loose(Exception):
+    """In the body of a backtick substitution a quote or a parenthesis does not close: .at is where it stands."""
 
-    def __init__(self, kind, arith=False):
+    def __init__(self, at):
+        super().__init__(at)
+        self.at = at
+
+
+class Frame:
+    """One level of the syntax being read: the command line, $( ... ), ( ... ), a double-quoted string, a
+    ${ ... }, a $[ ... ] or a $(( ... )) inside one ("brace", "bracket", "expr"), or the body of a heredoc the
+    shell expands. (The body of a backtick substitution is read as a command line of its own, backticks_read.)"""
+
+    def __init__(self, kind, arith=False, at=0, strict=False, mark=None):
         self.kind, self.arith = kind, arith     # arith: inside (( ... )), where << is a shift
+        self.at = at                            # where the character that opens it stands in the text
+        self.strict = strict                    # a parenthesis in it is read differently by bash and zsh
+        self.mark = mark                        # where what it opens with stands in the text read so far
         self.pending = []                       # heredocs whose bodies start after the next newline
         self.cases = []                         # open case statements, each "head", "pattern" or "body"
         self.fresh = True                       # no word of the current simple command has been read yet
@@ -13857,29 +13947,140 @@ def shell_code(command, kind="top"):
         is what the command reads on stdin - data for cat, a program for bash or python3 - and never a part
         of this command line, whatever quotes, `#` or `<<` it contains;
       - a case pattern is written `(: a b)`, an inert subshell, so that its closing parenthesis pairs with an
-        opening one and is not taken for the end of a subshell or of $( ... ).
+        opening one and is not taken for the end of a subshell or of $( ... );
+      - a backtick substitution is the `$( ... )` that runs the same commands (backticks_read): its body ends at
+        the next backtick whatever quotes it holds, and the rules below pair the quotes of a $( ... ) by its
+        parentheses.
+    Inside a double-quoted string `${ ... }`, `$[ ... ]` and `$(( ... ))` are contexts of their own: a `"` in a
+    ${ ... } opens a string that ends inside it. What bash and zsh read differently there - a quote that bash pairs
+    and zsh takes for a character - is no command line the guard can read: Unreadable.
     Reading its own output changes nothing. If the reader fails, the rules judge the raw text."""
     try:
         return read_shell(command, kind)
+    except Unreadable:
+        raise
     except Exception:
         return command
+
+
+BOTH_WAYS = ('a quote or a parenthesis inside "${ ... }", "$[ ... ]" or "$(( ... ))" in double quotes, which bash and '
+             'zsh read differently')
+UNPAIRED = "a double-quoted string whose end the guard cannot tell"
+STRING_LIKE = ("dq", "here", "brace", "bracket", "expr")      # no command line: text, and the contexts it holds
+STRING_CLOSES = {"brace": "}", "bracket": "]", "expr": ")"}
+STRING_NESTS = {"bracket": "[", "expr": "("}                  # a subscript, a group of an expression: they pair
+LOOSE_LIMIT = 64
+
+
+def with_backticks(word):
+    """A word of the command as a refusal names it - as it is written: a backtick substitution, which the reader
+    wrote as $( ... ), in its backticks."""
+    for read in sorted(TICKED, key=len, reverse=True):
+        word = word.replace(read, TICKED[read])
+    return word
+
+
+def paired_quote(text, i, close):
+    """The quote at i stands inside a ${ ... } or a $[ ... ] of a double-quoted string, which ends with `close`:
+    bash pairs it with the next quote of its kind, zsh takes it for a character. The index just past the pair where
+    both read the same - nothing between the two quotes means anything to either shell; i + 1 where the quote has
+    no pair, a character for both. Anything else is Unreadable."""
+    end = text.find(text[i], i + 1)
+    if end < 0:
+        return i + 1
+    if re.search("[\\\\\"'$`\x01\x02" + re.escape(close) + "]", text[i + 1:end]):
+        raise Unreadable(BOTH_WAYS)
+    return end + 1
+
+
+def backticks_read(body, quoted):
+    """A backtick substitution as the `$( ... )` that runs the same commands. `body` is what stands between the
+    backticks: the shell takes one level of backslashes off it - before a backtick, a `$` and a backslash, inside
+    double quotes (quoted) before a `"` as well - and reads the rest as a command line of its own, which ends
+    where the body ends, whatever it opens. A quote or a parenthesis that does not close in the body is read as a
+    character: the shell runs nothing of the command it stands in, the guard reads the words of that command."""
+    text = re.sub(r'\\([`$\\"])' if quoted else r"\\([`$\\])", r"\1", body)
+    for _ in range(LOOSE_LIMIT):
+        try:
+            code = read_shell(text, "tick", True)
+            break
+        except Loose as loose:
+            text = text[:loose.at] + "\\" + text[loose.at:]
+    else:
+        raise Unreadable("a backtick substitution that closes none of the quotes and parentheses it opens")
+    if (len(code) - len(code.rstrip("\\"))) % 2:
+        code += "\\"                            # a backslash that ends the body is a character
+    return "$(" + (" " if code.startswith("(") else "") + code + ")"     # `$((` would open an expression
+
+
+def word_end(text, i):
+    """Index just past the word of the shell that starts at i: quoted strings, escaped characters and whatever
+    else ends no word, joined. A quote that never closes ends the word before it."""
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            if i + 1 >= n or text[i + 1] == "\n":
+                break
+            i += 2
+        elif c == "'":
+            end = text.find("'", i + 1)
+            if end < 0:
+                break
+            i = end + 1
+        elif c == '"':
+            end = string_end(text, i)
+            if end > n:
+                break
+            i = end
+        elif c in WORD_ENDS or c.isspace():
+            break
+        else:
+            i += 1
+    return i
+
+
+def here_word(text, i):
+    """(the word that follows the blanks at i, or None; the index just past it)."""
+    while text[i:i + 1] in (" ", "\t"):
+        i += 1
+    end = word_end(text, i)
+    return (text[i:end] or None), end
+
+
+def redirection_end(text, i):
+    """Index just past the redirection whose operator starts at i - `>`, `>>`, `<`, `<<`, `<>`, each with `|` or `&`
+    - and the word it takes."""
+    i += 2 if text[i + 1:i + 2] in ("<", ">") else 1
+    if text[i:i + 1] in ("|", "&"):
+        i += 1
+    return here_word(text, i)[1]
+
+
+def heredoc_at(command, i):
+    """(the tabs of the body are stripped, the word of the delimiter, the index just past it) for the `<<` at i;
+    None when no word follows."""
+    strip = command.startswith("-", i + 2)
+    word, end = here_word(command, i + 2 + strip)
+    if word is None and strip:
+        strip, (word, end) = False, here_word(command, i + 2)       # `<<-` and nothing else: the delimiter is `-`
+    return None if word is None else (strip, word, end)
 
 
 def arithmetic_at(command, i):
     """True when the `((` at i opens an arithmetic expression: its inner parenthesis closes right before the
     outer one. `((a); b)` is two subshells, and what stands in them are commands."""
-    depth, quote, k, n = 0, None, i + 1, len(command)
+    depth, k, n = 0, i + 1, len(command)
     while k < n:
         c = command[k]
-        if quote:
-            if c == "\\" and quote == '"':
-                k += 1
-            elif c == quote:
-                quote = None
-        elif c == "\\":
+        if c == "\\":
             k += 1
-        elif c in "'\"":
-            quote = c
+        elif c == "'":
+            k = command.find("'", k + 1)
+            if k < 0:
+                return False
+        elif c == '"':
+            k = string_end(command, k) - 1
         elif c == "(":
             depth += 1
         elif c == ")":
@@ -13890,11 +14091,23 @@ def arithmetic_at(command, i):
     return False
 
 
-def read_shell(command, kind):
+def read_shell(command, kind, bounded=False):
+    """bounded: the text is the body of a backtick substitution - what does not close in it raises Loose."""
     out, frames, i, n = [], [Frame(kind)], 0, len(command)
 
     def reader():                               # whose parser takes the heredoc bodies: the line, $( ) or ` `
         return next(f for f in reversed(frames) if f.kind in ("top", "here", "subst", "tick"))
+
+    def backticks(i, quoted):                   # the backtick substitution at i goes to out: the index past it
+        end = backtick_end(command, i + 1)
+        if end > n:
+            if bounded:
+                raise Loose(i)
+            out.append("`")                     # never closed: a character
+            return i + 1
+        out.append(backticks_read(command[i + 1:end - 1], quoted))
+        TICKED[out[-1]] = command[i:end]
+        return end
 
     def close(k):                               # frames[k:] end here; unread heredocs pass to the enclosing reader
         pending = [h for frame in frames[k:] for h in frame.pending]
@@ -13911,22 +14124,48 @@ def read_shell(command, kind):
         prev = out[-1][-1] if out else "\n"
         if two == "\\\n":                        # a line continuation (single-quoted text is copied whole below)
             i += 2
-        elif f.kind in ("dq", "here"):
+        elif f.kind in STRING_LIKE:
+            inside = STRING_CLOSES.get(f.kind)  # what ends the ${ ... }, $[ ... ] or $(( ... )) being read
             if c == "\\":
                 out.append(two)
                 i += 2
-            elif c == '"' and f.kind == "dq":
+            elif c == '"' and f.kind == "dq" or inside and c == inside:
                 out.append(c)
                 frames.pop()
                 i += 1
+                if f.mark is not None:          # what was read has to be what the rules below read (string_parts)
+                    text = "".join(out[f.mark:])
+                    if f.kind == "dq" and string_end(text, 0) != len(text) or f.kind == "expr" and not (
+                            arithmetic_at(text, 1) and substitution_end(text, 2) == len(text)):
+                        raise Unreadable(UNPAIRED)
+            elif c == '"' and f.kind == "brace":        # a string of its own: it ends inside the ${ ... }
+                out.append(c)
+                frames.append(Frame("dq", at=i))
+                i += 1
+            elif inside and c in "'\"":
+                end = paired_quote(command, i, inside)
+                out.append(command[i:end])
+                i = end
+            elif c == STRING_NESTS.get(f.kind):
+                out.append(c)
+                frames.append(Frame(f.kind, at=i, strict=f.strict))
+                i += 1
+            elif c in "()" and f.strict:
+                raise Unreadable(BOTH_WAYS)
+            elif two == "$(" and f.kind != "here" and command.startswith("(", i + 2) and arithmetic_at(command, i + 1):
+                out.append(two)                 # an arithmetic expansion: no command line, an expression
+                frames.append(Frame("expr", at=i + 1, strict=True, mark=len(out) - 1))
+                i += 2
             elif two == "$(":
                 out.append(two)
                 i += 2
-                frames.append(Frame("subst", command.startswith("(", i) and arithmetic_at(command, i - 1)))
+                frames.append(Frame("subst", command.startswith("(", i) and arithmetic_at(command, i - 1), i - 1))
+            elif two in ("${", "$[") and f.kind != "here":
+                out.append(two)
+                frames.append(Frame("brace" if two == "${" else "bracket", at=i + 1, strict=two == "$[" or f.strict))
+                i += 2
             elif c == "`":
-                out.append(c)
-                i += 1
-                frames.append(Frame("tick"))
+                i = backticks(i, f.kind != "here")
             else:
                 out.append(c)
                 i += 1
@@ -13959,6 +14198,8 @@ def read_shell(command, kind):
             begin_word(f)
         elif c == "'":
             end = command.find("'", i + 1)
+            if end < 0 and bounded:
+                raise Loose(i)
             end = n if end < 0 else end + 1
             out.append(command[i:end])
             i = end
@@ -13966,6 +14207,8 @@ def read_shell(command, kind):
         elif two == "$'":                      # ANSI-C string: the word bash makes of it, in plain quotes
             end = ansi_c_end(command, i + 2)
             if end > n:                        # never closed: bash runs nothing, the text stays as written
+                if bounded:
+                    raise Loose(i + 1)
                 out.append(command[i:])
                 end = n
             else:
@@ -13976,25 +14219,20 @@ def read_shell(command, kind):
             out.append('"')
             i += 2 if c == "$" else 1
             begin_word(f)
-            frames.append(Frame("dq"))
+            frames.append(Frame("dq", at=i - 1, mark=len(out) - 1))
         elif two == "$(":
             out.append(two)
             i += 2
             begin_word(f)
-            frames.append(Frame("subst", command.startswith("(", i) and arithmetic_at(command, i - 1)))
+            frames.append(Frame("subst", command.startswith("(", i) and arithmetic_at(command, i - 1), i - 1))
         elif c == "`":
-            out.append(c)
-            i += 1
-            opened = next(k for k in range(len(frames) - 1, -1, -1) if frames[k].kind != "paren")
-            if frames[opened].kind == "tick":
-                close(opened)
-            else:
-                begin_word(f)
-                frames.append(Frame("tick"))
+            i = backticks(i, False)
+            begin_word(f)
         elif c == "(":
             out.append(c)
             i += 1
-            frames.append(Frame("paren", f.arith or (f.fresh and command.startswith("(", i) and arithmetic_at(command, i - 1))))
+            arithmetic = f.arith or (f.fresh and command.startswith("(", i) and arithmetic_at(command, i - 1))
+            frames.append(Frame("paren", arithmetic, i - 1))
         elif c == ")":
             out.append(c)
             i += 1
@@ -14014,17 +14252,18 @@ def read_shell(command, kind):
                 i = read_heredocs(command, i, pending)
                 del pending[:]
         elif two == "<<" and not f.arith:
-            m = None if command.startswith("<<<", i) else HEREDOC.match(command, i)
-            if m is None:
+            heredoc = None if command.startswith("<<<", i) else heredoc_at(command, i)
+            if heredoc is None:
                 out.append("<<<" if command.startswith("<<<", i) else two)
                 i += 3 if command.startswith("<<<", i) else 2
             else:
-                delimiter = "".join(shlex.split(m.group(2)))
+                strip_tabs, word, end = heredoc
+                delimiter = "".join(shell_words(word))
                 ref = HEREDOC_REF % len(HEREDOCS)
-                HEREDOCS[ref] = ("", not re.search(r"['\"\\]", m.group(2)))
-                reader().pending.append((ref, delimiter, bool(m.group(1))))
+                HEREDOCS[ref] = ("", not re.search(r"['\"\\]", word))
+                reader().pending.append((ref, delimiter, strip_tabs))
                 out.append(" <<< " + ref + " ")
-                i = m.end()
+                i = end
         elif c in ";&|":
             if f.cases and f.cases[-1] == "body" and c == ";" and command[i + 1:i + 2] in (";", "&"):
                 end = i + 2 + (command[i + 2:i + 3] == "&")
@@ -14055,6 +14294,8 @@ def read_shell(command, kind):
             step = len(word) if word in READ_AS_ONE else 1
             out.append(command[i:i + step])
             i += step
+    if bounded and len(frames) > 1:
+        raise Loose(frames[1].at)
     return "".join(out)
 
 
@@ -14085,32 +14326,32 @@ def here_strings(segment):
     (What a redirection writes is judged separately, by redirect_targets.)"""
     if "<" not in segment and ">" not in segment:
         return segment, []
-    out, texts, quote, i, n = [], [], None, 0, len(segment)
+    out, texts, i, n = [], [], 0, len(segment)
     while i < n:
         c = segment[i]
-        if c == "\\" and quote != "'":
-            out.append(segment[i:i + 2])
-            i += 2
-            continue
-        if quote:
-            quote = None if c == quote else quote
+        end = None
+        if c == "\\":
+            end = i + 2
         elif segment.startswith("$'", i):
-            end = min(ansi_c_end(segment, i + 2), n)
+            end = ansi_c_end(segment, i + 2)
+        elif c == "'":
+            end = segment.find("'", i + 1) + 1 or n     # a quote that never closes holds the rest
+        elif c == '"':
+            end = string_end(segment, i)
+        if end is not None:
             out.append(segment[i:end])
             i = end
             continue
-        elif c in "'\"":
-            quote = c
-        elif segment.startswith("<<<", i):
-            m = HERE_WORD.match(segment, i + 3)
-            word = m.group(1) or ""
+        if segment.startswith("<<<", i):
+            word, end = here_word(segment, i + 3)
+            word = word or ""
             try:
-                text = "".join(shlex.split(word))
+                text = "".join(shell_words(word))
             except ValueError:
                 text = word
             texts.append(HEREDOCS.get(text, (text, False)))
             out.append(" ")
-            i = m.end()
+            i = end
             continue
         elif c in "<>" and segment[i + 1:i + 2] != "(":
             k = len(out)
@@ -14125,7 +14366,7 @@ def here_strings(segment):
                 if named:
                     out[:] = ["".join(out)[:named.start()]]     # {fd}>file: the variable that takes the descriptor
             out.append(" ")
-            i = REDIRECTION.match(segment, i).end()
+            i = redirection_end(segment, i)
             continue
         out.append(c)
         i += 1
@@ -14199,7 +14440,7 @@ def expand(token, cwd, project):
 
 
 def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what):
-    target = expand(target, cwd, ctx.project)
+    target, what = expand(target, cwd, ctx.project), with_backticks(what)
     reason = user_config_reason(target, candidates(cwd, ctx.project))
     if reason:
         return reason
@@ -14269,9 +14510,21 @@ WRITTEN_PATH = re.compile(r"(?:[\w.+@~ -]*/)+[\w.+@~ -]+")    # what follows the
 
 
 def marked(text):
-    """The text with the `$` and the backtick of its quoted strings marked (QUOTED_MARK), offset for offset: shlex
-    takes the quotes off a word, and made_name has to know which of its expansions stood inside them."""
-    return QUOTED.sub(lambda m: m.group(0).translate(QUOTED_MARK), text)
+    """The text with the `$` and the backtick of its quoted strings marked (QUOTED_MARK), offset for offset:
+    shell_words takes the quotes off a word, and made_name has to know which of its expansions stood inside them.
+    Of what a double-quoted string holds - a substitution, a ${ ... } - the character that opens it is marked, and
+    the rest stays as it is written: that is a context of its own."""
+    out, last = [], 0
+    for start, end, parts in quoted_spans(text):
+        out.append(text[last:start])
+        at = start
+        for _, a, b, _ in parts or ():
+            out.append(text[at:a + 1].translate(QUOTED_MARK) + text[a + 1:min(b, end)])
+            at = min(b, end)
+        out.append(text[at:end].translate(QUOTED_MARK))
+        last = end
+    out.append(text[last:])
+    return "".join(out)
 
 
 def line_sets(name, line):
@@ -14447,7 +14700,7 @@ def human_only(command, ctx, cwd=None):
     if cwd is None:
         cwd = ctx.project
     command = shell_code(command)
-    if HOOK_SWITCH.search(QUOTED.sub("''", command)):
+    if HOOK_SWITCH.search(unquoted(command)):
         return "Switching the gauntlet hooks off is reserved for the human."
     end = []
     for segment, words, at in walk(split_shell(command), cwd, ctx.project, end):   # `cd worktree && git push`
@@ -14621,7 +14874,7 @@ def inline_code_strings(cmd, args):
         codes.extend(interpreter_programs(cmd, args))
         for code in list(codes):
             for m in STRING_EXEC.finditer(code):
-                q = QUOTED.match(code, m.end())
+                q = CODE_STRING.match(code, m.end())
                 if q:
                     codes.append(q.group(0)[1:-1])   # the exec call's shell string: os.system('git push --force')
         codes.extend(argv_commands(codes))
@@ -14666,20 +14919,16 @@ def reads_stdin_program(words):
 
 def pipe_points(command):
     """Offsets of every `|` that joins two pipeline stages (not `||`, not the `>|` of a redirection) outside quotes."""
-    points, quote, i, n = [], None, 0, len(command)
+    points, i, n = [], 0, len(command)
     while i < n:
         c = command[i]
-        if quote == "'":
-            if c == "'":
-                quote = None
-        elif c == "\\":
+        if c == "\\":
             i += 1
-        elif c in "'\"":
-            if quote is None:
-                quote = c
-            elif quote == c:
-                quote = None
-        elif c == "|" and quote is None:
+        elif c == "'":
+            i = command.find("'", i + 1) if "'" in command[i + 1:] else n
+        elif c == '"':
+            i = string_end(command, i) - 1
+        elif c == "|":
             if command.startswith("||", i):
                 i += 1
             elif not redirection_part(command, i):
@@ -14691,18 +14940,15 @@ def pipe_points(command):
 def pipeline_start(command, point):
     """Where the pipeline that reaches the `|` at point begins: after the last `;`, `&&`, `||`, `&` or newline of
     its own nesting level. A group `( ... )` that is piped as a whole belongs to it."""
-    starts, quote, i = [0], None, 0
+    starts, i = [0], 0
     while i < point:
         c = command[i]
-        if quote:
-            if c == "\\" and quote == '"':
-                i += 1
-            elif c == quote:
-                quote = None
-        elif c == "\\":
+        if c == "\\":
             i += 1
-        elif c in "'\"":
-            quote = c
+        elif c == "'":
+            i = command.find("'", i + 1) if "'" in command[i + 1:] else point
+        elif c == '"':
+            i = string_end(command, i) - 1
         elif c == "(":
             starts.append(i + 1)
         elif c == ")":
@@ -14731,7 +14977,7 @@ def piped_shell_code(command):
         if not reads_stdin_program(reader):
             continue
         left = command[pipeline_start(command, point):point]
-        texts = [m.group(0)[1:-1] for m in QUOTED.finditer(left)]
+        texts = [left[start + 1:end - 1] for start, end, _ in quoted_spans(left)]
         for segment in split_shell(left):
             if segment in ("(", ")"):
                 continue
@@ -14816,66 +15062,160 @@ def backtick_end(command, i):
 def substitution_end(command, i):
     """Index just past the `)` that closes a `$(` whose body starts at i (len + 1 when it never closes).
     Quoting is per level: every nested $( ... ) and `...` opens a fresh context, so a quoted `)` inside it does
-    not end this body. (The `)` of a case pattern has its own `(` after shell_code.)"""
-    n, quote, depth = len(command), None, 0
+    not end this body, and a double-quoted string ends where string_parts says. (The `)` of a case pattern has its
+    own `(` after shell_code.)"""
+    n, depth = len(command), 0
     while i < n:
         c = command[i]
-        if quote == "'":
-            if c == "'":
-                quote = None
-        elif c == "\\":
+        if c == "\\":
             i += 1
-        elif quote is None and command.startswith("$'", i):
+        elif command.startswith("$'", i):
             i = ansi_c_end(command, i + 2) - 1
         elif command.startswith("$(", i):
             i = substitution_end(command, i + 2) - 1
         elif c == "`":
             i = backtick_end(command, i + 1) - 1
         elif c == '"':
-            quote = None if quote == '"' else '"'
-        elif quote is None:
-            if c == "'":
-                quote = "'"
-            elif c == "(":
-                depth += 1
-            elif c == ")":
-                if depth == 0:
-                    return i + 1
-                depth -= 1
+            i = string_end(command, i) - 1
+        elif c == "'":
+            i = command.find("'", i + 1)
+            if i < 0:
+                return n + 1
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            if depth == 0:
+                return i + 1
+            depth -= 1
         i += 1
     return n + 1
 
 
+DOLLAR = "$\x01"                            # a `$` as it is written, and as marked() writes one of a quoted string
+TICK = "`\x02"
+
+
+def string_parts(text, i):
+    """(end, parts) of the double-quoted string that opens at i. end: the index just past the `"` that closes it,
+    len + 1 when it never closes. parts: what the string holds that is a context of its own, in order, each
+    (how it opens, start, end, its own parts or None):
+      - `$(` and a backtick: a substitution. It ends at its parenthesis or at the next backtick whatever quotes
+        its body holds, and the body is a command line of its own;
+      - `${`: it ends at its `}`. A `"` inside it opens a string that ends inside it (a part `"` with parts of its
+        own), `${`, `$(`, `$[` and a backtick nest; a single quote there is read by paired_quote (a part `'`);
+      - `$[` and `$((`: an arithmetic expression, to its `]` or to the parenthesis that closes it. The brackets of
+        the first and the parentheses of the second pair (parts `[`, `(`); a quote in it is read by paired_quote.
+    Everything else is text of the string, where a backslash takes the next character. This is how bash and zsh
+    both read a string. What they read differently is Unreadable: a quote in `"${ ... }"`, `"$[ ... ]"` or
+    `"$(( ... ))"` that bash pairs and zsh takes for a character, a parenthesis in `"$[ ... ]"` or in a ${ ... } of
+    an expression, which only one of them counts."""
+    return string_rest(text, i + 1, '"')
+
+
+def string_end(text, i):
+    """Index just past the `"` that closes the double-quoted string opened at i (string_parts)."""
+    return string_rest(text, i + 1, '"')[0]
+
+
+def string_rest(text, i, close, strict=False):
+    """string_parts for what follows i up to `close`: the `"` of the string, the `}` of a ${ ... }, the `]` of a
+    $[ ... ] or the `)` of a $(( ... )) in it. strict: a parenthesis here is Unreadable."""
+    parts, n = [], len(text)
+    while i < n:
+        c, start, inner = text[i], i, None
+        if c == "\\":
+            i += 2
+            continue
+        if c == close:
+            return i + 1, parts
+        if c in TICK:
+            kind, i = "`", backtick_end(text, i + 1)
+        elif c in DOLLAR and text.startswith("((", i + 1) and arithmetic_at(text, i + 1):
+            kind = "$(("
+            i, inner = string_rest(text, i + 2, ")", True)
+        elif c in DOLLAR and text.startswith("(", i + 1):
+            kind, i = "$(", substitution_end(text, i + 2)
+        elif c in DOLLAR and text[i + 1:i + 2] in ("{", "["):
+            kind = "$" + text[i + 1]
+            i, inner = string_rest(text, i + 2, "}" if kind == "${" else "]", strict or kind == "$[")
+        elif c == '"' and close == "}":
+            kind = c
+            i, inner = string_rest(text, i + 1, '"')
+        elif c in "'\"" and close != '"':
+            kind, i = c, paired_quote(text, i, close)
+            if i == start + 1:
+                continue                        # no pair: a character
+        elif c == {"]": "[", ")": "("}.get(close):
+            kind = c
+            i, inner = string_rest(text, i + 1, close, strict)
+        elif c in "()" and strict:
+            raise Unreadable(BOTH_WAYS)
+        else:
+            i += 1
+            continue
+        parts.append((kind, start, i, inner))
+    return n + 1, parts
+
+
+def shell_words(text):
+    """The words of a piece of a command line, quotes and backslashes taken off - what shlex.split gives in POSIX
+    mode for text whose strings hold no context of their own, ValueError for a quote that never closes and for a
+    backslash at the end included. What a double-quoted string holds as a context of its own (string_parts) goes
+    into the word as it is written: the quotes inside a substitution are the quotes of its body."""
+    words, word, i, n = [], None, 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            if word is not None:
+                words.append("".join(word))
+                word = None
+            i += 1
+            continue
+        word = [] if word is None else word
+        if c == "\\":
+            if i + 1 >= n:
+                raise ValueError("No escaped character")
+            word.append(text[i + 1])
+            i += 2
+        elif c == "'":
+            end = text.find("'", i + 1)
+            if end < 0:
+                raise ValueError("No closing quotation")
+            word.append(text[i + 1:end])
+            i = end + 1
+        elif c == '"':
+            end, parts = string_parts(text, i)
+            if end > n:
+                raise ValueError("No closing quotation")
+            at = i + 1
+            for _, a, b, _ in parts:
+                word += [STRING_ESCAPE.sub(r"\1", text[at:a]), text[a:b]]
+                at = b
+            word.append(STRING_ESCAPE.sub(r"\1", text[at:end - 1]))
+            i = end
+        else:
+            word.append(c)
+            i += 1
+    if word is not None:
+        words.append("".join(word))
+    return words
+
+
+STRING_ESCAPE = re.compile(r'\\(["\\])')      # in a double-quoted string shlex takes the backslash off these two
+
+
 def command_substitutions(command):
     """Bodies of $(...) and `...` that the shell actually executes: unquoted and inside double quotes run
-    substitutions, inside single quotes they are literal text. Returned bodies are re-checked by the caller,
-    which recurses into nested substitutions on its own."""
+    substitutions, inside single quotes they are literal text (substitutions). Returned bodies are re-checked by
+    the caller, which recurses into nested substitutions on its own."""
     bodies = []
-    i, n, quote = 0, len(command), None
-    while i < n:
-        c = command[i]
-        if quote == "'":
-            if c == "'":
-                quote = None
-        elif c == "\\":
-            i += 1                              # an escaped character, also inside double quotes
-        elif quote is None and command.startswith("$'", i):
-            i = ansi_c_end(command, i + 2) - 1
-        elif command.startswith("$(", i):
-            end = substitution_end(command, i + 2)
-            arithmetic = command.startswith("(", i + 2) and arithmetic_at(command, i + 1)
-            bodies.append((Expression if arithmetic else str)(command[i + 2:end - 1]))
-            i = end - 1
-        elif c == "`":
-            end = backtick_end(command, i + 1)
+    for start, end, kind in substitutions(command):
+        if kind == "`":
             # the shell removes one level of backslashes before it runs the body
-            bodies.append(re.sub(r"\\([`$\\])", r"\1", command[i + 1:end - 1]))
-            i = end - 1
-        elif c == '"':
-            quote = None if quote == '"' else '"'
-        elif c == "'" and quote is None:
-            quote = "'"
-        i += 1
+            bodies.append(re.sub(r"\\([`$\\])", r"\1", command[start + 1:end - 1]))
+        else:
+            arithmetic = command.startswith("(", start + 2) and arithmetic_at(command, start + 1)
+            bodies.append((Expression if arithmetic else str)(command[start + 2:end - 1]))
     return bodies
 
 
@@ -15514,7 +15854,7 @@ def switch_judgment(agent, words, command, cwd, ctx):
     it does not find, a variable, git moved by -c, --git-dir or GIT_DIR, a directory it did not follow: the caller
     judges it by its text."""
     if not words or os.path.basename(words[0]) != "git" or not known(cwd) \
-            or GIT_LOCATION.search(QUOTED.sub("''", command)):
+            or GIT_LOCATION.search(unquoted(command)):
         return False, None
     args = words[1:]
     index = git_subcommand_index(args)
@@ -15683,26 +16023,20 @@ def split_shell(command):
     Subshell boundaries are emitted as standalone '(' / ')' markers (a '$(' and a backtick open a scope too) so
     the caller can keep a cd inside ( ... ) from leaking to the parent shell."""
     parts, buf = [], []
-    quote, esc, i, n, backtick = None, False, 0, len(command), False
+    i, n, backtick = 0, len(command), False
     while i < n:
         c = command[i]
-        if esc:
-            buf.append(c)
-            esc = False
-        elif c == "\\" and quote != "'":
-            buf.append(c)
-            esc = True
-        elif quote:
-            buf.append(c)
-            if c == quote:
-                quote = None
+        if c == "\\":
+            buf.append(command[i:i + 2])
+            i += 1
         elif command.startswith("$'", i):       # ANSI-C string: an escaped quote inside does not close it
             end = ansi_c_end(command, i + 2)
             buf.append(command[i:end])
             i = end - 1
-        elif c in "'\"":
-            quote = c
-            buf.append(c)
+        elif c in "'\"":                         # a quote that never closes holds the rest of the line
+            end = command.find("'", i + 1) + 1 or n if c == "'" else min(string_end(command, i), n)
+            buf.append(command[i:end])
+            i = end - 1
         elif command.startswith(("||", "&&"), i):
             parts.append("".join(buf))
             buf = []
@@ -15790,7 +16124,7 @@ def words_of(segment, seen_wrappers=None):
     -V: it runs nothing, the words that follow are the names it looks up."""
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
-        words = shlex.split(segment, posix=True)
+        words = shell_words(segment)
     except ValueError:
         words = segment.split()
     seen = [] if seen_wrappers is None else seen_wrappers
@@ -16072,7 +16406,7 @@ def assigned_words(command):
         piece = neutral[last:m.start()] if m else neutral[last:]
         sep = m.group(0) if m else ""
         try:
-            words = shlex.split(piece, posix=True)
+            words = shell_words(piece)
         except ValueError:
             words = piece.split()
         if frames and frames[-1]:
@@ -16099,7 +16433,7 @@ def whole_text(command):
     substitutions (`$(echo 'dir/file')`), these also without their quote characters: bash joins the pieces of a
     word, and `dir'/file'` names dir/file. Any other quoted string is the text of an argument (`cat "dir/file"`,
     `echo "dir"`, `cp "$HOME/.env" .env.local`) and is not matched. The task names of a Gradle call are dropped."""
-    parts = [without_gradle_tasks(QUOTED.sub("''", command))] + assigned_words(command)
+    parts = [without_gradle_tasks(unquoted(command))] + assigned_words(command)
     for body in command_substitutions(command):
         body = without_gradle_tasks(str(body))
         parts += [body, body.replace("'", "").replace('"', "")]
@@ -16121,11 +16455,11 @@ def unresolved_redirect(neutral, project, whole):
     A descriptor is no file (`>&2`, `2>&"$saved"`), `> "$PWD/x"` is a path the guard reads, and the > of
     `[[ a > b ]]` compares."""
     for m in REDIRECT.finditer(neutral):
-        word = HERE_WORD.match(neutral, m.end()).group(1)
+        word = here_word(neutral, m.end())[0]
         if not word or not unescaped(neutral, m.start()):
             continue
         try:
-            plain = "".join(shlex.split(word))
+            plain = "".join(shell_words(word))
         except ValueError:
             plain = word
         if m.group(1) == ">&" and (FD_WORD.fullmatch(plain) or into_descriptor(neutral, m.start())):
@@ -16205,7 +16539,7 @@ def perl_writes(text):
     attached (-esystem(...)), joined by newlines. Its match patterns are data - `perl -ne 'print if /`/'` and
     `perl -ne 'print if /open/'` only read."""
     try:
-        words = shlex.split(text, posix=True)
+        words = shell_words(text)
     except ValueError:
         words = []
     start = next((k for k, w in enumerate(words) if os.path.basename(w) == "perl"), None)
@@ -16701,11 +17035,11 @@ def unexpanded_redirect(neutral):
     `> $(mktemp)`, `> /tmp/run-$(date +%s).log`, `` > `mktemp` ``, `> ~/x`), or None. A descriptor (`>&2`,
     `2>&"$saved_stderr"`) is no file, and an escaped `\\>` is a character."""
     for m in REDIRECT.finditer(neutral):
-        word = HERE_WORD.match(neutral, m.end()).group(1)
+        word = here_word(neutral, m.end())[0]
         if not word or not unescaped(neutral, m.start()):
             continue                            # >(...) is a process substitution, judged as the code it runs
         try:
-            plain = "".join(shlex.split(word))
+            plain = "".join(shell_words(word))
         except ValueError:
             plain = word
         if m.group(1) == ">&" and (FD_WORD.fullmatch(plain) or into_descriptor(neutral, m.start())):
@@ -16727,7 +17061,7 @@ def before_substitution(neutral):
         sep = m.group(0) if m else ""
         if current is not None:
             try:
-                found[current] += shlex.split(piece, posix=True)
+                found[current] += shell_words(piece)
             except ValueError:
                 found[current] += piece.split()
         tick_opens = sep == "`" and not backtick

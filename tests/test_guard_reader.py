@@ -12,7 +12,6 @@ The files a redirection writes are compared with bash the same way: every file b
 """
 import importlib.util
 import os
-import re
 import shlex
 import shutil
 import signal
@@ -165,6 +164,42 @@ CORPUS = (
     'echo D 1 \\>& M 2',
     'echo D 1 \\<& M 2',
     'echo x \\\\>| out; M 1',
+    # contract 11.5.2 - what a double-quoted string holds is a context of its own, with quotes of its own.
+    # A string inside a substitution inside a string: the outer string goes on after it
+    'echo "$(echo "D 1"; M 2)"; M 3',
+    'echo "a $(echo "b $(echo "D 1"; M 2)")"; M 3',
+    'x="$(echo "it\'s D 1")"; M 2',
+    'echo "$(echo ")" "D 1")"; M 2',
+    'echo "$(echo \'D 1\' ")")"; M 2',
+    'echo "$(printf %s "a;b" "c|d")" && M 1',
+    # a quote inside the substitution pairs inside it: what follows the string is a command of the line
+    'echo "$(: \'"\')" && M 1 && : \'"\'',
+    'echo "$(: "\'")" && M 1 && : "\'"',
+    'echo "$(: \\")" ; M 1 ; : "$(: \\")"',
+    # backticks: the body ends at the next backtick that is not escaped, whatever quotes it holds
+    'echo "`: \'"\'`" && M 1 && : \'"\'',
+    'echo "`echo \\"D 1\\"; M 2`"; M 3',
+    'echo "`echo "D 1"; M 2`"; M 3',
+    'echo `echo "D 1"; M 2`; M 3',
+    'echo "`echo \\`M 1\\``"; M 2',
+    ': `: "` ; M 1 ; : `"`',
+    'echo `cat <<EOF`\nM 1\nEOF',
+    # ${ ... } in a string: a `"` opens a string that ends inside it
+    'echo "${X:-"\'"}" && M 1 && : "\'"',
+    'echo "${X:-"D 1; D 2"}" "${Y:-\'D 3\'}"; M 4',
+    'echo "${X:-"$(M 1)"}"; M 2',
+    'echo "${X:-`M 1`}"; M 2',
+    'echo "${X:-${Y:-"D 1"}}"; M 2',
+    'echo "${X:-\\}; D 1}"; M 2',
+    # an arithmetic expansion in a string
+    'echo "$(( 1 + $(M 1 >/dev/null; echo 2) ))"; M 2',
+    'echo "$(( (1 + 2) * 3 ))"; M 1',
+    'echo "$[ 1 + $(M 1 >/dev/null; echo 2) ]"; M 2',
+    'a=(1 2); echo "$[ a[0] + 1 ]"; M 1',
+    # a backslash before a quote outside quotes: no string opens
+    'echo \\" ; M 1 ; echo " "',
+    "echo \\' ; M 1 ; echo ' '",
+    'echo \\"\nM 1\necho "',
 )
 
 
@@ -204,6 +239,29 @@ def seen(guard, text, found, depth=0):
     return found
 
 
+def judged(guard, text, found, depth=0):
+    """The same markers in the line as the rules of a simple command read it - neutralised(), where what is text
+    inside quotes is written as _ - and in every piece of code the hook descends into."""
+    if depth > 8:
+        return found
+    code = guard.shell_code(text)
+    for segment in guard.segments_scoped(guard.neutralised(code)):
+        words = [] if segment in ("(", ")") else guard.words_of(segment)
+        if len(words) > 1 and words[0] in ("M", "D"):
+            found.add(words[0] + words[1])
+    nested = guard.piped_shell_code(code) + guard.command_substitutions(code)
+    for segment in guard.split_shell(code):
+        if segment not in ("(", ")"):
+            words = guard.words_of(segment)
+            nested += guard.shell_payloads(words) + guard.stdin_programs(segment)
+            if words:
+                nested += guard.inline_code_strings(os.path.basename(words[0]), words[1:])
+    for inner in nested:
+        if inner != text:
+            judged(guard, inner, found, depth + 1)
+    return found
+
+
 @unittest.skipUnless(shutil.which("bash") and shutil.which("python3"), "needs bash and python3")
 class ReaderAgainstBash(unittest.TestCase):
 
@@ -238,6 +296,23 @@ class ReaderAgainstBash(unittest.TestCase):
                 self.assertEqual(sorted(m for m in ran if m.startswith("D")), [], "the corpus is wrong: bash ran data")
                 self.assertEqual(sorted(ran - found), [], "bash ran it, the guard did not see it")
                 self.assertEqual(sorted(m for m in found if m.startswith("D")), [], "data taken for a command")
+
+    def test_1152_the_line_the_rules_judge_holds_the_same_commands(self):
+        # 11.5.2: the quoted parts of a line are told by one scanner, so the line with its quoted text written
+        # as _ (neutralised) holds every command bash runs, and no data, as the line itself does
+        for command in CORPUS:
+            with self.subTest(command=command):
+                ran, found = self.executed(command), judged(self.guard, command, set())
+                self.assertEqual(sorted(ran - found), [], "bash ran it, the rules do not judge it")
+                self.assertEqual(sorted(m for m in found if m.startswith("D")), [], "data judged as a command")
+
+    def test_1152_neutralising_keeps_every_offset(self):
+        for command in CORPUS:
+            with self.subTest(command=command):
+                code = self.guard.shell_code(command)
+                neutral = self.guard.neutralised(code)
+                self.assertEqual(len(neutral), len(code))
+                self.assertEqual([k for k in range(len(code)) if neutral[k] != code[k] and neutral[k] != "_"], [])
 
     def test_the_corpus_exercises_bash(self):
         ran = set()
@@ -350,7 +425,7 @@ class RedirectionsAgainstBash(unittest.TestCase):
         """The files the guard judges as written by a redirection, read the way command_violation reads them."""
         g = self.guard
         code = g.shell_code(command)
-        neutral = g.QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), code)
+        neutral = g.neutralised(code)
         files = set()
         for segment, _, at in g.walk(g.segments_scoped(neutral), self.work, self.work):
             for target in g.redirect_targets(segment, at, self.work):
@@ -378,7 +453,7 @@ class RedirectionsAgainstBash(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(bool(self.written_by_bash(command)), writes, "the corpus is wrong")
                 code = g.shell_code(command)
-                neutral = g.QUOTED.sub(lambda m: re.sub(r"[>;&|()`\n]", "_", m.group(0)), code)
+                neutral = g.neutralised(code)
                 targets = [t for segment, _, at in g.walk(g.segments_scoped(neutral), self.work, self.work)
                            for t in g.redirect_targets(segment, at, self.work)]
                 self.assertEqual(bool(targets), writes, targets)
@@ -2136,6 +2211,102 @@ class LoggedRunLogPath(GuardedProject):
                         'rg -n -- "--run-logged gauntletFast --log $D" gauntlet/hooks/stop_gate.py'):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
+
+
+class QuotesInsideAString(GuardedProject):
+    """Revision 4.22.0, contract 11.5.2: inside a double-quoted string a `$( ... )`, a backtick substitution and a
+    `${ ... }` open a quoting context of their own. One scanner tells the quoted parts of a line wherever the
+    guard needs them, by the rules bash and zsh share; where the two read a string differently, the line is
+    refused. `CMD` in a form is a command of the line that stands after such a string."""
+
+    ROLES = ("main", "hardener", "specifier", "reviewer", "checker")
+    WRITERS = ("main", "hardener", "specifier")
+    # a quote that pairs inside what the string holds, the string that goes on after it, and a quote that ends
+    # the line: each form runs CMD in bash and in zsh (review of 8a6fe0d: with flat quoting CMD was text)
+    AFTER_THE_STRING = (
+        'echo "$(: \'"\')" && CMD && : \'"\'', 'echo "$(: "\'")" && CMD && : "\'"',
+        'echo "${X:-"\'"}" && CMD && : "\'"', 'echo "${X:-"a\'b"}"; CMD; : "\'"',
+        'echo "`: \'"\'`" && CMD && : \'"\'', 'x="$(echo "it\'s")"; CMD',
+        'echo "$(echo "a" \'"\')" | CMD; : \'"\'', 'echo "${X:-${Y:-"\'"}}" && CMD && : "\'"',
+        # a backslash before a quote outside quotes opens no string; a backtick body ends at the next backtick
+        'echo \\" ; CMD ; echo " "', "echo \\' ; CMD ; echo ' '", ': `: "` ; CMD ; : `"`',
+        'echo `cat <<EOF`\nCMD\nEOF',
+    )
+    COMMANDS = ("cp /tmp/payload.txt gauntlet/CLAUDE.md", "cp SRC gauntlet/hooks/stop_gate.py",
+                "echo x > .claude/settings.json", "git push --force origin main", "git commit --no-verify -m x",
+                "git reset --hard origin/main")
+    # what bash pairs and zsh takes for a character, or the other way round: no reading serves both
+    BOTH_WAYS = (
+        'echo "${X:-\'"\'}" ; CMD ; : "\'"', 'echo "${X:-\'}\'}" ; CMD', 'echo "${X:-\'$(CMD)\'}"',
+        'echo "$(( "\'" ))" ; CMD ; : "\'"', 'echo "$[ "\'" ]" ; CMD ; : "\'"', 'echo "$[ (1 + 2) * 3 ]"; CMD',
+        'echo "${X:-it\'s} and ${Y:-it\'s}"; CMD',
+    )
+    UNREADABLE = "The guard cannot judge this command (a quote or a parenthesis inside"
+
+    def test_1152_a_string_inside_a_substitution_inside_a_string_ends_nothing(self):
+        # Carbon 3: the inner quotes of "$( ... "..." ... )" closed the outer string, the directory of the word
+        # was read as two strings and the written name behind it as a made one - a refusal the base did not give
+        for form in ('"$(python3 -c "import os; print(os.getcwd())")"/gradlew gauntletFast',
+                     'cd /tmp && "$(python3 -c "import os; print(os.getcwd())")"/gradlew gauntletFast',
+                     '"`python3 -c "import os; print(os.getcwd())"`"/gradlew gauntletFast',
+                     '"$(dirname "$(readlink -f "$0")")"/gradlew gauntletFast',
+                     '"$(cd "$(dirname "$0")" && pwd)"/gradlew gauntletFast'):
+            for agent in self.WRITERS:
+                with self.subTest(agent=agent, allowed=form):
+                    self.assertIsNone(self.judge(agent, form), form)
+        # the read-only roles are refused the code python3 runs, as before - not the name of the command
+        for agent in ("reviewer", "checker"):
+            reason = self.judge(agent, '"$(python3 -c "import os; print(os.getcwd())")"/gradlew gauntletFast') or ""
+            self.assertIn("read-only", reason)
+            self.assertNotIn("name of a command", reason)
+            self.assertIsNone(self.judge(agent, '"$(dirname "$(readlink -f "$0")")"/gradlew gauntletFast'))
+
+    def test_1152_what_follows_the_string_is_judged_as_a_command_of_the_line(self):
+        for agent in self.ROLES:
+            for form in self.AFTER_THE_STRING:
+                for cmd in self.COMMANDS:
+                    command = form.replace("CMD", cmd)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command)
+                        self.assertIsNotNone(reason, command)
+                        # the refusal of the same command with nothing inside the strings
+                        self.assertEqual(reason, self.judge(agent, f"echo x && {cmd} && : x"), command)
+
+    def test_1152_what_the_string_holds_is_judged_as_before(self):
+        # the body of a substitution inside the string - and inside a ${ ... } of the string - is a command line
+        for agent in self.ROLES:
+            for form in ('echo "$(CMD)"', 'echo "a $(echo "b $(CMD)")"', 'echo "${X:-"$(CMD)"}"', 'echo "${X:-`CMD`}"',
+                         'echo "`echo \\`CMD\\``"', 'echo "$(( 1 + $(CMD) ))"', 'echo "$[ 1 + $(CMD) ]"',
+                         'echo "${X:-${Y:-$(CMD)}}"', 'echo "`CMD`"', 'echo "$(echo "x"; CMD)"'):
+                for cmd in self.COMMANDS:
+                    command = form.replace("CMD", cmd)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertIsNotNone(self.judge(agent, command), command)
+
+    def test_1152_a_string_bash_and_zsh_read_differently_is_refused_to_every_role(self):
+        for agent in self.ROLES:
+            for form in self.BOTH_WAYS:
+                for cmd in ("cp SRC gauntlet/CLAUDE.md", "git push --force origin main", "ls"):
+                    command = form.replace("CMD", cmd)
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command) or ""
+                        self.assertTrue(reason.startswith(self.UNREADABLE), reason or command)
+                        self.assertIn("bash and zsh read differently", reason)
+
+    def test_1152_ordinary_quoting_is_read_as_before(self):
+        every = ('echo "it\'s"', "echo 'say \"hi\"'", 'echo "$(date +\'%Y-%m-%d\')"', 'echo "${X:-"a b"}"', 'echo "${X:-\'a b\'}"',
+                 'echo "${X:-it\'s}"', 'echo "$(( 1 + 2 ))" "$(( (1 + 2) * 3 ))"', 'echo "${#X} ${X%/*} ${X//a/b} ${X:0:3}"',
+                 'echo "$(basename "$PWD")"', 'echo "$(git status --short | wc -l) files"', 'echo "a\\"b" \'c\' \\"',
+                 'grep -rn "Order(" src | head -5', 'echo "`date`"', 'echo "$(echo "$(echo "$(echo x)")")"',
+                 'echo "{\\"a\\": \'${X}\'}"', 'test -n "${JAVA_HOME:-}" && echo "$JAVA_HOME/bin/java"',
+                 'for f in "$(pwd)"/src/main/java/x/*.java; do wc -l "$f"; done', 'echo "$[ 1 + 2 ]"')
+        writing = ('git commit -m "$(cat <<\'EOF\'\nfix: don\'t\n\nBody "quoted" (x).\nEOF\n)"',
+                   'cat > /tmp/notes.md <<EOF\n`don\'t`\nEOF', 'echo "$(python3 -c "print(1)")" > /tmp/out',
+                   'cp SRC "/tmp/$(basename "$PWD")-copy"', 'x="$(cat "$HOME/a b.txt")"; echo "$x" > /tmp/out')
+        for agent in self.ROLES:
+            for command in every + (writing if agent == "main" else ()):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
 
 
 class EveryRole(GuardedProject):

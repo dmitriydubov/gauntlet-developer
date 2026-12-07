@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (244054 байт)
+- `gauntlet/hooks/guard.py` (244380 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -14156,12 +14156,15 @@ class Expression(str):
 def command_words(piece):
     """The words of a simple command from its command word on, as they are written: after what words_of passes
     (wrappers, keywords, X=... assignments; redirections are no words), the other assignments (arr[0]=..., X+=...)
-    and `eval`, whose first operand is the command word of the code it runs. [] when the piece has no command word.
-    `command -v name` and `command -V name` look the name up and run nothing: their command word is `command`."""
+    and `eval`. eval runs its operands, joined, as one line of code, and the command word is the first word of that
+    line: `cp` in `eval cp a b`, `ls` in `eval 'ls *.md'`, `$TOOL` in `eval "$TOOL a b"`. [] when the piece has no
+    command word. `command -v name` and `command -V name` look the name up and run nothing: their command word is
+    `command`."""
     wrappers = []
     words = words_of(piece, wrappers)
     while words and (ASSIGNMENT_WORD.match(words[0]) or words[0] == "eval"):
-        words = words_of(shlex.join(words[1:]), wrappers)       # the wrappers and keywords that follow
+        # the wrappers and keywords that follow are taken off as well
+        words = words_of(" ".join(words[1:]) if words[0] == "eval" else shlex.join(words[1:]), wrappers)
     return ["command"] if "command" in wrappers and CLI_LOOKUP.search(piece) else words
 
 
@@ -15702,6 +15705,8 @@ def words_of(segment, seen_wrappers=None):
             words = ["sh", "-c", words[1]]      # flock FILE -c 'code' hands the code to a shell
         while words and re.match(r"^\w+=", words[0]):
             words.pop(0)   # env NAME=VALUE assignments before the wrapped command
+    if words[:2] == ["eval", "--"]:
+        del words[1]        # eval -- code: the end of the options eval does not have
     return words
 
 

@@ -1300,6 +1300,29 @@ class MadeCommandWord(GuardedProject):
             with self.subTest(agent="main", allowed=command):
                 self.assertIsNone(self.judge("main", command), command)
 
+    def test_101_the_code_eval_runs_is_read_as_code(self):
+        # eval runs its operands as one line: the command word is the first word of that line, and a pattern,
+        # braces or a variable further on are the arguments they are in any command line
+        read = "cat gauntlet/CLAUDE.md"
+        for command in ("eval 'ls *.md gauntlet/*.md'", 'eval "echo {a,b} {1..3}"', "eval 'for f in *.md; do echo \"$f\"; done'",
+                        "eval './gradlew test --tests \"$1\"'", "eval 'echo ${X:-1}'", f"eval '[ -f README.md ] && {read}'",
+                        f"eval '{read} | head -5'", f"eval 'f() {{ {read}; }}; f'", f"eval {read}", "eval ls '*.md'",
+                        "eval 'echo \"$HOME\"' && ls gauntlet", f"eval 'X=1 {read}'", f"eval 'case $X in a*) {read} ;; esac'"):
+            for agent in ("main", "reviewer"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+        # ... and a first word that bash makes is a made command word, in quotes or out of them
+        for command in ('eval "$TOOL SRC DST"', "eval '$TOOL SRC DST'", "eval $TOOL SRC DST", "eval 'true; $TOOL SRC DST'",
+                        'eval "$(cat SRC)"', "eval $(cat SRC)", "eval `cat SRC`", "eval c$(printf p) SRC DST",
+                        "eval '{cp,SRC,DST}'", "eval '/bin/c? SRC DST'", "eval 'X=1 $TOOL SRC DST'", 'eval "$X"',
+                        "eval 'sudo $TOOL SRC DST'", "builtin eval '$TOOL SRC DST'", "command eval \"$TOOL SRC DST\""):
+            for agent, targets in self.TARGETS.items():
+                for target in targets:
+                    with self.subTest(agent=agent, refused=command):
+                        reason = self.judge(agent, command.replace("DST", target))
+                        self.assertIsNotNone(reason, command)
+                        self.assertTrue(reason.endswith(self.HINT), reason)
+
     def test_101_a_lookup_of_a_command_runs_nothing(self):
         # `command -v name` and `command -V name` print where the name is found: the name is an operand, no command
         read = "cat gauntlet/CLAUDE.md"
@@ -1352,10 +1375,14 @@ class WrappedCommand(GuardedProject):
         "( taskset 1 CMD )", "echo $(busybox CMD)", "bash -c 'coproc CMD'", "eval 'builtin command CMD'",
         # a NAME=value before the command is no wrapper, whatever its value names
         "P=/usr/bin/timeout CMD", "P=/x/env Q=/y/sudo CMD", "PAGER=/usr/bin/nice CMD", "A=/x/flock B=1 CMD",
+        # eval, which runs its operands as code: with the end of the options it does not have, behind a wrapper
+        "eval CMD", "eval 'CMD'", "eval -- CMD", "eval -- 'CMD'", "builtin eval 'CMD'", "builtin eval -- CMD",
+        "command eval -- 'CMD'", "nice bash -c 'eval -- \"CMD\"'",
     )
     GIT = ("coproc CMD", "coproc G { CMD; }", "builtin command CMD", "busybox CMD", "toybox CMD", "doas CMD", "ionice -c3 CMD",
            "chrt 10 CMD", "taskset 1 CMD", "caffeinate -i CMD", "arch -x86_64 CMD", "flock /tmp/l CMD", "flock /tmp/l -c 'CMD'",
-           "gtimeout 5 CMD", "genv CMD", "sudo -iu root CMD", "P=/usr/bin/timeout CMD", "env -P /usr/bin CMD")
+           "gtimeout 5 CMD", "genv CMD", "sudo -iu root CMD", "P=/usr/bin/timeout CMD", "env -P /usr/bin CMD", "eval -- CMD",
+           "eval -- 'CMD'", "builtin eval 'CMD'", "builtin eval -- CMD")
 
     def test_102_what_the_command_writes_is_judged_behind_every_wrapper(self):
         refused = {"main": ("gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),

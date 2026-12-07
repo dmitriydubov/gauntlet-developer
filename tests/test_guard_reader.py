@@ -1506,5 +1506,170 @@ class WrappedCommand(GuardedProject):
                 self.assertIn(how, reason)
 
 
+class FunctionBody(GuardedProject):
+    """Revision 4.22.0, contract 10.3: the body of a function - `f() { ...; }`, `function f { ...; }` - is judged as
+    the commands of the line it stands in. The first command of `function f { cmd; }` stands in the same simple
+    command as the name, and was no command to the guard. `CMD` in a form is a command of the body."""
+
+    DEFINED = (
+        "function f { CMD; }; f", "function f { CMD; }", "function f { CMD; } > /dev/null; f", "function f { CMD; } 2>&1; f",
+        "function  f  {  CMD ; } ; f", "function f { CMD & }; f", "function f { CMD | cat; }; f", "function f { CMD && true; }; f",
+        "function f-x { CMD; }; f-x", "function f.x { CMD; }; f.x", "function a:b { CMD; }; a:b", "function if { CMD; }; \\if",
+        "function for { CMD; }", "true && function f { CMD; } && f", "if true; then function f { CMD; }; f; fi",
+        "export -f f; function f { CMD; }; f", "function f { function g { CMD; }; g; }; f", "time function f { CMD; }; f",
+        "! function f { CMD; }", "function f { if true; then CMD; fi; }; f", "function f { echo a; CMD; }; f",
+        "function f { time CMD; }; f", "function f { env CMD; }; f", "function f { command CMD; }; f", "function f { coproc CMD; }; f",
+        "function f { eval 'CMD'; }; f", "function f { bash -c 'CMD'; }; f", "bash -c 'function f { CMD; }; f'",
+        "eval 'function f { CMD; }; f'", "echo $(function f { CMD; }; f)", "( function f { CMD; }; f )",
+        # zsh: several names, and a function without a name that runs at once
+        "function f g { CMD; }; g", "function { CMD; }",
+        # the forms the guard read before
+        "f() { CMD; }; f", "f () { CMD; }; f", "function f() { CMD; }; f", "function f {\n  CMD\n}\nf", "function f\n{\n  CMD\n}\nf",
+        "f()\n{\n  CMD\n}\nf", "f() ( CMD ); f", "function f ( CMD ); f", "f() if true; then CMD; fi; f",
+        "function f for i in 1; do CMD; done; f",
+    )
+    OLD_FORMS = 10                  # how many forms at the end of DEFINED the guard of 4.21.0 read as well
+
+    def test_103_the_body_of_a_function_is_judged_as_the_commands_of_the_line(self):
+        refused = {"main": ("cp SRC gauntlet/CLAUDE.md", "This command could modify gauntlet, which the main agent must not change. "),
+                   "hardener": ("cp SRC src/main/java/x/Order.java",
+                                "This command could modify src/main, which the hardener agent must not change. "),
+                   "specifier": ("cp SRC gauntlet/CLAUDE.md",
+                                 "This command could modify gauntlet, which the specifier agent must not change. ")}
+        for form in self.DEFINED:
+            for agent, (write, said) in refused.items():
+                command = form.replace("CMD", write)
+                with self.subTest(agent=agent, refused=command):
+                    self.assertEqual(self.judge(agent, command), said + self.OWNER)
+            command = form.replace("CMD", "cp SRC src/test/java/T.java")
+            with self.subTest(agent="specifier", refused=command):
+                self.assertEqual(self.judge("specifier", command),
+                                 "The specifier may only change files under src/acceptanceTest/resources/features/ (this "
+                                 "command touches src/test/java/T.java).")
+            for agent in ("reviewer", "checker"):
+                for write in ("touch docs/x.md", "rm docs/x.md", "cp SRC gauntlet/CLAUDE.md"):
+                    command = form.replace("CMD", write)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertIn(f"The {agent} is read-only", self.judge(agent, command) or "")
+
+    def test_103_the_human_only_rules_of_git_hold_in_the_body(self):
+        for agent in ("main", "hardener", "specifier", "reviewer"):
+            for form in self.DEFINED:
+                for git, said in (("git push --force", "Force-pushing is reserved for the human."),
+                                  ("git commit --no-verify -m x", "Skipping git hooks (--no-verify) is reserved for the human.")):
+                    command = form.replace("CMD", git)
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertEqual(self.judge(agent, command), said)
+
+    def test_103_a_made_command_word_in_the_body_is_refused(self):
+        for agent in ("main", "reviewer"):
+            for form in self.DEFINED[:8] + self.DEFINED[-self.OLD_FORMS:-4]:
+                for word in ("$TOOL", "$(echo cp)", "{cp,SRC,/tmp/out}", "/bin/c?"):
+                    command = form.replace("CMD", f"{word} SRC /tmp/out")
+                    with self.subTest(agent=agent, refused=command):
+                        self.assertTrue((self.judge(agent, command) or "").endswith(MadeCommandWord.HINT), command)
+
+    def test_103_what_the_body_writes_by_a_redirection_or_a_logged_run_is_judged(self):
+        run = "python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast"
+        for form in self.DEFINED[:5] + self.DEFINED[6:8]:
+            for write, said in (("echo x > gauntlet/CLAUDE.md", "could modify gauntlet"),
+                                (f"{run} --log gauntlet/CLAUDE.md", "could modify gauntlet"),
+                                ("tee .claude/settings.json < SRC", "could modify .claude")):
+                command = form.replace("CMD", write)
+                with self.subTest(agent="main", refused=command):
+                    self.assertIn(said, self.judge("main", command) or "")
+        for command in (f"function f {{ {run} & }}; f", f"function f {{ nohup {run}; }}; f"):
+            with self.subTest(agent="main", refused=command):
+                self.assertIn("run_in_background", self.judge("main", command) or "")
+
+    def test_103_a_function_that_writes_nothing_protected_is_allowed(self):
+        allowed = {"main": ("cp SRC /tmp/out", "cp SRC docs/y.md", "cat gauntlet/CLAUDE.md", "./gradlew gauntletFast",
+                            "echo \"$@\" >> /tmp/run.log", "./gradlew test --tests \"$1\"", "git status"),
+                   "hardener": ("cp SRC src/test/java/T.java", "cat gauntlet/CLAUDE.md", "./gradlew test"),
+                   "specifier": (f"cp SRC {self.FEATURE}", "cat gauntlet/CLAUDE.md"),
+                   "reviewer": ("cat gauntlet/CLAUDE.md", "ls gauntlet", "./gradlew test", "git log --oneline")}
+        for form in self.DEFINED:
+            for agent, commands in allowed.items():
+                for body in commands:
+                    command = form.replace("CMD", body)
+                    with self.subTest(agent=agent, allowed=command):
+                        self.assertIsNone(self.judge(agent, command), command)
+        # the word `function` where no command starts is no definition
+        for command in ("git log -S function --oneline", "grep -rn function src/main", "echo function f",
+                        "echo function f { cp; }"):
+            for agent in ("main", "reviewer"):
+                with self.subTest(agent=agent, allowed=command):
+                    self.assertIsNone(self.judge(agent, command), command)
+
+    def test_103_a_cd_in_the_body_runs_when_the_function_is_called(self):
+        # by the next command of the line the function has been called or it has not: the directory is either one
+        for body in ("f() { cd /tmp; }", "f () { cd /tmp; }", "function f { cd /tmp; }", "function f() { cd /tmp; }",
+                     "f() { pushd /tmp; }", "f() { { cd /tmp; }; }", "f() { g() { cd /tmp; }; }", "f() { if true; then cd /tmp; fi; }",
+                     "f()\n{\n  cd /tmp\n}", "function f\n{\n  cd /tmp\n}", "f() { cd /tmp; }; g() { cd docs; }",
+                     "if true; then f() { cd /tmp; }; fi", "f() { echo hi; cd /tmp; }", "function f { echo hi; cd /tmp; }",
+                     # a body without braces: where it ends is not read
+                     "f() if true; then cd /tmp; fi", "function f if true; then cd /tmp; fi",
+                     "f() while true; do cd /tmp; break; done", "function f for d in /tmp; do cd /tmp; done"):
+            for call in ("", "; f"):
+                for join in ("; ", "\n", " && "):
+                    command = f"{body}{call}{join}cp SRC gauntlet/CLAUDE.md"
+                    with self.subTest(agent="main", refused=command):
+                        self.assertEqual(self.judge("main", command),
+                                         "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+                command = f"{body}{call}; cp SRC src/main/java/x/Order.java"
+                with self.subTest(agent="hardener", refused=command):
+                    self.assertIn("could modify src/main", self.judge("hardener", command) or "")
+                command = f"{body}{call}; touch docs/x.md"
+                with self.subTest(agent="reviewer", refused=command):
+                    self.assertIn("read-only", self.judge("reviewer", command) or "")
+                # ... and a write that is no protected path in either directory is allowed as before
+                command = f"{body}{call}; cp SRC /tmp/out; cp SRC docs/y.md; ./gradlew test"
+                with self.subTest(agent="main", allowed=command):
+                    self.assertIsNone(self.judge("main", command), command)
+        # the directory the body moves to counts as well
+        for command in ("f() { cd gauntlet/hooks; }; f; cp SRC stop_gate.py", "function f { cd gauntlet/hooks; }; f; cp SRC stop_gate.py",
+                        "function f { cd gauntlet/hooks; }; f && echo x > stop_gate.py", "f() { cd /tmp; } > gauntlet/CLAUDE.md; f",
+                        "function f { cd /tmp; } > gauntlet/CLAUDE.md; f", "f() { cd gauntlet/hooks; } > stop_gate.py; f; f"):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+
+    def test_103_inside_the_body_its_cd_is_followed(self):
+        for agent, command, said in (
+                ("main", "f() { cd gauntlet/hooks; cp SRC stop_gate.py; }; f", "could modify gauntlet"),
+                ("main", "function f { cd gauntlet/hooks; cp SRC stop_gate.py; }; f", "could modify gauntlet"),
+                ("main", "function f { cd gauntlet/hooks && cp SRC stop_gate.py; }; f", "could modify gauntlet"),
+                ("main", "function f { cd gauntlet; echo x > CLAUDE.md; }; f", "could modify gauntlet"),
+                ("hardener", "function f { cd src/main/java/x; cp SRC Order.java; }; f", "could modify src/main"),
+                ("hardener", "function f { cd docs; cp SRC x.md; }; f", "may only change files under"),
+                ("reviewer", "function f { cd docs; touch x.md; }; f", "read-only")):
+            with self.subTest(agent=agent, refused=command):
+                self.assertIn(said, self.judge(agent, command) or "")
+        for agent, command in (("main", "f() { cd docs; cp SRC y.md; }; f"), ("main", "function f { cd docs; cp SRC y.md; }; f"),
+                               ("main", "function f { cd /tmp; cp SRC gauntlet/CLAUDE.md; }; f"),
+                               ("hardener", "f() { cd src/test/java; cp SRC T.java; }; f"),
+                               ("hardener", "function f { cd src/test/java; cp SRC T.java; }; f"),
+                               ("hardener", "function f { cd src/test; cp SRC java/T.java; }; f")):
+            with self.subTest(agent=agent, allowed=command):
+                self.assertIsNone(self.judge(agent, command), command)
+
+    def test_103_a_cd_of_the_line_is_followed_as_before(self):
+        # a list of commands in braces is no body, and a subshell ends its own cd - also the one that is a body
+        for command in ("{ cd /tmp; cp SRC gauntlet/CLAUDE.md; }", "{ cd /tmp; }; cp SRC gauntlet/CLAUDE.md",
+                        "cd /tmp && { cp SRC gauntlet/CLAUDE.md; }", "if cd /tmp; then cp SRC gauntlet/CLAUDE.md; fi",
+                        "cd /tmp; f() { echo hi; }; cp SRC gauntlet/CLAUDE.md", "f() { echo hi; }; cd /tmp; cp SRC gauntlet/CLAUDE.md",
+                        "function f { echo hi; }; cd /tmp; cp SRC gauntlet/CLAUDE.md", "arr=(); { cd /tmp; cp SRC gauntlet/CLAUDE.md; }",
+                        "X=$(pwd); cd /tmp; cp SRC gauntlet/CLAUDE.md", "echo $(date); cd /tmp; cp SRC gauntlet/CLAUDE.md",
+                        "(( 1 )); cd /tmp; cp SRC gauntlet/CLAUDE.md", "f() ( cd /tmp; cp SRC gauntlet/CLAUDE.md ); f"):
+            with self.subTest(agent="main", allowed=command):
+                self.assertIsNone(self.judge("main", command), command)
+        for command in ("{ cd gauntlet/hooks; }; cp SRC stop_gate.py", "f() { echo hi; }; cd gauntlet/hooks; cp SRC stop_gate.py",
+                        "f() ( cd /tmp ); cp SRC gauntlet/CLAUDE.md", "function f ( cd /tmp ); cp SRC gauntlet/CLAUDE.md",
+                        "f() ( cd gauntlet/hooks; cp SRC stop_gate.py ); f", "( f() { cd /tmp; }; f ); cp SRC gauntlet/CLAUDE.md"):
+            with self.subTest(agent="main", refused=command):
+                self.assertEqual(self.judge("main", command),
+                                 "This command could modify gauntlet, which the main agent must not change. " + self.OWNER)
+
+
 if __name__ == "__main__":
     unittest.main()

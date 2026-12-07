@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (244380 байт)
+- `gauntlet/hooks/guard.py` (247506 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (8537 байт)
@@ -15622,17 +15622,18 @@ def skip_options(wrapper, words):
 
 def words_of(segment, seen_wrappers=None):
     """The words of a simple command from its command word on: the assignments, keywords and wrappers before it
-    are taken off, with the options and operands of each wrapper. seen_wrappers, when given, collects what was
-    taken off, in order: an assignment as it is written, a keyword, the name of a wrapper - and after a wrapper
-    behind which the command is another process the mark OTHER_PROCESS, and ("chdir", directory) for the
-    directory a wrapper runs its command in (env -C, sudo -D)."""
+    are taken off, with the options and operands of each wrapper - and `function NAME` before the body of a
+    function, whose first command stands in the same simple command (`function f { cp a b; }`). seen_wrappers,
+    when given, collects what was taken off, in order: an assignment as it is written, a keyword, `function`, the
+    name of a wrapper - and after a wrapper behind which the command is another process the mark OTHER_PROCESS,
+    and ("chdir", directory) for the directory a wrapper runs its command in (env -C, sudo -D)."""
     segment = here_strings(segment)[0]      # `<<< text` is what the command reads, not an argument of it
     try:
         words = shlex.split(segment, posix=True)
     except ValueError:
         words = segment.split()
     seen = [] if seen_wrappers is None else seen_wrappers
-    plain = True                            # only keywords so far: `time` is still the keyword of the shell
+    plain = True                            # only keywords so far: `time` and `function` are still words of the shell
     while words:
         if re.match(r"^\w+=", words[0]):    # NAME=value before a command: no wrapper, whatever its value names
             seen.append(words.pop(0))
@@ -15641,15 +15642,25 @@ def words_of(segment, seen_wrappers=None):
         if words[0] in SHELL_KEYWORDS:
             seen.append(words.pop(0))
             continue
+        if plain and words[0] == "function" and len(words) > 1:
+            # function NAME { ...; }: what follows the name is the body. The name is one word, whatever it is; zsh
+            # takes several names, and none before the { of a function it runs at once
+            seen.append(words.pop(0))
+            if words[0] != "{":
+                words.pop(0)
+                body = next((k for k, w in enumerate(words) if w in LIST_OPENERS or w == "[["), 0)
+                del words[:body]
+            continue
         wrapper = wrapper_name(words[0])
         if wrapper is None:
             break
-        own = wrapper in SHELL_OWN_WRAPPERS or plain and words[0] == "time"
+        keyword = plain and words[0] == "time"
+        own = wrapper in SHELL_OWN_WRAPPERS or keyword
         words.pop(0)
         seen.append(wrapper)
         if not own:
             seen.append(OTHER_PROCESS)
-        plain = False
+        plain = keyword
         if wrapper == "coproc":
             if len(words) > 1 and words[1] in LIST_OPENERS and words[0] not in LIST_OPENERS:
                 words.pop(0)                # coproc NAME { ...; }: the name of the coprocess
@@ -15779,23 +15790,58 @@ def follow_cd(words, cwd, project, substitution=None):
     return directory(os.path.realpath(target if os.path.isabs(target) else os.path.join(cwd, target)), seen)
 
 
+def either(before, after, project):
+    """The directory after the body of a function that changes it: the function has been called by now, or it has
+    not. Not known - the directory before the body, with the candidates of both."""
+    seen = []
+    for d in candidates(before, project) + candidates(after, project):
+        if d not in seen:
+            seen.append(d)
+    return directory(str(before), seen, False)
+
+
 def walk(parts, cwd, project, end=None):
     """The simple commands of a split command line, each with its words and the directory it runs in: a cd of the
     shell is followed, and one made inside ( ... ), $( ... ) or backticks ends with them. A cd behind a wrapper
-    that runs another process moves nothing. The directory the command line ends in is appended to `end`."""
+    that runs another process moves nothing. The body of a function - `f() { ...; }`, `function f { ...; }` - is
+    read as the commands of the line, in the directory the definition stands in; a cd in the body runs when the
+    function is called, so after the body the directory is either one (either). Where a body has no braces
+    (`f() if ...; fi`) its end is not read, and every cd from there on leaves either directory.
+    The directory the command line ends in is appended to `end`."""
     stack = []
+    groups = []         # the open { ... }: the directory before the body of a function, None for a list of commands
+    head = False        # the head of a definition has been read (`f()`, `function f`): the body is the next command
+    loose = False       # inside the body of a function that has no braces
     for i, segment in enumerate(parts):
         if segment == "(":
-            stack.append(cwd)
+            if head and parts[i + 1:i + 2] != [")"]:
+                head = False                    # f() ( ... ): the body is a subshell, and its cd ends with it
+            stack.append((cwd, len(groups), loose))
         elif segment == ")":
             if stack:
-                cwd = stack.pop()
+                cwd, depth, loose = stack.pop()
+                del groups[depth:]
         else:
             seen = []
             words = words_of(segment, seen)
+            for mark in seen:
+                if mark == "function":
+                    head = True
+                elif mark == "{":
+                    groups.append(cwd if head else None)
+                    head = False
+            if head and words:
+                loose = True                    # function f if ...; fi, f() for ...; done
+            # the () of a definition follow its name: `f() { ...`, also behind a keyword (`then f() { ...`)
+            head = head and not words or len(words) == 1 and parts[i + 1:i + 3] == ["(", ")"]
+            if words[:1] == ["}"] and len(groups) > (stack[-1][1] if stack else 0):
+                before = groups.pop()
+                if before is not None and cwd is not before:
+                    cwd = either(before, cwd, project)
             if shell_own(seen):
                 substituted = words in (["cd"], ["pushd"]) and parts[i + 1:i + 2] == ["("]
-                cwd = follow_cd(words, cwd, project, parts[i + 2:i + 4] if substituted else None)
+                moved = follow_cd(words, cwd, project, parts[i + 2:i + 4] if substituted else None)
+                cwd = either(cwd, moved, project) if loose and moved is not cwd else moved
                 yield segment, words, cwd
             else:
                 # another process: its cd is its own, and a wrapper may give it a directory (env -C, sudo -D)
@@ -15804,6 +15850,9 @@ def walk(parts, cwd, project, end=None):
                     if isinstance(mark, tuple) and mark[0] == "chdir":
                         here = follow_cd(["cd", mark[1]], here, project)
                 yield segment, words, here
+    for before in reversed(groups):             # a body that does not end on this line
+        if before is not None and cwd is not before:
+            cwd = either(before, cwd, project)
     if end is not None:
         end.append(cwd)
 

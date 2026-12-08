@@ -23,11 +23,12 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   `settings.permissions.json` и шаблоны корня `project/{GEMINI.md,.agents/**}`) адаптируется под стек вместе с набором
   (`run.sh` и пути стека вместо Gradle; раздел 8.1 инструкции); в корень проекта файлы `project/` копирует только
   владелец своим PR (`cp` + `agy_hooks.py verify`), `install.sh` их не ставит.
-- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файл владельца `config/risks.properties` и карта
-  `tools/risk_map.py` (Python 3 и git) переносятся; триггеры классов, корни исходников, чтение схемы и метки тестов
-  в карте адаптируются под стек, перепись `riskCensus` читает записи тестов с метками и отчёт покрытия стека.
-  Слушатель записей `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` —
-  образец для порта на раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
+- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файлы владельца `config/risks.properties` и
+  `config/risk-baseline.txt` (базовый список долга, шаблон без записей) и карта `tools/risk_map.py` (Python 3 и git)
+  переносятся; триггеры классов, корни исходников, чтение схемы и метки тестов в карте адаптируются под стек, перепись
+  `riskCensus` читает записи тестов с метками и отчёт покрытия стека. Слушатель записей
+  `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` — образец для порта на
+  раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
   `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`,
   `templates/acceptanceTest/java`.
@@ -70,8 +71,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
-- `gauntlet/README.md` (214174 байт)
-- `gauntlet/REFACTOR.md` (6697 байт)
+- `gauntlet/README.md` (216298 байт)
+- `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8817 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
@@ -101,6 +102,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
+- `gauntlet/config/risk-baseline.txt` (789 байт)
 - `gauntlet/config/risks.properties` (1965 байт)
 - `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
@@ -115,10 +117,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (297357 байт)
+- `gauntlet/hooks/guard.py` (299506 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (298337 байт)
+- `gauntlet/hooks/selftest.py` (301280 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (117236 байт)
 - `gauntlet/install.sh` (36019 байт)
@@ -130,11 +132,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (12499 байт)
-- `gauntlet/risk/probe/Report.java` (5306 байт)
+- `gauntlet/risk/probe/Report.java` (8993 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (3794 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (23801 байт)
+- `gauntlet/risks.md` (23822 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -168,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (82466 байт)
+- `gauntlet/tools/risk_map.py` (95169 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2349,7 +2351,8 @@ gauntlet/
   gauntlet.gradle         точка входа гейтов (build.gradle(.kts) подключает её последней строкой; модули — в gradle/)
   gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks)
   config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы,
-                          risks.properties (расширение каталога рисков, файл владельца);
+                          risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список
+                          долга старого кода), файлы владельца;
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
                           и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
@@ -2472,10 +2475,24 @@ JVM, на которой пошла бы, и падает. На JVM проект
 `risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
 записи, обработчик ошибок БД.
 
+Базовый список. Старый код при `scope=all` даёт сотни открытых триггеров и находки проб. Этот долг владелец пишет в
+`config/risk-baseline.txt` (модуль монорепозитория — `config/<модуль>/risk-baseline.txt`): после
+`./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py
+--baseline` переписывает файл из того, что прогон того же коммита оставил открытым (`build/gauntlet/risk/risk-debt.txt`
+и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его начале. Строка списка — класс, путь
+и текст строки триггера без номера, пробелы сжаты: сдвиг строк совпадения не ломает, правка строки делает триггер
+новым. Эндпоинт пробы — класс, метод и путь; обработчик — `risk-infra-errors handler <исключение>`. При `scope=all`
+гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый список)»; при `scope=changed`
+список не читается. Запуск `--baseline` guard отклоняет всем агентам: файл принадлежит владельцу.
+
 Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
 закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в `build/gauntlet/risk/risk-census.md`
 для описания PR; строка `riskCensus: <класс> not checked - …` называет класс карты вне переписи и число его триггеров.
+С базовым списком: `riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`, строка
+`riskCensus: baseline … - N entries …` с размером списка и `riskProbes: OK - …; F finding(s), each in the baseline …`;
+`warning - <файл>:<строка> names no open trigger` (у пробы — `no finding of this run`) называет закрытую или
+исчезнувшую запись.
 `riskProbes: OK - …` или `riskProbes: FAILED - …` со строками «класс, эндпоинт, вход — исход»: 5xx — `risk-storage`;
 ответ дольше бюджета или без ответа за бюджет и 1 с — `risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`;
 обработчик ошибок БД — `risk-infra-errors`. Строка `the probe did not reach the write` называет эндпоинты, где
@@ -2877,7 +2894,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3753 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3895 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -3620,7 +3637,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из
    `build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета (`mutatedClass`).
 4. Долг рисков — `python3 gauntlet/tools/risk_map.py --all` (триггеры классов `gauntlet/risks.md` во всём коде) и
-   `riskCensus` с `riskProbes` при `scope=all` из того же прогона: незакрытые триггеры и находки проб.
+   `riskCensus` с `riskProbes` при `scope=all` из того же прогона: незакрытые триггеры и находки проб. Записи базового
+   списка `gauntlet/config/risk-baseline.txt` — тот же долг: гейты не красные на них, но печатают их.
 
 Составь список нарушений: гейт или класс риска, файл, правило, число.
 
@@ -3629,7 +3647,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 1. Архитектура: циклы пакетов и обратные рёбра (`architecture.properties`).
 2. Классы риска: `risk-infra-errors`, `risk-storage`, `risk-atomicity`, `risk-race`, `risk-order`, далее остальные.
    Триггер закрывает тест с меткой на нынешнее поведение или отказ с причиной; находка пробы и край, который не
-   закрыть без смены поведения, — владельцу по разделу 4.
+   закрыть без смены поведения, — владельцу по разделу 4. Закрытый триггер уходит из базового списка: гейты называют
+   его запись строкой `warning - … closed or gone`, ты перечисляешь эти записи в PR, список переписывает владелец
+   (`python3 gauntlet/tools/risk_map.py --baseline`).
 3. Размер и сложность: Checkstyle, PMD, CRAP.
 4. Дубли: CPD (`DRY gate`).
 5. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
@@ -7745,6 +7765,18 @@ gate.java.version=21
 </ruleset>
 
 ===== END FILE gauntlet/config/pmd-ruleset.xml =====
+
+===== BEGIN FILE gauntlet/config/risk-baseline.txt =====
+# The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
+# code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
+# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
+#   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
+#   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
+#   risk-infra-errors handler <exception>                    the error handler probe
+# A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline writes it anew.
+
+===== END FILE gauntlet/config/risk-baseline.txt =====
 
 ===== BEGIN FILE gauntlet/config/risks.properties =====
 # =============================================================================
@@ -13141,6 +13173,8 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
+        if risk_baseline_started(words, segment, raw):
+            return RISK_BASELINE_OWNER
         if agent != "main":
             if turbo_started(words, segment, raw):
                 return TURBO_MAIN_ONLY.format(agent)
@@ -14640,6 +14674,36 @@ def turbo_started(words, segment="", raw=None):
     if kind == "module":
         return name == "turbo" or name.endswith(".turbo")
     return kind == "script" and os.path.basename(name) == TURBO
+
+
+RISK_MAP = "risk_map.py"
+RISK_BASELINE_OWNER = ("`risk_map.py --baseline` writes gauntlet/config/risk-baseline.txt, the owner's baseline of the "
+                       "old code (gauntlet/risks.md): the owner runs it, in a terminal or with GAUNTLET_GUARD=off. List "
+                       "the entries to add or drop in your report instead.")
+# inline code that can run the script without naming its file: an import of the module, its name as a string
+RISK_MAP_IN_CODE = re.compile(r"""\b(?:import|from)\s+(?:[\w.]+\.)?risk_map\b|['"](?:[\w.]+\.)?risk_map['"]""")
+
+
+def risk_baseline_started(words, segment="", raw=None):
+    """The command runs gauntlet/tools/risk_map.py with --baseline, which rewrites the owner's file - every role is
+    refused: the script as the program itself, as the script of a Python interpreter or as its module, behind any
+    wrapper, read like turbo_started. Inline code that names the script or imports the module and holds the word
+    baseline counts whole, and so does the script behind xargs. The other modes of the script only read and write
+    under build/. An option the guard does not see as written - in a variable, from a file - is the known limit of this
+    reading (gauntlet/README.md, section 9)."""
+    if not words:
+        return False
+    program = os.path.basename(words[0])
+    if program in SHELLS:
+        return False
+    kind, name = (python_target(words[1:]) if PYTHON_PROGRAM.match(program) else None) or ("", "")
+    if inline_code(words) or kind == "code":
+        text = raw if raw is not None else segment
+        return (mentions(text, RISK_MAP) or RISK_MAP_IN_CODE.search(text) is not None) and "baseline" in text
+    runs = program == RISK_MAP or (kind == "module" and (name == "risk_map" or name.endswith(".risk_map"))) or \
+        (kind == "script" and os.path.basename(name) == RISK_MAP)
+    # behind xargs the arguments come from the pipeline: the guard does not see them, and --baseline may be one
+    return runs and ("--baseline" in words or XARGS.search(segment) is not None)
 
 
 def looks_up(piece):
@@ -21602,6 +21666,41 @@ def guard_phase(repo):
     release_4_15_guard_tests(repo)
     review_round_3_guard_tests(repo)
     release_4_16_guard_tests(repo)
+    release_5_1_guard_tests(repo)
+
+
+def release_5_1_guard_tests(repo):
+    """Revision 5.1, the baseline of the old code: `risk_map.py --baseline` rewrites gauntlet/config/risk-baseline.txt,
+    a file of the owner, and the guard refuses it to every role, the main agent included, in every form it reads
+    turbo.py in. The other modes of the script - the map, the census, the metric - only read and write under build/:
+    allowed to every role, like the reading of the list itself."""
+    top = '"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py"'
+    baseline = (f"python3 -B {top} --baseline", "python3 gauntlet/tools/risk_map.py --baseline",
+                "python3 -I -B gauntlet/tools/risk_map.py --baseline --module core",
+                "gauntlet/tools/risk_map.py --baseline", "./gauntlet/tools/risk_map.py --module core --baseline",
+                "timeout 60 python3 gauntlet/tools/risk_map.py --baseline", "cd core && python3 ../gauntlet/tools/risk_map.py "
+                "--baseline", "bash -lc 'python3 gauntlet/tools/risk_map.py --baseline'",
+                "python3 -m gauntlet.tools.risk_map --baseline", "PYTHONPATH=gauntlet/tools python3 -m risk_map --baseline",
+                "python3 gauntlet/tools/risk_map.py --debt /tmp/risk-debt.txt --baseline",
+                "echo --baseline | xargs python3 gauntlet/tools/risk_map.py",
+                "python3 -c 'import sys; sys.path.insert(0, \"gauntlet/tools\"); import risk_map; risk_map.main([\"--baseline\"])'",
+                "python3 -c 'from risk_map import run_baseline'")
+    for agent in ("main", "checker", "reviewer", "specifier", "hardener", "Explore", "general-purpose"):
+        for command in baseline:
+            expect_reason(repo, f"[{agent}] the baseline is the owner's: {command}",
+                          ("risk_map.py --baseline", "gauntlet/config/risk-baseline.txt", "the owner runs it"),
+                          agent, "Bash", command=command)
+    neighbours = (f"python3 -B {top} --all", f"python3 -B {top} --census --all --report /tmp/risk-census.md",
+                  "python3 gauntlet/tools/risk_map.py --base origin/main",
+                  "python3 gauntlet/tools/risk_map.py --metric --first 0f3a --base origin/main",
+                  "python3 -B gauntlet/tools/risk_map.py --module core --all",
+                  "cat gauntlet/config/risk-baseline.txt", "grep -n baseline gauntlet/tools/risk_map.py",
+                  "grep -c risk-race gauntlet/config/core/risk-baseline.txt", 'echo "risk_map.py --baseline"',
+                  "python3 gauntlet/tools/symbol_map.py --symbol run_baseline",
+                  "cat build/gauntlet/risk/risk-debt.txt build/gauntlet/risk/probe/report/risk-debt.txt")
+    for agent in ("main", "checker", "reviewer", "hardener"):
+        for command in neighbours:
+            expect_allow(repo, f"[{agent}] the risk map and its neighbours: {command}", agent, "Bash", command=command)
 
 
 def release_4_16_guard_tests(repo):
@@ -27826,22 +27925,34 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
  * What the probe found: findings by risk class (red), the endpoints it did not reach the write of, the owner's
- * exclusions and the error handler's answers. The kit's Gradle task prints probes.txt; probes.md is for the PR.
+ * exclusions and the error handler's answers. The kit's Gradle task prints probes.txt; probes.md is for the PR. In a
+ * run over all the code a finding the owner's baseline names (gauntlet/config/risk-baseline.txt) is the old code's debt:
+ * listed, not red; risk-debt.txt carries every finding for risk_map.py --baseline.
  */
 final class Report {
+    private static final String HANDLER = "error handler";
+
     /** A red outcome: the class of gauntlet/risks.md, where, which input and what came back. */
     record Finding(String riskClass, String where, String input, String outcome) {
+        /** The finding as the baseline names it: class, method and path, or the error handler and the exception. */
+        String entry() {
+            return riskClass + " " + (HANDLER.equals(where) ? "handler " + input : where);
+        }
     }
 
     private final List<Finding> findings = new ArrayList<>();
+    private final Map<String, String> baseline = new TreeMap<>();
+    private String baselineFile;
     private final Set<String> endpoints = new TreeSet<>();
     private final Map<String, String> unreached = new LinkedHashMap<>();
     private final Map<String, String> excluded = new LinkedHashMap<>();
@@ -27870,7 +27981,16 @@ final class Report {
     void handler(String exception, String verdict) {
         handler.put(exception, verdict);
         if (verdict != null) {
-            finding("risk-infra-errors", "error handler", exception, verdict);
+            finding("risk-infra-errors", HANDLER, exception, verdict);
+        }
+    }
+
+    /** The riskProbes entries of the owner's baseline, {entry, line} each; the map gives them at scope=all only. */
+    void baseline(String file, Collection<?> entries) {
+        baselineFile = file;
+        for (Object item : entries) {
+            Map<?, ?> entry = (Map<?, ?>) item;
+            baseline.putIfAbsent(String.valueOf(entry.get("entry")), file + ":" + entry.get("line"));
         }
     }
 
@@ -27879,12 +27999,17 @@ final class Report {
     }
 
     boolean failed() {
-        return !findings.isEmpty();
+        return !outside().isEmpty();
+    }
+
+    private List<Finding> outside() {
+        return findings.stream().filter(f -> !baseline.containsKey(f.entry())).toList();
     }
 
     String headline(String where) {
-        return "riskProbes: FAILED - " + findings.size() + " finding(s) in " + endpoints.size() + " endpoint(s), "
-                + requests + " request(s) (" + where + ")";
+        return "riskProbes: FAILED - " + outside().size() + " finding(s) in " + endpoints.size() + " endpoint(s), "
+                + requests + " request(s) (" + where + (baselineFile == null ? "" : "; outside the baseline "
+                + baselineFile) + ")";
     }
 
     /** The lines the build prints. */
@@ -27892,12 +28017,18 @@ final class Report {
         List<String> lines = new ArrayList<>();
         if (failed()) {
             lines.add(headline(where) + ":");
-            for (Finding f : findings) {
-                lines.add("  " + f.riskClass() + " " + f.where() + " " + f.input() + " - " + f.outcome());
+            for (Finding f : outside()) {
+                lines.add("  " + described(f));
             }
-        } else {
+        } else if (findings.isEmpty()) {
             lines.add("riskProbes: OK - " + endpoints.size() + " endpoint(s), " + requests + " request(s), none 5xx, each "
                     + "within " + budget + " ms; error handler: " + handlerSummary() + " (" + where + ")");
+        } else {
+            lines.add("riskProbes: OK - " + endpoints.size() + " endpoint(s), " + requests + " request(s); "
+                    + findings.size() + " finding(s), each in the baseline " + baselineFile + " (" + where + ")");
+        }
+        if (baselineFile != null) {
+            lines.addAll(baselineLines());
         }
         if (!unreached.isEmpty()) {
             lines.add("riskProbes: the probe did not reach the write (4xx on the correct request): "
@@ -27912,19 +28043,61 @@ final class Report {
         return lines;
     }
 
+    /** The size of the baseline, the findings it names and each entry that names no finding of this run. */
+    private List<String> baselineLines() {
+        List<String> lines = new ArrayList<>();
+        Set<String> found = new TreeSet<>();
+        for (Finding f : findings) {
+            if (baseline.containsKey(f.entry())) {
+                found.add(f.entry());
+            }
+        }
+        lines.add("riskProbes: baseline " + baselineFile + " - " + baseline.size() + " entr(ies) of riskProbes: "
+                + (findings.size() - outside().size()) + " finding(s) of this run in " + found.size() + ", "
+                + (baseline.size() - found.size()) + " closed or gone");
+        for (Finding f : findings) {
+            if (baseline.containsKey(f.entry())) {
+                lines.add("  in the baseline (" + baseline.get(f.entry()) + "): " + described(f));
+            }
+        }
+        baseline.forEach((entry, place) -> {
+            if (!found.contains(entry)) {
+                lines.add("riskProbes: warning - " + place + " names no finding of this run (" + entry + "): closed or "
+                        + "gone - the owner writes the list anew with python3 gauntlet/tools/risk_map.py --baseline");
+            }
+        });
+        return lines;
+    }
+
+    private static String described(Finding f) {
+        return f.riskClass() + " " + f.where() + " " + f.input() + " - " + f.outcome();
+    }
+
     void write(Path dir, String where, long budget, boolean fixtures) throws IOException {
         Files.createDirectories(dir);
         Files.write(dir.resolve("probes.txt"), lines(where, budget, fixtures), StandardCharsets.UTF_8);
         StringBuilder md = new StringBuilder("| Класс | Где | Вход | Итог |\n|---|---|---|---|\n");
         for (Finding f : findings) {
+            String debt = baseline.containsKey(f.entry()) ? " (долг, базовый список `" + baseline.get(f.entry()) + "`)" : "";
             md.append("| `").append(f.riskClass()).append("` | ").append(cell(f.where())).append(" | ")
-                    .append(cell(f.input())).append(" | ").append(cell(f.outcome())).append(" |\n");
+                    .append(cell(f.input())).append(" | ").append(cell(f.outcome() + debt)).append(" |\n");
         }
         if (findings.isEmpty()) {
             md.append("| — | ").append(endpoints.size()).append(" эндпоинт(ов), ").append(requests)
                     .append(" запрос(ов) | — | без 5xx, в бюджете ").append(budget).append(" мс |\n");
         }
         Files.writeString(dir.resolve("probes.md"), md, StandardCharsets.UTF_8);
+    }
+
+    /** risk-debt.txt of a run over all the code: every finding as the baseline names it, for risk_map.py --baseline. */
+    void writeDebt(Path dir, String header) throws IOException {
+        Set<String> entries = new TreeSet<>();
+        findings.forEach(f -> entries.add(f.entry()));
+        List<String> lines = new ArrayList<>();
+        lines.add(header);
+        lines.addAll(entries);
+        Files.createDirectories(dir);
+        Files.write(dir.resolve("risk-debt.txt"), lines, StandardCharsets.UTF_8);
     }
 
     private String handlerSummary() {
@@ -28061,6 +28234,9 @@ public final class RiskProbes {
         Set<String> scope = new HashSet<>();
         ((Collection<?>) probe.get("scope")).forEach(item -> scope.add(String.valueOf(item)));
         Report report = new Report();
+        if (probe.get("baselineFile") != null && probe.get("baseline") instanceof Collection<?> entries) {
+            report.baseline(String.valueOf(probe.get("baselineFile")), entries);
+        }
         Fixtures fixtures = Fixtures.of(context, fixturesClass);
         List<Endpoint> endpoints = new ArrayList<>();
         for (Endpoint endpoint : Endpoints.all(context)) {
@@ -28083,6 +28259,10 @@ public final class RiskProbes {
             HandlerProbe.probe(context, endpoints.get(0), report);
         }
         report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
+        if ("all".equals(map.get("scope"))) {
+            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head") + " module="
+                    + map.get("module"));
+        }
         if (report.failed()) {
             throw new AssertionError(report.headline(where) + " - " + Path.of(property(REPORT)).resolve("probes.txt"));
         }
@@ -28616,12 +28796,16 @@ final class Shapes {
   `risk-race`, `risk-atomicity`, `risk-replay` и `risk-infra-errors`. Классы `risk-time`, `risk-money`, `risk-state`,
   `risk-volume` и `risk-contract` — в карте, в разделе «Риски» карточки и в вердикте ревьюера; `risk.<класс>.census=on`
   в `gauntlet/config/risks.properties` включает класс в перепись.
-- Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»): при `scope=changed` смотрят дифф, при
-  `scope=all` — весь код.
+- Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»). При `scope=changed` они смотрят дифф,
+  изменённая строка — новый триггер; при `scope=all` — весь код и красные только вне базового списка
+  `gauntlet/config/risk-baseline.txt` (файл владельца). Строка списка — класс, путь и текст строки триггера без
+  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <исключение>`. Список пишет владелец:
+  `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
+  исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
   на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает тест, метки и исход. При пустой карте оба
   пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
-  для описания PR; без триггеров — `riskCensus: nothing to check`.
+  для описания PR.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
   файла триггера; тесты не запускаются. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ,
@@ -28661,7 +28845,7 @@ final class Shapes {
 - Триггер: `UPDATE … SET x = x ±`, `FOR UPDATE`, `@Version`, сравнение версии; метод, который читает и пишет одну
   сущность через один репозиторий.
 - Закрытие: блокировка, условное обновление или версия; параллельный тест с проверкой инварианта.
-- Проба: нет; проба дубля (при бине `RiskProbeFixtures`) ловит только 5xx и запрос без ответа.
+- Проба: нет; проба дубля ловит только 5xx и запрос без ответа.
 - Ревьюеру: что будет, если два запроса прочитают одно состояние до записи?
 
 ## risk-atomicity — несколько записей в одной операции
@@ -28748,7 +28932,7 @@ final class Shapes {
   базовый класс (`@WithMockUser`), поток запроса получает контекст безопасности теста.
 - Эндпоинты — из `RequestMappingHandlerMapping`. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки
   объявления метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При
-  `scope=all` — все эндпоинты: долг старого кода разбирает режим `refactor`.
+  `scope=all` — все эндпоинты.
 - Граничные входы: в запросе по одному полю заменяется граничным значением, остальные поля — корректные. Числа:
   `1E+20000000`, `1E-20000000`, число длиннее любой колонки (на цифру шире самой широкой `NUMERIC` схемы и
   `@Column(precision)`, от 66 цифр, в пределе Jackson 1000 символов), `-0.00`; целые: минимум и максимум; строки:
@@ -28765,7 +28949,6 @@ final class Shapes {
   получит отказ повтора ключа раньше записи. Без бина переменная пути — случайный UUID (у `{action:pause|resume}` —
   первое слово), а поля — нейтральные значения, поэтому эндпоинт с переменными пути пробуется до поиска ресурса. Вывод
   называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
-- Проба дубля: при бине одно корректное тело уходит дважды параллельно — без 5xx и с ответом за бюджет и 1 с.
 - Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
   `HandlerMethod` первого эндпоинта области.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
@@ -28789,8 +28972,6 @@ final class Shapes {
 
 - Карта ищет триггеры по тексту. Ложное срабатывание закрывается отказом с причиной, пропущенный риск — тестом с
   меткой и ревьюером. Повторяющееся ложное срабатывание — повод для владельца поправить триггер в `risks.properties`.
-- Без `RiskProbeFixtures` проба не доходит до записи за переменной пути: поиск ресурса по случайному UUID отвечает
-  404 раньше. Такие эндпоинты вывод пробы перечисляет.
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
@@ -46412,6 +46593,16 @@ trigger of risk-order carries the last sort key of its query, found in the schem
 column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence) is closed by a waiver only, since a
 test that runs the query does not prove the order of rows with equal first keys.
 
+  python3 gauntlet/tools/risk_map.py --baseline [--module core]
+
+--baseline writes the owner's baseline of the old code, gauntlet/config/risk-baseline.txt (of a module:
+gauntlet/config/<module>/risk-baseline.txt), from what riskCensus and riskProbes left open in a run over all the code
+at the current HEAD (build/gauntlet/risk/risk-debt.txt and build/gauntlet/risk/probe/report/risk-debt.txt, or --debt
+FILE): a trigger is "<class> <path> <its line, blanks collapsed>", without the line number, so that a shift of lines
+keeps the match; an endpoint "<class> <METHOD> <path>"; the error handler "risk-infra-errors handler <exception>". At
+scope=all the census and the probe are red only outside the list, and each names the entries that are closed or
+gone; at scope=changed the list is not read. The comments at the top of the file are kept.
+
   python3 gauntlet/tools/risk_map.py --metric --first <sha> [--head <sha>] [--base <ref>]
 
 --metric is the share of the classes of the final map (the change from the merge base to --head) that the first push
@@ -46435,6 +46626,10 @@ CLASS_ORDER = {name: i for i, name in enumerate(CLASSES)}
 # reviewer's verdict, and risk.<class>.census=on in gauntlet/config/risks.properties switches one in
 CENSUS_CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
                   "risk-infra-errors")
+BASELINE = "risk-baseline.txt"   # the owner's baseline of the old code, in gauntlet/config (a module's: its directory)
+DEBT = "risk-debt.txt"           # what a run over all the code left open; riskCensus and riskProbes write it
+HTTP_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE")
+RUN_ALL = "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue"
 JAVA_ROOT = "src/main/java/"
 RESOURCES_ROOT = "src/main/resources/"
 RESOURCE_EXTS = (".sql", ".properties", ".yml", ".yaml")
@@ -46513,6 +46708,13 @@ class Project:
         self.risks = read_properties(os.path.join(config, "risks.properties"))
         if module:
             self.risks.update(read_properties(os.path.join(config, module, "risks.properties")))
+
+    def baseline_path(self):
+        """The owner's baseline of the old code: gauntlet/config/risk-baseline.txt, of a module in its directory."""
+        return os.path.join(self.root, "gauntlet", "config", *([self.module] if self.module else []), BASELINE)
+
+    def baseline_name(self):
+        return os.path.relpath(self.baseline_path(), self.root).replace(os.sep, "/")
 
     def rel(self, path):
         """A path of the repository relative to the build."""
@@ -47534,6 +47736,8 @@ def build_map(project, base=None, head=None, everything=False):
         triggers += found
     if changes is not None:
         triggers += contract_triggers(project, tree, base, changes, java_files)
+    for t in triggers:
+        t["text"] = line_text(texts.get(t["path"]), t["line"])
     unique = {}
     for t in triggers:
         key = (t["class"], t["path"], t["line"], t["trigger"])
@@ -47546,6 +47750,12 @@ def build_map(project, base=None, head=None, everything=False):
     ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
     return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
+
+
+def line_text(text, line):
+    """The line of a file with its blanks collapsed: what the baseline names a trigger by."""
+    lines = (text or "").split("\n")
+    return " ".join(lines[line - 1].split()) if 0 < line <= len(lines) else ""
 
 
 def probe_scope(java_files, ctx, changes):
@@ -47789,10 +47999,10 @@ def judge(triggers, tests, coverage, waivers):
 
 def census_table(rows):
     out = ["| Класс | Триггер | Тесты или отказ | Статус |", "|---|---|---|---|"]
-    status = {"tests": "закрыт", "waiver": "отказ", "open": "не закрыт"}
+    status = {"tests": "закрыт", "waiver": "отказ", "open": "не закрыт", "baseline": "долг (базовый список)"}
     for t, verdict, detail in rows:
         place = f"`{t['path']}:{t['line']}` {t['trigger'].replace('|', '/')}"
-        closed_by = detail.replace("|", "/") if verdict != "open" else "—"
+        closed_by = {"open": "—", "baseline": f"`{detail}`"}.get(verdict, detail.replace("|", "/"))
         mark = status[verdict] + (f": {detail}" if verdict == "open" else "")
         out.append(f"| `{t['class']}` | {place} | {('отказ: ' if verdict == 'waiver' else '') + closed_by} | {mark} |")
     return "\n".join(out)
@@ -47835,38 +48045,55 @@ def outside_the_census(counts):
     return f"\nВне переписи (раздел «Риски» карточки и вердикт ревьюера): {items}.\n"
 
 
-def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES):
+def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, baseline=None):
+    """The census of the map; baseline - the owner's list of the old code's debt, read at scope=all only."""
     waivers = read_waivers(args.waivers, project)
     print_off("riskCensus", off)
     unchecked = print_unchecked(triggers, census)
     checked = [t for t in triggers if t["class"] in census]
+    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers) if checked else []
+    shown = project.baseline_name()
+    rows, stale = apply_baseline(rows, baseline or [], shown)
+    if args.all:
+        write_debt(debt_path(args, project), project, rows)
+    debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
+    note = "" if baseline is None else (f"\nБазовый список `{shown}`: записей — {len(baseline)}, открытых триггеров карты "
+                                        f"в нём — {debt}, закрыто или нет в коде — {len(stale)}.\n")
     if not checked:
         print_waivers(waivers, triggers)
+        if baseline is not None:
+            print_baseline(shown, baseline, rows, stale)
         print(f"riskCensus: nothing to check ({where})")
         empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
-        write_report(args.report, empty + outside_the_census(unchecked))
+        write_report(args.report, empty + outside_the_census(unchecked) + note)
         return 0
-    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers)
     table = census_table(rows)
     print(table)
-    write_report(args.report, table + "\n" + outside_the_census(unchecked))
+    write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
     print_waivers(waivers, triggers)
+    if baseline is not None:
+        print_baseline(shown, baseline, rows, stale)
     triggers = checked
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
     by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
     if not open_rows:
-        print(f"riskCensus: OK - {len(triggers)} triggers in {len(classes)} classes closed, {by_waiver} by a waiver "
-              f"({where})")
+        closed = f"{len(triggers)} triggers" if baseline is None else f"{len(triggers) - debt} of {len(triggers)} triggers"
+        print(f"riskCensus: OK - {closed} in {len(classes)} classes closed, {by_waiver} by a waiver" +
+              (f", {debt} in the baseline {shown}" if baseline is not None else "") + f" ({where})")
         return 0
     hints = closures()
-    print(f"riskCensus: FAILED - {len(open_rows)} of {len(triggers)} triggers are not closed ({where}). Close each "
-          f"with a passing test tagged @Tag(\"<class>\") (a Gherkin scenario: @<class>) that executes the trigger, or "
-          f"with a waiver line <class> <path>:<line or method> # <reason> in {args.waivers or 'risk-waivers.txt'}:")
+    outside = "" if baseline is None else f", outside the baseline {shown}"
+    print(f"riskCensus: FAILED - {len(open_rows)} of {len(triggers)} triggers are not closed{outside} ({where}). Close "
+          f"each with a passing test tagged @Tag(\"<class>\") (a Gherkin scenario: @<class>) that executes the trigger, "
+          f"or with a waiver line <class> <path>:<line or method> # <reason> in {args.waivers or 'risk-waivers.txt'}:")
     for t, detail in open_rows:
         hint = hints.get(t["class"])
         print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
               (f"; закрытие (gauntlet/risks.md): {hint}" if hint else ""))
+    if args.all:
+        print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: python3 "
+              f"gauntlet/tools/risk_map.py --baseline after {RUN_ALL} (gauntlet/risks.md)")
     return 1
 
 
@@ -47876,6 +48103,165 @@ def write_report(path, text):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+# ------------------------------------------------------------------------------------------------ the baseline
+
+BASELINE_SHAPES = "<class> <path> <line text>, <class> <METHOD> <path pattern> or risk-infra-errors handler <exception>"
+BASELINE_HEADER = """\
+# The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
+# code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
+# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
+#   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
+#   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
+#   risk-infra-errors handler <exception>                    the error handler probe
+# A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline writes it anew.
+"""
+DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(\S*)")
+
+
+def baseline_entry(line, shown, project):
+    """An entry of the baseline or of a debt file: ("trigger", (class, path, line text)) of riskCensus, or ("probe",
+    "<class> <METHOD> <pattern>") and ("probe", "<class> handler <exception>") of riskProbes."""
+    parts = line.split()
+    if len(parts) < 3:
+        raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
+    cls, where = parts[0], parts[1]
+    if cls not in CLASS_ORDER:
+        raise UsageError(f"{shown}: {cls}: no such class in gauntlet/risks.md")
+    if where in HTTP_METHODS or where == "handler":
+        if len(parts) != 3:
+            raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
+        return "probe", " ".join(parts)
+    path = build_relative(where, project)
+    if not scanned(path):
+        raise UsageError(f"{shown}: {where}: not a file risk_map.py scans (src/main/java/**/*.java, "
+                         f"src/main/resources/**) - {BASELINE_SHAPES}")
+    return "trigger", (cls, path, " ".join(parts[2:]))
+
+
+def entry_text(kind, key):
+    return " ".join(key) if kind == "trigger" else key
+
+
+def read_entries(path, shown, project):
+    """The entries of a baseline file in its order: [{kind, key, line}]; a # line and a blank one are comments."""
+    entries = []
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f.read().splitlines(), 1):
+            if line.strip() and not line.lstrip().startswith("#"):
+                kind, key = baseline_entry(line, f"{shown}:{n}", project)
+                entries.append({"kind": kind, "key": key, "line": n})
+    return entries
+
+
+def read_baseline(project):
+    """The owner's baseline of the build, or None without the file."""
+    path = project.baseline_path()
+    return read_entries(path, project.baseline_name(), project) if os.path.isfile(path) else None
+
+
+def apply_baseline(rows, entries, shown):
+    """The open rows of the census whose trigger the baseline names (class, path and line text; an entry names one
+    trigger) become debt of the old code; the trigger entries left name a trigger that is closed or gone."""
+    left = {}
+    for e in entries:
+        if e["kind"] == "trigger":
+            left.setdefault(e["key"], []).append(e)
+    judged = []
+    for t, verdict, detail in rows:
+        names = left.get((t["class"], t["path"], t["text"])) if verdict == "open" else None
+        if names:
+            judged.append((t, "baseline", f"{shown}:{names.pop(0)['line']}"))
+        else:
+            judged.append((t, verdict, detail))
+    return judged, sorted((e for found in left.values() for e in found), key=lambda e: e["line"])
+
+
+def print_baseline(shown, entries, rows, stale):
+    """The size of the baseline and each trigger entry that names no open trigger of the map."""
+    probes = sum(1 for e in entries if e["kind"] == "probe")
+    debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
+    print(f"riskCensus: baseline {shown} - {len(entries)} entries ({len(entries) - probes} triggers, {probes} of "
+          f"riskProbes): {debt} open triggers of the map in it, {len(stale)} closed or gone")
+    for e in stale:
+        print(f"riskCensus: warning - {shown}:{e['line']} names no open trigger of the map ({entry_text(e['kind'], e['key'])})"
+              f": closed or gone - the owner writes the list anew with python3 gauntlet/tools/risk_map.py --baseline")
+
+
+def head_of(project):
+    sha = git(project.root, "rev-parse", "--verify", "--quiet", "HEAD", check=False)
+    return sha.strip() if sha else "none"
+
+
+def debt_path(args, project):
+    """Where riskCensus over all the code leaves its open triggers: next to its report, else build/gauntlet/risk."""
+    if args.report:
+        return os.path.join(os.path.dirname(os.path.abspath(args.report)), DEBT)
+    return os.path.join(project.dir, "build", "gauntlet", "risk", DEBT)
+
+
+def write_debt(path, project, rows):
+    """The open triggers of a run over all the code, the baseline's included, for --baseline."""
+    lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
+    lines += [f"{t['class']} {t['path']} {t['text']}" for t, verdict, _ in rows if verdict in ("open", "baseline")]
+    write_report(path, "".join(line + "\n" for line in lines))
+
+
+def read_debt(path, project, head):
+    """The entries of a debt file of a run over all the code at this HEAD of this build."""
+    shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
+    with open(path, encoding="utf-8") as f:
+        first = (f.readline() or "").strip()
+    m = DEBT_HEADER.fullmatch(first)
+    if not m or m.group(2) != "all" or m.group(4) != project.module:
+        raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
+    if m.group(3) != head:
+        raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
+    return read_entries(path, shown, project)
+
+
+def leading_comments(path):
+    """The comment lines at the top of the owner's file, kept when --baseline writes it anew."""
+    if not os.path.isfile(path):
+        return BASELINE_HEADER
+    kept = []
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            if line.strip() and not line.lstrip().startswith("#"):
+                break
+            kept.append(line)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "".join(line + "\n" for line in kept) if kept else BASELINE_HEADER
+
+
+def run_baseline(args, project):
+    """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
+    head = head_of(project)
+    risk = os.path.join(project.dir, "build", "gauntlet", "risk")
+    files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
+    entries = []
+    for i, path in enumerate(files):
+        if os.path.isfile(path):
+            entries += read_debt(path, project, head)
+        elif args.debt or i == 0:
+            raise UsageError(f"{path}: no such file - {RUN_ALL} first")
+        else:
+            print(f"risk_map: warning - no {os.path.relpath(path, project.dir)}: riskProbes did not run over all the "
+                  f"code at this HEAD (off, skipped or failed before the probe) - the list gets no entry of riskProbes")
+    lines = sorted((entry_text(e["kind"], e["key"]) for e in entries), key=lambda s: (CLASS_ORDER[s.split()[0]], s))
+    target = project.baseline_path()
+    text = leading_comments(target) + "".join(line + "\n" for line in lines)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(target + ".tmp", target)
+    probes = sum(1 for e in entries if e["kind"] == "probe")
+    print(f"risk_map: baseline {project.baseline_name()} - {len(lines)} entries: {len(lines) - probes} triggers of "
+          f"riskCensus, {probes} of riskProbes (head {head[:12]})")
+    return 0
 
 
 # ------------------------------------------------------------------------------------------------ the metric
@@ -47979,21 +48365,24 @@ def run_metric(args, project):
 
 def run_map(args, project):
     census = project.census_classes()
+    baseline = read_baseline(project) if args.all else None
     base = None
     if not args.all:
         ref = args.base or project.settings.get("baseRef") or "origin/main"
         base = merge_base(project, ref)
     triggers, scope, probe, off = build_map(project, base=base, everything=args.all)
     where = "all the code" if args.all else f"changed since {base[:12]}"
+    probe["baseline"] = [{"entry": e["key"], "line": e["line"]} for e in baseline or [] if e["kind"] == "probe"]
+    probe["baselineFile"] = project.baseline_name() if baseline is not None else None
     out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
     write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
-                     "triggers": triggers, "probe": probe, "off": off})
+                     "head": head_of(project), "triggers": triggers, "probe": probe, "off": off})
     if args.declarations:
         os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
         with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
             f.write("".join(line + "\n" for line in scope))
     if args.census:
-        return run_census(args, project, triggers, where, off, census)
+        return run_census(args, project, triggers, where, off, census, baseline)
     print_off("risk_map", off)
     if not triggers:
         print(f"risk_map: nothing to check ({where})")
@@ -48005,7 +48394,8 @@ def run_map(args, project):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)
     ap.add_argument("--base", help="the ref the change is measured from (default: baseRef of gauntlet.properties)")
     ap.add_argument("--all", action="store_true", help="all the code instead of the change")
     ap.add_argument("--module", help="the build directory under the repository root (default: the current one)")
@@ -48022,10 +48412,21 @@ def main(argv=None):
     ap.add_argument("--head", help="--metric: the final head (default: HEAD)")
     ap.add_argument("--rejected", action="append", help="--metric: a waiver the reviewer rejected, "
                     "\"<class> <path>:<line or method>\" (repeatable)")
+    ap.add_argument("--baseline", action="store_true", help="the owner writes gauntlet/config/risk-baseline.txt from "
+                    "the debt of a run over all the code at HEAD")
+    ap.add_argument("--debt", action="append", help="--baseline: a debt file of riskCensus or riskProbes (repeatable; "
+                    "default: both of build/gauntlet/risk)")
     args = ap.parse_args(argv)
     try:
         if args.all and args.base:
             raise UsageError("--all and --base exclude each other")
+        if args.baseline and (args.all or args.base or args.census or args.metric):
+            raise UsageError("--baseline writes the list from the debt files of a run over all the code: without --all, "
+                             "--base, --census and --metric")
+        if args.debt and not args.baseline:
+            raise UsageError("--debt goes with --baseline")
+        if args.baseline:
+            return run_baseline(args, Project(args.module))
         if args.metric and (args.all or args.census):
             raise UsageError("--metric judges the change of a branch: without --all and --census")
         if not args.metric and (args.first or args.head or args.rejected):

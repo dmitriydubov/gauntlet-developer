@@ -1,7 +1,6 @@
 """riskCensus (5.1.0, contract item 3): gauntlet/tools/risk_map.py --census judges the risk map of a change against
 the records of the risk-* tests (the kit's JUnit Platform listener), their JaCoCo XML and the waivers. Gradle wires it
 (gauntlet/gradle/risks.gradle); the real-Gradle scenarios are in test_gradle_e2e.RiskCensus."""
-import importlib.util
 import os
 import re
 import subprocess
@@ -10,7 +9,7 @@ import unittest
 
 import kit
 from test_risk_catalogue import CLASSES
-from test_risk_map import Case, Repo, risk_map_path
+from test_risk_map import Case, Repo, risk_map_path, tool_constant
 
 STAMPS = """
 import java.time.Instant;
@@ -246,10 +245,7 @@ class TheClassesTheCensusChecks(CensusCase):
                 self.assertIn(message, r.stdout)
 
     def test_the_seven_are_constants_of_the_tool(self):
-        spec = importlib.util.spec_from_file_location("risk_map_under_test", risk_map_path())
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(module.CENSUS_CLASSES, CLASSES[:7])
+        self.assertEqual(tool_constant("CENSUS_CLASSES"), CLASSES[:7])
         self.assertEqual(CLASSES[:7], ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity",
                                        "risk-replay", "risk-infra-errors"))
 

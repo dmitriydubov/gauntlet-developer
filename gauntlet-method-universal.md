@@ -1089,12 +1089,12 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе 3 `RULES.md` — из конфигов стека.
      `mode.sh` и проверка режима в `session_start.sh` (`--mode`) переносятся как есть; шаблон `CODEOWNERS` — по
      `HUMAN_OWNED` адаптированного `guard.py` (файлы CI платформы владельца вместо workflow GitHub).
-   - Файлы 5.1, контур рисков: `risks.md`, `config/risks.properties`, `tools/risk_map.py`, `gradle/risks.gradle`,
-     `risk/GauntletRiskListener.java`, `risk/probe/*.java`. Классы `risks.md` с идентификаторами, закрытиями,
-     пробами и вопросами ревьюеру переносятся как есть; триггеры каждого класса переписываются под стек вместе с
-     правилами `risk_map.py`. В `risk_map.py` под стек адаптируются правила триггеров (`CODE_RULES`, `SQL_RULES`,
-     `PROPS_RULES` и разбор методов: записи через репозитории, `@Transactional`, выборки без предела, контракт
-     эндпоинтов), корни исходников (`src/main/java/`, `src/main/resources/`) — из `paths.main`, чтение схемы и
+   - Файлы 5.1, контур рисков: `risks.md`, `config/risks.properties`, `config/risk-baseline.txt`, `tools/risk_map.py`,
+     `gradle/risks.gradle`, `risk/GauntletRiskListener.java`, `risk/probe/*.java`. Классы `risks.md` с идентификаторами,
+     закрытиями, пробами и вопросами ревьюеру переносятся как есть; триггеры каждого класса переписываются под стек
+     вместе с правилами `risk_map.py`. В `risk_map.py` под стек адаптируются правила триггеров (`CODE_RULES`,
+     `SQL_RULES`, `PROPS_RULES` и разбор методов: записи через репозитории, `@Transactional`, выборки без предела,
+     контракт эндпоинтов), корни исходников (`src/main/java/`, `src/main/resources/`) — из `paths.main`, чтение схемы и
      монотонных столбцов (`CREATE TABLE`, `ALTER TABLE` в `.sql`) — по миграциям стека, метки тестов метрики
      (`JUNIT_TAG`, `GHERKIN_TAG`, `src/test/`, `src/acceptanceTest/`) — по `paths.test`. Пример FastAPI и SQLAlchemy:
      `session.begin()` вместо `@Transactional`, `.order_by(` вместо `ORDER BY` в строке запроса, `Decimal(` вместо
@@ -1105,10 +1105,12 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      reporter у Vitest), а `read_coverage` и `executed` читают отчёт покрытия стека (Cobertura XML у `coverage.py`,
      `lcov` у Vitest и Jest) вместо XML JaCoCo. Пробу `riskProbes` портировать на тестовый клиент стека (`TestClient`
      FastAPI, `supertest`) с порядком движка эталона: маршруты приложения, которые задел дифф, корректный запрос,
-     граничные значения по типам полей тела, бюджет `risk.probe.budgetMs` с ожиданием ответа не дольше бюджета и
-     1 с, дубль корректного запроса, ошибки БД через обработчики приложения. `riskCensus` и `riskProbes` входят в
-     `run.sh gauntletFast` после тестов и в `GATE_TASKS` `stop_gate.py`. Если пробу не удалось портировать, её
-     отключает только владелец (`risk.probes=off` с причиной), и отчёт `start` это называет.
+     граничные значения по типам полей тела, бюджет `risk.probe.budgetMs` с ожиданием ответа не дольше бюджета и 1 с,
+     дубль корректного запроса, ошибки БД через обработчики приложения. `riskCensus` и `riskProbes` входят в
+     `run.sh gauntletFast` после тестов и в `GATE_TASKS` `stop_gate.py`. Если пробу не удалось портировать, её отключает
+     только владелец (`risk.probes=off` с причиной), и отчёт `start` это называет. Шаблон базового списка
+     `config/risk-baseline.txt` переносится без записей; порт пробы при `scope=all` сверяет находки со списком по
+     классу, методу и пути маршрута и пишет файл долга `risk-debt.txt` в формате эталона.
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,

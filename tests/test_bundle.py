@@ -36,10 +36,12 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 111)
+        self.assertEqual(len(self.manifest), 112)
         self.assertIn("gauntlet/RULES.md", self.manifest)
-        # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine
-        for path in ("gauntlet/risks.md", "gauntlet/config/risks.properties", "gauntlet/tools/risk_map.py",
+        # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
+        # the owner's baseline of the old code (contract 16.1)
+        for path in ("gauntlet/risks.md", "gauntlet/config/risks.properties", "gauntlet/config/risk-baseline.txt",
+                     "gauntlet/tools/risk_map.py",
                      "gauntlet/gradle/risks.gradle", "gauntlet/risk/GauntletRiskListener.java",
                      "gauntlet/risk/probe/RiskProbes.java", "gauntlet/risk/probe/Prober.java",
                      "gauntlet/risk/probe/RequestThreads.java"):
@@ -392,7 +394,12 @@ class BundleContainer(unittest.TestCase):
                        "`python3 gauntlet/tools/risk_map.py --all`", "`riskCensus` с `riskProbes` при `scope=all`",
                        "гейт или класс риска", "тест с меткой на нынешнее поведение или отказ с причиной",
                        "находка пробы и край, который не закрыть без смены поведения, — владельцу по разделу 4",
-                       "| Классы риска (незакрытые триггеры, находки проб) | | |"):
+                       "| Классы риска (незакрытые триггеры, находки проб) | | |",
+                       # contract 16.1: the owner's baseline is debt too; a closed entry is named in the PR
+                       "Записи базового списка `gauntlet/config/risk-baseline.txt` — тот же долг",
+                       "Закрытый триггер уходит из базового списка", "`warning - … closed or gone`",
+                       "ты перечисляешь эти записи в PR, список переписывает владелец "
+                       "(`python3 gauntlet/tools/risk_map.py --baseline`)"):
             self.assertIn(needle, flat)
         order = [flat.index(word) for word in ("1. Архитектура", "2. Классы риска", "3. Размер и сложность", "4. Дубли",
                                                "5. Выжившие мутанты", "6. Документация и имена")]
@@ -653,14 +660,48 @@ class RevisionMarks(unittest.TestCase):
         self.assertIn("`riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные — у "
                       "ревьюера)", rules)
 
+    def test_5_1_the_baseline_of_the_old_code_in_every_document(self):
+        # contract 16.1: the owner's list of the old code's debt - at scope=all the risk gates are red only outside it,
+        # at scope=changed it is not read; --baseline writes it, the guard refuses that to every agent
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        contents = re.sub(r"\s+", " ", guide.split("## 2. ", 1)[1].split("\n## 3. ", 1)[0])
+        self.assertIn("risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список долга старого "
+                      "кода), файлы владельца", contents)
+        section = re.sub(r"\s+", " ", guide.split("### Контур рисков (5.1)\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("Базовый список.", "`config/<модуль>/risk-baseline.txt`",
+                       "`./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`",
+                       "`python3 gauntlet/tools/risk_map.py --baseline`", "`build/gauntlet/risk/risk-debt.txt`",
+                       "`build/gauntlet/risk/probe/report/risk-debt.txt`", "без номера, пробелы сжаты",
+                       "`risk-infra-errors handler <исключение>`", "гейты красные только вне списка",
+                       "«долг (базовый список)»", "при `scope=changed` список не читается",
+                       "Запуск `--baseline` guard отклоняет всем агентам",
+                       "`riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`",
+                       "`riskCensus: baseline … - N entries …`", "`riskProbes: OK - …; F finding(s), each in the baseline …`",
+                       "`warning - <файл>:<строка> names no open trigger`", "`no finding of this run`"):
+            self.assertIn(needle, section)
+        root = self.readme.split("\n## Как это работает\n", 1)[1].split("\n## ", 1)[0]
+        flat = re.sub(r"\s+", " ", root.split("### Контур рисков\n", 1)[1])
+        for needle in ("Базовый список.", "`gauntlet/config/risk-baseline.txt` командой `risk_map.py --baseline`",
+                       "При `scope=all` `riskCensus` и `riskProbes` красные только вне списка",
+                       "при `scope=changed` список не читается: изменённая строка — новый триггер"):
+            self.assertIn(needle, flat)
+        revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
+        self.assertIn("при `scope=all` оба гейта красные только вне базового списка долга старого кода "
+                      "`gauntlet/config/risk-baseline.txt`", revision)
+        changelog = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.1.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
+        self.assertIn("контракт, раздел 16.1", changelog)
+        decisions = re.sub(r"\s+", " ", kit.read(os.path.join(kit.REPO, "docs", "decisions.md")))
+        self.assertIn("5.1.13. Базовый список долга старого кода (`contract.md`, раздел 16.1).", decisions)
+
     def test_the_start_protocol_moves_every_file_of_5_1(self):
         # 5.1.0, contract item 11: the risk contour in item 1 of step 2 of section 8.1 and in the bundle header,
         # checked against the manifest, with the adaptation of the triggers, the census and the probes to the stack
         step1 = self.method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0]
         header = self.bundle.split("\n## Как распаковать", 1)[0]
         new = sorted(path for path in manifest(self.bundle) if re.fullmatch(
-            r"gauntlet/(risks\.md|config/risks\.properties|tools/risk_map\.py|gradle/risks\.gradle|risk/.+)", path))
-        self.assertEqual(len(new), 14, new)
+            r"gauntlet/(risks\.md|config/risks\.properties|config/risk-baseline\.txt|tools/risk_map\.py|"
+            r"gradle/risks\.gradle|risk/.+)", path))
+        self.assertEqual(len(new), 15, new)
         for path in new:
             named = "`risk/probe/*.java`" if path.startswith("gauntlet/risk/probe/") else f"`{path[len('gauntlet/'):]}`"
             self.assertIn(named, step1, path)

@@ -1,5 +1,6 @@
 """gauntlet/tools/risk_map.py (5.1.0, contract item 2): the triggers of the risk classes in the changed lines of a
 build, on temporary git repositories."""
+import ast
 import json
 import os
 import re
@@ -16,6 +17,14 @@ from test_risk_catalogue import CLASSES
 
 def risk_map_path():
     return os.path.join(kit.kit(), "gauntlet", "tools", "risk_map.py")
+
+
+def tool_constant(name):
+    """A constant of risk_map.py, read from its source: an import would leave __pycache__ in the unpacked kit."""
+    for node in ast.parse(kit.read(risk_map_path())).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"risk_map.py has no constant {name}")
 
 
 class Repo:

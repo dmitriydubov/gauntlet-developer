@@ -162,22 +162,38 @@
   (`riskCensus: <класс> not checked - …`, строка «Вне переписи» в `risk-census.md`). Проект включает класс в перепись
   ключом `risk.<класс>.census=on` в `gauntlet/config/risks.properties`; другое значение или класс не из каталога —
   ошибка карты.
+- **Базовый список долга старого кода (`gauntlet/tools/risk_map.py`, `gauntlet/risk/probe/Report.java`,
+  `gauntlet/risk/probe/RiskProbes.java`, `gauntlet/config/risk-baseline.txt`, `gauntlet/hooks/guard.py`,
+  `gauntlet/risks.md`, `gauntlet/REFACTOR.md`, `gauntlet/README.md`; контракт, раздел 16.1):** до правки прогон
+  `scope=all` на старом коде был красным на каждом открытом триггере и каждой находке пробы. Теперь владелец пишет этот
+  долг в `gauntlet/config/risk-baseline.txt` (модуль — `gauntlet/config/<модуль>/risk-baseline.txt`) командой
+  `python3 gauntlet/tools/risk_map.py --baseline` после `./gradlew riskCensus riskProbes -Pgauntlet.scope=all
+  --continue`: прогон оставляет `risk-debt.txt` с открытыми триггерами и находками и коммитом, долг другого коммита не
+  записывается, комментарии в начале файла сохраняются. Строка триггера — класс, путь и текст строки со сжатыми
+  пробелами, без номера; у пробы — класс, метод и путь эндпоинта, у обработчика ошибок —
+  `risk-infra-errors handler <исключение>`. При `scope=all` `riskCensus` и `riskProbes` красные только вне списка,
+  печатают его размер и называют закрытые и исчезнувшие записи; в таблице переписи и в `probes.md` запись списка —
+  «долг (базовый список)». При `scope=changed` список не читается. guard отклоняет `risk_map.py --baseline` всем
+  ролям, основному агенту тоже. Шаблон списка — без записей, манифест — 112 файлов.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
-| `gauntlet/README.md` | 206562 | 214174 |
-| `gauntlet/REFACTOR.md` | 5823 | 6697 |
+| `gauntlet/README.md` | 206562 | 216298 |
+| `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 8817 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
+| `gauntlet/config/risk-baseline.txt` | — | 789 |
 | `gauntlet/config/risks.properties` | — | 1965 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 18339 |
+| `gauntlet/hooks/guard.py` | 297357 | 299506 |
+| `gauntlet/hooks/selftest.py` | 298337 | 301280 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |
 | `gauntlet/install.sh` | 35947 | 36019 |
 | `gauntlet/prompts/review.md` | 4376 | 6113 |
@@ -188,15 +204,15 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 12499 |
-| `gauntlet/risk/probe/Report.java` | — | 5306 |
+| `gauntlet/risk/probe/Report.java` | — | 8993 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
-| `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 3794 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 23801 |
+| `gauntlet/risks.md` | — | 23822 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 82466 |
+| `gauntlet/tools/risk_map.py` | — | 95169 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

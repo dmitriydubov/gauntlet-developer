@@ -58,6 +58,18 @@ class RiskCatalogue(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"`(risk-[a-z-]+)`", m.group(2))), sorted(CLASSES[7:]))
         self.assertIn("`risk.<класс>.census=on`", flat)
 
+    def test_the_gates_at_scope_all_are_red_only_outside_the_owner_s_baseline(self):
+        # contract 16.1: the baseline of the old code, its line without a line number, and the owner who writes it
+        flat = re.sub(r"\s+", " ", self.text.split("\n## Как закрыть класс\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("изменённая строка — новый триггер",
+                       "при `scope=all` — весь код и красные только вне базового списка "
+                       "`gauntlet/config/risk-baseline.txt` (файл владельца)",
+                       "Строка списка — класс, путь и текст строки триггера без номера",
+                       "у пробы — класс, метод и путь или `risk-infra-errors handler <исключение>`",
+                       "Список пишет владелец: `python3 gauntlet/tools/risk_map.py --baseline` после "
+                       "`riskCensus riskProbes` при `scope=all`", "закрытые и исчезнувшие записи гейты называют"):
+            self.assertIn(needle, flat)
+
     def test_a_test_closes_the_order_only_on_a_monotonic_last_sort_key(self):
         # decision 15.1: the order of a query the change does not touch is the reviewer's question
         order = re.sub(r"\s+", " ", self.sections()["risk-order"])

@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -388,6 +389,9 @@ public class RiskProbeFixtures {
 }
 """ % ACCOUNT
 CREDITS_PATH = "POST /api/accounts/{accountId}/credits"
+PLANS_PATH = "src/main/java/com/example/service/plans/PlanController.java"
+PLANS_FINDING = "  risk-storage POST /api/plans price=a number of 66 integer digits - 500 "
+BASELINE = "gauntlet/config/risk-baseline.txt"
 SECURITY = """    implementation 'org.springframework.boot:spring-boot-starter-security'
     testImplementation 'org.springframework.security:spring-security-test'
 """
@@ -565,6 +569,47 @@ class ProbesOfAService(GradleCase):
         r = self.probes(True)
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
         self.assertNotIn("did not reach the write", r.out)
+
+    def test_the_owner_s_baseline_keeps_the_old_code_s_findings_at_scope_all_only(self):
+        # contract 16.1: the old plans endpoint has the defect; the owner lists the debt of a run over all the code, and
+        # the gates are red only outside the list - at scope=changed the list is not read
+        self.service(credits=CHECK)
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.commit("fixtures")
+        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, False)
+        self.assertIn(PLANS_FINDING, r.out)
+        self.assertIn(f"riskCensus: the debt of the old code goes into the owner's baseline {BASELINE}", r.out)
+        owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        self.assertEqual(owner.code, 0, owner.out)
+        listed = kit.read(os.path.join(self.lab, BASELINE))
+        self.assertIn("\nrisk-storage POST /api/plans\n", listed)
+        self.assertRegex(listed, r"\nrisk-[a-z-]+ src/main/java/com/example/service/plans/PlanController\.java ")
+        self.commit("the owner's baseline")
+        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, True)
+        self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\); \d+ finding\(s\), each in the "
+                                r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
+        self.assertIn(f"  in the baseline ({BASELINE}:", r.out)
+        self.assertRegex(r.out, r"riskCensus: OK - 0 of (\d+) triggers in \d+ classes closed, 0 by a waiver, \1 in the "
+                                r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
+        # a line of the plans endpoint changes: at scope=changed its finding is red, the list is not read; over all the
+        # code the shifted lines keep their entries
+        self.file(PLANS_PATH, PLANS.replace("        jdbc.update(", "        // a plan of the catalogue\n        jdbc.update("))
+        self.commit("plans")
+        r = self.probes(False)
+        self.assertIn(PLANS_FINDING, r.out)
+        self.assertNotIn("baseline", r.out)
+        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, True)
+        # a finding outside the list is red over all the code, the listed one stays debt
+        self.credits(NO_CHECK)
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertRegex(r.out, r"riskProbes: FAILED - \d+ finding\(s\) in 2 endpoint\(s\), \d+ request\(s\) \(all the "
+                                r"code; outside the baseline gauntlet/config/risk-baseline\.txt\)")
+        self.assertIn(f"\n  risk-storage {CREDITS_PATH} amount=a number of 66 integer digits - 500 ", r.out)
+        self.assertNotIn("\n" + PLANS_FINDING, r.out)
+        self.assertIn(f"): {PLANS_FINDING.strip()}", r.out)
 
     def test_transient_data_access_errors_need_their_own_handler_with_409_or_503(self):
         # no DataSource: the handler probe is skipped with its reason

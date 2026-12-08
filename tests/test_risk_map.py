@@ -1,0 +1,573 @@
+"""gauntlet/tools/risk_map.py (5.1.0, contract item 2): the triggers of the risk classes in the changed lines of a
+build, on temporary git repositories."""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+
+import kit
+from test_risk_catalogue import CLASSES
+
+
+def risk_map_path():
+    return os.path.join(kit.kit(), "gauntlet", "tools", "risk_map.py")
+
+
+class Repo:
+    """A git repository with a Gradle-shaped build (src/main/java, src/main/resources)."""
+
+    def __init__(self, root, module=""):
+        self.root = root
+        self.dir = os.path.join(root, module) if module else root
+        os.makedirs(self.dir, exist_ok=True)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "kit@example.com")
+        self.git("config", "user.name", "kit")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.root, *args], check=True, stdout=subprocess.PIPE,
+                              text=True).stdout.strip()
+
+    def write(self, rel, text):
+        kit.write(os.path.join(self.dir, rel), textwrap.dedent(text).lstrip("\n"))
+
+    def java(self, name, text, pkg="com.example.app"):
+        self.write(f"src/main/java/{pkg.replace('.', '/')}/{name}.java", f"package {pkg};\n\n" +
+                   textwrap.dedent(text).lstrip("\n"))
+
+    def commit(self, message="change"):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def map(self, *args, cwd=None):
+        r = subprocess.run([sys.executable, "-I", risk_map_path(), *args], cwd=cwd or self.dir,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        out = os.path.join(self.dir, "build", "gauntlet", "risk-map.json")
+        data = json.loads(kit.read(out)) if r.returncode == 0 and os.path.isfile(out) else None
+        return r, data
+
+
+def triggers(data, cls=None):
+    return [t for t in data["triggers"] if cls is None or t["class"] == cls]
+
+
+class Case(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(self.tmp.name)
+        self.repo.write("README.md", "base\n")
+        self.base = self.repo.commit("base")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def change(self, cls):
+        """The triggers of cls the committed change since the base gives."""
+        self.repo.commit()
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return triggers(data, cls)
+
+
+SERVICE = """
+public class Service {
+    private final OrderRepository orders;
+    private final PaymentRepository payments;
+    private final CustomerRepository customers;
+
+    Service(OrderRepository orders, PaymentRepository payments, CustomerRepository customers) {
+        this.orders = orders;
+        this.payments = payments;
+        this.customers = customers;
+    }
+
+%s
+}
+"""
+
+
+class EveryClassHasAPositiveAndANegativeExample(Case):
+
+    def test_storage(self):
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE ledger (amount NUMERIC(14,2), note TEXT);\n")
+        self.repo.commit("schema")
+        self.base = self.repo.git("rev-parse", "HEAD")
+        self.repo.java("Ledger", """
+            class Ledger {
+                void add(org.springframework.jdbc.core.JdbcTemplate jdbc, Object a) {
+                    jdbc.update("INSERT INTO ledger (amount) VALUES (?)", a);
+                    jdbc.update("INSERT INTO ledger (note) VALUES (?)", a);
+                }
+            }
+            """)
+        self.repo.write("src/main/resources/db/V2__more.sql", "ALTER TABLE ledger ADD COLUMN code VARCHAR(16);\n"
+                                                             "CREATE TABLE tags (name TEXT, n BIGINT);\n")
+        found = self.change("risk-storage")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
+                         [("Ledger.java", 5, "ledger.amount NUMERIC(14,2)"), ("V2__more.sql", 1, "VARCHAR(16)")])
+
+    def test_input_cost(self):
+        self.repo.java("Parser", """
+            import java.math.BigDecimal;
+            import java.util.List;
+
+            class Parser {
+                record CreditRequest(BigDecimal amount, List<String> tags, String note) {}
+
+                BigDecimal amount(String text) {
+                    return new BigDecimal(text);
+                }
+
+                BigDecimal fixed() {
+                    return BigDecimal.valueOf(3);
+                }
+
+                void take(@org.springframework.web.bind.annotation.RequestBody CreditRequest request) {
+                }
+            }
+            """)
+        found = self.change("risk-input-cost")
+        self.assertEqual([(t["line"], t["trigger"], t["kind"]) for t in found],
+                         [(7, "поле запроса CreditRequest.amount: BigDecimal", "decl"),
+                          (7, "поле запроса CreditRequest.tags: List<String>", "decl"),
+                          (10, "new BigDecimal(", "java")])
+
+    def test_order(self):
+        self.repo.java("Picker", """
+            import java.util.Comparator;
+            import java.util.List;
+
+            class Picker {
+                static final String FIRST = "SELECT id FROM invoices ORDER BY issued_at LIMIT 1";
+
+                Item first(List<Item> items) {
+                    return items.stream().sorted(Comparator.comparing(Item::at)).findFirst().orElseThrow();
+                }
+
+                long bigger(long a, long b) {
+                    return Math.max(a, b) + Money.min(a, b);
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        self.assertEqual([(t["line"], t["trigger"], t["kind"]) for t in found],
+                         [(7, "LIMIT 1", "sql"), (7, "ORDER BY", "sql"), (10, ".findFirst()", "java"),
+                          (10, ".sorted(", "java"), (10, "Comparator", "java")])
+
+    def test_race(self):
+        self.repo.java("Service", SERVICE % """
+                public void pay(String id) {
+                    Order order = orders.findById(id).orElseThrow();
+                    orders.save(order.paid());
+                }
+
+                public void link(String id) {
+                    Customer customer = customers.findById(id).orElseThrow();
+                    payments.save(customer.payment());
+                }
+
+                static final String ADD = "UPDATE accounts SET balance = balance + ? WHERE id = ?";
+                static final String PUT = "UPDATE accounts SET balance = ? WHERE id = ?";
+            """)
+        found = self.change("risk-race")
+        self.assertEqual([(t["line"], t["trigger"], t["kind"], t.get("method")) for t in found],
+                         [(15, "pay: чтение и запись orders", "method", "pay"),
+                          (25, "SET balance = balance +", "sql", None)])
+
+    def test_atomicity(self):
+        self.repo.java("Service", SERVICE % """
+                public void checkout(Order order) {
+                    orders.save(order);
+                    payments.save(order.payment());
+                }
+
+                public void keep(Order order) {
+                    orders.save(order);
+                }
+
+                @org.springframework.transaction.annotation.Transactional
+                public void close(Order order) {
+                    orders.update(order);
+                }
+            """)
+        found = self.change("risk-atomicity")
+        self.assertEqual([(t["line"], t["trigger"], t["kind"], t["method"]) for t in found],
+                         [(15, "checkout: 2 записи", "method", "checkout"),
+                          (24, "@Transactional с записью", "method", "close")])
+
+    def test_replay(self):
+        self.repo.java("Listener", """
+            class Listener {
+                @org.springframework.kafka.annotation.KafkaListener(topics = "orders")
+                void on(String idempotencyKey) {
+                }
+
+                void plain(String key) {
+                }
+            }
+            """)
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE seen (k TEXT, UNIQUE (k));\nCREATE TABLE x (k TEXT);\n")
+        found = self.change("risk-replay")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
+                         [("Listener.java", 4, "@KafkaListener"), ("Listener.java", 5, "idempotencyKey"),
+                          ("schema.sql", 1, "UNIQUE")])
+
+    def test_infra_errors(self):
+        self.repo.java("Errors", """
+            @org.springframework.web.bind.annotation.RestControllerAdvice
+            class Errors {
+                private final org.springframework.web.client.RestClient client = null;
+            }
+            """)
+        self.repo.write("src/main/resources/application.properties", "server.port=8080\nspring.datasource.url=jdbc:h2:mem:x\n")
+        found = self.change("risk-infra-errors")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"], t["kind"]) for t in found],
+                         [("Errors.java", 3, "@RestControllerAdvice", "decl"), ("Errors.java", 5, "RestClient", "decl"),
+                          ("application.properties", 2, "spring.datasource.url", "props")])
+
+    def test_time(self):
+        self.repo.java("Clocks", """
+            class Clocks {
+                java.time.Instant now() {
+                    return java.time.Instant.now();
+                }
+
+                java.time.Instant at(long millis) {
+                    return java.time.Instant.ofEpochMilli(millis);
+                }
+            }
+            """)
+        self.assertEqual([(t["line"], t["trigger"]) for t in self.change("risk-time")], [(5, "Instant.now(")])
+
+    def test_money(self):
+        self.repo.java("Rounding", """
+            class Rounding {
+                Object round(java.math.BigDecimal value) {
+                    return value.setScale(2, java.math.RoundingMode.HALF_EVEN);
+                }
+
+                long cents(long value) {
+                    return value * 100;
+                }
+            }
+            """)
+        self.assertEqual([(t["line"], t["trigger"]) for t in self.change("risk-money")],
+                         [(4, "BigDecimal"), (5, ".setScale("), (5, "RoundingMode")])
+
+    def test_state(self):
+        self.repo.java("Orders", """
+            class Orders {
+                enum OrderStatus { NEW, PAID }
+
+                Object pay(Order order) {
+                    return order.withStatus(OrderStatus.PAID);
+                }
+
+                Object created() {
+                    return org.springframework.http.HttpStatus.CREATED;
+                }
+            }
+            """)
+        self.assertEqual([(t["line"], t["trigger"]) for t in self.change("risk-state")],
+                         [(4, "enum OrderStatus"), (7, "OrderStatus.PAID"), (7, "withStatus(")])
+
+    def test_volume(self):
+        self.repo.java("OrderRepository", """
+            import java.util.List;
+
+            interface OrderRepository {
+                List<Order> findByCustomer(String customerId);
+
+                List<Order> findPage(String customerId, org.springframework.data.domain.Pageable page);
+            }
+            """)
+        self.repo.java("Service", SERVICE % """
+                private final org.springframework.jdbc.core.JdbcTemplate jdbc = null;
+
+                java.util.List<String> all() {
+                    return jdbc.query("SELECT id FROM orders", (rs, n) -> rs.getString(1));
+                }
+
+                java.util.List<String> top() {
+                    return jdbc.query("SELECT id FROM orders LIMIT 100", (rs, n) -> rs.getString(1));
+                }
+
+                void touch(java.util.List<String> ids) {
+                    for (String id : ids) {
+                        orders.findById(id);
+                    }
+                    ids.forEach(id -> System.out.println(id));
+                }
+            """)
+        found = self.change("risk-volume")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
+                         [("OrderRepository.java", 6, "findByCustomer: список без предела"),
+                          ("Service.java", 18, "выборка списка без предела"),
+                          ("Service.java", 27, "orders.findById в цикле")])
+
+    def test_contract(self):
+        self.repo.java("OrderController", """
+            @org.springframework.web.bind.annotation.RestController
+            class OrderController {
+                @org.springframework.web.bind.annotation.GetMapping("/orders/{id}")
+                ApiViews.OrderView get(String id) {
+                    return new ApiViews.OrderView(id);
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("ApiViews", """
+            final class ApiViews {
+                record OrderView(String id) {
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE orders (\n    id TEXT\n);\n")
+        self.base = self.repo.commit("api")
+        self.repo.java("OrderController", """
+            @org.springframework.web.bind.annotation.RestController
+            class OrderController {
+                @org.springframework.web.bind.annotation.GetMapping("/orders/{id}")
+                ApiViews.OrderView get(String id) {
+                    return new ApiViews.OrderView(id.trim(), "x");
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("ApiViews", """
+            final class ApiViews {
+                record OrderView(String id, String note) {
+                }
+
+                record RefundView(String id) {
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("RefundController", """
+            @org.springframework.web.bind.annotation.RestController
+            class RefundController {
+                @org.springframework.web.bind.annotation.GetMapping("/refunds")
+                String list() {
+                    return "[]";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE orders (\n    id TEXT,\n    note TEXT\n);\n"
+                                                         "CREATE TABLE refunds (id TEXT);\n")
+        found = self.change("risk-contract")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
+                         [("ApiViews.java", 4, "record OrderView был в базе"),
+                          ("OrderController.java", 7, "метод OrderController#get был в базе"),
+                          ("schema.sql", 2, "таблица orders была в базе")])
+
+
+class WhatTheMapLooksAt(Case):
+
+    def test_only_the_changed_lines_of_a_changed_file(self):
+        self.repo.java("Clocks", """
+            class Clocks {
+                java.time.Instant now() {
+                    return java.time.Instant.now();
+                }
+            }
+            """)
+        self.base = self.repo.commit("old trigger")
+        self.repo.java("Clocks", """
+            class Clocks {
+                java.time.Instant now() {
+                    return java.time.Instant.now();
+                }
+
+                java.time.LocalDate today() {
+                    return java.time.LocalDate.now();
+                }
+            }
+            """)
+        self.assertEqual([(t["line"], t["trigger"]) for t in self.change("risk-time")], [(9, "LocalDate.now(")])
+
+    def test_uncommitted_and_untracked_lines_count_like_the_gates_scope(self):
+        self.repo.java("Clocks", "class Clocks {\n    Object a = java.time.Instant.now();\n}\n")
+        self.repo.commit("tracked")
+        self.repo.java("Clocks", "class Clocks {\n    Object a = java.time.Instant.now();\n    Object b = java.time.Clock.systemUTC();\n}\n")
+        self.repo.java("Fresh", "class Fresh {\n    Object c = java.time.ZoneId.of(\"UTC\");\n}\n")
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual([(os.path.basename(t["path"]), t["line"]) for t in triggers(data, "risk-time")],
+                         [("Clocks.java", 4), ("Clocks.java", 5), ("Fresh.java", 4)])
+
+    def test_comments_strings_imports_and_tests_are_not_code(self):
+        self.repo.java("Quiet", """
+            import java.time.Clock;
+
+            class Quiet {
+                // new BigDecimal(text) and Instant.now() in a comment
+                String text = "Instant.now() and new BigDecimal(";
+            }
+            """)
+        self.repo.write("src/test/java/com/example/app/QuietTest.java", "class QuietTest { Object c = java.time.Instant.now(); }\n")
+        self.repo.commit()
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual((r.returncode, data["triggers"]), (0, []), r.stdout)
+        self.assertIn("risk_map: nothing to check", r.stdout)
+
+    def test_all_maps_every_line_and_the_table_lists_class_place_and_trigger(self):
+        self.repo.java("Clocks", "class Clocks {\n    Object a = java.time.Instant.now();\n}\n")
+        self.repo.commit()
+        r, data = self.repo.map("--all")
+        self.assertEqual((r.returncode, data["scope"], data["base"]), (0, "all", None), r.stdout)
+        self.assertIn("| `risk-time` | `src/main/java/com/example/app/Clocks.java:4` | Instant.now( |", r.stdout)
+        self.assertRegex(r.stdout, r"risk_map: 1 triggers in 1 classes \(all the code\): risk-time\n$")
+
+    def test_the_order_is_deterministic(self):
+        for name in ("Zeta", "Alpha", "Mid"):
+            self.repo.java(name, f"class {name} {{\n    Object a = java.time.Instant.now();\n"
+                                 f"    Object b = new java.math.BigDecimal(\"1\");\n}}\n")
+        self.repo.commit()
+        first = self.repo.map("--base", self.base)
+        second = self.repo.map("--base", self.base)
+        self.assertEqual(first[0].stdout, second[0].stdout)
+        keys = [(CLASSES.index(t["class"]), t["path"], t["line"], t["trigger"]) for t in first[1]["triggers"]]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual([t["class"] for t in first[1]["triggers"]][:3], ["risk-input-cost"] * 3)
+
+    def test_a_module_of_a_monorepo(self):
+        core = Repo(os.path.join(self.tmp.name, "mono"), module="core")
+        core.write("src/main/java/a/A.java", "package a;\nclass A {\n    Object t = java.time.Instant.now();\n}\n")
+        os.makedirs(os.path.join(core.root, "other", "src", "main", "java"))
+        kit.write(os.path.join(core.root, "other", "src", "main", "java", "B.java"), "class B { Object t = java.time.Instant.now(); }\n")
+        core.commit()
+        r, data = core.map("--all", "--module", "core", cwd=core.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual([(t["path"], t["line"]) for t in data["triggers"]], [("src/main/java/a/A.java", 3)])
+        self.assertTrue(os.path.isfile(os.path.join(core.root, "core", "build", "gauntlet", "risk-map.json")))
+
+    def test_the_project_s_own_trigger_and_a_wrong_one(self):
+        kit.write(os.path.join(self.repo.root, "gauntlet", "config", "risks.properties"),
+                  "risk.risk-order.trigger=\\\\bnewestFirst\\\\(\n")
+        self.repo.java("Feed", "class Feed {\n    Object top(Feed f) {\n        // not f.newestFirst() here\n"
+                               "        return f.newestFirst();\n    }\n}\n")
+        self.repo.commit()
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual([(t["line"], t["trigger"]) for t in triggers(data, "risk-order")],
+                         [(6, "risks.properties: \\bnewestFirst\\(")], r.stdout)
+        kit.write(os.path.join(self.repo.root, "gauntlet", "config", "risks.properties"), "risk.risk-nope.trigger=x\n")
+        r, _ = self.repo.map("--base", self.base)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("risk.risk-nope.trigger: no such class", r.stdout)
+
+    def test_a_module_adds_its_own_triggers_to_the_project_s(self):
+        core = Repo(os.path.join(self.tmp.name, "mono"), module="core")
+        kit.write(os.path.join(core.root, "gauntlet", "config", "risks.properties"), "risk.risk-order.trigger=newestFirst\n")
+        kit.write(os.path.join(core.root, "gauntlet", "config", "core", "risks.properties"), "risk.risk-state.trigger=archive\n")
+        core.write("src/main/java/a/A.java", "package a;\nclass A {\n    void a(A x) {\n        x.newestFirst().archive();\n"
+                                             "    }\n}\n")
+        core.commit()
+        r, data = core.map("--all", "--module", "core", cwd=core.root)
+        self.assertEqual([(t["class"], t["line"]) for t in data["triggers"]], [("risk-order", 4), ("risk-state", 4)],
+                         r.stdout)
+
+    def test_an_unknown_base_is_a_usage_error(self):
+        r, _ = self.repo.map("--base", "no-such-ref")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("base no-such-ref: no such commit", r.stdout)
+
+
+class ProbeScope(Case):
+    """--declarations: what riskProbes probes at scope=changed (contract 14.2): a controller method or a request body
+    type whose declaration lines the diff touched, never a sibling in the same file."""
+
+    def write_api(self, order_note="", refund_note=""):
+        self.repo.java("ApiViews", f"""
+            final class ApiViews {{
+                record CreateOrder(String sku{order_note}) {{
+                }}
+
+                record CreateRefund(String orderId{refund_note}) {{
+                }}
+            }}
+            """, pkg="com.example.app.web")
+        self.repo.java("Api", """
+            @org.springframework.web.bind.annotation.RestController
+            class Api {
+                @org.springframework.web.bind.annotation.PostMapping("/orders")
+                String create(@org.springframework.web.bind.annotation.RequestBody ApiViews.CreateOrder body) {
+                    return "ok";
+                }
+
+                @org.springframework.web.bind.annotation.PostMapping("/refunds")
+                String refund(@org.springframework.web.bind.annotation.RequestBody ApiViews.CreateRefund body) {
+                    return "ok";
+                }
+
+                String helper() {
+                    return "x";
+                }
+            }
+            """, pkg="com.example.app.web")
+
+    def scope(self):
+        self.repo.commit()
+        out = os.path.join(self.tmp.name, "declarations.txt")
+        r, _ = self.repo.map("--base", self.base, "--declarations", out)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return kit.read(out).splitlines()
+
+    def test_a_changed_request_type_and_nothing_of_its_sibling(self):
+        self.write_api()
+        self.base = self.repo.commit("api")
+        self.write_api(refund_note=", String note")
+        self.assertEqual(self.scope(), ["type com.example.app.web.ApiViews$CreateRefund"])
+
+    def test_a_new_controller_brings_every_handler_method_and_body_type(self):
+        self.write_api()
+        self.assertEqual(self.scope(), ["method com.example.app.web.Api#create", "method com.example.app.web.Api#refund",
+                                        "type com.example.app.web.ApiViews$CreateOrder",
+                                        "type com.example.app.web.ApiViews$CreateRefund"])
+
+    def test_all_probes_everything(self):
+        self.write_api()
+        self.repo.commit()
+        out = os.path.join(self.tmp.name, "declarations.txt")
+        r, _ = self.repo.map("--all", "--declarations", out)
+        self.assertEqual((r.returncode, kit.read(out)), (0, "all\n"))
+
+
+class Speed(Case):
+
+    def test_a_bench_sized_build_maps_in_under_5_seconds(self):
+        # gauntlet-bench has 23 main classes; twice that, all of it changed
+        for i in range(48):
+            self.repo.java(f"Service{i}", SERVICE % "\n".join(f"""
+                @org.springframework.transaction.annotation.Transactional
+                public java.util.List<Order> step{k}(String id) {{
+                    Order order = orders.findById(id).orElseThrow();
+                    orders.save(order.at(java.time.Instant.now()));
+                    payments.save(new Payment(new java.math.BigDecimal(id).setScale(2)));
+                    return orders.findAll().stream().sorted(java.util.Comparator.comparing(Order::at)).toList();
+                }}""" for k in range(8)))
+        self.repo.commit()
+        started = time.monotonic()
+        r, data = self.repo.map("--base", self.base)
+        elapsed = time.monotonic() - started
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertGreater(len(data["triggers"]), 48 * 8)
+        self.assertLess(elapsed, 5.0)
+
+
+class TheCatalogueAndTheMapAgree(unittest.TestCase):
+
+    def test_the_identifiers_of_risks_md_are_the_classes_of_the_map(self):
+        text = kit.read(os.path.join(kit.kit(), "gauntlet", "risks.md"))
+        source = kit.read(risk_map_path())
+        constants = re.search(r"^CLASSES = \((.*?)\)$", source, re.S | re.M).group(1)
+        self.assertEqual(tuple(re.findall(r'"(risk-[a-z-]+)"', constants)),
+                         tuple(re.findall(r"(?m)^## (risk-[a-z-]+) — ", text)))
+
+
+if __name__ == "__main__":
+    unittest.main()

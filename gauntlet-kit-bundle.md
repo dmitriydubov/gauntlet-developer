@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (35947 байт)
+- `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/risks.md` (17378 байт)
@@ -151,6 +151,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48288 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
+- `gauntlet/tools/risk_map.py` (45454 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -25492,7 +25493,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py \
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
                 gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
                 gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS; do
@@ -26148,7 +26149,7 @@ else
   printf '@gauntlet/RULES.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -44009,6 +44010,944 @@ if __name__ == "__main__":
     sys.exit(main())
 
 ===== END FILE gauntlet/tools/report_check.py =====
+
+===== BEGIN FILE gauntlet/tools/risk_map.py =====
+#!/usr/bin/env python3
+"""Risk map of a change: the triggers of the risk classes of gauntlet/risks.md in the changed lines.
+
+Read-only and deterministic; needs Python 3 and git, like symbol_map.py. It looks at src/main/java/** and
+src/main/resources/** (schema, migrations, properties) of the build, never at tests.
+
+  python3 gauntlet/tools/risk_map.py                    the lines changed since baseRef (gauntlet.properties), with the
+                                                        uncommitted ones, like the gates' scope
+  python3 gauntlet/tools/risk_map.py --base origin/main the lines changed since that ref
+  python3 gauntlet/tools/risk_map.py --all              all the code
+  python3 gauntlet/tools/risk_map.py --module core      a build of a monorepo (a directory under the repository root)
+
+Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdown table: class, file:line, trigger.
+--declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
+declaration lines the diff touched ("all" with --all).
+"""
+import argparse
+import bisect
+import json
+import os
+import re
+import subprocess
+import sys
+
+CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
+           "risk-infra-errors", "risk-time", "risk-money", "risk-state", "risk-volume", "risk-contract")
+CLASS_ORDER = {name: i for i, name in enumerate(CLASSES)}
+JAVA_ROOT = "src/main/java/"
+RESOURCES_ROOT = "src/main/resources/"
+RESOURCE_EXTS = (".sql", ".properties", ".yml", ".yaml")
+
+# kind of a trigger: how riskCensus closes it
+JAVA = "java"          # an executable line: a test tagged risk-* executes it (or its method, for a line without code)
+METHOD = "method"      # a method as a whole (annotation, header, read-and-write): a risk-* test executes the method
+DECL = "decl"          # a declaration outside methods (field, type, constant): a passing tagged test is enough
+SQL = "sql"            # SQL text in a resource or a constant: a passing tagged test is enough
+PROPS = "props"        # a property: a passing tagged test is enough
+
+
+class UsageError(Exception):
+    pass
+
+
+# ------------------------------------------------------------------------------------------------ git and config
+
+def git(root, *args, check=True):
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if check and r.returncode != 0:
+        raise UsageError(f"git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace').strip()}")
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+
+def read_properties(path):
+    """java.util.Properties for the keys the kit uses: comments, key=value, key:value, key value, continuations."""
+    props = {}
+    if not os.path.isfile(path):
+        return props
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].lstrip()
+        i += 1
+        if not line or line[0] in "#!":
+            continue
+        while line.endswith("\\") and not line.endswith("\\\\") and i < len(lines):
+            line = line[:-1] + lines[i].lstrip()
+            i += 1
+        m = re.match(r"((?:\\.|[^=:\s\\])+)\s*[=:\s]\s*(.*)$", line)
+        key, value = (m.group(1), m.group(2)) if m else (line, "")
+        unescape = lambda s: re.sub(r"\\(.)", lambda e: {"t": "\t", "n": "\n"}.get(e.group(1), e.group(1)), s)
+        props[unescape(key)] = unescape(value).strip()
+    return props
+
+
+class Project:
+    """The repository, the build (module) inside it and the kit's configuration for that build."""
+
+    def __init__(self, module=None, cwd=None):
+        cwd = os.path.abspath(cwd or os.getcwd())
+        top = git(cwd, "rev-parse", "--show-toplevel", check=False)
+        if top is None:
+            raise UsageError("not inside a git repository")
+        self.root = os.path.realpath(top.strip())
+        if module is None:
+            rel = os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/")
+            module = "" if rel == "." or rel.startswith("..") else rel
+        module = module.strip().strip("/")
+        if module in (".", ""):
+            module = ""
+        if module.startswith("..") or os.path.isabs(module):
+            raise UsageError(f"--module {module}: a directory inside the repository")
+        self.module = module
+        self.dir = os.path.join(self.root, module) if module else self.root
+        if not os.path.isdir(self.dir):
+            raise UsageError(f"--module {module}: no such directory")
+        config = os.path.join(self.root, "gauntlet", "config")
+        self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
+        if module:
+            self.settings.update(read_properties(os.path.join(config, module, "gauntlet.properties")))
+        self.risks = read_properties(os.path.join(config, "risks.properties"))
+        if module:
+            self.risks.update(read_properties(os.path.join(config, module, "risks.properties")))
+
+    def rel(self, path):
+        """A path of the repository relative to the build."""
+        return path[len(self.module) + 1:] if self.module else path
+
+    def repo_path(self, rel):
+        return f"{self.module}/{rel}" if self.module else rel
+
+    def custom_triggers(self):
+        found = []
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.trigger", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            try:
+                found.append((m.group(1), re.compile(self.risks[key]), self.risks[key]))
+            except re.error as e:
+                raise UsageError(f"risks.properties: {key}: not a regular expression ({e})")
+        return found
+
+
+def scanned(rel):
+    return (rel.startswith(JAVA_ROOT) and rel.endswith(".java")) or \
+        (rel.startswith(RESOURCES_ROOT) and rel.endswith(RESOURCE_EXTS))
+
+
+class Tree:
+    """Where the files come from: the working tree, or a commit."""
+
+    def __init__(self, project, commit=None):
+        self.project, self.commit = project, commit
+
+    def files(self):
+        p = self.project
+        roots = [p.repo_path(JAVA_ROOT.rstrip("/")), p.repo_path(RESOURCES_ROOT.rstrip("/"))]
+        if self.commit:
+            out = git(p.root, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", *roots) or ""
+        else:
+            out = (git(p.root, "ls-files", "-z", "--", *roots) or "") + \
+                  (git(p.root, "ls-files", "-z", "--others", "--exclude-standard", "--", *roots) or "")
+        rels = {p.rel(path) for path in out.split("\0") if path}
+        if not self.commit:
+            rels = {r for r in rels if os.path.isfile(os.path.join(p.dir, r))}
+        return sorted(r for r in rels if scanned(r))
+
+    def read(self, rel):
+        p = self.project
+        if self.commit:
+            out = subprocess.run(["git", "-C", p.root, "show", f"{self.commit}:{p.repo_path(rel)}"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
+        try:
+            with open(os.path.join(p.dir, rel), encoding="utf-8", errors="replace", newline="") as f:
+                return f.read().replace("\r\n", "\n")
+        except OSError:
+            return None
+
+
+def merge_base(project, ref, head="HEAD"):
+    if git(project.root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False) is None:
+        raise UsageError(f"base {ref}: no such commit (fetch it, or pass --base)")
+    mb = git(project.root, "merge-base", head, ref, check=False)
+    if not mb:
+        raise UsageError(f"base {ref}: no merge base with {head}")
+    return mb.strip()
+
+
+def changed_lines(project, base, head=None):
+    """{build-relative path: (added lines, [(deleted old line, its place in the new file)], old path or None)}.
+    Deleted lines are listed for hunks that only delete: a replaced line is an added line already."""
+    p = project
+    roots = [p.repo_path(JAVA_ROOT.rstrip("/")), p.repo_path(RESOURCES_ROOT.rstrip("/"))]
+    rng = [base, head] if head else [base]
+    status = git(p.root, "diff", "-M", "-z", "--name-status", "--no-ext-diff", *rng, "--", *roots) or ""
+    parts, olds, result = status.split("\0"), {}, {}
+    i = 0
+    while i < len(parts) - 1:
+        code = parts[i]
+        if code.startswith(("R", "C")):
+            olds[parts[i + 2]] = parts[i + 1]
+            i += 3
+        else:
+            i += 2
+    diff = git(p.root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", *rng, "--", *roots) or ""
+    current = None
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[4:]
+            current = path[2:] if path.startswith("b/") else None
+            if current is not None:
+                result.setdefault(current, (set(), [], olds.get(current)))
+        elif line.startswith("@@") and current is not None:
+            m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            old_start = int(m.group(1))
+            removed = int(m.group(2)) if m.group(2) is not None else 1
+            start = int(m.group(3))
+            count = int(m.group(4)) if m.group(4) is not None else 1
+            result[current][0].update(range(start, start + count))
+            if removed and not count:
+                result[current][1].extend((old, max(start, 1)) for old in range(old_start, old_start + removed))
+    if not head:
+        untracked = git(p.root, "ls-files", "-z", "--others", "--exclude-standard", "--", *roots) or ""
+        for path in untracked.split("\0"):
+            if path:
+                text = Tree(p).read(p.rel(path)) or ""
+                result[path] = (set(range(1, text.count("\n") + 2)), [], None)
+    return {p.rel(path): v for path, v in result.items() if (not p.module or path.startswith(p.module + "/"))
+            and scanned(p.rel(path))}
+
+
+# ------------------------------------------------------------------------------------------------ Java model
+
+def line_starts(text):
+    return [0] + [m.end() for m in re.finditer("\n", text)]
+
+
+def mask_java(raw):
+    """Comments and literals become spaces (offsets and newlines kept); the string literals are returned apart."""
+    out, literals, i, n = list(raw), [], 0, len(raw)
+
+    def blank(a, b):
+        for k in range(a, b):
+            if raw[k] != "\n":
+                out[k] = " "
+    while i < n:
+        c = raw[i]
+        if raw.startswith("//", i):
+            j = raw.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif raw.startswith("/*", i):
+            j = raw.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+        elif raw.startswith('"""', i):
+            j = i + 3
+            while j < n and not raw.startswith('"""', j):
+                j += 2 if raw[j] == "\\" else 1
+            end = min(n, j + 3)
+            literals.append((i + 3, min(j, n)))
+            blank(i, end)
+            i = end
+        elif c in "\"'":
+            j = i + 1
+            while j < n and raw[j] != c and raw[j] != "\n":
+                j += 2 if raw[j] == "\\" else 1
+            end = min(n, j + 1)
+            if c == '"':
+                literals.append((i + 1, min(j, n)))
+            blank(i, end)
+            i = end
+        else:
+            i += 1
+    return "".join(out), literals
+
+
+TYPE_RE = re.compile(r"(?<![\w$.])(@\s*interface|class|interface|enum|record)\s+([A-Za-z_$][\w$]*)")
+METHOD_RE = re.compile(r"([A-Za-z_$][\w$]*)\s*\((?:[^()]|\([^()]*\))*\)\s*(?:throws\s+[\w$.,\s<>?]+)?$")
+NOT_METHODS = frozenset({"if", "for", "while", "switch", "catch", "synchronized", "try", "do", "else", "return",
+                         "new", "throw", "case", "default", "yield", "assert"})
+
+
+def without_parens(text):
+    prev = None
+    while prev != text:
+        prev, text = text, re.sub(r"\([^()]*\)", "()", text)
+    return text
+
+
+class JavaFile:
+    """Types, methods and type-level statements of one Java source, by brace structure (no type resolution)."""
+
+    def __init__(self, raw):
+        self.raw = raw
+        self.masked, self.literals = mask_java(raw)
+        self.starts = line_starts(raw)
+        self.lines = raw.split("\n")
+        self.masked_lines = self.masked.split("\n")
+        pkg = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", self.masked)
+        self.package = pkg.group(1) if pkg else ""
+        self.types, self.methods, self.statements = [], [], []
+        self._parse()
+
+    def line(self, offset):
+        return bisect.bisect_right(self.starts, offset)
+
+    def _first_code(self, a, b):
+        m = re.search(r"\S", self.masked[a:b])
+        return a + m.start() if m else b
+
+    def _classify(self, header, parent, start):
+        hstart = self._first_code(start, start + len(header))
+        m = TYPE_RE.search(header)
+        if m and not re.search(r"\bnew\s", header[:m.start()]):
+            keyword = "interface" if m.group(1).startswith("@") else m.group(1)
+            return {"kind": "type", "keyword": keyword, "name": m.group(2), "hstart": hstart,
+                    "header": header, "outer": parent}
+        if parent is None or parent["kind"] != "type":
+            return {"kind": "block"}
+        flat = without_parens(header).strip()
+        if "->" in flat:
+            return {"kind": "method", "name": "<lambda>", "hstart": hstart, "type": parent}
+        if "=" in flat:
+            return {"kind": "block"}
+        h = header.strip()
+        mm = METHOD_RE.search(h)
+        if mm and mm.group(1) not in NOT_METHODS and not re.search(r"\bnew\s+[\w$.<>?,\s]*$", h[:mm.start(1)]):
+            return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header}
+        words = re.sub(r"@[\w$.]+(?:\s*\(\))?", " ", flat).split()
+        if parent.get("keyword") == "record" and words and words[-1] == parent["name"]:
+            return {"kind": "method", "name": "<init>", "hstart": hstart, "type": parent, "header": header}
+        if words in ([], ["static"]):
+            return {"kind": "method", "name": "<clinit>" if words else "<init>", "hstart": hstart, "type": parent,
+                    "header": header}
+        return {"kind": "block"}
+
+    def _parse(self):
+        stack, boundary, paren = [], 0, 0
+        for i, ch in enumerate(self.masked):
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren = max(0, paren - 1)
+            elif ch == "{":
+                parent = stack[-1] if stack else None
+                if paren > 0 or (parent is not None and parent["kind"] != "type"):
+                    node = {"kind": "block"}
+                else:
+                    node = self._classify(self.masked[boundary:i], parent, boundary)
+                node["open"] = i
+                stack.append(node)
+                if paren == 0:
+                    boundary = i + 1
+            elif ch == "}":
+                if stack:
+                    node = stack.pop()
+                    node["close"] = i
+                    if node["kind"] == "type":
+                        self.types.append(node)
+                    elif node["kind"] == "method":
+                        self.methods.append(node)
+                if paren == 0:
+                    boundary = i + 1
+            elif ch == ";" and paren == 0:
+                parent = stack[-1] if stack else None
+                if parent is not None and parent["kind"] == "type":
+                    self.statements.append({"start": self._first_code(boundary, i), "end": i, "type": parent})
+                boundary = i + 1
+        for node in self.types + self.methods:
+            node["hline"] = self.line(node["hstart"])
+            node["oline"] = self.line(node["open"])
+            node["cline"] = self.line(node["close"])
+        for node in self.types:
+            chain, outer = [node["name"]], node["outer"]
+            while outer is not None:
+                chain.insert(0, outer["name"])
+                outer = outer["outer"]
+            node["binary"] = (self.package + "." if self.package else "") + "$".join(chain)
+            node["simple"] = node["name"]
+        for st in self.statements:
+            st["line"] = self.line(st["start"])
+        self.types.sort(key=lambda t: t["open"])
+        self.methods.sort(key=lambda m: m["open"])
+
+    def method_at(self, line):
+        """The innermost method whose header or body holds the line."""
+        found = None
+        for m in self.methods:
+            if m["hline"] <= line <= m["cline"]:
+                if found is None or m["hline"] >= found["hline"]:
+                    found = m
+        return found
+
+    def type_at(self, line):
+        found = None
+        for t in self.types:
+            if t["hline"] <= line <= t["cline"]:
+                if found is None or t["hline"] >= found["hline"]:
+                    found = t
+        return found
+
+    def is_import(self, line):
+        return re.match(r"\s*(?:import|package)\s", self.masked_lines[line - 1]) is not None
+
+    def in_comment(self, offset):
+        """A project's trigger may match a string literal (SQL), never a comment."""
+        return self.masked[offset] != self.raw[offset] and not any(a <= offset < b for a, b in self.literals)
+
+    def field_types(self, type_node):
+        """{field name: declared simple type} of a type's own fields (and a record's components)."""
+        fields = {}
+        for st in self.statements:
+            if st["type"] is type_node:
+                text = without_parens(self.masked[st["start"]:st["end"]])
+                m = re.search(r"([\w$.]+)\s*(?:<[^=;]*>)?\s+([a-z_$][\w$]*)\s*(?:=|$)", text.strip())
+                if m and "(" not in text.split("=")[0]:
+                    fields[m.group(2)] = m.group(1).split(".")[-1]
+        if type_node.get("keyword") == "record":
+            for ctype, name, _ in self.record_components(type_node):
+                fields[name] = ctype.split(".")[-1]
+        return fields
+
+    def record_components(self, type_node):
+        """[(type, name, line)] of a record header."""
+        header_start = type_node["hstart"]
+        text = self.masked[header_start:type_node["open"]]
+        m = re.search(r"\brecord\s+[\w$]+\s*(?:<[^>]*>)?\s*\(", text)
+        if not m:
+            return []
+        start = header_start + m.end()
+        depth, end = 1, start
+        while end < len(self.masked) and depth:
+            depth += {"(": 1, ")": -1}.get(self.masked[end], 0)
+            end += 1
+        comps, pos, depth, angle = [], start, 0, 0
+        for k in range(start, end):
+            ch = self.masked[k]
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            angle += {"<": 1, ">": -1}.get(ch, 0)
+            if (ch == "," and depth == 0 and angle == 0) or k == end - 1:
+                part = re.sub(r"@[\w$.]+(?:\s*\([^)]*\))?", " ", self.masked[pos:k]).strip()
+                mm = re.match(r"(.+?)\s+([\w$]+)$", part)
+                if mm:
+                    comps.append((mm.group(1).strip(), mm.group(2), self.line(pos + len(self.masked[pos:k]) -
+                                                                              len(self.masked[pos:k].lstrip()))))
+                pos = k + 1
+        return comps
+
+    def sql_texts(self):
+        """[(sql text, raw offset of each character)] of string literals joined by +."""
+        groups, current = [], None
+        for a, b in self.literals:
+            if current is not None and re.fullmatch(r"\s*\+\s*", self.masked[current[2]:a - 1]):
+                current[0].append(self.raw[a:b])
+                current[1].extend(range(a, b))
+                current[2] = b + 1
+            else:
+                current = [[self.raw[a:b]], list(range(a, b)), b + 1]
+                groups.append(current)
+        return [("".join(parts), offsets) for parts, offsets, _ in groups]
+
+
+# ------------------------------------------------------------------------------------------------ triggers
+
+def mask_sql(text):
+    out = list(text)
+    for m in re.finditer(r"--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'", text, re.S):
+        for k in range(m.start(), m.end()):
+            if out[k] != "\n":
+                out[k] = " "
+    return "".join(out)
+
+
+QUALIFIER = r"(?:[A-Za-z_$][\w$]*\s*\.\s*)*"  # a package or an outer type before a simple name
+
+
+def annotation(names):
+    """An annotation by its simple names, imported or written with its package: @Tx and @org.example.Tx."""
+    return rf"@\s*{QUALIFIER}(?:{names})\b"
+
+
+def plain(text):
+    """The label of a match: one line, without package qualifiers (@org.example.Tx -> @Tx)."""
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"(?<![\w$.])(?:[a-z_$][\w$]*\s?\.\s?)+(?=[A-Z])", "", text)
+
+
+LIMITED_TYPE = (r"(?:NUMERIC|DECIMAL|NUMBER)\s*\(\s*\d+\s*(?:,\s*\d+\s*)?\)|"
+                r"(?:N?VARCHAR2?|CHARACTER\s+VARYING|N?CHAR)\s*\(\s*\d+\s*\)")
+SQL_RULES = (
+    ("risk-storage", re.compile(LIMITED_TYPE, re.I), None),
+    ("risk-order", re.compile(r"\bORDER\s+BY\b|\bLIMIT\s+1\b|\bFETCH\s+FIRST\b", re.I), None),
+    ("risk-race", re.compile(r"\bSET\s+(\w+)\s*=\s*\1\s*[-+]|\bFOR\s+UPDATE\b|\bversion\s*=\s*[?:]", re.I), None),
+    ("risk-replay", re.compile(r"\bUNIQUE\b|\bidempoten\w*", re.I), None),
+    ("risk-infra-errors", re.compile(r"\bUNIQUE\b|\bCHECK\s*\(|\bFOREIGN\s+KEY\b|\bREFERENCES\b|\bFOR\s+UPDATE\b",
+                                     re.I), None),
+)
+CODE_RULES = (
+    ("risk-storage", re.compile(annotation("Column") + r"\s*\((?:[^()]|\([^()]*\))*\b(?:length|precision)\s*=")),
+    ("risk-input-cost", re.compile(rf"\bnew\s+{QUALIFIER}BigDecimal\s*\(|\bBigInteger\b|"
+                                   r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|"
+                                   r"YearMonth|Duration|Period)\.parse\s*\(|"
+                                   r"\bPattern\.compile\s*\(")),
+    ("risk-order", re.compile(r"\.findFirst\s*\(\s*\)|\.sorted\s*\(|\bComparator\b|\bPageable\b|"
+                              r"\bCollections\.(?:min|max)\s*\(|"
+                              r"\.(?:min|max)\s*\(\s*(?:Comparator\b|[\w$.]+::|\([^()]*\)\s*->|[a-z][\w$]*\s*->)")),
+    ("risk-race", re.compile(annotation("Version") + r"|\bversion\w*\s*\(\s*\)\s*[!=]=|"
+                                                  r"[!=]=\s*[\w$.]*version\w*\s*\(\s*\)")),
+    ("risk-replay", re.compile(r"\b\w*[Ii]dempoten\w*|" + annotation("RabbitListener|KafkaListener"))),
+    ("risk-infra-errors", re.compile(annotation("ExceptionHandler|RestControllerAdvice|ControllerAdvice") + r"|"
+                                     r"\b(?:RestClient|WebClient|RestTemplate|HttpClient)\b")),
+    ("risk-time", re.compile(r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|Year|"
+                             r"YearMonth)\.now\s*\(|\bClock\b|\bZoneId\b|\bDuration\b|\bPeriod\b|"
+                             r"\bSystem\.currentTimeMillis\s*\(")),
+    ("risk-money", re.compile(r"\bBigDecimal\b|\bRoundingMode\b|\.setScale\s*\(")),
+    ("risk-state", re.compile(r"\benum\s+\w*(?:Status|State)\b|\b(?:set|with)(?:Status|State)\s*\(|"
+                              r"\b(?!Http)(?!Response)[A-Z]\w*(?:Status|State)\.[A-Z][A-Z0-9_]*\b")),
+)
+PROPS_RULES = (
+    ("risk-infra-errors", re.compile(r"^\s*spring\.datasource\.|^\s*datasource\s*:")),
+)
+REPO_TYPE = re.compile(r"(?:Repository|Repo|Dao|DAO|JdbcTemplate|JdbcOperations|JdbcClient|EntityManager|Store)$")
+WRITE_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*(save|saveAll|saveAndFlush|insert\w*|update\w*|delete\w*|"
+                        r"persist|merge|batchUpdate|upsert\w*|store\w*)\s*\(")
+READ_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*(find\w*|get\w*|load\w*|read\w*|select\w*|fetch\w*|lock\w*|"
+                       r"query\w*|exists\w*)\s*\(")
+ANY_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*([a-z][\w$]*)\s*\(")
+LIST_QUERY = re.compile(r"\.\s*(?:query|queryForList|queryForStream)\s*\(|\.\s*list\s*\(\s*\)|\.\s*findAll\s*\(\s*\)")
+BOUNDED_SQL = re.compile(r"\bLIMIT\b|\bFETCH\s+(?:FIRST|NEXT)\b|\bOFFSET\b|\bCOUNT\s*\(", re.I)
+MAPPING = re.compile(annotation("(?:Get|Post|Put|Patch|Delete|Request)Mapping"))
+CONTROLLER = re.compile(annotation("RestController|Controller"))
+SQL_LIKE = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|MERGE|FROM|WHERE|ORDER\s+BY|JOIN|VALUES|"
+                      r"LIMIT|RETURNING)\b|(?i:\b(?:select\s+[\w*]|insert\s+into|delete\s+from|order\s+by)\b)")
+
+
+class Trigger(dict):
+    pass
+
+
+def trigger(cls, rel, line, label, kind, method=None):
+    t = Trigger(**{"class": cls, "path": rel, "line": line, "trigger": label, "kind": kind})
+    if method is not None:
+        t["method"] = method["name"]
+        t["range"] = [method["oline"], method["cline"]]
+        t["decl"] = [method["hline"], method["cline"]]
+    return t
+
+
+def code_kind(jf, line):
+    """The kind of a trigger in Java code at the line, with its method."""
+    m = jf.method_at(line)
+    if m is None:
+        return DECL, None
+    if line < m["oline"] or (line == m["oline"] and m["oline"] != m["cline"] and
+                             not jf.masked_lines[line - 1][jf.masked_lines[line - 1].find("{") + 1:].strip()):
+        return METHOD, m
+    return JAVA, m
+
+
+def schema_columns(texts):
+    """{table: {column: type}} of the columns with a precision or a length, from CREATE TABLE and ALTER TABLE."""
+    tables = {}
+    for text in texts:
+        sql = mask_sql(text)
+        for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w.\"]+)\s*\(", sql, re.I):
+            depth, k = 1, m.end()
+            while k < len(sql) and depth:
+                depth += {"(": 1, ")": -1}.get(sql[k], 0)
+                k += 1
+            body = sql[m.end():k - 1]
+            table = m.group(1).strip('"').split(".")[-1].lower()
+            for col in re.finditer(r"(?:^|,)\s*\"?(\w+)\"?\s+(" + LIMITED_TYPE + ")", body, re.I | re.M):
+                tables.setdefault(table, {})[col.group(1).lower()] = re.sub(r"\s+", "", col.group(2)).upper()
+        for m in re.finditer(r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w.\"]+)\s+ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+"
+                             r"EXISTS\s+)?\"?(\w+)\"?\s+(" + LIMITED_TYPE + ")", sql, re.I):
+            table = m.group(1).strip('"').split(".")[-1].lower()
+            tables.setdefault(table, {})[m.group(2).lower()] = re.sub(r"\s+", "", m.group(3)).upper()
+    return tables
+
+
+def written_columns(sql):
+    """[(offset, table, [columns])] of INSERT INTO t (cols) and UPDATE t SET col = ..."""
+    found = []
+    for m in re.finditer(r"\bINSERT\s+INTO\s+([\w.\"]+)\s*\(([^)]*)\)", sql, re.I):
+        cols = [c.strip().strip('"').lower() for c in m.group(2).split(",")]
+        found.append((m.start(), m.group(1).strip('"').split(".")[-1].lower(), cols))
+    for m in re.finditer(r"\bUPDATE\s+([\w.\"]+)\s+SET\s+(.*?)(?:\bWHERE\b|$)", sql, re.I | re.S):
+        cols = [c.lower() for c in re.findall(r"(?:^|,)\s*\"?(\w+)\"?\s*=", m.group(2))]
+        found.append((m.start(), m.group(1).strip('"').split(".")[-1].lower(), cols))
+    return found
+
+
+def request_body_types(java_files):
+    """Simple names of the types controllers take as @RequestBody."""
+    names = set()
+    for jf in java_files:
+        for m in re.finditer(annotation("RequestBody") + r"(?:\s*\(\s*\))?\s+(?:@[\w$.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s+)*"
+                             r"(?:final\s+)?([\w$.]+)", jf.masked):
+            names.add(m.group(1).split(".")[-1])
+    return names
+
+
+def scan_java(rel, jf, ctx):
+    found = []
+    for cls, rule in CODE_RULES:
+        for m in rule.finditer(jf.masked):
+            line = jf.line(m.start())
+            if jf.is_import(line):
+                continue
+            kind, method = code_kind(jf, line)
+            found.append(trigger(cls, rel, line, plain(m.group(0)), kind, method))
+    for text, offsets in jf.sql_texts():
+        if not SQL_LIKE.search(text):
+            continue
+        masked = mask_sql(text)
+        hits = [(cls, m.start(), re.sub(r"\s+", " ", m.group(0)).strip()) for cls, rule, _ in SQL_RULES
+                for m in rule.finditer(masked)]
+        for off, table, cols in written_columns(masked):
+            limited = [c for c in cols if c in ctx["columns"].get(table, {})]
+            if limited:
+                hits.append(("risk-storage", off, f"{table}.{limited[0]} {ctx['columns'][table][limited[0]]}"))
+        for cls, off, label in hits:
+            line = jf.line(offsets[min(off, len(offsets) - 1)])
+            kind, method = code_kind(jf, line)
+            found.append(trigger(cls, rel, line, label, SQL if kind == DECL else kind, method))
+    for cls, rule, source in ctx["custom"]:
+        for m in rule.finditer(jf.raw):
+            line = jf.line(m.start())
+            if jf.is_import(line) or jf.in_comment(m.start()):
+                continue
+            kind, method = code_kind(jf, line)
+            found.append(trigger(cls, rel, line, f"risks.properties: {source}", kind, method))
+    found += method_triggers(rel, jf)
+    found += request_field_triggers(rel, jf, ctx)
+    found += volume_triggers(rel, jf)
+    return found
+
+
+def method_triggers(rel, jf):
+    """risk-atomicity and risk-race: what a method body does with the repositories of its type."""
+    found = []
+    for m in jf.methods:
+        if m["name"] == "<lambda>":
+            continue
+        repos = {name for name, t in jf.field_types(m["type"]).items() if REPO_TYPE.search(t)}
+        body = jf.masked[m["open"]:m["close"]]
+        writes = [w for w in WRITE_CALL.finditer(body) if w.group(1) in repos]
+        header = jf.masked[m["hstart"]:m["open"]]
+        name_line = jf.line(m["hstart"] + header.rfind(m["name"])) if m["name"] in header else m["hline"]
+        if len(writes) >= 2:
+            found.append(trigger("risk-atomicity", rel, name_line, f"{m['name']}: {len(writes)} записи", METHOD, m))
+        tx = re.search(annotation("Transactional"), header)
+        if tx and writes:
+            found.append(trigger("risk-atomicity", rel, jf.line(m["hstart"] + tx.start()),
+                                 "@Transactional с записью", METHOD, m))
+        read_by = {r.group(1) for r in READ_CALL.finditer(body) if r.group(1) in repos}
+        both = sorted({w.group(1) for w in writes} & read_by)
+        if both:
+            found.append(trigger("risk-race", rel, name_line, f"{m['name']}: чтение и запись {both[0]}", METHOD, m))
+    return found
+
+
+def request_field_triggers(rel, jf, ctx):
+    found = []
+    for t in jf.types:
+        if t["simple"] not in ctx["request_types"] and not t["simple"].endswith("Request"):
+            continue
+        fields = jf.record_components(t) if t["keyword"] == "record" else []
+        for st in jf.statements:
+            if st["type"] is t:
+                text = without_parens(jf.masked[st["start"]:st["end"]]).strip()
+                mm = re.match(r"(?:(?:private|public|protected|final)\s+)*(.+?)\s+([\w$]+)$", text)
+                if mm:
+                    fields.append((mm.group(1), mm.group(2), st["line"]))
+        for ftype, name, line in fields:
+            if re.search(r"\b(?:BigDecimal|BigInteger|List|Set|Collection|Map)\b|\[\]", ftype):
+                found.append(trigger("risk-input-cost", rel, line, f"поле запроса {t['simple']}.{name}: {ftype}", DECL))
+    return found
+
+
+def volume_triggers(rel, jf):
+    found = []
+    for t in jf.types:
+        if t["keyword"] != "interface":
+            continue
+        for st in jf.statements:
+            if st["type"] is t:
+                text = jf.masked[st["start"]:st["end"]]
+                m = re.search(r"\b(?:List|Collection|Set|Stream|Iterable)\s*<.*>\s+([\w$]+)\s*\((.*)\)\s*$", text, re.S)
+                if m and not re.search(r"\b(?:Pageable|Limit|ScrollPosition)\b", m.group(2)):
+                    found.append(trigger("risk-volume", rel, st["line"], f"{m.group(1)}: список без предела", DECL))
+    constants = {m.group(1): m.group(2) for m in re.finditer(r"\b([A-Z][A-Z0-9_]*)\s*=\s*([^;]+);", jf.raw)}
+    for m in jf.methods:
+        repos = {name for name, t in jf.field_types(m["type"]).items() if REPO_TYPE.search(t)}
+        body_start = m["open"]
+        body = jf.masked[body_start:m["close"]]
+        for q in LIST_QUERY.finditer(body):
+            stmt_end = body.find(";", q.end())
+            stmt_start = max(body.rfind(";", 0, q.start()), body.rfind("{", 0, q.start())) + 1
+            raw_stmt = jf.raw[body_start + stmt_start:body_start + (stmt_end if stmt_end >= 0 else len(body))]
+            sql = raw_stmt + " " + " ".join(constants.get(name, "") for name in re.findall(r"\b[A-Z][A-Z0-9_]+\b",
+                                                                                          raw_stmt))
+            if BOUNDED_SQL.search(sql) or re.search(r"\.\s*(?:findFirst|optional|single)\s*\(", raw_stmt):
+                continue
+            line = jf.line(body_start + q.start())
+            found.append(trigger("risk-volume", rel, line, "выборка списка без предела", JAVA, m))
+        for loop in re.finditer(r"\b(?:for|while)\s*\(|\.forEach\s*\(", body):
+            end = loop_end(body, loop.end())
+            for call in ANY_CALL.finditer(body, loop.end(), end):
+                if call.group(1) in repos:
+                    line = jf.line(body_start + call.start())
+                    found.append(trigger("risk-volume", rel, line, f"{call.group(1)}.{call.group(2)} в цикле", JAVA, m))
+    return found
+
+
+def loop_end(body, pos):
+    """The end of the loop whose header was opened at pos: its block, or its statement."""
+    depth, k = 1, pos
+    while k < len(body) and depth:
+        depth += {"(": 1, ")": -1}.get(body[k], 0)
+        k += 1
+    rest = re.match(r"\s*\{", body[k:])
+    if rest:
+        k += rest.end()
+        depth = 1
+        while k < len(body) and depth:
+            depth += {"{": 1, "}": -1}.get(body[k], 0)
+            k += 1
+        return k
+    end = body.find(";", k)
+    return len(body) if end < 0 else end
+
+
+def scan_resource(rel, text, ctx):
+    found = []
+    if rel.endswith(".sql"):
+        sql = mask_sql(text)
+        starts = line_starts(text)
+        for cls, rule, _ in SQL_RULES:
+            for m in rule.finditer(sql):
+                found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
+                                     re.sub(r"\s+", " ", m.group(0)).strip(), SQL))
+        for cls, rule, source in ctx["custom"]:
+            for m in rule.finditer(text):
+                found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
+                                     f"risks.properties: {source}", SQL))
+        return found
+    for n, line in enumerate(text.split("\n"), 1):
+        if re.match(r"\s*[#!]", line):
+            continue
+        for cls, rule in PROPS_RULES:
+            m = rule.search(line)
+            if m:
+                found.append(trigger(cls, rel, n, line.split("=")[0].split(":")[0].strip(), PROPS))
+        for cls, rule, source in ctx["custom"]:
+            if rule.search(line):
+                found.append(trigger(cls, rel, n, f"risks.properties: {source}", PROPS))
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ the contract
+
+def contract_triggers(project, tree, base, changes, java_files):
+    """risk-contract: a change to what was already in the base - a controller method, a request or response type of
+    the web package, a column of an existing table - and any @JsonProperty."""
+    found = []
+    base_tree = Tree(project, base)
+    web_packages = {jf.package for jf in java_files.values() if CONTROLLER.search(jf.masked)}
+    for rel, (added, deleted, old) in sorted(changes.items()):
+        jf = java_files.get(rel)
+        if jf is None:
+            continue
+        for line in sorted(added):
+            if line <= len(jf.masked_lines) and re.search(annotation("JsonProperty"), jf.masked_lines[line - 1]):
+                found.append(trigger("risk-contract", rel, line, "@JsonProperty", DECL))
+        if jf.package not in web_packages:
+            continue
+        before = base_tree.read(project.rel(old) if old else rel)
+        if before is None:
+            continue
+        bf = JavaFile(before)
+        old_types = {t["binary"] for t in bf.types}
+        old_methods = {(m["type"]["binary"], m["name"]) for m in bf.methods if m["name"] != "<lambda>"}
+        new_methods = {(m["type"]["binary"], m["name"]): m for m in jf.methods if m["name"] != "<lambda>"}
+        new_types = {t["binary"]: t for t in jf.types}
+        places = [(line, jf.method_at(line), jf.type_at(line)) for line in sorted(added)
+                  if line <= len(jf.masked_lines) and jf.masked_lines[line - 1].strip()]
+        for old_line, at_line in deleted:
+            if old_line <= len(bf.masked_lines) and bf.masked_lines[old_line - 1].strip():
+                om, ot = bf.method_at(old_line), bf.type_at(old_line)
+                places.append((at_line, om and new_methods.get((om["type"]["binary"], om["name"])),
+                               ot and new_types.get(ot["binary"])))
+        seen = set()
+        for line, m, t in sorted(places, key=lambda p: p[0]):
+            if m is not None and m["name"] != "<lambda>":
+                if (m["type"]["binary"], m["name"]) not in old_methods:
+                    continue
+                key = ("m", m["type"]["binary"], m["name"])
+                label = f"метод {m['type']['simple']}#{m['name']} был в базе"
+                kind, at = METHOD, m
+            else:
+                if t is None or t["binary"] not in old_types:
+                    continue
+                key = ("t", t["binary"])
+                label = f"{t['keyword']} {t['simple']} был в базе"
+                kind, at = DECL, None
+            if key not in seen:
+                seen.add(key)
+                found.append(trigger("risk-contract", rel, line, label, kind, at))
+    old_sql = [base_tree.read(r) or "" for r in base_tree.files() if r.endswith(".sql")]
+    old_tables = set(schema_columns(old_sql)) | {m.group(1).strip('"').split(".")[-1].lower() for text in old_sql
+                                                  for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
+                                                                       r"([\w.\"]+)", mask_sql(text), re.I)}
+    for rel, (added, deleted, _) in sorted(changes.items()):
+        if not rel.endswith(".sql"):
+            continue
+        text = tree.read(rel) or ""
+        sql = mask_sql(text)
+        starts = line_starts(text)
+        spans = []
+        for m in re.finditer(r"\b(?:CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?|ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?)"
+                             r"([\w.\"]+)", sql, re.I):
+            end = sql.find(";", m.end())
+            spans.append((bisect.bisect_right(starts, m.start()),
+                          bisect.bisect_right(starts, end if end >= 0 else len(sql)),
+                          m.group(1).strip('"').split(".")[-1].lower()))
+        seen = set()
+        for line in sorted(added | {at for _, at in deleted}):
+            for first, last, table in spans:
+                if first <= line <= last and table in old_tables and table not in seen:
+                    seen.add(table)
+                    found.append(trigger("risk-contract", rel, line, f"таблица {table} была в базе", SQL))
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ the map
+
+def build_map(project, base=None, head=None, everything=False):
+    """The triggers (sorted, deduplicated) and the probe scope of the build: everything, or the change since base."""
+    tree = Tree(project, head)
+    files = tree.files()
+    texts = {rel: tree.read(rel) for rel in files}
+    texts = {rel: text for rel, text in texts.items() if text is not None}
+    java_files = {rel: JavaFile(text) for rel, text in texts.items() if rel.endswith(".java")}
+    ctx = {"columns": schema_columns([t for r, t in texts.items() if r.endswith(".sql")]),
+           "custom": project.custom_triggers(), "request_types": request_body_types(java_files.values())}
+    changes = None if everything else changed_lines(project, base, head)
+    triggers = []
+    for rel in files:
+        if rel not in texts or (changes is not None and rel not in changes):
+            continue
+        found = scan_java(rel, java_files[rel], ctx) if rel in java_files else scan_resource(rel, texts[rel], ctx)
+        if changes is not None:
+            touched = changes[rel][0] | {at for _, at in changes[rel][1]}
+            found = [t for t in found if t["line"] in changes[rel][0] or
+                     (t["kind"] == METHOD and any(t["decl"][0] <= n <= t["decl"][1] for n in touched))]
+        triggers += found
+    if changes is not None:
+        triggers += contract_triggers(project, tree, base, changes, java_files)
+    unique = {}
+    for t in triggers:
+        unique.setdefault((t["class"], t["path"], t["line"], t["trigger"]), t)
+    ordered = sorted(unique.values(), key=lambda t: (CLASS_ORDER[t["class"]], t["path"], t["line"], t["trigger"]))
+    return ordered, probe_scope(java_files, ctx, changes)
+
+
+def probe_scope(java_files, ctx, changes):
+    """What riskProbes probes: controller methods and request body types whose declaration lines the diff touched."""
+    if changes is None:
+        return ["all"]
+    scope = set()
+    for rel, jf in java_files.items():
+        if rel not in changes:
+            continue
+        touched = changes[rel][0] | {at for _, at in changes[rel][1]}
+        hit = lambda a, b: any(a <= n <= b for n in touched)
+        for t in jf.types:
+            if t["simple"] in ctx["request_types"] and hit(t["hline"], t["cline"]):
+                scope.add(f"type {t['binary']}")
+            if not CONTROLLER.search(t["header"]):
+                continue
+            header_touched = hit(t["hline"], t["oline"])
+            for m in jf.methods:
+                if m["type"] is t and MAPPING.search(m.get("header", "")) and (header_touched or
+                                                                              hit(m["hline"], m["cline"])):
+                    scope.add(f"method {t['binary']}#{m['name']}")
+    return sorted(scope)
+
+
+def markdown(triggers):
+    rows = ["| Класс | Место | Триггер |", "|---|---|---|"]
+    rows += [f"| `{t['class']}` | `{t['path']}:{t['line']}` | {t['trigger'].replace('|', '/')} |" for t in triggers]
+    return "\n".join(rows)
+
+
+def write_json(path, payload):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def run_map(args, project):
+    base = None
+    if not args.all:
+        ref = args.base or project.settings.get("baseRef") or "origin/main"
+        base = merge_base(project, ref)
+    triggers, scope = build_map(project, base=base, everything=args.all)
+    where = "all the code" if args.all else f"changed since {base[:12]}"
+    out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
+    write_json(out, {"base": base, "scope": "all" if args.all else "changed", "module": project.module,
+                     "triggers": triggers})
+    if args.declarations:
+        os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
+        with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(line + "\n" for line in scope))
+    if not triggers:
+        print(f"risk_map: nothing to check ({where})")
+        return 0
+    print(markdown(triggers))
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    print(f"risk_map: {len(triggers)} triggers in {len(classes)} classes ({where}): {', '.join(classes)}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--base", help="the ref the change is measured from (default: baseRef of gauntlet.properties)")
+    ap.add_argument("--all", action="store_true", help="all the code instead of the change")
+    ap.add_argument("--module", help="the build directory under the repository root (default: the current one)")
+    ap.add_argument("--out", help="where the JSON map goes (default: build/gauntlet/risk-map.json of the build)")
+    ap.add_argument("--declarations", help="where the probe scope goes (riskProbes)")
+    args = ap.parse_args(argv)
+    try:
+        if args.all and args.base:
+            raise UsageError("--all and --base exclude each other")
+        return run_map(args, Project(args.module))
+    except UsageError as e:
+        print(f"risk_map: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/risk_map.py =====
 
 ===== BEGIN FILE gauntlet/tools/symbol_map.py =====
 #!/usr/bin/env python3

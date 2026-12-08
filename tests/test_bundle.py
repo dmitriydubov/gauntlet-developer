@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 99)
+        self.assertEqual(len(self.manifest), 100)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):

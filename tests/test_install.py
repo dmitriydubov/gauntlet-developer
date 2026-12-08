@@ -111,6 +111,7 @@ class FreshInstall(InstallCase):
         self.assertTrue(os.access(p.path("gauntlet/tools/prose_check.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/symbol_map.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/docs_registry.py"), os.X_OK))
+        self.assertTrue(os.access(p.path("gauntlet/tools/risk_map.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/report_check.py"), os.X_OK))
         self.assertIn("Bash(python3 gauntlet/tools/symbol_map.py:*)", s["permissions"]["allow"])
         self.assertIn("Bash(python3 gauntlet/tools/docs_registry.py:*)", s["permissions"]["allow"])
@@ -154,6 +155,15 @@ class FreshInstall(InstallCase):
         for rel in ("gauntlet/hooks/mode.sh", "gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
                     "gauntlet/REFACTOR.md", "gauntlet/prompts/task-card.md", "gauntlet/prompts/review.md",
                     "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md", "gauntlet/templates/CODEOWNERS"):
+            with self.subTest(missing=rel):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                os.remove(p.path(rel))
+                r = p.install()
+                self.assert_refused_before_any_change(p, r, f"{rel} is missing - incomplete kit unpack? Nothing was changed.")
+
+    def test_a_missing_file_of_5_1_is_refused_before_any_change(self):
+        # contract 14.5: the rules and the gates send the agent to the risk catalogue and the risk map
+        for rel in ("gauntlet/risks.md", "gauntlet/tools/risk_map.py"):
             with self.subTest(missing=rel):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 os.remove(p.path(rel))

@@ -63,8 +63,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
-- `gauntlet/INSTALL.md` (33595 байт)
-- `gauntlet/README.md` (206293 байт)
+- `gauntlet/INSTALL.md` (35002 байт)
+- `gauntlet/README.md` (206559 байт)
 - `gauntlet/REFACTOR.md` (5219 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7188 байт)
@@ -144,6 +144,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
+- `gauntlet/tools/kit_update.py` (8865 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48287 байт)
@@ -2217,15 +2218,25 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 ## Переход с 4.x
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
-- **Шаг 0 — владелец.** В ветке обновления замени файлы набора файлами бандла 5.0, как в установке 4.x (распаковка по
-  шапке бандла; конфиги `gauntlet/config/` проекта сохрани), и запусти `GAUNTLET_CODEOWNER=@<владелец> bash
-  gauntlet/install.sh` из терминала или из сессии облачной среды с `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`.
-  Скрипт заменяет хуки 4.x командами за проверкой режима без второй копии, строку `@gauntlet/CLAUDE.md` корневого
-  `CLAUDE.md` — строкой `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  Закоммить и запушь.
+- **Шаг 0 — владелец.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
+  `.claude/settings.json`, корневой `CLAUDE.md` и проектные правки файлов набора. В ветке обновления:
+  1. Распакуй во временные каталоги вне репозитория новый бандл (`<tmp>/new`) и бандл установленной ревизии
+     (`<tmp>/old`) — `gauntlet-kit-bundle.md` из `gauntlet-developer` на коммите этой ревизии; её называет PR прежней
+     установки. Распаковщик и `chmod` — по шапке бандла.
+  2. `python3 <tmp>/new/gauntlet/tools/kit_update.py --old <tmp>/old --new <tmp>/new --project .`: роли, настройки и
+     workflow ложатся в `gauntlet/claude/` и `gauntlet/ci/`, файл `gauntlet/`, равный файлу прежнего бандла,
+     заменяется, изменённый проектом — сливается трёхсторонне; оверлеи `gauntlet/config/<module>/` и существующий
+     `gauntlet/RULES.md` не пишутся. При конфликте скрипт отказывает со списком файлов, в проекте ничего не меняется.
+     Файлы, которых нет в новом бандле, он перечисляет, а не удаляет.
+  3. `GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` из терминала или из сессии облачной среды с
+     `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
+     второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
+     `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
+  4. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области,
-  проектные правки правил — перенеси в `gauntlet/RULES.md` (разделы 1 и 3; шаг 7). Сам `gauntlet/CLAUDE.md` — штатный
+  проектные правки правил — перенеси в `gauntlet/RULES.md` (разделы 1 и 3; шаг 7); прежний текст — `git show
+  <коммит до обновления>:gauntlet/CLAUDE.md`. Сам `gauntlet/CLAUDE.md` — штатный
   файл бандла: по нему работают режим `refactor` и адаптер Antigravity.
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
@@ -2303,7 +2314,9 @@ gauntlet/
                           пакетов, символов, вызовов и точек входа Java/Kotlin), docs_registry.py (Python 3 — read-only
                           сверка реестра фактов 4.2 verified-docs.md против версий сборки gauntletInfo/dependencies),
                           turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
-                          в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5)
+                          в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
+                          kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
+                          трёхсторонним слиянием; INSTALL.md, «Переход с 4.x»)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
                           gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
@@ -37650,6 +37663,201 @@ final class GherkinVerdict {
 }
 
 ===== END FILE gauntlet/tools/gherkin/GherkinVerdict.java =====
+
+===== BEGIN FILE gauntlet/tools/kit_update.py =====
+#!/usr/bin/env python3
+"""Updates an installed gauntlet kit to a new revision without overwriting what the project made its own.
+
+Run it from the new bundle, unpacked into a temporary directory outside the repository:
+
+    python3 <tmp>/new/gauntlet/tools/kit_update.py --old <unpacked bundle of the installed revision> \
+        --new <tmp>/new --project <repository>
+
+For every file of the new bundle:
+- .claude/settings.json and .claude/agents/* go to gauntlet/claude/..., .github/workflows/* to gauntlet/ci/...:
+  install.sh merges them into the project afterwards; the root CLAUDE.md of the bundle is a template and is not
+  copied (install.sh edits the project's import line);
+- a file under gauntlet/ that equals the file of the old bundle is replaced; one the project changed is merged three
+  ways (base: the old bundle, ours: the project, theirs: the new bundle); a conflict refuses the whole update;
+- project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md.
+Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
+
+Everything is prepared in a temporary directory first; the project changes only when no file conflicts.
+Needs Python 3 and git (git merge-file).
+"""
+import argparse
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+# a file of the new revision -> the name the same file had in the old one
+RENAMED = {}
+NEVER_WRITTEN = ("gauntlet/RULES.md",)
+
+
+def files(root):
+    found = []
+    for d, dirs, names in os.walk(root):
+        dirs[:] = [n for n in dirs if n != "__pycache__"]
+        for n in names:
+            found.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/"))
+    return sorted(found)
+
+
+def read(root, rel):
+    path = os.path.join(root, rel)
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def target_of(rel):
+    """Where a file of the bundle lands in the project before install.sh, or None for a file the update skips."""
+    if rel.startswith(".claude/"):
+        return "gauntlet/claude/" + rel[len(".claude/"):]
+    if rel.startswith(".github/workflows/"):
+        return "gauntlet/ci/" + rel[len(".github/workflows/"):]
+    if rel.startswith("gauntlet/"):
+        return rel
+    return None                                  # the root CLAUDE.md template
+
+
+def module_overlay(rel):
+    parts = rel.split("/")
+    return len(parts) > 3 and parts[:2] == ["gauntlet", "config"]
+
+
+def through_link(project, rel):
+    """True when rel or a directory on its way lies behind a symbolic link inside the project."""
+    path = project
+    for part in rel.split("/"):
+        path = os.path.join(path, part)
+        if os.path.islink(path):
+            return True
+    return False
+
+
+def merge(base, ours, theirs, rel, work):
+    """Three-way merge with git merge-file; returns the merged bytes, or None on a conflict."""
+    paths = []
+    for name, data in (("ours", ours), ("base", base), ("theirs", theirs)):
+        path = os.path.join(work, "merge-" + name)
+        with open(path, "wb") as f:
+            f.write(data)
+        paths.append(path)
+    r = subprocess.run(["git", "merge-file", "-p", "-L", "project " + rel, "-L", "installed kit", "-L", "new kit",
+                        *paths], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if r.returncode < 0 or r.returncode > 127:
+        sys.exit(f"git merge-file failed on {rel}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout if r.returncode == 0 else None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--old", required=True, help="unpacked bundle of the installed revision")
+    ap.add_argument("--new", required=True, help="unpacked bundle of the new revision")
+    ap.add_argument("--project", required=True, help="the repository with the installed kit")
+    args = ap.parse_args()
+    old, new, project = (os.path.abspath(p) for p in (args.old, args.new, args.project))
+    for name, root in (("--old", old), ("--new", new)):
+        if not os.path.isfile(os.path.join(root, "gauntlet", "install.sh")):
+            sys.exit(f"{name} {root}: not an unpacked bundle (no gauntlet/install.sh). Nothing was changed.")
+    if not os.path.isdir(os.path.join(project, "gauntlet")):
+        sys.exit(f"--project {project}: no installed kit (no gauntlet/). Nothing was changed.")
+    if shutil.which("git") is None:
+        sys.exit("git is not on PATH (kit_update.py merges with git merge-file). Nothing was changed.")
+
+    plan, report, conflicts = [], [], []        # plan: (target, bytes, mode)
+    work = tempfile.mkdtemp(prefix="gauntlet-kit-update-")
+    try:
+        for rel in files(new):
+            target = target_of(rel)
+            if target is None:
+                report.append(f"  skipped {rel} (the root CLAUDE.md is the project's; install.sh edits its import)")
+                continue
+            theirs = read(new, rel)
+            mode = stat.S_IMODE(os.stat(os.path.join(new, rel)).st_mode)
+            if through_link(project, target):
+                conflicts.append(f"{target}: lies behind a symbolic link")
+                continue
+            if module_overlay(target):
+                report.append(f"  kept   {target} (a module overlay is the project's)")
+                continue
+            ours_rel = target
+            if not os.path.lexists(os.path.join(project, target)) and RENAMED.get(target):
+                ours_rel = RENAMED[target]
+            ours = read(project, ours_rel)
+            if target in NEVER_WRITTEN and ours is not None:
+                report.append(f"  kept   {target} (the project's)")
+                continue
+            if os.path.lexists(os.path.join(project, ours_rel)) and ours is None:
+                conflicts.append(f"{ours_rel}: not a regular file")
+                continue
+            if ours is not None:
+                mode = stat.S_IMODE(os.stat(os.path.join(project, ours_rel)).st_mode)
+            base = read(old, rel)
+            if base is None and ours_rel != target:
+                base = read(old, ours_rel)
+            if ours is None:
+                plan.append((target, theirs, mode))
+                report.append(f"  added  {target}")
+            elif ours == theirs and ours_rel == target:
+                report.append(f"  kept   {target} (already current)")
+            elif target.startswith(("gauntlet/claude/", "gauntlet/ci/")) or ours == base:
+                plan.append((target, theirs, mode))
+                report.append(f"  replaced {target}" + (f" (was {ours_rel})" if ours_rel != target else ""))
+            elif base is None:
+                conflicts.append(f"{target}: the project has its own file, the installed kit had none")
+            else:
+                merged = merge(base, ours, theirs, target, work)
+                if merged is None:
+                    conflicts.append(f"{target}: the project's changes conflict with the new kit")
+                else:
+                    plan.append((target, merged, mode))
+                    report.append(f"  merged {target}" + (f" (from {ours_rel})" if ours_rel != target else ""))
+        if conflicts:
+            print("kit_update.py refused - nothing was changed:", file=sys.stderr)
+            for c in conflicts:
+                print("  conflict " + c, file=sys.stderr)
+            print("Resolve them in the project (or take the project's lines out of these files) and run again.",
+                  file=sys.stderr)
+            return 1
+        # everything is decided: stage the new contents next to their targets, then move them into place
+        staged = []
+        for target, data, mode in plan:
+            path = os.path.join(project, target)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + ".gauntlet-update"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.chmod(tmp, mode)
+            staged.append((tmp, path))
+        for tmp, path in staged:
+            os.replace(tmp, path)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+    for line in report:
+        print(line)
+    renamed_from = {v for v in RENAMED.values()}
+    gone = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
+            and os.path.lexists(os.path.join(project, rel))]
+    if gone:
+        print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
+        for rel in gone:
+            print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
+    print("Next: bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and GAUNTLET_STOP_HOOK=off).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/kit_update.py =====
 
 ===== BEGIN FILE gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java =====
 package gauntlet.tools.pit;

@@ -288,6 +288,131 @@ class CodeOwners(InstallCase):
         self.assertFalse(os.path.exists(p.path(".github/CODEOWNERS")))
 
 
+class KitUpdate(InstallCase):
+    """Contract 15.1: an installed 4.22 kit goes to this revision by kit_update.py and install.sh; what the project
+    made its own stays (the user's hook, project lines of the kit's files, the module overlay)."""
+
+    FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
+                 "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
+                 "gauntlet/tools/kit_update.py")
+    KIT_NEW = "scope=changed\n"
+    KIT_OLD = "scope=changed\n# 4.22: a line the new revision dropped\n"
+    REF_OLD = "# Gauntlet: справочник\n"
+
+    def setUp(self):
+        super().setUp()
+        self.new = kit.kit()
+        # the bundle of the installed revision: this kit without the files of 5.0, with 4.22's hooks and older lines
+        self.old = os.path.join(self.tmp.name, "old")
+        shutil.copytree(self.new, self.old, ignore=shutil.ignore_patterns("__pycache__"))
+        for rel in self.FIVE_ZERO:
+            path = os.path.join(self.old, rel)
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        self.old_process = os.path.join(self.old, "gauntlet/CLAUDE.md")
+        if not os.path.exists(self.old_process):                        # 15.2: 4.22 named it gauntlet/CLAUDE.md
+            shutil.move(os.path.join(self.old, self.PROCESS_NEW), self.old_process)
+        kit.write(os.path.join(self.old, ".claude/settings.json"), json.dumps(UpgradeFrom4.settings_of_4_22(self), indent=2))
+        self.edit(os.path.join(self.old, "gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_OLD)
+        reference = os.path.join(self.old, "gauntlet/REFERENCE.md")
+        first, rest = kit.read(reference).split("\n", 1)
+        kit.write(reference, self.REF_OLD + rest)
+        # the project as 4.22's install.sh left it
+        self.root = os.path.join(self.tmp.name, "project")
+        shutil.copytree(os.path.join(self.old, "gauntlet"), os.path.join(self.root, "gauntlet"))
+        shutil.copytree(os.path.join(self.old, ".claude"), os.path.join(self.root, ".claude"))
+        shutil.copytree(os.path.join(self.old, ".github"), os.path.join(self.root, ".github"))
+        kit.write(self.path("CLAUDE.md"), "# Сервис заказов\n\n@gauntlet/CLAUDE.md\n")
+        kit.write(self.path("build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
+        settings = json.loads(kit.read(self.path(".claude/settings.json")))
+        settings["hooks"].setdefault("PostToolUse", []).append({"matcher": "Write", "hooks": [hook("./format.sh")]})
+        kit.write(self.path(".claude/settings.json"), json.dumps(settings, indent=2))
+        # the project's own lines in the kit's files and a module overlay
+        self.edit(self.path(self.old_rel()), "<каталог документов проекта, например `project_docs/*.pdf`; заполняется при установке>",
+                  "`docs/orders/*.pdf`")
+        self.edit(self.path("gauntlet/REFERENCE.md"), "## 4. Источники документации\n",
+                  "## 4. Источники документации\n\nПроект: контур заказов.\n")
+        self.edit(self.path("gauntlet/config/gauntlet.properties"), "crap.threshold=8\n", "crap.threshold=6\n")
+        kit.write(self.path("gauntlet/config/orders/gauntlet.properties"), "pit.threads=2\n")
+
+    PROCESS_NEW = "gauntlet/PROCESS.md"
+
+    def old_rel(self):
+        return "gauntlet/CLAUDE.md"
+
+    def path(self, rel):
+        return os.path.join(self.root, rel)
+
+    def edit(self, path, old, new):
+        text = kit.read(path)
+        self.assertEqual(text.count(old), 1, (path, old))
+        kit.write(path, text.replace(old, new))
+
+    def update(self):
+        return kit.run([sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"), "--old", self.old,
+                        "--new", self.new, "--project", self.root])
+
+    def tree(self):
+        found = {}
+        for d, _, names in os.walk(self.root):
+            for n in names:
+                p = os.path.join(d, n)
+                found[os.path.relpath(p, self.root)] = (kit.read(p, encoding="latin-1"), os.stat(p).st_mode)
+        return found
+
+    def test_the_update_keeps_what_the_project_made_its_own(self):
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.root)
+        self.assertEqual(r.code, 0, r)
+        settings = json.loads(kit.read(self.path(".claude/settings.json")))
+        self.assertIn({"matcher": "Write", "hooks": [hook("./format.sh")]}, settings["hooks"]["PostToolUse"])
+        commands = [h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"]]
+        self.assertEqual(commands, [GUARD, REPORT_CHECK_HOOK])
+        reference = kit.read(self.path("gauntlet/REFERENCE.md"))
+        self.assertIn("Проект: контур заказов.", reference)                         # the project's line
+        self.assertEqual(reference.split("\n", 1)[0], kit.read(os.path.join(self.new, "gauntlet/REFERENCE.md")).split("\n", 1)[0])
+        properties = kit.read(self.path("gauntlet/config/gauntlet.properties"))
+        self.assertIn("crap.threshold=6\n", properties)
+        self.assertIn(self.KIT_NEW, properties)
+        self.assertNotIn("4.22: a line the new revision dropped", properties)
+        self.assertEqual(kit.read(self.path("gauntlet/config/orders/gauntlet.properties")), "pit.threads=2\n")
+        self.assertIn("`docs/orders/*.pdf`", kit.read(self.path(self.new_process())))
+        for rel in ("gauntlet/RULES.md", "gauntlet/hooks/mode.sh", "gauntlet/tools/kit_update.py"):
+            self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
+        self.assertEqual(kit.read(self.path(".claude/agents/reviewer.md")),
+                         kit.read(os.path.join(self.new, ".claude/agents/reviewer.md")))
+        self.assertEqual(kit.read(self.path("CLAUDE.md")), "# Сервис заказов\n\n@gauntlet/RULES.md\n")
+        self.assertFalse(os.path.exists(self.path("gauntlet/claude")))
+
+    def new_process(self):
+        return self.PROCESS_NEW if os.path.exists(os.path.join(self.new, self.PROCESS_NEW)) else "gauntlet/CLAUDE.md"
+
+    def test_an_existing_rules_file_and_the_overlay_are_never_written(self):
+        kit.write(self.path("gauntlet/RULES.md"), "# Правила проекта\n")
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), "# Правила проекта\n")
+        self.assertIn("kept   gauntlet/RULES.md (the project's)", r.out)
+
+    def test_a_conflict_refuses_and_changes_nothing(self):
+        self.edit(self.path("gauntlet/config/gauntlet.properties"), self.KIT_OLD, self.KIT_NEW + "# the project's line\n")
+        before = self.tree()
+        r = self.update()
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("conflict gauntlet/config/gauntlet.properties: the project's changes conflict with the new kit", r.out)
+        self.assertIn("nothing was changed", r.out)
+        self.assertEqual(self.tree(), before)
+
+    def test_a_file_the_new_kit_dropped_is_listed_not_deleted(self):
+        kit.write(os.path.join(self.old, "gauntlet/tools/retired.py"), "print('4.22')\n")
+        kit.write(self.path("gauntlet/tools/retired.py"), "print('4.22')\n")
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Not in the new kit, left in place", r.out)
+        self.assertIn("  gauntlet/tools/retired.py", r.out)
+        self.assertTrue(os.path.exists(self.path("gauntlet/tools/retired.py")))
+
+
 class UpgradeFrom4(InstallCase):
     """5.0 over a 4.x install: the hooks behind the mode check, the rules of daily work in the root CLAUDE.md."""
 

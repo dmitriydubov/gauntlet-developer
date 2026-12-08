@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 96)
+        self.assertEqual(len(self.manifest), 97)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):
@@ -351,9 +351,15 @@ class BundleContainer(unittest.TestCase):
         upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1])
         for needle in ("Шаг 0", "хуки 4.22 вызывают guard напрямую", "bash gauntlet/install.sh`", "из терминала",
                        "`GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`", "после шага 0", "в сессии `daily`",
-                       "красный на `gauntlet kit unchanged`", "мержит владелец"):
+                       "красный на `gauntlet kit unchanged`", "мержит владелец",
+                       # contract 15.1: the update merges instead of unpacking the bundle over the project
+                       "не заменяются распаковкой бандла поверх проекта",
+                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --old <tmp>/old --new <tmp>/new --project .`",
+                       "сливается трёхсторонне", "в проекте ничего не меняется", "перечисляет, а не удаляет"):
             self.assertIn(needle, upgrade)
+        self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
+        self.assertLess(upgrade.index("kit_update.py --old"), upgrade.index("bash gauntlet/install.sh`"))
 
     def test_the_start_protocol_moves_every_file_of_5_0(self):
         # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest

@@ -61,11 +61,22 @@
   исключает только владелец в `gauntlet/config/risks.properties`, с причиной: без неё карта отказывает. Stop-хук ждёт
   `riskProbes` в `gauntletFast` и выносит строки `riskCensus:`, `riskProbes:` и их находки в сводку прогона;
   `prose_check.py` считает `riskProbes` следом вне контура.
+- **Отказ «не применимо» и отключение класса (`gauntlet/tools/risk_map.py`, `gauntlet/config/gauntlet.properties`,
+  `gauntlet/risks.md`; контракт, п. 5):** до правок `riskCensus` принимал строку отказа без причины и с классом не из
+  каталога, не печатал отказы и молчал об отказе, который не закрывает ни одного триггера; ключ `risk.<класс>.off`
+  карта не читала. Теперь строка `risk-waivers.txt` — `<класс> <путь>:<строка или метод> # <причина>`: без причины или
+  с неизвестным классом перепись красная с номером строки. Путь к файлу задаёт ключ `risk.waivers` в
+  `gauntlet.properties` (по умолчанию `risk-waivers.txt` сборки). Отказ закрывает только свой триггер текущей карты;
+  строка без триггера — предупреждение `riskCensus: warning`. Каждый принятый отказ перепись печатает строкой
+  `riskCensus: waiver`. Класс с `risk.<класс>.off=<причина>` в `gauntlet/config/risks.properties` карта и перепись
+  называют с причиной и числом непроверенных триггеров и в проверку не берут; ключ без причины или с неизвестным
+  классом — ошибка карты.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
+| `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
 | `gauntlet/config/risks.properties` | — | 1626 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 18339 |
@@ -80,9 +91,9 @@
 | `gauntlet/risk/probe/Report.java` | — | 5306 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 20800 |
+| `gauntlet/risks.md` | — | 21087 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 56898 |
+| `gauntlet/tools/risk_map.py` | — | 60137 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

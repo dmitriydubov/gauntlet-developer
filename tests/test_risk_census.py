@@ -50,7 +50,9 @@ def coverage(lines):
             f'<sourcefile name="Stamps.java">{rows}</sourcefile></package></report>')
 
 
-class Census(Case):
+class CensusCase(Case):
+    """A repository with Stamps.java committed after the base, the records of the risk-* tests, a JaCoCo report and a
+    waivers file in a temporary directory."""
 
     def setUp(self):
         super().setUp()
@@ -78,6 +80,9 @@ class Census(Case):
             if cls is None or m.group(1) == cls:
                 rows[(m.group(1), int(m.group(2)))] = (m.group(3).strip(), m.group(4).strip())
         return r, rows
+
+
+class Census(CensusCase):
 
     def test_a_trigger_without_a_passing_tagged_test_is_open_with_the_closure_of_the_catalogue(self):
         self.ran("FAILED\trisk-time\tcom.example.app.StampsTest#now\tnow()",

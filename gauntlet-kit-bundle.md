@@ -91,7 +91,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (13578 байт)
+- `gauntlet/config/gauntlet.properties` (14026 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Report.java` (5306 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (20800 байт)
+- `gauntlet/risks.md` (21087 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -161,7 +161,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (56898 байт)
+- `gauntlet/tools/risk_map.py` (60137 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -7338,6 +7338,12 @@ dry.maxDuplications=0
 # Paths relative to the module (files or directories, comma-separated) left out of the duplicate search:
 # CPD --exclude (PMD 7.27.0 CLI reference, "--exclude", CPD since 7.0.0). Set per module in its overlay, with the reason.
 dry.exclude=
+
+# --- Risk classes (gauntlet/risks.md) ---------------------------------------------
+# The executor's waivers of risk triggers, relative to the build directory: one line per trigger,
+# <class> <path>:<line or method> # <reason>. riskCensus prints each; a line without a reason fails it, a line that
+# names no trigger of the map is a warning. The owner's switches of the classes are gauntlet/config/risks.properties.
+risk.waivers=risk-waivers.txt
 
 # --- Mutation testing (PIT) -------------------------------------------------------
 # Uncle Bob (mutate4java): every COVERED mutant must be killed, differential runs only.
@@ -28343,10 +28349,11 @@ final class Shapes {
   теста с меткой.
 - Отказ «не применимо». Строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt` (путь задаёт
   `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель, причина обязательна: без неё гейт
-  красный. Отказ закрывает только свой триггер текущей карты; отказ без триггера — предупреждение. Ревьюер даёт вердикт
-  по каждому отказу.
+  красный; класс не из каталога — тоже. Отказ закрывает только свой триггер текущей карты; отказ без триггера —
+  предупреждение. `riskCensus` печатает каждый отказ строкой `riskCensus: waiver`. Ревьюер даёт вердикт по каждому
+  отказу.
 - Класс для всего проекта отключает только владелец: `risk.<класс>.off=<причина>` в
-  `gauntlet/config/risks.properties`.
+  `gauntlet/config/risks.properties`. Карта и перепись называют такой класс с причиной и его триггеры не проверяют.
 - Гейты в `gauntletFast`: `riskCensus` сверяет карту с прогоном тестов и отказами, `riskProbes` шлёт граничные входы
   в эндпоинты и проверяет обработчик ошибок. При `scope=changed` оба смотрят дифф, при `scope=all` — весь код.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии с тегами `@risk-*`)
@@ -46095,7 +46102,11 @@ Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdow
 --declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
 declaration lines the diff touched ("all" with --all). The JSON carries the same scope under "probe", with the
 settings of riskProbes from gauntlet/config/risks.properties and the @SpringBootApplication class the probe test
-starts from.
+starts from. A class the owner switched off (risk.<class>.off in gauntlet/config/risks.properties) is left out of the
+map and named with its reason.
+
+--census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
+line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning.
 """
 import argparse
 import bisect
@@ -46192,6 +46203,20 @@ class Project:
 
     def repo_path(self, rel):
         return f"{self.module}/{rel}" if self.module else rel
+
+    def off_classes(self):
+        """{class: reason} of risk.<class>.off in risks.properties: the owner switched the class off for the project."""
+        found = {}
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.off", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            if not self.risks[key].strip():
+                raise UsageError(f"risks.properties: {key}: the value is the reason, {key}=<reason>")
+            found[m.group(1)] = self.risks[key].strip()
+        return found
 
     def custom_triggers(self):
         found = []
@@ -46932,8 +46957,12 @@ def build_map(project, base=None, head=None, everything=False):
     for t in triggers:
         unique.setdefault((t["class"], t["path"], t["line"], t["trigger"]), t)
     ordered = sorted(unique.values(), key=lambda t: (CLASS_ORDER[t["class"]], t["path"], t["line"], t["trigger"]))
+    off = project.off_classes()
+    switched_off = [{"class": cls, "reason": off[cls], "triggers": sum(1 for t in ordered if t["class"] == cls)}
+                    for cls in sorted(off, key=CLASS_ORDER.get)]
+    ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
-    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope)
+    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
 
 
 def probe_scope(java_files, ctx, changes):
@@ -47065,31 +47094,45 @@ def read_coverage(path):
 
 
 def read_waivers(path, project):
-    """The waiver lines of risk-waivers.txt: [{class, path, at, reason, line}]; a # line is a comment."""
+    """The waiver lines of risk-waivers.txt: [{class, path, at, reason, line, file}]; a # line is a comment. A line
+    without a reason or with a class gauntlet/risks.md does not have is a usage error: the gate is red."""
     waivers = []
     if not path or not os.path.isfile(path):
         return waivers
+    shown = waivers_name(path, project)
     with open(path, encoding="utf-8") as f:
         for n, line in enumerate(f.read().splitlines(), 1):
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             m = WAIVER_LINE.match(line.strip())
             if not m:
-                raise UsageError(f"{path}:{n}: not a waiver - <class> <path>:<line or method> # <reason>")
+                raise UsageError(f"{shown}:{n}: not a waiver - <class> <path>:<line or method> # <reason>")
+            if not (m.group(4) or "").strip():
+                raise UsageError(f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line or method> # <reason>")
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"{shown}:{n}: {m.group(1)}: no such class in gauntlet/risks.md")
             where = m.group(2)[2:] if m.group(2).startswith("./") else m.group(2)
             if project.module and where.startswith(project.module + "/"):
                 where = where[len(project.module) + 1:]
-            waivers.append({"class": m.group(1), "path": where, "at": m.group(3), "reason": m.group(4) or "",
-                            "line": n})
+            waivers.append({"class": m.group(1), "path": where, "at": m.group(3), "reason": m.group(4).strip(),
+                            "line": n, "file": shown})
     return waivers
 
 
+def waivers_name(path, project):
+    """The waivers file as the messages name it: relative to the build when it is inside."""
+    rel = os.path.relpath(os.path.abspath(path), project.dir)
+    return path if rel.startswith("..") else rel.replace(os.sep, "/")
+
+
+def covers(w, t):
+    """Whether the waiver names the trigger: its class, its path, its line or the method it is in."""
+    return w["class"] == t["class"] and w["path"] == t["path"] and \
+        (w["at"] == str(t["line"]) or (not w["at"].isdigit() and w["at"] == t.get("method")))
+
+
 def waived(t, waivers):
-    for w in waivers:
-        if w["class"] == t["class"] and w["path"] == t["path"] and \
-                (w["at"] == str(t["line"]) or (not w["at"].isdigit() and w["at"] == t.get("method"))):
-            return w
-    return None
+    return next((w for w in waivers if covers(w, t)), None)
 
 
 def closures():
@@ -47152,16 +47195,36 @@ def census_table(rows):
     return "\n".join(out)
 
 
-def run_census(args, project, triggers, where):
+def print_off(tool, off):
+    for o in off:
+        print(f"{tool}: {o['class']} is off for the project (risk.{o['class']}.off in gauntlet/config/risks.properties) - "
+              f"{o['reason']}; {o['triggers']} trigger(s) not checked")
+
+
+def print_waivers(waivers, triggers):
+    """Each waiver the census used, then each one that waives no trigger of the map (a warning, not a failure)."""
+    for w in waivers:
+        if any(covers(w, t) for t in triggers):
+            print(f"riskCensus: waiver {w['class']} {w['path']}:{w['at']} # {w['reason']} ({w['file']}:{w['line']})")
+    for w in waivers:
+        if not any(covers(w, t) for t in triggers):
+            print(f"riskCensus: warning - {w['file']}:{w['line']} waives no trigger of the map ({w['class']} "
+                  f"{w['path']}:{w['at']}): remove the line or name the trigger's line or method")
+
+
+def run_census(args, project, triggers, where, off=()):
+    waivers = read_waivers(args.waivers, project)
+    print_off("riskCensus", off)
     if not triggers:
+        print_waivers(waivers, triggers)
         print(f"riskCensus: nothing to check ({where})")
         write_report(args.report, f"Карта рисков пуста ({where}).\n")
         return 0
-    rows = judge(triggers, read_records(args.results or []), read_coverage(args.coverage),
-                 read_waivers(args.waivers, project))
+    rows = judge(triggers, read_records(args.results or []), read_coverage(args.coverage), waivers)
     table = census_table(rows)
     print(table)
     write_report(args.report, table + "\n")
+    print_waivers(waivers, triggers)
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
     by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
@@ -47193,17 +47256,18 @@ def run_map(args, project):
     if not args.all:
         ref = args.base or project.settings.get("baseRef") or "origin/main"
         base = merge_base(project, ref)
-    triggers, scope, probe = build_map(project, base=base, everything=args.all)
+    triggers, scope, probe, off = build_map(project, base=base, everything=args.all)
     where = "all the code" if args.all else f"changed since {base[:12]}"
     out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
     write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
-                     "triggers": triggers, "probe": probe})
+                     "triggers": triggers, "probe": probe, "off": off})
     if args.declarations:
         os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
         with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
             f.write("".join(line + "\n" for line in scope))
     if args.census:
-        return run_census(args, project, triggers, where)
+        return run_census(args, project, triggers, where, off)
+    print_off("risk_map", off)
     if not triggers:
         print(f"risk_map: nothing to check ({where})")
         return 0

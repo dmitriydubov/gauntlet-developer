@@ -60,8 +60,43 @@
 
 Нужны оба файла (`gauntlet-method-universal.md` и `gauntlet-kit-bundle.md`), оба самодостаточны.
 
-1. **Установка.** Java 21, Gradle, Spring Boot: распакуйте бандл скриптом из его шапки в ветке `gauntlet-setup` и
-   откройте сессию с промптом `Выполни gauntlet/INSTALL.md.` (раздел 6 `gauntlet/README.md` бандла): первый прогон
+1. **Установка.** Java 21, Gradle, Spring Boot. В корне репозитория, в новой ветке `gauntlet-setup`, задайте путь к
+   бандлу и выполните команды ниже — в терминале или первым сообщением сессии установки. Бандл распаковывается во
+   временный каталог вне репозитория; в проект переносятся `gauntlet/`, роли и `settings.json` — в `gauntlet/claude/`,
+   workflow — в `gauntlet/ci/`. Оттуда их ставит `install.sh` и сливает с вашими файлами. Корневой `CLAUDE.md`
+   бандла не копируется: подключение `@gauntlet/RULES.md` добавит `install.sh`. Если `gauntlet/` уже есть, команды
+   ничего не меняют: это обновление (`gauntlet/INSTALL.md`, раздел «Переход с 4.x»).
+
+   ```bash
+   BUNDLE=~/Downloads/gauntlet-kit-bundle.md    # путь к сохранённому бандлу
+   (
+     set -eu
+     if [ -e gauntlet ] || [ -L gauntlet ]; then
+       echo "gauntlet/ already exists: this is an upgrade (gauntlet/INSTALL.md, Переход с 4.x); nothing was changed" >&2
+       exit 1
+     fi
+     kit=$(mktemp -d)
+     python3 - "$BUNDLE" "$kit" <<'PY'
+   import re, os, sys
+   bundle = open(sys.argv[1], encoding="utf-8").read()
+   os.chdir(sys.argv[2])
+   for m in re.finditer(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", bundle, re.S | re.M):
+       path, body = m.group(1), m.group(2)
+       os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+       with open(path, "w", encoding="utf-8", newline="\n") as f:
+           f.write(body)
+   PY
+     cp -R "$kit/gauntlet" gauntlet
+     mkdir -p gauntlet/claude gauntlet/ci
+     cp -R "$kit/.claude/." gauntlet/claude/
+     cp "$kit/.github/workflows/gauntlet.yml" "$kit/.github/workflows/gauntlet-kit.yml" gauntlet/ci/
+     chmod +x gauntlet/hooks/*.sh gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh
+     rm -rf "$kit"
+     echo "gauntlet/ is in place: next, the session prompt 'Выполни gauntlet/INSTALL.md.'"
+   )
+   ```
+
+   Затем сессия с промптом `Выполни gauntlet/INSTALL.md.` (раздел 6 `gauntlet/README.md` бандла): первый прогон
    гейтов зелёный на текущем коде, `gauntlet/RULES.md` заполнен, `CODEOWNERS` создан, PR открыт. Другой стек —
    протокол **`start`** инструкции: новая сессия, режим Accept edits, оба файла и слово `start`; агент адаптирует
    набор под стек и откроет PR установки.

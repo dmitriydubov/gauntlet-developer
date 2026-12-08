@@ -2,6 +2,8 @@
 import ast
 import json
 import os
+import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -1052,6 +1054,67 @@ class SymbolicLinks(InstallCase):
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
                 self.assertTrue(os.access(os.path.join(proj, "gauntlet/tools/docs_registry.py"), os.X_OK))
 
+
+
+class ReadmeInstallSteps(unittest.TestCase):
+    """Contract 14.1: the steps of the root README.md, «Как запустить в новом проекте», run as written on a project
+    with its own CLAUDE.md, .claude/settings.json and workflow; then install.sh."""
+
+    def readme_commands(self, bundle):
+        readme = kit.read(os.path.join(kit.REPO, "README.md"))
+        section = readme.split("## Как запустить в новом проекте", 1)[1].split("\n## ", 1)[0]
+        blocks = re.findall(r"(?m)^   ```bash\n(.*?)^   ```$", section, re.S)
+        self.assertEqual(len(blocks), 1, "one block of commands in the install step")
+        lines = [line[3:] if line.startswith("   ") else line for line in blocks[0].splitlines()]
+        self.assertTrue(lines[0].startswith("BUNDLE="), lines[0])
+        return "\n".join([f"BUNDLE={shlex.quote(bundle)}"] + lines[1:]) + "\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "service")
+        os.makedirs(self.root)
+        kit.write(os.path.join(self.root, "build.gradle"), "plugins { id 'java' }\n")
+        kit.write(os.path.join(self.root, "CLAUDE.md"), "# Service\n\nOur own notes.\n")
+        self.own_hook = {"type": "command", "command": "echo own-hook"}
+        kit.write(os.path.join(self.root, ".claude", "settings.json"),
+                  json.dumps({"hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": [self.own_hook]}]},
+                              "permissions": {"allow": ["Bash(make:*)"]}}, indent=2))
+        kit.write(os.path.join(self.root, ".github", "workflows", "build.yml"), "name: build\n")
+
+    def run_steps(self):
+        script = self.readme_commands(kit.BUNDLE)
+        return kit.run(["bash", "-c", script], cwd=self.root)
+
+    def test_the_readme_steps_then_install_sh_keep_the_project_s_files(self):
+        r = self.run_steps()
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(os.path.join(self.root, "CLAUDE.md")), "# Service\n\nOur own notes.\n")
+        for path in ("gauntlet/claude/settings.json", "gauntlet/claude/agents/hardener.md", "gauntlet/ci/gauntlet.yml",
+                     "gauntlet/ci/gauntlet-kit.yml", "gauntlet/hooks/mode.sh", "gauntlet/RULES.md"):
+            self.assertTrue(os.path.isfile(os.path.join(self.root, path)), path)
+        self.assertTrue(os.access(os.path.join(self.root, "gauntlet/install.sh"), os.X_OK))
+        env = dict(os.environ, GAUNTLET_CODEOWNER="@service-owner")
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.root, env=env)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(os.path.join(self.root, "CLAUDE.md")),
+                         "# Service\n\nOur own notes.\n\n@gauntlet/RULES.md\n")
+        settings = json.loads(kit.read(os.path.join(self.root, ".claude", "settings.json")))
+        self.assertIn(self.own_hook, [h for g in settings["hooks"]["PostToolUse"] for h in g["hooks"]])
+        self.assertIn("Bash(make:*)", settings["permissions"]["allow"])
+        self.assertTrue(settings["hooks"]["Stop"])
+        self.assertEqual(kit.read(os.path.join(self.root, ".github", "workflows", "build.yml")), "name: build\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".github", "workflows", "gauntlet.yml")))
+
+    def test_an_existing_gauntlet_directory_is_refused_without_a_change(self):
+        kit.write(os.path.join(self.root, "gauntlet", "RULES.md"), "# ours\n")
+        before = {os.path.relpath(os.path.join(d, n), self.root) for d, _, ns in os.walk(self.root) for n in ns}
+        r = self.run_steps()
+        self.assertNotEqual(r.code, 0, r)
+        self.assertIn("gauntlet/ already exists", r.out)
+        after = {os.path.relpath(os.path.join(d, n), self.root) for d, _, ns in os.walk(self.root) for n in ns}
+        self.assertEqual(after, before)
+        self.assertEqual(kit.read(os.path.join(self.root, "gauntlet", "RULES.md")), "# ours\n")
 
 if __name__ == "__main__":
     unittest.main()

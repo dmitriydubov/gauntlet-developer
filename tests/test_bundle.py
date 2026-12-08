@@ -36,8 +36,10 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 90)
+        self.assertEqual(len(self.manifest), 92)
         self.assertIn("gauntlet/RULES.md", self.manifest)
+        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md"):
+            self.assertIn(path, self.manifest)
         self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
         self.assertIn("gauntlet/tools/turbo.py", self.manifest)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
@@ -235,6 +237,24 @@ class BundleContainer(unittest.TestCase):
                        "остаются регрессией"):
             self.assertIn(needle, flat)
         self.assertNotIn("Скопируй", step)
+
+    def test_task_card_prompt_and_template(self):
+        # 5.0, contract item 4: the elder model's prompt (any vendor) and the sections of the card it writes
+        prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
+        for needle in ("## Вход", "ТЗ владельца", "Репозиторий проекта", "`gauntlet/RULES.md`", "`README.md`",
+                       "`CLAUDE.md` модулей", "официальной документации этой версии", "нумерованным списком",
+                       "`gauntlet/templates/task-card.md`", "открытых вопросов нет",
+                       "## Запрещено", "Писать и менять код", "коммиты", "Запускать исполнителя",
+                       "## Форма результата", "Работай по `gauntlet/RULES.md`, карточка ниже"):
+            self.assertIn(needle, prompt)
+        card = kit.read(self.files["gauntlet/templates/task-card.md"])
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
+            "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения владельца", "Класс риска",
+            "Границы правок", "Критерии приёмки", "Проверки готовности", "Вне задачи", "Источники"])
+        for needle in ("низкий | средний | высокий", "Не трогать", "Общие файлы", "Образцы", "AC-1", "Чёрный ящик",
+                       "транзакции, конкурентность, слои, деньги и время", "модульный", "интеграционный",
+                       "URL документации с версией или jar и класс", "Оценка"):
+            self.assertIn(needle, card)
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

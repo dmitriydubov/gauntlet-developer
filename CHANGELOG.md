@@ -198,6 +198,10 @@
   одного символа (`@mona_x`) и логин длиннее 39 символов. Теперь логин — буквы, цифры и одиночные дефисы без дефиса
   на краях, до 39 символов вместе с суффиксом Enterprise Managed Users (`_` и 3–8 букв или цифр); команда —
   `@org/team`.
+- **15.6. Команды `refactor`:** до правки URL в командах `gh api` раздела 2 `REFACTOR.md` стоял без кавычек, и
+  оболочка рвала команду на `&` строки запроса; локальный прогон долга шёл через `./gradlew` без адреса прокси паузы,
+  и тесты с `docker pause` при `CgroupDriver=none` падали. Теперь URL в кавычках, а при прокси паузы прогоны идут
+  через `stop_gate.py --run-logged` с `GAUNTLET_GRADLE_ARGS`: Stop-хук сам передаёт Gradle `DOCKER_HOST` прокси.
 
 ### Размеры затронутых файлов бандла
 
@@ -213,7 +217,7 @@
 | `gauntlet/INSTALL.md` | 27071 | 35691 |
 | `gauntlet/PROCESS.md` | — | 21593 |
 | `gauntlet/README.md` | 199760 | 206562 |
-| `gauntlet/REFACTOR.md` | — | 5247 |
+| `gauntlet/REFACTOR.md` | — | 5823 |
 | `gauntlet/REFERENCE.md` | 81411 | 81415 |
 | `gauntlet/RULES.md` | — | 7188 |
 | `gauntlet/SOURCES.md` | 16978 | 16980 |

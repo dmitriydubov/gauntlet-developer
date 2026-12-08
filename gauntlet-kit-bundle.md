@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/INSTALL.md` (35691 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
-- `gauntlet/REFACTOR.md` (5247 байт)
+- `gauntlet/REFACTOR.md` (5823 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (7188 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
@@ -3517,10 +3517,14 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 
 1. Отчёты последнего ночного прогона `scope=all` основной ветки: артефакты `gauntlet-reports-*` и
    `gauntlet-full-verdict-*` workflow `gauntlet`. Найди прогон и скачай артефакты через `gh api`:
-   `gh api repos/{owner}/{repo}/actions/workflows/gauntlet.yml/runs?event=schedule&branch=<база>&per_page=1`, затем
-   `gh api .../runs/<id>/artifacts` и `gh run download <id> -n <артефакт>`.
+   `gh api "repos/{owner}/{repo}/actions/workflows/gauntlet.yml/runs?event=schedule&branch=<база>&per_page=1"`
+   (URL в кавычках: `&` иначе разорвёт команду), затем `gh api "repos/{owner}/{repo}/actions/runs/<id>/artifacts"` и
+   `gh run download <id> -n <артефакт>`.
 2. Нет артефактов или они старше базы — локальный прогон в фоне:
-   `./gradlew gauntletFast -Pgauntlet.scope=all --continue`.
+   `./gradlew gauntletFast -Pgauntlet.scope=all --continue`. Если тесты ставят контейнеры на паузу (`docker pause`),
+   а Docker без cgroup (строка статуса — `pause-shim`), запускай прогоны через Stop-хук — он передаёт Gradle адрес
+   прокси паузы: `GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all --continue" python3 gauntlet/hooks/stop_gate.py
+   --run-logged gauntletFast --timeout 0` (для PIT — `--run-logged mutationGate`).
 3. Мутационный долг — `mutationGate` по пакету. `gauntletFast -Pgauntlet.scope=all` PIT не запускает: число
    выживших «до» — `./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите (в фоне) или отчёт PIT ночного
    прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из

@@ -5022,3 +5022,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   39 символов (https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication);
   длину bash-ERE не выражает, поэтому она проверяется по `BASH_REMATCH` отдельно. Тесты — `CodeOwners` в
   `test_install.py`.
+- **5.0.29. Прогон долга через `--run-logged` (п. 15.6).** `run_gradle` в `stop_gate.py` подставляет
+  `DOCKER_HOST=unix://<сокет прокси>`, когда прокси отвечает, а `DOCKER_HOST` не задан (п. 14.7); `--run-logged` идёт
+  через него, а дополнительные аргументы Gradle принимает из `GAUNTLET_GRADLE_ARGS` — так же запускает полный прогон
+  координатор адаптера Antigravity (`coordinator.md`). `--timeout 0` снимает предел времени. Тест — `test_bundle.py`.

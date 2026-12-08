@@ -339,6 +339,10 @@ class BundleContainer(unittest.TestCase):
                        "`gauntletFast -Pgauntlet.scope=all` PIT не запускает",
                        "`./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите",
                        "мутирует весь `basePackage`", "`build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета",
+                       # contract 15.6: the query string is quoted; with the pause shim the runs go through the hook
+                       '`gh api "repos/{owner}/{repo}/actions/workflows/gauntlet.yml/runs?event=schedule&branch=<база>&per_page=1"`',
+                       '`gh api "repos/{owner}/{repo}/actions/runs/<id>/artifacts"`', "`docker pause`", "`pause-shim`",
+                       '`GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all --continue" python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --timeout 0`',
                        "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
                        "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",

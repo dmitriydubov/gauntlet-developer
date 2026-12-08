@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10333 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (30435 байт)
+- `gauntlet/install.sh` (31272 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
@@ -25912,18 +25912,36 @@ rm -f "$rendered"
 # line of the file stays as it is (bytes, line ends, order).
 if [ -f CLAUDE.md ]; then
   python3 - <<'PY'
+import re
 OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"
+# Claude Code skips imports in fenced code blocks and code spans: only a line that is the import itself, outside a
+# fence, counts (trailing blanks allowed); a fence opened by ``` or ~~~ closes with the same character, as long or longer
+FENCE = re.compile(rb"^ {0,3}(`{3,}|~{3,})")
 with open("CLAUDE.md", "rb") as f:
     lines = f.read().splitlines(keepends=True)
 out, has_new, replaced = [], False, False
+fence = None
 for line in lines:
     body = line.rstrip(b"\r\n")
-    if body in (OLD, NEW):
+    opener = FENCE.match(body)
+    if fence is None and opener:
+        fence = opener.group(1)
+        out.append(line)
+        continue
+    if fence is not None:
+        closer = FENCE.match(body)
+        if closer and closer.group(1)[:1] == fence[:1] and len(closer.group(1)) >= len(fence) \
+                and not body[closer.end():].strip():
+            fence = None
+        out.append(line)
+        continue
+    if body.rstrip(b" \t") in (OLD, NEW):
+        body = body.rstrip(b" \t")
         replaced = replaced or body == OLD
         if has_new:                 # one import is enough: a second one, or the old one next to the new, goes
             continue
         has_new = True
-        line = NEW + line[len(body):]
+        line = NEW + line[len(line.rstrip(b"\r\n")):]       # the line end stays, the trailing blanks go
     out.append(line)
 if not has_new:
     if out and not out[-1].endswith(b"\n"):

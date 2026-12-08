@@ -122,6 +122,11 @@
   `gauntlet/`. Теперь шаг 0 — владелец: файлы набора из бандла 5.0 и `bash gauntlet/install.sh` из терминала или из
   среды с `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`; перенос проектных правил в `gauntlet/RULES.md` — после шага 0,
   в сессии `daily`; PR обновления красный на `gauntlet kit unchanged`, мержит владелец.
+- **14.4. Подключение `@gauntlet/RULES.md` с учётом Markdown:** до правки `install.sh` считал подключением любую
+  строку `@gauntlet/RULES.md`, в том числе внутри блока кода, и не узнавал `@gauntlet/CLAUDE.md` с пробелами в конце.
+  Теперь действует только строка вне блоков кода (```` ``` ```` и `~~~`, закрытие тем же символом не короче
+  открытия, незакрытый блок — до конца файла) и вне обратных кавычек; пробелы в конце строки подключения
+  допускаются и при замене удаляются.
 
 ### Размеры затронутых файлов бандла
 
@@ -136,7 +141,7 @@
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
-| `gauntlet/install.sh` | 25384 | 30435 |
+| `gauntlet/install.sh` | 25384 | 31272 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |

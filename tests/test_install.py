@@ -316,6 +316,18 @@ class UpgradeFrom4(InstallCase):
             "a mention is not the import": ("See `@gauntlet/CLAUDE.md` for the process.\n",
                                             "See `@gauntlet/CLAUDE.md` for the process.\n\n@gauntlet/RULES.md\n"),
             "no import yet, no line end": ("# s", "# s\n\n@gauntlet/RULES.md\n"),
+            # contract 14.4: Claude Code skips imports in code spans and fenced code blocks
+            "the old import with trailing blanks": ("# s\n@gauntlet/CLAUDE.md  \r\nx\n", "# s\n@gauntlet/RULES.md\r\nx\n"),
+            "the new import only in a fenced block": ("```text\n@gauntlet/RULES.md\n```\n",
+                                                       "```text\n@gauntlet/RULES.md\n```\n\n@gauntlet/RULES.md\n"),
+            "the old import only in a tilde fence, never closed": ("~~~\n@gauntlet/CLAUDE.md\n",
+                                                                    "~~~\n@gauntlet/CLAUDE.md\n\n@gauntlet/RULES.md\n"),
+            "a shorter fence does not close a longer one": ("````\n```\n@gauntlet/CLAUDE.md\n````\n@gauntlet/CLAUDE.md\n",
+                                                            "````\n```\n@gauntlet/CLAUDE.md\n````\n@gauntlet/RULES.md\n"),
+            "an import in a code span": ("Load `@gauntlet/RULES.md` here.\n",
+                                         "Load `@gauntlet/RULES.md` here.\n\n@gauntlet/RULES.md\n"),
+            "after a closed fence the import counts": ("```\ncode\n```\n@gauntlet/CLAUDE.md\n",
+                                                       "```\ncode\n```\n@gauntlet/RULES.md\n"),
         }
         for name, (before, after) in cases.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as tmp:

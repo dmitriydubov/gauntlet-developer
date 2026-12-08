@@ -38,6 +38,13 @@
   `gauntlet/RULES.md` в пределе 6 000 символов всегда (`rules.maxChars`, находка той же формы, что `readme.maxChars`):
   когда файл назван в аргументах и в режиме `--base`, если файл изменён; остальные файлы `gauntlet/` по-прежнему вне
   проверок контура.
+- **Тесты вместо Gherkin в новом проекте (`gauntlet/INSTALL.md`, раздел 5; контракт, п. 3):** до правок установка
+  копировала шаблоны `gauntlet/templates/acceptanceTest/` — `CucumberSpringConfiguration`, glue и пример фичи — и
+  ставила приёмку на Gherkin. Теперь новый проект получает только пустой каталог фич с `.gitkeep`: каждому критерию
+  карточки — модульный или интеграционный тест (`gauntlet/RULES.md`, раздел 4). Задачи набора не меняются: на пустом
+  каталоге `acceptanceTest` и `gherkinMutantsRun` пропускаются и называют причину, `acceptanceCheck` пишет
+  `no feature files … nothing to check`, `gauntletFast` и `gauntlet` зелёные; без каталога `gauntletFast` красный с
+  прежним сообщением. Фичи и glue, которые в проекте уже есть, остаются регрессией.
 
 ### Размеры затронутых файлов бандла
 
@@ -45,6 +52,7 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4067 | 4334 |
 | `CLAUDE.md` | 279 | 278 |
+| `gauntlet/INSTALL.md` | 27071 | 27974 |
 | `gauntlet/RULES.md` | — | 7015 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |

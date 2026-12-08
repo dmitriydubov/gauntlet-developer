@@ -223,6 +223,19 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("@gauntlet/RULES.md", kit.read(self.files["CLAUDE.md"]))
         self.assertNotIn("@gauntlet/CLAUDE.md", kit.read(self.files["CLAUDE.md"]))
 
+    def test_install_creates_only_the_empty_features_directory(self):
+        # 5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance; the empty directory keeps the
+        # kit's tasks green and a missing one stays an error
+        step = kit.read(self.files["gauntlet/INSTALL.md"]).split("## 5. Приёмочные тесты\n", 1)[1].split("\n## ", 1)[0]
+        flat = re.sub(r"\s+", " ", step)
+        for needle in ("приёмка на Gherkin в новом проекте не ставится", "`gauntlet/RULES.md`, раздел 4",
+                       "пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`",
+                       "`gauntlet/templates/acceptanceTest/` не копируй", "`no feature file`",
+                       "`no feature files … nothing to check`", "`no Examples value in scope`", "Каталог не удаляй",
+                       "остаются регрессией"):
+            self.assertIn(needle, flat)
+        self.assertNotIn("Скопируй", step)
+
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()
                           if p.startswith("gauntlet/tools/") and p.endswith(".java") and sz >= 85_000}

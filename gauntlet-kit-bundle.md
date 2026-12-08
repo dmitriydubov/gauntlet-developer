@@ -63,7 +63,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
-- `gauntlet/INSTALL.md` (27071 байт)
+- `gauntlet/INSTALL.md` (27974 байт)
 - `gauntlet/README.md` (199760 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7015 байт)
@@ -2074,8 +2074,15 @@ PIT оставляет тесту прежние вердикты. Гейт от
 прогоне (шаг 6) мутировать нечего, и PIT не запускается.
 
 ## 5. Приёмочные тесты
-- Скопируй `gauntlet/templates/acceptanceTest/java/.../CucumberSpringConfiguration.java` в
-  `src/acceptanceTest/java/<пакет из acceptance.glue>/` и поправь `package`.
+В Claude Code приёмка на Gherkin в новом проекте не ставится: каждому критерию задачи пишется модульный или
+интеграционный тест (`gauntlet/RULES.md`, раздел 4).
+- Создай пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`. Шаблоны
+  `gauntlet/templates/acceptanceTest/` не копируй, glue и зависимостей Cucumber не добавляй. На таком проекте
+  `acceptanceTest` пропускается (`no feature file`), `acceptanceCheck` пишет `no feature files … nothing to check`,
+  `gherkinMutantsRun` пропускается (`no Examples value in scope`). Каталог не удаляй: без него `acceptanceCheck` и
+  `gherkinMutants` красные — так набор отличает проект без фич от опечатки в `acceptance.features`.
+- Если фичи и glue в проекте уже есть, они остаются регрессией: `acceptanceTest` гоняет их в `gauntletFast`, а
+  `gherkinMutation` проверяет изменённые сценарии. Для такого проекта действуют пункты ниже.
 - Step-классы (glue) живут только в `src/acceptanceTest/java`. Правку glue в другом месте (отдельный модуль, общий
   source set шагов) область `changed` не видит, и `gherkinMutation` проверит пустое множество.
 - Если сборка настраивает все задачи `Test` в `doFirst` (параллель, `maxParallelForks`, `forkEvery`, провайдеры
@@ -2091,16 +2098,15 @@ PIT оставляет тесту прежние вердикты. Гейт от
   `acceptanceTest` или его зависимости раньше строки `apply`, добавь Jackson сам:
   `acceptanceTestRuntimeOnly 'tools.jackson.core:jackson-databind'` или Jackson 2 —
   `com.fasterxml.jackson.core:jackson-databind` вместе с `com.fasterxml.jackson.datatype:jackson-datatype-jdk8`.
-- Если контексту нужны PostgreSQL, RabbitMQ и т. п. — добавь в этот класс Testcontainers так же, как в
-  существующих интеграционных тестах (`@ServiceConnection` / `@DynamicPropertySource`). На полном прогоне
+- Если контексту приёмки нужны PostgreSQL, RabbitMQ и т. п., Testcontainers подключаются в её
+  `CucumberSpringConfiguration` так же, как в существующих интеграционных тестах (`@ServiceConnection` /
+  `@DynamicPropertySource`). На полном прогоне
   `gherkinMutation` сценарии выполняются тысячами подряд в одном JVM, поэтому держи `@Before`/`@After` быстрыми:
   очищай только непустые таблицы (проверкой `EXISTS` перед `TRUNCATE`), восстановление отказов стенда (пауза контейнера,
   сброс блокировки лидера, повторная подписка слушателей брокера) запускай в `@After` только если в сценарии реально
   вызывался шаг инжекции отказа (снимая флаг отказа лишь после полной переподписки слушателей), а тестовые очереди
   RabbitMQ дренируй циклом `basicGet` вместо `channel.queuePurge` (тысячи `queue.purge` на классической очереди
   RabbitMQ 4.1 копят `/` в пути сегмента индекса до `{error,enametoolong}`).
-- Пример фичи `templates/.../example_discount.feature` **не копируй**: это только образец формата.
-  Каталог `src/acceptanceTest/resources/features/` создай пустым (файл `.gitkeep`).
 
 ## 6. Первый прогон
 `./gradlew gauntlet --continue` (из каталога сборки). Изменённых main-классов в этой ветке нет, поэтому Checkstyle, CRAP,

@@ -491,6 +491,42 @@ class WholeGauntlet(GradleCase):
                     self.assertIn(f'"version":"{version}"', kit.read(os.path.join(self.lab, stream)).replace(" ", ""))
 
 
+class WithoutGherkin(GradleCase):
+    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - no glue, no Cucumber in its
+    build, only the empty features directory with a .gitkeep the install creates. The kit's tasks do not change: the
+    acceptance and the scenario mutation are skipped and name why; a missing directory stays an error."""
+
+    def without_gherkin(self):
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.commit("empty features directory")
+        self.assertNotIn("cucumber", kit.read(os.path.join(self.lab, "build.gradle")).lower())
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "src/acceptanceTest/java")))
+
+    def test_the_empty_features_directory_leaves_both_gates_green_and_names_the_skips(self):
+        self.without_gherkin()
+        for task in ("gauntletFast", "gauntlet"):
+            with self.subTest(task=task):
+                r = self.gradle(task, "-Pgauntlet.scope=all", "--continue")
+                self.assert_build(r, True)
+                self.assertIn("> Task :acceptanceTest SKIPPED", r.out)
+                self.assertIn("no feature file", r.out)
+                self.assertRegex(r.out, r"Acceptance: no feature files in \S+ - nothing to check")
+                if task == "gauntlet":
+                    self.assertIn("> Task :gherkinMutantsRun SKIPPED", r.out)
+                    self.assertIn("no Examples value in scope", r.out)
+
+    def test_without_the_features_directory_the_fast_gate_is_red_as_before(self):
+        self.without_gherkin()
+        os.remove(os.path.join(self.lab, FEATURES, ".gitkeep"))
+        os.rmdir(os.path.join(self.lab, FEATURES))
+        self.commit("no features directory")
+        r = self.gradle("gauntletFast", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, False)
+        self.assertRegex(r.out, r"Acceptance: FAILED - features directory \S+ does not exist - acceptance\.features is "
+                                r"misconfigured \(the install creates it empty with a \.gitkeep\)")
+
+
 class GherkinVerdict(GradleCase):
 
     def test_cucumber_s_own_table_diff_in_a_step_is_a_kill(self):

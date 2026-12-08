@@ -33,8 +33,8 @@
 - Ревизия 5.0.0 с датой — в шапке бандла и инструкции; `CHANGELOG.md` — поведение до и после; `docs/decisions.md` —
   решения 5.0.x с причиной и ссылкой на пункт; строка текущей ревизии в `README.md`; размеры файлов в манифесте.
 - Не меняются: `gauntlet/CLAUDE.md` (по нему работают адаптер agy и режим `refactor`), гейты и пороги
-  (`gauntlet/config/*`, `gauntlet/gradle/*`, `gauntlet/tools/*.java`) — кроме исправления, если проект без фич не
-  проходит `gauntlet` (п. 3), workflow `gauntlet.yml` и `gauntlet-kit.yml`, адаптер `gauntlet/adapters/antigravity/`.
+  (`gauntlet/config/*`, `gauntlet/gradle/*`, `gauntlet/tools/*.java`; проект без фич — п. 3 и раздел 13),
+  workflow `gauntlet.yml` и `gauntlet-kit.yml`, адаптер `gauntlet/adapters/antigravity/`.
   `guard.py` и `stop_gate.py` — только то, что прямо требует п. 1.
 - Каждое новое поведение — с тестом в `tests/`. Тексты — по правилу 15 (`REFERENCE.md`, раздел 3). Факты о Claude Code
   (окружение хуков, вывод `SessionStart`, переменные окружения облачной среды) — по документации текущей версии с URL.

@@ -292,7 +292,11 @@ class BundleContainer(unittest.TestCase):
         for needle in ("`gauntlet` и `gauntlet kit unchanged` с источником GitHub Actions", "«Require review from Code Owners»",
                        "без прямых push", "работающие GitHub Actions", "оплаченный тариф", "`gauntlet/templates/CODEOWNERS`",
                        "`CODEOWNERS.gauntlet.new`", "в `.github/`, в корне или в `docs/`", "чувствительны к регистру",
-                       "PR, открытый от вашего имени", "обходом администратора"):
+                       "PR, открытый от вашего имени", "обходом администратора",
+                       # contract 14.13: branch protection is a precondition of its own, with the GitHub docs
+                       "Предусловия ежедневного режима — два", "защита веток: без неё",
+                       "для приватных — только на GitHub Pro, Team и Enterprise",
+                       "learning-about-github/githubs-plans", "about-code-owners"):
             self.assertIn(needle, flat)
         self.assertIn("gauntlet/templates/CODEOWNERS", self.manifest)
 

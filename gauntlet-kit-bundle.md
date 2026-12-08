@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (33595 байт)
-- `gauntlet/README.md` (205299 байт)
+- `gauntlet/README.md` (206293 байт)
 - `gauntlet/REFACTOR.md` (5219 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7188 байт)
@@ -2479,8 +2479,16 @@ run может только GitHub App, здесь — токен workflow (`che
   появляется `CODEOWNERS.gauntlet.new` — слейте его строки в свой файл (GitHub читает первый найденный из трёх);
 - без прямых push в основную ветку.
 
-Предусловие — работающие GitHub Actions: на приватном репозитории нужен оплаченный тариф или остаток лимита минут,
-иначе проверки не отчитаются. Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
+Предусловия ежедневного режима — два:
+- работающие GitHub Actions: на приватном репозитории нужен оплаченный тариф или остаток лимита минут, иначе проверки
+  не отчитаются;
+- защита веток: без неё обязательные проверки и ревью Code Owners не действуют. Для публичных репозиториев она есть на
+  всех тарифах, для приватных — только на GitHub Pro, Team и Enterprise
+  (https://docs.github.com/en/get-started/learning-about-github/githubs-plans: «Protected branches» и «Code owners» — в
+  списке «Advanced tools and insights in private repositories» тарифов GitHub Pro и GitHub Team; настройка —
+  https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners,
+  «CODEOWNERS and branch protection»).
+  Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
 `CODEOWNERS` не ловит, его ловит только `gauntlet kit unchanged`. PR, открытый от вашего имени (сессия Claude Code
 работает с вашими учётными данными GitHub), вы как кодовладелец подтвердить не можете: правка охраняемых путей в нём
 проходит только обходом администратора — так же, как красный `gauntlet kit unchanged`.

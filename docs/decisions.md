@@ -4980,3 +4980,10 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   корневой `CLAUDE.md` подключает `RULES.md`: настройки без этих файлов — живые и сломанные (код `127` хука, пустое
   подключение). Проверка стоит в общем списке до любой записи, как у файлов 4.x. Тест —
   `test_a_missing_file_of_5_0_is_refused_before_any_change`.
+- **5.0.23. Защита веток — отдельное предусловие (п. 14.13).** В `daily` охрану файлов набора держат обязательные
+  проверки и ревью Code Owners, а оба механизма — правила защиты веток, доступные приватным репозиториям не на всех
+  тарифах: страница тарифов называет «Protected branches» и «Code owners» в списке «Advanced tools and insights in
+  private repositories» GitHub Pro и GitHub Team, у бесплатных тарифов для приватных репозиториев их нет
+  (https://docs.github.com/en/get-started/learning-about-github/githubs-plans; настройка «Require review from Code
+  Owners» — https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+  Без них остаётся правило владельца не мержить красный PR, как сказано и для CI. Тест — `test_bundle.py`.

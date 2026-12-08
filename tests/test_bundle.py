@@ -236,6 +236,8 @@ class BundleContainer(unittest.TestCase):
         for needle in ("приёмка на Gherkin в новом проекте не ставится", "`gauntlet/RULES.md`, раздел 4",
                        "пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`",
                        "`gauntlet/templates/acceptanceTest/` не копируй", "`no feature file`",
+                       # contract 14.10: the kit's acceptanceTest configuration declares Cucumber, as in 4.x
+                       "зависимости Cucumber объявляет конфигурация `acceptanceTest` набора, как в 4.x",
                        "`no feature files … nothing to check`", "`no Examples value in scope`", "Каталог не удаляй",
                        "остаются регрессией"):
             self.assertIn(needle, flat)

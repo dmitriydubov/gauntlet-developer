@@ -63,7 +63,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
-- `gauntlet/INSTALL.md` (33472 байт)
+- `gauntlet/INSTALL.md` (33595 байт)
 - `gauntlet/README.md` (205299 байт)
 - `gauntlet/REFACTOR.md` (5219 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
@@ -2088,7 +2088,8 @@ PIT оставляет тесту прежние вердикты. Гейт от
 В Claude Code приёмка на Gherkin в новом проекте не ставится: каждому критерию задачи пишется модульный или
 интеграционный тест (`gauntlet/RULES.md`, раздел 4).
 - Создай пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`. Шаблоны
-  `gauntlet/templates/acceptanceTest/` не копируй, glue и зависимостей Cucumber не добавляй. На таком проекте
+  `gauntlet/templates/acceptanceTest/` не копируй, glue не добавляй; зависимости Cucumber объявляет конфигурация
+  `acceptanceTest` набора, как в 4.x, — свои не добавляй. На таком проекте
   `acceptanceTest` пропускается (`no feature file`), `acceptanceCheck` пишет `no feature files … nothing to check`,
   `gherkinMutantsRun` пропускается (`no Examples value in scope`). Каталог не удаляй: без него `acceptanceCheck` и
   `gherkinMutants` красные — так набор отличает проект без фич от опечатки в `acceptance.features`.

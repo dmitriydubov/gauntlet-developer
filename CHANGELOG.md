@@ -147,6 +147,11 @@
   Теперь: `gauntletFast` PIT не запускает, число «до» — `mutationGate -Pgauntlet.scope=all` на исходном коммите или
   ночной отчёт; после правки тестов `scope=changed` мутирует весь `basePackage`, число по пакету — из
   `mutations.xml`, отфильтрованного по классам пакета.
+- **14.10. Тест установки без Gherkin:** до правки сценарий `WithoutGherkin` и шаг 5 `INSTALL.md` говорили «без
+  зависимостей Cucumber», а проверяли только `build.gradle` проекта — конфигурация `acceptanceTest` набора объявляет
+  Cucumber и в 5.0, как в 4.x. Теперь сценарий проверяет то, что гарантирует установка: в `src/acceptanceTest` только
+  `resources/features/.gitkeep`, шаблонов приёмки в проекте нет, а `dependencies` Gradle показывает Cucumber из
+  конфигурации набора; шаг 5 говорит, что зависимости Cucumber объявляет набор.
 
 ### Размеры затронутых файлов бандла
 
@@ -154,7 +159,7 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4067 | 4391 |
 | `CLAUDE.md` | 279 | 278 |
-| `gauntlet/INSTALL.md` | 27071 | 33472 |
+| `gauntlet/INSTALL.md` | 27071 | 33595 |
 | `gauntlet/README.md` | 199760 | 205299 |
 | `gauntlet/REFACTOR.md` | — | 5219 |
 | `gauntlet/RULES.md` | — | 7188 |

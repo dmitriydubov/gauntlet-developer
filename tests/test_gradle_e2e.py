@@ -492,16 +492,27 @@ class WholeGauntlet(GradleCase):
 
 
 class WithoutGherkin(GradleCase):
-    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - no glue, no Cucumber in its
-    build, only the empty features directory with a .gitkeep the install creates. The kit's tasks do not change: the
-    acceptance and the scenario mutation are skipped and name why; a missing directory stays an error."""
+    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - no feature, no glue, no copied
+    template, only the empty features directory with a .gitkeep the install creates; Cucumber stays what the kit's
+    acceptanceTest configuration declares, as in 4.x (contract 14.10). The kit's tasks do not change: the acceptance
+    and the scenario mutation are skipped and name why; a missing directory stays an error."""
 
     def without_gherkin(self):
         self.project(example=False)
         self.file(FEATURES + ".gitkeep", "")
         self.commit("empty features directory")
+        # what the install guarantees, read from the project and its Gradle configuration
+        acceptance = os.path.join(self.lab, "src/acceptanceTest")
+        found = sorted(os.path.relpath(os.path.join(d, n), acceptance) for d, _, ns in os.walk(acceptance) for n in ns)
+        self.assertEqual(found, ["resources/features/.gitkeep"])
+        self.assertEqual([p for p in glob.glob(os.path.join(self.lab, "**", "*"), recursive=True)
+                          if os.path.basename(p) in ("CucumberSpringConfiguration.java", "example_discount.feature")
+                          and not p.startswith(os.path.join(self.lab, "gauntlet") + os.sep)], [])
+        r = self.gradle("dependencies", "--configuration", "acceptanceTestRuntimeClasspath")
+        self.assert_build(r, True)
+        for artifact in ("io.cucumber:cucumber-java", "io.cucumber:cucumber-junit-platform-engine"):
+            self.assertIn(artifact, r.out)
         self.assertNotIn("cucumber", kit.read(os.path.join(self.lab, "build.gradle")).lower())
-        self.assertFalse(os.path.exists(os.path.join(self.lab, "src/acceptanceTest/java")))
 
     def test_the_empty_features_directory_leaves_both_gates_green_and_names_the_skips(self):
         self.without_gherkin()

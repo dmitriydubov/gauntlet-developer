@@ -137,8 +137,8 @@
   если карточка меняет описанное им поведение; тогда действует правило о параметрах шагов, а CI запускает
   `gherkinMutation` по изменённой фиче (`scope=changed`).
 - Установка нового проекта: приёмка на Gherkin по умолчанию не ставится — шаблоны `gauntlet/templates/acceptanceTest/`
-  не копируются, glue и зависимости Cucumber объявляет конфигурация `acceptanceTest` набора (как в 4.x), каталог фич `src/acceptanceTest/resources/features/` создаётся
-  пустым с `.gitkeep`, как в установке 4.x. Задачи набора не меняются: `acceptanceTest` пропускается
+  не копируются, glue нет; зависимости Cucumber объявляет конфигурация `acceptanceTest` набора, как в 4.x; каталог фич
+  `src/acceptanceTest/resources/features/` создаётся пустым с `.gitkeep`, как в установке 4.x. Задачи набора не меняются: `acceptanceTest` пропускается
   (`no feature file`), `acceptanceCheck` пишет `no feature files … nothing to check`, `gherkinMutantsRun` пропускается
   (`no Examples value in scope`). Отсутствие каталога остаётся ошибкой (`GherkinCensus.java:47`,
   `GherkinGenerator.java:73`): это защита от опечатки в `acceptance.features` и от удаления всей приёмки.
@@ -147,8 +147,8 @@
 
 ### Приёмка
 
-- Сценарий с настоящим Gradle (`tests/run.py --gradle`): проект с пустым каталогом фич (`.gitkeep`), без glue и без
-  зависимостей Cucumber — `gauntletFast` и `gauntlet` зелёные, вывод называет пропуск приёмки и мутации сценариев.
+- Сценарий с настоящим Gradle (`tests/run.py --gradle`): проект с пустым каталогом фич (`.gitkeep`) и без glue —
+  `gauntletFast` и `gauntlet` зелёные, вывод называет пропуск приёмки и мутации сценариев.
   Тот же проект без каталога фич — `gauntletFast` красный с прежним сообщением.
 - Шаблон `RULES.md`: правило «критерий — тест», запрета новых фич и условия правки существующих сценариев.
 

@@ -1,0 +1,132 @@
+"""risk_map.py --metric (5.1.0, contract item 7; answer 14.6): the share of the classes of the final map that the first
+push of the branch already closed by a tagged test or a waiver, statically, on temporary git repositories."""
+import unittest
+
+from test_risk_map import Case
+
+TIME = """
+class Stamps {
+    java.time.Instant now() {
+        return java.time.Instant.now();
+    }
+}
+"""
+
+QUERY = """
+class Reports {
+    java.util.List<String> names(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        return jdbc.queryForList("SELECT name FROM plan ORDER BY created_at LIMIT 100", String.class);
+    }
+}
+"""
+
+TAGGED = """
+package com.example.app;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("%s")
+class %s {
+    @Test
+    void edge() {
+    }
+}
+"""
+
+LABEL = "Закрыто до ревью, по меткам и отказам"
+
+
+class TheMetricOfTheFirstPush(Case):
+    """A branch of three commits after the base: the first push, a fix after the review, the final head."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo.java("Stamps", TIME)
+        self.repo.java("Reports", QUERY)
+        self.tagged("risk-time", "StampsTest")
+        self.first = self.repo.commit("first push")
+
+    def tagged(self, cls, name, root="src/test/java"):
+        self.repo.write(f"{root}/com/example/app/{name}.java", TAGGED % (cls, name))
+
+    def metric(self, *args, head=None):
+        r, _ = self.repo.map("--metric", "--base", self.base, "--first", self.first,
+                             *(("--head", head) if head else ()), *args)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return r.stdout
+
+    def test_the_share_is_the_first_push_s_not_the_last_commit_s(self):
+        self.repo.write("README.md", "after the review\n")
+        self.repo.commit("after the review")
+        self.tagged("risk-order", "ReportsTest")
+        head = self.repo.commit("the order test")
+        out = self.metric(head=head)
+        lines = out.splitlines()
+        self.assertEqual(lines[-1], f"{LABEL}: 1 из 2 классов карты (50 %).", out)
+        self.assertIn("  risk-order open - no test tagged risk-order and no waiver of its triggers at the first push",
+                      lines)
+        self.assertIn("  risk-time closed - tagged tests: src/test/java/com/example/app/StampsTest.java", lines)
+        self.assertEqual(lines[0], f"risk_map: metric - the map of {self.base[:12]}..{head[:12]} against the first "
+                                   f"push {self.first[:12]}")
+        # the same history judged at its last commit closes both: the metric is not the census of the head
+        self.first = head
+        self.assertEqual(self.metric().splitlines()[-1], f"{LABEL}: 2 из 2 классов карты (100 %).")
+
+    def test_a_waiver_of_the_first_push_counts_unless_the_reviewer_rejected_it(self):
+        self.repo.write("risk-waivers.txt", "risk-order src/main/java/com/example/app/Reports.java:5 "
+                                            "# the names are shown sorted by the client\n")
+        self.first = self.repo.commit("first push with a waiver")
+        out = self.metric()
+        self.assertEqual(out.splitlines()[-1], f"{LABEL}: 2 из 2 классов карты (100 %).", out)
+        self.assertIn("  risk-order closed - a waiver: risk-order src/main/java/com/example/app/Reports.java:5 # the "
+                      "names are shown sorted by the client (risk-waivers.txt:1)", out)
+        rejected = self.metric("--rejected", "risk-order src/main/java/com/example/app/Reports.java:5")
+        self.assertEqual(rejected.splitlines()[-1], f"{LABEL}: 1 из 2 классов карты (50 %).", rejected)
+        self.assertIn("  risk-order open - the reviewer rejected its waiver (risk-order "
+                      "src/main/java/com/example/app/Reports.java:5)", rejected)
+
+    def test_a_waiver_of_another_file_or_without_a_reason_closes_nothing(self):
+        self.repo.write("risk-waivers.txt", "risk-order src/main/java/com/example/app/Other.java:4 # elsewhere\n"
+                                            "risk-order src/main/java/com/example/app/Reports.java:5\n")
+        self.first = self.repo.commit("first push with two waivers that do not count")
+        self.assertEqual(self.metric().splitlines()[-1], f"{LABEL}: 1 из 2 классов карты (50 %).")
+
+    def test_a_tag_in_a_comment_does_not_count_and_a_scenario_tag_does(self):
+        self.repo.write("src/test/java/com/example/app/ReportsTest.java",
+                        'package com.example.app;\n\n// @Tag("risk-order") is still to come\nclass ReportsTest {\n}\n')
+        self.first = self.repo.commit("first push with a comment")
+        self.assertEqual(self.metric().splitlines()[-1], f"{LABEL}: 1 из 2 классов карты (50 %).")
+        self.repo.write("src/acceptanceTest/resources/features/reports.feature",
+                        "# language: ru\n@risk-order\nФункция: Отчёты\n")
+        self.first = self.repo.commit("first push with a scenario")
+        self.assertEqual(self.metric().splitlines()[-1], f"{LABEL}: 2 из 2 классов карты (100 %).")
+
+    def test_an_empty_map_and_the_errors_of_the_call(self):
+        self.base = self.first
+        self.repo.write("README.md", "only text\n")
+        self.first = self.repo.commit("no code")
+        self.assertEqual(self.metric().splitlines()[-1], f"{LABEL}: карта рисков пуста.")
+        r, _ = self.repo.map("--metric", "--base", self.base)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("risk_map: --metric needs --first <the head of the branch at its first push>", r.stdout)
+        r, _ = self.repo.map("--metric", "--base", self.first, "--first", self.base)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn(f"risk_map: --first {self.base}: the merge base {self.first[:12]} with {self.first} is not its "
+                      "ancestor", r.stdout)
+        self.repo.git("checkout", "-q", "-b", "other", self.base)
+        self.repo.write("README.md", "another branch\n")
+        other = self.repo.commit("another branch")
+        r, _ = self.repo.map("--metric", "--base", self.base, "--first", self.first, "--head", other)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn(f"risk_map: --first {self.first}: not an ancestor of --head {other}", r.stdout)
+        r, _ = self.repo.map("--first", self.first)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("risk_map: --first, --head and --rejected go with --metric", r.stdout)
+        r, _ = self.repo.map("--metric", "--first", self.first, "--rejected", "risk-order Reports.java")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("risk_map: --rejected 'risk-order Reports.java': <class> <path>:<line or method>", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

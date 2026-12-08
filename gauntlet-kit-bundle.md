@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Report.java` (5306 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (21087 байт)
+- `gauntlet/risks.md` (22092 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -161,7 +161,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (60137 байт)
+- `gauntlet/tools/risk_map.py` (67279 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -28401,6 +28401,10 @@ final class Shapes {
   идут на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает каждый тест с метками и исходом. При пустой
   карте оба пропускаются. `riskCensus` печатает таблицу «класс, триггер, тесты или отказ, статус» и пишет её в
   `build/gauntlet/risk/risk-census.md` для описания PR; без триггеров — `riskCensus: nothing to check`.
+- Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю
+  классов финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых уже на первом push тестом с меткой или
+  отказом с причиной для файла триггера. Тесты не запускаются. Последняя строка «Закрыто до ревью, по меткам и
+  отказам» идёт в описание PR; отказ, отклонённый ревьюером, исключает `--rejected "<класс> <путь>:<строка>"`.
 
 ## risk-storage — пределы хранения
 
@@ -28559,6 +28563,8 @@ final class Shapes {
 - Без `RiskProbeFixtures` проба не доходит до записи за переменной пути: поиск ресурса по случайному UUID отвечает
   404 раньше. Такие эндпоинты вывод пробы перечисляет.
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
+- Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
+  проверяет только `riskCensus` на финальной голове.
 - Запрос пробы выполняется до конца: бюджет сверяется после ответа, и дорогой вход удлиняет гейт на своё время.
   Потоки пробы дубля не видят данных, записанных в транзакции теста.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
@@ -46171,6 +46177,14 @@ map and named with its reason.
 
 --census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
 line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning.
+
+  python3 gauntlet/tools/risk_map.py --metric --first <sha> [--head <sha>] [--base <ref>]
+
+--metric is the share of the classes of the final map (the change from the merge base to --head) that the first push
+of the branch (--first, the head of the branch then) already closed, statically: a test of src/test tagged
+@Tag("<class>") or a scenario of src/acceptanceTest tagged @<class>, or a waiver line of the class that names a file
+of its triggers. No test runs: riskCensus judges the final head. --rejected "<class> <path>:<line or method>" drops
+the waivers the reviewer rejected (matched by class and path). The last line goes to the PR description.
 """
 import argparse
 import bisect
@@ -47160,27 +47174,41 @@ def read_coverage(path):
 def read_waivers(path, project):
     """The waiver lines of risk-waivers.txt: [{class, path, at, reason, line, file}]; a # line is a comment. A line
     without a reason or with a class gauntlet/risks.md does not have is a usage error: the gate is red."""
-    waivers = []
     if not path or not os.path.isfile(path):
-        return waivers
-    shown = waivers_name(path, project)
+        return []
     with open(path, encoding="utf-8") as f:
-        for n, line in enumerate(f.read().splitlines(), 1):
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            m = WAIVER_LINE.match(line.strip())
-            if not m:
-                raise UsageError(f"{shown}:{n}: not a waiver - <class> <path>:<line or method> # <reason>")
-            if not (m.group(4) or "").strip():
-                raise UsageError(f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line or method> # <reason>")
-            if m.group(1) not in CLASS_ORDER:
-                raise UsageError(f"{shown}:{n}: {m.group(1)}: no such class in gauntlet/risks.md")
-            where = m.group(2)[2:] if m.group(2).startswith("./") else m.group(2)
-            if project.module and where.startswith(project.module + "/"):
-                where = where[len(project.module) + 1:]
-            waivers.append({"class": m.group(1), "path": where, "at": m.group(3), "reason": m.group(4).strip(),
-                            "line": n, "file": shown})
+        return parse_waivers(f.read(), waivers_name(path, project), project)
+
+
+def parse_waivers(text, shown, project, strict=True):
+    """The waivers of the text of a waivers file; without strict a line that is not a valid waiver is skipped."""
+    waivers = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = WAIVER_LINE.match(line.strip())
+        problem = None
+        if not m:
+            problem = f"{shown}:{n}: not a waiver - <class> <path>:<line or method> # <reason>"
+        elif not (m.group(4) or "").strip():
+            problem = f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line or method> # <reason>"
+        elif m.group(1) not in CLASS_ORDER:
+            problem = f"{shown}:{n}: {m.group(1)}: no such class in gauntlet/risks.md"
+        if problem:
+            if strict:
+                raise UsageError(problem)
+            continue
+        waivers.append({"class": m.group(1), "path": build_relative(m.group(2), project), "at": m.group(3),
+                        "reason": m.group(4).strip(), "line": n, "file": shown})
     return waivers
+
+
+def build_relative(path, project):
+    """A path of a waiver relative to the build: ./ and the build directory of a monorepo dropped."""
+    where = path[2:] if path.startswith("./") else path
+    if project.module and where.startswith(project.module + "/"):
+        where = where[len(project.module) + 1:]
+    return where
 
 
 def waivers_name(path, project):
@@ -47315,6 +47343,105 @@ def write_report(path, text):
         f.write(text)
 
 
+# ------------------------------------------------------------------------------------------------ the metric
+
+JUNIT_TAG = re.compile(r'@Tag\s*\(\s*(?:value\s*=\s*)?"(risk-[a-z-]+)"\s*\)')
+GHERKIN_TAG = re.compile(r"(?<!\S)@(risk-[a-z-]+)(?!\S)")
+TESTS_ROOT = "src/test/"
+FEATURES_ROOT = "src/acceptanceTest/"
+METRIC_LABEL = "Закрыто до ревью, по меткам и отказам"
+
+
+def commit_of(project, rev, option):
+    sha = git(project.root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}", check=False)
+    if not sha:
+        raise UsageError(f"{option} {rev}: no such commit")
+    return sha.strip()
+
+
+def is_ancestor(project, older, newer):
+    return subprocess.run(["git", "-C", project.root, "merge-base", "--is-ancestor", older, newer],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def tags_at(project, commit):
+    """{class: [test files]} at the commit: @Tag("risk-…") outside comments in the Java of src/test and the @risk-…
+    tag lines of the features of src/acceptanceTest - what riskTest and riskAcceptanceTest select."""
+    roots = [project.repo_path(TESTS_ROOT.rstrip("/")), project.repo_path(FEATURES_ROOT.rstrip("/"))]
+    out = git(project.root, "ls-tree", "-r", "-z", "--name-only", commit, "--", *roots) or ""
+    tree, found = Tree(project, commit), {}
+    for rel in sorted(project.rel(path) for path in out.split("\0") if path):
+        text = tree.read(rel) or ""
+        if rel.startswith(TESTS_ROOT) and rel.endswith(".java"):
+            code, _ = mask_java(text)
+            tags = {m.group(1) for m in JUNIT_TAG.finditer(text) if code[m.start()] == "@"}
+        elif rel.startswith(FEATURES_ROOT) and rel.endswith(".feature"):
+            tags = {tag for line in text.splitlines() if line.lstrip().startswith("@")
+                    for tag in GHERKIN_TAG.findall(line)}
+        else:
+            continue
+        for tag in sorted(tags & set(CLASS_ORDER)):
+            found.setdefault(tag, []).append(rel)
+    return found
+
+
+def rejected_waivers(values, project):
+    """--rejected "<class> <path>:<line or method>": [(class, path)] of the waivers the reviewer rejected."""
+    rejected = []
+    for value in values or []:
+        m = re.match(r"^(\S+)\s+(\S+):(\S+)$", value.strip())
+        if not m or m.group(1) not in CLASS_ORDER:
+            raise UsageError(f"--rejected {value!r}: <class> <path>:<line or method>, a class of gauntlet/risks.md")
+        rejected.append((m.group(1), build_relative(m.group(2), project)))
+    return rejected
+
+
+def run_metric(args, project):
+    if not args.first:
+        raise UsageError("--metric needs --first <the head of the branch at its first push>")
+    rejected = rejected_waivers(args.rejected, project)
+    head = commit_of(project, args.head or "HEAD", "--head")
+    first = commit_of(project, args.first, "--first")
+    ref = args.base or project.settings.get("baseRef") or "origin/main"
+    base = merge_base(project, ref, head)
+    if not is_ancestor(project, first, head):
+        raise UsageError(f"--first {args.first}: not an ancestor of --head {args.head or 'HEAD'}")
+    if not is_ancestor(project, base, first):
+        raise UsageError(f"--first {args.first}: the merge base {base[:12]} with {ref} is not its ancestor")
+    triggers, _, _, off = build_map(project, base=base, head=head)
+    print_off("risk_map", off)
+    print(f"risk_map: metric - the map of {base[:12]}..{head[:12]} against the first push {first[:12]}")
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    if not classes:
+        print(f"{METRIC_LABEL}: карта рисков пуста.")
+        return 0
+    tags = tags_at(project, first)
+    waivers_file = args.waivers or os.path.join(project.dir, project.settings.get("risk.waivers") or "risk-waivers.txt")
+    rel = os.path.relpath(os.path.abspath(waivers_file), project.dir).replace(os.sep, "/")
+    text = None if rel.startswith("..") else Tree(project, first).read(rel)
+    at_first = parse_waivers(text or "", rel, project, strict=False)
+    closed = 0
+    for cls in classes:
+        paths = {t["path"] for t in triggers if t["class"] == cls}
+        waivers = [w for w in at_first if w["class"] == cls and w["path"] in paths]
+        kept = [w for w in waivers if (w["class"], w["path"]) not in rejected]
+        if tags.get(cls):
+            closed += 1
+            print(f"  {cls} closed - tagged tests: {', '.join(tags[cls][:3])}" +
+                  (f" and {len(tags[cls]) - 3} more" if len(tags[cls]) > 3 else ""))
+        elif kept:
+            closed += 1
+            w = kept[0]
+            print(f"  {cls} closed - a waiver: {cls} {w['path']}:{w['at']} # {w['reason']} ({rel}:{w['line']})")
+        elif waivers:
+            print(f"  {cls} open - the reviewer rejected its waiver ({cls} {waivers[0]['path']}:{waivers[0]['at']})")
+        else:
+            print(f"  {cls} open - no test tagged {cls} and no waiver of its triggers at the first push")
+    share = (closed * 100 + len(classes) // 2) // len(classes)
+    print(f"{METRIC_LABEL}: {closed} из {len(classes)} классов карты ({share} %).")
+    return 0
+
+
 def run_map(args, project):
     base = None
     if not args.all:
@@ -47353,10 +47480,22 @@ def main(argv=None):
     ap.add_argument("--coverage", help="--census: the JaCoCo XML report of the risk-* tests run")
     ap.add_argument("--waivers", help="--census: the waivers file (risk.waivers of gauntlet.properties)")
     ap.add_argument("--report", help="--census: where the census table goes (Markdown, for the PR description)")
+    ap.add_argument("--metric", action="store_true", help="the share of the classes of the final map closed at the "
+                    "first push, by tags and waivers")
+    ap.add_argument("--first", help="--metric: the head of the branch at its first push")
+    ap.add_argument("--head", help="--metric: the final head (default: HEAD)")
+    ap.add_argument("--rejected", action="append", help="--metric: a waiver the reviewer rejected, "
+                    "\"<class> <path>:<line or method>\" (repeatable)")
     args = ap.parse_args(argv)
     try:
         if args.all and args.base:
             raise UsageError("--all and --base exclude each other")
+        if args.metric and (args.all or args.census):
+            raise UsageError("--metric judges the change of a branch: without --all and --census")
+        if not args.metric and (args.first or args.head or args.rejected):
+            raise UsageError("--first, --head and --rejected go with --metric")
+        if args.metric:
+            return run_metric(args, Project(args.module))
         return run_map(args, Project(args.module))
     except UsageError as e:
         print(f"risk_map: {e}", file=sys.stderr)

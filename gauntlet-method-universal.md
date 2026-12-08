@@ -1383,7 +1383,7 @@ git -C "$REPO" archive "$REV" --format=tar gauntlet .claude CLAUDE.md .github/wo
 
 **Очистка перед раздачей.** Бандл отдают посторонним, поэтому из копии набора (`kit-src` → `kit-clean`) убирают всё, что
 называет эталонный проект и его предметную область: оверлеи модулей эталона (`config/<module>/`) —
-удалить; корневой `CLAUDE.md` — заменить шаблоном (`# <проект>`, описание модулей, `@gauntlet/CLAUDE.md`);
+удалить; корневой `CLAUDE.md` — заменить шаблоном (`# <проект>`, описание модулей, `@gauntlet/RULES.md`);
 имена пакетов, модулей и внутренних библиотек — на нейтральные (`com.example.service`, `adapter`,
 `shared-lib`); примеры и термины предметной области в правилах, ролях (`.claude/agents/`), README,
 комментариях конфигов и allowlist'ов, шаблонах фич и тестовых данных хуков (имена классов, методов, фич и
@@ -1396,9 +1396,12 @@ cp -r kit-src kit-clean` и правит только `kit-clean`. Список 
 
 С ревизии 3 очистка — скрипт `clean_kit.py`, который лежит у владельца рядом с бандлом: `python3 clean_kit.py
 kit-src kit-old kit-clean`, где `kit-old` — распакованный прежний бандл. Из него берутся обобщённые
-`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties` и корневой `CLAUDE.md` (в эталоне эти
-файлы после установки стали проектными), и в них переносятся правки новой ревизии; остальные файлы (включая
-`gauntlet/PROCESS.md`, `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
+`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md` и с ревизии 5.0
+нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали
+проектными: описание сервиса, модулей, интеграций и документов предметной области), и в них переносятся правки
+новой ревизии. Если в прежнем бандле файла ещё нет (`RULES.md` — до 5.0) или он под прежним именем (`PROCESS.md` —
+`gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 из `gauntlet-developer`. Остальные файлы (включая
+`gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
 `gauntlet/tools/gherkin/*.java`, `gauntlet/tools/pit/*.java` и `gauntlet/tools/docs_registry.py`)
 берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз, иначе скрипт останавливается:
 так устаревшая замена не проходит молча, когда набор изменился. После правок набора в эталоне скрипт

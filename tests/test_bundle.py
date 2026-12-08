@@ -409,6 +409,31 @@ class BundleContainer(unittest.TestCase):
         self.assertIn(line, kit.read(self.files["gauntlet/hooks/session_start.sh"]))
         self.assertIn("в Antigravity — `guard: on; stop hook: on`", check)
 
+    def test_the_rebuild_restores_the_neutral_rules_and_process(self):
+        # contract 15.8: the reference repository fills RULES.md and PROCESS.md at its install; a rebuild takes both
+        # from the neutral templates, so nothing of the reference service reaches the public bundle
+        method = kit.read(kit.METHOD)
+        rebuild = re.sub(r"\s+", " ", method.split("### 8.4. ", 1)[1].split("### 8.5. ", 1)[0])
+        self.assertIn("корневой `CLAUDE.md` — заменить шаблоном (`# <проект>`, описание модулей, `@gauntlet/RULES.md`)",
+                      rebuild)
+        self.assertNotIn("@gauntlet/CLAUDE.md", rebuild)
+        kit_old = rebuild.split("где `kit-old` — распакованный прежний бандл", 1)[1].split("Остальные файлы", 1)[0]
+        for name in ("`gauntlet/RULES.md`", "`gauntlet/PROCESS.md`", "корневой `CLAUDE.md`"):
+            self.assertIn(name, kit_old)
+        # the bundle holds those templates: the project's lines are placeholders
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        project = rules.split("## 1. Проект\n", 1)[1].split("\n## 2. ", 1)[0]
+        self.assertEqual(project, "\n<2–4 строки: что делает сервис, для кого, главные интеграции.>\n"
+                                  "Модули: <модуль — назначение; охраняемые сборки — `module=` в "
+                                  "`gauntlet/config/gauntlet.properties`>.\n"
+                                  "Документы: `README.md` (пакеты, соглашения, HTTP API), `docs/operations.md` (запуск, "
+                                  "переменные окружения, контур),\n`CLAUDE.md` модулей. Прочитай те, что касаются "
+                                  "задачи, до правки кода.\n")
+        process = kit.read(self.files["gauntlet/PROCESS.md"])
+        self.assertTrue(process.split("## Репозиторий\n", 1)[1].startswith("<Заполняется при установке:"))
+        self.assertIn("| ТЗ, схемы процессов, структуры данных | <каталог документов проекта", process)
+        self.assertEqual(kit.read(self.files["CLAUDE.md"]).count("@gauntlet/RULES.md"), 1)
+
     def test_the_start_protocol_moves_every_file_of_5_0(self):
         # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest
         method = kit.read(kit.METHOD)

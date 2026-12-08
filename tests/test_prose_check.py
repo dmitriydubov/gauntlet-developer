@@ -109,6 +109,7 @@ class ProseCheckTest(unittest.TestCase):
             ("Собрано веткой release/2.1.\n", "out-of-contour:branch"),
             ("Проверено гейтом gauntletFast и mutationGate.\n", "out-of-contour:gauntlet"),
             ("Триггеры закрыты по отчёту riskCensus.\n", "out-of-contour:gauntlet"),
+            ("Эндпоинты прошли riskProbes без 5xx.\n", "out-of-contour:gauntlet"),
             ("Роль reviewer подтвердила отсутствие ПДн.\n", "out-of-contour:role"),
             ("Роль `reviewer` подтвердила отсутствие ПДн.\n", "out-of-contour:role"),
             ("Замечание сабагента `checker` учтено.\n", "out-of-contour:role"),

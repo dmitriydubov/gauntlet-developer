@@ -36,8 +36,13 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 102)
+        self.assertEqual(len(self.manifest), 110)
         self.assertIn("gauntlet/RULES.md", self.manifest)
+        # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine
+        for path in ("gauntlet/risks.md", "gauntlet/config/risks.properties", "gauntlet/tools/risk_map.py",
+                     "gauntlet/gradle/risks.gradle", "gauntlet/risk/GauntletRiskListener.java",
+                     "gauntlet/risk/probe/RiskProbes.java", "gauntlet/risk/probe/Prober.java"):
+            self.assertIn(path, self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):
             self.assertIn(path, self.manifest)

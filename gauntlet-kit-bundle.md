@@ -96,7 +96,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risks.properties` (1626 байт)
-- `gauntlet/gauntlet.gradle` (24685 байт)
+- `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (11555 байт)
+- `gauntlet/gradle/risks.gradle` (18339 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -114,12 +114,20 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
-- `gauntlet/hooks/stop_gate.py` (117132 байт)
+- `gauntlet/hooks/stop_gate.py` (117236 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5213 байт)
-- `gauntlet/risks.md` (18548 байт)
+- `gauntlet/risk/probe/Endpoints.java` (4183 байт)
+- `gauntlet/risk/probe/Fixtures.java` (4024 байт)
+- `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
+- `gauntlet/risk/probe/Json.java` (7877 байт)
+- `gauntlet/risk/probe/Prober.java` (9570 байт)
+- `gauntlet/risk/probe/Report.java` (5306 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
+- `gauntlet/risk/probe/Shapes.java` (20068 байт)
+- `gauntlet/risks.md` (20800 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -151,9 +159,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (19065 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (48299 байт)
+- `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (53522 байт)
+- `gauntlet/tools/risk_map.py` (56898 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -7690,7 +7698,8 @@ gate.java.version=21
  *
  *  Tasks (group "gauntlet"):
  *      gauntletFast     integrity -> checkstyle -> PMD (anti-patterns) -> unit tests -> architecture ->
- *                       test census -> acceptance (Cucumber) -> CRAP -> DRY -> risk census (gauntlet/risks.md)
+ *                       test census -> acceptance (Cucumber) -> CRAP -> DRY -> risk census -> risk probes
+ *                       (gauntlet/risks.md)
  *      mutationGate     PIT on the classes in scope, no surviving mutants (+ agent-friendly summary)
  *      gherkinMutation  mutate Examples values one at a time; every mutant must fail a scenario
  *      gauntlet         all of the above
@@ -8110,9 +8119,9 @@ tasks.register('gauntletQuick') {
 tasks.register('gauntletFast') {
     group = 'gauntlet'
     description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
-            'the risk census.'
+            'the risk census and the risk probes.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
-            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus'
+            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus', 'riskProbes'
 }
 
 tasks.register('gauntlet') {
@@ -8132,7 +8141,7 @@ tasks.register('gauntlet') {
 // afterEvaluate runs after all of them), over a launcher the project pinned there.
 def gateTasks = ['checkstyleGate', 'pmdGate', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
                  'integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
-                 'gherkinMutation', 'riskTest', 'riskAcceptanceTest']
+                 'gherkinMutation', 'riskTest', 'riskAcceptanceTest', 'riskProbes']
 def gateJvmOfTasks = { ->
     gateTasks.each { tasks.named(it) { gateJvmOf(it) } }
     plugins.withId('info.solidsoft.pitest') {
@@ -8162,8 +8171,8 @@ gradle.projectsEvaluated {
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
 ['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'archTest', 'testCensus', 'acceptanceTest',
  'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage',
- 'riskCensus', 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick',
- 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
+ 'riskCensus', 'riskProbeClasses', 'riskProbes', 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun',
+ 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
 plugins.withId('info.solidsoft.pitest') { tasks.named('pitest', notCacheable) }
 
 ===== END FILE gauntlet/gauntlet.gradle =====
@@ -11170,23 +11179,49 @@ def python = { ->
 }.memoize()
 // what the map looks at: the change since the merge base of baseRef (the scope of every gate), or all the code
 def mapArgs = { -> (scope == 'all' ? ['--all'] : ['--base', mergeBase()]) + (moduleName ? ['--module', moduleName] : []) }
-// The map of this build, once: riskTest and riskAcceptanceTest run only when it has a trigger
-def riskTriggers = { ->
-    def out = new File(riskDir, 'risk-map.json')
-    def cmd = [python(), '-I', '-B', riskMapScript.absolutePath, *mapArgs(), '--out', out.absolutePath]
+// The map of this build, once: riskTest and riskAcceptanceTest run only when it has a trigger; riskProbes reads its
+// "probe" part - the scope, the owner's settings of gauntlet/config/risks.properties, the application
+def riskMapFile = new File(riskDir, 'risk-map.json')
+def riskMap = { ->
+    def cmd = [python(), '-I', '-B', riskMapScript.absolutePath, *mapArgs(), '--out', riskMapFile.absolutePath]
     def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
     proc.outputStream.close()
     def text = proc.inputStream.getText('UTF-8')
     if (proc.waitFor() != 0) {
         throw new GradleException("gauntlet: gauntlet/tools/risk_map.py failed:\n${text.trim()}")
     }
-    return (new JsonSlurper().parse(out).triggers as List).size()
+    return new JsonSlurper().parse(riskMapFile)
 }.memoize()
+def riskTriggers = { -> (riskMap().triggers as List).size() }
 // the tasks the kit skipped itself in this build: riskCensus accepts no other skip
 def kitSkipped = [] as Set
 def skipBecause = { Task task, String reason ->
     kitSkipped << task.name
     skippedByTheKit(task, reason)
+}
+
+// javac of the gate JDK, with its arguments in a file: the test runtime classpath of a Spring Boot project outgrows
+// the command line of Windows
+def javac = { String what, Collection<File> classpath, File out, Collection<File> sources, List<String> options ->
+    def bin = new File(new File(gateJavaBin()).parentFile, isWindows ? 'javac.exe' : 'javac')
+    if (!bin.isFile()) {
+        throw new GradleException("gauntlet: ${what} compiles kit sources with javac, and the gate JVM has none " +
+                "(${bin}): point the gate at a JDK, not a JRE.")
+    }
+    out.deleteDir()
+    out.mkdirs()
+    def quote = { String arg -> '"' + arg.replace('\\', '/').replace('"', '\\"') + '"' }
+    def argFile = new File(out.parentFile, "${out.name}.javac-args")
+    def arguments = [*options, '-encoding', 'UTF-8', '-nowarn', '-cp', classpath*.absolutePath.join(File.pathSeparator),
+                     '-d', out.absolutePath, *sources*.absolutePath]
+    argFile.setText(arguments.collect { quote(it as String) }.join('\n') + '\n', 'UTF-8')
+    def proc = new ProcessBuilder([bin.absolutePath, "@${argFile.absolutePath}".toString()])
+            .directory(projectDir).redirectErrorStream(true).start()
+    proc.outputStream.close()
+    def text = proc.inputStream.getText('UTF-8')
+    if (proc.waitFor() != 0) {
+        throw new GradleException("gauntlet: ${what} did not compile against the project's classpath:\n${text.trim()}")
+    }
 }
 
 // The listener (gauntlet/risk/GauntletRiskListener.java) is compiled against the project's own JUnit Platform and
@@ -11205,23 +11240,7 @@ tasks.register('riskListener') {
                     "which needs junit-platform-launcher on the test runtime classpath: add testRuntimeOnly " +
                     "'org.junit.platform:junit-platform-launcher' to the dependencies (Gradle 9 requires it anyway).")
         }
-        def javac = new File(new File(gateJavaBin()).parentFile, isWindows ? 'javac.exe' : 'javac')
-        if (!javac.isFile()) {
-            throw new GradleException("gauntlet: riskListener compiles the kit's listener with javac, and the gate JVM " +
-                    "has none (${javac}): point the gate at a JDK, not a JRE.")
-        }
-        listenerDir.deleteDir()
-        listenerDir.mkdirs()
-        def proc = new ProcessBuilder([javac.absolutePath, '--release', '17', '-encoding', 'UTF-8', '-nowarn',
-                                       '-cp', classpath*.absolutePath.join(File.pathSeparator),
-                                       '-d', listenerDir.absolutePath, listenerSource.absolutePath])
-                .directory(projectDir).redirectErrorStream(true).start()
-        proc.outputStream.close()
-        def text = proc.inputStream.getText('UTF-8')
-        if (proc.waitFor() != 0) {
-            throw new GradleException("gauntlet: the kit's listener did not compile against the project's JUnit " +
-                    "Platform:\n${text.trim()}")
-        }
+        javac("riskListener (the kit's listener)", classpath, listenerDir, [listenerSource], ['--release', '17'])
         def service = new File(listenerDir, listenerService)
         service.parentFile.mkdirs()
         service.setText('gauntlet.risk.GauntletRiskListener\n', 'UTF-8')
@@ -11327,6 +11346,121 @@ tasks.register('riskCensus', Exec) {
         }
         if (!tasks.getByName('riskCoverage').state.skipped) {
             args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------ riskProbes (gauntlet/risks.md, "Пробы")
+
+// The probe engine (gauntlet/risk/probe/*.java) and a test the kit generates into the application's package - so that
+// @SpringBootTest finds the application - are compiled against the project's test runtime classpath and run on the
+// gate JVM: boundary inputs into the endpoints of the risk map's scope through MockMvc, and the error handler probe.
+// The scope, the budget and the owner's exclusions come from the "probe" part of the risk map.
+def probeDir = new File(riskDir, 'probe')
+def probeEngine = new File(probeDir, 'engine')
+def probeTest = new File(probeDir, 'test')
+def probeSource = new File(probeDir, 'src')
+def probeReport = new File(probeDir, 'report')
+def probeTestName = 'GauntletRiskProbesTest'
+def probeEngineSources = gauntletFile('risk/probe')
+
+// why riskProbes has nothing to do in this build, or null
+def probeSkip = { ->
+    def probe = riskMap().probe
+    if (probe.off) {
+        return "risk.probes=off in gauntlet/config/risks.properties - ${probe.off}".toString()
+    }
+    if (!probe.application) {
+        return 'no @SpringBootApplication class in src/main/java'
+    }
+    if (!(probe.scope as List)) {
+        return 'the change touches no controller method and no request body type'
+    }
+    if (!configurations.testRuntimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
+        return 'no Spring MVC (spring-webmvc) on the test runtime classpath'
+    }
+    return null
+}.memoize()
+
+def probeTestSource = { String pkg, String base, String fixtures ->
+    def lines = pkg ? ["package ${pkg};", ''] : []
+    lines << '/** Generated by the kit for riskProbes (gauntlet/risks.md): not a part of the project. */'
+    if (!base) {
+        lines << '@org.springframework.boot.test.context.SpringBootTest'
+    }
+    lines << "class ${probeTestName}${base ? " extends ${base}" : ''} {"
+    lines << '    @org.springframework.beans.factory.annotation.Autowired'
+    lines << '    private org.springframework.web.context.WebApplicationContext gauntletRiskProbeContext;'
+    lines << ''
+    lines << '    @org.junit.jupiter.api.Test'
+    lines << '    void riskProbes() throws Exception {'
+    lines << "        gauntlet.risk.probe.RiskProbes.run(gauntletRiskProbeContext, \"${fixtures}\");"
+    lines << '    }'
+    lines << '}'
+    return lines.join('\n') + '\n'
+}
+
+tasks.register('riskProbeClasses') {
+    group = 'gauntlet'
+    description = 'Generates the probe test of riskProbes and compiles it with the probe engine against the tests.'
+    dependsOn 'gauntletScope', 'testClasses'
+    onlyIf { probeSkip() == null }
+    doLast {
+        def probe = riskMap().probe
+        def classpath = sourceSets.test.runtimeClasspath.files.findAll { it.exists() }
+        def names = classpath*.name
+        if (!names.any { it.startsWith('spring-test-') } || !names.any { it.startsWith('spring-boot-test-') }) {
+            throw new GradleException("gauntlet: riskProbes runs a @SpringBootTest, which needs spring-test and " +
+                    "spring-boot-test on the test runtime classpath: add testImplementation " +
+                    "'org.springframework.boot:spring-boot-starter-test'.")
+        }
+        def fixtures = sourceSets.test.output.classesDirs.files.findAll { it.isDirectory() }.collectMany { dir ->
+            fileTree(dir).matching { include '**/RiskProbeFixtures.class' }.files.collect { found ->
+                dir.toPath().relativize(found.toPath()).toString().replace(File.separatorChar, '.' as char) - ~/\.class$/
+            }
+        }.sort()
+        if (fixtures.size() > 1) {
+            throw new GradleException("gauntlet: riskProbes takes one RiskProbeFixtures class of the tests, and there " +
+                    "are ${fixtures.size()}: ${fixtures.join(', ')}.")
+        }
+        def pkg = (probe.package ?: '') as String
+        def source = new File(probeSource, (pkg ? pkg.replace('.', '/') + '/' : '') + "${probeTestName}.java")
+        probeSource.deleteDir()
+        source.parentFile.mkdirs()
+        source.setText(probeTestSource(pkg, probe.base as String, fixtures ? fixtures[0] : ''), 'UTF-8')
+        def engineSources = probeEngineSources.listFiles().findAll { it.name.endsWith('.java') }.sort()
+        javac('riskProbes (the probe engine)', classpath, probeEngine, engineSources, [])
+        javac('riskProbes (the generated probe test)', classpath + [probeEngine], probeTest, [source], [])
+    }
+}
+
+tasks.register('riskProbes', Test) {
+    group = 'gauntlet'
+    description = 'Boundary inputs into the endpoints of the change and the error handler probe (gauntlet/risks.md).'
+    dependsOn 'riskProbeClasses'
+    testClassesDirs = files(probeTest)
+    classpath = sourceSets.test.runtimeClasspath + files(probeEngine, probeTest)
+    useJUnitPlatform()
+    systemProperty 'gauntlet.risk.map', riskMapFile.absolutePath
+    systemProperty 'gauntlet.risk.probe.report', probeReport.absolutePath
+    testLogging { events 'failed'; exceptionFormat = 'full' }
+    outputs.upToDateWhen { false }
+    extensions.getByType(JacocoTaskExtension).enabled = false
+    onlyIf { task -> probeSkip() == null || skipBecause(task, probeSkip()) }
+    mustRunAfter 'test', 'archTest', 'acceptanceTest', 'riskCensus'
+    doFirst { probeReport.deleteDir() }
+    // the probe's own lines, red or green, after its test; without them the test failed before the probe ran
+    afterSuite { TestDescriptor suite, TestResult result ->
+        if (suite.parent != null) {
+            return
+        }
+        def lines = new File(probeReport, 'probes.txt')
+        if (lines.isFile()) {
+            lines.eachLine('UTF-8') { logger.lifecycle(it) }
+        } else {
+            logger.lifecycle('riskProbes: the probe test failed before the probe - see the failure above. Tests that ' +
+                    'start with a profile, a database or Testcontainers name their Spring Boot base test class in ' +
+                    'risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
         }
     }
 }
@@ -23415,7 +23549,8 @@ INTERESTING = re.compile(
     r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
     r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
     r".*[A-Za-z](Exception|Error)(:|\s|$)|.*expected:?\s|Caused by|Architecture Violation|Rule '|"
-    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - )")
+    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - |"
+    r"risk(?:Census|Probes): |\s+risk-[a-z]+(?:-[a-z]+)* \S)")
 NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)|"
                    r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
 CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * timeout): a slow Gradle run must not reset the counter
@@ -23430,7 +23565,7 @@ GATE_TASKS = {
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                      "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
-                     "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus"],
+                     "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes"],
     "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
@@ -23447,10 +23582,10 @@ MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceChec
                 "riskCensus", "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
 KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
-             "pitest", "pitSummary", "gherkinMutantsRun"}
+             "riskProbes", "pitest", "pitSummary", "gherkinMutantsRun"}
 JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                    "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
-                   "riskCensus", "pitest", "pitSummary",
+                   "riskCensus", "riskProbes", "pitest", "pitSummary",
                    "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
 INFRA_ERROR_LINE = re.compile(
     r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
@@ -26641,6 +26776,1552 @@ public final class GauntletRiskListener implements TestExecutionListener {
 
 ===== END FILE gauntlet/risk/GauntletRiskListener.java =====
 
+===== BEGIN FILE gauntlet/risk/probe/Endpoints.java =====
+package gauntlet.risk.probe;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/** The endpoints of the application's own controllers (RequestMappingHandlerMapping) and the scope of the probe. */
+final class Endpoints {
+
+    /** One HTTP method and one path pattern of a controller method. */
+    record Endpoint(String method, String pattern, HandlerMethod handler) {
+        String label() {
+            return method + " " + pattern;
+        }
+    }
+
+    private Endpoints() {
+    }
+
+    /** Every endpoint of the application's controllers, ordered by method and pattern. */
+    static List<Endpoint> all(ApplicationContext context) {
+        Map<String, Endpoint> found = new TreeMap<>();
+        for (RequestMappingHandlerMapping mapping : context.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
+            for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mapping.getHandlerMethods().entrySet()) {
+                HandlerMethod handler = entry.getValue();
+                if (framework(handler.getBeanType())) {
+                    continue;
+                }
+                for (String pattern : entry.getKey().getPatternValues()) {
+                    for (String method : methods(entry.getKey())) {
+                        found.putIfAbsent(method + " " + pattern, new Endpoint(method, pattern, handler));
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(found.values());
+    }
+
+    /**
+     * Whether the scope of the risk map takes the endpoint: "all", the endpoint's controller method, or the type of
+     * its request body (gauntlet/tools/risk_map.py writes "method <class>#<name>" and "type <class>").
+     */
+    static boolean inScope(Endpoint endpoint, Set<String> scope) {
+        if (scope.contains("all")) {
+            return true;
+        }
+        Method method = endpoint.handler().getMethod();
+        for (Class<?> owner : List.of(endpoint.handler().getBeanType(), method.getDeclaringClass())) {
+            if (scope.contains("method " + owner.getName() + "#" + method.getName())) {
+                return true;
+            }
+        }
+        for (MethodParameter parameter : endpoint.handler().getMethodParameters()) {
+            if (parameter.hasParameterAnnotation(RequestBody.class)) {
+                for (Class<?> type : Shapes.classesOf(parameter.getGenericParameterType())) {
+                    if (scope.contains("type " + type.getName())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The owner's exclusion of the endpoint (risk.probe.exclude.*), or null. */
+    static String excluded(Endpoint endpoint, Collection<?> exclusions) {
+        for (Object item : exclusions) {
+            if (item instanceof Map<?, ?> exclusion && endpoint.method().equalsIgnoreCase(String.valueOf(exclusion.get("method")))
+                    && endpoint.pattern().equals(String.valueOf(exclusion.get("path")))) {
+                return String.valueOf(exclusion.get("reason"));
+            }
+        }
+        return null;
+    }
+
+    private static List<String> methods(RequestMappingInfo info) {
+        Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+        if (methods.isEmpty()) {
+            return List.of("GET");
+        }
+        return methods.stream().map(Enum::name).sorted().toList();
+    }
+
+    private static boolean framework(Class<?> type) {
+        String name = type.getName();
+        return name.startsWith("org.springframework.") || name.startsWith("org.springdoc.");
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Endpoints.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Fixtures.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.context.ApplicationContext;
+
+/**
+ * The project's RiskProbeFixtures (gauntlet/risks.md, "Пробы"): a class of its tests with either method or both,
+ * <pre>
+ *   Map&lt;String, ?&gt; pathVariables(String method, String pathPattern)   existing identifiers for the path variables
+ *   Object body(String method, String pathPattern)                     a correct body: JSON text, a Map or a List
+ * </pre>
+ * null (or an empty Optional) means none for that endpoint. The probe takes the bean of that class from the test
+ * context, or creates one with its dependencies autowired.
+ */
+final class Fixtures {
+    static final Fixtures NONE = new Fixtures(null, null, null);
+
+    private final Object bean;
+    private final Method pathVariables;
+    private final Method body;
+
+    private Fixtures(Object bean, Method pathVariables, Method body) {
+        this.bean = bean;
+        this.pathVariables = pathVariables;
+        this.body = body;
+    }
+
+    static Fixtures of(ApplicationContext context, String className) throws ClassNotFoundException {
+        if (className == null || className.isBlank()) {
+            return NONE;
+        }
+        Class<?> type = Class.forName(className, true, Thread.currentThread().getContextClassLoader());
+        Object bean = context.getBeanProvider(type).orderedStream().findFirst().map(Object.class::cast)
+                .orElseGet(() -> context.getAutowireCapableBeanFactory().createBean(type));
+        Method variables = method(type, "pathVariables");
+        Method body = method(type, "body");
+        if (variables == null && body == null) {
+            throw new IllegalStateException(className + " has neither pathVariables(String method, String path) nor "
+                    + "body(String method, String path) - gauntlet/risks.md, \"Пробы\"");
+        }
+        return new Fixtures(bean, variables, body);
+    }
+
+    boolean present() {
+        return bean != null;
+    }
+
+    Map<String, String> pathVariables(Endpoint endpoint) throws ReflectiveOperationException {
+        Map<String, String> values = new LinkedHashMap<>();
+        if (unwrap(call(pathVariables, endpoint)) instanceof Map<?, ?> given) {
+            given.forEach((name, value) -> values.put(String.valueOf(name), String.valueOf(value)));
+        }
+        return values;
+    }
+
+    Optional<Object> body(Endpoint endpoint) throws ReflectiveOperationException {
+        Object given = unwrap(call(body, endpoint));
+        if (given == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(given instanceof CharSequence text ? Json.parse(text.toString()) : Json.copy(given));
+    }
+
+    private Object call(Method method, Endpoint endpoint) throws ReflectiveOperationException {
+        if (method == null) {
+            return null;
+        }
+        try {
+            return method.invoke(bean, endpoint.method(), endpoint.pattern());
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("RiskProbeFixtures." + method.getName() + " failed for " + endpoint.label(),
+                    e.getCause());
+        }
+    }
+
+    private static Object unwrap(Object value) {
+        return value instanceof Optional<?> optional ? optional.orElse(null) : value;
+    }
+
+    private static Method method(Class<?> type, String name) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Method method = c.getDeclaredMethod(name, String.class, String.class);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException absent) {
+                // a superclass may declare it
+            }
+        }
+        return null;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Fixtures.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/HandlerProbe.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import javax.sql.DataSource;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.ControllerAdviceBean;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
+
+/**
+ * The error handler probe (gauntlet/risks.md, risk-infra-errors). A transient data access error - a lock timeout, a
+ * deadlock, an optimistic conflict: ConcurrencyFailureException and its kinds - goes through the application's own
+ * HandlerExceptionResolvers with a real HandlerMethod, as DispatcherServlet sends it. It passes when an
+ * {@code @ExceptionHandler} of a type from the thrown one up to DataAccessException answers 409 or 503; a handler of
+ * NestedRuntimeException, RuntimeException or wider does not count: it hides the code's errors under the same answer.
+ */
+final class HandlerProbe {
+    private static final String DATA_ACCESS = "org.springframework.dao.DataAccessException";
+    private static final List<String> TRANSIENT = List.of("org.springframework.dao.ConcurrencyFailureException",
+            "org.springframework.dao.PessimisticLockingFailureException",
+            "org.springframework.dao.OptimisticLockingFailureException");
+
+    /** The @ExceptionHandler method that takes an exception, and the type it took it as. */
+    private record Handler(Class<?> owner, Method method, Class<?> type) {
+        String label() {
+            return owner.getSimpleName() + "#" + method.getName() + "(" + (type == null ? "?" : type.getSimpleName()) + ")";
+        }
+    }
+
+    private HandlerProbe() {
+    }
+
+    static void probe(ApplicationContext context, Endpoint endpoint, Report report) throws ReflectiveOperationException {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (context.getBeanNamesForType(DataSource.class).length == 0) {
+            report.handlerSkipped("the context has no DataSource");
+            return;
+        }
+        Class<?> dataAccess = Class.forName(DATA_ACCESS, false, loader);
+        List<HandlerExceptionResolver> resolvers = new ArrayList<>(
+                context.getBeansOfType(HandlerExceptionResolver.class).values());
+        AnnotationAwareOrderComparator.sort(resolvers);
+        for (String name : TRANSIENT) {
+            Exception error = (Exception) Class.forName(name, true, loader).getConstructor(String.class)
+                    .newInstance("gauntlet risk probe");
+            String verdict = verdict(answer(resolvers, endpoint, error), find(resolvers, endpoint.handler(), error),
+                    dataAccess);
+            report.handler(error.getClass().getSimpleName(), verdict);
+        }
+    }
+
+    /** The status the application answers with: 500 when no resolver takes the exception. */
+    private static int answer(List<HandlerExceptionResolver> resolvers, Endpoint endpoint, Exception error) {
+        MockHttpServletRequest request = new MockHttpServletRequest(endpoint.method(), Shapes.expand(endpoint.pattern(), Map.of()));
+        request.addHeader("Accept", "application/json");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        for (HandlerExceptionResolver resolver : resolvers) {
+            ModelAndView view;
+            try {
+                view = resolver.resolveException(request, response, endpoint.handler(), error);
+            } catch (RuntimeException failed) {
+                return 500;
+            }
+            if (view != null) {
+                return response.getStatus();
+            }
+        }
+        return 500;
+    }
+
+    /** null when the answer passes, otherwise why it does not. */
+    private static String verdict(int status, Handler handler, Class<?> dataAccess) {
+        if (handler == null) {
+            return status == 409 || status == 503 ? null : status + ": no @ExceptionHandler takes it";
+        }
+        if (handler.type() == null || !dataAccess.isAssignableFrom(handler.type())) {
+            return status + " from " + handler.label() + " - a handler wider than DataAccessException does not count";
+        }
+        return status == 409 || status == 503 ? null : status + " from " + handler.label() + ", not 409 or 503";
+    }
+
+    /** The handler ExceptionHandlerExceptionResolver takes: the controller's own first, then the advice in order. */
+    private static Handler find(List<HandlerExceptionResolver> resolvers, HandlerMethod handlerMethod, Exception error) {
+        Class<?> controller = handlerMethod.getBeanType();
+        Method own = new ExceptionHandlerMethodResolver(controller).resolveMethodByThrowable(error);
+        if (own != null) {
+            return new Handler(controller, own, taken(own, error));
+        }
+        for (ExceptionHandlerExceptionResolver resolver : exceptionHandlerResolvers(resolvers)) {
+            for (Map.Entry<ControllerAdviceBean, ExceptionHandlerMethodResolver> advice
+                    : resolver.getExceptionHandlerAdviceCache().entrySet()) {
+                if (advice.getKey().isApplicableToBeanType(controller)) {
+                    Method method = advice.getValue().resolveMethodByThrowable(error);
+                    if (method != null) {
+                        return new Handler(advice.getKey().getBeanType(), method, taken(method, error));
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<ExceptionHandlerExceptionResolver> exceptionHandlerResolvers(List<HandlerExceptionResolver> resolvers) {
+        List<ExceptionHandlerExceptionResolver> found = new ArrayList<>();
+        for (HandlerExceptionResolver resolver : resolvers) {
+            if (resolver instanceof HandlerExceptionResolverComposite composite) {
+                found.addAll(exceptionHandlerResolvers(composite.getExceptionResolvers()));
+            } else if (resolver instanceof ExceptionHandlerExceptionResolver exceptionHandler) {
+                found.add(exceptionHandler);
+            }
+        }
+        return found;
+    }
+
+    /** The closest of the types the handler declares that the exception is an instance of. */
+    private static Class<?> taken(Method method, Throwable error) {
+        List<Class<?>> declared = new ArrayList<>();
+        ExceptionHandler annotation = AnnotatedElementUtils.findMergedAnnotation(method, ExceptionHandler.class);
+        if (annotation != null) {
+            declared.addAll(Arrays.asList(annotation.value()));
+        }
+        if (declared.isEmpty()) {
+            for (Class<?> parameter : method.getParameterTypes()) {
+                if (Throwable.class.isAssignableFrom(parameter)) {
+                    declared.add(parameter);
+                }
+            }
+        }
+        Class<?> closest = null;
+        int best = Integer.MAX_VALUE;
+        for (Class<?> type : declared) {
+            int depth = 0;
+            for (Class<?> c = error.getClass(); c != null && c != type; c = c.getSuperclass()) {
+                depth++;
+            }
+            if (type.isInstance(error) && depth < best) {
+                closest = type;
+                best = depth;
+            }
+        }
+        return closest;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/HandlerProbe.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Json.java =====
+package gauntlet.risk.probe;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A minimal JSON reader and writer for the probe. Objects keep their key order, and a number keeps its literal text
+ * ({@link Literal}): 1E+20000000 goes out exactly as written and never becomes a double.
+ */
+final class Json {
+
+    /** A number as its literal text, written without quotes. */
+    record Literal(String text) {
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
+    private Json() {
+    }
+
+    static Object parse(String text) {
+        Reader reader = new Reader(text);
+        Object value = reader.value();
+        reader.end();
+        return value;
+    }
+
+    static String write(Object value) {
+        StringBuilder out = new StringBuilder();
+        write(value, out);
+        return out.toString();
+    }
+
+    /** A deep copy of a document: its objects and arrays are fresh, its strings and literals are shared. */
+    static Object copy(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, item) -> copy.put(String.valueOf(key), copy(item)));
+            return copy;
+        }
+        if (value instanceof Collection<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(item -> copy.add(copy(item)));
+            return copy;
+        }
+        if (value instanceof Number number && !(value instanceof Literal)) {
+            return new Literal(number.toString());
+        }
+        return value;
+    }
+
+    private static void write(Object value, StringBuilder out) {
+        if (value == null) {
+            out.append("null");
+        } else if (value instanceof Literal || value instanceof Boolean || value instanceof Number) {
+            out.append(value);
+        } else if (value instanceof Map<?, ?> map) {
+            out.append('{');
+            String separator = "";
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                out.append(separator);
+                string(String.valueOf(entry.getKey()), out);
+                out.append(':');
+                write(entry.getValue(), out);
+                separator = ",";
+            }
+            out.append('}');
+        } else if (value instanceof Collection<?> list) {
+            out.append('[');
+            String separator = "";
+            for (Object item : list) {
+                out.append(separator);
+                write(item, out);
+                separator = ",";
+            }
+            out.append(']');
+        } else {
+            string(value.toString(), out);
+        }
+    }
+
+    private static void string(String text, StringBuilder out) {
+        out.append('"');
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        out.append('"');
+    }
+
+    /** A recursive descent over one document. */
+    private static final class Reader {
+        private final String text;
+        private int at;
+
+        Reader(String text) {
+            this.text = text;
+        }
+
+        Object value() {
+            skip();
+            if (at >= text.length()) {
+                throw error("a value");
+            }
+            char c = text.charAt(at);
+            if (c == '{') {
+                return object();
+            }
+            if (c == '[') {
+                return array();
+            }
+            if (c == '"') {
+                return string();
+            }
+            for (Object word : new Object[] {Boolean.TRUE, Boolean.FALSE, null}) {
+                String name = String.valueOf(word);
+                if (text.startsWith(name, at)) {
+                    at += name.length();
+                    return word;
+                }
+            }
+            return number();
+        }
+
+        void end() {
+            skip();
+            if (at < text.length()) {
+                throw error("the end of the document");
+            }
+        }
+
+        private Map<String, Object> object() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            at++;
+            skip();
+            if (next('}')) {
+                return map;
+            }
+            do {
+                skip();
+                if (at >= text.length() || text.charAt(at) != '"') {
+                    throw error("a key");
+                }
+                String key = string();
+                skip();
+                expect(':');
+                map.put(key, value());
+                skip();
+            } while (next(','));
+            expect('}');
+            return map;
+        }
+
+        private List<Object> array() {
+            List<Object> list = new ArrayList<>();
+            at++;
+            skip();
+            if (next(']')) {
+                return list;
+            }
+            do {
+                list.add(value());
+                skip();
+            } while (next(','));
+            expect(']');
+            return list;
+        }
+
+        private String string() {
+            StringBuilder out = new StringBuilder();
+            at++;
+            while (at < text.length()) {
+                char c = text.charAt(at++);
+                if (c == '"') {
+                    return out.toString();
+                }
+                if (c != '\\') {
+                    out.append(c);
+                } else if (at < text.length()) {
+                    escape(text.charAt(at++), out);
+                }
+            }
+            throw error("the end of a string");
+        }
+
+        private void escape(char c, StringBuilder out) {
+            switch (c) {
+                case 'n' -> out.append('\n');
+                case 'r' -> out.append('\r');
+                case 't' -> out.append('\t');
+                case 'b' -> out.append('\b');
+                case 'f' -> out.append('\f');
+                case 'u' -> {
+                    if (at + 4 > text.length()) {
+                        throw error("four hex digits");
+                    }
+                    out.append((char) Integer.parseInt(text.substring(at, at + 4), 16));
+                    at += 4;
+                }
+                default -> out.append(c);
+            }
+        }
+
+        private Literal number() {
+            int start = at;
+            while (at < text.length() && "+-0123456789.eE".indexOf(text.charAt(at)) >= 0) {
+                at++;
+            }
+            if (start == at) {
+                throw error("a value");
+            }
+            return new Literal(text.substring(start, at));
+        }
+
+        private void skip() {
+            while (at < text.length() && Character.isWhitespace(text.charAt(at))) {
+                at++;
+            }
+        }
+
+        private boolean next(char c) {
+            if (at < text.length() && text.charAt(at) == c) {
+                at++;
+                return true;
+            }
+            return false;
+        }
+
+        private void expect(char c) {
+            if (!next(c)) {
+                throw error("'" + c + "'");
+            }
+        }
+
+        private IllegalArgumentException error(String expected) {
+            return new IllegalArgumentException("not JSON: " + expected + " expected at offset " + at);
+        }
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Json.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Prober.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import gauntlet.risk.probe.Shapes.Part;
+import gauntlet.risk.probe.Shapes.Shape;
+import gauntlet.risk.probe.Shapes.Value;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+/**
+ * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
+ * RiskProbeFixtures, or neutral values and a random UUID for each path variable; then one part at a time gets a
+ * boundary value, the cheap values of every part before the costly ones. A 5xx is a risk-storage finding; an answer
+ * slower than the budget is a risk-input-cost finding and ends the endpoint's probe. The requests run in the test's
+ * own thread, so its security context and transaction are theirs too.
+ */
+final class Prober {
+    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+
+    /** An answer: its status (500 for an exception no resolver took) and how long it took. */
+    record Outcome(int status, long millis, String error) {
+        boolean serverError() {
+            return status >= 500;
+        }
+
+        String describe() {
+            return status + (error == null ? "" : " " + error);
+        }
+    }
+
+    /** One request: the path, its parameters and its body document. */
+    private record Request(String uri, Map<String, String> parameters, Object body, String label) {
+    }
+
+    private final MockMvc mvc;
+    private final Fixtures fixtures;
+    private final long budget;
+    private final int digits;
+    private final Report report;
+
+    Prober(MockMvc mvc, Fixtures fixtures, Limits limits, Report report) {
+        this.mvc = mvc;
+        this.fixtures = fixtures;
+        this.budget = limits.budgetMs();
+        this.digits = limits.digits();
+        this.report = report;
+    }
+
+    /** The budget of one request and the integer digits of the long number (the "probe" part of the risk map). */
+    record Limits(long budgetMs, int digits) {
+    }
+
+    void probe(Endpoint endpoint) throws Exception {
+        Shape shape = Shapes.of(endpoint);
+        Map<String, String> variables = fixtures.pathVariables(endpoint);
+        Optional<Object> given = shape.body() == null ? Optional.empty() : fixtures.body(endpoint);
+        Object body = shape.body() == null ? null : given.orElseGet(() -> Shapes.neutral(shape.body()));
+        Map<String, String> parameters = new LinkedHashMap<>();
+        for (Part part : shape.parameters()) {
+            if (shape.required().contains(part.path().get(0))) {
+                parameters.put(part.path().get(0), Shapes.parameterText(Shapes.neutral(part.type())));
+            }
+        }
+        Request correct = new Request(Shapes.expand(endpoint.pattern(), variables), parameters, body, "the correct request");
+        Outcome first = send(endpoint, correct);
+        if (first.serverError()) {
+            report.finding("risk-storage", endpoint.label(), correct.label(), first.describe()
+                    + "; the endpoint is not probed further");
+            return;
+        }
+        if (first.status() >= 400) {
+            report.unreached(endpoint.label(), first.status());
+        }
+        if (!boundaries(endpoint, shape, correct, given.isPresent())) {
+            return;
+        }
+        if (fixtures.present() && !READS.contains(endpoint.method()) && (given.isPresent() || !variables.isEmpty())) {
+            duplicate(endpoint, correct);
+        }
+    }
+
+    /** false when the budget ran out and the endpoint's probe ended. */
+    private boolean boundaries(Endpoint endpoint, Shape shape, Request correct, boolean given) throws Exception {
+        List<Part> parts = new ArrayList<>(shape.parameters());
+        if (shape.body() != null) {
+            List<Part> body = Shapes.bodyParts(shape.body());
+            parts.addAll(given && body.stream().allMatch(p -> p.path().isEmpty())
+                    ? Shapes.documentParts(correct.body(), List.of()) : body);
+        }
+        for (boolean costly : new boolean[] {false, true}) {
+            for (Part part : parts) {
+                for (Value value : Shapes.values(part.type(), digits)) {
+                    Request request = value.costly() == costly ? variant(correct, part, value) : null;
+                    if (request == null) {
+                        continue;
+                    }
+                    Outcome outcome = send(endpoint, request);
+                    if (outcome.serverError()) {
+                        report.finding("risk-storage", endpoint.label(), request.label(), outcome.describe());
+                    }
+                    if (outcome.millis() > budget) {
+                        report.finding("risk-input-cost", endpoint.label(), request.label(), outcome.millis()
+                                + " ms over the budget of " + budget + " ms; the endpoint is not probed further");
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The correct request with one part replaced, or null when the correct request has no such part. */
+    private static Request variant(Request correct, Part part, Value value) {
+        String label = part.label() + "=" + value.label();
+        if (part.parameter()) {
+            String text = Shapes.parameterText(value.json());
+            if (text == null) {
+                return null;
+            }
+            Map<String, String> parameters = new LinkedHashMap<>(correct.parameters());
+            parameters.put(part.path().get(0), text);
+            return new Request(correct.uri(), parameters, correct.body(), label);
+        }
+        if (part.path().isEmpty()) {
+            return new Request(correct.uri(), correct.parameters(), value.json(), label);
+        }
+        Object body = Json.copy(correct.body());
+        Object at = body;
+        for (String key : part.path().subList(0, part.path().size() - 1)) {
+            at = at instanceof Map<?, ?> map ? map.get(key) : null;
+        }
+        String last = part.path().get(part.path().size() - 1);
+        if (!(at instanceof Map<?, ?> parent) || !parent.containsKey(last)) {
+            return null;
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> object = (Map<String, Object>) parent;
+        object.put(last, value.json());
+        return new Request(correct.uri(), correct.parameters(), body, label);
+    }
+
+    /** The same correct request twice at once (risk-replay): neither may answer 5xx. */
+    private void duplicate(Endpoint endpoint, Request correct) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2, task -> {
+            Thread thread = new Thread(task, "gauntlet-risk-probe-duplicate");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Outcome>> both = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                both.add(pool.submit(() -> {
+                    start.await();
+                    return send(endpoint, correct);
+                }));
+            }
+            start.countDown();
+            for (Future<Outcome> answer : both) {
+                Outcome outcome = answer.get();
+                if (outcome.serverError()) {
+                    report.finding("risk-replay", endpoint.label(), "the correct request twice at once", outcome.describe());
+                    return;
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private Outcome send(Endpoint endpoint, Request request) {
+        var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
+        request.parameters().forEach(builder::param);
+        if (request.body() != null) {
+            builder.contentType(MediaType.APPLICATION_JSON).content(Json.write(request.body()));
+        }
+        long start = System.nanoTime();
+        synchronized (report) {
+            report.request(endpoint.label());
+        }
+        try {
+            MvcResult result = mvc.perform(builder).andReturn();
+            if (result.getRequest().isAsyncStarted()) {
+                result = mvc.perform(MockMvcRequestBuilders.asyncDispatch(result)).andReturn();
+            }
+            return new Outcome(result.getResponse().getStatus(), millis(start), null);
+        } catch (Exception unhandled) {
+            // no resolver took it: the servlet container answers 500
+            return new Outcome(500, millis(start), rootCause(unhandled));
+        }
+    }
+
+    private static long millis(long start) {
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    private static String rootCause(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return root.getClass().getSimpleName();
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Prober.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Report.java =====
+package gauntlet.risk.probe;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * What the probe found: findings by risk class (red), the endpoints it did not reach the write of, the owner's
+ * exclusions and the error handler's answers. The kit's Gradle task prints probes.txt; probes.md is for the PR.
+ */
+final class Report {
+    /** A red outcome: the class of gauntlet/risks.md, where, which input and what came back. */
+    record Finding(String riskClass, String where, String input, String outcome) {
+    }
+
+    private final List<Finding> findings = new ArrayList<>();
+    private final Set<String> endpoints = new TreeSet<>();
+    private final Map<String, String> unreached = new LinkedHashMap<>();
+    private final Map<String, String> excluded = new LinkedHashMap<>();
+    private final Map<String, String> handler = new LinkedHashMap<>();
+    private String handlerSkipped;
+    private int requests;
+
+    void request(String endpoint) {
+        endpoints.add(endpoint);
+        requests++;
+    }
+
+    void finding(String riskClass, String where, String input, String outcome) {
+        findings.add(new Finding(riskClass, where, input, outcome));
+    }
+
+    void unreached(String endpoint, int status) {
+        unreached.put(endpoint, String.valueOf(status));
+    }
+
+    void excluded(String endpoint, String reason) {
+        excluded.put(endpoint, reason);
+    }
+
+    /** The answer to one exception of the handler probe: null when it passes, otherwise the finding. */
+    void handler(String exception, String verdict) {
+        handler.put(exception, verdict);
+        if (verdict != null) {
+            finding("risk-infra-errors", "error handler", exception, verdict);
+        }
+    }
+
+    void handlerSkipped(String reason) {
+        handlerSkipped = reason;
+    }
+
+    boolean failed() {
+        return !findings.isEmpty();
+    }
+
+    String headline(String where) {
+        return "riskProbes: FAILED - " + findings.size() + " finding(s) in " + endpoints.size() + " endpoint(s), "
+                + requests + " request(s) (" + where + ")";
+    }
+
+    /** The lines the build prints. */
+    List<String> lines(String where, long budget, boolean fixtures) {
+        List<String> lines = new ArrayList<>();
+        if (failed()) {
+            lines.add(headline(where) + ":");
+            for (Finding f : findings) {
+                lines.add("  " + f.riskClass() + " " + f.where() + " " + f.input() + " - " + f.outcome());
+            }
+        } else {
+            lines.add("riskProbes: OK - " + endpoints.size() + " endpoint(s), " + requests + " request(s), none 5xx, each "
+                    + "within " + budget + " ms; error handler: " + handlerSummary() + " (" + where + ")");
+        }
+        if (!unreached.isEmpty()) {
+            lines.add("riskProbes: the probe did not reach the write (4xx on the correct request): "
+                    + join(unreached) + (fixtures ? "" : " - RiskProbeFixtures gives path variables and a correct body "
+                    + "(gauntlet/risks.md, \"Пробы\")"));
+        }
+        if (!excluded.isEmpty()) {
+            lines.add("riskProbes: excluded by the owner (risk.probe.exclude): " + join(excluded));
+        }
+        lines.add("riskProbes: " + (fixtures ? "RiskProbeFixtures in use" : "no RiskProbeFixtures - path variables get a "
+                + "random UUID, the body neutral values; the duplicate probe is skipped"));
+        return lines;
+    }
+
+    void write(Path dir, String where, long budget, boolean fixtures) throws IOException {
+        Files.createDirectories(dir);
+        Files.write(dir.resolve("probes.txt"), lines(where, budget, fixtures), StandardCharsets.UTF_8);
+        StringBuilder md = new StringBuilder("| Класс | Где | Вход | Итог |\n|---|---|---|---|\n");
+        for (Finding f : findings) {
+            md.append("| `").append(f.riskClass()).append("` | ").append(cell(f.where())).append(" | ")
+                    .append(cell(f.input())).append(" | ").append(cell(f.outcome())).append(" |\n");
+        }
+        if (findings.isEmpty()) {
+            md.append("| — | ").append(endpoints.size()).append(" эндпоинт(ов), ").append(requests)
+                    .append(" запрос(ов) | — | без 5xx, в бюджете ").append(budget).append(" мс |\n");
+        }
+        Files.writeString(dir.resolve("probes.md"), md, StandardCharsets.UTF_8);
+    }
+
+    private String handlerSummary() {
+        if (handlerSkipped != null) {
+            return "not probed - " + handlerSkipped;
+        }
+        if (handler.isEmpty()) {
+            return "not probed - no endpoint in scope";
+        }
+        return "409 or 503 for " + String.join(", ", handler.keySet());
+    }
+
+    private static String join(Map<String, String> items) {
+        List<String> parts = new ArrayList<>();
+        items.forEach((key, value) -> parts.add(key + " (" + value + ")"));
+        return String.join("; ", parts);
+    }
+
+    private static String cell(String text) {
+        return text.replace("|", "/").replace("\n", " ");
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Report.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/RiskProbes.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * riskProbes (gauntlet/risks.md, "Пробы"): the boundary input probe of the endpoints in the scope of the risk map and
+ * the error handler probe, inside the project's own Spring Boot test context. The test the kit generates into the
+ * application's package (gauntlet/gradle/risks.gradle) calls {@link #run}; the risk map (gauntlet/tools/risk_map.py,
+ * its "probe" part) gives the scope, the budget and the owner's exclusions. MockMvc is built on the context alone,
+ * without the servlet filters: a probe goes to the controller, not to the login.
+ */
+public final class RiskProbes {
+    static final String MAP = "gauntlet.risk.map";
+    static final String REPORT = "gauntlet.risk.probe.report";
+
+    private RiskProbes() {
+    }
+
+    public static void run(WebApplicationContext context, String fixturesClass) throws Exception {
+        Map<?, ?> map = (Map<?, ?>) Json.parse(Files.readString(Path.of(property(MAP)), StandardCharsets.UTF_8));
+        Map<?, ?> probe = (Map<?, ?>) map.get("probe");
+        String where = String.valueOf(map.get("where"));
+        long budget = Long.parseLong(String.valueOf(probe.get("budgetMs")));
+        int digits = Integer.parseInt(String.valueOf(probe.get("digits")));
+        Set<String> scope = new HashSet<>();
+        ((Collection<?>) probe.get("scope")).forEach(item -> scope.add(String.valueOf(item)));
+        Report report = new Report();
+        Fixtures fixtures = Fixtures.of(context, fixturesClass);
+        List<Endpoint> endpoints = new ArrayList<>();
+        for (Endpoint endpoint : Endpoints.all(context)) {
+            if (!Endpoints.inScope(endpoint, scope)) {
+                continue;
+            }
+            String reason = Endpoints.excluded(endpoint, (Collection<?>) probe.get("exclude"));
+            if (reason != null) {
+                report.excluded(endpoint.label(), reason);
+            } else {
+                endpoints.add(endpoint);
+            }
+        }
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        Prober prober = new Prober(mvc, fixtures, new Prober.Limits(budget, digits), report);
+        for (Endpoint endpoint : endpoints) {
+            prober.probe(endpoint);
+        }
+        if (!endpoints.isEmpty()) {
+            HandlerProbe.probe(context, endpoints.get(0), report);
+        }
+        report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
+        if (report.failed()) {
+            throw new AssertionError(report.headline(where) + " - " + Path.of(property(REPORT)).resolve("probes.txt"));
+        }
+    }
+
+    private static String property(String name) {
+        String value = System.getProperty(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("no system property " + name + ": riskProbes of the kit sets it");
+        }
+        return value;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/RiskProbes.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Shapes.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.YearMonth;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ValueConstants;
+import org.springframework.web.util.UriUtils;
+
+/** What a request of an endpoint is made of, its neutral values and the boundary values of gauntlet/risks.md. */
+final class Shapes {
+    static final int MANY = 10_000;
+    private static final int DEPTH = 3;
+
+    enum Kind { DECIMAL, BIG_INTEGER, INTEGER, TEXT, DATE, DATE_TIME, INSTANT, TIME, YEAR_MONTH, ID, BOOLEAN, ENUM,
+        COLLECTION, MAP, OBJECT, OTHER }
+
+    /** A boundary value with its label in the report; a costly one is sent after the cheap ones of every field. */
+    record Value(Object json, String label, boolean costly) {
+    }
+
+    /** A field of the body (the path of its JSON keys; empty: the body itself) or a request parameter. */
+    record Part(List<String> path, Type type, boolean parameter) {
+        String label() {
+            return path.isEmpty() ? "body" : String.join(".", path);
+        }
+    }
+
+    /** The parts of an endpoint's request: the body type (or null), the request parameters, the path variables. */
+    record Shape(Type body, List<Part> parameters, List<String> required, List<String> pathVariables) {
+    }
+
+    private Shapes() {
+    }
+
+    static Shape of(Endpoint endpoint) {
+        Type body = null;
+        List<Part> parameters = new ArrayList<>();
+        List<String> required = new ArrayList<>();
+        for (MethodParameter parameter : endpoint.handler().getMethodParameters()) {
+            if (parameter.hasParameterAnnotation(RequestBody.class)) {
+                body = parameter.getGenericParameterType();
+            }
+            RequestParam param = parameter.getParameterAnnotation(RequestParam.class);
+            String name = param == null ? null : name(param.name(), param.value(), parameter);
+            if (name != null && kind(raw(parameter.getGenericParameterType())) != Kind.OBJECT) {
+                parameters.add(new Part(List.of(name), parameter.getGenericParameterType(), true));
+                if (param.required() && ValueConstants.DEFAULT_NONE.equals(param.defaultValue())) {
+                    required.add(name);
+                }
+            }
+        }
+        return new Shape(body, parameters, required, pathVariables(endpoint.pattern()));
+    }
+
+    /** The fields of a body type; the body itself when it is not an object (a list, a string). */
+    static List<Part> bodyParts(Type type) {
+        List<Part> parts = new ArrayList<>();
+        if (kind(raw(type)) == Kind.OBJECT) {
+            collect(type, new ArrayList<>(), parts, new ArrayDeque<>());
+        } else {
+            parts.add(new Part(List.of(), type, false));
+        }
+        return parts;
+    }
+
+    /** The parts of a correct body the project gave, when its Java type tells nothing (a Map, a JsonNode). */
+    static List<Part> documentParts(Object document, List<String> path) {
+        List<Part> parts = new ArrayList<>();
+        if (document instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                List<String> at = new ArrayList<>(path);
+                at.add(String.valueOf(entry.getKey()));
+                parts.addAll(documentParts(entry.getValue(), at));
+            }
+        } else if (!path.isEmpty()) {
+            Class<?> type = document instanceof Json.Literal ? BigDecimal.class
+                    : document instanceof List<?> ? List.class : document instanceof String ? String.class : Boolean.class;
+            parts.add(new Part(path, type, false));
+        }
+        return parts;
+    }
+
+    static Object neutral(Type type) {
+        return neutral(type, 0);
+    }
+
+    /**
+     * The boundary values of a type (gauntlet/risks.md, risk-storage and risk-input-cost). {@code digits}: the integer
+     * digits of the long number, more than any NUMERIC column of the project takes (gauntlet/tools/risk_map.py).
+     */
+    static List<Value> values(Type type, int digits) {
+        Class<?> raw = raw(type);
+        String integer = "9".repeat(digits);
+        String label = "a number of " + digits + " integer digits";
+        return switch (kind(raw)) {
+            case DECIMAL -> List.of(literal("-0.00"), literal(integer + ".99", label),
+                    costly(new Json.Literal("1E+20000000"), "1E+20000000"),
+                    costly(new Json.Literal("1E-20000000"), "1E-20000000"));
+            case BIG_INTEGER -> List.of(literal(integer, label), costly(new Json.Literal("1E+20000000"), "1E+20000000"));
+            case INTEGER -> integers(raw);
+            case TEXT -> texts(integer + ".99", label);
+            case DATE -> dates("not-a-date", "0001-01-01", "9999-12-31");
+            case DATE_TIME -> dates("not-a-date-time", "0001-01-01T00:00:00", "9999-12-31T23:59:59");
+            case INSTANT -> dates("not-an-instant", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z");
+            case TIME -> dates("25:61");
+            case YEAR_MONTH -> dates("not-a-month", "0001-01", "9999-12");
+            case ID -> dates("not-a-uuid");
+            case COLLECTION -> List.of(costly(Collections.nCopies(MANY, neutral(element(type), 1)), MANY + " elements"));
+            default -> List.of();
+        };
+    }
+
+    /** The same boundary values for a request parameter: its text. */
+    static String parameterText(Object json) {
+        return json instanceof Json.Literal || json instanceof String ? json.toString() : null;
+    }
+
+    static List<String> pathVariables(String pattern) {
+        List<String> names = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '{' && depth++ == 0) {
+                start = i + 1;
+            } else if (c == '}' && depth > 0 && --depth == 0) {
+                names.add(variable(pattern.substring(start, i)));
+            }
+        }
+        return names;
+    }
+
+    /** The path of a pattern with its variables filled in; a variable without a value gets {@link #anyValue}. */
+    static String expand(String pattern, Map<String, String> values) {
+        StringBuilder out = new StringBuilder();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '{') {
+                start = depth++ == 0 ? i + 1 : start;
+            } else if (c == '}' && depth > 0) {
+                if (--depth == 0) {
+                    String declaration = pattern.substring(start, i);
+                    String value = values.get(variable(declaration));
+                    out.append(UriUtils.encodePathSegment(value == null ? anyValue(declaration) : value,
+                            StandardCharsets.UTF_8));
+                }
+            } else if (depth == 0) {
+                out.append(c);
+            }
+        }
+        return out.toString().replace("**", "probe").replace("*", "probe");
+    }
+
+    /** The raw class of a type and of its type arguments: List<CreditRequest> gives List and CreditRequest. */
+    static List<Class<?>> classesOf(Type type) {
+        List<Class<?>> classes = new ArrayList<>();
+        classes.add(raw(type));
+        if (type instanceof ParameterizedType parameterized) {
+            for (Type argument : parameterized.getActualTypeArguments()) {
+                classes.addAll(classesOf(argument));
+            }
+        } else if (type instanceof GenericArrayType array) {
+            classes.addAll(classesOf(array.getGenericComponentType()));
+        }
+        return classes;
+    }
+
+    static Kind kind(Class<?> type) {
+        if (type == BigDecimal.class || type == double.class || type == Double.class || type == float.class
+                || type == Float.class) {
+            return Kind.DECIMAL;
+        }
+        if (type == BigInteger.class) {
+            return Kind.BIG_INTEGER;
+        }
+        if (List.of(int.class, Integer.class, long.class, Long.class, short.class, Short.class, byte.class, Byte.class)
+                .contains(type)) {
+            return Kind.INTEGER;
+        }
+        if (CharSequence.class.isAssignableFrom(type) || type == char.class || type == Character.class) {
+            return Kind.TEXT;
+        }
+        return timeOrOther(type);
+    }
+
+    static Class<?> raw(Type type) {
+        if (type instanceof Class<?> c) {
+            return c;
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            return raw(parameterized.getRawType());
+        }
+        if (type instanceof GenericArrayType array) {
+            return java.lang.reflect.Array.newInstance(raw(array.getGenericComponentType()), 0).getClass();
+        }
+        if (type instanceof WildcardType wildcard && wildcard.getUpperBounds().length > 0) {
+            return raw(wildcard.getUpperBounds()[0]);
+        }
+        return Object.class;
+    }
+
+    static Type element(Type type) {
+        if (type instanceof ParameterizedType parameterized && parameterized.getActualTypeArguments().length > 0) {
+            return parameterized.getActualTypeArguments()[0];
+        }
+        if (type instanceof GenericArrayType array) {
+            return array.getGenericComponentType();
+        }
+        Class<?> raw = raw(type);
+        return raw.isArray() ? raw.getComponentType() : Object.class;
+    }
+
+    private static Kind timeOrOther(Class<?> type) {
+        if (type == LocalDate.class) {
+            return Kind.DATE;
+        }
+        if (type == LocalDateTime.class) {
+            return Kind.DATE_TIME;
+        }
+        if (type == Instant.class || type == OffsetDateTime.class || type == ZonedDateTime.class || type == Date.class) {
+            return Kind.INSTANT;
+        }
+        if (type == LocalTime.class || type == OffsetTime.class) {
+            return Kind.TIME;
+        }
+        if (type == YearMonth.class) {
+            return Kind.YEAR_MONTH;
+        }
+        if (type == UUID.class) {
+            return Kind.ID;
+        }
+        return otherKind(type);
+    }
+
+    private static Kind otherKind(Class<?> type) {
+        if (type == boolean.class || type == Boolean.class) {
+            return Kind.BOOLEAN;
+        }
+        if (type.isEnum()) {
+            return Kind.ENUM;
+        }
+        if (type.isArray() && type != byte[].class || Collection.class.isAssignableFrom(type)) {
+            return Kind.COLLECTION;
+        }
+        if (Map.class.isAssignableFrom(type)) {
+            return Kind.MAP;
+        }
+        boolean plain = !type.isPrimitive() && !type.isInterface() && !type.isArray()
+                && !Modifier.isAbstract(type.getModifiers()) && !type.getName().startsWith("java.");
+        return plain ? Kind.OBJECT : Kind.OTHER;
+    }
+
+    private static Object neutral(Type type, int depth) {
+        Class<?> raw = raw(type);
+        return switch (kind(raw)) {
+            case DECIMAL -> new Json.Literal("1.00");
+            case BIG_INTEGER, INTEGER -> new Json.Literal("1");
+            case TEXT -> "probe";
+            case DATE -> LocalDate.now().toString();
+            case DATE_TIME -> LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            case INSTANT -> Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            case TIME -> "12:00:00";
+            case YEAR_MONTH -> YearMonth.now().toString();
+            case ID -> UUID.randomUUID().toString();
+            case BOOLEAN -> Boolean.FALSE;
+            case ENUM -> raw.getEnumConstants().length == 0 ? null : ((Enum<?>) raw.getEnumConstants()[0]).name();
+            case COLLECTION -> depth >= DEPTH ? new ArrayList<>() : new ArrayList<>(List.of(neutralOrText(element(type), depth)));
+            case MAP -> new LinkedHashMap<>();
+            case OBJECT -> depth >= DEPTH ? null : object(raw, depth);
+            case OTHER -> null;
+        };
+    }
+
+    private static Object neutralOrText(Type type, int depth) {
+        Object value = neutral(type, depth + 1);
+        return value == null ? "probe" : value;
+    }
+
+    private static Map<String, Object> object(Class<?> type, int depth) {
+        Map<String, Object> object = new LinkedHashMap<>();
+        for (Property property : properties(type)) {
+            object.put(property.name(), neutral(property.type(), depth + 1));
+        }
+        return object;
+    }
+
+    private static void collect(Type type, List<String> path, List<Part> out, Deque<Class<?>> open) {
+        Class<?> raw = raw(type);
+        if (open.contains(raw)) {
+            return;
+        }
+        open.push(raw);
+        for (Property property : properties(raw)) {
+            List<String> at = new ArrayList<>(path);
+            at.add(property.name());
+            if (kind(raw(property.type())) == Kind.OBJECT && at.size() < DEPTH) {
+                collect(property.type(), at, out, open);
+            } else {
+                out.add(new Part(at, property.type(), false));
+            }
+        }
+        open.pop();
+    }
+
+    /** A JSON property of a request type: a record component or a field, named as Jackson names it by default. */
+    private record Property(String name, Type type) {
+    }
+
+    private static List<Property> properties(Class<?> type) {
+        List<Property> found = new ArrayList<>();
+        if (type.isRecord()) {
+            for (RecordComponent component : type.getRecordComponents()) {
+                AnnotatedElement[] places = {component, component.getAccessor(), field(type, component.getName())};
+                property(component.getName(), component.getGenericType(), places, found);
+            }
+            return found;
+        }
+        Deque<Class<?>> chain = new ArrayDeque<>();
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            chain.push(c);
+        }
+        for (Class<?> c : chain) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && !Modifier.isTransient(field.getModifiers())
+                        && !field.isSynthetic()) {
+                    property(field.getName(), field.getGenericType(), new AnnotatedElement[] {field}, found);
+                }
+            }
+        }
+        return found;
+    }
+
+    private static void property(String name, Type type, AnnotatedElement[] places, List<Property> found) {
+        String json = name;
+        for (AnnotatedElement place : places) {
+            if (place == null) {
+                continue;
+            }
+            for (Annotation annotation : place.getAnnotations()) {
+                String kind = annotation.annotationType().getSimpleName();
+                if ("JsonIgnore".equals(kind) && Boolean.TRUE.equals(attribute(annotation, "value"))) {
+                    return;
+                }
+                Object value = "JsonProperty".equals(kind) ? attribute(annotation, "value") : null;
+                if (value instanceof String text && !text.isEmpty()) {
+                    json = text;
+                }
+            }
+        }
+        found.add(new Property(json, type));
+    }
+
+    private static Object attribute(Annotation annotation, String name) {
+        try {
+            Method method = annotation.annotationType().getMethod(name);
+            return method.invoke(annotation);
+        } catch (ReflectiveOperationException absent) {
+            return null;
+        }
+    }
+
+    private static Field field(Class<?> type, String name) {
+        try {
+            return type.getDeclaredField(name);
+        } catch (NoSuchFieldException absent) {
+            return null;
+        }
+    }
+
+    private static String name(String name, String value, MethodParameter parameter) {
+        if (!name.isEmpty()) {
+            return name;
+        }
+        if (!value.isEmpty()) {
+            return value;
+        }
+        parameter.initParameterNameDiscovery(new org.springframework.core.DefaultParameterNameDiscoverer());
+        return parameter.getParameterName();
+    }
+
+    /** A path variable the project gave no value for: the first word of {action:suspend|activate}, else a UUID. */
+    private static String anyValue(String declaration) {
+        int colon = declaration.indexOf(':');
+        String regex = colon < 0 ? "" : declaration.substring(colon + 1).trim();
+        if (regex.matches("[\\w-]+(\\|[\\w-]+)*")) {
+            return regex.split("\\|", 2)[0];
+        }
+        return UUID.randomUUID().toString();
+    }
+
+    private static String variable(String declaration) {
+        int colon = declaration.indexOf(':');
+        return (colon < 0 ? declaration : declaration.substring(0, colon)).replace("*", "").trim();
+    }
+
+    private static List<Value> integers(Class<?> type) {
+        String min;
+        String max;
+        if (type == long.class || type == Long.class) {
+            min = String.valueOf(Long.MIN_VALUE);
+            max = String.valueOf(Long.MAX_VALUE);
+        } else if (type == short.class || type == Short.class) {
+            min = String.valueOf(Short.MIN_VALUE);
+            max = String.valueOf(Short.MAX_VALUE);
+        } else if (type == byte.class || type == Byte.class) {
+            min = String.valueOf(Byte.MIN_VALUE);
+            max = String.valueOf(Byte.MAX_VALUE);
+        } else {
+            min = String.valueOf(Integer.MIN_VALUE);
+            max = String.valueOf(Integer.MAX_VALUE);
+        }
+        return List.of(literal(min), literal(max));
+    }
+
+    /** Strings: empty and long, and the numbers and dates of contract answer 14.1 as text. */
+    private static List<Value> texts(String longNumber, String longNumberLabel) {
+        List<Value> values = new ArrayList<>();
+        values.add(new Value("", "\"\"", false));
+        values.add(new Value("x".repeat(MANY), MANY + " characters", false));
+        values.add(new Value(longNumber, "\"" + longNumberLabel + "\"", false));
+        values.add(new Value("-0.00", "\"-0.00\"", false));
+        for (String date : List.of("2026-02-30", "0001-01-01", "9999-12-31")) {
+            values.add(new Value(date, "\"" + date + "\"", false));
+        }
+        values.add(new Value("1E+20000000", "\"1E+20000000\"", true));
+        values.add(new Value("1E-20000000", "\"1E-20000000\"", true));
+        return values;
+    }
+
+    private static List<Value> dates(String... texts) {
+        List<Value> values = new ArrayList<>();
+        for (String text : texts) {
+            values.add(new Value(text, "\"" + text + "\"", false));
+        }
+        return values;
+    }
+
+    private static Value literal(String text) {
+        return literal(text, text);
+    }
+
+    private static Value literal(String text, String label) {
+        return new Value(new Json.Literal(text), label, false);
+    }
+
+    private static Value costly(Object json, String label) {
+        return new Value(json, label, true);
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Shapes.java =====
+
 ===== BEGIN FILE gauntlet/risks.md =====
 # Каталог классов риска
 
@@ -26729,9 +28410,9 @@ public final class GauntletRiskListener implements TestExecutionListener {
 - Закрытие: ошибки БД и соседей переведены в 4xx, 409 или 503; таймауты заданы; проба обработчика проходит.
 - Проба: обработчик `@RestControllerAdvice` или `@ControllerAdvice` отвечает 409 или 503 на
   `ConcurrencyFailureException` (таймаут блокировки, дедлок, оптимистический конфликт) — прямо или через предка до
-  `DataAccessException` включительно. Обработчик `RuntimeException`, `Exception` и шире не засчитывается: он прячет
-  ошибки кода. Нарушение ограничения БД — пропущенная проверка ввода, его ловит проба граничных входов как 5xx.
-  Проект без `DataSource` — пропуск с причиной.
+  `DataAccessException` включительно. Обработчик `NestedRuntimeException`, `RuntimeException` и шире не засчитывается:
+  он прячет ошибки кода. Нарушение ограничения БД — пропущенная проверка ввода, его ловит проба граничных входов как
+  5xx. Проект без `DataSource` — пропуск с причиной.
 - Ревьюеру: какой ответ получит клиент при таймауте блокировки, дедлоке, недоступности соседа?
 
 ## risk-time — время
@@ -26781,23 +28462,35 @@ public final class GauntletRiskListener implements TestExecutionListener {
 
 ## Пробы `riskProbes`
 
-- Тест набора поднимает контекст Spring Boot проекта (`MockMvc`, classpath и профиль тестов) и берёт эндпоинты из
-  `RequestMappingHandlerMapping`. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
-  метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При
+- Набор создаёт тест `GauntletRiskProbesTest` с `@SpringBootTest` в пакете класса `@SpringBootApplication`, собирает
+  его с движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Если тесты проекта поднимают
+  контекст с профилем, базой или Testcontainers, базовый класс задаёт `risk.probe.base`: тест пробы наследует его.
+  Базовый класс — не `@Transactional`: запросы идут в потоке теста, и ошибка записи в общей транзакции сломала бы
+  следующие. `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо входа, пользователя для
+  `@PreAuthorize` даёт базовый класс (`@WithMockUser`).
+- Эндпоинты — из `RequestMappingHandlerMapping`. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки
+  объявления метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При
   `scope=all` — все эндпоинты: долг старого кода разбирает режим `refactor`.
 - Граничные входы: в запросе по одному полю заменяется граничным значением, остальные поля — корректные. Числа:
-  `1E+20000000`, `1E-20000000`, число длиннее любой колонки, `-0.00`; целые: минимум и максимум; строки: пустая и
-  10 000 символов, а также числовые литералы и даты — деньги и даты в JSON обычно идут строкой; даты: неверный
-  формат, далёкое прошлое и будущее; идентификаторы: неверный формат; коллекции: 10 000 элементов. Проходит, если
-  каждый ответ не 5xx и уложился в бюджет.
-- Бин `RiskProbeFixtures` в тестах проекта даёт значения переменных пути (существующие идентификаторы) и корректное
-  тело запроса эндпоинта: тогда проба меняет по одному полю в корректном теле и доходит до записи. Без бина
-  переменная пути — случайный UUID, а поля — нейтральные значения, поэтому эндпоинт с переменными пути пробуется до
-  поиска ресурса. Вывод пробы называет эндпоинты, до записи которых проба не дошла (ответ 404 или 4xx на корректном
-  теле).
+  `1E+20000000`, `1E-20000000`, число длиннее любой колонки (на цифру шире самой широкой `NUMERIC` схемы и
+  `@Column(precision)`, от 66 цифр, в пределе Jackson 1000 символов), `-0.00`; целые: минимум и максимум; строки:
+  пустая и 10 000 символов, а также числовые литералы и даты — деньги и даты в JSON обычно идут строкой; даты: неверный
+  формат, далёкое прошлое и будущее; идентификаторы: неверный формат; коллекции: 10 000 элементов. Сначала идут дешёвые
+  значения всех полей, затем дорогие (экспоненты, коллекции). Проходит, если каждый ответ не 5xx и уложился в бюджет;
+  первое превышение бюджета завершает пробу эндпоинта.
+- `RiskProbeFixtures` — класс тестов проекта с методами `pathVariables(String method, String path)` (`Map` имён и
+  значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
+  JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
+  зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. Без него переменная пути —
+  случайный UUID (у `{action:pause|resume}` — первое слово), а поля — нейтральные значения, поэтому эндпоинт с
+  переменными пути пробуется до поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на
+  корректном запросе).
 - Проба дубля: при бине каждый корректный запрос уходит дважды параллельно — без 5xx.
+- Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
+  `HandlerMethod` первого эндпоинта области.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
-  обработчик — `risk-infra-errors`.
+  обработчик — `risk-infra-errors`. Итог — строки `riskProbes:` в выводе Gradle и
+  `build/gauntlet/risk/probe/report/probes.md` для описания PR.
 
 ## Расширение проекта: `gauntlet/config/risks.properties`
 
@@ -26818,6 +28511,8 @@ public final class GauntletRiskListener implements TestExecutionListener {
 - Без `RiskProbeFixtures` проба не доходит до записи за переменной пути: поиск ресурса по случайному UUID отвечает
   404 раньше. Такие эндпоинты вывод пробы перечисляет.
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
+- Запрос пробы выполняется до конца: бюджет сверяется после ответа, и дорогой вход удлиняет гейт на своё время.
+  Потоки пробы дубля не видят данных, записанных в транзакции теста.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
   окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.
@@ -40696,7 +42391,7 @@ TRACE_RULES = (
         "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
         re.compile(
             r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
-            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|"
+            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
             r"pitSummary|gauntletScope|gauntletInfo)\b",
             re.I,
         ),
@@ -44398,7 +46093,9 @@ src/main/resources/** (schema, migrations, properties) of the build, never at te
 
 Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdown table: class, file:line, trigger.
 --declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
-declaration lines the diff touched ("all" with --all).
+declaration lines the diff touched ("all" with --all). The JSON carries the same scope under "probe", with the
+settings of riskProbes from gauntlet/config/risks.properties and the @SpringBootApplication class the probe test
+starts from.
 """
 import argparse
 import bisect
@@ -45235,7 +46932,8 @@ def build_map(project, base=None, head=None, everything=False):
     for t in triggers:
         unique.setdefault((t["class"], t["path"], t["line"], t["trigger"]), t)
     ordered = sorted(unique.values(), key=lambda t: (CLASS_ORDER[t["class"]], t["path"], t["line"], t["trigger"]))
-    return ordered, probe_scope(java_files, ctx, changes)
+    scope = probe_scope(java_files, ctx, changes)
+    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope)
 
 
 def probe_scope(java_files, ctx, changes):
@@ -45259,6 +46957,56 @@ def probe_scope(java_files, ctx, changes):
                                                                               hit(m["hline"], m["cline"])):
                     scope.add(f"method {t['binary']}#{m['name']}")
     return sorted(scope)
+
+
+APPLICATION = re.compile(annotation("SpringBootApplication"))
+DEFAULT_BUDGET_MS = 2000
+# the long number of the probe: more integer digits than MySQL's DECIMAL takes (65) and than any NUMERIC column of the
+# project, within Jackson's default limit of a number's length (StreamReadConstraints.DEFAULT_MAX_NUM_LEN, 1000)
+LONG_NUMBER_DIGITS = (66, 996)
+
+
+def long_number_digits(columns, java_files):
+    """Integer digits of the probe's long number: one more than the widest NUMERIC or DECIMAL column of the SQL files
+    and of @Column(precision = ...), at least 66."""
+    widest = [int(m.group(1)) for table in columns.values() for kind in table.values()
+              for m in [re.match(r"(?:NUMERIC|DECIMAL|NUMBER)\((\d+)", kind)] if m]
+    widest += [int(m.group(1)) for jf in java_files.values() for m in re.finditer(r"\bprecision\s*=\s*(\d+)", jf.masked)]
+    low, high = LONG_NUMBER_DIGITS
+    return min(max([low] + [w + 1 for w in widest]), high)
+
+
+def probe_settings(project, java_files, columns, scope):
+    """What riskProbes needs (gauntlet/risks.md, "Пробы"): the owner's switches and exclusions of
+    gauntlet/config/risks.properties, checked here once for every risk gate, and the application to start."""
+    risks = project.risks
+    switch, reason = risks.get("risk.probes", "").strip(), risks.get("risk.probes.reason", "").strip()
+    if switch not in ("", "on", "off"):
+        raise UsageError(f"risks.properties: risk.probes={switch}: off (with risk.probes.reason) or nothing")
+    if switch == "off" and not reason:
+        raise UsageError("risks.properties: risk.probes=off needs risk.probes.reason=<reason>")
+    budget = risks.get("risk.probe.budgetMs", str(DEFAULT_BUDGET_MS)).strip()
+    if not budget.isdigit() or int(budget) <= 0:
+        raise UsageError(f"risks.properties: risk.probe.budgetMs={budget}: a positive number of milliseconds")
+    excluded = []
+    for key in sorted(risks):
+        name = re.fullmatch(r"risk\.probe\.exclude\.(.+)", key)
+        if not name:
+            continue
+        m = re.fullmatch(r"([A-Za-z]+)\s+(\S+)\s*#\s*(\S.*)", risks[key].strip())
+        if not m:
+            raise UsageError(f"risks.properties: {key}: <METHOD> <path pattern> # <reason>")
+        excluded.append({"name": name.group(1), "method": m.group(1).upper(), "path": m.group(2),
+                         "reason": m.group(3).strip()})
+    applications = sorted(t["binary"] for jf in java_files.values() for t in jf.types if APPLICATION.search(t["header"]))
+    application = applications[0] if applications else None
+    package = risks.get("risk.probe.package", "").strip()
+    if not package and application:
+        package = application.rsplit(".", 1)[0] if "." in application else ""
+    return {"off": reason if switch == "off" else None, "budgetMs": int(budget), "exclude": excluded,
+            "application": application, "applications": applications, "package": package,
+            "base": risks.get("risk.probe.base", "").strip() or None, "scope": scope,
+            "digits": long_number_digits(columns, java_files)}
 
 
 def markdown(triggers):
@@ -45445,11 +47193,11 @@ def run_map(args, project):
     if not args.all:
         ref = args.base or project.settings.get("baseRef") or "origin/main"
         base = merge_base(project, ref)
-    triggers, scope = build_map(project, base=base, everything=args.all)
+    triggers, scope, probe = build_map(project, base=base, everything=args.all)
     where = "all the code" if args.all else f"changed since {base[:12]}"
     out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
-    write_json(out, {"base": base, "scope": "all" if args.all else "changed", "module": project.module,
-                     "triggers": triggers})
+    write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
+                     "triggers": triggers, "probe": probe})
     if args.declarations:
         os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
         with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:

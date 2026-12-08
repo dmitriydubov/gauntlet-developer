@@ -39,20 +39,50 @@
   `risks.md`; без триггеров — `riskCensus: nothing to check`. При пустой карте `riskTest` и `riskAcceptanceTest`
   пропускаются с причиной набора. Stop-хук ждёт четыре новые задачи в `gauntletFast`, при неутверждённой спецификации
   оставляет перепись вместе с приёмкой; `prose_check.py` считает `riskCensus` следом вне контура (ответ 14.5).
+- **Гейт `riskProbes` (`gauntlet/gradle/risks.gradle`, `gauntlet/risk/probe/*.java`, `gauntlet/tools/risk_map.py`,
+  `gauntlet/gauntlet.gradle`, `gauntlet/hooks/stop_gate.py`, `gauntlet/tools/prose_check.py`, `gauntlet/risks.md`;
+  контракт, п. 4; ответы 14.0–14.2):** до правок граничные входы эндпоинтов и обработчик ошибок БД проверял только
+  ревьюер. Теперь `gauntletFast` после переписи запускает `riskProbes`. Набор создаёт тест `GauntletRiskProbesTest` с
+  `@SpringBootTest` в пакете класса `@SpringBootApplication` (или наследник класса `risk.probe.base`), собирает его с
+  движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Движок берёт эндпоинты из
+  `RequestMappingHandlerMapping`; при `scope=changed` — только те, у которых дифф задел объявление метода контроллера
+  или типа тела запроса (область, бюджет и настройки владельца карта пишет в часть `probe` файла `risk-map.json`).
+  Через `MockMvc` уходит корректный запрос, затем по одному полю граничные значения: сначала дешёвые значения всех
+  полей, потом дорогие. Ответ 5xx — находка `risk-storage`, ответ дольше `risk.probe.budgetMs` (2000 мс) —
+  `risk-input-cost` и конец пробы эндпоинта. Число длиннее любой колонки получает на цифру больше самой широкой
+  `NUMERIC` схемы и `@Column(precision)` (от 66 цифр, в пределе Jackson 1000 символов). `RiskProbeFixtures` из тестов
+  проекта даёт переменные пути и корректное тело: проба доходит до записи и шлёт корректный запрос дважды параллельно
+  (`risk-replay`). Без бина переменная пути — случайный UUID (у `{action:pause|resume}` — первое слово), и вывод
+  называет эндпоинты, до записи которых проба не дошла. Проба обработчика проводит
+  `ConcurrencyFailureException`, `PessimisticLockingFailureException` и `OptimisticLockingFailureException` через
+  `HandlerExceptionResolver` приложения с настоящим `HandlerMethod`: засчитывается обработчик типа до
+  `DataAccessException` включительно с ответом 409 или 503; без `DataSource` — пропуск с причиной. Итог — строки
+  `riskProbes:` в выводе и `build/gauntlet/risk/probe/report/probes.md`. Пробы отключает (`risk.probes=off`) и эндпоинт
+  исключает только владелец в `gauntlet/config/risks.properties`, с причиной: без неё карта отказывает. Stop-хук ждёт
+  `riskProbes` в `gauntletFast` и выносит строки `riskCensus:`, `riskProbes:` и их находки в сводку прогона;
+  `prose_check.py` считает `riskProbes` следом вне контура.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
 | `gauntlet/config/risks.properties` | — | 1626 |
-| `gauntlet/gauntlet.gradle` | 24464 | 24685 |
-| `gauntlet/gradle/risks.gradle` | — | 11555 |
-| `gauntlet/hooks/stop_gate.py` | 116653 | 117132 |
+| `gauntlet/gauntlet.gradle` | 24464 | 24807 |
+| `gauntlet/gradle/risks.gradle` | — | 18339 |
+| `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |
 | `gauntlet/install.sh` | 35947 | 36019 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5213 |
-| `gauntlet/risks.md` | — | 18548 |
-| `gauntlet/tools/prose_check.py` | 48288 | 48299 |
-| `gauntlet/tools/risk_map.py` | — | 53522 |
+| `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
+| `gauntlet/risk/probe/Fixtures.java` | — | 4024 |
+| `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
+| `gauntlet/risk/probe/Json.java` | — | 7877 |
+| `gauntlet/risk/probe/Prober.java` | — | 9570 |
+| `gauntlet/risk/probe/Report.java` | — | 5306 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
+| `gauntlet/risk/probe/Shapes.java` | — | 20068 |
+| `gauntlet/risks.md` | — | 20800 |
+| `gauntlet/tools/prose_check.py` | 48288 | 48310 |
+| `gauntlet/tools/risk_map.py` | — | 56898 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

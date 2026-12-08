@@ -198,7 +198,7 @@ class GreenExitWithoutTheGates(HookCase):
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - no", r.stderr)
-                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 18)
+                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 19)
 
     def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
         p = self.project()
@@ -2208,6 +2208,22 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
         self.assertEqual(self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 0)
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg).returncode, 0)
+
+    def test_the_findings_of_the_risk_gates_reach_the_digest(self):
+        # 5.1.0: riskCensus and riskProbes print their verdict and one indented line per open trigger or finding; the
+        # Gradle failure report after them pushed both out of the last lines the digest kept
+        gate = kit.stop_gate()
+        lines = ["riskCensus: FAILED - 1 of 2 triggers are not closed (changed since abcdef123456). Close each ...",
+                 "  risk-time src/main/java/com/example/Stamps.java:11 Instant.now() - нет прошедшего теста с меткой risk-time",
+                 "riskProbes: FAILED - 1 finding(s) in 1 endpoint(s), 14 request(s) (changed since abcdef123456):",
+                 "  risk-storage POST /api/plans price=a number of 66 integer digits - 500 JdbcSQLDataException",
+                 "riskProbes: RiskProbeFixtures in use"]
+        filler = "\n".join(f"  report line {i}" for i in range(40))
+        raw = "> Task :riskCensus FAILED\n" + "\n".join(lines) + f"\n{filler}\nBUILD FAILED in 9s\n"
+        digest = gate.summarize(raw).split("--- end of the Gradle output ---")[0]
+        for line in lines:
+            self.assertIn(line, digest)
+        self.assertNotIn("report line 0", digest)
 
     def test_empty_scope_line_appears_in_brief_summaries_alongside_skipped_by_the_kit(self):
         gate = kit.stop_gate()

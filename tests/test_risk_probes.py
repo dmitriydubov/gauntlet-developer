@@ -1,0 +1,480 @@
+"""riskProbes (5.1.0, contract item 4; answers 14.0-14.2): the probe part of the risk map, the probe engine, and the
+gate on a Spring Boot 4 service with a database. The real-Gradle scenarios run only with `python3 tests/run.py --gradle`."""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import kit
+from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION
+from test_risk_map import Case
+
+APP = """
+    import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+    @SpringBootApplication
+    public class DemoApplication {
+    }
+    """
+CONTROLLER = """
+    import java.math.BigDecimal;
+    import org.springframework.web.bind.annotation.GetMapping;
+    import org.springframework.web.bind.annotation.PostMapping;
+    import org.springframework.web.bind.annotation.RequestBody;
+    import org.springframework.web.bind.annotation.RequestMapping;
+    import org.springframework.web.bind.annotation.RestController;
+
+    @RestController
+    @RequestMapping("/api/plans")
+    class PlanController {
+        @PostMapping
+        void create(@RequestBody PlanRequest request) {
+            store(request.price());
+        }
+
+        @GetMapping
+        String list() {
+            return "[]";
+        }
+
+        private void store(BigDecimal price) {
+        }
+    }
+    """
+REQUEST = """
+    import java.math.BigDecimal;
+
+    record PlanRequest(BigDecimal price) {
+    }
+    """
+SERVICE = """
+    class Plans {
+        int count() {
+            return 0;
+        }
+    }
+    """
+CREATE = "method com.example.app.PlanController#create"
+LIST = "method com.example.app.PlanController#list"
+
+
+class TheProbePartOfTheMap(Case):
+    """What risk_map.py tells riskProbes: the scope of the change (answer 14.2a), the owner's switches, the application
+    and the long number."""
+
+    def probe(self, *args):
+        self.repo.commit()
+        r, data = self.repo.map(*(args or ("--base", self.base)))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        return data["probe"]
+
+    def fails(self, message):
+        self.repo.commit()
+        r, _ = self.repo.map("--base", self.base)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn(message, r.stdout)
+
+    def service(self):
+        for name, text in (("DemoApplication", APP), ("PlanController", CONTROLLER), ("PlanRequest", REQUEST),
+                           ("Plans", SERVICE)):
+            self.repo.java(name, text)
+        self.base = self.repo.commit("service")
+
+    def edit(self, name, old, new):
+        path = os.path.join(self.repo.dir, f"src/main/java/com/example/app/{name}.java")
+        text = kit.read(path)
+        self.assertIn(old, text)
+        kit.write(path, text.replace(old, new, 1))
+
+    def step(self):
+        """The next change is judged against what is committed now."""
+        self.base = self.repo.commit()
+
+    def test_the_scope_is_the_controller_methods_and_request_types_whose_declaration_the_diff_touched(self):
+        self.service()
+        self.edit("PlanController", "store(request.price());", "store(request.price().abs());")
+        self.assertEqual(self.probe()["scope"], [CREATE])
+        self.step()
+        self.edit("PlanRequest", "record PlanRequest(BigDecimal price)", "record PlanRequest(BigDecimal price, String note)")
+        self.assertEqual(self.probe()["scope"], ["type com.example.app.PlanRequest"])
+        self.step()
+        # a helper of the controller and a service are no endpoint and no request type: the old endpoints wait for the
+        # nightly run of all the code
+        self.edit("PlanController", "private void store(BigDecimal price) {\n    }",
+                  "private void store(BigDecimal price) {\n        price.signum();\n    }")
+        self.edit("Plans", "return 0;", "return 1;")
+        self.assertEqual(self.probe()["scope"], [])
+        self.step()
+        # the class's own mapping moves every endpoint of the class
+        self.edit("PlanController", '@RequestMapping("/api/plans")', '@RequestMapping("/api/v2/plans")')
+        self.assertEqual(self.probe()["scope"], [CREATE, LIST])
+        self.assertEqual(self.probe("--all")["scope"], ["all"])
+
+    def test_the_application_the_package_of_the_probe_test_and_the_long_number(self):
+        self.repo.java("PlanRequest", REQUEST)
+        probe = self.probe()
+        self.assertIsNone(probe["application"])
+        self.assertEqual((probe["package"], probe["base"], probe["digits"], probe["budgetMs"]), ("", None, 66, 2000))
+        self.repo.java("DemoApplication", APP)
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE plan (price NUMERIC(14,2), note VARCHAR(80));\n")
+        probe = self.probe()
+        self.assertEqual((probe["application"], probe["package"], probe["digits"]),
+                         ("com.example.app.DemoApplication", "com.example.app", 66))
+        # more integer digits than the widest column, within Jackson's limit of a number's length (1000 characters)
+        self.repo.write("src/main/resources/db/V2__wide.sql", "ALTER TABLE plan ADD COLUMN total DECIMAL(120, 2);\n")
+        self.assertEqual(self.probe()["digits"], 121)
+        self.repo.java("Ledger", """
+            class Ledger {
+                @jakarta.persistence.Column(precision = 2000, scale = 2)
+                java.math.BigDecimal total;
+            }
+            """)
+        self.assertEqual(self.probe()["digits"], 996)
+        self.repo.write("gauntlet/config/risks.properties", "risk.probe.package=com.example.probe\n"
+                                                             "risk.probe.base=com.example.app.ServiceTest\n")
+        probe = self.probe()
+        self.assertEqual((probe["package"], probe["base"]), ("com.example.probe", "com.example.app.ServiceTest"))
+
+    def test_the_owner_switches_the_probe_off_and_excludes_an_endpoint_only_with_a_reason(self):
+        settings = "gauntlet/config/risks.properties"
+        self.repo.java("DemoApplication", APP)
+        self.repo.write(settings, "risk.probes=off\n")
+        self.fails("risks.properties: risk.probes=off needs risk.probes.reason=<reason>")
+        self.repo.write(settings, "risk.probes=off\nrisk.probes.reason=the service has no HTTP endpoints yet\n")
+        self.assertEqual(self.probe()["off"], "the service has no HTTP endpoints yet")
+        self.repo.write(settings, "risk.probe.budgetMs=0\n")
+        self.fails("risk.probe.budgetMs=0: a positive number of milliseconds")
+        self.repo.write(settings, "risk.probe.budgetMs=500\nrisk.probe.exclude.export=GET /api/reports/export\n")
+        self.fails("risks.properties: risk.probe.exclude.export: <METHOD> <path pattern> # <reason>")
+        self.repo.write(settings, "risk.probe.budgetMs=500\n"
+                                  "risk.probe.exclude.export=get /api/reports/export # a yearly export, 30 s\n")
+        probe = self.probe()
+        self.assertEqual((probe["off"], probe["budgetMs"]), (None, 500))
+        self.assertEqual(probe["exclude"], [{"name": "export", "method": "GET", "path": "/api/reports/export",
+                                             "reason": "a yearly export, 30 s"}])
+
+
+def spring_jars():
+    """The compile classpath of the probe engine from the Gradle cache (Spring Framework 7, the servlet API of Tomcat
+    11, JSpecify, Micrometer), or None."""
+    cache = os.path.expanduser("~/.gradle/caches/modules-2/files-2.1")
+    found = []
+    for group, artifact, version in [("org.springframework", a, "7.*") for a in (
+            "spring-test", "spring-webmvc", "spring-web", "spring-context", "spring-beans", "spring-core", "spring-aop",
+            "spring-expression")] + [("org.apache.tomcat.embed", "tomcat-embed-core", "11.*"),
+                                     ("org.jspecify", "jspecify", "1.*"),
+                                     ("io.micrometer", "micrometer-observation", "1.*"),
+                                     ("io.micrometer", "micrometer-commons", "1.*")]:
+        jars = sorted(j for j in glob.glob(os.path.join(cache, group, artifact, version, "*", f"{artifact}-*.jar"))
+                      if not re.search(r"-(sources|javadoc)\.jar$", j))
+        if not jars:
+            return None
+        found.append(jars[-1])
+    return found
+
+
+class TheEngine(unittest.TestCase):
+
+    def test_the_engine_compiles_for_the_oldest_supported_gate_jvm_without_a_warning(self):
+        jars = spring_jars()
+        if jars is None:
+            self.skipTest("no Spring Framework 7 jars in the Gradle cache")
+        sources = sorted(glob.glob(os.path.join(kit.kit(), "gauntlet", "risk", "probe", "*.java")))
+        self.assertEqual([os.path.basename(s) for s in sources],
+                         ["Endpoints.java", "Fixtures.java", "HandlerProbe.java", "Json.java", "Prober.java", "Report.java",
+                          "RiskProbes.java", "Shapes.java"])
+        with tempfile.TemporaryDirectory() as out:
+            r = subprocess.run(["javac", "--release", "17", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-cp",
+                                os.pathsep.join(jars), "-d", out, *sources], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_the_gradle_part_runs_the_engine_from_the_kit_and_names_the_probe_test(self):
+        part = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "risks.gradle"))
+        self.assertIn("gauntletFile('risk/probe')", part)
+        self.assertIn("gauntlet.risk.probe.RiskProbes.run(", part)
+        gate = kit.read(os.path.join(kit.kit(), "gauntlet", "gauntlet.gradle"))
+        self.assertRegex(gate, r"tasks\.register\('gauntletFast'\) \{[^}]*'riskCensus', 'riskProbes'")
+
+
+# ------------------------------------------------------------------------------------------------ real Gradle
+
+SERVICE_BUILD = """plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.0.7'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'info.solidsoft.pitest' version '1.19.0'
+}
+group = 'com.example'
+repositories { mavenCentral() }
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+%s    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+apply from: 'gauntlet/gauntlet.gradle'
+"""
+JDBC = """    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'com.h2database:h2'
+"""
+SCHEMA = """CREATE TABLE account (id UUID PRIMARY KEY);
+CREATE TABLE plan (id UUID PRIMARY KEY, price NUMERIC(14,2) NOT NULL);
+CREATE TABLE credit (id UUID PRIMARY KEY, account_id UUID NOT NULL REFERENCES account (id),
+                     amount NUMERIC(14,2) NOT NULL);
+"""
+ACCOUNT = "5f0c6c2e-8f0a-4c37-9d5e-2b1f3f8a9c11"
+DATA = f"INSERT INTO account (id) VALUES ('{ACCOUNT}');\n"
+PLANS = """package com.example.service.plans;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class PlanController {
+    private final JdbcTemplate jdbc;
+
+    PlanController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @PostMapping("/api/plans")
+    @ResponseStatus(HttpStatus.CREATED)
+    void create(@RequestBody PlanRequest request) {
+        jdbc.update("INSERT INTO plan (id, price) VALUES (?, ?)", UUID.randomUUID(), request.price());
+    }
+
+    record PlanRequest(BigDecimal price) {
+    }
+}
+"""
+CREDITS = """package com.example.service.credits;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class CreditController {
+    private final JdbcTemplate jdbc;
+
+    CreditController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @PostMapping("/api/accounts/{accountId}/credits")
+    ResponseEntity<Void> add(@PathVariable UUID accountId, @RequestBody CreditRequest request) {
+        Integer accounts = jdbc.queryForObject("SELECT COUNT(*) FROM account WHERE id = ?", Integer.class, accountId);
+        if (accounts == null || accounts == 0) {
+            return ResponseEntity.notFound().build();
+        }
+        BigDecimal amount = request.amount();
+%s
+        jdbc.update("INSERT INTO credit (id, account_id, amount) VALUES (?, ?, ?)", UUID.randomUUID(), accountId, amount);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    record CreditRequest(BigDecimal amount) {
+    }
+}
+"""
+NO_CHECK = "        // no limit check"
+CHECK = """        if (amount == null || amount.scale() > 2 || amount.precision() - amount.scale() > 12) {
+            return ResponseEntity.status(422).build();
+        }"""
+# the check comes after rounding, and rounding 1E+20000000 to cents costs seconds of CPU
+SLOW_CHECK = """        amount = amount.setScale(2, RoundingMode.HALF_UP);
+        if (amount.precision() > 14) {
+            return ResponseEntity.status(422).build();
+        }"""
+ERRORS = """package com.example.service;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+class ApiErrors {
+    @ExceptionHandler(%s.class)
+    @ResponseStatus(HttpStatus.%s)
+    void busy() {
+    }
+}
+"""
+TRANSIENT = ("org.springframework.dao.ConcurrencyFailureException", "CONFLICT")
+FIXTURES = """package com.example.service;
+
+import java.util.Map;
+
+/** Existing identifiers and correct bodies for riskProbes. */
+public class RiskProbeFixtures {
+    public Map<String, String> pathVariables(String method, String path) {
+        return Map.of("accountId", "%s");
+    }
+
+    public String body(String method, String path) {
+        return path.endsWith("/credits") ? "{\\"amount\\": 12.50}" : null;
+    }
+}
+""" % ACCOUNT
+CREDITS_PATH = "POST /api/accounts/{accountId}/credits"
+
+
+class ProbesOfAService(GradleCase):
+    """riskProbes on a Spring Boot 4 service with H2: a decimal into NUMERIC(14,2), a costly rounding before the check,
+    the error handler of transient data access errors, the scope of the change and the project's fixtures."""
+
+    def service(self, jdbc=True, errors=TRANSIENT, credits=None):
+        """The service at the base: the application, the old plans endpoint with the defect of the credits; then a
+        feature branch, with the credits endpoint when credits is a check."""
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet"), os.path.join(self.lab, "gauntlet"))
+        for key, value in (("module", ""), ("cucumber.version", CUCUMBER)):
+            kit.set_property(self.lab, key, value)
+        self.file("settings.gradle", "rootProject.name = 'lab'\n")
+        self.file("build.gradle", SERVICE_BUILD % (JDBC if jdbc else ""))
+        self.file(".gitignore", "build/\n.gradle/\n")
+        self.file("src/main/java/com/example/service/DemoApplication.java", SPRING_APPLICATION)
+        if jdbc:
+            self.file("src/main/resources/schema.sql", SCHEMA)
+            self.file("src/main/resources/data.sql", DATA)
+            self.file("src/main/java/com/example/service/plans/PlanController.java", PLANS)
+            self.file("src/main/java/com/example/service/ApiErrors.java", ERRORS % errors)
+        self.git("init", "-q", "-b", "main", ".")
+        self.git("config", "user.email", "lab@example.invalid")
+        self.git("config", "user.name", "lab")
+        self.commit("base")
+        origin = os.path.join(self.tmp, "origin.git")
+        self.git("clone", "-q", "--bare", ".", origin)
+        self.git("remote", "add", "origin", origin)
+        self.git("fetch", "-q", "origin")
+        self.git("checkout", "-q", "-b", "feature")
+        if credits is not None:
+            self.credits(credits)
+
+    def credits(self, check):
+        self.file("src/main/java/com/example/service/credits/CreditController.java", CREDITS % check)
+        self.commit("credits")
+
+    def probes(self, ok, *args):
+        r = self.gradle("riskProbes", *args)
+        self.assert_build(r, ok)
+        return r
+
+    def test_a_decimal_into_a_numeric_column_is_probed_up_to_the_write_of_the_endpoints_the_change_touched(self):
+        self.service(credits=NO_CHECK)
+        # without RiskProbeFixtures the account of a random UUID does not exist: no write, and the output says so
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx, each within 2000 ms; "
+                                r"error handler: 409 or 503 for ConcurrencyFailureException, "
+                                r"PessimisticLockingFailureException, OptimisticLockingFailureException "
+                                r"\(changed since \w+\)")
+        self.assertIn("riskProbes: the probe did not reach the write (4xx on the correct request): "
+                      f"{CREDITS_PATH} (404) - RiskProbeFixtures gives path variables and a correct body", r.out)
+        self.assertNotIn("/api/plans", r.out)
+        # with the project's fixtures the probe reaches the write: a number longer than NUMERIC(14,2) is a 500
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.commit("fixtures")
+        r = self.probes(False)
+        self.assertRegex(r.out, r"riskProbes: FAILED - \d+ finding\(s\) in 1 endpoint\(s\)")
+        self.assertRegex(r.out, re.escape(f"  risk-storage {CREDITS_PATH} amount=a number of 66 integer digits - 500 ")
+                         + r"\w+")
+        self.assertIn("riskProbes: RiskProbeFixtures in use", r.out)
+        report = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/report/probes.md"))
+        self.assertIn(f"| `risk-storage` | {CREDITS_PATH} | amount=a number of 66 integer digits | 500", report)
+        # the limit check before the write: 422, and the gate is green
+        self.credits(CHECK)
+        r = self.gradle("gauntletFast", "--continue")
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
+        self.assertNotIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
+        self.assertNotIn("/api/plans", r.out)
+        # the old plans endpoint has the same defect: only the run over all the code probes it
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertIn("  risk-storage POST /api/plans price=a number of 66 integer digits - 500 ", r.out)
+        self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
+        self.assertIn("(all the code)", r.out)
+
+    def test_an_input_that_costs_more_than_the_budget_ends_the_probe_of_its_endpoint(self):
+        self.service(credits=SLOW_CHECK)
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.commit("fixtures")
+        r = self.probes(False)
+        self.assertRegex(r.out, re.escape(f"  risk-input-cost {CREDITS_PATH} amount=1E+20000000 - ") +
+                         r"\d+ ms over the budget of 2000 ms; the endpoint is not probed further")
+        self.assertNotIn("amount=1E-20000000", r.out)
+        self.assertNotIn("risk-storage", r.out)
+
+    def test_transient_data_access_errors_need_their_own_handler_with_409_or_503(self):
+        # no DataSource: the handler probe is skipped with its reason
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.commit("ping")
+        r = self.probes(True)
+        self.assertIn("error handler: not probed - the context has no DataSource", r.out)
+        # {mode:short|long} takes the first word, not a UUID no route matches
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\)")
+        self.assertNotIn("did not reach the write", r.out)
+        # with a DataSource and no handler of the transient errors: 500
+        self.file("build.gradle", SERVICE_BUILD % JDBC)
+        self.file("src/main/java/com/example/service/ApiErrors.java",
+                  ERRORS % ("IllegalArgumentException", "BAD_REQUEST"))
+        self.commit("errors")
+        r = self.probes(False)
+        self.assertIn("  risk-infra-errors error handler ConcurrencyFailureException - 500: no @ExceptionHandler takes "
+                      "it", r.out)
+        # a handler of RuntimeException answers 503 for everything: it does not count
+        self.file("src/main/java/com/example/service/ApiErrors.java",
+                  ERRORS % ("RuntimeException", "SERVICE_UNAVAILABLE"))
+        self.commit("errors")
+        r = self.probes(False)
+        self.assertIn("  risk-infra-errors error handler ConcurrencyFailureException - 503 from "
+                      "ApiErrors#busy(RuntimeException) - a handler wider than DataAccessException does not count", r.out)
+        # DataAccessException with 503 counts
+        self.file("src/main/java/com/example/service/ApiErrors.java",
+                  ERRORS % ("org.springframework.dao.DataAccessException", "SERVICE_UNAVAILABLE"))
+        self.commit("errors")
+        r = self.probes(True)
+        self.assertIn("error handler: 409 or 503 for ConcurrencyFailureException", r.out)
+        # the owner switches the probe off with a reason
+        self.file("gauntlet/config/risks.properties", "risk.probes=off\nrisk.probes.reason=the endpoints are internal\n")
+        r = self.probes(True)
+        self.assertIn("gauntlet: :riskProbes skipped by the kit - risk.probes=off in gauntlet/config/risks.properties - "
+                      "the endpoints are internal", r.out)
+
+
+PING = """package com.example.service;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class Ping {
+    @GetMapping("/api/ping/{mode:short|long}")
+    String ping(@PathVariable String mode, @RequestParam(defaultValue = "pong") String text) {
+        return mode + text;
+    }
+}
+"""
+
+
+if __name__ == "__main__":
+    unittest.main()

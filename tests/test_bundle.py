@@ -36,7 +36,12 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 88)
+        self.assertEqual(len(self.manifest), 97)
+        self.assertIn("gauntlet/RULES.md", self.manifest)
+        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
+                     "gauntlet/templates/pr-body.md"):
+            self.assertIn(path, self.manifest)
+        self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
         self.assertIn("gauntlet/tools/turbo.py", self.manifest)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
@@ -154,16 +159,16 @@ class BundleContainer(unittest.TestCase):
                     self.assertEqual(rp.returncode, 0, rp.stdout)
 
     def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
-        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md stays under 22,000 so that the
+        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/PROCESS.md stays under 22,000 so that the
         # sections `start` fills (Репозиторий, Предметная область) fit under that cap, with every required section and
         # all 15 hard rules intact, while gauntlet/REFERENCE.md holds the manual.
-        self.assertIn("gauntlet/CLAUDE.md", self.manifest)
+        self.assertIn("gauntlet/PROCESS.md", self.manifest)
         self.assertIn("gauntlet/REFERENCE.md", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
-        self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 22_000)
+        self.assertLess(self.manifest["gauntlet/PROCESS.md"], 22_000)
         # ... with a reserve of 400 bytes to that limit: the next line a revision adds must not eat a rule
-        self.assertLessEqual(self.manifest["gauntlet/CLAUDE.md"], 21_600)
-        claude = kit.read(self.files["gauntlet/CLAUDE.md"])
+        self.assertLessEqual(self.manifest["gauntlet/PROCESS.md"], 21_600)
+        claude = kit.read(self.files["gauntlet/PROCESS.md"])
         reference = kit.read(self.files["gauntlet/REFERENCE.md"])
         sources = kit.read(self.files["gauntlet/SOURCES.md"])
         self.assertIn("gauntlet/REFERENCE.md", claude)
@@ -182,6 +187,274 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(required, headings)
         hard_rules = claude.split("## Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", hard_rules)], list(range(1, 16)))
+
+    def test_the_process_file_is_gauntlet_process_md_and_nothing_refers_to_the_old_name(self):
+        # contract 15.2: a file Claude Code does not load by itself, so no claudeMdExcludes; the old name is left
+        # only where the way from 4.x describes it
+        self.assertNotIn("gauntlet/CLAUDE.md", self.manifest)
+        self.assertNotIn("claudeMdExcludes", json.loads(kit.read(self.files[".claude/settings.json"])))
+        upgrade = kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1].split("\n## ", 1)[0]
+        allowed = {"gauntlet/INSTALL.md": [upgrade, "вне любого блока кода (строку `@gauntlet/CLAUDE.md` набора 4.x"],
+                   "gauntlet/install.sh": ["a 4.x line @gauntlet/CLAUDE.md is replaced in place",
+                                           'OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"',
+                                           'updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)'],
+                   "gauntlet/tools/kit_update.py": ['RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}']}
+        referring = []
+        for rel, path in self.files.items():
+            text = kit.read(path)
+            for passage in allowed.get(rel, []):
+                self.assertIn(passage, text, rel)
+                text = text.replace(passage, "")
+            if "gauntlet/CLAUDE.md" in text:
+                referring.append(rel)
+        self.assertEqual(referring, [])
+        self.assertIn("@gauntlet/PROCESS.md", kit.read(self.files["gauntlet/adapters/antigravity/project/GEMINI.md"]))
+        self.assertIn("Затем удали прежний `gauntlet/CLAUDE.md`", upgrade)
+        self.assertIn("agy_hooks.py verify`", re.sub(r"\s+", " ", upgrade))
+
+    def test_rules_of_daily_work_fit_6000_characters_and_hold_the_15_rules(self):
+        # 5.0, contract item 2: the file every Claude Code session reads in daily work, the hard rules of
+        # gauntlet/PROCESS.md in short, the definition of done and the rule of tests that replace Gherkin (item 3)
+        self.assertIn("gauntlet/RULES.md", self.manifest)
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        self.assertLessEqual(len(rules), 6000)
+        flat = re.sub(r"\s+", " ", rules)
+        headings = re.findall(r"(?m)^## (.+)$", rules)
+        self.assertEqual(headings, ["1. Проект", "2. Готово", "3. Жёсткие правила", "4. Тесты вместо Gherkin",
+                                    "5. Вопросы владельцу"])
+        section = rules.split("## 3. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", section)], list(range(1, 16)))
+        key_phrases = {
+            1: "Файлы набора и агентов — владельца", 2: "Не ослабляй проверки", 3: "новых `.feature` не пиши",
+            4: "TDD", 5: "Лимиты размера", 6: "architecture.properties", 7: "Тесты проверяют наблюдаемый исход",
+            8: '`@Tag("no-mutate")`', 9: "Без секретов и ПДн", 10: "Git — только новые коммиты", 11: "SOLID",
+            12: "Документация версии из сборки", 13: "Антипаттерны запрещены", 14: "Надёжный дизайн",
+            15: "Читаемый код и инженерный русский язык",
+        }
+        items = re.split(r"(?m)^(?=\d+\. \*\*)", section)[1:]
+        for number, phrase in key_phrases.items():
+            self.assertIn(phrase, items[number - 1], number)
+        for needle in ("gauntlet kit unchanged", "./gradlew dependencies", "--amend", "push --force", "--no-verify",
+                       "Без следов процесса", "@Disabled"):
+            self.assertIn(needle, section)
+        done = rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("`./gradlew gauntletFast` зелёный", "в фоне", "уведомления", "запушена",
+                       "gauntlet/templates/pr-body.md", "CI `gauntlet`", "PR не мержи",
+                       # contract 14.8: in a monorepo the gate runs in every changed build
+                       "При нескольких сборках (`module=`", "из каталога каждой изменённой сборки"):
+            self.assertIn(needle, re.sub(r"\s+", " ", done))
+        tests = rules.split("## 4. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("Критерий — тест", "модульный", "интеграционный через настоящий HTTP и БД", "`AC-3: …`",
+                       "Новых фич нет", "регрессия", "меняй, только если карточка меняет описанное им поведение",
+                       "каждый параметр шага", "`gherkinMutation`", "в описании PR"):
+            self.assertIn(needle, re.sub(r"\s+", " ", tests))
+        self.assertIn("нумерованным списком", flat)
+        self.assertIn("@gauntlet/RULES.md", kit.read(self.files["CLAUDE.md"]))
+        self.assertNotIn("@gauntlet/CLAUDE.md", kit.read(self.files["CLAUDE.md"]))
+
+    def test_install_creates_only_the_empty_features_directory(self):
+        # 5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance; the empty directory keeps the
+        # kit's tasks green and a missing one stays an error
+        step = kit.read(self.files["gauntlet/INSTALL.md"]).split("## 5. Приёмочные тесты\n", 1)[1].split("\n## ", 1)[0]
+        flat = re.sub(r"\s+", " ", step)
+        for needle in ("приёмка на Gherkin в новом проекте не ставится", "`gauntlet/RULES.md`, раздел 4",
+                       "пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`",
+                       "`gauntlet/templates/acceptanceTest/` не копируй", "`no feature file`",
+                       # contract 14.10: the kit's acceptanceTest configuration declares Cucumber, as in 4.x
+                       "зависимости Cucumber объявляет конфигурация `acceptanceTest` набора, как в 4.x",
+                       "`no feature files … nothing to check`", "`no Examples value in scope`", "Каталог не удаляй",
+                       "остаются регрессией"):
+            self.assertIn(needle, flat)
+        self.assertNotIn("Скопируй", step)
+
+    def test_task_card_prompt_and_template(self):
+        # 5.0, contract item 4: the elder model's prompt (any vendor) and the sections of the card it writes
+        prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
+        for needle in ("## Вход", "ТЗ владельца", "Репозиторий проекта", "`gauntlet/RULES.md`", "`README.md`",
+                       "`CLAUDE.md` модулей", "официальной документации этой версии", "нумерованным списком",
+                       "`gauntlet/templates/task-card.md`", "открытых вопросов нет",
+                       "## Запрещено", "Писать и менять код", "коммиты", "Запускать исполнителя",
+                       "## Форма результата", "Работай по `gauntlet/RULES.md`, карточка ниже"):
+            self.assertIn(needle, prompt)
+        card = kit.read(self.files["gauntlet/templates/task-card.md"])
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", card), [
+            "Задача", "Задача для Jira и оценка", "Контекст и карта кода", "Решения владельца", "Класс риска",
+            "Границы правок", "Критерии приёмки", "Проверки готовности", "Вне задачи", "Источники"])
+        for needle in ("низкий | средний | высокий", "Не трогать", "Общие файлы", "Образцы", "AC-1", "Чёрный ящик",
+                       "транзакции, конкурентность, слои, деньги и время", "модульный", "интеграционный",
+                       "URL документации с версией или jar и класс", "Оценка"):
+            self.assertIn(needle, card)
+
+    def test_review_prompt_holds_the_criteria_table_the_defect_classes_the_verdict_and_one_round(self):
+        # 5.0, contract item 5
+        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/review.md"]))
+        for needle in ("## Вход", "PR: ссылка или ветка", "Карточка задачи",
+                       "| AC | Вывод | Доказательство |", "`файл:строка`", "имя теста",
+                       "сбоях и гонках", "деньги и время", "контракт существующих эндпоинтов",
+                       "Внешние вызовы внутри транзакции".lower(), "`git diff --diff-filter=D", "изменённые assert",
+                       "`blocker`", "`major`", "`minor`", "сценарий", "ожидается",
+                       "«ПРИНЯТЬ»", "«ВЕРНУТЬ НА ДОРАБОТКУ»", "## Один раунд",
+                       "Повторное ревью — только если в этом были `blocker` или `major`"):
+            self.assertIn(needle, review)
+
+    def test_pr_body_of_daily_work(self):
+        # 5.0, contract item 6: one screen; report_check.py does not check this form
+        body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", body), [
+            "Карточка задачи", "Критерий → тест", "Гейты", "Удалённые и изменённые тесты и сценарии",
+            "Отклонения от карточки и решения", "Перенос в контур", "Не проверено", "Остаточные риски"])
+        for needle in ("`./gradlew gauntletFast`", "<время>", "CI `gauntlet`", "| Файл | Что изменено | Причина |",
+                       "Зависимости", "Переменные окружения", "Умолчания"):
+            self.assertIn(needle, body)
+        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
+
+    def test_readme_names_the_protection_on_github(self):
+        # 5.0, contract item 7: in daily the guard is off, GitHub guards the owner's paths
+        section = kit.read(self.files["gauntlet/README.md"]).split("## 5. ", 1)[1].split("\n## 6. ", 1)[0]
+        flat = re.sub(r"\s+", " ", section)
+        for needle in ("`gauntlet` и `gauntlet kit unchanged` с источником GitHub Actions", "«Require review from Code Owners»",
+                       "без прямых push", "работающие GitHub Actions", "оплаченный тариф", "`gauntlet/templates/CODEOWNERS`",
+                       "`CODEOWNERS.gauntlet.new`", "в `.github/`, в корне или в `docs/`", "чувствительны к регистру",
+                       "PR, открытый от вашего имени", "обходом администратора",
+                       # contract 14.13: branch protection is a precondition of its own, with the GitHub docs
+                       "Предусловия ежедневного режима — два", "защита веток: без неё",
+                       "для приватных — только на GitHub Pro, Team и Enterprise",
+                       "learning-about-github/githubs-plans", "about-code-owners"):
+            self.assertIn(needle, flat)
+        self.assertIn("gauntlet/templates/CODEOWNERS", self.manifest)
+
+    def test_refactor_process_fits_6000_characters_and_names_the_mode_the_debt_the_order_and_the_bounds(self):
+        # 5.0, contract item 8
+        text = kit.read(self.files["gauntlet/REFACTOR.md"])
+        self.assertLessEqual(len(text), 6000)
+        flat = re.sub(r"\s+", " ", text)
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", text),
+                         ["1. Включение", "2. Источник долга", "3. Порядок", "4. Границы PR", "5. Описание PR"])
+        for needle in ("`GAUNTLET_MODE=refactor`", "`<repo> refactor`", "`GAUNTLET_MODE=refactor claude`",
+                       "mode: refactor; process: gauntlet/REFACTOR.md", "шаги 1, 5–8",
+                       "Claude Code подгружает только файлы `CLAUDE.md`", "прочитай его целиком",
+                       "`wc -l gauntlet/PROCESS.md`",
+                       # contract 14.9: where the count of survivors before and after comes from
+                       "`gauntletFast -Pgauntlet.scope=all` PIT не запускает",
+                       "`./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите",
+                       "мутирует весь `basePackage`", "`build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета",
+                       # contract 15.6: the query string is quoted; with the pause shim the runs go through the hook
+                       '`gh api "repos/{owner}/{repo}/actions/workflows/gauntlet.yml/runs?event=schedule&branch=<база>&per_page=1"`',
+                       '`gh api "repos/{owner}/{repo}/actions/runs/<id>/artifacts"`', "`docker pause`", "`pause-shim`",
+                       '`GAUNTLET_GRADLE_ARGS="-Pgauntlet.scope=all --continue" python3 gauntlet/hooks/stop_gate.py --run-logged gauntletFast --timeout 0`',
+                       "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
+                       "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
+                       "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",
+                       "остановись и опиши владельцу", "| Гейт | До | После |"):
+            self.assertIn(needle, flat)
+        order = [flat.index(word) for word in ("1. Архитектура", "2. Размер и сложность", "3. Дубли",
+                                               "4. Выжившие мутанты", "5. Документация и имена")]
+        self.assertEqual(order, sorted(order))
+        # the status line the mode prints is the one REFACTOR.md expects
+        self.assertIn('mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"',
+                      kit.read(self.files["gauntlet/hooks/session_start.sh"]))
+
+    def test_install_guide_names_the_5_0_steps_and_the_way_from_4_x(self):
+        # 5.0, contract item 9
+        text = kit.read(self.files["gauntlet/INSTALL.md"])
+        step7 = re.sub(r"\s+", " ", text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0])
+        for needle in ("`gauntlet/RULES.md`", "фактами проекта", "6 000 символов", "**Новый проект**", "`README.md` (пакеты, соглашения, HTTP API)",
+                       "`docs/operations.md`", "каркас пакетов по `architecture.properties`",
+                       "`GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh`", "`.github/CODEOWNERS`",
+                       "`CODEOWNERS.gauntlet.new`", "`@gauntlet/RULES.md`", "**Облачные среды**", "без `GAUNTLET_MODE`",
+                       "`<repo> refactor` — с `GAUNTLET_MODE=refactor`", "`ORG_GRADLE_PROJECT_publicRepositories=true`"):
+            self.assertIn(needle, step7)
+        step8 = re.sub(r"\s+", " ", text.split("\n## 8. ", 1)[1].split("\n## ", 1)[0])
+        for needle in ("облачные среды для владельца", "защита основной ветки для владельца", "«Require review from Code Owners»"):
+            self.assertIn(needle, step8)
+        self.assertIn("\n## Переход с 4.x\n", text)
+        upgrade = re.sub(r"\s+", " ", text.split("\n## Переход с 4.x\n", 1)[1])
+        for needle in ("проектные части прежнего `gauntlet/CLAUDE.md`", "перенеси в `gauntlet/RULES.md`",
+                       "`CLAUDE.md` модулей не меняются", "остаются регрессией", "`@gauntlet/RULES.md`", "`CODEOWNERS`",
+                       "Облачные среды"):
+            self.assertIn(needle, upgrade)
+
+    def test_install_names_the_import_as_the_first_line(self):
+        # contract 15.3
+        text = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]))
+        self.assertIn("`@gauntlet/RULES.md` первой строкой корневого `CLAUDE.md` — вне любого блока кода", text)
+
+    def test_the_way_from_4_x_starts_with_step_0_under_the_guard_of_4_22(self):
+        # contract 14.3
+        upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1])
+        for needle in ("Шаг 0", "хуки 4.22 вызывают guard напрямую", "bash gauntlet/install.sh`", "из терминала",
+                       "`GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`", "после шага 0", "в сессии `daily`",
+                       "красный на `gauntlet kit unchanged`", "мержит владелец",
+                       # contract 15.1: the update merges instead of unpacking the bundle over the project
+                       "не заменяются распаковкой бандла поверх проекта",
+                       "сливается трёхсторонне", "ничего не меняет в проекте", "перечисляет, а не удаляет",
+                       # contract 16.1: two steps, the conflicts resolved in the stage
+                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new "
+                       "<tmp>/new --project .`", "конфликта не дают", "с маркерами git",
+                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --apply <tmp>/stage --project .`",
+                       "пока маркер остался или файл проекта изменился после `--stage` — отказ без изменений",
+                       # contract 16.2: roles and workflows of the project against the old bundle
+                       "роли и workflow проекта сверяются с прежним бандлом", "`.claude/.gauntlet-manifest.json`",
+                       "`*.gauntlet.new` не появляется",
+                       # contract 16.4: the record of the installed revision
+                       "дай `--kit-repo <клон gauntlet-developer>`", "`GAUNTLET_BUNDLE=<новый бандл>"):
+            self.assertIn(needle, upgrade)
+        self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
+        self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
+        self.assertLess(upgrade.index("kit_update.py --stage"), upgrade.index("kit_update.py --apply"))
+        self.assertLess(upgrade.index("kit_update.py --apply"), upgrade.index("bash gauntlet/install.sh`"))
+
+    def test_start_ends_in_daily_for_claude_code_and_in_scan_for_antigravity(self):
+        # contract 15.4: the session line of daily is the installed state of Claude Code
+        method = kit.read(kit.METHOD)
+        step3 = re.sub(r"\s+", " ", method.split("**Шаг 3. Установка в той же ветке.**", 1)[1].split("### 8.2.", 1)[0])
+        self.assertIn("После мержа пользователь Claude Code переходит к работе по карточке задачи (`daily`", step3)
+        self.assertIn("пользователь Antigravity — в `scan`", step3)
+        scan = re.sub(r"\s+", " ", method.split("### 8.2.", 1)[1].split("### 8.3.", 1)[0])
+        check = scan.split("**Проверка установки**", 1)[1].split(" 6. ", 1)[0]
+        line = ("[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off "
+                "(GAUNTLET_MODE=refactor turns them on)")
+        self.assertIn(line, check)
+        self.assertIn(line, kit.read(self.files["gauntlet/hooks/session_start.sh"]))
+        self.assertIn("в Antigravity — `guard: on; stop hook: on`", check)
+
+    def test_the_rebuild_restores_the_neutral_rules_and_process(self):
+        # contract 15.8: the reference repository fills RULES.md and PROCESS.md at its install; a rebuild takes both
+        # from the neutral templates, so nothing of the reference service reaches the public bundle
+        method = kit.read(kit.METHOD)
+        rebuild = re.sub(r"\s+", " ", method.split("### 8.4. ", 1)[1].split("### 8.5. ", 1)[0])
+        self.assertIn("корневой `CLAUDE.md` — заменить шаблоном (`# <проект>`, описание модулей, `@gauntlet/RULES.md`)",
+                      rebuild)
+        self.assertNotIn("@gauntlet/CLAUDE.md", rebuild)
+        kit_old = rebuild.split("где `kit-old` — распакованный прежний бандл", 1)[1].split("Остальные файлы", 1)[0]
+        for name in ("`gauntlet/RULES.md`", "`gauntlet/PROCESS.md`", "корневой `CLAUDE.md`"):
+            self.assertIn(name, kit_old)
+        # the bundle holds those templates: the project's lines are placeholders
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        project = rules.split("## 1. Проект\n", 1)[1].split("\n## 2. ", 1)[0]
+        self.assertEqual(project, "\n<2–4 строки: что делает сервис, для кого, главные интеграции.>\n"
+                                  "Модули: <модуль — назначение; охраняемые сборки — `module=` в "
+                                  "`gauntlet/config/gauntlet.properties`>.\n"
+                                  "Документы: `README.md` (пакеты, соглашения, HTTP API), `docs/operations.md` (запуск, "
+                                  "переменные окружения, контур),\n`CLAUDE.md` модулей. Прочитай те, что касаются "
+                                  "задачи, до правки кода.\n")
+        process = kit.read(self.files["gauntlet/PROCESS.md"])
+        self.assertTrue(process.split("## Репозиторий\n", 1)[1].startswith("<Заполняется при установке:"))
+        self.assertIn("| ТЗ, схемы процессов, структуры данных | <каталог документов проекта", process)
+        self.assertEqual(kit.read(self.files["CLAUDE.md"]).count("@gauntlet/RULES.md"), 1)
+
+    def test_the_start_protocol_moves_every_file_of_5_0(self):
+        # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest
+        method = kit.read(kit.METHOD)
+        step1 = method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0]
+        new = sorted(path for path in self.manifest if re.fullmatch(
+            r"gauntlet/(RULES\.md|REFACTOR\.md|hooks/mode\.sh|prompts/[^/]+|templates/(CODEOWNERS|task-card\.md|pr-body\.md))",
+            path))
+        self.assertEqual(len(new), 8, new)
+        for path in new:
+            self.assertIn(f"`{path[len('gauntlet/'):]}`", step1, path)
+        self.assertIn("на `gauntlet/run.sh`", re.sub(r"\s+", " ", step1))
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()
@@ -247,6 +520,30 @@ class RevisionMarks(unittest.TestCase):
         sizes = manifest(self.bundle)
         wrong = {path: (int(new), sizes.get(path)) for path, _, new in table if sizes.get(path) != int(new)}
         self.assertEqual(wrong, {}, "changelog size vs manifest size")
+
+    def test_5_0_positioning(self):
+        # 5.0, contract item 10: no "не читая код"; the method names itself and says where it applies
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        for name, text in (("README.md", self.readme), ("gauntlet-method-universal.md", self.method),
+                           ("gauntlet/README.md", guide)):
+            self.assertNotIn("не читая код", text.split("\n", 1)[0], name)
+        self.assertNotIn("не читая код", self.readme.split("\n## Ревизии", 1)[0])
+        self.assertIn("Метод Gauntlet", self.method.split("\n", 1)[0])
+        lead = re.sub(r"\s+", " ", self.method.split("\n## ", 1)[0])
+        self.assertIn("Для Claude Code с ревизии 5.0 метод не применяется", lead)
+        self.assertIn("Для Antigravity (`gauntlet/adapters/antigravity/`) метод действует до ревизии адаптера", lead)
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", self.readme.split("\n## Ревизии", 1)[0]),
+                         ["Состав репозитория", "Как это работает", "Как запустить в новом проекте", "Статусы вендоров"])
+        head = re.sub(r"\s+", " ", self.readme.split("\n## Ревизии", 1)[0])
+        for needle in ("карточку задачи с критериями приёмки", "тест", "`CODEOWNERS`", "`refactor`",
+                       "Gherkin с мутацией значений", "Antigravity"):
+            self.assertIn(needle, head)
+        for phrase in ("Всё остальное делает агент", "«хорошесть» модели"):
+            self.assertNotIn(phrase, head)
+        section1 = re.sub(r"\s+", " ", guide.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("`gauntlet/prompts/task-card.md`", "`daily`", "CI", "`gauntlet/prompts/review.md`", "merge",
+                       "`GAUNTLET_MODE=refactor`", "Antigravity", "процессу 4.22"):
+            self.assertIn(needle, section1)
 
     def test_4_20_0_changelog_and_decisions_reflect_review_fixes(self):
         sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 4.20.0 ", 1)[1].split("\n## Ревизия ", 1)[0])

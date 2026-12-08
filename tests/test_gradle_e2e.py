@@ -491,6 +491,75 @@ class WholeGauntlet(GradleCase):
                     self.assertIn(f'"version":"{version}"', kit.read(os.path.join(self.lab, stream)).replace(" ", ""))
 
 
+class WithoutGherkin(GradleCase):
+    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - only the empty features directory
+    with a .gitkeep the install session creates (what install.sh leaves is checked in InstallOnAProject, contract 15.7);
+    Cucumber stays what the kit's acceptanceTest configuration declares, as in 4.x (contract 14.10). The kit's tasks do
+    not change: the acceptance and the scenario mutation are skipped and name why; a missing directory stays an error."""
+
+    def without_gherkin(self):
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.commit("empty features directory")
+        r = self.gradle("dependencies", "--configuration", "acceptanceTestRuntimeClasspath")
+        self.assert_build(r, True)
+        for artifact in ("io.cucumber:cucumber-java", "io.cucumber:cucumber-junit-platform-engine"):
+            self.assertIn(artifact, r.out)
+        self.assertNotIn("cucumber", kit.read(os.path.join(self.lab, "build.gradle")).lower())
+
+    def test_the_empty_features_directory_leaves_both_gates_green_and_names_the_skips(self):
+        self.without_gherkin()
+        for task in ("gauntletFast", "gauntlet"):
+            with self.subTest(task=task):
+                r = self.gradle(task, "-Pgauntlet.scope=all", "--continue")
+                self.assert_build(r, True)
+                self.assertIn("> Task :acceptanceTest SKIPPED", r.out)
+                self.assertIn("no feature file", r.out)
+                self.assertRegex(r.out, r"Acceptance: no feature files in \S+ - nothing to check")
+                if task == "gauntlet":
+                    self.assertIn("> Task :gherkinMutantsRun SKIPPED", r.out)
+                    self.assertIn("no Examples value in scope", r.out)
+
+    def test_without_the_features_directory_the_fast_gate_is_red_as_before(self):
+        self.without_gherkin()
+        os.remove(os.path.join(self.lab, FEATURES, ".gitkeep"))
+        os.rmdir(os.path.join(self.lab, FEATURES))
+        self.commit("no features directory")
+        r = self.gradle("gauntletFast", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, False)
+        self.assertRegex(r.out, r"Acceptance: FAILED - features directory \S+ does not exist - acceptance\.features is "
+                                r"misconfigured \(the install creates it empty with a \.gitkeep\)")
+
+class InstallOnAProject(GradleCase):
+    """5.0, contract item 9: install.sh of this kit on a copy of a project that ran the 4.x kit, then the fast gate."""
+
+    def test_the_5_0_install_leaves_the_fast_gate_green(self):
+        self.project(example=False)                         # the test creates no features directory itself
+        self.file("CLAUDE.md", "# lab\n\nModules: root.\n@gauntlet/CLAUDE.md\n")
+        # the sources install.sh moves into place, as a kit unpack leaves them
+        staged = kit.copy_kit(os.path.join(self.tmp, "staged"))
+        for sources in ("claude", "ci"):
+            shutil.copytree(os.path.join(staged, "gauntlet", sources), os.path.join(self.lab, "gauntlet", sources))
+        self.commit("the 5.0 kit over a 4.x project")
+        env = kit.java_env()
+        env["GAUNTLET_CODEOWNER"] = "@lab-owner"
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.lab, env=env)
+        self.assertEqual(r.code, 0, r)
+        # contract 15.7: install.sh copies no feature, no glue and no acceptance template into the project
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "src/acceptanceTest")))
+        self.assertEqual([p for p in glob.glob(os.path.join(self.lab, "**", "*"), recursive=True)
+                          if p.endswith((".feature", "CucumberSpringConfiguration.java", "Steps.java"))
+                          and not p.startswith(os.path.join(self.lab, "gauntlet") + os.sep)], [])
+        self.assertEqual(kit.read(os.path.join(self.lab, "CLAUDE.md")), "# lab\n\nModules: root.\n@gauntlet/RULES.md\n")
+        self.assertIn("/gauntlet/ @lab-owner\n", kit.read(os.path.join(self.lab, ".github/CODEOWNERS")))
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "gauntlet/claude")))
+        self.file(FEATURES + ".gitkeep", "")              # INSTALL.md, step 5: the install session creates it
+        self.commit("install the gauntlet 5.0")
+        r = self.gradle("gauntletFast", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
+
+
 class GherkinVerdict(GradleCase):
 
     def test_cucumber_s_own_table_diff_in_a_step_is_a_kill(self):
@@ -2381,6 +2450,8 @@ class HardenerStop(GradleCase):
         env["CLAUDE_PROJECT_DIR"] = self.lab
         for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
             env.pop(name, None)
+        # the Stop and SubagentStop hooks of .claude/settings.json run in the refactor mode only (5.0, mode.sh)
+        env["GAUNTLET_MODE"] = "refactor"
         return kit.run(["bash", "-c", command], cwd=self.lab, env=env, input=json.dumps(dict(event, cwd=self.lab)))
 
     def start_session(self):

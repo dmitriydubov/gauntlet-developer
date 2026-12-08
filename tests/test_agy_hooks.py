@@ -165,7 +165,7 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertIn("turbo.py", dec["reason"])
 
         for name, args in (
-            ("read_file", {"Path": p.path("gauntlet/CLAUDE.md")}),
+            ("read_file", {"Path": p.path("gauntlet/PROCESS.md")}),
             ("search_web", {"query": "junit 6"}),
             ("ask_question", {"questions": []}),
             ("update_steps", {"steps": []}),

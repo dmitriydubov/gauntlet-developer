@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10333 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (31272 байт)
+- `gauntlet/install.sh` (31414 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
@@ -25412,10 +25412,12 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.m
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
-# The owner written into CODEOWNERS: a user (@name) or a team (@org/team), as GitHub reads them. A malformed value would
-# be an invalid line GitHub skips - no owner at all - so it is refused before anything is changed.
+# The owner written into CODEOWNERS: a user (@name, also an Enterprise Managed User @name_shortcode) or a team
+# (@org/team), as GitHub reads them. A malformed value would be an invalid line GitHub skips - no owner at all - so it
+# is refused before anything is changed. The whole value must match: a line break or any other text is refused.
 codeowner=${GAUNTLET_CODEOWNER-}
-if [ -n "$codeowner" ] && ! printf '%s\n' "$codeowner" | grep -Eqx '@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(/[A-Za-z0-9._-]+)?'; then
+owner_re='^@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?((_[A-Za-z0-9]+)|(/[A-Za-z0-9._-]+))?$'
+if [ -n "$codeowner" ] && ! [[ $codeowner =~ $owner_re ]]; then
   echo "GAUNTLET_CODEOWNER=$codeowner is not a GitHub @user or @org/team. Nothing was changed." >&2; exit 1
 fi
 [ -f gauntlet/templates/CODEOWNERS ] || { echo "gauntlet/templates/CODEOWNERS is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }

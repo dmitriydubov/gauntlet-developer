@@ -4952,3 +4952,8 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `REFACTOR.md` и шаблонах адаптируются на `run.sh`, как и в остальном наборе; `mode.sh` от стека не зависит. Тест
   `test_the_start_protocol_moves_every_file_of_5_0` выводит перечень файлов 5.0 из манифеста бандла и ищет каждый в
   шаге 1, чтобы новый файл не выпал из протокола.
+- **5.0.16. Владелец сверяется целиком (п. 14.6).** Перевод строки в значении записал бы в `CODEOWNERS` вторую строку
+  с произвольным содержимым — правило владельца, которого никто не задавал. Проверка — `[[ =~ ]]` bash по всей строке
+  до любых изменений проекта. Логины Enterprise Managed Users имеют вид `логин_код`
+  (https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication,
+  «Shortcodes on GitHub.com»: `@IDP-USERNAME_SHORT-CODE`, пример `mona-cat_octo`). Тесты — `CodeOwners` в `test_install.py`.

@@ -210,8 +210,19 @@ class CodeOwners(InstallCase):
         self.assertEqual(kit.read(p.path(".github/CODEOWNERS")), self.template())
         self.assertIn("WARNING: .github/CODEOWNERS names @<owner>", r.out)
 
+    def test_managed_users_and_teams_are_owners(self):
+        # contract 14.6: Enterprise Managed Users have logins with an underscore and a shortcode
+        for owner in ("@mona-cat_octo", "@octo", "@acme/kit-owners", "@acme/kit.owners_2"):
+            with self.subTest(owner=owner):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                r = self.install(p, owner=owner)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn(f"/gauntlet/ {owner}\n", kit.read(p.path(".github/CODEOWNERS")))
+
     def test_a_malformed_owner_is_refused_before_any_change(self):
-        for owner in ("octo", "@", "@octo owner", "@-octo", "@octo#x", "@a/b/c"):
+        # contract 14.6: a line break or any text after the owner is refused too
+        for owner in ("octo", "@", "@octo owner", "@-octo", "@octo#x", "@a/b/c", "@octo\nevil", "@octo\n@evil",
+                      "@octo\n", "@octo_", "@a_b/team", "x@octo"):
             with self.subTest(owner=owner):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 r = self.install(p, owner=owner)

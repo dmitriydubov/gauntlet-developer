@@ -132,6 +132,9 @@
   называет `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/*`, `templates/{CODEOWNERS,task-card.md,pr-body.md}` с
   адаптацией команд (`./gradlew …` — на `gauntlet/run.sh`); схема раздела 7 называет новые файлы и подключение
   `@gauntlet/RULES.md`.
+- **14.6. Проверка `GAUNTLET_CODEOWNER`:** до правки `grep -x` проверял значение построчно — `@octo` с переводом
+  строки и любым текстом после него проходил, а логин Enterprise Managed Users с `_` (`@mona-cat_octo`) отклонялся.
+  Теперь значение целиком сверяется с шаблоном `@логин`, `@логин_код` или `@org/team`; другое — отказ до изменений.
 
 ### Размеры затронутых файлов бандла
 
@@ -146,7 +149,7 @@
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
-| `gauntlet/install.sh` | 25384 | 31272 |
+| `gauntlet/install.sh` | 25384 | 31414 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |

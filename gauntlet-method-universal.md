@@ -1419,11 +1419,14 @@ cp -r kit-src kit-clean` и правит только `kit-clean`. Список 
 
 С ревизии 3 очистка — скрипт `clean_kit.py`, который лежит у владельца рядом с бандлом: `python3 clean_kit.py
 kit-src kit-old kit-clean`, где `kit-old` — распакованный прежний бандл. Из него берутся обобщённые
-`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md` и с ревизии 5.0
-нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали
-проектными: описание сервиса, модулей, интеграций и документов предметной области), и в них переносятся правки
-новой ревизии. Если в прежнем бандле файла ещё нет (`RULES.md` — до 5.0) или он под прежним именем (`PROCESS.md` —
-`gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 из `gauntlet-developer`. Остальные файлы (включая
+`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md`, с ревизии 5.0
+нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали проектными:
+описание сервиса, модулей, интеграций и документов предметной области) и с ревизии 5.1 шаблоны
+`gauntlet/config/risks.properties` и `gauntlet/config/risk-baseline.txt` без ключей и записей (в эталоне в них ключи
+классов риска и долг старого кода эталонного проекта), и в них переносятся правки новой ревизии. Если в прежнем бандле
+файла ещё нет (`RULES.md` — до 5.0, `risks.properties` и `risk-baseline.txt` — до 5.1) или он под прежним именем
+(`PROCESS.md` — `gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 (файлов 5.1 — ревизии 5.1.0)
+из `gauntlet-developer`. Остальные файлы (включая
 `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
 `gauntlet/tools/gherkin/*.java`, `gauntlet/tools/pit/*.java` и `gauntlet/tools/docs_registry.py`)
 берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз, иначе скрипт останавливается:

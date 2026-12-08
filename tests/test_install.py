@@ -114,6 +114,7 @@ class FreshInstall(InstallCase):
         self.assertTrue(os.access(p.path("gauntlet/tools/risk_map.py"), os.X_OK))
         self.assertTrue(os.access(p.path("gauntlet/tools/report_check.py"), os.X_OK))
         self.assertIn("Bash(python3 gauntlet/tools/symbol_map.py:*)", s["permissions"]["allow"])
+        self.assertIn("Bash(python3 gauntlet/tools/risk_map.py:*)", s["permissions"]["allow"])
         self.assertIn("Bash(python3 gauntlet/tools/docs_registry.py:*)", s["permissions"]["allow"])
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
         self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])

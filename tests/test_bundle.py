@@ -501,6 +501,39 @@ class BundleContainer(unittest.TestCase):
         self.assertIn("| ТЗ, схемы процессов, структуры данных | <каталог документов проекта", process)
         self.assertEqual(kit.read(self.files["CLAUDE.md"]).count("@gauntlet/RULES.md"), 1)
 
+    def test_risk_map_is_allowed_like_symbol_map(self):
+        # contract 16.3: risk_map.py among the allowed commands of .claude/settings.json, in every form symbol_map.py has
+        allow = json.loads(kit.read(self.files[".claude/settings.json"]))["permissions"]["allow"]
+        symbol = [rule for rule in allow if "gauntlet/tools/symbol_map.py" in rule]
+        self.assertEqual(len(symbol), 3, symbol)
+        self.assertEqual([rule for rule in allow if "gauntlet/tools/risk_map.py" in rule],
+                         [rule.replace("symbol_map.py", "risk_map.py") for rule in symbol])
+
+    def test_the_gates_table_of_the_process_names_the_risk_gates(self):
+        # contract 16.3: riskCensus and riskProbes in the gates table of gauntlet/PROCESS.md, last in gauntletFast as in
+        # gauntlet.gradle; the budget of the file stays (test_claude_md_core_fits_agent_rule_budget_and_reference_exists)
+        gates = kit.read(self.files["gauntlet/PROCESS.md"]).split("\n## Гейты\n", 1)[1].split("\n## ", 1)[0]
+        fast = re.search(r"(?m)^\| `\./gradlew gauntletFast` \| (.+) \|$", gates).group(1)
+        self.assertTrue(fast.endswith(" → CRAP ≤ 8 → дубли → `riskCensus` → `riskProbes`"), fast)
+        gradle = kit.read(self.files["gauntlet/gauntlet.gradle"])
+        depends = re.search(r"tasks\.register\('gauntletFast'\) \{.*?dependsOn ([^\n]+(?:\n {12}[^\n]+)*)", gradle, re.S)
+        self.assertTrue(re.sub(r"\s+", " ", depends.group(1)).endswith("'crapGate', 'dryGate', 'riskCensus', 'riskProbes'"),
+                        depends.group(1))
+
+    def test_the_rebuild_takes_the_owner_s_risk_files_from_the_neutral_templates(self):
+        # contract 16.3: risks.properties and risk-baseline.txt are the owner's files in the reference repository too;
+        # clean_kit.py takes them from the previous bundle, so no key and no entry of the reference project reaches the
+        # bundle
+        rebuild = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("### 8.4. ", 1)[1].split("### 8.5. ", 1)[0])
+        kit_old = rebuild.split("где `kit-old` — распакованный прежний бандл", 1)[1].split("Остальные файлы", 1)[0]
+        for needle in ("с ревизии 5.1 шаблоны `gauntlet/config/risks.properties` и `gauntlet/config/risk-baseline.txt` "
+                       "без ключей и записей", "`risks.properties` и `risk-baseline.txt` — до 5.1",
+                       "(файлов 5.1 — ревизии 5.1.0)"):
+            self.assertIn(needle, kit_old)
+        for rel in ("gauntlet/config/risks.properties", "gauntlet/config/risk-baseline.txt"):
+            text = kit.read(self.files[rel])
+            self.assertEqual([line for line in text.splitlines() if line.strip() and not line.startswith("#")], [], rel)
+
     def test_the_start_protocol_moves_every_file_of_5_0(self):
         # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest
         method = kit.read(kit.METHOD)
@@ -692,6 +725,12 @@ class RevisionMarks(unittest.TestCase):
         self.assertIn("контракт, раздел 16.1", changelog)
         decisions = re.sub(r"\s+", " ", kit.read(os.path.join(kit.REPO, "docs", "decisions.md")))
         self.assertIn("5.1.13. Базовый список долга старого кода (`contract.md`, раздел 16.1).", decisions)
+
+    def test_the_header_names_process_md_as_the_core_of_the_rules(self):
+        # contract 16.3: since 5.0 the core of the rules is gauntlet/PROCESS.md, and the header says so
+        header = re.sub(r"\s+", " ", self.bundle.split("\n## Как распаковать", 1)[0])
+        self.assertIn("ядро правил в `gauntlet/PROCESS.md` (до 22 000 байт)", header)
+        self.assertNotIn("gauntlet/CLAUDE.md", header)
 
     def test_the_start_protocol_moves_every_file_of_5_1(self):
         # 5.1.0, contract item 11: the risk contour in item 1 of step 2 of section 8.1 and in the bundle header,

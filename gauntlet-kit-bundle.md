@@ -10,7 +10,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
 
 **Что с чем делать при `start`.**
 - Логика хуков (`gauntlet/hooks/`), `install.sh`, роли `.claude/agents/*.md`, `.claude/settings.json`,
-  структура `config/`, ядро правил в `gauntlet/CLAUDE.md` (до 22 000 байт), справочник `gauntlet/REFERENCE.md` и
+  структура `config/`, ядро правил в `gauntlet/PROCESS.md` (до 22 000 байт), справочник `gauntlet/REFERENCE.md` и
   таблица технологических источников `gauntlet/SOURCES.md` переносятся в любой стек. В эталоне они привязаны к
   Gradle (`./gradlew`, пути `src/main`, `src/test`, `src/acceptanceTest`, `build/`); при `start` раннер и
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
@@ -65,12 +65,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/hardener.md` (8284 байт)
 - `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
-- `.claude/settings.json` (4334 байт)
+- `.claude/settings.json` (4533 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
-- `gauntlet/PROCESS.md` (21593 байт)
+- `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (216298 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
@@ -748,14 +748,17 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 gauntlet/tools/risk_map.py:*)",
       "Bash(python3 gauntlet/tools/docs_registry.py:*)",
       "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
       "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/risk_map.py:*)",
       "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
@@ -2144,7 +2147,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 | Команда | Что проверяет |
 |---|---|
-| `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все скомпилированные тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли |
+| `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли → `riskCensus` → `riskProbes` |
 | `./gradlew mutationGate` | PIT по изменённым классам (правка тестов — весь `basePackage.*`; `REFERENCE.md`, 1): strength 100 %, покрытие ≥ 80 %; `RUN_ERROR` — через `pit-runerror-allowlist.txt` |
 | `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); без `Examples` → `GHERKIN VACUOUS` (`F3`), выбор готовых данных в glue → `GHERKIN LOOKUP` (allowlist `F4`); контроли — `REFERENCE.md`, 1 |
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |

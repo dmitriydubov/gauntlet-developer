@@ -175,12 +175,21 @@
   печатают его размер и называют закрытые и исчезнувшие записи; в таблице переписи и в `probes.md` запись списка —
   «долг (базовый список)». При `scope=changed` список не читается. guard отклоняет `risk_map.py --baseline` всем
   ролям, основному агенту тоже. Шаблон списка — без записей, манифест — 112 файлов.
+- **Мелкие правки перед раскаткой (`.claude/settings.json`, `gauntlet/PROCESS.md`, раздел 8.4 инструкции, шапка
+  бандла; контракт, раздел 16.3):** `risk_map.py` — в разрешённых командах `.claude/settings.json` в тех же трёх
+  формах, что `symbol_map.py`; `--baseline` по-прежнему отклоняет guard. В таблице гейтов `gauntlet/PROCESS.md` строка
+  `gauntletFast` заканчивается `riskCensus` и `riskProbes`, как в `gauntlet.gradle`; пояснение к `testCensus` короче,
+  файл — 21 594 байт при прежнем лимите 21 600. По разделу 8.4 `clean_kit.py` берёт `gauntlet/config/risks.properties`
+  и `gauntlet/config/risk-baseline.txt` из прежнего бандла как шаблоны без ключей и записей (прежний бандл до 5.1 —
+  из бандла 5.1.0). Шапка бандла называет ядром правил `gauntlet/PROCESS.md`, а не `gauntlet/CLAUDE.md`.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
+| `.claude/settings.json` | 4334 | 4533 |
+| `gauntlet/PROCESS.md` | 21593 | 21594 |
 | `gauntlet/README.md` | 206562 | 216298 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 8817 |

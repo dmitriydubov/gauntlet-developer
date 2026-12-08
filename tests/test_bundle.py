@@ -36,9 +36,10 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 93)
+        self.assertEqual(len(self.manifest), 94)
         self.assertIn("gauntlet/RULES.md", self.manifest)
-        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md"):
+        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
+                     "gauntlet/templates/pr-body.md"):
             self.assertIn(path, self.manifest)
         self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
         self.assertIn("gauntlet/tools/turbo.py", self.manifest)
@@ -267,6 +268,18 @@ class BundleContainer(unittest.TestCase):
                        "«ПРИНЯТЬ»", "«ВЕРНУТЬ НА ДОРАБОТКУ»", "## Один раунд",
                        "Повторное ревью — только если в этом были `blocker` или `major`"):
             self.assertIn(needle, review)
+
+    def test_pr_body_of_daily_work(self):
+        # 5.0, contract item 6: one screen; report_check.py does not check this form
+        body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", body), [
+            "Карточка задачи", "Критерий → тест", "Гейты", "Удалённые и изменённые тесты и сценарии",
+            "Отклонения от карточки и решения", "Перенос в контур", "Не проверено", "Остаточные риски"])
+        for needle in ("`./gradlew gauntletFast`", "<время>", "CI `gauntlet`", "| Файл | Что изменено | Причина |",
+                       "Зависимости", "Переменные окружения", "Умолчания"):
+            self.assertIn(needle, body)
+        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

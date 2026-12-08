@@ -118,6 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
+- `gauntlet/templates/pr-body.md` (1490 байт)
 - `gauntlet/templates/task-card.md` (2671 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
@@ -26555,6 +26556,50 @@ public class CucumberSpringConfiguration {
       | 50     | 400   | 350  |
 
 ===== END FILE gauntlet/templates/acceptanceTest/resources/features/example_discount.feature =====
+
+===== BEGIN FILE gauntlet/templates/pr-body.md =====
+## Карточка задачи
+
+<карточка целиком или ссылка на неё>
+
+## Критерий → тест
+
+| AC | Тест | Вид |
+|---|---|---|
+| AC-1 | `<Класс>#<метод>` или `@DisplayName` | модульный / интеграционный |
+
+## Гейты
+
+- Локально: `./gradlew gauntletFast` — <зелёный / красный>, <время>, коммит `<sha>`.
+- CI `gauntlet`: <ссылка на прогон> — <результат>.
+
+## Удалённые и изменённые тесты и сценарии
+
+| Файл | Что изменено | Причина |
+|---|---|---|
+| `<путь>` | <удалён, изменён assert, изменён сценарий> | <какой критерий карточки этого требует> |
+
+Нет — так и напиши.
+
+## Отклонения от карточки и решения
+
+- <отклонение или техническое решение> — <причина>.
+
+## Перенос в контур
+
+- Зависимости: <новые и обновлённые, с версиями>.
+- Переменные окружения: <имя — назначение — умолчание>.
+- Умолчания и миграции: <что меняется при выкладке>.
+
+## Не проверено
+
+- <что и почему>.
+
+## Остаточные риски
+
+- <риск — при каком условии проявится>.
+
+===== END FILE gauntlet/templates/pr-body.md =====
 
 ===== BEGIN FILE gauntlet/templates/task-card.md =====
 # Карточка задачи: <название>

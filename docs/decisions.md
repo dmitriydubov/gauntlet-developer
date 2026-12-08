@@ -4876,3 +4876,16 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `report_check.py` рассчитан на роли и хуки процесса; в `daily` их нет, а владелец читает PR вместе с ревью п. 5.
   Строка об удалённых и изменённых тестах и сценариях с причиной — замена охраны фич guard'ом в `daily` (раздел 13,
   ответ 1): удаление видно владельцу и ревьюеру. Предел — 50 строк шаблона. Тест — `test_bundle.py`.
+- **5.0.7. `CODEOWNERS` рядом с проверкой набора, владелец — из переменной (`contract.md`, п. 7; раздел 13, ответ 6).**
+  В `daily` guard выключен, поэтому охрана файлов набора переходит на GitHub: «Require review from Code Owners»
+  требует ревью владельца для PR, который меняет его пути
+  (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners,
+  https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+  GitHub читает первый найденный файл из `.github/`, корня и `docs/`, поэтому существующим считается файл в любом из
+  трёх мест: его строки — решение проекта, и `install.sh` кладёт свою версию рядом, как с ролями и workflow. Пути
+  шаблона — корневые (`/gauntlet/`), как охраняет их `guard.py`; тест сверяет шаблон со списком `HUMAN_OWNED`. Строку
+  с неверным владельцем GitHub пропускает без ошибки, и путь остаётся без владельца, поэтому неверное значение
+  `GAUNTLET_CODEOWNER` — отказ до изменений, а незаданное — предупреждение. Пути `CODEOWNERS` чувствительны к регистру, а
+  `gauntlet kit unchanged` — нет: `agents.md` ловит только проверка набора. PR от имени владельца он сам подтвердить не
+  может — правка охраняемых путей идёт обходом администратора, как и красная проверка набора; это сказано в разделе 5.
+  Тесты — класс `CodeOwners` в `test_install.py` и `test_bundle.py`.

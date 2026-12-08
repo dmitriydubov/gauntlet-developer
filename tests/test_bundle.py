@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 94)
+        self.assertEqual(len(self.manifest), 95)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):
@@ -280,6 +280,17 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, body)
         self.assertLessEqual(len(body.splitlines()), 50)
         self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
+
+    def test_readme_names_the_protection_on_github(self):
+        # 5.0, contract item 7: in daily the guard is off, GitHub guards the owner's paths
+        section = kit.read(self.files["gauntlet/README.md"]).split("## 5. ", 1)[1].split("\n## 6. ", 1)[0]
+        flat = re.sub(r"\s+", " ", section)
+        for needle in ("`gauntlet` и `gauntlet kit unchanged` с источником GitHub Actions", "«Require review from Code Owners»",
+                       "без прямых push", "работающие GitHub Actions", "оплаченный тариф", "`gauntlet/templates/CODEOWNERS`",
+                       "`CODEOWNERS.gauntlet.new`", "в `.github/`, в корне или в `docs/`", "чувствительны к регистру",
+                       "PR, открытый от вашего имени", "обходом администратора"):
+            self.assertIn(needle, flat)
+        self.assertIn("gauntlet/templates/CODEOWNERS", self.manifest)
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

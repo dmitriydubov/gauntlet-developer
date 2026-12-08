@@ -64,7 +64,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27974 байт)
-- `gauntlet/README.md` (199760 байт)
+- `gauntlet/README.md` (201799 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7015 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
@@ -112,10 +112,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10333 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (27130 байт)
+- `gauntlet/install.sh` (29796 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
+- `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
 - `gauntlet/templates/pr-body.md` (1490 байт)
@@ -2400,6 +2401,21 @@ run может только GitHub App, здесь — токен workflow (`che
 - Settings → Branches → правило базовой ветки → «Require status checks to pass before merging». Оставьте
   выключенным «Do not allow bypassing the above settings», иначе админ не смержит изменение набора.
 - Или Settings → Rules → Rulesets: Repository admin — в списке обхода.
+
+**Защита на стороне GitHub (5.0).** В ежедневном режиме Claude Code guard выключен, и агент технически может изменить
+`gauntlet/`, `.claude/`, `CLAUDE.md` и workflow. Главная защита этих путей — на GitHub. В правиле основной ветки:
+- обязательные проверки `gauntlet` и `gauntlet kit unchanged` с источником GitHub Actions (выше);
+- «Require a pull request before merging» → «Require review from Code Owners»: PR, который меняет путь из
+  `CODEOWNERS`, ждёт вашего ревью. `install.sh` создаёт `.github/CODEOWNERS` из `gauntlet/templates/CODEOWNERS` с
+  владельцем `GAUNTLET_CODEOWNER`; если `CODEOWNERS` уже есть в `.github/`, в корне или в `docs/`, рядом с ним
+  появляется `CODEOWNERS.gauntlet.new` — слейте его строки в свой файл (GitHub читает первый найденный из трёх);
+- без прямых push в основную ветку.
+
+Предусловие — работающие GitHub Actions: на приватном репозитории нужен оплаченный тариф или остаток лимита минут,
+иначе проверки не отчитаются. Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
+`CODEOWNERS` не ловит, его ловит только `gauntlet kit unchanged`. PR, открытый от вашего имени (сессия Claude Code
+работает с вашими учётными данными GitHub), вы как кодовладелец подтвердить не можете: правка охраняемых путей в нём
+проходит только обходом администратора — так же, как красный `gauntlet kit unchanged`.
 
 GitHub предлагает проверку в этом списке, только когда она хоть раз отчиталась: после первого PR, когда в
 основной ветке уже есть `gauntlet-kit.yml`. PR установки и PR обновления, который впервые приносит этот
@@ -25224,6 +25240,8 @@ if __name__ == "__main__":
 #   gauntlet/claude/agents/*.md    -> .claude/agents/                 (roles; Claude Code only looks there)
 #   gauntlet/ci/gauntlet.yml       -> .github/workflows/gauntlet.yml  (CI gate for pull requests)
 #   gauntlet/ci/gauntlet-kit.yml   -> .github/workflows/gauntlet-kit.yml  (fails a pull request that changes the kit)
+#   gauntlet/templates/CODEOWNERS  -> .github/CODEOWNERS             (owner of the kit paths; GAUNTLET_CODEOWNER=@name;
+#                                     next to an existing CODEOWNERS as *.gauntlet.new)
 #   CLAUDE.md                      += @gauntlet/RULES.md              (rules of daily work, loaded every session;
 #                                     a 4.x line @gauntlet/CLAUDE.md is replaced in place)
 #
@@ -25233,7 +25251,7 @@ if __name__ == "__main__":
 # is written as *.gauntlet.new for manual merge. Nothing is written outside these paths: a symbolic link at
 # .claude, .claude/settings.json or .claude/agents is refused. The sources under gauntlet/claude and gauntlet/ci
 # are removed afterwards so nothing exists twice. Run this LAST in the install session: from the moment .claude/settings.json
-# holds the hooks they are live and gauntlet/ becomes read-only for agents.
+# holds the hooks they are live in the refactor mode (GAUNTLET_MODE=refactor) and gauntlet/ becomes read-only for agents.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -25253,6 +25271,13 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.m
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
+# The owner written into CODEOWNERS: a user (@name) or a team (@org/team), as GitHub reads them. A malformed value would
+# be an invalid line GitHub skips - no owner at all - so it is refused before anything is changed.
+codeowner=${GAUNTLET_CODEOWNER-}
+if [ -n "$codeowner" ] && ! printf '%s\n' "$codeowner" | grep -Eqx '@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(/[A-Za-z0-9._-]+)?'; then
+  echo "GAUNTLET_CODEOWNER=$codeowner is not a GitHub @user or @org/team. Nothing was changed." >&2; exit 1
+fi
+[ -f gauntlet/templates/CODEOWNERS ] || { echo "gauntlet/templates/CODEOWNERS is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 # A listed build that is not there is refused, not warned about: the hooks would watch a directory where nothing
 # changes and let every stop pass without Gradle, while CI fails the same commit.
 missing=
@@ -25700,6 +25725,39 @@ with open(manifest_path, "w", encoding="utf-8") as f:
     json.dump({"files": new_files}, f, indent=2, ensure_ascii=False)
     f.write("\n")
 PY
+# 5.0: the owner's paths are guarded on GitHub. GitHub reads the first CODEOWNERS it finds in .github/, the root and
+# docs/; an existing one in any of them is the project's and stays as it is - the kit's version goes next to it.
+codeowners=
+for candidate in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
+  if [ -e "$candidate" ] || [ -L "$candidate" ]; then codeowners=$candidate; break; fi
+done
+if [ -n "$codeowners" ]; then
+  target="$codeowners.gauntlet.new"
+else
+  target=.github/CODEOWNERS
+fi
+rendered=$(mktemp)
+if [ -n "$codeowner" ]; then
+  sed "s#@<owner>#$codeowner#g" gauntlet/templates/CODEOWNERS > "$rendered"
+else
+  cp gauntlet/templates/CODEOWNERS "$rendered"
+fi
+if [ -n "$codeowners" ] && [ ! -L "$codeowners" ] && cmp -s "$rendered" "$codeowners"; then
+  rm -f "$codeowners.gauntlet.new"            # a re-run: the file is the kit's own, as this install writes it
+  echo "  kept   $codeowners (already current)"
+elif [ -L "$target" ] || [ -L "$(dirname "$target")" ]; then
+  echo "  refused $target (a symbolic link; nothing is written through it)" >&2
+else
+  mkdir -p "$(dirname "$target")"
+  cp "$rendered" "$target"
+  if [ -n "$codeowners" ]; then
+    echo "  review $target (merge the kit's owners into $codeowners; the existing file is untouched)"
+  else
+    echo "  added  $target"
+  fi
+  [ -n "$codeowner" ] || echo "  WARNING: $target names @<owner>: replace it with the owner (GAUNTLET_CODEOWNER=@name), GitHub skips the line otherwise"
+fi
+rm -f "$rendered"
 # 5.0: every session loads the short rules of daily work, gauntlet/RULES.md; gauntlet/CLAUDE.md is read by the refactor
 # mode through gauntlet/REFACTOR.md and by the Antigravity adapter. The 4.x import line is replaced in place, every other
 # line of the file stays as it is (bytes, line ends, order).
@@ -25741,11 +25799,13 @@ echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
 cat <<'NEXT'
 
-Done. The hooks are live from now on: gauntlet/, .claude/, CLAUDE.md, the kit's workflows and the other agent
-tools' files (AGENTS.md, .codex/, .mcp.json and more - gauntlet/README.md, section 5) are read-only for agents.
+Done. gauntlet/, .claude/, CLAUDE.md, CODEOWNERS, the kit's workflows and the other agent tools' files
+(AGENTS.md, .codex/, .mcp.json and more - gauntlet/README.md, section 5) belong to the owner from now on. With
+GAUNTLET_MODE=refactor the hooks are live and keep them read-only for agents; in the daily mode (GAUNTLET_MODE unset)
+the hooks stay off, and GitHub guards these paths: the check `gauntlet kit unchanged` and the review of Code Owners.
 Remaining steps (gauntlet/INSTALL.md): `git add -A`, commit, push, open the PR. After the merge the human makes
 the checks `gauntlet` and `gauntlet kit unchanged` required for the base branch on GitHub, with GitHub Actions as
-their source (gauntlet/README.md, section 5).
+their source, and turns on "Require review from Code Owners" (gauntlet/README.md, section 5).
 NEXT
 
 ===== END FILE gauntlet/install.sh =====
@@ -26517,6 +26577,40 @@ push (нет и его — опровержение невозможно, нес
   шаг 7) и находки «правило» — к владельцу.
 
 ===== END FILE gauntlet/subagents.md =====
+
+===== BEGIN FILE gauntlet/templates/CODEOWNERS =====
+# Paths only the repository owner changes: a pull request that touches one needs the owner's review once the
+# default branch requires a review from Code Owners (gauntlet/README.md, section 5). The same list as HUMAN_OWNED of
+# gauntlet/hooks/guard.py, which the check `gauntlet kit unchanged` enforces. Paths are case sensitive.
+# gauntlet/install.sh writes @<owner> as GAUNTLET_CODEOWNER names it (a user @name or a team @org/team).
+
+/gauntlet/ @<owner>
+/.claude/ @<owner>
+/CLAUDE.md @<owner>
+/.github/workflows/gauntlet.yml @<owner>
+/.github/workflows/gauntlet-kit.yml @<owner>
+/.github/CODEOWNERS @<owner>
+/.gitlab/CODEOWNERS @<owner>
+/CODEOWNERS @<owner>
+/docs/CODEOWNERS @<owner>
+
+# the instructions, roles, settings, hooks, rules and skills of the other agent tools, and the project's MCP servers
+/AGENTS.md @<owner>
+/AGENTS.override.md @<owner>
+/.codex/ @<owner>
+/GEMINI.md @<owner>
+/.gemini/ @<owner>
+/.agents/ @<owner>
+/.grok/ @<owner>
+/.kimi-code/ @<owner>
+/QWEN.md @<owner>
+/.qwen/ @<owner>
+/.qwenignore @<owner>
+/.agentignore @<owner>
+/.aiignore @<owner>
+/.mcp.json @<owner>
+
+===== END FILE gauntlet/templates/CODEOWNERS =====
 
 ===== BEGIN FILE gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java =====
 package com.example.service.acceptance;

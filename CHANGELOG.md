@@ -66,6 +66,16 @@
   изменённые тесты и сценарии с причиной, отклонения от карточки и решения, перенос в контур (зависимости, переменные
   окружения, умолчания), не проверено, остаточные риски. `report_check.py` эту форму не проверяет и остаётся для
   отчётов режима `refactor` и адаптера Antigravity.
+- **Защита правил на стороне GitHub (`gauntlet/templates/CODEOWNERS`, `install.sh`, `gauntlet/README.md`, раздел 5;
+  контракт, п. 7):** до правок главной охраной файлов набора и агентов был guard в сессии, на GitHub — проверка
+  `gauntlet kit unchanged`. Теперь `install.sh` ставит `CODEOWNERS` с владельцем путей `HUMAN_OWNED` из `guard.py`
+  (кроме `.git/`) и `docs/CODEOWNERS`: владелец — из `GAUNTLET_CODEOWNER` (`@user` или `@org/team`, другое значение —
+  отказ до любых изменений; без значения — `@<owner>` и предупреждение). Если `CODEOWNERS` уже есть в `.github/`, в
+  корне или в `docs/`, файл не меняется, рядом пишется `*.gauntlet.new`; иначе создаётся `.github/CODEOWNERS`; повторная
+  установка оставляет свой файл без копии; через символическую ссылку ничего не пишется. Раздел 5 `gauntlet/README.md`
+  описывает защиту основной ветки: обязательные проверки с источником GitHub Actions, «Require review from Code
+  Owners», без прямых push, предусловие — работающие GitHub Actions, регистр путей и обход администратора для PR от
+  имени владельца. Итоговое сообщение `install.sh` называет, кто охраняет файлы в каждом режиме.
 
 ### Размеры затронутых файлов бандла
 
@@ -74,13 +84,15 @@
 | `.claude/settings.json` | 4067 | 4334 |
 | `CLAUDE.md` | 279 | 278 |
 | `gauntlet/INSTALL.md` | 27071 | 27974 |
+| `gauntlet/README.md` | 199760 | 201799 |
 | `gauntlet/RULES.md` | — | 7015 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
-| `gauntlet/install.sh` | 25384 | 27130 |
+| `gauntlet/install.sh` | 25384 | 29796 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
+| `gauntlet/templates/CODEOWNERS` | — | 1088 |
 | `gauntlet/templates/pr-body.md` | — | 1490 |
 | `gauntlet/templates/task-card.md` | — | 2671 |
 | `gauntlet/tools/prose_check.py` | 46507 | 48287 |

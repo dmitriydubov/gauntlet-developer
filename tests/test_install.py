@@ -1,4 +1,5 @@
 """gauntlet/install.sh: fresh install, merge into existing Claude Code settings, upgrade, and what stays the user's."""
+import ast
 import json
 import os
 import shutil
@@ -150,6 +151,92 @@ class FreshInstall(InstallCase):
         p.restore_sources()
         self.assertEqual(p.install().code, 0)
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/RULES.md\n")
+
+class CodeOwners(InstallCase):
+    """5.0, contract item 7: the owner's paths are guarded on GitHub by CODEOWNERS."""
+
+    def install(self, p, owner="@octo-owner"):
+        env = {k: v for k, v in os.environ.items() if k != "GAUNTLET_CODEOWNER"}
+        if owner is not None:
+            env["GAUNTLET_CODEOWNER"] = owner
+        return kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=env)
+
+    def template(self):
+        return kit.read(os.path.join(kit.kit(), "gauntlet", "templates", "CODEOWNERS"))
+
+    def test_the_template_covers_every_root_path_of_the_guard_but_git(self):
+        guard = kit.read(os.path.join(kit.kit(), "gauntlet", "hooks", "guard.py"))
+        tree = ast.parse(guard)
+        owned, = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                  and any(getattr(t, "id", None) == "HUMAN_OWNED" for t in node.targets)]
+        self.assertIn(".git/", owned)
+        rules = [line.split() for line in self.template().splitlines() if line.strip() and not line.startswith("#")]
+        self.assertTrue(all(len(rule) == 2 and rule[1] == "@<owner>" for rule in rules), rules)
+        paths = [rule[0] for rule in rules]
+        self.assertEqual(sorted(paths), sorted(["/" + path for path in owned if path != ".git/"] + ["/docs/CODEOWNERS"]))
+
+    def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
+        p = self.project()
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("added  .github/CODEOWNERS", r.out)
+        self.assertEqual(kit.read(p.path(".github/CODEOWNERS")), self.template().replace("@<owner>", "@octo-owner"))
+        for other in ("CODEOWNERS", "docs/CODEOWNERS", ".github/CODEOWNERS.gauntlet.new"):
+            self.assertFalse(os.path.exists(p.path(other)), other)
+        self.assertTrue(os.path.isfile(p.path("gauntlet/templates/CODEOWNERS")))
+
+    def test_an_existing_codeowners_in_any_of_the_three_places_stays_and_gets_the_kit_s_version_next_to_it(self):
+        for place in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+            with self.subTest(place=place):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                kit.write(p.path(place), "* @team/backend\n")
+                r = self.install(p, owner="@acme/kit-owners")
+                self.assertEqual(r.code, 0, r)
+                self.assertEqual(kit.read(p.path(place)), "* @team/backend\n")
+                self.assertEqual(kit.read(p.path(place + ".gauntlet.new")),
+                                 self.template().replace("@<owner>", "@acme/kit-owners"))
+                self.assertIn(f"review {place}.gauntlet.new", r.out)
+                for other in {".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"} - {place}:
+                    self.assertFalse(os.path.exists(p.path(other)), other)
+                    self.assertFalse(os.path.exists(p.path(other + ".gauntlet.new")), other)
+
+    def test_without_an_owner_the_placeholder_stays_with_a_warning(self):
+        p = self.project()
+        r = self.install(p, owner=None)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(p.path(".github/CODEOWNERS")), self.template())
+        self.assertIn("WARNING: .github/CODEOWNERS names @<owner>", r.out)
+
+    def test_a_malformed_owner_is_refused_before_any_change(self):
+        for owner in ("octo", "@", "@octo owner", "@-octo", "@octo#x", "@a/b/c"):
+            with self.subTest(owner=owner):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                r = self.install(p, owner=owner)
+                self.assert_refused_before_any_change(p, r, "is not a GitHub @user or @org/team")
+
+    def test_a_second_install_keeps_the_kit_s_own_file_without_a_copy(self):
+        p = self.project()
+        self.assertEqual(self.install(p).code, 0)
+        written = kit.read(p.path(".github/CODEOWNERS"))
+        p.restore_sources()
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("kept   .github/CODEOWNERS (already current)", r.out)
+        self.assertEqual(kit.read(p.path(".github/CODEOWNERS")), written)
+        self.assertFalse(os.path.exists(p.path(".github/CODEOWNERS.gauntlet.new")))
+
+    def test_nothing_is_written_through_a_symbolic_link(self):
+        p = self.project()
+        outside = os.path.join(self.tmp.name, "outside")
+        os.makedirs(outside)
+        os.makedirs(p.path(".github"))
+        os.symlink(outside, p.path("docs"))
+        kit.write(os.path.join(outside, "CODEOWNERS"), "* @team/backend\n")
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("refused docs/CODEOWNERS.gauntlet.new (a symbolic link", r.out)
+        self.assertEqual(os.listdir(outside), ["CODEOWNERS"])
+        self.assertFalse(os.path.exists(p.path(".github/CODEOWNERS")))
 
 
 class UpgradeFrom4(InstallCase):

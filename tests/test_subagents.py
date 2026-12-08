@@ -348,7 +348,7 @@ class PreCheckByRisk(unittest.TestCase):
         self.assertIn("more than 5 files is misclassified", reviewer)
         prompt = re.sub(r"\s+", " ", kit.read(kit.METHOD).split("## Приложение D.", 1)[1])
         self.assertIn("- Класс риска шага: <низкий | средний | высокий> — <причина", prompt)
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
         step_7 = claude.split("7. **Ревью.**", 1)[1].split("8. **Финал.**", 1)[0]
         self.assertIn("класс риска шага с причиной — в его промпт", step_7)
         self.assertIn("координатор пишет класс и причину в промпт сессии", self.item_2_6())
@@ -356,7 +356,7 @@ class PreCheckByRisk(unittest.TestCase):
     def test_project_versions_are_reference_values_everywhere(self):
         """project.* of gauntletInfo are values written in gauntlet.properties: rule 12 and the cards 4.2 and 4.9 say
         so like item 2.6 does - none of them offers project.* as a version the build resolved."""
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
         rule_12 = claude.split("12. **Сверяйся с официальной документацией версии из сборки**", 1)[1].split("13. **", 1)[0]
         self.assertIn("разрешённые версии — `./gradlew dependencies`", rule_12)
         self.assertIn("`project.*` в `gauntletInfo` — ориентиры из `gauntlet.properties`", rule_12)
@@ -396,7 +396,7 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
         hardener = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "hardener.md")))
         self.assertIn("--run-logged mutationGate --timeout 3300", hardener)
         self.assertNotIn("./gradlew mutationGate > /tmp/mutation-gate.log", hardener)
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
         step_8 = claude.split("8. **Финал.**", 1)[1].split("### Отчёт", 1)[0]
         self.assertIn("--run-logged gauntlet --timeout 0", step_8)
         self.assertIn("`run_in_background`", step_8)
@@ -420,7 +420,7 @@ class RolePolicyAndLoggedRuns(unittest.TestCase):
         self.assertNotIn("строго до 24 000 байт**", method)
 
     def test_the_boundary_of_what_goes_to_the_coordinator_is_as_it_was(self):
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
         self.assertIn("«ответьте здесь» (выбор спецификации/критериев/рисков шага) или «переслать координатору» "
                       "(план вне шага, набор и allowlist'ы, соседние сервисы, долг вне шага, лимиты;", claude)
 
@@ -622,7 +622,7 @@ class Revision422WaitingProseTest(unittest.TestCase):
     """Revision 4.22.0, item 1: background --run-logged waiting rules in CLAUDE.md, REFERENCE.md and hardener.md."""
 
     def test_claude_md_reference_and_hardener_state_waiting_rules(self):
-        claude = re.sub(r"\s+", " ", kit_text("gauntlet/CLAUDE.md"))
+        claude = re.sub(r"\s+", " ", kit_text("gauntlet/PROCESS.md"))
         for needle in ("`run_in_background`", "`nohup`", "`&`", "основной агент: закончи ход",
                        "сабагент ждёт свой прогон, не заканчивая ход", "уведомления",
                        "`tail -F`", "`sleep`", "`specifier`, `hardener`, `reviewer` — на переднем плане",

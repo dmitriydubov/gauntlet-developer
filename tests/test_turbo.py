@@ -1678,16 +1678,16 @@ class Kit(Fixture):
     def test_session_start_puts_the_probe_into_the_status_line(self):
         line = self.session_start()
         self.assertRegex(line, r"^\[gauntlet\] active - scope: changed vs origin/main; guard: \S+; stop hook: \S+; "
-                               r"docker: .*; turbo: grok 1\.0\.97, ask\. Process: gauntlet/CLAUDE\.md\n$")
+                               r"docker: .*; turbo: grok 1\.0\.97, ask\. Process: gauntlet/PROCESS\.md\n$")
         self.set("subagents.turbo", "off")
         line = self.session_start()
-        self.assertIn("; turbo: off. Process: gauntlet/CLAUDE.md", line)
+        self.assertIn("; turbo: off. Process: gauntlet/PROCESS.md", line)
         self.assertEqual([r for r in self.records() if "version" in r][1:], [], "off still started the CLI")
         # without the turbo part the line is the one of 4.15.0
         before = line.replace("; turbo: off", "")
         self.assertNotIn("turbo", before)
         self.assertRegex(before, r"^\[gauntlet\] active - scope: changed vs origin/main; guard: \S+; stop hook: \S+; "
-                                 r"docker: .*\. Process: gauntlet/CLAUDE\.md\n$")
+                                 r"docker: .*\. Process: gauntlet/PROCESS\.md\n$")
 
     def test_session_start_without_the_cli_says_unavailable_and_goes_on(self):
         os.remove(os.path.join(self.home, ".grok", "auth.json"))
@@ -1714,7 +1714,7 @@ class Kit(Fixture):
             self.assertIn(flag, grok)
             self.assertIn(flag, resume)
         self.assertIn("131 072", manual)
-        claude = kit.read(os.path.join(kit.kit(), "gauntlet", "CLAUDE.md"))
+        claude = kit.read(os.path.join(kit.kit(), "gauntlet", "PROCESS.md"))
         self.assertIn("`subagents.turbo`", claude)
         reference = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
         for needle in ("subagents.turbo.reviewer", "turbo: unavailable (", "turbo: off", "summary.json", "trimmed_prefix_chars"):

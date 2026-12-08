@@ -28,7 +28,7 @@ class GrokDraftTests(unittest.TestCase):
             ("gauntlet", "hooks", "guard.py"),
             ("gauntlet", "hooks", "stop_gate.py"),
             ("gauntlet", "tools", "report_check.py"),
-            ("gauntlet", "CLAUDE.md"),
+            ("gauntlet", "PROCESS.md"),
             ("gauntlet", "SOURCES.md"),
             (".claude", "agents", "reviewer.md"),
             (".claude", "agents", "hardener.md"),
@@ -36,7 +36,8 @@ class GrokDraftTests(unittest.TestCase):
             (".claude", "agents", "checker.md"),
         ):
             src = os.path.join(unpacked, *rel)
-            dst = os.path.join(self.project, *rel)
+            # the unfrozen draft still reads the process file of 4.x under its old name (kit 5.0: gauntlet/PROCESS.md)
+            dst = os.path.join(self.project, *(("gauntlet", "CLAUDE.md") if rel == ("gauntlet", "PROCESS.md") else rel))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
 

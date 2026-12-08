@@ -308,9 +308,14 @@ class KitUpdate(InstallCase):
         for rel in self.FIVE_ZERO:
             path = os.path.join(self.old, rel)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
-        self.old_process = os.path.join(self.old, "gauntlet/CLAUDE.md")
-        if not os.path.exists(self.old_process):                        # 15.2: 4.22 named it gauntlet/CLAUDE.md
-            shutil.move(os.path.join(self.old, self.PROCESS_NEW), self.old_process)
+        # contract 15.2: 4.22 named the process file gauntlet/CLAUDE.md and referred to it by that name
+        shutil.move(os.path.join(self.old, "gauntlet/PROCESS.md"), os.path.join(self.old, "gauntlet/CLAUDE.md"))
+        for d, _, names in os.walk(self.old):
+            for n in names:
+                path = os.path.join(d, n)
+                text = kit.read(path)
+                if "gauntlet/PROCESS.md" in text:
+                    kit.write(path, text.replace("gauntlet/PROCESS.md", "gauntlet/CLAUDE.md"))
         kit.write(os.path.join(self.old, ".claude/settings.json"), json.dumps(UpgradeFrom4.settings_of_4_22(self), indent=2))
         self.edit(os.path.join(self.old, "gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_OLD)
         reference = os.path.join(self.old, "gauntlet/REFERENCE.md")
@@ -327,17 +332,12 @@ class KitUpdate(InstallCase):
         settings["hooks"].setdefault("PostToolUse", []).append({"matcher": "Write", "hooks": [hook("./format.sh")]})
         kit.write(self.path(".claude/settings.json"), json.dumps(settings, indent=2))
         # the project's own lines in the kit's files and a module overlay
-        self.edit(self.path(self.old_rel()), "<каталог документов проекта, например `project_docs/*.pdf`; заполняется при установке>",
+        self.edit(self.path("gauntlet/CLAUDE.md"), "<каталог документов проекта, например `project_docs/*.pdf`; заполняется при установке>",
                   "`docs/orders/*.pdf`")
         self.edit(self.path("gauntlet/REFERENCE.md"), "## 4. Источники документации\n",
                   "## 4. Источники документации\n\nПроект: контур заказов.\n")
         self.edit(self.path("gauntlet/config/gauntlet.properties"), "crap.threshold=8\n", "crap.threshold=6\n")
         kit.write(self.path("gauntlet/config/orders/gauntlet.properties"), "pit.threads=2\n")
-
-    PROCESS_NEW = "gauntlet/PROCESS.md"
-
-    def old_rel(self):
-        return "gauntlet/CLAUDE.md"
 
     def path(self, rel):
         return os.path.join(self.root, rel)
@@ -360,8 +360,8 @@ class KitUpdate(InstallCase):
         return found
 
     def test_the_update_keeps_what_the_project_made_its_own(self):
-        r = self.update()
-        self.assertEqual(r.code, 0, r)
+        update = self.update()
+        self.assertEqual(update.code, 0, update)
         r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.root)
         self.assertEqual(r.code, 0, r)
         settings = json.loads(kit.read(self.path(".claude/settings.json")))
@@ -376,16 +376,22 @@ class KitUpdate(InstallCase):
         self.assertIn(self.KIT_NEW, properties)
         self.assertNotIn("4.22: a line the new revision dropped", properties)
         self.assertEqual(kit.read(self.path("gauntlet/config/orders/gauntlet.properties")), "pit.threads=2\n")
-        self.assertIn("`docs/orders/*.pdf`", kit.read(self.path(self.new_process())))
+        # contract 15.2: the project's lines of the 4.x process file are merged into gauntlet/PROCESS.md; the old file
+        # stays for the owner, who moves its project parts to RULES.md and deletes it
+        self.assertIn("`docs/orders/*.pdf`", kit.read(self.path("gauntlet/PROCESS.md")))
+        self.assertNotIn("gauntlet/CLAUDE.md", kit.read(self.path("gauntlet/PROCESS.md")))
+        self.assertIn("  merged gauntlet/PROCESS.md (from gauntlet/CLAUDE.md)", update.out)
+        self.assertIn("  gauntlet/CLAUDE.md (renamed in the new kit)", update.out)
+        self.assertTrue(os.path.exists(self.path("gauntlet/CLAUDE.md")))
         for rel in ("gauntlet/RULES.md", "gauntlet/hooks/mode.sh", "gauntlet/tools/kit_update.py"):
             self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
-        self.assertEqual(kit.read(self.path(".claude/agents/reviewer.md")),
-                         kit.read(os.path.join(self.new, ".claude/agents/reviewer.md")))
+        # a role goes through install.sh as before: replaced when the installed one is a known stock version,
+        # offered as *.gauntlet.new otherwise (this synthetic 4.22 role is not a stock one)
+        role = kit.read(os.path.join(self.new, ".claude/agents/reviewer.md"))
+        self.assertIn(role, (kit.read(self.path(".claude/agents/reviewer.md")),
+                             kit.read(self.path(".claude/agents/reviewer.md.gauntlet.new"))))
         self.assertEqual(kit.read(self.path("CLAUDE.md")), "# Сервис заказов\n\n@gauntlet/RULES.md\n")
         self.assertFalse(os.path.exists(self.path("gauntlet/claude")))
-
-    def new_process(self):
-        return self.PROCESS_NEW if os.path.exists(os.path.join(self.new, self.PROCESS_NEW)) else "gauntlet/CLAUDE.md"
 
     def test_an_existing_rules_file_and_the_overlay_are_never_written(self):
         kit.write(self.path("gauntlet/RULES.md"), "# Правила проекта\n")
@@ -421,7 +427,6 @@ class UpgradeFrom4(InstallCase):
         text = kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))
         text = text.replace(MODE.replace('"', '\\"'), "").replace('session_start.sh\\" --mode"', 'session_start.sh\\""')
         old = json.loads(text)
-        old.pop("claudeMdExcludes")                     # 5.0 (contract 14.2): 4.22 had no exclusion
         commands = [h["command"] for groups in old["hooks"].values() for g in groups for h in g["hooks"]]
         self.assertEqual(sorted(commands), sorted([OLD_SESSION_START, OLD_GUARD, OLD_REPORT_CHECK_HOOK, OLD_FAST,
                                                    OLD_MUTATION, OLD_REPORT_CHECK_HOOK]))
@@ -1270,40 +1275,24 @@ class SymbolicLinks(InstallCase):
 
 
 
-class NestedProcessFile(InstallCase):
-    """Contract 14.2: a daily session that reads a file under gauntlet/ must not load gauntlet/CLAUDE.md on demand."""
+class ProcessFile(InstallCase):
+    """Contract 15.2: the process file is gauntlet/PROCESS.md - a name Claude Code does not load by itself, so the kit
+    needs no claudeMdExcludes and leaves the project's own patterns as they are."""
 
-    PATTERN = "**/gauntlet/CLAUDE.md"
-
-    def test_the_template_excludes_the_process_file_of_the_kit(self):
+    def test_the_template_has_no_exclusion(self):
         settings = json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json")))
-        self.assertEqual(settings["claudeMdExcludes"], [self.PATTERN])
+        self.assertNotIn("claudeMdExcludes", settings)
+        self.assertFalse(os.path.exists(os.path.join(kit.kit(), "gauntlet", "CLAUDE.md")))
+        self.assertTrue(os.path.isfile(os.path.join(kit.kit(), "gauntlet", "PROCESS.md")))
 
-    def test_a_fresh_install_writes_the_exclusion(self):
+    def test_a_fresh_install_writes_no_exclusion_and_keeps_the_project_s(self):
         p = self.project()
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.settings()["claudeMdExcludes"], [self.PATTERN])
-
-    def test_the_merge_keeps_the_project_s_patterns_and_adds_the_kit_s_once(self):
-        p = self.project()
-        p.settings({"claudeMdExcludes": ["**/legacy/CLAUDE.md"], "hooks": {}})
-        self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.settings()["claudeMdExcludes"], ["**/legacy/CLAUDE.md", self.PATTERN])
-        p.restore_sources()
-        self.assertEqual(p.install().code, 0)
-        self.assertEqual(p.settings()["claudeMdExcludes"], ["**/legacy/CLAUDE.md", self.PATTERN])
-
-    def test_a_malformed_value_is_refused_before_any_change(self):
-        for value in ("**/x/CLAUDE.md", [1], {"a": "b"}):
-            with self.subTest(value=value):
-                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
-                p.settings({"claudeMdExcludes": value})
-                before = kit.read(p.path(".claude/settings.json"))
-                r = p.install()
-                self.assertEqual(r.code, 1, r)
-                self.assertIn('"claudeMdExcludes" is not an array of strings', r.out)
-                self.assertEqual(kit.read(p.path(".claude/settings.json")), before)
-                self.assertTrue(os.path.isdir(p.path("gauntlet/claude")))
+        self.assertNotIn("claudeMdExcludes", p.settings())
+        q = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        q.settings({"claudeMdExcludes": ["**/legacy/CLAUDE.md"], "hooks": {}})
+        self.assertEqual(q.install().code, 0)
+        self.assertEqual(q.settings()["claudeMdExcludes"], ["**/legacy/CLAUDE.md"])
 
 
 class ReadmeInstallSteps(unittest.TestCase):

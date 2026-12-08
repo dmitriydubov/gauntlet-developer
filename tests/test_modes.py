@@ -273,7 +273,7 @@ class SessionStartByMode(unittest.TestCase):
         line = self.start("refactor")
         self.assertTrue(line.startswith("[gauntlet] active - scope: changed vs origin/main; guard: on; stop hook: on;"),
                         line)
-        self.assertTrue(line.endswith(". Process: gauntlet/CLAUDE.md" + REFACTOR_TAIL), line)
+        self.assertTrue(line.endswith(". Process: gauntlet/PROCESS.md" + REFACTOR_TAIL), line)
         self.assertEqual(len(self.records()), 1)
         calls = "\n".join(self.python.calls())
         for ran in ("--record-start", "host_sizing.py", "turbo.py"):
@@ -285,7 +285,7 @@ class SessionStartByMode(unittest.TestCase):
                 line = self.start(mode)
                 self.assertTrue(line.startswith("[gauntlet] active - scope: changed vs origin/main;"), line)
                 self.assertTrue(line.endswith(
-                    f". Process: gauntlet/CLAUDE.md{REFACTOR_TAIL}; WARNING: GAUNTLET_MODE='{mode}' is neither daily "
+                    f". Process: gauntlet/PROCESS.md{REFACTOR_TAIL}; WARNING: GAUNTLET_MODE='{mode}' is neither daily "
                     f"nor refactor, the checks stay on"), line)
 
 

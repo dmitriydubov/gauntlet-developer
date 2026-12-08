@@ -159,16 +159,16 @@ class BundleContainer(unittest.TestCase):
                     self.assertEqual(rp.returncode, 0, rp.stdout)
 
     def test_claude_md_core_fits_agent_rule_budget_and_reference_exists(self):
-        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/CLAUDE.md stays under 22,000 so that the
+        # Antigravity truncates embedded workspace rules at 24,000 bytes; gauntlet/PROCESS.md stays under 22,000 so that the
         # sections `start` fills (Репозиторий, Предметная область) fit under that cap, with every required section and
         # all 15 hard rules intact, while gauntlet/REFERENCE.md holds the manual.
-        self.assertIn("gauntlet/CLAUDE.md", self.manifest)
+        self.assertIn("gauntlet/PROCESS.md", self.manifest)
         self.assertIn("gauntlet/REFERENCE.md", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
-        self.assertLess(self.manifest["gauntlet/CLAUDE.md"], 22_000)
+        self.assertLess(self.manifest["gauntlet/PROCESS.md"], 22_000)
         # ... with a reserve of 400 bytes to that limit: the next line a revision adds must not eat a rule
-        self.assertLessEqual(self.manifest["gauntlet/CLAUDE.md"], 21_600)
-        claude = kit.read(self.files["gauntlet/CLAUDE.md"])
+        self.assertLessEqual(self.manifest["gauntlet/PROCESS.md"], 21_600)
+        claude = kit.read(self.files["gauntlet/PROCESS.md"])
         reference = kit.read(self.files["gauntlet/REFERENCE.md"])
         sources = kit.read(self.files["gauntlet/SOURCES.md"])
         self.assertIn("gauntlet/REFERENCE.md", claude)
@@ -188,9 +188,33 @@ class BundleContainer(unittest.TestCase):
         hard_rules = claude.split("## Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", hard_rules)], list(range(1, 16)))
 
+    def test_the_process_file_is_gauntlet_process_md_and_nothing_refers_to_the_old_name(self):
+        # contract 15.2: a file Claude Code does not load by itself, so no claudeMdExcludes; the old name is left
+        # only where the way from 4.x describes it
+        self.assertNotIn("gauntlet/CLAUDE.md", self.manifest)
+        self.assertNotIn("claudeMdExcludes", json.loads(kit.read(self.files[".claude/settings.json"])))
+        upgrade = kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1].split("\n## ", 1)[0]
+        allowed = {"gauntlet/INSTALL.md": [upgrade, "(строку `@gauntlet/CLAUDE.md` набора 4.x заменит;"],
+                   "gauntlet/install.sh": ["a 4.x line @gauntlet/CLAUDE.md is replaced in place",
+                                           'OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"',
+                                           'updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)'],
+                   "gauntlet/tools/kit_update.py": ['RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}']}
+        referring = []
+        for rel, path in self.files.items():
+            text = kit.read(path)
+            for passage in allowed.get(rel, []):
+                self.assertIn(passage, text, rel)
+                text = text.replace(passage, "")
+            if "gauntlet/CLAUDE.md" in text:
+                referring.append(rel)
+        self.assertEqual(referring, [])
+        self.assertIn("@gauntlet/PROCESS.md", kit.read(self.files["gauntlet/adapters/antigravity/project/GEMINI.md"]))
+        self.assertIn("Затем удали прежний `gauntlet/CLAUDE.md`", upgrade)
+        self.assertIn("agy_hooks.py verify`", re.sub(r"\s+", " ", upgrade))
+
     def test_rules_of_daily_work_fit_6000_characters_and_hold_the_15_rules(self):
         # 5.0, contract item 2: the file every Claude Code session reads in daily work, the hard rules of
-        # gauntlet/CLAUDE.md in short, the definition of done and the rule of tests that replace Gherkin (item 3)
+        # gauntlet/PROCESS.md in short, the definition of done and the rule of tests that replace Gherkin (item 3)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         rules = kit.read(self.files["gauntlet/RULES.md"])
         self.assertLessEqual(len(rules), 6000)
@@ -309,7 +333,8 @@ class BundleContainer(unittest.TestCase):
                          ["1. Включение", "2. Источник долга", "3. Порядок", "4. Границы PR", "5. Описание PR"])
         for needle in ("`GAUNTLET_MODE=refactor`", "`<repo> refactor`", "`GAUNTLET_MODE=refactor claude`",
                        "mode: refactor; process: gauntlet/REFACTOR.md", "шаги 1, 5–8",
-                       "`claudeMdExcludes`", "прочитай его целиком", "`wc -l gauntlet/CLAUDE.md`",
+                       "Claude Code подгружает только файлы `CLAUDE.md`", "прочитай его целиком",
+                       "`wc -l gauntlet/PROCESS.md`",
                        # contract 14.9: where the count of survivors before and after comes from
                        "`gauntletFast -Pgauntlet.scope=all` PIT не запускает",
                        "`./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите",

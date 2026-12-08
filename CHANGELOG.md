@@ -176,28 +176,59 @@
   сливается трёхсторонне (`git merge-file`); оверлеи модулей и существующий `RULES.md` не пишутся; при конфликте —
   отказ со списком без изменений в проекте; файлы, которых нет в новом бандле, перечисляются, а не удаляются.
   Шаг 0 `INSTALL.md`: временные каталоги → `kit_update.py` → `install.sh` → коммит.
+- **15.2. Файл процесса — `gauntlet/PROCESS.md` (решение владельца):** до правки файл процесса назывался
+  `gauntlet/CLAUDE.md`, Claude Code подгружал его при чтении файлов `gauntlet/`, и `claudeMdExcludes` с шаблоном
+  `**/gauntlet/CLAUDE.md` совпадал и с корневым `CLAUDE.md` клона в каталоге `gauntlet`. Теперь файл —
+  `gauntlet/PROCESS.md`, `claudeMdExcludes` и его слияние в `install.sh` убраны; ссылки обновлены в 28 файлах бандла,
+  включая роли, `REFACTOR.md`, `session_start.sh`, `selftest.py` и тексты адаптера Antigravity (`GEMINI.md`,
+  `coordinator.md`, `README.md`, роли `.agents/`, `agy_hooks.py`); поведение адаптера не меняется. `kit_update.py`
+  сливает проектные правки прежнего `gauntlet/CLAUDE.md` в `PROCESS.md`; `INSTALL.md` велит после переноса
+  проектных частей удалить прежний файл и заново скопировать `GEMINI.md` и `.agents/` адаптера.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.22.0), байт | Стало (5.0.0), байт |
 |---|---:|---:|
-| `.claude/settings.json` | 4067 | 4391 |
+| `.claude/agents/checker.md` | 8833 | 8835 |
+| `.claude/agents/hardener.md` | 8282 | 8284 |
+| `.claude/agents/reviewer.md` | 17983 | 17988 |
+| `.claude/agents/specifier.md` | 7634 | 7639 |
+| `.claude/settings.json` | 4067 | 4334 |
 | `CLAUDE.md` | 279 | 278 |
-| `gauntlet/INSTALL.md` | 27071 | 35002 |
-| `gauntlet/README.md` | 199760 | 206559 |
-| `gauntlet/REFACTOR.md` | — | 5219 |
+| `gauntlet/CLAUDE.md` | 21593 | — |
+| `gauntlet/INSTALL.md` | 27071 | 35454 |
+| `gauntlet/PROCESS.md` | — | 21593 |
+| `gauntlet/README.md` | 199760 | 206562 |
+| `gauntlet/REFACTOR.md` | — | 5247 |
+| `gauntlet/REFERENCE.md` | 81411 | 81415 |
 | `gauntlet/RULES.md` | — | 7188 |
+| `gauntlet/SOURCES.md` | 16978 | 16980 |
+| `gauntlet/adapters/antigravity/README.md` | 53656 | 53662 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48329 | 48330 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 26309 | 26311 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5633 | 5634 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` | 4378 | 4379 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-framework/agent.md` | 5406 | 5408 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` | 4921 | 4923 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` | 4624 | 4625 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` | 4122 | 4123 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6478 | 6479 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4396 | 4397 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23878 | 23885 |
+| `gauntlet/config/gauntlet.properties` | 13577 | 13578 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
-| `gauntlet/hooks/session_start.sh` | 8537 | 10755 |
-| `gauntlet/install.sh` | 25384 | 32109 |
+| `gauntlet/hooks/selftest.py` | 298332 | 298337 |
+| `gauntlet/hooks/session_start.sh` | 8537 | 10756 |
+| `gauntlet/install.sh` | 25384 | 31473 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
+| `gauntlet/subagents.md` | 97920 | 97928 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |
 | `gauntlet/templates/pr-body.md` | — | 1490 |
 | `gauntlet/templates/task-card.md` | — | 2671 |
-| `gauntlet/tools/kit_update.py` | — | 8865 |
-| `gauntlet/tools/prose_check.py` | 46507 | 48287 |
+| `gauntlet/tools/kit_update.py` | — | 8939 |
+| `gauntlet/tools/prose_check.py` | 46507 | 48288 |
 
 ## Ревизия 4.22.0 — 2026-12-06
 

@@ -36,7 +36,9 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 88)
+        self.assertEqual(len(self.manifest), 90)
+        self.assertIn("gauntlet/RULES.md", self.manifest)
+        self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
         self.assertIn("gauntlet/tools/turbo.py", self.manifest)
         self.assertIn("gauntlet/hooks/host_sizing.py", self.manifest)
         self.assertIn("gauntlet/SOURCES.md", self.manifest)
@@ -182,6 +184,44 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(required, headings)
         hard_rules = claude.split("## Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", hard_rules)], list(range(1, 16)))
+
+    def test_rules_of_daily_work_fit_6000_characters_and_hold_the_15_rules(self):
+        # 5.0, contract item 2: the file every Claude Code session reads in daily work, the hard rules of
+        # gauntlet/CLAUDE.md in short, the definition of done and the rule of tests that replace Gherkin (item 3)
+        self.assertIn("gauntlet/RULES.md", self.manifest)
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        self.assertLessEqual(len(rules), 6000)
+        flat = re.sub(r"\s+", " ", rules)
+        headings = re.findall(r"(?m)^## (.+)$", rules)
+        self.assertEqual(headings, ["1. Проект", "2. Готово", "3. Жёсткие правила", "4. Тесты вместо Gherkin",
+                                    "5. Вопросы владельцу"])
+        section = rules.split("## 3. Жёсткие правила\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual([int(n) for n in re.findall(r"(?m)^(\d+)\. \*\*", section)], list(range(1, 16)))
+        key_phrases = {
+            1: "Файлы набора и агентов — владельца", 2: "Не ослабляй проверки", 3: "новых `.feature` не пиши",
+            4: "TDD", 5: "Лимиты размера", 6: "architecture.properties", 7: "Тесты проверяют наблюдаемый исход",
+            8: '`@Tag("no-mutate")`', 9: "Без секретов и ПДн", 10: "Git — только новые коммиты", 11: "SOLID",
+            12: "Документация версии из сборки", 13: "Антипаттерны запрещены", 14: "Надёжный дизайн",
+            15: "Читаемый код и инженерный русский язык",
+        }
+        items = re.split(r"(?m)^(?=\d+\. \*\*)", section)[1:]
+        for number, phrase in key_phrases.items():
+            self.assertIn(phrase, items[number - 1], number)
+        for needle in ("gauntlet kit unchanged", "./gradlew dependencies", "--amend", "push --force", "--no-verify",
+                       "Без следов процесса", "@Disabled"):
+            self.assertIn(needle, section)
+        done = rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("`./gradlew gauntletFast` зелёный", "в фоне", "уведомления", "запушена",
+                       "gauntlet/templates/pr-body.md", "CI `gauntlet`", "PR не мержи"):
+            self.assertIn(needle, re.sub(r"\s+", " ", done))
+        tests = rules.split("## 4. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("Критерий — тест", "модульный", "интеграционный через настоящий HTTP и БД", "`AC-3: …`",
+                       "Новых фич нет", "регрессия", "меняй, только если карточка меняет описанное им поведение",
+                       "каждый параметр шага", "`gherkinMutation`", "в описании PR"):
+            self.assertIn(needle, re.sub(r"\s+", " ", tests))
+        self.assertIn("нумерованным списком", flat)
+        self.assertIn("@gauntlet/RULES.md", kit.read(self.files["CLAUDE.md"]))
+        self.assertNotIn("@gauntlet/CLAUDE.md", kit.read(self.files["CLAUDE.md"]))
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

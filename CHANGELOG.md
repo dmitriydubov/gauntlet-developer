@@ -3,6 +3,55 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.0.0 — 2026-12-08
+
+Правки по контракту `docs/drafts/kit-5.0.0/contract.md` (редакция 3): режимы Claude Code `daily` (по умолчанию) и
+`refactor`. Ежедневная работа идёт без процесса набора в сессии — по короткому файлу правил `gauntlet/RULES.md`, с
+тестом на каждый критерий приёмки карточки задачи вместо Gherkin; качество держат сборка, CI и проверки GitHub. Процесс
+4.22 с хуками и ролями остаётся для установки, режима `refactor` и адаптера Antigravity, который не меняется.
+
+### Что изменилось
+
+- **Режимы Claude Code (`.claude/settings.json`, `gauntlet/hooks/mode.sh`, `session_start.sh`, `install.sh`, `guard.py`;
+  контракт, п. 1):** до правок каждая сессия Claude Code загружала `gauntlet/CLAUDE.md` (21 593 байта) через строку
+  `@gauntlet/CLAUDE.md` корневого `CLAUDE.md`, запускала `guard.py` (297 КБ) на каждый `Edit`, `Write` и `Bash`, а Stop-хук
+  гонял `gauntletFast` до 1800 с. Теперь режим задаёт переменная окружения `GAUNTLET_MODE`: не задана или ровно `daily` —
+  ежедневный режим, ровно `refactor` — режим рефакторинга, любое другое значение (пустое, в другом регистре, с пробелами) —
+  режим рефакторинга с предупреждением в строке статуса. Команда каждого хука набора, кроме `SessionStart`, начинается с
+  `bash "$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh"`: в `daily` скрипт дочитывает событие и завершается с кодом `0` без
+  вывода и без запуска Python, в `refactor` исполняет прежнюю команду. `session_start.sh` читает режим только с флагом
+  `--mode` из `settings.json` (адаптер Antigravity вызывает его без флага и получает прежнее поведение): в `daily` он
+  забирает базовую ветку, экспортирует `GAUNTLET_SESSION_ID` и `ORG_GRADLE_PROJECT_publicRepositories`, запускает Docker в
+  облаке и печатает строку `[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop
+  hook: off (GAUNTLET_MODE=refactor turns them on)` с прежними предупреждениями о недоступной базе и о неудавшейся записи
+  `publicRepositories`; запись дерева для Stop-хука, `host_sizing.py` и опрос Турбо в `daily` не выполняются. В `refactor`
+  строка статуса — строка 4.22 и `; mode: refactor; process: gauntlet/REFACTOR.md` в конце. `install.sh` узнаёт хук набора
+  и за `mode.sh`: при обновлении с 4.x прежняя команда заменяется новой, второй копии нет; строка `@gauntlet/CLAUDE.md`
+  корневого `CLAUDE.md` заменяется на `@gauntlet/RULES.md`, остальные строки файла не меняются. Guard отказывает команде,
+  которая задаёт или снимает `GAUNTLET_MODE`, как прежде `GAUNTLET_GUARD` и `GAUNTLET_STOP_HOOK`.
+- **Правила ежедневной работы `gauntlet/RULES.md` (`prose_check.py`, корневой `CLAUDE.md`; контракт, п. 2):** до правок
+  сессия Claude Code читала `gauntlet/CLAUDE.md` 4.22 — в основном процесс ролей, спецификации и координатора. Теперь
+  корневой `CLAUDE.md` подключает `gauntlet/RULES.md` (4 459 символов в шаблоне): проект и его документы, определение
+  готовности (критерии карточки закрыты тестами, `gauntletFast` зелёный, ветка запушена, PR по шаблону, CI зелёный, PR не
+  мержится), жёсткие правила 1–15 в сжатом виде, тесты вместо Gherkin, вопросы владельцу только о бизнес-развилках.
+  `gauntlet/CLAUDE.md` не меняется: по нему работают адаптер Antigravity и режим `refactor`. `prose_check.py` держит
+  `gauntlet/RULES.md` в пределе 6 000 символов всегда (`rules.maxChars`, находка той же формы, что `readme.maxChars`):
+  когда файл назван в аргументах и в режиме `--base`, если файл изменён; остальные файлы `gauntlet/` по-прежнему вне
+  проверок контура.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (4.22.0), байт | Стало (5.0.0), байт |
+|---|---:|---:|
+| `.claude/settings.json` | 4067 | 4334 |
+| `CLAUDE.md` | 279 | 278 |
+| `gauntlet/RULES.md` | — | 7015 |
+| `gauntlet/hooks/guard.py` | 297179 | 297357 |
+| `gauntlet/hooks/mode.sh` | — | 1093 |
+| `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
+| `gauntlet/install.sh` | 25384 | 27130 |
+| `gauntlet/tools/prose_check.py` | 46507 | 48287 |
+
 ## Ревизия 4.22.0 — 2026-12-06
 
 Правки по контракту `docs/drafts/kit-4.22.0/contract.md` (редакция 8): журналы и самодиагностики A1 пары 1 стенда

@@ -2381,6 +2381,8 @@ class HardenerStop(GradleCase):
         env["CLAUDE_PROJECT_DIR"] = self.lab
         for name in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK"):
             env.pop(name, None)
+        # the Stop and SubagentStop hooks of .claude/settings.json run in the refactor mode only (5.0, mode.sh)
+        env["GAUNTLET_MODE"] = "refactor"
         return kit.run(["bash", "-c", command], cwd=self.lab, env=env, input=json.dumps(dict(event, cwd=self.lab)))
 
     def start_session(self):

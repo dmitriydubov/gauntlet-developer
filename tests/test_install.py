@@ -9,10 +9,15 @@ import unittest
 import kit
 
 P = '"$CLAUDE_PROJECT_DIR/gauntlet/hooks/'          # how the kit itself spells a hook script
-GUARD = f'python3 {P}guard.py"'
-FAST = f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1700'
-MUTATION = f'python3 {P}stop_gate.py" --task mutationGate --max-attempts 2 --timeout 3300'
-REPORT_CHECK_HOOK = 'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
+# 4.x: the hook script itself; 5.0: the same call behind the mode check (gauntlet/hooks/mode.sh)
+OLD_GUARD = f'python3 {P}guard.py"'
+OLD_FAST = f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1700'
+OLD_MUTATION = f'python3 {P}stop_gate.py" --task mutationGate --max-attempts 2 --timeout 3300'
+OLD_REPORT_CHECK_HOOK = 'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --hook'
+OLD_SESSION_START = f'bash {P}session_start.sh"'
+MODE = f'bash {P}mode.sh" '
+GUARD, FAST, MUTATION, REPORT_CHECK_HOOK = (MODE + c for c in (OLD_GUARD, OLD_FAST, OLD_MUTATION, OLD_REPORT_CHECK_HOOK))
+SESSION_START = OLD_SESSION_START + " --mode"
 PRETOOL_HOOKS = [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]
 SUBAGENT_HOOKS = [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]
 # the guarded builds as the Stop hook resolves them after the install (its MODULES; [] = the build at the root)
@@ -103,7 +108,8 @@ class FreshInstall(InstallCase):
         self.assertTrue(os.access(p.path("gauntlet/tools/report_check.py"), os.X_OK))
         self.assertIn("Bash(python3 gauntlet/tools/symbol_map.py:*)", s["permissions"]["allow"])
         self.assertIn("Bash(python3 gauntlet/tools/docs_registry.py:*)", s["permissions"]["allow"])
-        self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/CLAUDE.md\n")
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
+        self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])
         self.assertFalse(os.path.exists(p.path("gauntlet/claude")))
         self.assertFalse(os.path.exists(p.path("gauntlet/ci")))
 
@@ -140,10 +146,55 @@ class FreshInstall(InstallCase):
         p = self.project()
         kit.write(p.path("CLAUDE.md"), "# service\n")
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/CLAUDE.md\n")
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/RULES.md\n")
         p.restore_sources()
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(kit.read(p.path("CLAUDE.md")).count("@gauntlet/CLAUDE.md"), 1)
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/RULES.md\n")
+
+
+class UpgradeFrom4(InstallCase):
+    """5.0 over a 4.x install: the hooks behind the mode check, the rules of daily work in the root CLAUDE.md."""
+
+    def settings_of_4_22(self):
+        """.claude/settings.json as 4.22 shipped it: this kit's file without the mode check."""
+        text = kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))
+        text = text.replace(MODE.replace('"', '\\"'), "").replace('session_start.sh\\" --mode"', 'session_start.sh\\""')
+        old = json.loads(text)
+        commands = [h["command"] for groups in old["hooks"].values() for g in groups for h in g["hooks"]]
+        self.assertEqual(sorted(commands), sorted([OLD_SESSION_START, OLD_GUARD, OLD_REPORT_CHECK_HOOK, OLD_FAST,
+                                                   OLD_MUTATION, OLD_REPORT_CHECK_HOOK]))
+        return old
+
+    def test_the_4_22_hooks_are_replaced_by_the_wrapped_ones_without_a_second_copy(self):
+        p = self.project()
+        p.settings(self.settings_of_4_22())
+        self.assertEqual(p.install().code, 0)
+        self.assertEqual(p.hooks("SessionStart"), [(None, SESSION_START, 180)])
+        self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
+        self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
+        self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
+        self.assertEqual(p.settings(), json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))))
+
+    def test_the_import_line_of_4_x_is_replaced_and_every_other_line_stays(self):
+        cases = {
+            "only the import": ("@gauntlet/CLAUDE.md\n", "@gauntlet/RULES.md\n"),
+            "a project file": ("# service\r\n\nModules: core.\n@gauntlet/CLAUDE.md\r\nAfter it.\n@other/FILE.md",
+                               "# service\r\n\nModules: core.\n@gauntlet/RULES.md\r\nAfter it.\n@other/FILE.md"),
+            "no line end at the end": ("# s\n@gauntlet/CLAUDE.md", "# s\n@gauntlet/RULES.md"),
+            "both lines": ("@gauntlet/RULES.md\nx\n@gauntlet/CLAUDE.md\n", "@gauntlet/RULES.md\nx\n"),
+            "a mention is not the import": ("See `@gauntlet/CLAUDE.md` for the process.\n",
+                                            "See `@gauntlet/CLAUDE.md` for the process.\n\n@gauntlet/RULES.md\n"),
+            "no import yet, no line end": ("# s", "# s\n\n@gauntlet/RULES.md\n"),
+        }
+        for name, (before, after) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                p = Project(tmp)
+                with open(p.path("CLAUDE.md"), "wb") as f:
+                    f.write(before.encode("utf-8"))
+                r = p.install()
+                self.assertEqual(r.code, 0, r)
+                with open(p.path("CLAUDE.md"), "rb") as f:
+                    self.assertEqual(f.read().decode("utf-8"), after)
 
 
 class Upgrade(InstallCase):
@@ -152,10 +203,10 @@ class Upgrade(InstallCase):
         # what revision 4.2 installed: the SubagentStop budget was 3600 s and checker report_check --hook was absent
         p = self.project()
         p.settings({"hooks": {
-            "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(GUARD)]}],
+            "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [hook(OLD_GUARD)]}],
             "Stop": [{"hooks": [hook(f'python3 {P}stop_gate.py" --task gauntletFast --max-attempts 3 --timeout 1500',
                                      timeout=1600)]}],
-            "SubagentStop": [{"matcher": "^hardener$", "hooks": [hook(MUTATION, timeout=3600)]}]}})
+            "SubagentStop": [{"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
         self.assertEqual(p.hooks("PreToolUse"), PRETOOL_HOOKS)
         self.assertEqual(p.hooks("Stop"), [(None, FAST, 1800)])
@@ -163,13 +214,13 @@ class Upgrade(InstallCase):
 
     def test_combined_group_splits_into_distinct_matchers_in_both_orders(self):
         cases = (
-            ("SubagentStop", [hook(MUTATION, timeout=3600), hook(REPORT_CHECK_HOOK, timeout=60)],
+            ("SubagentStop", [hook(OLD_MUTATION, timeout=3600), hook(OLD_REPORT_CHECK_HOOK, timeout=60)],
              [("^hardener$", MUTATION, 7200), ("^checker$", REPORT_CHECK_HOOK, 60)]),
-            ("SubagentStop", [hook(REPORT_CHECK_HOOK, timeout=60), hook(MUTATION, timeout=3600)],
+            ("SubagentStop", [hook(OLD_REPORT_CHECK_HOOK, timeout=60), hook(OLD_MUTATION, timeout=3600)],
              [("^checker$", REPORT_CHECK_HOOK, 60), ("^hardener$", MUTATION, 7200)]),
-            ("PreToolUse", [hook(GUARD), hook(REPORT_CHECK_HOOK, timeout=30)],
+            ("PreToolUse", [hook(OLD_GUARD), hook(OLD_REPORT_CHECK_HOOK, timeout=30)],
              [("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None), ("^SubagentHandback$", REPORT_CHECK_HOOK, 60)]),
-            ("PreToolUse", [hook(REPORT_CHECK_HOOK, timeout=30), hook(GUARD)],
+            ("PreToolUse", [hook(OLD_REPORT_CHECK_HOOK, timeout=30), hook(OLD_GUARD)],
              [("^SubagentHandback$", REPORT_CHECK_HOOK, 60), ("Edit|Write|MultiEdit|NotebookEdit|Bash", GUARD, None)]),
         )
         for event, combined, expected in cases:
@@ -217,7 +268,7 @@ class Upgrade(InstallCase):
                  "hooks": [hook("/usr/bin/python3", args=["-I", "$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py"],
                                 **{"async": True, "once": True, "onFailure": "block"})]},
                 {"matcher": "^SubagentHandback$",
-                 "hooks": [hook(REPORT_CHECK_HOOK, timeout=60, **{"async": True, "onFailure": "ignore"})]},
+                 "hooks": [hook(OLD_REPORT_CHECK_HOOK, timeout=60, **{"async": True, "onFailure": "ignore"})]},
             ],
             "SubagentStop": [
                 {"matcher": "^checker$", "hooks": [
@@ -284,7 +335,7 @@ class UserHooksStayUntouched(InstallCase):
         if extra_managed is None:
             table = {"PreToolUse": PRETOOL_HOOKS, "SubagentStop": SUBAGENT_HOOKS}.get(event, ())
             extra_managed = [cmd for _, cmd, _ in table if cmd != managed]
-        p = self.project()
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))       # a test may check several forms, each on its own copy
         group = {"hooks": [hook(c) for c in user_commands]}
         if matcher:
             group["matcher"] = matcher
@@ -308,19 +359,25 @@ class UserHooksStayUntouched(InstallCase):
             'python3 "$CLAUDE_PROJECT_DIR/tools/gauntlet/hooks/guard.py"'], GUARD)
 
     def test_compound_commands_keep_their_second_half(self):
-        self.assert_kept("PreToolUse", [
-            f"{GUARD} && ./tools/record-reviewed-files",
-            f"{GUARD}\n./tools/record-reviewed-files",
-            f"{GUARD} | tee /tmp/guard.log",
-            f"{GUARD} > /tmp/guard.log"], GUARD)
+        for form in (OLD_GUARD, GUARD):
+            with self.subTest(form=form):
+                self.assert_kept("PreToolUse", [
+                    f"{form} && ./tools/record-reviewed-files",
+                    f"{form}\n./tools/record-reviewed-files",
+                    f"{form} | tee /tmp/guard.log",
+                    f"{form} > /tmp/guard.log"], GUARD)
 
     def test_stop_gate_followed_by_another_command(self):
-        self.assert_kept("SubagentStop", [f"{MUTATION}; ./tools/audit", f"{MUTATION} --profile ci"], MUTATION,
-                         matcher="^hardener$")
+        for form in (OLD_MUTATION, MUTATION):
+            with self.subTest(form=form):
+                self.assert_kept("SubagentStop", [f"{form}; ./tools/audit", f"{form} --profile ci"], MUTATION,
+                                 matcher="^hardener$")
 
     def test_report_check_non_hook_and_compound_commands_stay_untouched(self):
         self.assert_kept("SubagentStop", [
             'python3 "$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py" --run /tmp/card.md',
+            f"{OLD_REPORT_CHECK_HOOK} && ./tools/audit",
+            f"{OLD_REPORT_CHECK_HOOK} --json",
             f"{REPORT_CHECK_HOOK} && ./tools/audit",
             f"{REPORT_CHECK_HOOK} --json",
             'python3 "$CLAUDE_PROJECT_DIR/legacy-gauntlet/tools/report_check.py" --hook',
@@ -328,8 +385,10 @@ class UserHooksStayUntouched(InstallCase):
 
     def test_operator_glued_to_an_option_value_is_a_compound_command(self):
         # shlex reads `3300&&./tools/audit` as ONE word: it is no timeout, and the user's auditor must survive
-        self.assert_kept("SubagentStop", [f"{MUTATION}&&./tools/audit", f"{MUTATION}&", f"{MUTATION}>/tmp/gate.log",
-                                          f"{MUTATION}2>&1"], MUTATION, matcher="^hardener$")
+        for form in (OLD_MUTATION, MUTATION):
+            with self.subTest(form=form):
+                self.assert_kept("SubagentStop", [f"{form}&&./tools/audit", f"{form}&", f"{form}>/tmp/gate.log",
+                                                  f"{form}2>&1"], MUTATION, matcher="^hardener$")
 
     def test_second_stop_gate_hook_with_another_task(self):
         # one script, several purposes: the user's own tasks are not the kit's gauntletFast hook
@@ -346,7 +405,7 @@ class UserHooksStayUntouched(InstallCase):
         auditor = "./tools/audit-subagent"
         p = self.project()
         p.settings({"hooks": {"SubagentStop": [{"matcher": "^(hardener|reviewer)$",
-                                                 "hooks": [hook(auditor), hook(MUTATION, timeout=3600)]}]}})
+                                                 "hooks": [hook(auditor), hook(OLD_MUTATION, timeout=3600)]}]}})
         self.assertEqual(p.install().code, 0)
         self.assertEqual(p.hooks("SubagentStop"), [("^(hardener|reviewer)$", auditor, None), *SUBAGENT_HOOKS])
 
@@ -355,13 +414,14 @@ class UserHooksStayUntouched(InstallCase):
         user, old = "./tools/audit-stop", f'python3 {P}stop_gate.py" --task gauntletFast --timeout 1500'
         cases = (
             ("Stop", [{"hooks": [hook(FAST)]}, {"hooks": [hook(old, timeout=1600)]}], [(None, FAST, 1800)]),
+            ("Stop", [{"hooks": [hook(OLD_FAST)]}, {"hooks": [hook(FAST)]}], [(None, FAST, 1800)]),
             ("Stop", [{"hooks": [hook(FAST), hook(FAST)]}], [(None, FAST, 1800)]),
             ("Stop", [{"hooks": [hook(user), hook(FAST)]}, {"hooks": [hook(FAST)]}],
              [(None, user, None), (None, FAST, 1800)]),
             ("Stop", [{"hooks": [hook(user)]}, {"hooks": [hook(user)]}],
              [(None, user, None), (None, user, None), (None, FAST, 1800)]),
             ("SubagentStop", [{"matcher": "^(hardener|reviewer)$", "hooks": [hook(user), hook(MUTATION)]},
-                              {"matcher": "^hardener$", "hooks": [hook(MUTATION, timeout=3600)]}],
+                              {"matcher": "^hardener$", "hooks": [hook(OLD_MUTATION, timeout=3600)]}],
              [("^(hardener|reviewer)$", user, None), *SUBAGENT_HOOKS]),
             ("SubagentStop", [{"matcher": "^checker$", "hooks": [
                 hook(REPORT_CHECK_HOOK, timeout=60),

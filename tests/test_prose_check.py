@@ -393,6 +393,29 @@ class ProseCheckTest(unittest.TestCase):
         r_invalid = self.run_prose("core/README.md")
         self.assertEqual(r_invalid.returncode, 2, r_invalid.stderr)
 
+    def test_rules_of_daily_work_are_held_to_6000_characters(self):
+        # 5.0: gauntlet/RULES.md is read in every session; its limit is fixed, not opt-in like readme.maxChars
+        rules = os.path.join(self.repo, "gauntlet", "RULES.md")
+        for size, code in ((6000, 0), (6001, 1)):
+            with self.subTest(size=size):
+                kit.write(rules, "# Правила\n\n" + "я" * (size - 12) + "\n")
+                self.assertEqual(len(kit.read(rules)), size)
+                named = self.run_prose("gauntlet/RULES.md")
+                self.assertEqual(named.returncode, code, named.stdout + named.stderr)
+                changed = self.run_prose("--json", "--base", "main")    # --base mode: the file changed since the base
+                self.assertEqual(changed.returncode, code, changed.stdout + changed.stderr)
+                data = json.loads(changed.stdout)
+                self.assertIn("gauntlet/RULES.md", data["checked"])
+                if code:
+                    self.assertIn("gauntlet/RULES.md:1: [rules.maxChars] длина gauntlet/RULES.md составляет 6001 симв., "
+                                  "что превышает rules.maxChars=6000", named.stdout)
+                    self.assertEqual(data["findings"], [{
+                        "file": "gauntlet/RULES.md", "line": 1, "rule": "rules.maxChars",
+                        "message": "длина gauntlet/RULES.md составляет 6001 симв., что превышает rules.maxChars=6000"}])
+        # the rest of gauntlet/ stays out of the contour checks, whatever its length
+        kit.write(os.path.join(self.repo, "gauntlet", "NOTES.md"), "gauntlet PR #1 " * 1000)
+        self.assertEqual(self.run_prose("gauntlet/NOTES.md").returncode, 0)
+
     def test_guard_allows_read_only_roles_to_run_prose_check_and_blocks_worktree_writes(self):
         guard_py = os.path.join(self.repo, "gauntlet", "hooks", "guard.py")
         clean_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}

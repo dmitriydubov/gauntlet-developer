@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 4.22.0 от 2026-12-06)
+# Бандл эталонного набора gauntlet (ревизия 5.0.0 от 2026-12-08)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 4.22.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.0.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -58,14 +58,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/hardener.md` (8282 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
-- `.claude/settings.json` (4067 байт)
+- `.claude/settings.json` (4334 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
-- `CLAUDE.md` (279 байт)
+- `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (27071 байт)
 - `gauntlet/README.md` (199760 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
+- `gauntlet/RULES.md` (7015 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -105,12 +106,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (297179 байт)
+- `gauntlet/hooks/guard.py` (297357 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
+- `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
-- `gauntlet/hooks/session_start.sh` (8537 байт)
+- `gauntlet/hooks/session_start.sh` (10333 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (25384 байт)
+- `gauntlet/install.sh` (27130 байт)
 - `gauntlet/subagents.md` (97920 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -138,7 +140,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (46507 байт)
+- `gauntlet/tools/prose_check.py` (48287 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
@@ -629,7 +631,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/session_start.sh\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/session_start.sh\" --mode",
             "timeout": 180
           }
         ]
@@ -641,7 +643,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh\" python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/guard.py\""
           }
         ]
       },
@@ -650,7 +652,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py\" --hook",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh\" python3 \"$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py\" --hook",
             "timeout": 60,
             "statusMessage": "Gauntlet: checking the subagent report..."
           }
@@ -662,7 +664,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py\" --task gauntletFast --max-attempts 3 --timeout 1700",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh\" python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py\" --task gauntletFast --max-attempts 3 --timeout 1700",
             "timeout": 1800,
             "statusMessage": "Gauntlet: running ./gradlew gauntletFast..."
           }
@@ -675,7 +677,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py\" --task mutationGate --max-attempts 2 --timeout 3300",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh\" python3 \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/stop_gate.py\" --task mutationGate --max-attempts 2 --timeout 3300",
             "timeout": 7200,
             "statusMessage": "Gauntlet: running ./gradlew mutationGate for the hardener..."
           }
@@ -686,7 +688,7 @@ before any code is written; the coder must then make your scenarios pass without
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py\" --hook",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh\" python3 \"$CLAUDE_PROJECT_DIR/gauntlet/tools/report_check.py\" --hook",
             "timeout": 60,
             "statusMessage": "Gauntlet: checking the subagent report..."
           }
@@ -1774,7 +1776,7 @@ jobs:
 <Кратко: модули репозитория, что делает каждый и какие из них охраняет gauntlet
 (`module=` в gauntlet/config/gauntlet.properties). Заполняется при установке.>
 
-@gauntlet/CLAUDE.md
+@gauntlet/RULES.md
 
 ===== END FILE CLAUDE.md =====
 
@@ -3902,6 +3904,78 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 документы проекта.
 
 ===== END FILE gauntlet/REFERENCE.md =====
+
+===== BEGIN FILE gauntlet/RULES.md =====
+# Правила работы в репозитории
+
+Файл читается в каждой сессии. Его меняет только владелец; проектные строки заполняются при установке.
+
+## 1. Проект
+
+<2–4 строки: что делает сервис, для кого, главные интеграции.>
+Модули: <модуль — назначение; охраняемые сборки — `module=` в `gauntlet/config/gauntlet.properties`>.
+Документы: `README.md` (пакеты, соглашения, HTTP API), `docs/operations.md` (запуск, переменные окружения, контур),
+`CLAUDE.md` модулей. Прочитай те, что касаются задачи, до правки кода.
+
+## 2. Готово
+
+Задача готова, когда выполнено всё:
+1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4.
+2. `./gradlew gauntletFast` зелёный на последнем коммите. Долгий прогон запускай в фоне и дождись уведомления о
+   завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
+3. Ветка запушена, PR открыт с описанием по `gauntlet/templates/pr-body.md`.
+4. CI `gauntlet` на PR зелёный. Красный — чини в той же ветке.
+
+PR не мержи: мерж — решение владельца.
+
+## 3. Жёсткие правила
+
+1. **Файлы набора и агентов — владельца**: `gauntlet/`, `.claude/`, `CLAUDE.md`, workflow набора, `CODEOWNERS`, файлы
+   других агентов (`AGENTS.md`, `GEMINI.md`, `.agents/`, `.codex/`, `.mcp.json` и др.). PR с ними красный на
+   `gauntlet kit unchanged`. Нужна правка — остановись и опиши.
+2. **Не ослабляй проверки**: никаких `@Disabled`/`@Ignore`, `assume*`, `CHECKSTYLE:OFF`/`NOPMD`/`@SuppressWarnings`
+   ради гейта, фильтров и исключений тестов, `enabled = false`, `-x`, ослабленных или удалённых assert, правки
+   порогов и allowlist.
+3. **Фичи**: новых `.feature` не пиши. Существующие сценарии — регрессия; меняй сценарий, только если карточка меняет
+   описанное им поведение (раздел 4).
+4. **TDD**: падающий сфокусированный тест → минимум кода → рефакторинг.
+5. **Лимиты размера** — из конфигов проекта (`gauntlet/config/checkstyle.xml`, `pmd-ruleset.xml`,
+   `gauntlet.properties`): <CC ≤ 3, NPath ≤ 20, метод ≤ 25 строк, ≤ 4 параметров, файл ≤ 300 строк, ≤ 12 методов,
+   cognitive < 10, CRAP ≤ 8>. Крупный старый файл режь отдельной задачей.
+6. **Архитектура** — `gauntlet/config/architecture.properties`: без новых циклов и обратных рёбер; домен без
+   транспорта и БД.
+7. **Тесты проверяют наблюдаемый исход** (ответ, состояние, сообщение) и используют каждый параметр.
+8. **`@Tag("no-mutate")`** — только медленные интеграционные тесты; логику держи в классах с модульными тестами.
+9. **Без секретов и ПДн** в коде, логах, фикстурах и текстах исключений.
+10. **Git — только новые коммиты в своей ветке**: без `--amend`, `rebase`, `revert`, `reset` на другую ревизию,
+    `checkout -B`, `push --force`, push в базовую ветку и `--no-verify`.
+11. **SOLID** по каждому принципу: SRP, OCP, LSP, ISP, DIP.
+12. **Документация версии из сборки**: версии — из `./gradlew dependencies`, API сверяй с официальной документацией этой
+    версии и указывай источник. Нет подтверждения — вопрос владельцу. Версии зависимостей ради гейта не обновляй.
+13. **Антипаттерны запрещены**: god class, логика в контроллере или листенере, магические литералы, boolean-флаг,
+    `null` вместо `Optional`, проглоченные исключения, `catch (Exception)` вне границы, мутабельная статика.
+14. **Надёжный дизайн**: идемпотентность, транзакции без внешних вызовов внутри, таймауты и ретраи, валидация на
+    границе, потокобезопасность.
+15. **Читаемый код и инженерный русский язык**: предметные имена, guard clauses, сухие комментарии и документы без
+    вводной воды. Без следов процесса в коде и документах: PR, ветки, задачи, сессии, агенты, gauntlet.
+
+## 4. Тесты вместо Gherkin
+
+- **Критерий — тест.** Каждому критерию карточки — свой тест: модульный на правило, расчёт и границу;
+  интеграционный через настоящий HTTP и БД (Spring Boot, Testcontainers, где они есть) на критерий чёрного ящика.
+  Имя теста или `@DisplayName` называет критерий: `AC-3: …`.
+- **Новых фич нет.** Сценарии в `src/acceptanceTest/resources/features/` — регрессия, `acceptanceTest` гоняет их в
+  `gauntletFast`.
+- **Существующий сценарий** меняй, только если карточка меняет описанное им поведение. Тогда каждый параметр шага
+  попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче.
+- Удалённый или изменённый тест и сценарий — строка с причиной в описании PR.
+
+## 5. Вопросы владельцу
+
+Только бизнес-развилки, которые не решают карточка, документы и код: нумерованным списком, у каждого — варианты и
+рекомендация. Технические решения принимай сам и пиши в описание PR.
+
+===== END FILE gauntlet/RULES.md =====
 
 ===== BEGIN FILE gauntlet/SOURCES.md =====
 # Gauntlet: официальные источники документации по технологиям (к правилу 12)
@@ -11760,7 +11834,9 @@ DEFAULT_BASE = "origin/main"
 TEST_CODE = ("src/test/", "src/acceptanceTest/java/")
 GIT_VALUE_OPTIONS = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--template",
                      "--reuse-message", "--reedit-message", "--fixup", "--squash", "--trailer"}
-HOOK_SWITCH = re.compile(r"(?:^|[\s;&|(])(?:(?:export|unset)\s+GAUNTLET_(?:GUARD|STOP_HOOK)\b|GAUNTLET_(?:GUARD|STOP_HOOK)=)")
+# GAUNTLET_MODE (5.0, gauntlet/hooks/mode.sh) switches the hooks as GAUNTLET_GUARD and GAUNTLET_STOP_HOOK do: setting it
+# from a command is reserved for the human too
+HOOK_SWITCH = re.compile(r"(?:^|[\s;&|(])(?:(?:export|unset)\s+GAUNTLET_(?:GUARD|STOP_HOOK|MODE)\b|GAUNTLET_(?:GUARD|STOP_HOOK|MODE)=)")
 # a string literal in the code of an interpreter (python3 -c, node -e): no shell reads it, and it holds no context of
 # the shell. The quoted strings of a command line are read by quoted_spans.
 CODE_STRING = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
@@ -18573,6 +18649,25 @@ if __name__ == "__main__":
 
 ===== END FILE gauntlet/hooks/host_sizing.py =====
 
+===== BEGIN FILE gauntlet/hooks/mode.sh =====
+#!/usr/bin/env bash
+# The mode of a Claude Code session, read before any interpreter starts (gauntlet/README.md, section 1):
+#   GAUNTLET_MODE unset or exactly `daily`  - daily work: the kit's PreToolUse, Stop and SubagentStop hooks end here
+#                                             with exit code 0 and no output;
+#   any other value                         - refactor: the hook command after this script runs as in 4.22. A value
+#                                             that is neither daily nor refactor (an empty one, another letter case,
+#                                             a blank) keeps the checks on; session_start.sh warns about it.
+# Usage in .claude/settings.json: bash "$CLAUDE_PROJECT_DIR/gauntlet/hooks/mode.sh" python3 "<hook script>" [args...]
+# The Antigravity adapter does not go through this script: agy_hooks.py calls the guard and the Stop hook directly.
+if [ "${GAUNTLET_MODE-daily}" = daily ]; then
+  # the event JSON Claude Code writes to stdin is read to its end, so the writer never meets a closed pipe
+  cat >/dev/null 2>&1
+  exit 0
+fi
+exec "$@"
+
+===== END FILE gauntlet/hooks/mode.sh =====
+
 ===== BEGIN FILE gauntlet/hooks/selftest.py =====
 #!/usr/bin/env python3
 """Self-test for the gauntlet hooks. Builds a throwaway git repository with a fake base branch and
@@ -22597,7 +22692,26 @@ if __name__ == "__main__":
 #  4. Ask gauntlet/tools/turbo.py whether Turbo mode may be offered here (subagents.md, section 5): its one line goes
 #     into the status. With subagents.turbo=off or subagents.route=own it answers from gauntlet.properties alone.
 #  5. Print a one-line status that lands in the agent's context.
+# The mode, with --mode only (the command of .claude/settings.json; the Antigravity adapter calls this script without
+# it and gets the 4.22 behaviour, it does not read the mode). As in gauntlet/hooks/mode.sh: GAUNTLET_MODE unset or
+# exactly `daily` - daily work, where only what the build needs is done (1, the session id, 3 and Docker; no record of
+# the tree, no sizing, no Turbo) and the status names the rules; any other value - refactor, everything as in 4.22, with
+# the mode at the end of the status and a WARNING for a value that is neither daily nor refactor.
 input=$(cat)
+if [ "${1-}" != --mode ]; then
+  mode=kit
+  mode_part=""
+elif [ "${GAUNTLET_MODE-daily}" = daily ]; then
+  mode=daily
+  mode_part=""
+else
+  mode=refactor
+  mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"
+  if [ "$GAUNTLET_MODE" != refactor ]; then
+    shown=$(printf '%s' "$GAUNTLET_MODE" | tr -d '\000-\037')
+    mode_part="$mode_part; WARNING: GAUNTLET_MODE='$shown' is neither daily nor refactor, the checks stay on"
+  fi
+fi
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 # baseRef through the Stop hook's own reader of gauntlet.properties (`=`, `:` or blanks end the key, as for
 # java.util.Properties in gauntlet.gradle and in CI): a reader of its own took only `=`, and `baseRef: origin/x`
@@ -22631,7 +22745,8 @@ if [ "$cloud" = "true" ] && [ -n "$remote" ] && ! reachable; then
   fi
 fi
 
-printf '%s' "$input" | python3 gauntlet/hooks/stop_gate.py --record-start
+# the Stop hook's record of the tree: the Stop hook runs in refactor only
+[ "$mode" = daily ] || printf '%s' "$input" | python3 gauntlet/hooks/stop_gate.py --record-start
 
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   sid_export=$(printf '%s' "$input" | python3 -I -B -c 'import json, shlex, sys
@@ -22646,10 +22761,12 @@ fi
 # says what to export. A value the environment already has is the human's and stays.
 public=$(python3 -I -B -c 'import sys; sys.path.insert(0, "gauntlet/hooks"); import stop_gate; print(stop_gate.properties().get("remote.publicRepositories", ""))' 2>/dev/null)
 public_part=""
+public_written=0
 if [ "$cloud" = "true" ] && [ "$(normal "$public")" = "true" ] \
     && [ -z "${ORG_GRADLE_PROJECT_publicRepositories+set}" ]; then
   if [ -n "${CLAUDE_ENV_FILE:-}" ] && echo 'export ORG_GRADLE_PROJECT_publicRepositories=true' >> "$CLAUDE_ENV_FILE" 2>/dev/null; then
     public_part="; publicRepositories: true (session environment)"
+    public_written=1
   else
     public_part="; publicRepositories: run 'export ORG_GRADLE_PROJECT_publicRepositories=true' in every Gradle command"
   fi
@@ -22700,6 +22817,25 @@ if [ "$docker_status" = up ] && [ "${GAUNTLET_DOCKER:-on}" != "off" ] \
   shim_alive && docker_status="up (pause-shim: $shim_sock)"
 fi
 
+# what to run when the merge base cannot be found (both modes)
+if [ -n "$remote" ]; then
+  hint="Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone)"
+else
+  hint="No configured remote holds $base (a local branch, or a name git cannot place here), so there is nothing to fetch: check baseRef in gauntlet/config/gauntlet.properties and the remotes of this clone (in a shallow clone run 'git fetch --unshallow' first)"
+fi
+
+if [ "$mode" = daily ]; then
+  # the line of daily work; what the build cannot do without (the base branch, publicRepositories) is added to it
+  daily="[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off (GAUNTLET_MODE=refactor turns them on)"
+  [ "$public_written" = 1 ] || daily="$daily$public_part"
+  if reachable; then
+    echo "$daily"
+  else
+    echo "$daily. WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all."
+  fi
+  exit 0
+fi
+
 sizing_status=$(python3 -I -B gauntlet/hooks/host_sizing.py --project-dir . --status-field 2>/dev/null)
 sizing_part=""
 [ -n "$sizing_status" ] && sizing_part="; sizing: $sizing_status"
@@ -22711,14 +22847,9 @@ turbo_part=""
 case "$turbo_status" in "turbo: "*) turbo_part="; $turbo_status" ;; esac
 
 if reachable; then
-  echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part$turbo_part. Process: gauntlet/CLAUDE.md"
+  echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part$turbo_part. Process: gauntlet/CLAUDE.md$mode_part"
 else
-  if [ -n "$remote" ]; then
-    hint="Run 'git fetch $remote +refs/heads/$branch:refs/remotes/$remote/$branch' (after 'git fetch --unshallow $remote' in a shallow clone)"
-  else
-    hint="No configured remote holds $base (a local branch, or a name git cannot place here), so there is nothing to fetch: check baseRef in gauntlet/config/gauntlet.properties and the remotes of this clone (in a shallow clone run 'git fetch --unshallow' first)"
-  fi
-  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}${turbo_part:+ ${turbo_part#; }.}"
+  echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}${turbo_part:+ ${turbo_part#; }.}${mode_part:+ ${mode_part#; }.}"
 fi
 exit 0
 
@@ -25083,7 +25214,8 @@ if __name__ == "__main__":
 #   gauntlet/claude/agents/*.md    -> .claude/agents/                 (roles; Claude Code only looks there)
 #   gauntlet/ci/gauntlet.yml       -> .github/workflows/gauntlet.yml  (CI gate for pull requests)
 #   gauntlet/ci/gauntlet-kit.yml   -> .github/workflows/gauntlet-kit.yml  (fails a pull request that changes the kit)
-#   CLAUDE.md                      += @gauntlet/CLAUDE.md             (process + rules, loaded every session)
+#   CLAUDE.md                      += @gauntlet/RULES.md              (rules of daily work, loaded every session;
+#                                     a 4.x line @gauntlet/CLAUDE.md is replaced in place)
 #
 # Existing files: settings.json is merged in place (the gauntlet's own hooks are refreshed to this version,
 # new ones appended, a second copy of one dropped, user hooks left untouched, permissions united,
@@ -25216,6 +25348,7 @@ GAUNTLET_MOD_COUNT="$mod_count" GAUNTLET_EXISTED="$existed" python3 - <<'PY'
 import json, os, re, shlex
 
 INTERPRETERS = {"python", "python3", "bash", "sh", "zsh", "dash", "ksh"}
+MODE_SCRIPT = "gauntlet/hooks/mode.sh"          # the mode check every kit hook but SessionStart runs first
 SAFE_INTERP_FLAGS = {"-I", "-B", "-u", "-E", "-s", "-IB", "-BI"}
 
 VALUE_OPTIONS = ("--task", "--max-attempts", "--timeout")
@@ -25243,8 +25376,10 @@ def stop_gate_options(args):
 def hook_key(managed, args):
     # What a managed call is FOR. One script serves several purposes: `stop_gate.py --task gauntletFast` and a
     # user's `stop_gate.py --task integrationTest` are different hooks, and only the first is ours to refresh.
-    if managed in ("gauntlet/hooks/guard.py", "gauntlet/hooks/session_start.sh"):
+    if managed == "gauntlet/hooks/guard.py":
         return os.path.basename(managed) if not args else None
+    if managed == "gauntlet/hooks/session_start.sh":            # 4.x: no arguments; 5.0: --mode
+        return os.path.basename(managed) if args in ([], ["--mode"]) else None
     if managed == "gauntlet/tools/report_check.py":
         return "report_check.py --hook" if args == ["--hook"] else None
     if managed != "gauntlet/hooks/stop_gate.py":
@@ -25290,6 +25425,9 @@ def gkey(entry):
         except ValueError:
             return None
         exec_form = False
+    return tokens_key(tokens, exec_form)
+
+def tokens_key(tokens, exec_form):
     if not tokens:
         return None
     if os.path.basename(tokens[0]) in INTERPRETERS:
@@ -25305,6 +25443,10 @@ def gkey(entry):
         return None
     if not exec_form and any(re.search(r"[\r\n;|&<>`]|\$\(", t) for t in rest):
         return None       # a compound user command (hook && auditor, redirection) is not ours to rewrite
+    if managed == MODE_SCRIPT:
+        # 5.0: `bash mode.sh python3 <hook> [args]` is the same hook as the bare `python3 <hook> [args]` of 4.x, so an
+        # upgrade replaces the 4.x entry with the wrapped one instead of adding a second copy
+        return tokens_key(rest, exec_form) if rest else None
     return hook_key(managed, rest)
 
 def scale(event, hook, n):
@@ -25548,15 +25690,39 @@ with open(manifest_path, "w", encoding="utf-8") as f:
     json.dump({"files": new_files}, f, indent=2, ensure_ascii=False)
     f.write("\n")
 PY
+# 5.0: every session loads the short rules of daily work, gauntlet/RULES.md; gauntlet/CLAUDE.md is read by the refactor
+# mode through gauntlet/REFACTOR.md and by the Antigravity adapter. The 4.x import line is replaced in place, every other
+# line of the file stays as it is (bytes, line ends, order).
 if [ -f CLAUDE.md ]; then
-  if grep -q "^@gauntlet/CLAUDE.md" CLAUDE.md; then
-    echo "  kept   CLAUDE.md (already imports gauntlet/CLAUDE.md)"
-  else
-    printf '\n@gauntlet/CLAUDE.md\n' >> CLAUDE.md
-    echo "  added  @gauntlet/CLAUDE.md to CLAUDE.md"
-  fi
+  python3 - <<'PY'
+OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"
+with open("CLAUDE.md", "rb") as f:
+    lines = f.read().splitlines(keepends=True)
+out, has_new, replaced = [], False, False
+for line in lines:
+    body = line.rstrip(b"\r\n")
+    if body in (OLD, NEW):
+        replaced = replaced or body == OLD
+        if has_new:                 # one import is enough: a second one, or the old one next to the new, goes
+            continue
+        has_new = True
+        line = NEW + line[len(body):]
+    out.append(line)
+if not has_new:
+    if out and not out[-1].endswith(b"\n"):
+        out.append(b"\n")
+    out.append(b"\n" + NEW + b"\n")
+with open("CLAUDE.md", "wb") as f:
+    f.write(b"".join(out))
+if replaced:
+    print("  updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)")
+elif has_new:
+    print("  kept   CLAUDE.md (already imports gauntlet/RULES.md)")
+else:
+    print("  added  @gauntlet/RULES.md to CLAUDE.md")
+PY
 else
-  printf '@gauntlet/CLAUDE.md\n' > CLAUDE.md
+  printf '@gauntlet/RULES.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
 chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/install.sh 2>/dev/null || true
@@ -38803,7 +38969,9 @@ the repository root or `<module>/`, root agent rule files `CLAUDE.md`/`AGENTS.md
      4-space indented code blocks and inline code spans (`...`); in `--base` mode, untouched documents report only links
      whose target path is touched by the branch diff, and links to git-ignored build outputs are skipped when absent;
   3. optional maximum character length of `<module>/README.md` (or root `README.md` for a root build) only when
-     `readme.maxChars` is explicitly set in `gauntlet/config/gauntlet.properties` (or `gauntlet/config/<module>/gauntlet.properties`).
+     `readme.maxChars` is explicitly set in `gauntlet/config/gauntlet.properties` (or `gauntlet/config/<module>/gauntlet.properties`);
+  4. the fixed maximum length of `gauntlet/RULES.md`, the rules every session reads: 6000 characters (`rules.maxChars`,
+     the same finding as `readme.maxChars`) - checked when the file is named, and in the `--base` mode when it changed.
 
 Exit code: 0 - no findings; 1 - one or more findings; 2 - usage or environment error. Never modifies files or `.git`.
 """
@@ -38822,6 +38990,8 @@ import urllib.parse
 sys.dont_write_bytecode = True
 
 PROPERTIES_REL = "gauntlet/config/gauntlet.properties"
+RULES_REL = "gauntlet/RULES.md"
+RULES_MAX_CHARS = 6000
 DEFAULT_BASE = "origin/main"
 DOC_EXTENSIONS = (".md", ".markdown")
 ROOT_AGENT_DOCS = frozenset({"claude.md", "agents.md", "agents.override.md", "gemini.md", "qwen.md"})
@@ -39703,6 +39873,36 @@ def check_readme_length(rel_path, abs_path, common_props, modules, overlays):
     return []
 
 
+def check_rules_length(repo_root):
+    """gauntlet/RULES.md longer than RULES_MAX_CHARS: a finding of the readme.maxChars form. A link out of the
+    repository is not followed."""
+    path = os.path.join(repo_root, *RULES_REL.split("/"))
+    real = os.path.realpath(path)
+    if not real.startswith(repo_root + os.sep) or not os.path.isfile(real):
+        return []
+    actual = len(read_text(real))
+    if actual > RULES_MAX_CHARS:
+        return [{
+            "file": RULES_REL,
+            "line": 1,
+            "rule": "rules.maxChars",
+            "message": f"длина {RULES_REL} составляет {actual} симв., что превышает rules.maxChars={RULES_MAX_CHARS}",
+        }]
+    return []
+
+
+def names_rules(repo_root, file_args, orig_cwd):
+    """True when one of the FILE arguments is gauntlet/RULES.md (the contour checks leave gauntlet/ out)."""
+    for raw in file_args:
+        cand = raw if os.path.isabs(raw) else os.path.join(orig_cwd, raw)
+        if not os.path.lexists(cand):
+            cand = os.path.join(repo_root, raw)
+        rel = os.path.relpath(os.path.realpath(cand), repo_root).replace(os.sep, "/")
+        if rel == RULES_REL:
+            return True
+    return False
+
+
 def resolve_repo_root(repo_arg):
     if repo_arg is not None:
         if "\x00" in repo_arg or not repo_arg.strip() or not os.path.isdir(repo_arg):
@@ -39881,6 +40081,7 @@ def main(argv=None):
             trace_set = set(explicit_targets)
             readable_targets = explicit_targets
             checked_targets = explicit_targets
+            rules = names_rules(repo_root, opts.files, orig_cwd)
         else:
             base_ref = opts.base if opts.base is not None else (common_props.get("baseRef", "").strip() or DEFAULT_BASE)
             changed_docs, all_docs, touched_paths, escaped_changed, err = discover_docs_for_base(
@@ -39892,6 +40093,7 @@ def main(argv=None):
             trace_set = set(changed_docs)
             readable_targets = all_docs
             checked_targets = sorted(set(all_docs) | set(escaped_changed))
+            rules = RULES_REL in touched_paths
             for esc_rel in escaped_changed:
                 findings.append({
                     "file": esc_rel,
@@ -39920,6 +40122,9 @@ def main(argv=None):
             )
             if do_traces:
                 findings.extend(check_readme_length(rel, abs_path, common_props, modules, overlays))
+        if rules:
+            findings.extend(check_rules_length(repo_root))
+            checked_targets = sorted(set(checked_targets) | {RULES_REL})
     except (OSError, ValueError) as e:
         sys.stderr.write(f"prose_check: {e}\n")
         return 2

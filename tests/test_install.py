@@ -262,6 +262,17 @@ class UpgradeFrom4(InstallCase):
         self.assertEqual(p.hooks("SubagentStop"), SUBAGENT_HOOKS)
         self.assertEqual(p.settings(), json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))))
 
+    def test_an_existing_rules_file_is_not_overwritten(self):
+        # the rules of daily work belong to the owner: install.sh never writes gauntlet/RULES.md
+        p = self.project()
+        kit.write(p.path("gauntlet/RULES.md"), "# Правила проекта\n")
+        kit.write(p.path("CLAUDE.md"), "@gauntlet/CLAUDE.md\n")
+        r = p.install()
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(p.path("gauntlet/RULES.md")), "# Правила проекта\n")
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
+        self.assertIn("updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)", r.out)
+
     def test_the_import_line_of_4_x_is_replaced_and_every_other_line_stays(self):
         cases = {
             "only the import": ("@gauntlet/CLAUDE.md\n", "@gauntlet/RULES.md\n"),

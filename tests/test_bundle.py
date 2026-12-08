@@ -313,6 +313,26 @@ class BundleContainer(unittest.TestCase):
         self.assertIn('mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"',
                       kit.read(self.files["gauntlet/hooks/session_start.sh"]))
 
+    def test_install_guide_names_the_5_0_steps_and_the_way_from_4_x(self):
+        # 5.0, contract item 9
+        text = kit.read(self.files["gauntlet/INSTALL.md"])
+        step7 = re.sub(r"\s+", " ", text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0])
+        for needle in ("`gauntlet/RULES.md`", "фактами проекта", "6 000 символов", "**Новый проект**", "`README.md` (пакеты, соглашения, HTTP API)",
+                       "`docs/operations.md`", "каркас пакетов по `architecture.properties`",
+                       "`GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh`", "`.github/CODEOWNERS`",
+                       "`CODEOWNERS.gauntlet.new`", "`@gauntlet/RULES.md`", "**Облачные среды**", "без `GAUNTLET_MODE`",
+                       "`<repo> refactor` — с `GAUNTLET_MODE=refactor`", "`ORG_GRADLE_PROJECT_publicRepositories=true`"):
+            self.assertIn(needle, step7)
+        step8 = re.sub(r"\s+", " ", text.split("\n## 8. ", 1)[1].split("\n## ", 1)[0])
+        for needle in ("облачные среды для владельца", "защита основной ветки для владельца", "«Require review from Code Owners»"):
+            self.assertIn(needle, step8)
+        self.assertIn("\n## Переход с 4.x\n", text)
+        upgrade = re.sub(r"\s+", " ", text.split("\n## Переход с 4.x\n", 1)[1])
+        for needle in ("Проектные части прежнего `gauntlet/CLAUDE.md`", "перенеси в `gauntlet/RULES.md`",
+                       "`CLAUDE.md` модулей не меняются", "остаются регрессией", "`@gauntlet/RULES.md`", "`CODEOWNERS`",
+                       "Облачные среды"):
+            self.assertIn(needle, upgrade)
+
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()
                           if p.startswith("gauntlet/tools/") and p.endswith(".java") and sz >= 85_000}

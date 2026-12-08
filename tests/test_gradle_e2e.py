@@ -526,6 +526,30 @@ class WithoutGherkin(GradleCase):
         self.assertRegex(r.out, r"Acceptance: FAILED - features directory \S+ does not exist - acceptance\.features is "
                                 r"misconfigured \(the install creates it empty with a \.gitkeep\)")
 
+class InstallOnAProject(GradleCase):
+    """5.0, contract item 9: install.sh of this kit on a copy of a project that ran the 4.x kit, then the fast gate."""
+
+    def test_the_5_0_install_leaves_the_fast_gate_green(self):
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.file("CLAUDE.md", "# lab\n\nModules: root.\n@gauntlet/CLAUDE.md\n")
+        # the sources install.sh moves into place, as a kit unpack leaves them
+        staged = kit.copy_kit(os.path.join(self.tmp, "staged"))
+        for sources in ("claude", "ci"):
+            shutil.copytree(os.path.join(staged, "gauntlet", sources), os.path.join(self.lab, "gauntlet", sources))
+        self.commit("the 5.0 kit over a 4.x project")
+        env = kit.java_env()
+        env["GAUNTLET_CODEOWNER"] = "@lab-owner"
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.lab, env=env)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(os.path.join(self.lab, "CLAUDE.md")), "# lab\n\nModules: root.\n@gauntlet/RULES.md\n")
+        self.assertIn("/gauntlet/ @lab-owner\n", kit.read(os.path.join(self.lab, ".github/CODEOWNERS")))
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "gauntlet/claude")))
+        self.commit("install the gauntlet 5.0")
+        r = self.gradle("gauntletFast", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
+
 
 class GherkinVerdict(GradleCase):
 

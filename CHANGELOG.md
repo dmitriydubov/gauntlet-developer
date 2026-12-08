@@ -131,6 +131,15 @@
   закрывают только правка кода или отказ с причиной; причину карта пишет в таблицу, перепись — в строку триггера.
   Порядок неизменённого запроса, на который опирается новый код, карта не видит: это вопрос ревьюеру класса в
   `risks.md` и строка проверки в `gauntlet/prompts/review.md`.
+- **Проба не ждёт ответ дольше бюджета и 1 с (`gauntlet/risk/probe/Prober.java`, новый `RequestThreads.java`,
+  `gauntlet/risks.md`; контракт, п. 4; решение 15.4; найдено ретроспективой п. 10):** до правки запрос пробы шёл в
+  потоке теста и выполнялся до конца, бюджет сверялся после ответа: в ретроспективе запрос с `1E+20000000` отвечал
+  через 10–80 с, и `riskProbes` ждал его. Теперь каждый запрос идёт в своём потоке (daemon), проба ждёт ответ не
+  дольше бюджета и 1 с.
+  Запрос без ответа — находка: на граничном значении и на корректном запросе `risk-input-cost`, в пробе дубля
+  `risk-replay`; проба эндпоинта на этом заканчивается, поток запроса не прерывается и работает до конца JVM гейта.
+  Поток запроса получает контекст Spring Security потока теста, поэтому пользователь `@WithMockUser` базового класса
+  по-прежнему доходит до `@PreAuthorize`. Транзакция теста потоку запроса не видна, как и прежде потокам пробы дубля.
 
 ### Размеры затронутых файлов бандла
 
@@ -155,11 +164,12 @@
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
-| `gauntlet/risk/probe/Prober.java` | — | 10539 |
+| `gauntlet/risk/probe/Prober.java` | — | 12499 |
 | `gauntlet/risk/probe/Report.java` | — | 5306 |
+| `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 23112 |
+| `gauntlet/risks.md` | — | 23538 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |

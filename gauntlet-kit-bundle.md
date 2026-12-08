@@ -123,11 +123,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
-- `gauntlet/risk/probe/Prober.java` (10539 байт)
+- `gauntlet/risk/probe/Prober.java` (12499 байт)
 - `gauntlet/risk/probe/Report.java` (5306 байт)
+- `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (23112 байт)
+- `gauntlet/risks.md` (23538 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -27498,13 +27499,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -27513,20 +27514,40 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  * boundary value, the cheap values of every part before the costly ones. Each request takes a correct body of its own
  * from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of replaying the
  * key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget is a risk-input-cost
- * finding and ends the endpoint's probe. The requests run in the test's own thread, so its security context and
- * transaction are theirs too.
+ * finding and ends the endpoint's probe. Each request runs in a daemon thread of its own with the test's security
+ * context (RequestThreads), and the probe waits for its answer no longer than the budget and 1 s: a request without an
+ * answer by then is a finding too, and it is left running while the probe goes on. The test's transaction is not
+ * theirs: a request sees only committed data.
  */
 final class Prober {
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+    /** How long past the budget the probe waits for an answer before it goes on without one. */
+    private static final long GRACE_MS = 1000;
+    private static final String FURTHER = "; the endpoint is not probed further";
 
-    /** An answer: its status (500 for an exception no resolver took) and how long it took. */
+    /** An answer: its status (500 for an exception no resolver took) and how long it took; status 0 is none. */
     record Outcome(int status, long millis, String error) {
+        /** No answer within the wait of the given milliseconds. */
+        static Outcome none(long waited) {
+            return new Outcome(0, waited, null);
+        }
+
+        boolean answered() {
+            return status != 0;
+        }
+
         boolean serverError() {
             return status >= 500;
         }
 
         String describe() {
             return status + (error == null ? "" : " " + error);
+        }
+
+        /** How the answer broke the budget: it came late, or none came within the wait. */
+        String late(long budget) {
+            return answered() ? millis + " ms over the budget of " + budget + " ms"
+                    : "no answer within " + millis + " ms (the budget and 1 s), the request is left running";
         }
     }
 
@@ -27536,14 +27557,18 @@ final class Prober {
 
     private final MockMvc mvc;
     private final Fixtures fixtures;
+    private final RequestThreads threads;
     private final long budget;
+    private final long wait;
     private final int digits;
     private final Report report;
 
-    Prober(MockMvc mvc, Fixtures fixtures, Limits limits, Report report) {
+    Prober(MockMvc mvc, Fixtures fixtures, Limits limits, Report report) throws NoSuchMethodException {
         this.mvc = mvc;
         this.fixtures = fixtures;
+        this.threads = RequestThreads.of(Thread.currentThread().getContextClassLoader());
         this.budget = limits.budgetMs();
+        this.wait = budget + GRACE_MS;
         this.digits = limits.digits();
         this.report = report;
     }
@@ -27565,9 +27590,12 @@ final class Prober {
         }
         Request correct = new Request(Shapes.expand(endpoint.pattern(), variables), parameters, body, "the correct request");
         Outcome first = send(endpoint, correct);
+        if (!first.answered()) {
+            report.finding("risk-input-cost", endpoint.label(), correct.label(), first.late(budget) + FURTHER);
+            return;
+        }
         if (first.serverError()) {
-            report.finding("risk-storage", endpoint.label(), correct.label(), first.describe()
-                    + "; the endpoint is not probed further");
+            report.finding("risk-storage", endpoint.label(), correct.label(), first.describe() + FURTHER);
             return;
         }
         if (first.status() >= 400) {
@@ -27603,9 +27631,9 @@ final class Prober {
                     if (outcome.serverError()) {
                         report.finding("risk-storage", endpoint.label(), request.label(), outcome.describe());
                     }
-                    if (outcome.millis() > budget) {
-                        report.finding("risk-input-cost", endpoint.label(), request.label(), outcome.millis()
-                                + " ms over the budget of " + budget + " ms; the endpoint is not probed further");
+                    if (!outcome.answered() || outcome.millis() > budget) {
+                        report.finding("risk-input-cost", endpoint.label(), request.label(),
+                                outcome.late(budget) + FURTHER);
                         return false;
                     }
                 }
@@ -27656,45 +27684,53 @@ final class Prober {
         return new Request(correct.uri(), correct.parameters(), body, label);
     }
 
-    /** The same correct request, with a body of its own, twice at once (risk-replay): neither may answer 5xx. */
+    /**
+     * The same correct request, with a body of its own, twice at once (risk-replay): both answer within the budget and
+     * 1 s, neither 5xx.
+     */
     private void duplicate(Endpoint endpoint, Request correct) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(2, task -> {
-            Thread thread = new Thread(task, "gauntlet-risk-probe-duplicate");
-            thread.setDaemon(true);
-            return thread;
-        });
-        try {
-            CountDownLatch start = new CountDownLatch(1);
-            List<Future<Outcome>> both = new ArrayList<>();
-            for (int i = 0; i < 2; i++) {
-                both.add(pool.submit(() -> {
-                    start.await();
-                    return send(endpoint, correct);
-                }));
+        CountDownLatch together = new CountDownLatch(1);
+        List<FutureTask<Outcome>> both = List.of(start(endpoint, correct, together),
+                start(endpoint, correct, together));
+        together.countDown();
+        long deadline = deadline();
+        for (FutureTask<Outcome> answer : both) {
+            Outcome outcome = RequestThreads.await(answer, deadline).orElseGet(() -> Outcome.none(wait));
+            if (!outcome.answered() || outcome.serverError()) {
+                report.finding("risk-replay", endpoint.label(), "the correct request twice at once",
+                        outcome.answered() ? outcome.describe() : outcome.late(budget));
+                return;
             }
-            start.countDown();
-            for (Future<Outcome> answer : both) {
-                Outcome outcome = answer.get();
-                if (outcome.serverError()) {
-                    report.finding("risk-replay", endpoint.label(), "the correct request twice at once", outcome.describe());
-                    return;
-                }
-            }
-        } finally {
-            pool.shutdownNow();
         }
     }
 
-    private Outcome send(Endpoint endpoint, Request request) {
+    /** One request: its answer, or none when it took longer than the budget and 1 s. */
+    private Outcome send(Endpoint endpoint, Request request) throws Exception {
+        FutureTask<Outcome> answer = start(endpoint, request, new CountDownLatch(0));
+        return RequestThreads.await(answer, deadline()).orElseGet(() -> Outcome.none(wait));
+    }
+
+    private long deadline() {
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(wait);
+    }
+
+    /** Starts one request in a thread of its own: it waits for the latch, then goes through MockMvc. */
+    private FutureTask<Outcome> start(Endpoint endpoint, Request request, CountDownLatch together)
+            throws ReflectiveOperationException {
         var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
         request.parameters().forEach(builder::param);
         if (request.body() != null) {
             builder.contentType(MediaType.APPLICATION_JSON).content(Json.write(request.body()));
         }
+        report.request(endpoint.label());
+        return threads.start(() -> {
+            together.await();
+            return perform(builder);
+        });
+    }
+
+    private Outcome perform(RequestBuilder builder) {
         long start = System.nanoTime();
-        synchronized (report) {
-            report.request(endpoint.label());
-        }
         try {
             MvcResult result = mvc.perform(builder).andReturn();
             if (result.getRequest().isAsyncStarted()) {
@@ -27853,6 +27889,77 @@ final class Report {
 }
 
 ===== END FILE gauntlet/risk/probe/Report.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/RequestThreads.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Prober.Outcome;
+import java.lang.reflect.Method;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * The threads of the probe's requests (gauntlet/risks.md, "Пробы"). Each request runs in a daemon thread of its own,
+ * so the probe waits for an answer only until its deadline and goes on: a request without an answer by then keeps
+ * running until it ends or the gate's JVM does. The thread takes the Spring Security context of the thread that
+ * starts it, so the user of {@code @WithMockUser} on the test reaches {@code @PreAuthorize} as in the test's own
+ * thread; without Spring Security on the test classpath there is no context to take.
+ */
+final class RequestThreads {
+    private static final String HOLDER = "org.springframework.security.core.context.SecurityContextHolder";
+
+    private final Method getContext;
+    private final Method setContext;
+
+    private RequestThreads(Method getContext, Method setContext) {
+        this.getContext = getContext;
+        this.setContext = setContext;
+    }
+
+    static RequestThreads of(ClassLoader loader) throws NoSuchMethodException {
+        Class<?> holder;
+        try {
+            holder = Class.forName(HOLDER, true, loader);
+        } catch (ClassNotFoundException absent) {
+            return new RequestThreads(null, null);
+        }
+        Method get = holder.getMethod("getContext");
+        return new RequestThreads(get, holder.getMethod("setContext", get.getReturnType()));
+    }
+
+    /** Starts the request in a daemon thread with the security context of the calling thread. */
+    FutureTask<Outcome> start(Callable<Outcome> request) throws ReflectiveOperationException {
+        Object context = getContext == null ? null : getContext.invoke(null);
+        FutureTask<Outcome> answer = new FutureTask<>(() -> {
+            if (context != null) {
+                setContext.invoke(null, context);
+            }
+            return request.call();
+        });
+        Thread thread = new Thread(answer, "gauntlet-risk-probe-request");
+        thread.setDaemon(true);
+        thread.start();
+        return answer;
+    }
+
+    /** The answer by the deadline of System.nanoTime(), or none: then the request is left running in its thread. */
+    static Optional<Outcome> await(FutureTask<Outcome> answer, long deadline) throws InterruptedException {
+        try {
+            return Optional.of(answer.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS));
+        } catch (TimeoutException late) {
+            return Optional.empty();
+        } catch (ExecutionException failed) {
+            // a request turns the application's exceptions into a 500: what comes here is a failure of the probe
+            throw new IllegalStateException("a request of the probe failed", failed.getCause());
+        }
+    }
+}
+
+===== END FILE gauntlet/risk/probe/RequestThreads.java =====
 
 ===== BEGIN FILE gauntlet/risk/probe/RiskProbes.java =====
 package gauntlet.risk.probe;
@@ -28491,7 +28598,7 @@ final class Shapes {
 - Триггер: `UPDATE … SET x = x ±`, `FOR UPDATE`, `@Version`, сравнение версии; метод, который читает и пишет одну
   сущность через один репозиторий.
 - Закрытие: блокировка, условное обновление или версия; параллельный тест с проверкой инварианта.
-- Проба: нет; проба дубля (при бине `RiskProbeFixtures`) ловит только 5xx.
+- Проба: нет; проба дубля (при бине `RiskProbeFixtures`) ловит только 5xx и запрос без ответа.
 - Ревьюеру: что будет, если два запроса прочитают одно состояние до записи?
 
 ## risk-atomicity — несколько записей в одной операции
@@ -28507,7 +28614,8 @@ final class Shapes {
   `@RabbitListener`, `@KafkaListener`, `UNIQUE` в DDL.
 - Закрытие: повтор возвращает сохранённый результат при любом текущем состоянии ресурса; тест гонки двух одинаковых
   запросов.
-- Проба: проба дубля при бине `RiskProbeFixtures` — одно корректное тело уходит дважды параллельно, без 5xx.
+- Проба: проба дубля при бине `RiskProbeFixtures` — одно корректное тело уходит дважды параллельно, без 5xx и
+  с ответом за бюджет и 1 с.
 - Ревьюеру: что вернёт повтор после смены состояния ресурса?
 
 ## risk-infra-errors — ошибки инфраструктуры
@@ -28572,9 +28680,9 @@ final class Shapes {
 - Набор создаёт тест `GauntletRiskProbesTest` с `@SpringBootTest` в пакете класса `@SpringBootApplication`, собирает
   его с движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Если тесты проекта поднимают
   контекст с профилем, базой или Testcontainers, базовый класс задаёт `risk.probe.base`: тест пробы наследует его.
-  Базовый класс — не `@Transactional`: запросы идут в потоке теста, и ошибка записи в общей транзакции сломала бы
-  следующие. `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо входа, пользователя для
-  `@PreAuthorize` даёт базовый класс (`@WithMockUser`).
+  Базовый класс — не `@Transactional`: каждый запрос идёт в своём потоке и данных транзакции теста не видит.
+  `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо входа, пользователя для `@PreAuthorize` даёт
+  базовый класс (`@WithMockUser`), поток запроса получает контекст безопасности теста.
 - Эндпоинты — из `RequestMappingHandlerMapping`. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки
   объявления метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При
   `scope=all` — все эндпоинты: долг старого кода разбирает режим `refactor`.
@@ -28584,7 +28692,8 @@ final class Shapes {
   пустая и 10 000 символов, а также числовые литералы и даты — деньги и даты в JSON обычно идут строкой; даты: неверный
   формат, далёкое прошлое и будущее; идентификаторы: неверный формат; коллекции: 10 000 элементов. Сначала идут дешёвые
   значения всех полей, затем дорогие (экспоненты, коллекции). Проходит, если каждый ответ не 5xx и уложился в бюджет;
-  первое превышение бюджета завершает пробу эндпоинта.
+  первое превышение бюджета завершает пробу эндпоинта. Ответ проба ждёт не дольше бюджета и 1 с: запрос без ответа —
+  превышение, его поток (daemon) не прерывается, проба идёт дальше.
 - `RiskProbeFixtures` — класс тестов проекта с методами `pathVariables(String method, String path)` (`Map` имён и
   значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
   JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
@@ -28593,11 +28702,11 @@ final class Shapes {
   получит отказ повтора ключа раньше записи. Без бина переменная пути — случайный UUID (у `{action:pause|resume}` —
   первое слово), а поля — нейтральные значения, поэтому эндпоинт с переменными пути пробуется до поиска ресурса. Вывод
   называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
-- Проба дубля: при бине одно корректное тело уходит дважды параллельно — без 5xx.
+- Проба дубля: при бине одно корректное тело уходит дважды параллельно — без 5xx и с ответом за бюджет и 1 с.
 - Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
   `HandlerMethod` первого эндпоинта области.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
-  обработчик — `risk-infra-errors`. Итог — строки `riskProbes:` в выводе Gradle и
+  дубль — `risk-replay`, обработчик — `risk-infra-errors`. Итог — строки `riskProbes:` в выводе Gradle и
   `build/gauntlet/risk/probe/report/probes.md` для описания PR.
 
 ## Расширение проекта: `gauntlet/config/risks.properties`
@@ -28621,8 +28730,8 @@ final class Shapes {
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
-- Запрос пробы выполняется до конца: бюджет сверяется после ответа, и дорогой вход удлиняет гейт на своё время.
-  Потоки пробы дубля не видят данных, записанных в транзакции теста.
+- Запрос без ответа за бюджет и 1 с продолжает работать в своём потоке до конца JVM гейта: он занимает процессор,
+  и следующие запросы пробы могут отвечать медленнее.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
   окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.

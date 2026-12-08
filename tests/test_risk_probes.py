@@ -1,11 +1,12 @@
-"""riskProbes (5.1.0, contract item 4; answers 14.0-14.2): the probe part of the risk map, the probe engine, and the
-gate on a Spring Boot 4 service with a database. The real-Gradle scenarios run only with `python3 tests/run.py --gradle`."""
+"""riskProbes (5.1.0, contract item 4; answers 14.0-14.2, decision 15.4): the probe part of the risk map, the probe
+engine, and the gate on a Spring Boot 4 service with a database. The real-Gradle scenarios run only with `python3 tests/run.py --gradle`."""
 import glob
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 import kit
@@ -185,7 +186,7 @@ class TheEngine(unittest.TestCase):
         sources = sorted(glob.glob(os.path.join(kit.kit(), "gauntlet", "risk", "probe", "*.java")))
         self.assertEqual([os.path.basename(s) for s in sources],
                          ["Endpoints.java", "Fixtures.java", "HandlerProbe.java", "Json.java", "Prober.java", "Report.java",
-                          "RiskProbes.java", "Shapes.java"])
+                          "RequestThreads.java", "RiskProbes.java", "Shapes.java"])
         with tempfile.TemporaryDirectory() as out:
             r = subprocess.run(["javac", "--release", "17", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-cp",
                                 os.pathsep.join(jars), "-d", out, *sources], stdout=subprocess.PIPE,
@@ -316,6 +317,41 @@ SLOW_CHECK = """        amount = amount.setScale(2, RoundingMode.HALF_UP);
         if (amount.precision() > 14) {
             return ResponseEntity.status(422).build();
         }"""
+# a boundary value with a scale below -1000 (1E+20000000) pauses the request for %d ms before the check
+PAUSE = """        if (amount != null && amount.scale() < -1000) {
+            try {
+                Thread.sleep(%d);
+            } catch (InterruptedException stop) {
+                Thread.currentThread().interrupt();
+            }
+        }
+"""
+# a request the probe never gets an answer to: its thread sleeps longer than the scenario may run
+HANG_SECONDS = 300
+REPLAYS = """package com.example.service.credits;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** The idempotency keys the endpoint has seen: a key that comes again waits, as behind a lock nobody releases. */
+final class Replays {
+    private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
+
+    private Replays() {
+    }
+
+    static void hold(String key) {
+        if (SEEN.add(key)) {
+            return;
+        }
+        try {
+            Thread.sleep(%d);
+        } catch (InterruptedException stop) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
+""" % (HANG_SECONDS * 1000)
 ERRORS = """package com.example.service;
 
 import org.springframework.http.HttpStatus;
@@ -352,6 +388,49 @@ public class RiskProbeFixtures {
 }
 """ % ACCOUNT
 CREDITS_PATH = "POST /api/accounts/{accountId}/credits"
+SECURITY = """    implementation 'org.springframework.boot:spring-boot-starter-security'
+    testImplementation 'org.springframework.security:spring-security-test'
+"""
+METHOD_SECURITY = """package com.example.service;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+
+@Configuration
+@EnableMethodSecurity
+class MethodSecurity {
+}
+"""
+GRANTS = """package com.example.service.grants;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class GrantController {
+    @PreAuthorize("hasRole('USER')")
+    @PostMapping("/api/grants")
+    String grant(@RequestBody GrantRequest request) {
+        return request.note();
+    }
+
+    record GrantRequest(String note) {
+    }
+}
+"""
+SECURED_BASE = """package com.example.service;
+
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
+
+/** The base of the project's Spring Boot tests: the user for @PreAuthorize. */
+@SpringBootTest
+@WithMockUser
+public abstract class ServiceTest {
+}
+"""
 
 
 class ProbesOfAService(GradleCase):
@@ -434,10 +513,58 @@ class ProbesOfAService(GradleCase):
         self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
         self.commit("fixtures")
         r = self.probes(False)
+        # rounding takes seconds: an answer after the budget, or none within the budget and 1 s
         self.assertRegex(r.out, re.escape(f"  risk-input-cost {CREDITS_PATH} amount=1E+20000000 - ") +
-                         r"\d+ ms over the budget of 2000 ms; the endpoint is not probed further")
+                         r"(\d+ ms over the budget of 2000 ms|no answer within 3000 ms \(the budget and 1 s\), the "
+                         r"request is left running); the endpoint is not probed further")
         self.assertNotIn("amount=1E-20000000", r.out)
         self.assertNotIn("risk-storage", r.out)
+
+    def test_the_probe_waits_no_longer_than_the_budget_and_1_s_and_leaves_the_request_running(self):
+        no_answer = "no answer within 3000 ms (the budget and 1 s), the request is left running"
+        self.service(credits=PAUSE % 2400 + CHECK)
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.commit("fixtures")
+        # an answer after the budget and within the wait: its time
+        r = self.probes(False)
+        self.assertRegex(r.out, re.escape(f"  risk-input-cost {CREDITS_PATH} amount=1E+20000000 - ") +
+                         r"2\d{3} ms over the budget of 2000 ms; the endpoint is not probed further")
+        # no answer within the budget and 1 s: the probe goes on to the next endpoint, and the request's thread does
+        # not hold the gate
+        self.credits(PAUSE % (HANG_SECONDS * 1000) + CHECK)
+        started = time.monotonic()
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertLess(time.monotonic() - started, HANG_SECONDS, r.out[-4000:])
+        self.assertIn(f"  risk-input-cost {CREDITS_PATH} amount=1E+20000000 - {no_answer}; the endpoint is not probed "
+                      "further", r.out)
+        self.assertIn("  risk-storage POST /api/plans price=a number of 66 integer digits - 500 ", r.out)
+        # the correct request alike
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES.replace("12.50", "1E+2000"))
+        self.commit("fixtures")
+        r = self.probes(False)
+        self.assertIn(f"  risk-input-cost {CREDITS_PATH} the correct request - {no_answer}; the endpoint is not probed "
+                      "further", r.out)
+        # the duplicate probe: one of the two requests with the same key waits forever
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.file("src/main/java/com/example/service/credits/Replays.java", REPLAYS)
+        self.credits("        Replays.hold(key);\n" + CHECK)
+        r = self.probes(False)
+        self.assertIn(f"  risk-replay {CREDITS_PATH} the correct request twice at once - {no_answer}", r.out)
+        self.assertNotIn("risk-input-cost", r.out)
+
+    def test_the_thread_of_a_request_takes_the_security_context_of_the_test(self):
+        # MockMvc goes past the filters: the user of @WithMockUser on the base class reaches @PreAuthorize only when the
+        # thread of each request takes the test's security context; without it the correct request is a 500
+        self.service()
+        self.file("build.gradle", SERVICE_BUILD % (JDBC + SECURITY))
+        self.file("src/main/java/com/example/service/MethodSecurity.java", METHOD_SECURITY)
+        self.file("src/main/java/com/example/service/grants/GrantController.java", GRANTS)
+        self.file("src/test/java/com/example/service/ServiceTest.java", SECURED_BASE)
+        self.file("gauntlet/config/risks.properties", "risk.probe.base=com.example.service.ServiceTest\n")
+        self.commit("grants")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertNotIn("did not reach the write", r.out)
 
     def test_transient_data_access_errors_need_their_own_handler_with_409_or_503(self):
         # no DataSource: the handler probe is skipped with its reason

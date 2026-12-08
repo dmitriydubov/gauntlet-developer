@@ -59,6 +59,10 @@ class RiskCatalogue(unittest.TestCase):
         flat = re.sub(r"\s+", " ", self.text)
         self.assertIn("до записи которых проба не дошла", flat)
         self.assertIn("до `DataAccessException` включительно", flat)
+        # decision 15.4: the probe waits for an answer no longer than the budget and 1 s and leaves the thread running
+        for needle in ("Ответ проба ждёт не дольше бюджета и 1 с", "его поток (daemon) не прерывается",
+                       "поток запроса получает контекст безопасности теста", "до конца JVM гейта"):
+            self.assertIn(needle, flat)
 
 
 class OwnerExtension(unittest.TestCase):

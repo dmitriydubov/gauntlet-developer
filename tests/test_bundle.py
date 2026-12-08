@@ -398,6 +398,30 @@ class RevisionMarks(unittest.TestCase):
         wrong = {path: (int(new), sizes.get(path)) for path, _, new in table if sizes.get(path) != int(new)}
         self.assertEqual(wrong, {}, "changelog size vs manifest size")
 
+    def test_5_0_positioning(self):
+        # 5.0, contract item 10: no "не читая код"; the method names itself and says where it applies
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        for name, text in (("README.md", self.readme), ("gauntlet-method-universal.md", self.method),
+                           ("gauntlet/README.md", guide)):
+            self.assertNotIn("не читая код", text.split("\n", 1)[0], name)
+        self.assertNotIn("не читая код", self.readme.split("\n## Ревизии", 1)[0])
+        self.assertIn("Метод Gauntlet", self.method.split("\n", 1)[0])
+        lead = re.sub(r"\s+", " ", self.method.split("\n## ", 1)[0])
+        self.assertIn("Для Claude Code с ревизии 5.0 метод не применяется", lead)
+        self.assertIn("Для Antigravity (`gauntlet/adapters/antigravity/`) метод действует до ревизии адаптера", lead)
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", self.readme.split("\n## Ревизии", 1)[0]),
+                         ["Состав репозитория", "Как это работает", "Как запустить в новом проекте", "Статусы вендоров"])
+        head = re.sub(r"\s+", " ", self.readme.split("\n## Ревизии", 1)[0])
+        for needle in ("карточку задачи с критериями приёмки", "тест", "`CODEOWNERS`", "`refactor`",
+                       "Gherkin с мутацией значений", "Antigravity"):
+            self.assertIn(needle, head)
+        for phrase in ("Всё остальное делает агент", "«хорошесть» модели"):
+            self.assertNotIn(phrase, head)
+        section1 = re.sub(r"\s+", " ", guide.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("`gauntlet/prompts/task-card.md`", "`daily`", "CI", "`gauntlet/prompts/review.md`", "merge",
+                       "`GAUNTLET_MODE=refactor`", "Antigravity", "процессу 4.22"):
+            self.assertIn(needle, section1)
+
     def test_4_20_0_changelog_and_decisions_reflect_review_fixes(self):
         sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 4.20.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
         for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",

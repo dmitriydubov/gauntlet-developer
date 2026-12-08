@@ -62,7 +62,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (35454 байт)
+- `gauntlet/INSTALL.md` (35691 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
 - `gauntlet/REFACTOR.md` (5247 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (31473 байт)
+- `gauntlet/install.sh` (33449 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97928 байт)
@@ -2001,7 +2001,8 @@ hardener, reviewer и `checker` — она исполняет карточки �
 `.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`, `.github/CODEOWNERS` из
 `gauntlet/templates/CODEOWNERS` (владелец путей набора и агентов; если `CODEOWNERS` уже есть в `.github/`, в корне
 или в `docs/` — рядом с ним `CODEOWNERS.gauntlet.new`: слей строки в существующий файл и удали копию) и добавит
-`@gauntlet/RULES.md` в корневой `CLAUDE.md` (строку `@gauntlet/CLAUDE.md` набора 4.x заменит; существующие роли/workflow не перезаписывает: при отличиях создаёт `*.gauntlet.new`;
+`@gauntlet/RULES.md` первой строкой корневого `CLAUDE.md` — вне любого блока кода (строку `@gauntlet/CLAUDE.md` набора 4.x
+заменит на месте, действующий импорт вне блоков кода и фрагментов в обратных кавычках не повторит); существующие роли/workflow не перезаписывает: при отличиях создаёт `*.gauntlet.new`;
 просмотри новую штатную версию, слей её с пользовательскими правками и удали сгенерированную копию; проектные
 ограничения ролей вместо правки штатных ролей — в `gauntlet/config/role-policy.md`, его роли читают сами и он только
 ужесточает правила набора; публичные репозитории в облаке для сборки, которая читает только `publicRepositories`, —
@@ -25950,33 +25951,82 @@ fi
 rm -f "$rendered"
 # 5.0: every session loads the short rules of daily work, gauntlet/RULES.md; gauntlet/PROCESS.md is read by the refactor
 # mode through gauntlet/REFACTOR.md and by the Antigravity adapter. The 4.x import line is replaced in place, every other
-# line of the file stays as it is (bytes, line ends, order).
+# line of the file stays as it is (bytes, line ends, order); a file without the import gets it as its first line, which
+# lies outside any code block whatever the rest of the file holds.
 if [ -f CLAUDE.md ]; then
   python3 - <<'PY'
 import re
 OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"
-# Claude Code skips imports in fenced code blocks and code spans: only a line that is the import itself, outside a
-# fence, counts (trailing blanks allowed); a fence opened by ``` or ~~~ closes with the same character, as long or longer
+BOM = b"\xef\xbb\xbf"
+# Claude Code skips imports in fenced code blocks and code spans. As in CommonMark: a fence opens with ``` or ~~~ (a
+# backtick fence has no backtick in its info string), closes with the same character, as long or longer and nothing
+# after it, and an unclosed fence runs to the end of the file; a code span opens with a run of n backticks and closes
+# with the next run of exactly n inside the same paragraph (it may span lines); a run without its closer is text.
 FENCE = re.compile(rb"^ {0,3}(`{3,}|~{3,})")
+TICKS = re.compile(rb"`+")
 with open("CLAUDE.md", "rb") as f:
-    lines = f.read().splitlines(keepends=True)
-out, has_new, replaced = [], False, False
-fence = None
-for line in lines:
-    body = line.rstrip(b"\r\n")
-    opener = FENCE.match(body)
-    if fence is None and opener:
-        fence = opener.group(1)
-        out.append(line)
-        continue
-    if fence is not None:
-        closer = FENCE.match(body)
-        if closer and closer.group(1)[:1] == fence[:1] and len(closer.group(1)) >= len(fence) \
-                and not body[closer.end():].strip():
+    data = f.read()
+bom = BOM if data.startswith(BOM) else b""
+lines = data[len(bom):].splitlines(keepends=True)
+
+
+def fenced_lines(lines):
+    """Indexes of the lines that belong to a fenced code block, fences included."""
+    inside, fence = set(), None
+    for i, line in enumerate(lines):
+        body = line.rstrip(b"\r\n")
+        mark = FENCE.match(body)
+        if fence is None:
+            if mark and not (mark.group(1)[:1] == b"`" and b"`" in body[mark.end():]):
+                fence = mark.group(1)
+                inside.add(i)
+            continue
+        inside.add(i)
+        if mark and mark.group(1)[:1] == fence[:1] and len(mark.group(1)) >= len(fence) and not body[mark.end():].strip():
             fence = None
-        out.append(line)
-        continue
-    if body.rstrip(b" \t") in (OLD, NEW):
+    return inside
+
+
+def span_lines(lines, fenced):
+    """Indexes of the lines that lie wholly inside a code span opened on an earlier line of the same paragraph."""
+    inside, paragraph = set(), []
+
+    def close(paragraph):
+        text = b"".join(lines[i] for i in paragraph)
+        starts, offset = [], 0
+        for i in paragraph:
+            starts.append(offset)
+            offset += len(lines[i])
+        pos = 0
+        while True:
+            run = TICKS.search(text, pos)
+            if run is None:
+                return
+            closer = next((m for m in TICKS.finditer(text, run.end()) if len(m.group()) == len(run.group())), None)
+            if closer is None:
+                pos = run.end()
+                continue
+            for k, i in enumerate(paragraph):
+                if starts[k] >= run.end() and starts[k] + len(lines[i]) <= closer.start():
+                    inside.add(i)
+            pos = closer.end()
+
+    for i, line in enumerate(lines):
+        if i in fenced or not line.strip():
+            close(paragraph)
+            paragraph = []
+        else:
+            paragraph.append(i)
+    close(paragraph)
+    return inside
+
+
+fenced = fenced_lines(lines)
+code = fenced | span_lines(lines, fenced)
+out, has_new, replaced = [], False, False
+for i, line in enumerate(lines):
+    body = line.rstrip(b"\r\n")
+    if i not in code and body.rstrip(b" \t") in (OLD, NEW):
         body = body.rstrip(b" \t")
         replaced = replaced or body == OLD
         if has_new:                 # one import is enough: a second one, or the old one next to the new, goes
@@ -25985,17 +26035,16 @@ for line in lines:
         line = NEW + line[len(line.rstrip(b"\r\n")):]       # the line end stays, the trailing blanks go
     out.append(line)
 if not has_new:
-    if out and not out[-1].endswith(b"\n"):
-        out.append(b"\n")
-    out.append(b"\n" + NEW + b"\n")
+    eol = b"\r\n" if lines and lines[0].endswith(b"\r\n") else b"\n"
+    out = [NEW + eol] + ([eol] if out else []) + out
 with open("CLAUDE.md", "wb") as f:
-    f.write(b"".join(out))
+    f.write(bom + b"".join(out))
 if replaced:
     print("  updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)")
 elif has_new:
     print("  kept   CLAUDE.md (already imports gauntlet/RULES.md)")
 else:
-    print("  added  @gauntlet/RULES.md to CLAUDE.md")
+    print("  added  @gauntlet/RULES.md to CLAUDE.md (as its first line)")
 PY
 else
   printf '@gauntlet/RULES.md\n' > CLAUDE.md

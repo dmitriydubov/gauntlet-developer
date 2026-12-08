@@ -194,7 +194,7 @@ class BundleContainer(unittest.TestCase):
         self.assertNotIn("gauntlet/CLAUDE.md", self.manifest)
         self.assertNotIn("claudeMdExcludes", json.loads(kit.read(self.files[".claude/settings.json"])))
         upgrade = kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1].split("\n## ", 1)[0]
-        allowed = {"gauntlet/INSTALL.md": [upgrade, "(строку `@gauntlet/CLAUDE.md` набора 4.x заменит;"],
+        allowed = {"gauntlet/INSTALL.md": [upgrade, "вне любого блока кода (строку `@gauntlet/CLAUDE.md` набора 4.x"],
                    "gauntlet/install.sh": ["a 4.x line @gauntlet/CLAUDE.md is replaced in place",
                                            'OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"',
                                            'updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)'],
@@ -370,6 +370,11 @@ class BundleContainer(unittest.TestCase):
                        "`CLAUDE.md` модулей не меняются", "остаются регрессией", "`@gauntlet/RULES.md`", "`CODEOWNERS`",
                        "Облачные среды"):
             self.assertIn(needle, upgrade)
+
+    def test_install_names_the_import_as_the_first_line(self):
+        # contract 15.3
+        text = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]))
+        self.assertIn("`@gauntlet/RULES.md` первой строкой корневого `CLAUDE.md` — вне любого блока кода", text)
 
     def test_the_way_from_4_x_starts_with_step_0_under_the_guard_of_4_22(self):
         # contract 14.3

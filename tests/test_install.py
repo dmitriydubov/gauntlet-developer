@@ -162,10 +162,10 @@ class FreshInstall(InstallCase):
         p = self.project()
         kit.write(p.path("CLAUDE.md"), "# service\n")
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/RULES.md\n")
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n\n# service\n")
         p.restore_sources()
         self.assertEqual(p.install().code, 0)
-        self.assertEqual(kit.read(p.path("CLAUDE.md")), "# service\n\n@gauntlet/RULES.md\n")
+        self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n\n# service\n")
 
 class CodeOwners(InstallCase):
     """5.0, contract item 7: the owner's paths are guarded on GitHub by CODEOWNERS."""
@@ -490,18 +490,32 @@ class UpgradeFrom4(InstallCase):
             "no line end at the end": ("# s\n@gauntlet/CLAUDE.md", "# s\n@gauntlet/RULES.md"),
             "both lines": ("@gauntlet/RULES.md\nx\n@gauntlet/CLAUDE.md\n", "@gauntlet/RULES.md\nx\n"),
             "a mention is not the import": ("See `@gauntlet/CLAUDE.md` for the process.\n",
-                                            "See `@gauntlet/CLAUDE.md` for the process.\n\n@gauntlet/RULES.md\n"),
-            "no import yet, no line end": ("# s", "# s\n\n@gauntlet/RULES.md\n"),
+                                            "@gauntlet/RULES.md\n\nSee `@gauntlet/CLAUDE.md` for the process.\n"),
+            "no import yet, no line end": ("# s", "@gauntlet/RULES.md\n\n# s"),
             # contract 14.4: Claude Code skips imports in code spans and fenced code blocks
             "the old import with trailing blanks": ("# s\n@gauntlet/CLAUDE.md  \r\nx\n", "# s\n@gauntlet/RULES.md\r\nx\n"),
             "the new import only in a fenced block": ("```text\n@gauntlet/RULES.md\n```\n",
-                                                       "```text\n@gauntlet/RULES.md\n```\n\n@gauntlet/RULES.md\n"),
+                                                       "@gauntlet/RULES.md\n\n```text\n@gauntlet/RULES.md\n```\n"),
+            # contract 15.3: an unclosed fence runs to the end of the file - an import appended there would be dead
             "the old import only in a tilde fence, never closed": ("~~~\n@gauntlet/CLAUDE.md\n",
-                                                                    "~~~\n@gauntlet/CLAUDE.md\n\n@gauntlet/RULES.md\n"),
+                                                                    "@gauntlet/RULES.md\n\n~~~\n@gauntlet/CLAUDE.md\n"),
+            "a file that ends in an unclosed tilde fence": ("# s\n\n~~~\nnotes\n",
+                                                            "@gauntlet/RULES.md\n\n# s\n\n~~~\nnotes\n"),
+            "a multi-line code span holds the old import": ("Run ``\n@gauntlet/CLAUDE.md\n`` once.\n",
+                                                            "@gauntlet/RULES.md\n\nRun ``\n@gauntlet/CLAUDE.md\n`` once.\n"),
+            "a multi-line code span holds the new import": ("Run `\n@gauntlet/RULES.md\n` once.\n",
+                                                            "@gauntlet/RULES.md\n\nRun `\n@gauntlet/RULES.md\n` once.\n"),
+            "a span does not cross a blank line": ("A ` tick.\n\n@gauntlet/CLAUDE.md\n\nAnd ` another.\n",
+                                                   "A ` tick.\n\n@gauntlet/RULES.md\n\nAnd ` another.\n"),
+            "an unmatched backtick run is text": ("Use `` and `.\n@gauntlet/CLAUDE.md\n",
+                                                  "Use `` and `.\n@gauntlet/RULES.md\n"),
+            "a backtick fence with a backtick in its info string is text": ("``` a`b\n@gauntlet/CLAUDE.md\n",
+                                                                            "``` a`b\n@gauntlet/RULES.md\n"),
+            "line ends of the file and a byte order mark": ("\ufeff# s\r\n", "\ufeff@gauntlet/RULES.md\r\n\r\n# s\r\n"),
             "a shorter fence does not close a longer one": ("````\n```\n@gauntlet/CLAUDE.md\n````\n@gauntlet/CLAUDE.md\n",
                                                             "````\n```\n@gauntlet/CLAUDE.md\n````\n@gauntlet/RULES.md\n"),
             "an import in a code span": ("Load `@gauntlet/RULES.md` here.\n",
-                                         "Load `@gauntlet/RULES.md` here.\n\n@gauntlet/RULES.md\n"),
+                                         "@gauntlet/RULES.md\n\nLoad `@gauntlet/RULES.md` here.\n"),
             "after a closed fence the import counts": ("```\ncode\n```\n@gauntlet/CLAUDE.md\n",
                                                        "```\ncode\n```\n@gauntlet/RULES.md\n"),
         }
@@ -512,6 +526,13 @@ class UpgradeFrom4(InstallCase):
                     f.write(before.encode("utf-8"))
                 r = p.install()
                 self.assertEqual(r.code, 0, r)
+                with open(p.path("CLAUDE.md"), "rb") as f:
+                    self.assertEqual(f.read().decode("utf-8"), after)
+                # a second run adds nothing (contract 15.3)
+                p.restore_sources()
+                r = p.install()
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("kept   CLAUDE.md (already imports gauntlet/RULES.md)", r.out)
                 with open(p.path("CLAUDE.md"), "rb") as f:
                     self.assertEqual(f.read().decode("utf-8"), after)
 
@@ -1337,7 +1358,7 @@ class ReadmeInstallSteps(unittest.TestCase):
         r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.root, env=env)
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(os.path.join(self.root, "CLAUDE.md")),
-                         "# Service\n\nOur own notes.\n\n@gauntlet/RULES.md\n")
+                         "@gauntlet/RULES.md\n\n# Service\n\nOur own notes.\n")
         settings = json.loads(kit.read(os.path.join(self.root, ".claude", "settings.json")))
         self.assertIn(self.own_hook, [h for g in settings["hooks"]["PostToolUse"] for h in g["hooks"]])
         self.assertIn("Bash(make:*)", settings["permissions"]["allow"])

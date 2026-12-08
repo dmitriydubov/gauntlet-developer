@@ -111,7 +111,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (298332 байт)
-- `gauntlet/hooks/session_start.sh` (10333 байт)
+- `gauntlet/hooks/session_start.sh` (10755 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
 - `gauntlet/install.sh` (31414 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
@@ -22946,6 +22946,7 @@ fi
 # GAUNTLET_DOCKER=force enables the same start in non-Claude cloud VMs.
 docker_up() { timeout 5 docker info >/dev/null 2>&1; }
 docker_status=unavailable
+shim_up=0
 if docker_up; then
   docker_status=up
 elif pgrep -x dockerd >/dev/null 2>&1; then
@@ -22981,7 +22982,7 @@ if [ "$docker_status" = up ] && [ "${GAUNTLET_DOCKER:-on}" != "off" ] \
     setsid nohup python3 -I -B gauntlet/hooks/docker_pause_shim.py "$shim_sock" </dev/null >>/tmp/docker-pause-shim.log 2>&1 &
     for _ in 1 2 3 4 5 6; do shim_alive && break; sleep 0.5; done
   fi
-  shim_alive && docker_status="up (pause-shim: $shim_sock)"
+  shim_alive && docker_status="up (pause-shim: $shim_sock)" && shim_up=1
 fi
 
 # what to run when the merge base cannot be found (both modes)
@@ -22995,6 +22996,11 @@ if [ "$mode" = daily ]; then
   # the line of daily work; what the build cannot do without (the base branch, publicRepositories) is added to it
   daily="[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off (GAUNTLET_MODE=refactor turns them on)"
   [ "$public_written" = 1 ] || daily="$daily$public_part"
+  # The Stop hook hands the pause shim to its own Gradle (stop_gate.py); in daily work the session runs Gradle
+  # itself, so its commands get the address the same way - unless the owner set DOCKER_HOST
+  if [ "$shim_up" = 1 ] && [ -z "${DOCKER_HOST:-}" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+    printf 'export DOCKER_HOST=%q\n' "unix://$shim_sock" >> "$CLAUDE_ENV_FILE" 2>/dev/null || true
+  fi
   if reachable; then
     echo "$daily"
   else

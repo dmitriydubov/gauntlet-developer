@@ -8,6 +8,7 @@ does not read the mode: agy_hooks.py calls the guard, the Stop hook and session_
 """
 import json
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -193,7 +194,8 @@ class SessionStartByMode(unittest.TestCase):
 
     def start(self, mode, env_file=True, **extra):
         env = clean_env(PATH=self.python.path(), CLAUDE_PROJECT_DIR=self.clone, CLAUDE_CODE_REMOTE="true",
-                        GAUNTLET_DOCKER="off", PYTHONDONTWRITEBYTECODE="1", **extra)
+                        GAUNTLET_DOCKER="off", PYTHONDONTWRITEBYTECODE="1")
+        env.update(extra)
         if mode is not None:
             env["GAUNTLET_MODE"] = mode
         self.env_file = os.path.join(self.tmp, "env-file")
@@ -237,6 +239,35 @@ class SessionStartByMode(unittest.TestCase):
         self.assertTrue(line.startswith(DAILY_LINE + ". WARNING: cannot find the merge base of HEAD and origin/release"),
                         line)
         self.assertIn("git fetch origin +refs/heads/release:refs/remotes/origin/release", line)
+
+    def live_shim(self):
+        """Docker with CgroupDriver=none and a pause shim already listening (contract 14.7)."""
+        import socket
+        bin_dir = os.path.join(self.tmp, "docker-bin")
+        os.makedirs(bin_dir)
+        kit.write(os.path.join(bin_dir, "docker"), '#!/bin/sh\nif [ "$2" = "--format" ]; then echo none; else echo ok; fi\n')
+        os.chmod(os.path.join(bin_dir, "docker"), 0o755)
+        sock = os.path.join(tempfile.mkdtemp(prefix="shim-", dir="/tmp"), "pause shim.sock")
+        self.addCleanup(shutil.rmtree, os.path.dirname(sock), ignore_errors=True)
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(sock)
+        server.listen(1)
+        self.addCleanup(server.close)
+        return dict(PATH=bin_dir + os.pathsep + self.python.path(), GAUNTLET_DOCKER="on",
+                    GAUNTLET_DOCKER_SHIM_SOCK=sock), sock
+
+    def test_daily_hands_the_pause_shim_to_the_session_s_commands(self):
+        env, sock = self.live_shim()
+        line = self.start(None, **env)
+        self.assertTrue(line.startswith(DAILY_LINE), line)
+        exported = kit.read(self.env_file)
+        self.assertIn("export DOCKER_HOST=", exported)
+        r = subprocess.run(["bash", "-c", f". {shlex.quote(self.env_file)}; printf %s \"$DOCKER_HOST\""],
+                           stdout=subprocess.PIPE, text=True)
+        self.assertEqual(r.stdout, f"unix://{sock}")
+        # the owner's DOCKER_HOST stays the session's
+        self.start(None, DOCKER_HOST="tcp://docker.internal:2375", **env)
+        self.assertNotIn("DOCKER_HOST", kit.read(self.env_file))
 
     def test_refactor_is_the_4_22_status_with_the_mode_at_its_end(self):
         line = self.start("refactor")

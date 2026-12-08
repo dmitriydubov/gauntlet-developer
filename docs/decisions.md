@@ -4957,3 +4957,9 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   до любых изменений проекта. Логины Enterprise Managed Users имеют вид `логин_код`
   (https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication,
   «Shortcodes on GitHub.com»: `@IDP-USERNAME_SHORT-CODE`, пример `mona-cat_octo`). Тесты — `CodeOwners` в `test_install.py`.
+- **5.0.17. Адрес прокси паузы — командам сессии через `CLAUDE_ENV_FILE` (п. 14.7).** Тот же путь, что у
+  `GAUNTLET_SESSION_ID` и `publicRepositories`: файл исполняется перед каждой командой `Bash`
+  (https://code.claude.com/docs/en/hooks, «Persist environment variables»). Условие то же, что у Stop-хука: прокси
+  отвечает и `DOCKER_HOST` не задан — заданный владельцем адрес не перекрывается. Путь сокета экранируется
+  `printf %q`. Только в `daily`: в `refactor` Gradle гейта запускает Stop-хук, как в 4.22. Тест — `SessionStartByMode`
+  в `test_modes.py` с живым сокетом и подменой `docker`.

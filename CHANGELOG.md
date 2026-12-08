@@ -135,6 +135,10 @@
 - **14.6. Проверка `GAUNTLET_CODEOWNER`:** до правки `grep -x` проверял значение построчно — `@octo` с переводом
   строки и любым текстом после него проходил, а логин Enterprise Managed Users с `_` (`@mona-cat_octo`) отклонялся.
   Теперь значение целиком сверяется с шаблоном `@логин`, `@логин_код` или `@org/team`; другое — отказ до изменений.
+- **14.7. Docker-прокси паузы в `daily`:** до правки адрес прокси паузы контейнеров получал только Gradle Stop-хука
+  (`stop_gate.py`), а в `daily` Gradle запускает сама сессия — без `DOCKER_HOST`, и пауза контейнера при
+  `CgroupDriver=none` не работала. Теперь, когда прокси поднят, а `DOCKER_HOST` владельца не задан,
+  `session_start.sh` в `daily` пишет `export DOCKER_HOST=unix://<сокет>` в `CLAUDE_ENV_FILE`.
 
 ### Размеры затронутых файлов бандла
 
@@ -148,7 +152,7 @@
 | `gauntlet/RULES.md` | — | 7015 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
-| `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
+| `gauntlet/hooks/session_start.sh` | 8537 | 10755 |
 | `gauntlet/install.sh` | 25384 | 31414 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |

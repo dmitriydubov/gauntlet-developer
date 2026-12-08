@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Report.java` (5306 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (22407 байт)
+- `gauntlet/risks.md` (22586 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -161,7 +161,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (67279 байт)
+- `gauntlet/tools/risk_map.py` (67528 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -28465,8 +28465,8 @@ final class Shapes {
 
 ## risk-input-cost — цена разбора ввода
 
-- Триггер: `new BigDecimal(`, `BigInteger`, `Instant.parse`, `LocalDate.parse`, `Pattern.compile`; поля запросов
-  типа `BigDecimal` и коллекций.
+- Триггер: `new BigDecimal(` не от строкового литерала, `BigInteger`, `Instant.parse`, `LocalDate.parse`,
+  `Pattern.compile`; поля запросов типа `BigDecimal` и коллекций.
 - Закрытие: длина, порядок величины и размер ограничены до разбора; проба укладывается в бюджет.
 - Проба: `1E+20000000`, `1E-20000000`, коллекция из 10 000 элементов; ответ дольше `risk.probe.budgetMs`
   (по умолчанию 2000 мс) — провал.
@@ -28498,7 +28498,8 @@ final class Shapes {
 
 ## risk-replay — повтор
 
-- Триггер: имена с `idempotency`, `@RabbitListener`, `@KafkaListener`, `UNIQUE` в DDL.
+- Триггер: поле, параметр, метод, колонка или SQL с `idempotency` (имя типа или конструктора — не триггер),
+  `@RabbitListener`, `@KafkaListener`, `UNIQUE` в DDL.
 - Закрытие: повтор возвращает сохранённый результат при любом текущем состоянии ресурса; тест гонки двух одинаковых
   запросов.
 - Проба: проба дубля при бине `RiskProbeFixtures` — одно корректное тело уходит дважды параллельно, без 5xx.
@@ -46721,7 +46722,8 @@ SQL_RULES = (
 )
 CODE_RULES = (
     ("risk-storage", re.compile(annotation("Column") + r"\s*\((?:[^()]|\([^()]*\))*\b(?:length|precision)\s*=")),
-    ("risk-input-cost", re.compile(rf"\bnew\s+{QUALIFIER}BigDecimal\s*\(|\bBigInteger\b|"
+    # new BigDecimal("0.10"): the mask blanks a literal, and a blank first argument is a constant of the code
+    ("risk-input-cost", re.compile(rf"\bnew\s+{QUALIFIER}BigDecimal\s*\((?!\s*[),])|\bBigInteger\b|"
                                    r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|"
                                    r"YearMonth|Duration|Period)\.parse\s*\(|"
                                    r"\bPattern\.compile\s*\(")),
@@ -46730,7 +46732,8 @@ CODE_RULES = (
                               r"\.(?:min|max)\s*\(\s*(?:Comparator\b|[\w$.]+::|\([^()]*\)\s*->|[a-z][\w$]*\s*->)")),
     ("risk-race", re.compile(annotation("Version") + r"|\bversion\w*\s*\(\s*\)\s*[!=]=|"
                                                   r"[!=]=\s*[\w$.]*version\w*\s*\(\s*\)")),
-    ("risk-replay", re.compile(r"\b\w*[Ii]dempoten\w*|" + annotation("RabbitListener|KafkaListener"))),
+    # a field, a parameter or a call with the key; the name of a type or a constructor (IdempotentResponse) is not one
+    ("risk-replay", re.compile(r"\b(?![A-Z])\w*[Ii]dempoten\w*|" + annotation("RabbitListener|KafkaListener"))),
     ("risk-infra-errors", re.compile(annotation("ExceptionHandler|RestControllerAdvice|ControllerAdvice") + r"|"
                                      r"\b(?:RestClient|WebClient|RestTemplate|HttpClient)\b")),
     ("risk-time", re.compile(r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|Year|"

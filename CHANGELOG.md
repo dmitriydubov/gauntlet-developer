@@ -114,6 +114,12 @@
   этот путь попадал в таблицу `risk-census.md` и в описание PR. Теперь путь сценария записывается от каталога проекта
   (рабочий каталог тестовой JVM), например `src/acceptanceTest/resources/features/credits.feature:12`; файл вне
   проекта сохраняет свой путь.
+- **Ложные триггеры (`gauntlet/tools/risk_map.py`, `gauntlet/risks.md`; контракт, п. 2; решение 15.2; найдено
+  ретроспективой п. 10):** до правки `new BigDecimal("999999999999.99")` давал триггер `risk-input-cost`, хотя
+  строковый литерал — константа кода, а не разбор ввода. Имя типа `IdempotentResponse`, его конструктор и вызовы его
+  статических методов давали триггеры `risk-replay`. Теперь `new BigDecimal(` со строковым литералом первым
+  аргументом — не триггер. Триггер `risk-replay` — поле, параметр, метод, колонка или SQL с `idempotency`; имя типа с
+  заглавной буквы (класс, запись, аннотация, конструктор) — нет.
 
 ### Размеры затронутых файлов бандла
 
@@ -142,11 +148,11 @@
 | `gauntlet/risk/probe/Report.java` | — | 5306 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 22407 |
+| `gauntlet/risks.md` | — | 22586 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 67279 |
+| `gauntlet/tools/risk_map.py` | — | 67528 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

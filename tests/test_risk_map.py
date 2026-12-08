@@ -139,6 +139,27 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
                           (7, "поле запроса CreditRequest.tags: List<String>", "decl"),
                           (10, "new BigDecimal(", "java")])
 
+    def test_input_cost_skips_a_decimal_made_of_a_string_literal(self):
+        # a literal is a constant of the code, not the input of a request: the text after it still is
+        self.repo.java("Rates", """
+            import java.math.BigDecimal;
+
+            class Rates {
+                static final BigDecimal MAX = new BigDecimal("999999999999.99");
+                static final BigDecimal TAX = new java.math.BigDecimal( "0.20" , java.math.MathContext.DECIMAL64);
+
+                BigDecimal parsed(String text) {
+                    return new BigDecimal(text);
+                }
+
+                BigDecimal joined(String text) {
+                    return new BigDecimal("1" + text);
+                }
+            }
+            """)
+        found = self.change("risk-input-cost")
+        self.assertEqual([(t["line"], t["trigger"]) for t in found], [(10, "new BigDecimal("), (14, "new BigDecimal(")])
+
     def test_order(self):
         self.repo.java("Picker", """
             import java.util.Comparator;
@@ -218,6 +239,25 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
         self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
                          [("Listener.java", 4, "@KafkaListener"), ("Listener.java", 5, "idempotencyKey"),
                           ("schema.sql", 1, "UNIQUE")])
+
+    def test_replay_skips_the_name_of_a_type_or_a_constructor(self):
+        # the trigger is a field, a parameter, a column or SQL with the idempotency key, not a type named after it
+        self.repo.java("IdempotentResponse", """
+            final class IdempotentResponse {
+                private final String idempotencyKey;
+
+                private IdempotentResponse(String idempotencyKey) {
+                    this.idempotencyKey = idempotencyKey;
+                }
+
+                static IdempotentResponse of(String key) {
+                    return new IdempotentResponse(key);
+                }
+            }
+            """)
+        found = self.change("risk-replay")
+        self.assertEqual([(t["line"], t["trigger"]) for t in found],
+                         [(4, "idempotencyKey"), (6, "idempotencyKey"), (7, "idempotencyKey")])
 
     def test_infra_errors(self):
         self.repo.java("Errors", """
@@ -426,7 +466,7 @@ class WhatTheMapLooksAt(Case):
     def test_the_order_is_deterministic(self):
         for name in ("Zeta", "Alpha", "Mid"):
             self.repo.java(name, f"class {name} {{\n    Object a = java.time.Instant.now();\n"
-                                 f"    Object b = new java.math.BigDecimal(\"1\");\n}}\n")
+                                 f"    Object b = new java.math.BigDecimal(System.getProperty(\"n\"));\n}}\n")
         self.repo.commit()
         first = self.repo.map("--base", self.base)
         second = self.repo.map("--base", self.base)

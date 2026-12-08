@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
-- `gauntlet/REFACTOR.md` (5823 байт)
+- `gauntlet/REFACTOR.md` (6697 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8728 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
@@ -3564,16 +3564,21 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    выживших «до» — `./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите (в фоне) или отчёт PIT ночного
    прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из
    `build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета (`mutatedClass`).
+4. Долг рисков — `python3 gauntlet/tools/risk_map.py --all` (триггеры классов `gauntlet/risks.md` во всём коде) и
+   `riskCensus` с `riskProbes` при `scope=all` из того же прогона: незакрытые триггеры и находки проб.
 
-Составь список нарушений: гейт, файл, правило, число.
+Составь список нарушений: гейт или класс риска, файл, правило, число.
 
 ## 3. Порядок
 
 1. Архитектура: циклы пакетов и обратные рёбра (`architecture.properties`).
-2. Размер и сложность: Checkstyle, PMD, CRAP.
-3. Дубли: CPD (`DRY gate`).
-4. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
-5. Документация и имена: `README.md` модулей, `docs/`, правило 15.
+2. Классы риска: `risk-infra-errors`, `risk-storage`, `risk-atomicity`, `risk-race`, `risk-order`, далее остальные.
+   Триггер закрывает тест с меткой на нынешнее поведение или отказ с причиной; находка пробы и край, который не
+   закрыть без смены поведения, — владельцу по разделу 4.
+3. Размер и сложность: Checkstyle, PMD, CRAP.
+4. Дубли: CPD (`DRY gate`).
+5. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
+6. Документация и имена: `README.md` модулей, `docs/`, правило 15.
 
 Следующий вид долга — после того, как предыдущий в выбранном пакете закрыт или описан владельцу.
 
@@ -3593,6 +3598,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 | Гейт | До | После |
 |---|---:|---:|
 | Архитектура (циклы, обратные рёбра) | | |
+| Классы риска (незакрытые триггеры, находки проб) | | |
 | Checkstyle | | |
 | PMD | | |
 | CRAP | | |

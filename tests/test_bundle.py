@@ -380,11 +380,20 @@ class BundleContainer(unittest.TestCase):
                        "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
                        "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",
-                       "остановись и опиши владельцу", "| Гейт | До | После |"):
+                       "остановись и опиши владельцу", "| Гейт | До | После |",
+                       # 5.1, contract item 8: the risk debt of all the code and the order of the classes
+                       "`python3 gauntlet/tools/risk_map.py --all`", "`riskCensus` с `riskProbes` при `scope=all`",
+                       "гейт или класс риска", "тест с меткой на нынешнее поведение или отказ с причиной",
+                       "находка пробы и край, который не закрыть без смены поведения, — владельцу по разделу 4",
+                       "| Классы риска (незакрытые триггеры, находки проб) | | |"):
             self.assertIn(needle, flat)
-        order = [flat.index(word) for word in ("1. Архитектура", "2. Размер и сложность", "3. Дубли",
-                                               "4. Выжившие мутанты", "5. Документация и имена")]
+        order = [flat.index(word) for word in ("1. Архитектура", "2. Классы риска", "3. Размер и сложность", "4. Дубли",
+                                               "5. Выжившие мутанты", "6. Документация и имена")]
         self.assertEqual(order, sorted(order))
+        classes = [flat.index(f"`{name}`") for name in ("risk-infra-errors", "risk-storage", "risk-atomicity",
+                                                         "risk-race", "risk-order")]
+        self.assertEqual(classes, sorted(classes))
+        self.assertLess(classes[-1], flat.index("далее остальные"))
         # the status line the mode prints is the one REFACTOR.md expects
         self.assertIn('mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"',
                       kit.read(self.files["gauntlet/hooks/session_start.sh"]))

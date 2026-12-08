@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 95)
+        self.assertEqual(len(self.manifest), 96)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):
@@ -291,6 +291,27 @@ class BundleContainer(unittest.TestCase):
                        "PR, открытый от вашего имени", "обходом администратора"):
             self.assertIn(needle, flat)
         self.assertIn("gauntlet/templates/CODEOWNERS", self.manifest)
+
+    def test_refactor_process_fits_6000_characters_and_names_the_mode_the_debt_the_order_and_the_bounds(self):
+        # 5.0, contract item 8
+        text = kit.read(self.files["gauntlet/REFACTOR.md"])
+        self.assertLessEqual(len(text), 6000)
+        flat = re.sub(r"\s+", " ", text)
+        self.assertEqual(re.findall(r"(?m)^## (.+)$", text),
+                         ["1. Включение", "2. Источник долга", "3. Порядок", "4. Границы PR", "5. Описание PR"])
+        for needle in ("`GAUNTLET_MODE=refactor`", "`<repo> refactor`", "`GAUNTLET_MODE=refactor claude`",
+                       "mode: refactor; process: gauntlet/REFACTOR.md", "шаги 1, 5–8",
+                       "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
+                       "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
+                       "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",
+                       "остановись и опиши владельцу", "| Гейт | До | После |"):
+            self.assertIn(needle, flat)
+        order = [flat.index(word) for word in ("1. Архитектура", "2. Размер и сложность", "3. Дубли",
+                                               "4. Выжившие мутанты", "5. Документация и имена")]
+        self.assertEqual(order, sorted(order))
+        # the status line the mode prints is the one REFACTOR.md expects
+        self.assertIn('mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"',
+                      kit.read(self.files["gauntlet/hooks/session_start.sh"]))
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

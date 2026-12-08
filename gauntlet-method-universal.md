@@ -926,12 +926,17 @@ fail-closed и сверяются каждую ночь в `gauntlet parity`, а
 
 ```
 gauntlet/
-  CLAUDE.md               ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI), импортируется корневым CLAUDE.md
+  RULES.md                правила ежедневной работы Claude Code (5.0, ≤ 6 000 символов), импортируется корневым CLAUDE.md
+  REFACTOR.md             режим refactor (5.0): включение, источник долга, порядок, границы PR
+  CLAUDE.md               ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI);
+                          режим refactor и Antigravity
+  prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
+  templates/              task-card.md, pr-body.md, CODEOWNERS
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур, документация модуля и диагностики гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (выборка через rg/grep)
   README.md               как это выглядит для человека, гейты, три слоя защиты, установка, ограничения
   INSTALL.md              что делает Claude в первой сессии, чтобы вживить набор в проект
-  install.sh              переносит claude/ → .claude/, ci/ → workflow, добавляет @gauntlet/CLAUDE.md
+  install.sh              переносит claude/ → .claude/, ci/ → workflow, ставит CODEOWNERS, добавляет @gauntlet/RULES.md
   subagents.md            правило тщательности, приёмка отчётов, формат отчёта, карточки сабагентов и их маршрут —
                           общее для всех вендоров
   run.sh                  единственная точка входа гейтов в новом стеке (в эталоне Java — gauntlet.gradle + модули в gradle/*.gradle)
@@ -1076,6 +1081,12 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при `start` и в `install.sh`
      корневые файлы адаптера в корень проекта не ставятся — их копирует сам владелец из `project/` своим PR (`cp` +
      `agy_hooks.py verify`).
+   - Файлы 5.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/task-card.md`, `prompts/review.md`,
+     `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
+     `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
+     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе 3 `RULES.md` — из конфигов стека.
+     `mode.sh` и проверка режима в `session_start.sh` (`--mode`) переносятся как есть; шаблон `CODEOWNERS` — по
+     `HUMAN_OWNED` адаптированного `guard.py` (файлы CI платформы владельца вместо workflow GitHub).
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,

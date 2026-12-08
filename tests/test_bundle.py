@@ -343,6 +343,18 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
 
+    def test_the_start_protocol_moves_every_file_of_5_0(self):
+        # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest
+        method = kit.read(kit.METHOD)
+        step1 = method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0]
+        new = sorted(path for path in self.manifest if re.fullmatch(
+            r"gauntlet/(RULES\.md|REFACTOR\.md|hooks/mode\.sh|prompts/[^/]+|templates/(CODEOWNERS|task-card\.md|pr-body\.md))",
+            path))
+        self.assertEqual(len(new), 8, new)
+        for path in new:
+            self.assertIn(f"`{path[len('gauntlet/'):]}`", step1, path)
+        self.assertIn("на `gauntlet/run.sh`", re.sub(r"\s+", " ", step1))
+
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()
                           if p.startswith("gauntlet/tools/") and p.endswith(".java") and sz >= 85_000}

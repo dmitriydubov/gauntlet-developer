@@ -391,6 +391,20 @@ class BundleContainer(unittest.TestCase):
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
         self.assertLess(upgrade.index("kit_update.py --old"), upgrade.index("bash gauntlet/install.sh`"))
 
+    def test_start_ends_in_daily_for_claude_code_and_in_scan_for_antigravity(self):
+        # contract 15.4: the session line of daily is the installed state of Claude Code
+        method = kit.read(kit.METHOD)
+        step3 = re.sub(r"\s+", " ", method.split("**Шаг 3. Установка в той же ветке.**", 1)[1].split("### 8.2.", 1)[0])
+        self.assertIn("После мержа пользователь Claude Code переходит к работе по карточке задачи (`daily`", step3)
+        self.assertIn("пользователь Antigravity — в `scan`", step3)
+        scan = re.sub(r"\s+", " ", method.split("### 8.2.", 1)[1].split("### 8.3.", 1)[0])
+        check = scan.split("**Проверка установки**", 1)[1].split(" 6. ", 1)[0]
+        line = ("[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off "
+                "(GAUNTLET_MODE=refactor turns them on)")
+        self.assertIn(line, check)
+        self.assertIn(line, kit.read(self.files["gauntlet/hooks/session_start.sh"]))
+        self.assertIn("в Antigravity — `guard: on; stop hook: on`", check)
+
     def test_the_start_protocol_moves_every_file_of_5_0(self):
         # contract 14.5: the files of 5.0 in the list of step 1 of section 8.1, checked against the manifest
         method = kit.read(kit.METHOD)

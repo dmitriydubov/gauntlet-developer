@@ -1189,8 +1189,10 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 набора и отчёте вместе с доказательствами `project.*`, отдельной `gate.java.*`, `./gradlew --version` и
 `gauntletInfo`. Просмотреть diff манифестов: обновлений зависимостей приложения быть не должно. Затем push и
 один PR с отчётом о генерации и установке: что сгенерировано, умолчания, что не удалось проверить в этой
-среде, результат первого прогона. Отдельной сессии установки нет. После мержа —
-`scan`. `INSTALL.md` остаётся для подключения новых модулей.
+среде, результат первого прогона. Отдельной сессии установки нет. После мержа пользователь Claude Code
+переходит к работе по карточке задачи (`daily`: карточку готовит старшая модель по `gauntlet/prompts/task-card.md`,
+сессия работает по `gauntlet/RULES.md`), пользователь Antigravity — в `scan`. `INSTALL.md` остаётся для подключения
+новых модулей.
 
 ### 8.2. `scan` — контекст и инструкция по настройке
 
@@ -1245,8 +1247,10 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    CODEOWNERS на `gauntlet/`, `.claude/`, `CLAUDE.md` при наличии.
 4. **Закладки с промптами**: `https://claude.ai/code?repositories=<owner>/<repo>&prompt=<текст>` для
    типовых запусков (новая задача от основной ветки, разбор инцидента, продолжение шага плана).
-5. **Проверка установки**: новая сессия от основной ветки печатает `guard: on; stop hook: on`, гейты
-   `gauntletFast` зелёные на текущем коде.
+5. **Проверка установки**: новая сессия от основной ветки печатает в Claude Code строку `daily` — `[gauntlet]
+   daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off (GAUNTLET_MODE=refactor
+   turns them on)` (с `GAUNTLET_MODE=refactor` — `guard: on; stop hook: on`), в Antigravity — `guard: on; stop hook:
+   on`; гейты `gauntletFast` зелёные на текущем коде.
 6. **Известные ловушки контура** (из скана и из опыта): окончания строк (CRLF в репозитории против LF у
    инструментов записи), rate limit реестров (повторы с паузой), single-branch/shallow клоны и
    merge-base, вложенные классы и глобы исключений, мутанты на логирующих методах, тесты с ожиданиями без

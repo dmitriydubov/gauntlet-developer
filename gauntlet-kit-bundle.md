@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10755 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (31963 байт)
+- `gauntlet/install.sh` (32109 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
@@ -25419,7 +25419,10 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py; do
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py \
+                gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
+                gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
+                gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -25431,7 +25434,6 @@ owner_re='^@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?((_[A-Za-z0-9]+)|(/[A-Za-z0-9.
 if [ -n "$codeowner" ] && ! [[ $codeowner =~ $owner_re ]]; then
   echo "GAUNTLET_CODEOWNER=$codeowner is not a GitHub @user or @org/team. Nothing was changed." >&2; exit 1
 fi
-[ -f gauntlet/templates/CODEOWNERS ] || { echo "gauntlet/templates/CODEOWNERS is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 # A listed build that is not there is refused, not warned about: the hooks would watch a directory where nothing
 # changes and let every stop pass without Gradle, while CI fails the same commit.
 missing=

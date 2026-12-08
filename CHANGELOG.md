@@ -156,6 +156,10 @@
   `CODEOWNERS` набора, не проверив, где лежит каталог: при `docs/` — ссылке на каталог вне проекта — удалялся чужой
   файл. Теперь до удаления настоящий путь каталога (`pwd -P`) сверяется с корнем проекта; вне проекта — отказ без
   удаления.
+- **14.12. Комплектность установки:** до правки `install.sh` проверял до записи настроек только файлы 4.x и шаблон
+  `CODEOWNERS`; без `mode.sh` или `RULES.md` он ставил хуки, которые падают, и подключение пустого файла. Теперь
+  `hooks/mode.sh`, `hooks/session_start.sh`, `RULES.md`, `REFACTOR.md`, `prompts/*` и шаблоны 5.0 — в списке
+  обязательных; без любого из них — отказ без изменений.
 
 ### Размеры затронутых файлов бандла
 
@@ -170,7 +174,7 @@
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10755 |
-| `gauntlet/install.sh` | 25384 | 31963 |
+| `gauntlet/install.sh` | 25384 | 32109 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |

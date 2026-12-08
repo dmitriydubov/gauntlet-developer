@@ -146,6 +146,18 @@ class FreshInstall(InstallCase):
         self.assertTrue(os.path.isdir(p.path("gauntlet/claude")))
         self.assertFalse(os.path.exists(p.path(".github")))
 
+    def test_a_missing_file_of_5_0_is_refused_before_any_change(self):
+        # contract 14.12: the hooks call mode.sh, the root CLAUDE.md imports RULES.md - without them the settings
+        # would be live and broken
+        for rel in ("gauntlet/hooks/mode.sh", "gauntlet/hooks/session_start.sh", "gauntlet/RULES.md",
+                    "gauntlet/REFACTOR.md", "gauntlet/prompts/task-card.md", "gauntlet/prompts/review.md",
+                    "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md", "gauntlet/templates/CODEOWNERS"):
+            with self.subTest(missing=rel):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                os.remove(p.path(rel))
+                r = p.install()
+                self.assert_refused_before_any_change(p, r, f"{rel} is missing - incomplete kit unpack? Nothing was changed.")
+
     def test_claude_md_import_is_appended_once(self):
         p = self.project()
         kit.write(p.path("CLAUDE.md"), "# service\n")

@@ -492,22 +492,15 @@ class WholeGauntlet(GradleCase):
 
 
 class WithoutGherkin(GradleCase):
-    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - no feature, no glue, no copied
-    template, only the empty features directory with a .gitkeep the install creates; Cucumber stays what the kit's
-    acceptanceTest configuration declares, as in 4.x (contract 14.10). The kit's tasks do not change: the acceptance
-    and the scenario mutation are skipped and name why; a missing directory stays an error."""
+    """5.0, contract item 3: a new project in Claude Code gets no Gherkin acceptance - only the empty features directory
+    with a .gitkeep the install session creates (what install.sh leaves is checked in InstallOnAProject, contract 15.7);
+    Cucumber stays what the kit's acceptanceTest configuration declares, as in 4.x (contract 14.10). The kit's tasks do
+    not change: the acceptance and the scenario mutation are skipped and name why; a missing directory stays an error."""
 
     def without_gherkin(self):
         self.project(example=False)
         self.file(FEATURES + ".gitkeep", "")
         self.commit("empty features directory")
-        # what the install guarantees, read from the project and its Gradle configuration
-        acceptance = os.path.join(self.lab, "src/acceptanceTest")
-        found = sorted(os.path.relpath(os.path.join(d, n), acceptance) for d, _, ns in os.walk(acceptance) for n in ns)
-        self.assertEqual(found, ["resources/features/.gitkeep"])
-        self.assertEqual([p for p in glob.glob(os.path.join(self.lab, "**", "*"), recursive=True)
-                          if os.path.basename(p) in ("CucumberSpringConfiguration.java", "example_discount.feature")
-                          and not p.startswith(os.path.join(self.lab, "gauntlet") + os.sep)], [])
         r = self.gradle("dependencies", "--configuration", "acceptanceTestRuntimeClasspath")
         self.assert_build(r, True)
         for artifact in ("io.cucumber:cucumber-java", "io.cucumber:cucumber-junit-platform-engine"):
@@ -541,8 +534,7 @@ class InstallOnAProject(GradleCase):
     """5.0, contract item 9: install.sh of this kit on a copy of a project that ran the 4.x kit, then the fast gate."""
 
     def test_the_5_0_install_leaves_the_fast_gate_green(self):
-        self.project(example=False)
-        self.file(FEATURES + ".gitkeep", "")
+        self.project(example=False)                         # the test creates no features directory itself
         self.file("CLAUDE.md", "# lab\n\nModules: root.\n@gauntlet/CLAUDE.md\n")
         # the sources install.sh moves into place, as a kit unpack leaves them
         staged = kit.copy_kit(os.path.join(self.tmp, "staged"))
@@ -553,9 +545,15 @@ class InstallOnAProject(GradleCase):
         env["GAUNTLET_CODEOWNER"] = "@lab-owner"
         r = kit.run(["bash", "gauntlet/install.sh"], cwd=self.lab, env=env)
         self.assertEqual(r.code, 0, r)
+        # contract 15.7: install.sh copies no feature, no glue and no acceptance template into the project
+        self.assertFalse(os.path.exists(os.path.join(self.lab, "src/acceptanceTest")))
+        self.assertEqual([p for p in glob.glob(os.path.join(self.lab, "**", "*"), recursive=True)
+                          if p.endswith((".feature", "CucumberSpringConfiguration.java", "Steps.java"))
+                          and not p.startswith(os.path.join(self.lab, "gauntlet") + os.sep)], [])
         self.assertEqual(kit.read(os.path.join(self.lab, "CLAUDE.md")), "# lab\n\nModules: root.\n@gauntlet/RULES.md\n")
         self.assertIn("/gauntlet/ @lab-owner\n", kit.read(os.path.join(self.lab, ".github/CODEOWNERS")))
         self.assertFalse(os.path.exists(os.path.join(self.lab, "gauntlet/claude")))
+        self.file(FEATURES + ".gitkeep", "")              # INSTALL.md, step 5: the install session creates it
         self.commit("install the gauntlet 5.0")
         r = self.gradle("gauntletFast", "-Pgauntlet.scope=all")
         self.assert_build(r, True)

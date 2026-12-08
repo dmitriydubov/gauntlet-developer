@@ -56,7 +56,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8835 байт)
 - `.claude/agents/hardener.md` (8284 байт)
-- `.claude/agents/reviewer.md` (17988 байт)
+- `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4334 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (206562 байт)
 - `gauntlet/REFACTOR.md` (5823 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (7188 байт)
+- `gauntlet/RULES.md` (8728 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -116,8 +116,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (117236 байт)
 - `gauntlet/install.sh` (36019 байт)
-- `gauntlet/prompts/review.md` (4376 байт)
-- `gauntlet/prompts/task-card.md` (3677 байт)
+- `gauntlet/prompts/review.md` (5788 байт)
+- `gauntlet/prompts/task-card.md` (4338 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5213 байт)
 - `gauntlet/risk/probe/Endpoints.java` (4183 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4024 байт)
@@ -132,8 +132,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (1490 байт)
-- `gauntlet/templates/task-card.md` (2671 байт)
+- `gauntlet/templates/pr-body.md` (2046 байт)
+- `gauntlet/templates/task-card.md` (3672 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -507,12 +507,23 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
     code did not use before (a new annotation, listener, transaction, scheduler, client) or touches more than 5 files
     is misclassified - a `major` finding of type «правило»: the pre-check of the higher class was skipped
     (`gauntlet/subagents.md`, item 2.6).
+12. **Risk classes of the map** (`gauntlet/risks.md`): the map of the change is
+    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>` (`--module <module>` from
+    the root of a multi-module repository), the waivers are the lines of `risk-waivers.txt` (`risk.waivers` in
+    `gauntlet.properties`), the census is the `riskCensus` table of the gate log. A verdict on every class of the
+    map: «закрыт» when a test tagged with the class checks its edge (the observable outcome of the input or failure
+    the catalogue names, not only the execution of the line), otherwise «не закрыт» - a `major` «дефект». A verdict
+    on every waiver: «принят» when the class's edge does not apply to the trigger, otherwise «отклонён» - a `major`
+    «дефект» that needs a tagged test. The classes without a trace in the code (`gauntlet/risks.md`) get a verdict
+    each, on a line of their own.
 
 ## Output (exactly this shape)
 ```
 VERDICT: APPROVED | CHANGES REQUESTED
 1. [blocker|major|minor] [дефект|правило] path/File.java:123 «<verbatim line>» - problem - risk - expected correction
 2. ...
+Риски: <класс> <path>:<line> - закрыт <test> | не закрыт | отказ принят | отказ отклонён; … («нет» - пустая карта)
+Без следа в коде: <класс> - <verdict>; …
 Осмотрено: файлы диффа N из M — <path>, <path>, …
 Residual risks: <what — why (нет доступа: what you tried | вне карточки | исчерпан бюджет) — what it risks>
 ```
@@ -4141,7 +4152,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ## 2. Готово
 
 Задача готова, когда выполнено всё:
-1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4.
+1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4, каждый класс карты рисков — по разделу 5.
 2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
    `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
    дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
@@ -4192,7 +4203,19 @@ PR не мержи: мерж — решение владельца.
   попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче.
 - Удалённый или изменённый тест и сценарий — строка с причиной в описании PR.
 
-## 5. Вопросы владельцу
+## 5. Классы риска
+
+Каталог — `gauntlet/risks.md`: края, которых нет в карточке, но которые ломают сервис (сумма длиннее колонки,
+«первая» строка при равном времени, ошибка БД в ответе 500).
+1. До PR запусти `python3 gauntlet/tools/risk_map.py`: карта рисков диффа — класс, `файл:строка`, триггер.
+2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
+   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>`. Отказ — только когда край
+   класса к триггеру не относится; ревьюер даёт вердикт по каждому.
+3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов) и `riskProbes` (граничные входы
+   эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или тест, а не карту.
+4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только владелец.
+
+## 6. Вопросы владельцу
 
 Только бизнес-развилки, которые не решают карточка, документы и код: нумерованным списком, у каждого — варианты и
 рекомендация. Технические решения принимай сам и пиши в описание PR.
@@ -26565,7 +26588,12 @@ NEXT
      правка конфигов и порогов. Удалённые тесты и сценарии — `git diff --diff-filter=D --name-only <база>...HEAD`;
      изменённые assert — `git diff <база>...HEAD` по тестам и фичам. Каждое удаление и ослабление должно иметь
      причину в описании PR.
-4. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
+4. Классы риска (`gauntlet/risks.md`): карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>`, отказы —
+   `risk-waivers.txt`, перепись — таблица `riskCensus` в описании PR. По каждому классу карты — вердикт: «закрыт»,
+   если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое из каталога, а не только
+   выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к триггеру не относится,
+   иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
+5. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
    `CLAUDE.md`, workflow, `CODEOWNERS`, файлы других агентов).
 
 ## Форма результата
@@ -26576,12 +26604,21 @@ NEXT
 |---|---|---|
 | AC-1 | выполнен / не выполнен / частично | `файл:строка`, тест, вывод команды |
 
+### Классы риска
+
+| Класс | Триггер или отказ | Вердикт | Доказательство |
+|---|---|---|---|
+| `risk-…` | `файл:строка` или строка отказа | закрыт / не закрыт / отказ принят / отклонён | тест, `файл:строка` |
+
+Классы без следа в коде: <класс — вердикт и доказательство>.
+
 ### Дефекты
 
 Каждый дефект — класс, место, сценарий и ожидаемое поведение:
 
 - `blocker` — неверное поведение критерия, потеря или порча данных, денег, нарушение безопасности, обход проверок;
-- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта эндпоинта, критерий без теста;
+- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта эндпоинта, критерий без теста, класс
+  карты рисков не закрыт, отказ отклонён;
 - `minor` — читаемость, имена, документация, мелкие несоответствия правилам.
 
 Формат: `<класс>` `файл:строка` — сценарий: <шаги> — сейчас: <что происходит> — ожидается: <что должно быть>.
@@ -26623,10 +26660,14 @@ NEXT
    Допущение без источника не попадает в карточку.
 4. Определи класс риска: низкий, средний, высокий — по деньгам, времени, конкурентности, транзакциям, контракту
    существующих эндпоинтов и объёму правок.
-5. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
+5. Перечисли классы `gauntlet/risks.md`, которые создаст изменение: запусти `python3 gauntlet/tools/risk_map.py --all`,
+   возьми строки файлов, которые задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
+   критерий приёмки с тестом с меткой `@Tag("risk-<класс>")` или «не применимо» с причиной. Отдельно ответь на классы
+   без следа в коде. Это раздел «Риски» карточки.
+6. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
    списком, у каждого варианты и рекомендация. Технические решения принимай сам и записывай в карточку. Вопросов нет —
    так и скажи и переходи к карточке.
-6. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
+7. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
    вопросов нет.
 
 ## Запрещено
@@ -29273,6 +29314,16 @@ public class CucumberSpringConfiguration {
 - Локально: `./gradlew gauntletFast` — <зелёный / красный>, <время>, коммит `<sha>`.
 - CI `gauntlet`: <ссылка на прогон> — <результат>.
 
+## Риски
+
+Таблица `riskCensus` из `build/gauntlet/risk/risk-census.md` (класс, триггер, тест или отказ, статус):
+
+<таблица>
+
+- `riskProbes`: <итоговая строка; находки — `build/gauntlet/risk/probe/report/probes.md`>.
+- Отказы, отклонённые ревьюером: <класс `путь:строка` — почему> или «нет».
+- Закрыто до ревью, по меткам и отказам: <строка `python3 gauntlet/tools/risk_map.py --metric`>.
+
 ## Удалённые и изменённые тесты и сценарии
 
 | Файл | Что изменено | Причина |
@@ -29349,6 +29400,19 @@ public class CucumberSpringConfiguration {
 | AC | Требование | Как проверить | Тест |
 |---|---|---|---|
 | AC-n | <требование к коду> | <сценарий проверки> | <модульный или интеграционный> |
+
+## Риски
+
+Классы `gauntlet/risks.md`, которые создаст изменение: строки затрагиваемых файлов в выводе
+`python3 gauntlet/tools/risk_map.py --all` и триггеры, которые появятся с правкой. Каждому классу — критерий
+приёмки с тестом с меткой класса или «не применимо» с причиной (строка `risk-waivers.txt`).
+
+| Класс | Где | Критерий приёмки | Тест или отказ |
+|---|---|---|---|
+| `risk-<класс>` | `<путь:строка>` | AC-n: <вход или сбой> → <исход> | `@Tag("risk-<класс>")` / не применимо: <причина> |
+
+Классы без следа в коде: последовательность операций — <критерий или почему не возникает>; чужой ресурс — <…>;
+ПДн в логах — <…>.
 
 ## Проверки готовности
 

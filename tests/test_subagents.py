@@ -230,6 +230,23 @@ class RoleFormats(unittest.TestCase):
         self.assertIn("verbatim quote", final)
         self.assert_core_has_card("4.2")
 
+    def test_the_reviewer_gives_a_verdict_on_every_risk_class_of_the_map_and_every_waiver(self):
+        # 5.1, contract item 6 and answer 14.4: the classes of gauntlet/risks.md the map of the change names, the
+        # waivers of risk-waivers.txt and the classes without a trace in the code each get a verdict
+        reviewer = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
+        for needle in ("12. **Risk classes of the map** (`gauntlet/risks.md`)",
+                       '`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>`',
+                       "`risk-waivers.txt`", "the `riskCensus` table of the gate log", "A verdict on every class of the map",
+                       "not only the execution of the line", "otherwise «не закрыт» - a `major` «дефект»",
+                       "A verdict on every waiver", "otherwise «отклонён» - a `major` «дефект» that needs a tagged test",
+                       "The classes without a trace in the code"):
+            self.assertIn(needle, reviewer)
+        shape = first_fence(chapter(os.path.join(AGENTS, "reviewer.md"), OUTPUT)) or ""
+        self.assertRegex(shape, r"(?m)^Риски: <класс> <path>:<line> - закрыт <test> \| не закрыт \| отказ принят \| "
+                                r"отказ отклонён; ")
+        self.assertRegex(shape, r"(?m)^Без следа в коде: <класс> - <verdict>; …$")
+        self.assertLess(shape.index("Риски:"), shape.index("Осмотрено:"))
+
 
 class Route(unittest.TestCase):
     """subagents.route: one list of values in the core (section 5), in gauntlet.properties and in the method."""

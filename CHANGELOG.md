@@ -71,17 +71,32 @@
   `riskCensus: waiver`. Класс с `risk.<класс>.off=<причина>` в `gauntlet/config/risks.properties` карта и перепись
   называют с причиной и числом непроверенных триггеров и в проверку не берут; ключ без причины или с неизвестным
   классом — ошибка карты.
+- **Карточка, правила, ревью, описание PR (`gauntlet/templates/task-card.md`, `gauntlet/prompts/task-card.md`,
+  `gauntlet/RULES.md`, `gauntlet/prompts/review.md`, `gauntlet/templates/pr-body.md`, `.claude/agents/reviewer.md`;
+  контракт, п. 6; ответ 14.4):** до правок классов риска не было ни в карточке, ни в правилах, ни в ревью. Теперь
+  старшая модель пишет раздел карточки «Риски»: классы `risks.md`, которые создаст изменение (строки затрагиваемых
+  файлов в выводе `risk_map.py --all` и будущие триггеры), на каждый — критерий приёмки с тестом с меткой или «не
+  применимо» с причиной, отдельно — классы без следа в коде. В `RULES.md` — раздел 5 «Классы риска»: карта до PR, тест
+  с меткой или отказ на каждый класс, `riskCensus` и `riskProbes` в `gauntletFast`; «Вопросы владельцу» стали
+  разделом 6. Промпт ревью и роль `reviewer` дают вердикт по каждому классу карты («закрыт» или «не закрыт») и каждому
+  отказу («принят» или «отклонён»); незакрытый класс и отклонённый отказ — `major`, классы без следа в коде — отдельно.
+  Форма ответа роли получила строки `Риски:` и `Без следа в коде:`. Шаблон описания PR — раздел «Риски»: таблица
+  `risk-census.md`, итог `riskProbes`, отклонённые отказы и метрика.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
+| `.claude/agents/reviewer.md` | 17988 | 19203 |
+| `gauntlet/RULES.md` | 7188 | 8728 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
 | `gauntlet/config/risks.properties` | — | 1626 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 18339 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |
 | `gauntlet/install.sh` | 35947 | 36019 |
+| `gauntlet/prompts/review.md` | 4376 | 5788 |
+| `gauntlet/prompts/task-card.md` | 3677 | 4338 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5213 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4024 |
@@ -92,6 +107,8 @@
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
 | `gauntlet/risks.md` | — | 21087 |
+| `gauntlet/templates/pr-body.md` | 1490 | 2046 |
+| `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
 | `gauntlet/tools/risk_map.py` | — | 60137 |
 

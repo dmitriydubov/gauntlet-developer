@@ -295,55 +295,59 @@ class CodeOwners(InstallCase):
 
 
 class KitUpdate(InstallCase):
-    """Contract 15.1: an installed 4.22 kit goes to this revision by kit_update.py and install.sh; what the project
-    made its own stays (the user's hook, project lines of the kit's files, the module overlay)."""
+    """Contracts 15.1, 16.1-16.3: a project with the kit 4.22 installed goes to this revision by kit_update.py
+    (--stage, --apply) and install.sh; what the project made its own stays (the user's hook, project lines of the
+    kit's files, roles and workflow, the module overlay), the stock roles of 4.22 are replaced in place."""
 
+    # the files of 4.22 as its bundle shipped them (tests/fixtures/kit-4.22.0); the rest of the installed kit is this
+    # revision's, so the update leaves it as it is
+    FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-4.22.0")
     FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
-                 "gauntlet/tools/kit_update.py")
+                 "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
     KIT_NEW = "scope=changed\n"
     KIT_OLD = "scope=changed\n# 4.22: a line the new revision dropped\n"
-    REF_OLD = "# Gauntlet: справочник\n"
+    AGY_LINE = '        ("shared", "read_file", {"Path": os.path.join(project, "gauntlet/CLAUDE.md")}, "allow"),\n'
+    AGY_OWN = '        ("shared", "read_file", {"Path": os.path.join(project, "docs/orders/README.md")}, "allow"),\n'
+    SOURCES_LINE = "задаются в `gauntlet/CLAUDE.md` («Предметная область»): `<module>/CLAUDE.md` и каталог документов проекта"
+    SOURCES_OWN = SOURCES_LINE.replace("и каталог документов проекта", "и каталог `docs/orders/`; и каталог документов проекта")
 
     def setUp(self):
         super().setUp()
         self.new = kit.kit()
-        # the bundle of the installed revision: this kit without the files of 5.0, with 4.22's hooks and older lines
         self.old = os.path.join(self.tmp.name, "old")
         shutil.copytree(self.new, self.old, ignore=shutil.ignore_patterns("__pycache__"))
         for rel in self.FIVE_ZERO:
             path = os.path.join(self.old, rel)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
-        # contract 15.2: 4.22 named the process file gauntlet/CLAUDE.md and referred to it by that name
-        shutil.move(os.path.join(self.old, "gauntlet/PROCESS.md"), os.path.join(self.old, "gauntlet/CLAUDE.md"))
-        for d, _, names in os.walk(self.old):
+        for d, _, names in os.walk(self.FIXTURE):
             for n in names:
-                path = os.path.join(d, n)
-                text = kit.read(path)
-                if "gauntlet/PROCESS.md" in text:
-                    kit.write(path, text.replace("gauntlet/PROCESS.md", "gauntlet/CLAUDE.md"))
-        kit.write(os.path.join(self.old, ".claude/settings.json"), json.dumps(UpgradeFrom4.settings_of_4_22(self), indent=2))
-        self.edit(os.path.join(self.old, "gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_OLD)
-        reference = os.path.join(self.old, "gauntlet/REFERENCE.md")
-        first, rest = kit.read(reference).split("\n", 1)
-        kit.write(reference, self.REF_OLD + rest)
-        # the project as 4.22's install.sh left it
+                rel = os.path.relpath(os.path.join(d, n), self.FIXTURE)
+                os.makedirs(os.path.dirname(os.path.join(self.old, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(d, n), os.path.join(self.old, rel))
+        # the project as 4.22 left it, with what rvl-online made its own: two guarded builds, a module overlay, the
+        # domain sources, lines next to the renamed name, a path filter and an environment in the workflow, a hook
         self.root = os.path.join(self.tmp.name, "project")
-        shutil.copytree(os.path.join(self.old, "gauntlet"), os.path.join(self.root, "gauntlet"))
-        shutil.copytree(os.path.join(self.old, ".claude"), os.path.join(self.root, ".claude"))
-        shutil.copytree(os.path.join(self.old, ".github"), os.path.join(self.root, ".github"))
+        for top in ("gauntlet", ".claude", ".github"):
+            shutil.copytree(os.path.join(self.old, top), os.path.join(self.root, top))
         kit.write(self.path("CLAUDE.md"), "# Сервис заказов\n\n@gauntlet/CLAUDE.md\n")
-        kit.write(self.path("build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
+        for module in ("orders", "payments"):
+            kit.write(self.path(f"{module}/build.gradle"), 'apply from: "../gauntlet/gauntlet.gradle"\n')
         settings = json.loads(kit.read(self.path(".claude/settings.json")))
         settings["hooks"].setdefault("PostToolUse", []).append({"matcher": "Write", "hooks": [hook("./format.sh")]})
         kit.write(self.path(".claude/settings.json"), json.dumps(settings, indent=2))
-        # the project's own lines in the kit's files and a module overlay
         self.edit(self.path("gauntlet/CLAUDE.md"), "<каталог документов проекта, например `project_docs/*.pdf`; заполняется при установке>",
                   "`docs/orders/*.pdf`")
         self.edit(self.path("gauntlet/REFERENCE.md"), "## 4. Источники документации\n",
                   "## 4. Источники документации\n\nПроект: контур заказов.\n")
+        self.edit(self.path("gauntlet/SOURCES.md"), self.SOURCES_LINE, self.SOURCES_OWN)
+        self.edit(self.path("gauntlet/adapters/antigravity/agy_hooks.py"), self.AGY_LINE, self.AGY_LINE + self.AGY_OWN)
         self.edit(self.path("gauntlet/config/gauntlet.properties"), "crap.threshold=8\n", "crap.threshold=6\n")
+        self.edit(self.path("gauntlet/config/gauntlet.properties"), "\nmodule=\n", "\nmodule=orders,payments\n")
         kit.write(self.path("gauntlet/config/orders/gauntlet.properties"), "pit.threads=2\n")
+        self.edit(self.path(".github/workflows/gauntlet.yml"), "name: gauntlet\n\non:\n  pull_request:\n",
+                  "name: gauntlet\n\nenv:\n  ORG_GRADLE_PROJECT_publicRepositories: 'true'\n\non:\n  pull_request:\n"
+                  "    paths: ['orders/**', 'payments/**', 'gauntlet/**']\n")
 
     def path(self, rel):
         return os.path.join(self.root, rel)
@@ -387,14 +391,33 @@ class KitUpdate(InstallCase):
         self.assertIn({"matcher": "Write", "hooks": [hook("./format.sh")]}, settings["hooks"]["PostToolUse"])
         commands = [h["command"] for g in settings["hooks"]["PreToolUse"] for h in g["hooks"]]
         self.assertEqual(commands, [GUARD, REPORT_CHECK_HOOK])
-        reference = kit.read(self.path("gauntlet/REFERENCE.md"))
-        self.assertIn("Проект: контур заказов.", reference)                         # the project's line
-        self.assertEqual(reference.split("\n", 1)[0], kit.read(os.path.join(self.new, "gauntlet/REFERENCE.md")).split("\n", 1)[0])
+        # contract 16.3: the exact outcome on the files of 4.22 - each changed file merged, nothing in conflict
+        for line in ("  merged gauntlet/REFERENCE.md", "  merged gauntlet/SOURCES.md",
+                     "  merged gauntlet/adapters/antigravity/agy_hooks.py", "  merged gauntlet/config/gauntlet.properties",
+                     "  merged gauntlet/ci/gauntlet.yml", "  known  .github/workflows/gauntlet.yml (install.sh replaces it "
+                     "in place)"):
+            self.assertIn(line, update.out)
+        for role in ("specifier", "hardener", "reviewer", "checker"):
+            self.assertIn(f"  staged gauntlet/claude/agents/{role}.md (.claude/agents/{role}.md is the stock version of the "
+                          f"installed kit)", update.out)
+            self.assertIn(f"  updated .claude/agents/{role}.md", r.out)
+        self.assertNotIn("conflict", update.out)
+        # the project's lines, with the renamed file spelled as this revision spells it
+        self.assertIn("Проект: контур заказов.", kit.read(self.path("gauntlet/REFERENCE.md")))
+        sources = kit.read(self.path("gauntlet/SOURCES.md"))
+        self.assertIn(self.SOURCES_OWN.replace("gauntlet/CLAUDE.md", "gauntlet/PROCESS.md"), sources)
+        agy = kit.read(self.path("gauntlet/adapters/antigravity/agy_hooks.py"))
+        self.assertIn(self.AGY_LINE.replace("gauntlet/CLAUDE.md", "gauntlet/PROCESS.md") + self.AGY_OWN, agy)
+        for rel in ("gauntlet/REFERENCE.md", "gauntlet/SOURCES.md", "gauntlet/adapters/antigravity/agy_hooks.py",
+                    "gauntlet/config/gauntlet.properties"):
+            self.assertNotIn("gauntlet/CLAUDE.md", kit.read(self.path(rel)), rel)
         properties = kit.read(self.path("gauntlet/config/gauntlet.properties"))
         self.assertIn("crap.threshold=6\n", properties)
-        self.assertIn(self.KIT_NEW, properties)
-        self.assertNotIn("4.22: a line the new revision dropped", properties)
+        self.assertIn("\nmodule=orders,payments\n", properties)
         self.assertEqual(kit.read(self.path("gauntlet/config/orders/gauntlet.properties")), "pit.threads=2\n")
+        workflow = kit.read(self.path(".github/workflows/gauntlet.yml"))
+        self.assertIn("    paths: ['orders/**', 'payments/**', 'gauntlet/**']\n", workflow)
+        self.assertIn("  ORG_GRADLE_PROJECT_publicRepositories: 'true'\n", workflow)
         # contract 15.2: the project's lines of the 4.x process file are merged into gauntlet/PROCESS.md; the old file
         # stays for the owner, who moves its project parts to RULES.md and deletes it
         self.assertIn("`docs/orders/*.pdf`", kit.read(self.path("gauntlet/PROCESS.md")))
@@ -434,7 +457,9 @@ class KitUpdate(InstallCase):
     def test_a_conflict_is_staged_with_markers_and_applied_once_resolved(self):
         # contract 16.1: a real conflict of content: --stage changes nothing and names the stage and the next command;
         # the owner resolves it in the stage, --apply refuses while a marker is left and then moves the stage in
-        self.edit(self.path("gauntlet/config/gauntlet.properties"), self.KIT_OLD, self.KIT_NEW + "# the project's line\n")
+        # the installed revision had a line the new one dropped, and the project rewrote the same line
+        self.edit(os.path.join(self.old, "gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_OLD)
+        self.edit(self.path("gauntlet/config/gauntlet.properties"), self.KIT_NEW, self.KIT_NEW + "# the project's line\n")
         before = self.tree()
         staged = self.stage()
         self.assertEqual(staged.code, 1, staged)

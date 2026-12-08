@@ -62,7 +62,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (35691 байт)
+- `gauntlet/INSTALL.md` (36347 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
 - `gauntlet/REFACTOR.md` (5823 байт)
@@ -144,7 +144,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (8939 байт)
+- `gauntlet/tools/kit_update.py` (13657 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48288 байт)
@@ -2056,16 +2056,21 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   1. Распакуй во временные каталоги вне репозитория новый бандл (`<tmp>/new`) и бандл установленной ревизии
      (`<tmp>/old`) — `gauntlet-kit-bundle.md` из `gauntlet-developer` на коммите этой ревизии; её называет PR прежней
      установки. Распаковщик и `chmod` — по шапке бандла.
-  2. `python3 <tmp>/new/gauntlet/tools/kit_update.py --old <tmp>/old --new <tmp>/new --project .`: роли, настройки и
-     workflow ложатся в `gauntlet/claude/` и `gauntlet/ci/`, файл `gauntlet/`, равный файлу прежнего бандла,
-     заменяется, изменённый проектом — сливается трёхсторонне; оверлеи `gauntlet/config/<module>/` и существующий
-     `gauntlet/RULES.md` не пишутся. При конфликте скрипт отказывает со списком файлов, в проекте ничего не меняется.
-     Файлы, которых нет в новом бандле, он перечисляет, а не удаляет.
-  3. `GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` из терминала или из сессии облачной среды с
+  2. `python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new <tmp>/new --project .`
+     готовит обновление в `<tmp>/stage` и ничего не меняет в проекте: роли, настройки и workflow — в
+     `gauntlet/claude/` и `gauntlet/ci/`, файл `gauntlet/`, равный файлу прежнего бандла, заменяется, изменённый
+     проектом — сливается трёхсторонне (строки, где набор только переименовал `gauntlet/CLAUDE.md` в
+     `gauntlet/PROCESS.md`, конфликта не дают); оверлеи `gauntlet/config/<module>/` и существующий `gauntlet/RULES.md`
+     не пишутся. Конфликт скрипт кладёт в каталог этапа с маркерами git и называет файлы и следующую команду. Файлы,
+     которых нет в новом бандле, он перечисляет, а не удаляет.
+  3. Разреши маркеры в файлах `<tmp>/stage/files/…`, затем `python3 <tmp>/new/gauntlet/tools/kit_update.py --apply
+     <tmp>/stage --project .`: перенос в проект; пока маркер остался или файл проекта изменился после `--stage` —
+     отказ без изменений.
+  4. `GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  4. Закоммить и запушь.
+  5. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области,
   проектные правки правил — перенеси в `gauntlet/RULES.md` (разделы 1 и 3; шаг 7); прежний текст — `git show
@@ -37716,25 +37721,31 @@ final class GherkinVerdict {
 #!/usr/bin/env python3
 """Updates an installed gauntlet kit to a new revision without overwriting what the project made its own.
 
-Run it from the new bundle, unpacked into a temporary directory outside the repository:
+Two steps, run from the new bundle unpacked into a temporary directory outside the repository:
 
-    python3 <tmp>/new/gauntlet/tools/kit_update.py --old <unpacked bundle of the installed revision> \
-        --new <tmp>/new --project <repository>
+    python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <unpacked bundle of the installed
+        revision> --new <tmp>/new --project <repository>
+    python3 <tmp>/new/gauntlet/tools/kit_update.py --apply <tmp>/stage --project <repository>
 
-For every file of the new bundle:
-- .claude/settings.json and .claude/agents/* go to gauntlet/claude/..., .github/workflows/* to gauntlet/ci/...:
+--stage writes the whole update into the stage directory and changes nothing in the project. For every file of the
+new bundle:
+- .claude/settings.json and .claude/agents/* are staged as gauntlet/claude/..., .github/workflows/* as gauntlet/ci/...:
   install.sh merges them into the project afterwards; the root CLAUDE.md of the bundle is a template and is not
-  copied (install.sh edits the project's import line);
+  staged (install.sh edits the project's import line);
 - a file under gauntlet/ that equals the file of the old bundle is replaced; one the project changed is merged three
-  ways (base: the old bundle, ours: the project, theirs: the new bundle); a conflict refuses the whole update;
+  ways (base: the old bundle, ours: the project, theirs: the new bundle). Before the merge the files a revision
+  renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
+- a conflict is staged with git's conflict markers and listed: resolve the markers in the stage directory;
 - project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md.
-Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
-
-Everything is prepared in a temporary directory first; the project changes only when no file conflicts.
+--apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
+project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
 """
 import argparse
+import hashlib
+import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -37744,6 +37755,9 @@ import tempfile
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
 NEVER_WRITTEN = ("gauntlet/RULES.md",)
+PLAN = "plan.json"
+FILES = "files"
+MARKER = re.compile(rb"^(?:<{7}|>{7}|\|{7})(?: |$)|^={7}$", re.M)
 
 
 def files(root):
@@ -37761,6 +37775,10 @@ def read(root, rel):
         return None
     with open(path, "rb") as f:
         return f.read()
+
+
+def sha(data):
+    return None if data is None else hashlib.sha256(data).hexdigest()
 
 
 def target_of(rel):
@@ -37789,8 +37807,15 @@ def through_link(project, rel):
     return False
 
 
+def renamed_text(data):
+    """The text with the names of renamed files as the new revision spells them."""
+    for new, old in RENAMED.items():
+        data = data.replace(old.encode(), new.encode())
+    return data
+
+
 def merge(base, ours, theirs, rel, work):
-    """Three-way merge with git merge-file; returns the merged bytes, or None on a conflict."""
+    """Three-way merge with git merge-file: (merged bytes, conflict?)."""
     paths = []
     for name, data in (("ours", ours), ("base", base), ("theirs", theirs)):
         path = os.path.join(work, "merge-" + name)
@@ -37801,25 +37826,59 @@ def merge(base, ours, theirs, rel, work):
                         *paths], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if r.returncode < 0 or r.returncode > 127:
         sys.exit(f"git merge-file failed on {rel}: {r.stderr.decode(errors='replace').strip()}")
-    return r.stdout if r.returncode == 0 else None
+    return r.stdout, r.returncode != 0
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--old", required=True, help="unpacked bundle of the installed revision")
-    ap.add_argument("--new", required=True, help="unpacked bundle of the new revision")
-    ap.add_argument("--project", required=True, help="the repository with the installed kit")
-    args = ap.parse_args()
-    old, new, project = (os.path.abspath(p) for p in (args.old, args.new, args.project))
+def decide(rel, old, new, project, work):
+    """What --stage does with one file of the new bundle: (target, data or None, mode, ours_rel, note, conflict)."""
+    target = target_of(rel)
+    theirs = read(new, rel)
+    mode = stat.S_IMODE(os.stat(os.path.join(new, rel)).st_mode)
+    ours_rel = target
+    if not os.path.lexists(os.path.join(project, target)) and RENAMED.get(target):
+        ours_rel = RENAMED[target]
+    ours = read(project, ours_rel)
+    if target in NEVER_WRITTEN and ours is not None:
+        return target, None, mode, ours_rel, "kept   {} (the project's)", False
+    if ours is not None:
+        mode = stat.S_IMODE(os.stat(os.path.join(project, ours_rel)).st_mode)
+    base = read(old, rel)
+    if base is None and ours_rel != target:
+        base = read(old, ours_rel)
+    via = f" (from {ours_rel})" if ours_rel != target else ""
+    if ours is None:
+        return target, theirs, mode, ours_rel, "added  {}", False
+    if ours == theirs and ours_rel == target:
+        return target, None, mode, ours_rel, "kept   {} (already current)", False
+    if target.startswith(("gauntlet/claude/", "gauntlet/ci/")) or ours == base:
+        return target, theirs, mode, ours_rel, "replaced {}" + via, False
+    if base is None:                            # the project has its own file where the installed kit had none
+        base = b""
+    base, ours = renamed_text(base), renamed_text(ours)
+    if ours == base or ours == theirs:
+        return target, theirs, mode, ours_rel, "replaced {}" + via + " (the project changed only renamed names)", False
+    merged, conflict = merge(base, ours, theirs, target, work)
+    if conflict:
+        return target, merged, mode, ours_rel, "conflict {}: resolve the markers in the stage", True
+    return target, merged, mode, ours_rel, "merged {}" + via, False
+
+
+def stage(args):
+    old, new, project, stage_dir = (os.path.abspath(p) for p in (args.old, args.new, args.project, args.stage))
     for name, root in (("--old", old), ("--new", new)):
         if not os.path.isfile(os.path.join(root, "gauntlet", "install.sh")):
             sys.exit(f"{name} {root}: not an unpacked bundle (no gauntlet/install.sh). Nothing was changed.")
     if not os.path.isdir(os.path.join(project, "gauntlet")):
         sys.exit(f"--project {project}: no installed kit (no gauntlet/). Nothing was changed.")
+    if os.path.realpath(stage_dir).startswith(os.path.realpath(project) + os.sep):
+        sys.exit(f"--stage {stage_dir}: inside the project; stage outside the repository. Nothing was changed.")
+    if os.path.exists(stage_dir) and (not os.path.isdir(stage_dir) or os.listdir(stage_dir)):
+        sys.exit(f"--stage {stage_dir}: exists and is not empty; give a new directory. Nothing was changed.")
     if shutil.which("git") is None:
         sys.exit("git is not on PATH (kit_update.py merges with git merge-file). Nothing was changed.")
 
-    plan, report, conflicts = [], [], []        # plan: (target, bytes, mode)
+    plan = {"project": project, "files": [], "skipped": [], "gone": []}
+    report, conflicts, refused = [], [], []
     work = tempfile.mkdtemp(prefix="gauntlet-kit-update-")
     try:
         for rel in files(new):
@@ -37827,79 +37886,119 @@ def main():
             if target is None:
                 report.append(f"  skipped {rel} (the root CLAUDE.md is the project's; install.sh edits its import)")
                 continue
-            theirs = read(new, rel)
-            mode = stat.S_IMODE(os.stat(os.path.join(new, rel)).st_mode)
             if through_link(project, target):
-                conflicts.append(f"{target}: lies behind a symbolic link")
+                refused.append(f"{target}: lies behind a symbolic link")
                 continue
             if module_overlay(target):
                 report.append(f"  kept   {target} (a module overlay is the project's)")
                 continue
-            ours_rel = target
-            if not os.path.lexists(os.path.join(project, target)) and RENAMED.get(target):
-                ours_rel = RENAMED[target]
-            ours = read(project, ours_rel)
-            if target in NEVER_WRITTEN and ours is not None:
-                report.append(f"  kept   {target} (the project's)")
+            if os.path.lexists(os.path.join(project, target)) and not os.path.isfile(os.path.join(project, target)):
+                refused.append(f"{target}: not a regular file")
                 continue
-            if os.path.lexists(os.path.join(project, ours_rel)) and ours is None:
-                conflicts.append(f"{ours_rel}: not a regular file")
+            target, data, mode, ours_rel, note, conflict = decide(rel, old, new, project, work)
+            report.append("  " + note.format(target))
+            if data is None:
                 continue
-            if ours is not None:
-                mode = stat.S_IMODE(os.stat(os.path.join(project, ours_rel)).st_mode)
-            base = read(old, rel)
-            if base is None and ours_rel != target:
-                base = read(old, ours_rel)
-            if ours is None:
-                plan.append((target, theirs, mode))
-                report.append(f"  added  {target}")
-            elif ours == theirs and ours_rel == target:
-                report.append(f"  kept   {target} (already current)")
-            elif target.startswith(("gauntlet/claude/", "gauntlet/ci/")) or ours == base:
-                plan.append((target, theirs, mode))
-                report.append(f"  replaced {target}" + (f" (was {ours_rel})" if ours_rel != target else ""))
-            elif base is None:
-                conflicts.append(f"{target}: the project has its own file, the installed kit had none")
-            else:
-                merged = merge(base, ours, theirs, target, work)
-                if merged is None:
-                    conflicts.append(f"{target}: the project's changes conflict with the new kit")
-                else:
-                    plan.append((target, merged, mode))
-                    report.append(f"  merged {target}" + (f" (from {ours_rel})" if ours_rel != target else ""))
-        if conflicts:
-            print("kit_update.py refused - nothing was changed:", file=sys.stderr)
-            for c in conflicts:
-                print("  conflict " + c, file=sys.stderr)
-            print("Resolve them in the project (or take the project's lines out of these files) and run again.",
-                  file=sys.stderr)
-            return 1
-        # everything is decided: stage the new contents next to their targets, then move them into place
-        staged = []
-        for target, data, mode in plan:
-            path = os.path.join(project, target)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            tmp = path + ".gauntlet-update"
-            with open(tmp, "wb") as f:
+            os.makedirs(os.path.dirname(os.path.join(stage_dir, FILES, target)), exist_ok=True)
+            with open(os.path.join(stage_dir, FILES, target), "wb") as f:
                 f.write(data)
-            os.chmod(tmp, mode)
-            staged.append((tmp, path))
-        for tmp, path in staged:
-            os.replace(tmp, path)
+            plan["files"].append({"path": target, "mode": mode, "conflict": conflict, "ours": ours_rel,
+                                  "ours_sha256": sha(read(project, ours_rel))})
+            if conflict:
+                conflicts.append(target)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-
+    if refused:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        print("kit_update.py --stage refused - nothing was staged or changed:", file=sys.stderr)
+        for line in refused:
+            print("  " + line, file=sys.stderr)
+        return 1
+    renamed_from = set(RENAMED.values())
+    plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
+                    and os.path.lexists(os.path.join(project, rel))]
+    os.makedirs(stage_dir, exist_ok=True)
+    with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8") as f:
+        json.dump(plan, f, indent=2, ensure_ascii=False)
+        f.write("\n")
     for line in report:
         print(line)
-    renamed_from = {v for v in RENAMED.values()}
-    gone = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
-            and os.path.lexists(os.path.join(project, rel))]
-    if gone:
+    if plan["gone"]:
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
-        for rel in gone:
+        for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
-    print("Next: bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and GAUNTLET_STOP_HOOK=off).")
+    apply_cmd = (f"python3 {os.path.abspath(__file__)} --apply {stage_dir} --project {project}")
+    if conflicts:
+        print(f"Staged in {stage_dir} with {len(conflicts)} conflict(s); the project was not changed. Resolve the "
+              f"markers in:", file=sys.stderr)
+        for target in conflicts:
+            print(f"  {os.path.join(stage_dir, FILES, target)}", file=sys.stderr)
+        print(f"then run: {apply_cmd}", file=sys.stderr)
+        return 1
+    print(f"Staged in {stage_dir}; the project was not changed. Next: {apply_cmd}")
     return 0
+
+
+def apply(args):
+    stage_dir, project = os.path.abspath(args.apply), os.path.abspath(args.project)
+    try:
+        with open(os.path.join(stage_dir, PLAN), encoding="utf-8") as f:
+            plan = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit(f"--apply {stage_dir}: no stage of kit_update.py --stage ({e}). Nothing was changed.")
+    if os.path.realpath(plan["project"]) != os.path.realpath(project):
+        sys.exit(f"--apply {stage_dir}: staged for {plan['project']}, not for {project}. Nothing was changed.")
+    problems = []
+    for entry in plan["files"]:
+        target = entry["path"]
+        staged = read(os.path.join(stage_dir, FILES), target)
+        if staged is None:
+            problems.append(f"{target}: missing from the stage")
+        elif entry["conflict"] and MARKER.search(staged):
+            problems.append(f"{target}: conflict markers are left in {os.path.join(stage_dir, FILES, target)}")
+        if sha(read(project, entry["ours"])) != entry["ours_sha256"]:
+            problems.append(f"{entry['ours']}: changed in the project since --stage; stage again")
+        if through_link(project, target):
+            problems.append(f"{target}: lies behind a symbolic link")
+    if problems:
+        print("kit_update.py --apply refused - nothing was changed:", file=sys.stderr)
+        for line in problems:
+            print("  " + line, file=sys.stderr)
+        return 1
+    moved = []
+    for entry in plan["files"]:
+        path = os.path.join(project, entry["path"])
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".gauntlet-update"
+        shutil.copyfile(os.path.join(stage_dir, FILES, entry["path"]), tmp)
+        os.chmod(tmp, entry["mode"])
+        moved.append((tmp, path))
+    for tmp, path in moved:
+        os.replace(tmp, path)
+    for entry in plan["files"]:
+        print(f"  wrote  {entry['path']}")
+    if plan["gone"]:
+        print("Not in the new kit, left in place: " + ", ".join(plan["gone"]))
+    print("Next: GAUNTLET_CODEOWNER=@<owner> bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and "
+          "GAUNTLET_STOP_HOOK=off).")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--stage", help="directory to stage the update in (new or empty, outside the project)")
+    ap.add_argument("--apply", help="a stage directory to move into the project")
+    ap.add_argument("--old", help="unpacked bundle of the installed revision")
+    ap.add_argument("--new", help="unpacked bundle of the new revision")
+    ap.add_argument("--project", required=True, help="the repository with the installed kit")
+    args = ap.parse_args()
+    if bool(args.stage) == bool(args.apply):
+        ap.error("give exactly one of --stage and --apply")
+    if args.stage:
+        if not (args.old and args.new):
+            ap.error("--stage needs --old and --new")
+        return stage(args)
+    return apply(args)
 
 
 if __name__ == "__main__":

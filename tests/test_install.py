@@ -352,9 +352,22 @@ class KitUpdate(InstallCase):
         self.assertEqual(text.count(old), 1, (path, old))
         kit.write(path, text.replace(old, new))
 
+    def kit_update(self, *args):
+        return kit.run([sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"), *args,
+                        "--project", self.root])
+
+    def stage(self):
+        self.stage_dir = os.path.join(self.tmp.name, "stage")
+        return self.kit_update("--stage", self.stage_dir, "--old", self.old, "--new", self.new)
+
     def update(self):
-        return kit.run([sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"), "--old", self.old,
-                        "--new", self.new, "--project", self.root])
+        """Both steps (contract 16.1): --stage, then --apply when nothing conflicts."""
+        staged = self.stage()
+        if staged.code != 0:
+            return staged
+        applied = self.kit_update("--apply", self.stage_dir)
+        applied.out = staged.out + "\n" + applied.out
+        return applied
 
     def tree(self):
         found = {}
@@ -405,13 +418,50 @@ class KitUpdate(InstallCase):
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), "# Правила проекта\n")
         self.assertIn("kept   gauntlet/RULES.md (the project's)", r.out)
 
-    def test_a_conflict_refuses_and_changes_nothing(self):
+    RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
+
+    def test_a_line_that_differs_only_by_the_renamed_file_merges(self):
+        # contract 16.1: the project edited a line where the new kit only renamed gauntlet/CLAUDE.md
+        self.edit(self.path("gauntlet/REFERENCE.md"), self.RENAME_LINE,
+                  self.RENAME_LINE.replace("При заданном", "В монорепозитории заказов модуль задан всегда. При заданном"))
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("  merged gauntlet/REFERENCE.md", r.out)
+        self.assertIn("- **Запуск гейтов (к разделу «Гейты» `gauntlet/PROCESS.md`)**. В монорепозитории заказов модуль "
+                      "задан всегда.", kit.read(self.path("gauntlet/REFERENCE.md")))
+
+    def test_a_conflict_is_staged_with_markers_and_applied_once_resolved(self):
+        # contract 16.1: a real conflict of content: --stage changes nothing and names the stage and the next command;
+        # the owner resolves it in the stage, --apply refuses while a marker is left and then moves the stage in
         self.edit(self.path("gauntlet/config/gauntlet.properties"), self.KIT_OLD, self.KIT_NEW + "# the project's line\n")
         before = self.tree()
-        r = self.update()
+        staged = self.stage()
+        self.assertEqual(staged.code, 1, staged)
+        conflicted = os.path.join(self.stage_dir, "files", "gauntlet/config/gauntlet.properties")
+        self.assertIn(conflicted, staged.out)
+        self.assertIn(f"--apply {self.stage_dir} --project {self.root}", staged.out)
+        self.assertEqual(self.tree(), before)
+        text = kit.read(conflicted)
+        self.assertIn("<<<<<<< project gauntlet/config/gauntlet.properties", text)
+        r = self.kit_update("--apply", self.stage_dir)
         self.assertEqual(r.code, 1, r)
-        self.assertIn("conflict gauntlet/config/gauntlet.properties: the project's changes conflict with the new kit", r.out)
-        self.assertIn("nothing was changed", r.out)
+        self.assertIn("conflict markers are left in " + conflicted, r.out)
+        self.assertEqual(self.tree(), before)
+        resolved = re.sub(r"<<<<<<< [^\n]*\n(.*?)=======\n.*?>>>>>>> [^\n]*\n", r"\1", text, flags=re.S)
+        self.assertNotIn("<<<<<<<", resolved)
+        kit.write(conflicted, resolved)
+        r = self.kit_update("--apply", self.stage_dir)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("# the project's line", kit.read(self.path("gauntlet/config/gauntlet.properties")))
+        self.assertEqual(kit.run(["bash", "gauntlet/install.sh"], cwd=self.root).code, 0)
+
+    def test_apply_refuses_when_the_project_changed_after_the_stage(self):
+        self.assertEqual(self.stage().code, 0)
+        self.edit(self.path("gauntlet/REFERENCE.md"), "Проект: контур заказов.", "Проект: контур платежей.")
+        before = self.tree()
+        r = self.kit_update("--apply", self.stage_dir)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet/REFERENCE.md: changed in the project since --stage; stage again", r.out)
         self.assertEqual(self.tree(), before)
 
     def test_a_file_the_new_kit_dropped_is_listed_not_deleted(self):

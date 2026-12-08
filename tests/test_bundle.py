@@ -388,12 +388,17 @@ class BundleContainer(unittest.TestCase):
                        "красный на `gauntlet kit unchanged`", "мержит владелец",
                        # contract 15.1: the update merges instead of unpacking the bundle over the project
                        "не заменяются распаковкой бандла поверх проекта",
-                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --old <tmp>/old --new <tmp>/new --project .`",
-                       "сливается трёхсторонне", "в проекте ничего не меняется", "перечисляет, а не удаляет"):
+                       "сливается трёхсторонне", "ничего не меняет в проекте", "перечисляет, а не удаляет",
+                       # contract 16.1: two steps, the conflicts resolved in the stage
+                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new "
+                       "<tmp>/new --project .`", "конфликта не дают", "с маркерами git",
+                       "`python3 <tmp>/new/gauntlet/tools/kit_update.py --apply <tmp>/stage --project .`",
+                       "пока маркер остался или файл проекта изменился после `--stage` — отказ без изменений"):
             self.assertIn(needle, upgrade)
         self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
-        self.assertLess(upgrade.index("kit_update.py --old"), upgrade.index("bash gauntlet/install.sh`"))
+        self.assertLess(upgrade.index("kit_update.py --stage"), upgrade.index("kit_update.py --apply"))
+        self.assertLess(upgrade.index("kit_update.py --apply"), upgrade.index("bash gauntlet/install.sh`"))
 
     def test_start_ends_in_daily_for_claude_code_and_in_scan_for_antigravity(self):
         # contract 15.4: the session line of daily is the installed state of Claude Code

@@ -1,0 +1,189 @@
+"""riskCensus (5.1.0, contract item 3): gauntlet/tools/risk_map.py --census judges the risk map of a change against
+the records of the risk-* tests (the kit's JUnit Platform listener), their JaCoCo XML and the waivers. Gradle wires it
+(gauntlet/gradle/risks.gradle); the real-Gradle scenarios are in test_gradle_e2e.RiskCensus."""
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+
+import kit
+from test_risk_catalogue import CLASSES
+from test_risk_map import Case, risk_map_path
+
+STAMPS = """
+import java.time.Instant;
+
+public class Stamps {
+    private final StampRepository stamps;
+
+    Stamps(StampRepository stamps) {
+        this.stamps = stamps;
+    }
+
+    public Instant now() {
+        return Instant.now();
+    }
+
+    public long seconds(Instant at) {
+        return at.getEpochSecond();
+    }
+
+    public void keep(Stamp stamp) {
+        stamps.save(stamp);
+        stamps.save(stamp.copy());
+    }
+
+    static final java.time.Duration TTL = null;
+}
+"""
+PATH = "src/main/java/com/example/app/Stamps.java"
+NOW, TTL, KEEP = 13, 25, 20          # Instant.now( (a line), Duration (a declaration), keep: 2 записи (a method)
+
+
+def coverage(lines):
+    """A JaCoCo XML report of Stamps.java with these {line: covered instructions}."""
+    rows = "".join(f'<line nr="{n}" mi="{0 if ci else 2}" ci="{ci}" mb="0" cb="0"/>' for n, ci in sorted(lines.items()))
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" '
+            '"report.dtd"><report name="lab"><sessioninfo id="s" start="0" dump="0"/><package name="com/example/app">'
+            '<class name="com/example/app/Stamps" sourcefilename="Stamps.java"/>'
+            f'<sourcefile name="Stamps.java">{rows}</sourcefile></package></report>')
+
+
+class Census(Case):
+
+    def setUp(self):
+        super().setUp()
+        self.repo.java("Stamps", STAMPS)
+        self.repo.commit()
+        self.records = os.path.join(self.tmp.name, "records")
+        os.makedirs(self.records)
+        self.xml = os.path.join(self.tmp.name, "coverage.xml")
+        self.waivers = os.path.join(self.tmp.name, "risk-waivers.txt")
+        self.report = os.path.join(self.tmp.name, "risk-census.md")
+
+    def ran(self, *lines):
+        kit.write(os.path.join(self.records, "tests-1.tsv"), "".join(line + "\n" for line in lines))
+
+    def census(self, covered=None, waivers=None, cls=None):
+        if covered is not None:
+            kit.write(self.xml, coverage(covered))
+        if waivers is not None:
+            kit.write(self.waivers, waivers)
+        r, data = self.repo.map("--census", "--base", self.base, "--results", self.records, "--coverage", self.xml,
+                                "--waivers", self.waivers, "--report", self.report)
+        self.assertIn(r.returncode, (0, 1), r.stdout)
+        rows = {}
+        for m in re.finditer(r"(?m)^\| `(risk-[a-z-]+)` \| `[^`]+:(\d+)` [^|]* \| ([^|]*) \| ([^|]*) \|$", r.stdout):
+            if cls is None or m.group(1) == cls:
+                rows[(m.group(1), int(m.group(2)))] = (m.group(3).strip(), m.group(4).strip())
+        return r, rows
+
+    def test_a_trigger_without_a_passing_tagged_test_is_open_with_the_closure_of_the_catalogue(self):
+        self.ran("FAILED\trisk-time\tcom.example.app.StampsTest#now\tnow()",
+                   "SUCCESSFUL\trisk-money\tcom.example.app.MoneyTest#round\tround()")
+        r, rows = self.census(covered={NOW: 3})
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: нет прошедшего теста с меткой risk-time"))
+        self.assertIn(f"  risk-time {PATH}:{NOW} Instant.now( - нет прошедшего теста с меткой risk-time; закрытие "
+                      "(gauntlet/risks.md): время только из `Clock`, периоды — полуинтервалы; тесты границ.", r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: FAILED - \d+ of \d+ triggers are not closed \(changed since \w+\)")
+        self.assertIn('@Tag("<class>")', r.stdout)
+
+    def test_a_tagged_test_that_does_not_execute_the_line_leaves_it_open(self):
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#seconds\tseconds()")
+        r, rows = self.census(covered={NOW: 0, NOW + 4: 2})
+        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: строку не выполнил ни один тест с меткой risk-*"))
+        self.assertEqual(r.returncode, 1)
+
+    def test_a_tagged_test_that_executes_the_line_closes_it(self):
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        _, rows = self.census(covered={NOW: 3})
+        self.assertEqual(rows[("risk-time", NOW)], ("`com.example.app.StampsTest#now`", "закрыт"))
+        self.assertEqual(rows[("risk-time", TTL)], ("`com.example.app.StampsTest#now`", "закрыт"))   # a declaration
+
+    def test_a_method_trigger_is_closed_by_any_executed_line_of_its_body(self):
+        self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
+        _, rows = self.census(covered={KEEP + 1: 2})
+        self.assertEqual(rows[("risk-atomicity", KEEP)][1], "закрыт")
+        _, rows = self.census(covered={NOW: 2})
+        self.assertEqual(rows[("risk-atomicity", KEEP)][1], "не закрыт: метод не выполнил ни один тест с меткой risk-*")
+
+    def test_a_line_without_code_of_its_own_counts_by_its_method(self):
+        # JaCoCo lists the lines that carry instructions: a trigger on a line it does not list is judged by the method
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        _, rows = self.census(covered={NOW - 1: 1})
+        self.assertEqual(rows[("risk-time", NOW)][1], "закрыт")
+
+    def test_a_waiver_closes_its_own_trigger_only_and_the_table_names_it(self):
+        r, rows = self.census(covered={}, waivers=f"# risk waivers\nrisk-time {PATH}:{NOW} # the stamp is informational\n"
+                                                 f"risk-money {PATH}:{NOW} # wrong class\n")
+        self.assertEqual(rows[("risk-time", NOW)], ("отказ: the stamp is informational", "отказ"))
+        self.assertEqual(rows[("risk-time", TTL)][1], "не закрыт: нет прошедшего теста с меткой risk-time")
+        self.assertEqual(r.returncode, 1)
+
+    def test_a_waiver_names_a_line_or_a_method(self):
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        r, rows = self.census(covered={NOW: 1}, waivers=f"risk-atomicity ./{PATH}:keep # one row, one transaction\n")
+        self.assertEqual(rows[("risk-atomicity", KEEP)], ("отказ: one row, one transaction", "отказ"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: OK - \d+ triggers in \d+ classes closed, 1 by a waiver")
+        self.assertIn("| `risk-atomicity` |", kit.read(self.report))
+
+    def test_without_triggers_there_is_nothing_to_check(self):
+        r, _ = self.repo.map("--census", "--base", "HEAD", "--report", self.report)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"^riskCensus: nothing to check \(changed since \w+\)\n$")
+        self.assertIn("Карта рисков пуста", kit.read(self.report))
+
+    def test_a_malformed_waiver_is_a_usage_error(self):
+        kit.write(self.waivers, "risk-time Stamps.java\n")
+        r, _ = self.repo.map("--census", "--base", self.base, "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("risk-waivers.txt:1: not a waiver", r.stdout)
+
+
+def junit_platform_jars():
+    """The JUnit Platform jars of the Gradle cache (the real-Gradle scenarios fill it), or none."""
+    root = os.path.join(os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle"), "caches", "modules-2",
+                        "files-2.1")
+    jars = {}
+    for group, artifact in (("org.junit.platform", "junit-platform-launcher"), ("org.junit.platform", "junit-platform-engine"),
+                            ("org.junit.platform", "junit-platform-commons"), ("org.opentest4j", "opentest4j"),
+                            ("org.apiguardian", "apiguardian-api")):
+        found = sorted(os.path.join(d, n) for d, _, names in os.walk(os.path.join(root, group, artifact)) for n in names
+                       if n.endswith(".jar") and not n.endswith(("-sources.jar", "-javadoc.jar")))
+        if found:
+            jars[artifact] = found[-1]
+    return list(jars.values()) if len(jars) == 5 else []
+
+
+class TheGradlePartNamesTheSameClasses(unittest.TestCase):
+
+    def test_the_tags_of_risks_gradle_are_the_classes_of_the_catalogue(self):
+        text = kit.read(os.path.join(kit.kit(), "gauntlet", "gradle", "risks.gradle"))
+        tags = re.search(r"def riskTags = \[(.*?)\]", text, re.S).group(1)
+        self.assertEqual(tuple(re.findall(r"'(risk-[a-z-]+)'", tags)), CLASSES)
+
+    def test_the_listener_is_outside_the_tools_the_kit_compiles_with_plain_javac(self):
+        # gauntlet/tools/**/*.java compile without JUnit (compiledGauntletTools, tests/kit.py): the listener needs it
+        self.assertTrue(os.path.isfile(os.path.join(kit.kit(), "gauntlet", "risk", "GauntletRiskListener.java")))
+        self.assertIn("risk/GauntletRiskListener.java", kit.read(os.path.join(kit.kit(), "gauntlet", "gradle",
+                                                                            "risks.gradle")))
+        self.assertTrue(os.path.isfile(risk_map_path()))
+
+    def test_the_listener_compiles_for_the_oldest_supported_gate_jvm_without_a_warning(self):
+        # riskListener compiles it with --release 17 against the project's JUnit Platform (gauntlet/gradle/risks.gradle)
+        jars = junit_platform_jars()
+        if not jars:
+            self.skipTest("no JUnit Platform jars in the Gradle cache (python3 tests/run.py --gradle fills it)")
+        source = os.path.join(kit.kit(), "gauntlet", "risk", "GauntletRiskListener.java")
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run(["javac", "--release", "17", "-Xlint:all", "-Werror", "-cp", os.pathsep.join(jars),
+                                "-d", tmp, source], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               env=kit.java_env())
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

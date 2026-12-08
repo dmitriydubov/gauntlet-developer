@@ -456,7 +456,8 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
                      "Test census: OK - test classes run (ran/compiled): test 1/1, archTest 1/1",
-                     "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}",
+                     "CRAP gate: OK", "DRY gate: OK", "riskCensus: nothing to check (all the code)",
+                     "PIT summary: 2 mutant(s) {KILLED=2}",
                      "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
                      "Gherkin mutation: OK"):
             self.assertIn(line, r.out)
@@ -3522,6 +3523,141 @@ class PitMethodImpact(GradleCase):
         r_info_all = self.gradle("gauntletInfo", "-Pgauntlet.scope=all")
         self.assert_build(r_info_all, True)
         self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all), gherkin.aot=auto", r_info_all.out)
+
+
+STAMPS = """package com.example.service.domain;
+
+import java.time.Instant;
+
+public class Stamps {
+    public long seconds(Instant at) {
+        return at.getEpochSecond();
+    }
+
+    public Instant now() {
+        return Instant.now();
+    }
+}
+"""
+STAMPS_LINE = 11      # return Instant.now(); - the trigger of risk-time
+STAMPS_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+class StampsTest {
+    @Test
+    %s
+    void secondsOfAnInstant() {
+        assertEquals(1L, new Stamps().seconds(Instant.ofEpochSecond(1)));
+    }
+}
+"""
+STAMPS_NOW_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("risk-time")
+class StampsNowTest {
+    @Test
+    void nowIsNotBeforeTheEpoch() {
+        assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
+    }
+}
+"""
+STAMP_STEPS = """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+public class StampSteps {
+    private Instant stamp;
+
+    @Когда("отметка времени берётся сейчас")
+    public void now() {
+        stamp = new Stamps().now();
+    }
+
+    @Тогда("отметка не раньше {int} года")
+    public void notBefore(int year) {
+        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
+    }
+}
+"""
+STAMPS_FEATURE = ("# language: ru\n@risk-time\nФункционал: Отметки времени\n\n  Сценарий: Отметка берётся сейчас\n"
+                  "    Когда отметка времени берётся сейчас\n    Тогда отметка не раньше 2020 года\n")
+
+
+class RiskCensus(GradleCase):
+    """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
+    risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt."""
+
+    TRIGGER = f"src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE} Instant.now("
+
+    def census(self, ok):
+        r = self.gradle("riskCensus")
+        self.assert_build(r, ok)
+        return r
+
+    def test_a_trigger_is_closed_by_a_tagged_test_that_executes_its_line_or_by_a_waiver(self):
+        self.project()
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
+        self.assertIn("gauntlet: :riskTest skipped by the kit - the risk map of the change is empty", r.out)
+
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
+        self.commit("stamps")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)")
+        self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time; закрытие "
+                      "(gauntlet/risks.md): время только из `Clock`", r.out)
+
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
+        self.commit("a tagged test of another line")
+        r = self.census(False)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+
+        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
+        self.commit("a tagged test of the line")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
+        self.assertIn("`com.example.service.domain.StampsNowTest#nowIsNotBeforeTheEpoch`", r.out)
+        self.assertIn("| закрыт |", kit.read(os.path.join(self.lab, "build/gauntlet/risk/risk-census.md")))
+
+        os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
+        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
+                                      " # the stamp only labels a log line\n")
+        self.commit("a waiver instead")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
+        self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
+
+    def test_a_gherkin_scenario_tagged_with_the_class_closes_it_and_the_fast_gate_runs_the_census(self):
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.commit("stamps with a scenario")
+        r = self.gradle("gauntletFast", "--continue")
+        self.assert_build(r, True)
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
+        self.assertRegex(r.out, r"\| `risk-time` \| `src/main/java/com/example/service/domain/Stamps\.java:11` "
+                                r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
 
 
 class ForksCensusMatchTest(unittest.TestCase):

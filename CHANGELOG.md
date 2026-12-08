@@ -27,15 +27,32 @@
   триггеры проекта — `risk.<класс>.trigger` в `gauntlet/config/risks.properties`; файл модуля дополняет корневой. На
   стенде карта всего кода строится за 0,09 с. `install.sh` отказывает без `gauntlet/risks.md` и
   `gauntlet/tools/risk_map.py` и делает карту исполняемой.
+- **Гейт `riskCensus` (`gauntlet/gradle/risks.gradle`, `gauntlet/risk/GauntletRiskListener.java`,
+  `gauntlet/tools/risk_map.py`, `gauntlet/gauntlet.gradle`, `gauntlet/hooks/stop_gate.py`,
+  `gauntlet/tools/prose_check.py`; контракт, п. 3):** до правок `gauntletFast` не проверял, закрыт ли риск тестом.
+  Теперь после тестов `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии с тегами
+  `@risk-*`) идут на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает каждый тест с метками и исходом,
+  `riskCoverage` собирает XML покрытия только этих тестов. `riskCensus` (`risk_map.py --census`) закрывает триггер
+  прошедшим тестом с меткой класса, который выполнил строку Java-триггера или его метод (для SQL, свойств и объявлений
+  достаточно прошедшего теста), либо отказом из `risk-waivers.txt`. Вывод — таблица «класс, триггер, тесты или отказ,
+  статус», она же в `build/gauntlet/risk/risk-census.md`; красный — со списком незакрытых триггеров и закрытием из
+  `risks.md`; без триггеров — `riskCensus: nothing to check`. При пустой карте `riskTest` и `riskAcceptanceTest`
+  пропускаются с причиной набора. Stop-хук ждёт четыре новые задачи в `gauntletFast`, при неутверждённой спецификации
+  оставляет перепись вместе с приёмкой; `prose_check.py` считает `riskCensus` следом вне контура (ответ 14.5).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
 | `gauntlet/config/risks.properties` | — | 1626 |
+| `gauntlet/gauntlet.gradle` | 24464 | 24685 |
+| `gauntlet/gradle/risks.gradle` | — | 11555 |
+| `gauntlet/hooks/stop_gate.py` | 116653 | 117132 |
 | `gauntlet/install.sh` | 35947 | 36019 |
-| `gauntlet/risks.md` | — | 17378 |
-| `gauntlet/tools/risk_map.py` | — | 45454 |
+| `gauntlet/risk/GauntletRiskListener.java` | — | 5213 |
+| `gauntlet/risks.md` | — | 18548 |
+| `gauntlet/tools/prose_check.py` | 48288 | 48299 |
+| `gauntlet/tools/risk_map.py` | — | 53522 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

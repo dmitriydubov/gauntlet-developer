@@ -96,7 +96,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risks.properties` (1626 байт)
-- `gauntlet/gauntlet.gradle` (24464 байт)
+- `gauntlet/gauntlet.gradle` (24685 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -105,6 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
+- `gauntlet/gradle/risks.gradle` (11555 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -113,11 +114,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
-- `gauntlet/hooks/stop_gate.py` (116653 байт)
+- `gauntlet/hooks/stop_gate.py` (117132 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
-- `gauntlet/risks.md` (17378 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (5213 байт)
+- `gauntlet/risks.md` (18548 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -149,9 +151,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/kit_update.py` (19065 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (48288 байт)
+- `gauntlet/tools/prose_check.py` (48299 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (45454 байт)
+- `gauntlet/tools/risk_map.py` (53522 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -7688,7 +7690,7 @@ gate.java.version=21
  *
  *  Tasks (group "gauntlet"):
  *      gauntletFast     integrity -> checkstyle -> PMD (anti-patterns) -> unit tests -> architecture ->
- *                       test census -> acceptance (Cucumber) -> CRAP -> DRY
+ *                       test census -> acceptance (Cucumber) -> CRAP -> DRY -> risk census (gauntlet/risks.md)
  *      mutationGate     PIT on the classes in scope, no surviving mutants (+ agent-friendly summary)
  *      gherkinMutation  mutate Examples values one at a time; every mutant must fail a scenario
  *      gauntlet         all of the above
@@ -8070,7 +8072,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -8084,8 +8086,8 @@ project.ext.__gauntlet = null
 // A gate's verdict is its tool's exit code. A build that sets ignoreExitValue on them (tasks.withType(Exec) { ... }
 // before the kit) let every finding pass; judged after the run, where no doFirst can change the setting any more.
 // checkstyleGate and pmdGate ignore the exit value themselves and judge their XML reports.
-['integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'pitSummary', 'gherkinMutants',
- 'gherkinMutation'].each { name ->
+['integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskCensus', 'pitSummary',
+ 'gherkinMutants', 'gherkinMutation'].each { name ->
     tasks.named(name) { task ->
         task.doLast {
             def exit = task.executionResult.getOrNull()?.exitValue
@@ -8107,9 +8109,10 @@ tasks.register('gauntletQuick') {
 
 tasks.register('gauntletFast') {
     group = 'gauntlet'
-    description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY.'
+    description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
+            'the risk census.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
-            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate'
+            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus'
 }
 
 tasks.register('gauntlet') {
@@ -8129,7 +8132,7 @@ tasks.register('gauntlet') {
 // afterEvaluate runs after all of them), over a launcher the project pinned there.
 def gateTasks = ['checkstyleGate', 'pmdGate', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
                  'integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
-                 'gherkinMutation']
+                 'gherkinMutation', 'riskTest', 'riskAcceptanceTest']
 def gateJvmOfTasks = { ->
     gateTasks.each { tasks.named(it) { gateJvmOf(it) } }
     plugins.withId('info.solidsoft.pitest') {
@@ -8158,8 +8161,9 @@ gradle.projectsEvaluated {
 // that runs any of them discards its cache entry instead of failing; the project's own builds keep the cache.
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
 ['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'archTest', 'testCensus', 'acceptanceTest',
- 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'pitSummary', 'mutationGate', 'gherkinMutants',
- 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
+ 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage',
+ 'riskCensus', 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick',
+ 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
 plugins.withId('info.solidsoft.pitest') { tasks.named('pitest', notCacheable) }
 
 ===== END FILE gauntlet/gauntlet.gradle =====
@@ -11109,6 +11113,225 @@ tasks.register('mutationGate') {
 g.pit = pit
 
 ===== END FILE gauntlet/gradle/pit.gradle =====
+
+===== BEGIN FILE gauntlet/gradle/risks.gradle =====
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import org.gradle.api.tasks.PathSensitivity
+
+def g = project.ext.__gauntlet
+def gauntletFile = g.gauntletFile
+def moduleName = g.moduleName
+def setting = g.setting
+def scope = g.scope
+def mergeBase = g.mergeBase
+def featuresDir = g.featuresDir
+def skippedByTheKit = g.skippedByTheKit
+def buildDirFile = g.buildDirFile
+def gateJavaBin = g.gateJavaBin
+def configureCucumber = g.configureCucumber
+def hasFeatures = g.hasFeatures
+def cucumberRun = g.cucumberRun
+
+// ------------------------------------------------------------------------------ risk classes (gauntlet/risks.md)
+
+// A trigger of a risk class in the change is closed by a passing test with the class's tag that executes the trigger,
+// or by a waiver (risk-waivers.txt). riskTest and riskAcceptanceTest run only the tests tagged risk-*, with JaCoCo
+// and the kit's JUnit Platform listener, which records each test with its tags and outcome; riskCoverage turns their
+// execution data into XML; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and
+// judges it against both. The tags are the classes of gauntlet/risks.md - risk_map.py names the same twelve.
+def riskTags = ['risk-storage', 'risk-input-cost', 'risk-order', 'risk-race', 'risk-atomicity', 'risk-replay',
+                'risk-infra-errors', 'risk-time', 'risk-money', 'risk-state', 'risk-volume', 'risk-contract']
+def riskMapScript = gauntletFile('tools/risk_map.py')
+def riskDir = buildDirFile('gauntlet/risk')
+def riskRecords = { String task -> new File(riskDir, "tests/${task}") }
+def riskTestTasks = ['riskTest', 'riskAcceptanceTest']
+def listenerSource = gauntletFile('risk/GauntletRiskListener.java')
+def listenerDir = new File(riskDir, 'listener')
+def listenerService = 'META-INF/services/org.junit.platform.launcher.TestExecutionListener'
+def isWindows = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+
+// Python 3 runs the risk map: python3, or python on Windows
+def python = { ->
+    for (String py : (isWindows ? ['python3', 'python'] : ['python3'])) {
+        try {
+            def proc = new ProcessBuilder([py, '-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'])
+                    .redirectErrorStream(true).start()
+            proc.outputStream.close()
+            proc.inputStream.getText('UTF-8')
+            if (proc.waitFor() == 0) {
+                return py
+            }
+        } catch (IOException notThere) {
+        }
+    }
+    throw new GradleException('gauntlet: the risk gates run gauntlet/tools/risk_map.py, which needs Python 3.8 or ' +
+            'newer on PATH (python3).')
+}.memoize()
+// what the map looks at: the change since the merge base of baseRef (the scope of every gate), or all the code
+def mapArgs = { -> (scope == 'all' ? ['--all'] : ['--base', mergeBase()]) + (moduleName ? ['--module', moduleName] : []) }
+// The map of this build, once: riskTest and riskAcceptanceTest run only when it has a trigger
+def riskTriggers = { ->
+    def out = new File(riskDir, 'risk-map.json')
+    def cmd = [python(), '-I', '-B', riskMapScript.absolutePath, *mapArgs(), '--out', out.absolutePath]
+    def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
+    proc.outputStream.close()
+    def text = proc.inputStream.getText('UTF-8')
+    if (proc.waitFor() != 0) {
+        throw new GradleException("gauntlet: gauntlet/tools/risk_map.py failed:\n${text.trim()}")
+    }
+    return (new JsonSlurper().parse(out).triggers as List).size()
+}.memoize()
+// the tasks the kit skipped itself in this build: riskCensus accepts no other skip
+def kitSkipped = [] as Set
+def skipBecause = { Task task, String reason ->
+    kitSkipped << task.name
+    skippedByTheKit(task, reason)
+}
+
+// The listener (gauntlet/risk/GauntletRiskListener.java) is compiled against the project's own JUnit Platform and
+// put on the classpath of riskTest and riskAcceptanceTest only; the launcher finds it through ServiceLoader.
+tasks.register('riskListener') {
+    group = 'gauntlet'
+    description = 'Compiles the JUnit Platform listener that records the risk-* tests of riskTest and riskAcceptanceTest.'
+    def testRuntime = configurations.testRuntimeClasspath
+    inputs.file(listenerSource).withPropertyName('listenerSource').withPathSensitivity(PathSensitivity.NONE)
+    inputs.files(testRuntime).withPropertyName('testRuntimeClasspath').withNormalizer(ClasspathNormalizer)
+    outputs.dir(listenerDir).withPropertyName('listener')
+    doLast {
+        def classpath = testRuntime.files
+        if (!classpath.any { it.name.startsWith('junit-platform-launcher-') }) {
+            throw new GradleException("gauntlet: riskTest records the risk-* tests with a JUnit Platform listener, " +
+                    "which needs junit-platform-launcher on the test runtime classpath: add testRuntimeOnly " +
+                    "'org.junit.platform:junit-platform-launcher' to the dependencies (Gradle 9 requires it anyway).")
+        }
+        def javac = new File(new File(gateJavaBin()).parentFile, isWindows ? 'javac.exe' : 'javac')
+        if (!javac.isFile()) {
+            throw new GradleException("gauntlet: riskListener compiles the kit's listener with javac, and the gate JVM " +
+                    "has none (${javac}): point the gate at a JDK, not a JRE.")
+        }
+        listenerDir.deleteDir()
+        listenerDir.mkdirs()
+        def proc = new ProcessBuilder([javac.absolutePath, '--release', '17', '-encoding', 'UTF-8', '-nowarn',
+                                       '-cp', classpath*.absolutePath.join(File.pathSeparator),
+                                       '-d', listenerDir.absolutePath, listenerSource.absolutePath])
+                .directory(projectDir).redirectErrorStream(true).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        if (proc.waitFor() != 0) {
+            throw new GradleException("gauntlet: the kit's listener did not compile against the project's JUnit " +
+                    "Platform:\n${text.trim()}")
+        }
+        def service = new File(listenerDir, listenerService)
+        service.parentFile.mkdirs()
+        service.setText('gauntlet.risk.GauntletRiskListener\n', 'UTF-8')
+    }
+}
+
+// What a risk-* test run needs: the listener and where it writes, fresh records and execution data on every run, and
+// no failure when the tags select nothing (Gradle 9 fails a test task that discovers no test).
+def riskRun = { Test task ->
+    def records = riskRecords(task.name)
+    task.dependsOn 'gauntletScope', 'riskListener'
+    task.classpath = task.classpath + files(listenerDir)
+    task.systemProperty 'gauntlet.risk.results', records.absolutePath
+    task.outputs.dir(records).withPropertyName('riskRecords')
+    task.testLogging { events 'failed'; exceptionFormat = 'full' }
+    if (task.hasProperty('failOnNoDiscoveredTests')) {
+        task.failOnNoDiscoveredTests = false
+    }
+    task.doFirst {
+        records.deleteDir()
+        records.mkdirs()
+        def jacoco = task.extensions.getByType(JacocoTaskExtension)
+        jacoco.enabled = true
+        jacoco.destinationFile?.delete()
+    }
+}
+
+tasks.register('riskTest', Test) {
+    group = 'gauntlet'
+    description = 'Runs the tests tagged risk-* (gauntlet/risks.md) with JaCoCo and records their tags and outcome.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags(*riskTags) }
+    riskRun(it)
+    onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    mustRunAfter 'test', 'archTest'
+}
+
+tasks.register('riskAcceptanceTest', Test) {
+    group = 'gauntlet'
+    description = 'Runs the Gherkin scenarios tagged @risk-* with JaCoCo and records their tags and outcome.'
+    configureCucumber(it, featuresDir)
+    useJUnitPlatform { includeTags(*riskTags) }      // the engine stays cucumber: one framework, its options grow
+    inputs.dir(featuresDir).optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    riskRun(it)
+    onlyIf { task -> hasFeatures(featuresDir) || skipBecause(task, 'no feature file') }
+    onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    mustRunAfter 'acceptanceTest', 'riskTest'
+    doFirst { Test task ->
+        // as acceptanceTest: every fork runs every scenario, and the steps execute
+        task.maxParallelForks = 1
+        task.jvmArgumentProviders.add({ cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } }
+                as CommandLineArgumentProvider)
+    }
+}
+
+def riskExecutionData = { -> riskTestTasks.collect { tasks.getByName(it).extensions.getByType(JacocoTaskExtension).destinationFile } }
+tasks.register('riskCoverage', JacocoReport) {
+    group = 'gauntlet'
+    description = 'JaCoCo XML of the risk-* tests alone: the lines riskCensus finds executed.'
+    dependsOn riskTestTasks
+    executionData.setFrom(files({ riskExecutionData().findAll { it != null && it.isFile() } }))
+    classDirectories.setFrom(sourceSets.main.output.classesDirs)
+    sourceDirectories.setFrom(sourceSets.main.java.srcDirs)
+    reports {
+        xml.required = true
+        html.required = false
+        csv.required = false
+        xml.outputLocation = new File(riskDir, 'coverage.xml')
+    }
+    // replaces JacocoReport's own condition, which skips without the kit's reason
+    setOnlyIf { task -> !task.executionData.files.isEmpty() || skipBecause(task, 'no risk-* test ran') }
+}
+
+tasks.register('riskCensus', Exec) {
+    group = 'gauntlet'
+    description = 'Fails when a trigger of the risk map (gauntlet/risks.md) has no passing tagged test that executes ' +
+            'it and no waiver.'
+    dependsOn 'gauntletScope', 'riskCoverage'
+    workingDir projectDir
+    doFirst {
+        executable python()
+        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(),
+                '--out', new File(riskDir, 'risk-map.json').absolutePath,
+                '--report', new File(riskDir, 'risk-census.md').absolutePath,
+                '--waivers', file(setting('risk.waivers', 'risk-waivers.txt')).absolutePath
+        // The records on disk are this build's only when the test task is part of it and ran (or is UP-TO-DATE on
+        // these very inputs); left out with -x or skipped by the build itself, they are an earlier run's.
+        riskTestTasks.each { name ->
+            def task = tasks.getByName(name)
+            if (!gradle.taskGraph.hasTask(task)) {
+                throw new GradleException("gauntlet: riskCensus judges the risk-* tests of this build, and ${task.path} " +
+                        "is not part of it (left out with -x, or by the build itself): run them together.")
+            }
+            def outcome = task.state.skipped ? task.state.skipMessage : null
+            if (outcome in [null, 'UP-TO-DATE', 'FROM-CACHE']) {
+                args '--results', riskRecords(name).absolutePath
+            } else if (!(name in kitSkipped)) {
+                throw new GradleException("gauntlet: ${task.path} did not run (${outcome}) - the build skipped it " +
+                        "(enabled = false, an onlyIf of its own), so which risk-* tests pass is unknown. Remove that " +
+                        "setting.")
+            }
+        }
+        if (!tasks.getByName('riskCoverage').state.skipped) {
+            args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
+        }
+    }
+}
+
+===== END FILE gauntlet/gradle/risks.gradle =====
 
 ===== BEGIN FILE gauntlet/gradle/scope.gradle =====
 import java.nio.file.Files
@@ -23174,7 +23397,9 @@ BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", 
                "gradle.properties"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
-SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
+# an uncommitted spec draft waits for the human: what runs the feature files waits with it (the risk census judges the
+# tagged scenarios too, so it waits as a whole)
+SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
 # ("" = one build at the repository root). Gradle runs in each changed module; every path below is
 # relative to the repository root.
@@ -23204,7 +23429,8 @@ GATE_TASKS = {
     "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
+                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
+                     "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus"],
     "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
@@ -23218,11 +23444,13 @@ KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:\S*:)?([^\s:]+) skipped by the kit - 
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
 # integrityCheck cannot name the line that skipped it.
 MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
-                "gherkinMutants", "gherkinMutation"}
+                "riskCensus", "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
-KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "pitest", "pitSummary", "gherkinMutantsRun"}
+KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
+             "pitest", "pitSummary", "gherkinMutantsRun"}
 JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "pitest", "pitSummary",
+                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
+                   "riskCensus", "pitest", "pitSummary",
                    "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
 INFRA_ERROR_LINE = re.compile(
     r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
@@ -23403,8 +23631,8 @@ def gate(opts, event, state, session):
         return 0
     attempts_file = os.path.join(state, key + ".attempts")
     red_file = os.path.join(state, "last-red-" + safe(opts.task))
-    note = (" Acceptance tests were left out: the changed feature files wait for the human's approval "
-            "in the chat (commit them only after the human said yes).") if pending else ""
+    note = (" Acceptance tests were left out, and the risk census with them: the changed feature files wait for the "
+            "human's approval in the chat (commit them only after the human said yes).") if pending else ""
     if logged_green(state, opts.task, affected):
         # the agent's own green --run-logged on exactly this content: the same as a green run of the gate
         try_write(green_file, fingerprint)
@@ -26276,6 +26504,143 @@ NEXT
 
 ===== END FILE gauntlet/prompts/task-card.md =====
 
+===== BEGIN FILE gauntlet/risk/GauntletRiskListener.java =====
+package gauntlet.risk;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.TestTag;
+import org.junit.platform.engine.support.descriptor.ClassSource;
+import org.junit.platform.engine.support.descriptor.ClasspathResourceSource;
+import org.junit.platform.engine.support.descriptor.FilePosition;
+import org.junit.platform.engine.support.descriptor.FileSource;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
+import org.junit.platform.launcher.TestPlan;
+
+/**
+ * Records every test that riskTest and riskAcceptanceTest run: its outcome, its risk-* tags (its own and those of
+ * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from.
+ * riskCensus (gauntlet/tools/risk_map.py --census) reads the records.
+ *
+ * <p>The kit puts it on the classpath of those two tasks only; the JUnit Platform launcher finds it through
+ * ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system property
+ * gauntlet.risk.results - the directory of the records - it records nothing. Each test JVM writes a file of its own,
+ * one line per test: status, tags (comma-separated), source, display name, separated by tabs.
+ */
+public final class GauntletRiskListener implements TestExecutionListener {
+    static final String RESULTS = "gauntlet.risk.results";
+    private static final String TAG_PREFIX = "risk-";
+
+    private TestPlan plan;
+    private BufferedWriter out;
+
+    @Override
+    public synchronized void testPlanExecutionStarted(TestPlan testPlan) {
+        String dir = System.getProperty(RESULTS);
+        if (dir == null || dir.isBlank()) {
+            return;
+        }
+        plan = testPlan;
+        try {
+            Path folder = Paths.get(dir);
+            Files.createDirectories(folder);
+            out = Files.newBufferedWriter(Files.createTempFile(folder, "tests-", ".tsv"), StandardCharsets.UTF_8);
+            out.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests into " + dir, e);
+        }
+    }
+
+    @Override
+    public synchronized void executionSkipped(TestIdentifier test, String reason) {
+        if (test.isTest()) {
+            record("SKIPPED", test);
+        }
+    }
+
+    @Override
+    public synchronized void executionFinished(TestIdentifier test, TestExecutionResult result) {
+        if (test.isTest()) {
+            record(result.getStatus().name(), test);
+        }
+    }
+
+    @Override
+    public synchronized void testPlanExecutionFinished(TestPlan testPlan) {
+        if (out == null) {
+            return;
+        }
+        try {
+            out.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot finish the records of the risk-* tests", e);
+        } finally {
+            out = null;
+            plan = null;
+        }
+    }
+
+    private void record(String status, TestIdentifier test) {
+        if (out == null) {
+            return;
+        }
+        Set<String> tags = new TreeSet<>();
+        for (Optional<TestIdentifier> at = Optional.of(test); at.isPresent(); at = plan.getParent(at.get())) {
+            for (TestTag tag : at.get().getTags()) {
+                if (tag.getName().startsWith(TAG_PREFIX)) {
+                    tags.add(tag.getName());
+                }
+            }
+        }
+        String source = test.getSource().map(GauntletRiskListener::describe).orElse(test.getUniqueId());
+        try {
+            out.write(String.join("\t", status, String.join(",", tags), flat(source), flat(test.getDisplayName())));
+            out.newLine();
+            out.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests", e);
+        }
+    }
+
+    private static String describe(TestSource source) {
+        if (source instanceof MethodSource method) {
+            return method.getClassName() + "#" + method.getMethodName();
+        }
+        if (source instanceof ClassSource type) {
+            return type.getClassName();
+        }
+        if (source instanceof FileSource file) {
+            return file.getFile().getPath() + line(file.getPosition());
+        }
+        if (source instanceof ClasspathResourceSource resource) {
+            return resource.getClasspathResourceName() + line(resource.getPosition());
+        }
+        return source.toString();
+    }
+
+    private static String line(Optional<FilePosition> position) {
+        return position.map(p -> ":" + p.getLine()).orElse("");
+    }
+
+    private static String flat(String text) {
+        return text.replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
+    }
+}
+
+===== END FILE gauntlet/risk/GauntletRiskListener.java =====
+
 ===== BEGIN FILE gauntlet/risks.md =====
 # Каталог классов риска
 
@@ -26303,6 +26668,10 @@ NEXT
   `gauntlet/config/risks.properties`.
 - Гейты в `gauntletFast`: `riskCensus` сверяет карту с прогоном тестов и отказами, `riskProbes` шлёт граничные входы
   в эндпоинты и проверяет обработчик ошибок. При `scope=changed` оба смотрят дифф, при `scope=all` — весь код.
+- Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии с тегами `@risk-*`)
+  идут на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает каждый тест с метками и исходом. При пустой
+  карте оба пропускаются. `riskCensus` печатает таблицу «класс, триггер, тесты или отказ, статус» и пишет её в
+  `build/gauntlet/risk/risk-census.md` для описания PR; без триггеров — `riskCensus: nothing to check`.
 
 ## risk-storage — пределы хранения
 
@@ -26449,6 +26818,9 @@ NEXT
 - Без `RiskProbeFixtures` проба не доходит до записи за переменной пути: поиск ресурса по случайному UUID отвечает
   404 раньше. Такие эндпоинты вывод пробы перечисляет.
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
+- `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
+  окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
+  `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.
 
 ===== END FILE gauntlet/risks.md =====
 
@@ -40324,7 +40696,7 @@ TRACE_RULES = (
         "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
         re.compile(
             r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
-            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|"
+            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|"
             r"pitSummary|gauntletScope|gauntletInfo)\b",
             re.I,
         ),
@@ -44904,6 +45276,170 @@ def write_json(path, payload):
     os.replace(tmp, path)
 
 
+# ------------------------------------------------------------------------------------------------ the census
+
+PASSED = "SUCCESSFUL"
+WAIVER_LINE = re.compile(r"^(\S+)\s+(\S+):([^\s#]+)\s*(?:#\s*(.*?))?\s*$")
+
+
+def read_records(dirs):
+    """The tests riskTest and riskAcceptanceTest ran (gauntlet/risk/GauntletRiskListener.java): one dict per test."""
+    tests = []
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if not name.endswith(".tsv"):
+                continue
+            with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+                for line in f.read().splitlines():
+                    parts = line.split("\t")
+                    if len(parts) >= 4:
+                        tests.append({"status": parts[0], "tags": set(t for t in parts[1].split(",") if t),
+                                      "source": parts[2], "name": parts[3]})
+    return tests
+
+
+def read_coverage(path):
+    """{source file under its package (com/example/Foo.java): {line: covered instructions}} of a JaCoCo XML report."""
+    import xml.etree.ElementTree as ElementTree
+    lines = {}
+    if not path or not os.path.isfile(path):
+        return lines
+    for _, package in ElementTree.iterparse(path):
+        if package.tag != "package":
+            continue
+        for source in package.iter("sourcefile"):
+            key = f"{package.get('name')}/{source.get('name')}".lstrip("/")
+            lines[key] = {int(ln.get("nr")): int(ln.get("ci") or 0) for ln in source.iter("line")}
+        package.clear()
+    return lines
+
+
+def read_waivers(path, project):
+    """The waiver lines of risk-waivers.txt: [{class, path, at, reason, line}]; a # line is a comment."""
+    waivers = []
+    if not path or not os.path.isfile(path):
+        return waivers
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f.read().splitlines(), 1):
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            m = WAIVER_LINE.match(line.strip())
+            if not m:
+                raise UsageError(f"{path}:{n}: not a waiver - <class> <path>:<line or method> # <reason>")
+            where = m.group(2)[2:] if m.group(2).startswith("./") else m.group(2)
+            if project.module and where.startswith(project.module + "/"):
+                where = where[len(project.module) + 1:]
+            waivers.append({"class": m.group(1), "path": where, "at": m.group(3), "reason": m.group(4) or "",
+                            "line": n})
+    return waivers
+
+
+def waived(t, waivers):
+    for w in waivers:
+        if w["class"] == t["class"] and w["path"] == t["path"] and \
+                (w["at"] == str(t["line"]) or (not w["at"].isdigit() and w["at"] == t.get("method"))):
+            return w
+    return None
+
+
+def closures():
+    """{class: the closure of gauntlet/risks.md} - the hint of an open trigger."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "risks.md")
+    found = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return found
+    for cls, body in re.findall(r"(?ms)^## (risk-[a-z-]+) — [^\n]*\n(.*?)(?=^## |\Z)", text):
+        m = re.search(r"(?ms)^- Закрытие: (.*?)(?=^- |\Z)", body)
+        if m:
+            found[cls] = re.sub(r"\s+", " ", m.group(1)).strip()
+    return found
+
+
+def executed(t, coverage):
+    """Whether the risk-* run executed a Java trigger: its line, or - for a line without code of its own (a part of a
+    statement, an annotation, a header) and for a method trigger - any line of its method's body."""
+    lines = coverage.get(t["path"][len(JAVA_ROOT):], {})
+    if t["kind"] == JAVA and t["line"] in lines:
+        return lines[t["line"]] > 0
+    first, last = t.get("range", (t["line"], t["line"]))
+    return any(lines.get(n, 0) > 0 for n in range(first, last + 1))
+
+
+def judge(triggers, tests, coverage, waivers):
+    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason."""
+    passed = {}
+    for test in tests:
+        if test["status"] == PASSED:
+            for tag in sorted(test["tags"]):
+                passed.setdefault(tag, []).append(test["source"])
+    rows = []
+    for t in triggers:
+        w = waived(t, waivers)
+        by = sorted(set(passed.get(t["class"], [])))
+        if w is not None:
+            rows.append((t, "waiver", w["reason"]))
+        elif not by:
+            rows.append((t, "open", f"нет прошедшего теста с меткой {t['class']}"))
+        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):
+            what = "строку" if t["kind"] == JAVA else "метод"
+            rows.append((t, "open", f"{what} не выполнил ни один тест с меткой risk-*"))
+        else:
+            rows.append((t, "tests", ", ".join(f"`{s}`" for s in by[:3]) + (f" и ещё {len(by) - 3}" if len(by) > 3 else "")))
+    return rows
+
+
+def census_table(rows):
+    out = ["| Класс | Триггер | Тесты или отказ | Статус |", "|---|---|---|---|"]
+    status = {"tests": "закрыт", "waiver": "отказ", "open": "не закрыт"}
+    for t, verdict, detail in rows:
+        place = f"`{t['path']}:{t['line']}` {t['trigger'].replace('|', '/')}"
+        closed_by = detail.replace("|", "/") if verdict != "open" else "—"
+        mark = status[verdict] + (f": {detail}" if verdict == "open" else "")
+        out.append(f"| `{t['class']}` | {place} | {('отказ: ' if verdict == 'waiver' else '') + closed_by} | {mark} |")
+    return "\n".join(out)
+
+
+def run_census(args, project, triggers, where):
+    if not triggers:
+        print(f"riskCensus: nothing to check ({where})")
+        write_report(args.report, f"Карта рисков пуста ({where}).\n")
+        return 0
+    rows = judge(triggers, read_records(args.results or []), read_coverage(args.coverage),
+                 read_waivers(args.waivers, project))
+    table = census_table(rows)
+    print(table)
+    write_report(args.report, table + "\n")
+    open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
+    if not open_rows:
+        print(f"riskCensus: OK - {len(triggers)} triggers in {len(classes)} classes closed, {by_waiver} by a waiver "
+              f"({where})")
+        return 0
+    hints = closures()
+    print(f"riskCensus: FAILED - {len(open_rows)} of {len(triggers)} triggers are not closed ({where}). Close each "
+          f"with a passing test tagged @Tag(\"<class>\") (a Gherkin scenario: @<class>) that executes the trigger, or "
+          f"with a waiver line <class> <path>:<line or method> # <reason> in {args.waivers or 'risk-waivers.txt'}:")
+    for t, detail in open_rows:
+        hint = hints.get(t["class"])
+        print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
+              (f"; закрытие (gauntlet/risks.md): {hint}" if hint else ""))
+    return 1
+
+
+def write_report(path, text):
+    if not path:
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 def run_map(args, project):
     base = None
     if not args.all:
@@ -44918,6 +45454,8 @@ def run_map(args, project):
         os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
         with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
             f.write("".join(line + "\n" for line in scope))
+    if args.census:
+        return run_census(args, project, triggers, where)
     if not triggers:
         print(f"risk_map: nothing to check ({where})")
         return 0
@@ -44934,6 +45472,11 @@ def main(argv=None):
     ap.add_argument("--module", help="the build directory under the repository root (default: the current one)")
     ap.add_argument("--out", help="where the JSON map goes (default: build/gauntlet/risk-map.json of the build)")
     ap.add_argument("--declarations", help="where the probe scope goes (riskProbes)")
+    ap.add_argument("--census", action="store_true", help="riskCensus: judge the map against the risk-* tests run")
+    ap.add_argument("--results", action="append", help="--census: a directory of the risk-* test records (repeatable)")
+    ap.add_argument("--coverage", help="--census: the JaCoCo XML report of the risk-* tests run")
+    ap.add_argument("--waivers", help="--census: the waivers file (risk.waivers of gauntlet.properties)")
+    ap.add_argument("--report", help="--census: where the census table goes (Markdown, for the PR description)")
     args = ap.parse_args(argv)
     try:
         if args.all and args.base:

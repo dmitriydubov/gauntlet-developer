@@ -198,7 +198,7 @@ class GreenExitWithoutTheGates(HookCase):
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - no", r.stderr)
-                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 14)
+                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 18)
 
     def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
         p = self.project()
@@ -206,7 +206,9 @@ class GreenExitWithoutTheGates(HookCase):
         r = p.stop(first=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("-x acceptanceTest -x acceptanceCheck", kit.read(p.path("gradle-calls")))
-        self.assertIn("Acceptance tests were left out", json.loads(r.stdout)["systemMessage"])
+        # the risk census judges the tagged scenarios too, and those of a pending spec have no glue yet (5.1.0)
+        self.assertIn("-x riskAcceptanceTest -x riskCoverage -x riskCensus", kit.read(p.path("gradle-calls")))
+        self.assertIn("Acceptance tests were left out, and the risk census with them", json.loads(r.stdout)["systemMessage"])
 
     def test_a_committed_spec_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
         # Step 3 -> Step 4: while the spec is an uncommitted draft, Stop exits 0 without running Gradle; once the human

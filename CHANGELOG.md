@@ -194,6 +194,10 @@
   `scan`, а проверка установки в `scan` ждала `guard: on; stop hook: on` — у Claude Code 5.0 сессия по умолчанию
   печатает строку `daily`. Теперь пользователь Claude Code после установки переходит к карточке задачи (`daily`),
   пользователь Antigravity — в `scan`; проверка установки принимает строку `daily` для Claude Code.
+- **15.5. Проверка `GAUNTLET_CODEOWNER`:** до правки шаблон пропускал двойной дефис (`@mona--cat_octo`), суффикс из
+  одного символа (`@mona_x`) и логин длиннее 39 символов. Теперь логин — буквы, цифры и одиночные дефисы без дефиса
+  на краях, до 39 символов вместе с суффиксом Enterprise Managed Users (`_` и 3–8 букв или цифр); команда —
+  `@org/team`.
 
 ### Размеры затронутых файлов бандла
 
@@ -230,7 +234,7 @@
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/selftest.py` | 298332 | 298337 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10756 |
-| `gauntlet/install.sh` | 25384 | 33449 |
+| `gauntlet/install.sh` | 25384 | 33794 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/subagents.md` | 97920 | 97928 |

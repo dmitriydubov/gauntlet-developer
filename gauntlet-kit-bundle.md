@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (33449 байт)
+- `gauntlet/install.sh` (33794 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97928 байт)
@@ -25452,8 +25452,11 @@ command -v python3 >/dev/null || { echo "python3 is required (hooks and the sett
 # (@org/team), as GitHub reads them. A malformed value would be an invalid line GitHub skips - no owner at all - so it
 # is refused before anything is changed. The whole value must match: a line break or any other text is refused.
 codeowner=${GAUNTLET_CODEOWNER-}
-owner_re='^@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?((_[A-Za-z0-9]+)|(/[A-Za-z0-9._-]+))?$'
-if [ -n "$codeowner" ] && ! [[ $codeowner =~ $owner_re ]]; then
+# a login: letters, digits and single hyphens, no hyphen at either end, at most 39 characters; an Enterprise Managed
+# Users login ends in _ and a shortcode of 3-8 letters or digits; a team is @org/team
+owner_re='^@([A-Za-z0-9]+(-[A-Za-z0-9]+)*)((_[A-Za-z0-9]{3,8})|(/[A-Za-z0-9._-]+))?$'
+if [ -n "$codeowner" ] && ! { [[ $codeowner =~ $owner_re ]] && [ "${#BASH_REMATCH[1]}" -le 39 ] \
+    && { [ -z "${BASH_REMATCH[4]}" ] || [ $(( ${#BASH_REMATCH[1]} + ${#BASH_REMATCH[4]} )) -le 39 ]; }; }; then
   echo "GAUNTLET_CODEOWNER=$codeowner is not a GitHub @user or @org/team. Nothing was changed." >&2; exit 1
 fi
 # A listed build that is not there is refused, not warned about: the hooks would watch a directory where nothing

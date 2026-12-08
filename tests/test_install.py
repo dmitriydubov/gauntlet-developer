@@ -224,7 +224,9 @@ class CodeOwners(InstallCase):
 
     def test_managed_users_and_teams_are_owners(self):
         # contract 14.6: Enterprise Managed Users have logins with an underscore and a shortcode
-        for owner in ("@mona-cat_octo", "@octo", "@acme/kit-owners", "@acme/kit.owners_2"):
+        for owner in ("@mona-cat_octo", "@octo", "@acme/kit-owners", "@acme/kit.owners_2",
+                      # contract 15.5: the longest login, and a managed one that fits 39 characters with its shortcode
+                      "@" + "a" * 39, "@" + "a" * 30 + "_" + "b" * 8, "@m_abc"):
             with self.subTest(owner=owner):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 r = self.install(p, owner=owner)
@@ -234,7 +236,10 @@ class CodeOwners(InstallCase):
     def test_a_malformed_owner_is_refused_before_any_change(self):
         # contract 14.6: a line break or any text after the owner is refused too
         for owner in ("octo", "@", "@octo owner", "@-octo", "@octo#x", "@a/b/c", "@octo\nevil", "@octo\n@evil",
-                      "@octo\n", "@octo_", "@a_b/team", "x@octo"):
+                      "@octo\n", "@octo_", "@a_b/team", "x@octo",
+                      # contract 15.5: a shortcode of 3-8 characters, single hyphens, at most 39 characters
+                      "@mona_x", "@mona_ab", "@mona_abcdefghi", "@mona--cat_octo", "@octo-", "@octo-_abc",
+                      "@" + "a" * 40, "@" + "a" * 31 + "_" + "b" * 8, "@" + "a" * 40 + "/team"):
             with self.subTest(owner=owner):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
                 r = self.install(p, owner=owner)

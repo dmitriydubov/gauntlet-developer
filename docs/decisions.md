@@ -5018,3 +5018,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 - **5.0.27. Конец `start` по среде (п. 15.4).** `scan` пишет инструкцию по настройке облачной среды для процесса
   4.22; Claude Code в `daily` работает без него, по `RULES.md` и карточке. Строка `daily` в проверке установки —
   дословно та, что печатает `session_start.sh`, и тест сверяет обе. Тест — `test_bundle.py`.
+- **5.0.28. Логин по правилам GitHub (п. 15.5).** Формат суффикса EMU — `@IDP-USERNAME_SHORT-CODE`, логин GitHub — до
+  39 символов (https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication);
+  длину bash-ERE не выражает, поэтому она проверяется по `BASH_REMATCH` отдельно. Тесты — `CodeOwners` в
+  `test_install.py`.

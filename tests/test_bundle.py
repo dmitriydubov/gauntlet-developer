@@ -301,6 +301,7 @@ class BundleContainer(unittest.TestCase):
                          ["1. Включение", "2. Источник долга", "3. Порядок", "4. Границы PR", "5. Описание PR"])
         for needle in ("`GAUNTLET_MODE=refactor`", "`<repo> refactor`", "`GAUNTLET_MODE=refactor claude`",
                        "mode: refactor; process: gauntlet/REFACTOR.md", "шаги 1, 5–8",
+                       "`claudeMdExcludes`", "прочитай его целиком", "`wc -l gauntlet/CLAUDE.md`",
                        "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
                        "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",

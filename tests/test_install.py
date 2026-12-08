@@ -249,6 +249,7 @@ class UpgradeFrom4(InstallCase):
         text = kit.read(os.path.join(kit.kit(), ".claude", "settings.json"))
         text = text.replace(MODE.replace('"', '\\"'), "").replace('session_start.sh\\" --mode"', 'session_start.sh\\""')
         old = json.loads(text)
+        old.pop("claudeMdExcludes")                     # 5.0 (contract 14.2): 4.22 had no exclusion
         commands = [h["command"] for groups in old["hooks"].values() for g in groups for h in g["hooks"]]
         self.assertEqual(sorted(commands), sorted([OLD_SESSION_START, OLD_GUARD, OLD_REPORT_CHECK_HOOK, OLD_FAST,
                                                    OLD_MUTATION, OLD_REPORT_CHECK_HOOK]))
@@ -1054,6 +1055,42 @@ class SymbolicLinks(InstallCase):
                     self.assertFalse(os.path.exists(os.path.join(proj, managed + ".gauntlet.new")), managed)
                 self.assertTrue(os.access(os.path.join(proj, "gauntlet/tools/docs_registry.py"), os.X_OK))
 
+
+
+class NestedProcessFile(InstallCase):
+    """Contract 14.2: a daily session that reads a file under gauntlet/ must not load gauntlet/CLAUDE.md on demand."""
+
+    PATTERN = "**/gauntlet/CLAUDE.md"
+
+    def test_the_template_excludes_the_process_file_of_the_kit(self):
+        settings = json.loads(kit.read(os.path.join(kit.kit(), ".claude", "settings.json")))
+        self.assertEqual(settings["claudeMdExcludes"], [self.PATTERN])
+
+    def test_a_fresh_install_writes_the_exclusion(self):
+        p = self.project()
+        self.assertEqual(p.install().code, 0)
+        self.assertEqual(p.settings()["claudeMdExcludes"], [self.PATTERN])
+
+    def test_the_merge_keeps_the_project_s_patterns_and_adds_the_kit_s_once(self):
+        p = self.project()
+        p.settings({"claudeMdExcludes": ["**/legacy/CLAUDE.md"], "hooks": {}})
+        self.assertEqual(p.install().code, 0)
+        self.assertEqual(p.settings()["claudeMdExcludes"], ["**/legacy/CLAUDE.md", self.PATTERN])
+        p.restore_sources()
+        self.assertEqual(p.install().code, 0)
+        self.assertEqual(p.settings()["claudeMdExcludes"], ["**/legacy/CLAUDE.md", self.PATTERN])
+
+    def test_a_malformed_value_is_refused_before_any_change(self):
+        for value in ("**/x/CLAUDE.md", [1], {"a": "b"}):
+            with self.subTest(value=value):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                p.settings({"claudeMdExcludes": value})
+                before = kit.read(p.path(".claude/settings.json"))
+                r = p.install()
+                self.assertEqual(r.code, 1, r)
+                self.assertIn('"claudeMdExcludes" is not an array of strings', r.out)
+                self.assertEqual(kit.read(p.path(".claude/settings.json")), before)
+                self.assertTrue(os.path.isdir(p.path("gauntlet/claude")))
 
 
 class ReadmeInstallSteps(unittest.TestCase):

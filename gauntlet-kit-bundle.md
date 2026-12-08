@@ -58,14 +58,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/hardener.md` (8282 байт)
 - `.claude/agents/reviewer.md` (17983 байт)
 - `.claude/agents/specifier.md` (7634 байт)
-- `.claude/settings.json` (4334 байт)
+- `.claude/settings.json` (4391 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (32628 байт)
 - `gauntlet/README.md` (205299 байт)
-- `gauntlet/REFACTOR.md` (4424 байт)
+- `gauntlet/REFACTOR.md` (4837 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7015 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10333 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (29796 байт)
+- `gauntlet/install.sh` (30435 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
@@ -631,6 +631,9 @@ before any code is written; the coder must then make your scenarios pass without
 ===== BEGIN FILE .claude/settings.json =====
 {
   "disableAllHooks": false,
+  "claudeMdExcludes": [
+    "**/gauntlet/CLAUDE.md"
+  ],
   "hooks": {
     "SessionStart": [
       {
@@ -3478,6 +3481,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gauntletFast`, `hardener` и `reviewer` работают по `gauntlet/subagents.md`.
 - Процесс — `gauntlet/CLAUDE.md` для правок без смены поведения: шаги 1, 5–8. Спецификации, утверждения и заморозки
   фич (шаги 2–4) нет.
+- `gauntlet/CLAUDE.md` сам в сессию не подгружается (`claudeMdExcludes` в `.claude/settings.json`). Первым действием
+  прочитай его целиком, без пределов строк; в итоговом отчёте — строка
+  `gauntlet/CLAUDE.md прочитан целиком: <N> строк`, где `<N>` — вывод `wc -l gauntlet/CLAUDE.md`.
 
 ## 2. Источник долга
 
@@ -25366,7 +25372,7 @@ if __name__ == "__main__":
 #!/usr/bin/env bash
 # Wires the gauntlet into the project it lives in. Run from the project root:  bash gauntlet/install.sh
 #
-#   gauntlet/claude/settings.json  -> .claude/settings.json           (hooks + permissions; merged if one exists)
+#   gauntlet/claude/settings.json  -> .claude/settings.json           (hooks, permissions, claudeMdExcludes; merged if one exists)
 #   gauntlet/claude/agents/*.md    -> .claude/agents/                 (roles; Claude Code only looks there)
 #   gauntlet/ci/gauntlet.yml       -> .github/workflows/gauntlet.yml  (CI gate for pull requests)
 #   gauntlet/ci/gauntlet-kit.yml   -> .github/workflows/gauntlet-kit.yml  (fails a pull request that changes the kit)
@@ -25478,6 +25484,9 @@ def problem(settings):
                 if "args" in entry and (not isinstance(entry["args"], list)
                                         or not all(isinstance(arg, str) for arg in entry["args"])):
                     return f'{where}[{i}]."hooks"[{j}]."args" is not an array of strings'
+    excludes = settings.get("claudeMdExcludes", [])
+    if not isinstance(excludes, list) or not all(isinstance(pattern, str) for pattern in excludes):
+        return '"claudeMdExcludes" is not an array of strings'
     permissions = settings.get("permissions", {})
     if not isinstance(permissions, dict):
         return f'"permissions" is {kind(permissions)}, not an object'
@@ -25707,6 +25716,11 @@ for event, groups in ours["hooks"].items():
             k = gkey(h)
             if k in our_by_key and k.startswith("stop_gate.py --task "):
                 scale(event, h, n)
+# 5.0: the daily session must not load the 4.x process of gauntlet/CLAUDE.md when it reads a file under gauntlet/
+# (a subdirectory CLAUDE.md loads on demand); the project's own patterns stay, the kit's are added once
+excludes = list(current.get("claudeMdExcludes", []))
+excludes += [pattern for pattern in ours.get("claudeMdExcludes", []) if pattern not in excludes]
+current["claudeMdExcludes"] = excludes
 perms = current.setdefault("permissions", {})
 for key in ("allow", "deny"):
     merged = list(perms.get(key, []))

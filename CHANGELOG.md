@@ -112,21 +112,26 @@
   распаковка во временный каталог вне репозитория, перенос `gauntlet/`, ролей и `settings.json` в `gauntlet/claude/`,
   workflow в `gauntlet/ci/`; корневой `CLAUDE.md` бандла не копируется; при существующем `gauntlet/` — отказ без
   изменений.
+- **14.2. Вложенный `gauntlet/CLAUDE.md` в ежедневной сессии:** до правки сессия, прочитавшая файл под `gauntlet/`
+  (шаблон описания PR, конфиг), подгружала `gauntlet/CLAUDE.md` с процессом 4.x рядом с `RULES.md`. Теперь
+  `.claude/settings.json` набора исключает его (`"claudeMdExcludes": ["**/gauntlet/CLAUDE.md"]`), `install.sh` сливает
+  массив с шаблонами проекта и отказывает до изменений, если значение не массив строк; `REFACTOR.md` требует прочитать
+  `gauntlet/CLAUDE.md` целиком первым действием и указать в итоге число строк по `wc -l`.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (4.22.0), байт | Стало (5.0.0), байт |
 |---|---:|---:|
-| `.claude/settings.json` | 4067 | 4334 |
+| `.claude/settings.json` | 4067 | 4391 |
 | `CLAUDE.md` | 279 | 278 |
 | `gauntlet/INSTALL.md` | 27071 | 32628 |
 | `gauntlet/README.md` | 199760 | 205299 |
-| `gauntlet/REFACTOR.md` | — | 4424 |
+| `gauntlet/REFACTOR.md` | — | 4837 |
 | `gauntlet/RULES.md` | — | 7015 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10333 |
-| `gauntlet/install.sh` | 25384 | 29796 |
+| `gauntlet/install.sh` | 25384 | 30435 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |

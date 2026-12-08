@@ -3,9 +3,9 @@
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py` и карта рисков `tools/risk_map.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.0.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.1.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -23,8 +23,14 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   `settings.permissions.json` и шаблоны корня `project/{GEMINI.md,.agents/**}`) адаптируется под стек вместе с набором
   (`run.sh` и пути стека вместо Gradle; раздел 8.1 инструкции); в корень проекта файлы `project/` копирует только
   владелец своим PR (`cp` + `agy_hooks.py verify`), `install.sh` их не ставит.
+- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файл владельца `config/risks.properties` и карта
+  `tools/risk_map.py` (Python 3 и git) переносятся; триггеры классов, корни исходников, чтение схемы и метки тестов
+  в карте адаптируются под стек, перепись `riskCensus` читает записи тестов с метками и отчёт покрытия стека.
+  Слушатель записей `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` —
+  образец для порта на раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
-  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `templates/acceptanceTest/java`.
+  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`,
+  `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
   корневой `CLAUDE.md` — шаблоны, их заполняют по репозиторию.
 
@@ -64,7 +70,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
-- `gauntlet/README.md` (206562 байт)
+- `gauntlet/README.md` (213613 байт)
 - `gauntlet/REFACTOR.md` (6697 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8728 байт)
@@ -2333,6 +2339,7 @@ gauntlet/
   REFACTOR.md             режим refactor: включение, источник долга, порядок, границы PR (≤ 6 000 символов)
   PROCESS.md              ядро процесса и жёстких правил (< 22 КБ): режим refactor и адаптер Antigravity
   prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
+  risks.md                каталог классов риска (≤ 15 000 символов): триггер, закрытие, проба, вопрос ревьюеру
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур и диагностика гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (поиск через rg/grep)
   README.md               этот файл
@@ -2340,8 +2347,9 @@ gauntlet/
   install.sh              механическая часть установки (запускает Claude, шаг 7 INSTALL.md)
   subagents.md            правило тщательности, приёмка отчётов сабагентов, формат отчёта, карточки, маршрут
   gauntlet.gradle         точка входа гейтов (build.gradle(.kts) подключает её последней строкой; модули — в gradle/)
-  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock)
-  config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы;
+  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks)
+  config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы,
+                          risks.properties (расширение каталога рисков, файл владельца);
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
                           и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
@@ -2353,8 +2361,11 @@ gauntlet/
                           turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
                           kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
-                          трёхсторонним слиянием; INSTALL.md, «Переход с 4.x»)
+                          трёхсторонним слиянием; INSTALL.md, «Переход с 4.x»), risk_map.py (Python 3 и git — карта
+                          рисков диффа, перепись riskCensus и метрика; risks.md)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
+  risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
+                          riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
                           gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
@@ -2398,6 +2409,8 @@ gauntlet/
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
+| `riskCensus` | свой (`tools/risk_map.py --census`, слушатель `risk/GauntletRiskListener.java`) по прогону `riskTest` и `riskAcceptanceTest` с JaCoCo | каждый триггер карты рисков закрыт: прошедший тест с меткой класса выполнил строку Java-триггера или его метод (у SQL `risk-order` — при монотонном последнем ключе `ORDER BY`), либо отказ с причиной | `risk-waivers.txt`, `config/risks.properties` |
+| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503 | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -2432,6 +2445,45 @@ JVM, на которой пошла бы, и падает. На JVM проект
 `test.inputs` PIT проверяет весь `basePackage.*`), поэтому набор подключается к
 работающему сервису без разбора старого кода. Ночной прогон CI (`schedule`, раз в сутки) запускает
 `-Pgauntlet.scope=all`: то, что сужение `changed` в PR пропустило, находится не позже чем через сутки.
+
+### Контур рисков (5.1)
+
+Гейты выше проверяют структуру кода и силу написанных тестов. Край, которого нет ни в ТЗ, ни в карточке, они не
+видят: сумма длиннее колонки, «первая» строка при равном времени, таймаут блокировки, ответ 500. Контур рисков
+делает такие края видимыми. Каталог `risks.md` перечисляет 12 классов (`risk-storage` … `risk-contract`): след в
+коде, закрытие, пробу и вопрос ревьюеру. Идентификатор класса — это и метка теста, и ключ карты.
+
+Что проверяется. `tools/risk_map.py` ищет триггеры классов в изменённых строках `src/main/java/**` и
+`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. `riskCensus` требует закрыть
+каждый триггер. `riskProbes` поднимает контекст проекта и шлёт в эндпоинты, которые задел дифф, корректный запрос и
+граничные значения по одному полю: экспоненты `1E+20000000` и `1E-20000000`, число длиннее самой широкой колонки,
+пустые и длинные строки, даты, коллекции из 10 000 элементов. С бином `RiskProbeFixtures` из тестов проекта проба
+доходит до записи и шлёт одно корректное тело дважды параллельно. Ещё она проводит транзиентные ошибки БД
+(`ConcurrencyFailureException` и её виды) через обработчики приложения.
+
+Чем закрывается. Прошедший тест с меткой `@Tag("risk-<класс>")` (сценарий Gherkin — тег `@risk-<класс>`), который
+выполнил строку Java-триггера или его метод; для SQL, свойств и объявлений достаточно прошедшего теста с меткой.
+Триггер `risk-order` в SQL тест закрывает, только если последний ключ `ORDER BY` — монотонный столбец схемы
+(`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность): иной ключ закрывают правка
+кода или отказ. Отказ «не применимо» — строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt`;
+пишет исполнитель, вердикт даёт ревьюер. Класс для всего проекта отключает только владелец:
+`risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
+записи, обработчик ошибок БД.
+
+Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
+`riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
+закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в
+`build/gauntlet/risk/risk-census.md` для описания PR. `riskProbes: OK - …` или `riskProbes: FAILED - …` со строками
+«класс, эндпоинт, вход — исход»: 5xx — `risk-storage`; ответ дольше бюджета или без ответа за бюджет и 1 с —
+`risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`; обработчик ошибок БД — `risk-infra-errors`. Строка
+`the probe did not reach the write` называет эндпоинты, где корректный запрос получил 4xx: без `RiskProbeFixtures`
+поиск ресурса по случайному UUID отвечает 404 раньше записи. Отчёт для PR —
+`build/gauntlet/risk/probe/report/probes.md`.
+
+Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю классов
+финальной карты, закрытых уже на первом push тестом с меткой или отказом с причиной: строка «Закрыто до ревью, по
+меткам и отказам: X из Y классов карты (Z %)» идёт в описание PR. Метрика статическая: тесты не запускаются, тест с
+меткой засчитывается по наличию; выполняет ли он строку триггера, проверяет `riskCensus` на финальной голове.
 
 ## 4. Утверждение спецификации без терминала
 

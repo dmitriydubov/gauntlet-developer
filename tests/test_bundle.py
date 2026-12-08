@@ -595,6 +595,63 @@ class RevisionMarks(unittest.TestCase):
                        "`GAUNTLET_MODE=refactor`", "Antigravity", "процессу 4.22"):
             self.assertIn(needle, section1)
 
+    def test_the_history_and_the_decisions_reach_the_revision(self):
+        number = self.revision.group(1)
+        header = self.bundle.split("\n## Как распаковать", 1)[0]
+        self.assertIn(f"Полная история ревизий 1 … {number} вынесена", header)
+        self.assertIn(f"1 … {number} с таблицами размеров файлов", self.method)
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        self.assertTrue(decisions.startswith(f"# Решения по правкам ревизий 4.2–{number}\n"), decisions[:80])
+        self.assertRegex(decisions, rf"(?m)^## Ревизия {re.escape(number)}: ")
+        self.assertIn(f"Обоснование правок ревизий 4.2–{number}:", self.readme)
+
+    def test_5_1_documents_describe_the_risk_contour(self):
+        # 5.1.0, contract item 11: what the contour checks, what closes a trigger, how to read the gates and the metric
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        contents = re.sub(r"\s+", " ", guide.split("## 2. ", 1)[1].split("\n## 3. ", 1)[0])
+        for needle in ("risks.md каталог классов риска", "risks.properties (расширение каталога рисков",
+                       "risk_map.py (Python 3 и git", "risk/ GauntletRiskListener.java", "lock, risks)"):
+            self.assertIn(needle, contents)
+        gates = guide.split("## 3. ", 1)[1].split("\n## 4. ", 1)[0]
+        for task in ("riskCensus", "riskProbes"):
+            self.assertRegex(gates, rf"(?m)^\| `{task}` \|")
+        root = self.readme.split("\n## Как это работает\n", 1)[1].split("\n## ", 1)[0]
+        for name, part, heading in (("gauntlet/README.md", gates, "### Контур рисков (5.1)\n"),
+                                    ("README.md", root, "### Контур рисков\n")):
+            self.assertIn(heading, part, name)
+            text = re.sub(r"\s+", " ", part.split(heading, 1)[1].split("\n## ", 1)[0])
+            for needle in ("Что проверяется.", "Чем закрывается.", "Как читать вывод.", "Метрика.",
+                           "`@Tag(\"risk-<класс>\")`", "`risk-waivers.txt`", "config/risks.properties`",
+                           "`riskCensus: OK - N triggers in K classes closed, W by a waiver`",
+                           "`riskCensus: FAILED - M of N triggers are not closed`", "`riskProbes: FAILED - …`",
+                           "`build/gauntlet/risk/risk-census.md`", "`build/gauntlet/risk/probe/report/probes.md`",
+                           "--metric --first", "«Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»"):
+                self.assertIn(needle, text, name)
+        revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
+        for needle in ("редакция 4", "`riskCensus`", "`riskProbes`", "18 из 18"):
+            self.assertIn(needle, revision)
+        changelog = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.1.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
+        self.assertIn("(редакция 4", changelog.split("### Что изменилось", 1)[0])
+        self.assertIn("контракт, п. 11", changelog)
+
+    def test_the_start_protocol_moves_every_file_of_5_1(self):
+        # 5.1.0, contract item 11: the risk contour in item 1 of step 2 of section 8.1 and in the bundle header,
+        # checked against the manifest, with the adaptation of the triggers, the census and the probes to the stack
+        step1 = self.method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0]
+        header = self.bundle.split("\n## Как распаковать", 1)[0]
+        new = sorted(path for path in manifest(self.bundle) if re.fullmatch(
+            r"gauntlet/(risks\.md|config/risks\.properties|tools/risk_map\.py|gradle/risks\.gradle|risk/.+)", path))
+        self.assertEqual(len(new), 14, new)
+        for path in new:
+            named = "`risk/probe/*.java`" if path.startswith("gauntlet/risk/probe/") else f"`{path[len('gauntlet/'):]}`"
+            self.assertIn(named, step1, path)
+            self.assertIn(named, header, path)
+        flat = re.sub(r"\s+", " ", step1)
+        for needle in ("правила триггеров", "`--census` переносится как есть", "`read_coverage`",
+                       "тестовый клиент стека", "`risk.probe.budgetMs`", "`GATE_TASKS`", "`risk.probes=off`",
+                       "`risk/*.java`, `risk/probe/*.java`"):
+            self.assertIn(needle, flat)
+
     def test_4_20_0_changelog_and_decisions_reflect_review_fixes(self):
         sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 4.20.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
         for needle in ("GherkinBytecode.parseClass", "GherkinSlowest.sourceLineMap",

@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (216298 байт)
+- `gauntlet/README.md` (216388 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8817 байт)
@@ -132,9 +132,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (12499 байт)
-- `gauntlet/risk/probe/Report.java` (8998 байт)
+- `gauntlet/risk/probe/Report.java` (9128 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (3794 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (3860 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
 - `gauntlet/risks.md` (23822 байт)
 - `gauntlet/subagents.md` (97928 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (95169 байт)
+- `gauntlet/tools/risk_map.py` (95789 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2479,14 +2479,15 @@ JVM, на которой пошла бы, и падает. На JVM проект
 записи, обработчик ошибок БД.
 
 Базовый список. Старый код при `scope=all` даёт сотни открытых триггеров и находки проб. Этот долг владелец пишет в
-`config/risk-baseline.txt` (модуль монорепозитория — `config/<модуль>/risk-baseline.txt`): после
-`./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py
---baseline` переписывает файл из того, что прогон того же коммита оставил открытым (`build/gauntlet/risk/risk-debt.txt`
-и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его начале. Строка списка — класс, путь
-и текст строки триггера без номера, пробелы сжаты: сдвиг строк совпадения не ломает, правка строки делает триггер
-новым. Эндпоинт пробы — класс, метод и путь; обработчик — `risk-infra-errors handler <исключение>`. При `scope=all`
-гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый список)»; при `scope=changed`
-список не читается. Запуск `--baseline` guard отклоняет всем агентам: файл принадлежит владельцу.
+`config/risk-baseline.txt` (модуль монорепозитория — `config/<модуль>/risk-baseline.txt`): после `./gradlew riskCensus
+riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py --baseline` из корня репозитория
+(у модуля — с `--module <модуль>`) переписывает файл из того, что прогон того же коммита оставил открытым
+(`build/gauntlet/risk/risk-debt.txt` и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его
+начале. Строка списка — класс, путь и текст строки триггера без номера, пробелы сжаты: сдвиг строк совпадения не ломает,
+правка строки делает триггер новым. Эндпоинт пробы — класс, метод и путь; обработчик — `risk-infra-errors handler
+<исключение>`. При `scope=all` гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый
+список)»; при `scope=changed` список не читается. Запуск `--baseline` guard отклоняет всем агентам: файл принадлежит
+владельцу.
 
 Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
@@ -27956,6 +27957,7 @@ final class Report {
     private final List<Finding> findings = new ArrayList<>();
     private final Map<String, String> baseline = new TreeMap<>();
     private String baselineFile;
+    private String baselineCommand;
     private final Set<String> endpoints = new TreeSet<>();
     private final Map<String, String> unreached = new LinkedHashMap<>();
     private final Map<String, String> excluded = new LinkedHashMap<>();
@@ -27988,9 +27990,13 @@ final class Report {
         }
     }
 
-    /** The riskProbes entries of the owner's baseline, {entry, line} each; the map gives them at scope=all only. */
-    void baseline(String file, Collection<?> entries) {
+    /**
+     * The riskProbes entries of the owner's baseline, {entry, line} each, and the owner's command that writes the list
+     * anew; the map gives them at scope=all only.
+     */
+    void baseline(String file, String command, Collection<?> entries) {
         baselineFile = file;
+        baselineCommand = command;
         for (Object item : entries) {
             Map<?, ?> entry = (Map<?, ?>) item;
             baseline.putIfAbsent(String.valueOf(entry.get("entry")), file + ":" + entry.get("line"));
@@ -28066,7 +28072,7 @@ final class Report {
         baseline.forEach((entry, place) -> {
             if (!found.contains(entry)) {
                 lines.add("riskProbes: warning - " + place + " names no finding of this run (" + entry + "): closed or "
-                        + "gone - the owner writes the list anew with python3 gauntlet/tools/risk_map.py --baseline");
+                        + "gone - the owner writes the list anew with " + baselineCommand);
             }
         });
         return lines;
@@ -28238,7 +28244,8 @@ public final class RiskProbes {
         ((Collection<?>) probe.get("scope")).forEach(item -> scope.add(String.valueOf(item)));
         Report report = new Report();
         if (probe.get("baselineFile") != null && probe.get("baseline") instanceof Collection<?> entries) {
-            report.baseline(String.valueOf(probe.get("baselineFile")), entries);
+            report.baseline(String.valueOf(probe.get("baselineFile")), String.valueOf(probe.get("baselineCommand")),
+                    entries);
         }
         Fixtures fixtures = Fixtures.of(context, fixturesClass);
         List<Endpoint> endpoints = new ArrayList<>();
@@ -46719,6 +46726,10 @@ class Project:
     def baseline_name(self):
         return os.path.relpath(self.baseline_path(), self.root).replace(os.sep, "/")
 
+    def baseline_command(self):
+        """The owner's command that writes the baseline of this build, run from the repository root."""
+        return "python3 gauntlet/tools/risk_map.py --baseline" + (f" --module {self.module}" if self.module else "")
+
     def rel(self, path):
         """A path of the repository relative to the build."""
         return path[len(self.module) + 1:] if self.module else path
@@ -48065,7 +48076,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     if not checked:
         print_waivers(waivers, triggers)
         if baseline is not None:
-            print_baseline(shown, baseline, rows, stale)
+            print_baseline(shown, project.baseline_command(), baseline, rows, stale)
         print(f"riskCensus: nothing to check ({where})")
         empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
         write_report(args.report, empty + outside_the_census(unchecked) + note)
@@ -48075,7 +48086,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
     print_waivers(waivers, triggers)
     if baseline is not None:
-        print_baseline(shown, baseline, rows, stale)
+        print_baseline(shown, project.baseline_command(), baseline, rows, stale)
     triggers = checked
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
@@ -48095,8 +48106,8 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
               (f"; закрытие (gauntlet/risks.md): {hint}" if hint else ""))
     if args.all:
-        print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: python3 "
-              f"gauntlet/tools/risk_map.py --baseline after {RUN_ALL} (gauntlet/risks.md)")
+        print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: "
+              f"{project.baseline_command()} after {RUN_ALL} (gauntlet/risks.md)")
     return 1
 
 
@@ -48182,15 +48193,16 @@ def apply_baseline(rows, entries, shown):
     return judged, sorted((e for found in left.values() for e in found), key=lambda e: e["line"])
 
 
-def print_baseline(shown, entries, rows, stale):
-    """The size of the baseline and each trigger entry that names no open trigger of the map."""
+def print_baseline(shown, command, entries, rows, stale):
+    """The size of the baseline and each trigger entry that names no open trigger of the map; command - the owner's
+    command that writes the list anew."""
     probes = sum(1 for e in entries if e["kind"] == "probe")
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
     print(f"riskCensus: baseline {shown} - {len(entries)} entries ({len(entries) - probes} triggers, {probes} of "
           f"riskProbes): {debt} open triggers of the map in it, {len(stale)} closed or gone")
     for e in stale:
         print(f"riskCensus: warning - {shown}:{e['line']} names no open trigger of the map ({entry_text(e['kind'], e['key'])})"
-              f": closed or gone - the owner writes the list anew with python3 gauntlet/tools/risk_map.py --baseline")
+              f": closed or gone - the owner writes the list anew with {command}")
 
 
 def head_of(project):
@@ -48225,10 +48237,12 @@ def read_debt(path, project, head):
     return read_entries(path, shown, project)
 
 
-def leading_comments(path):
-    """The comment lines at the top of the owner's file, kept when --baseline writes it anew."""
+def leading_comments(path, project):
+    """The comment lines at the top of the owner's file, kept when --baseline writes it anew; a new file gets the
+    header, whose command names the module of a monorepo build."""
+    header = BASELINE_HEADER.replace("python3 gauntlet/tools/risk_map.py --baseline", project.baseline_command(), 1)
     if not os.path.isfile(path):
-        return BASELINE_HEADER
+        return header
     kept = []
     with open(path, encoding="utf-8") as f:
         for line in f.read().splitlines():
@@ -48237,7 +48251,7 @@ def leading_comments(path):
             kept.append(line)
     while kept and not kept[-1].strip():
         kept.pop()
-    return "".join(line + "\n" for line in kept) if kept else BASELINE_HEADER
+    return "".join(line + "\n" for line in kept) if kept else header
 
 
 def run_baseline(args, project):
@@ -48256,7 +48270,7 @@ def run_baseline(args, project):
                   f"code at this HEAD (off, skipped or failed before the probe) - the list gets no entry of riskProbes")
     lines = sorted((entry_text(e["kind"], e["key"]) for e in entries), key=lambda s: (CLASS_ORDER[s.split()[0]], s))
     target = project.baseline_path()
-    text = leading_comments(target) + "".join(line + "\n" for line in lines)
+    text = leading_comments(target, project) + "".join(line + "\n" for line in lines)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
@@ -48377,6 +48391,7 @@ def run_map(args, project):
     where = "all the code" if args.all else f"changed since {base[:12]}"
     probe["baseline"] = [{"entry": e["key"], "line": e["line"]} for e in baseline or [] if e["kind"] == "probe"]
     probe["baselineFile"] = project.baseline_name() if baseline is not None else None
+    probe["baselineCommand"] = project.baseline_command() if baseline is not None else None
     out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
     write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
                      "head": head_of(project), "triggers": triggers, "probe": probe, "off": off})

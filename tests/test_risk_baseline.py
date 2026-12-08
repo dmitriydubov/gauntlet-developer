@@ -206,15 +206,29 @@ class TheOwnerWritesTheList(BaselineCase):
         repo.commit()
         r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn("gauntlet/config/core/risk-baseline.txt", r.stdout)
+        # the command the owner runs from the repository root names the module
+        self.assertIn("baseline gauntlet/config/core/risk-baseline.txt: python3 gauntlet/tools/risk_map.py --baseline "
+                      "--module core after ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue", r.stdout)
         r, _ = repo.map("--baseline")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("risk_map: baseline gauntlet/config/core/risk-baseline.txt - 1 entries", r.stdout)
         listed = kit.read(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt"))
         self.assertIn(f"risk-atomicity {PATH} public void keep(Stamp stamp) {{\n", listed)
+        self.assertIn("# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline --module core after\n",
+                      listed)
         r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.tmp2, BASELINE)))
+        kit.write(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt"),
+                  listed + f"risk-race {PATH} synchronized (gone) {{\n")
+        r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: warning - gauntlet/config/core/risk-baseline\.txt:\d+ names no open "
+                                   r"trigger .+ - the owner writes the list anew with python3 "
+                                   r"gauntlet/tools/risk_map\.py --baseline --module core\n")
+        r, data = repo.map("--all")
+        self.assertEqual(data["probe"]["baselineCommand"],
+                         "python3 gauntlet/tools/risk_map.py --baseline --module core")
 
     def test_the_options_of_the_list(self):
         for args, message in ((["--baseline", "--all"], "--baseline writes the list from the debt files"),
@@ -239,11 +253,13 @@ class TheProbePartOfTheMap(BaselineCase):
                                                      {"entry": "risk-infra-errors handler ConcurrencyFailureException",
                                                       "line": 4}])
         self.assertEqual(data["probe"]["baselineFile"], BASELINE)
+        self.assertEqual(data["probe"]["baselineCommand"], "python3 gauntlet/tools/risk_map.py --baseline")
         self.assertEqual(data["head"], self.repo.git("rev-parse", "HEAD"))
         self.assertEqual([t["text"] for t in data["triggers"] if t["line"] == NOW], [NOW_TEXT])
         r, data = self.repo.map("--base", self.base)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual((data["probe"]["baseline"], data["probe"]["baselineFile"]), ([], None))
+        self.assertEqual((data["probe"]["baseline"], data["probe"]["baselineFile"], data["probe"]["baselineCommand"]),
+                         ([], None, None))
 
 
 class TheSpellingOfTheList(unittest.TestCase):

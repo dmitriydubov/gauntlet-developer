@@ -166,14 +166,14 @@
   `gauntlet/risk/probe/RiskProbes.java`, `gauntlet/config/risk-baseline.txt`, `gauntlet/hooks/guard.py`,
   `gauntlet/risks.md`, `gauntlet/REFACTOR.md`, `gauntlet/README.md`; контракт, раздел 16.1):** до правки прогон
   `scope=all` на старом коде был красным на каждом открытом триггере и каждой находке пробы. Теперь владелец пишет этот
-  долг в `gauntlet/config/risk-baseline.txt` (модуль — `gauntlet/config/<модуль>/risk-baseline.txt`) командой
-  `python3 gauntlet/tools/risk_map.py --baseline` после `./gradlew riskCensus riskProbes -Pgauntlet.scope=all
-  --continue`: прогон оставляет `risk-debt.txt` с открытыми триггерами и находками и коммитом, долг другого коммита не
-  записывается, комментарии в начале файла сохраняются. Строка триггера — класс, путь и текст строки со сжатыми
-  пробелами, без номера; у пробы — класс, метод и путь эндпоинта, у обработчика ошибок —
-  `risk-infra-errors handler <исключение>`. При `scope=all` `riskCensus` и `riskProbes` красные только вне списка,
-  печатают его размер и называют закрытые и исчезнувшие записи; в таблице переписи и в `probes.md` запись списка —
-  «долг (базовый список)». При `scope=changed` список не читается. guard отклоняет `risk_map.py --baseline` всем
+  долг в `gauntlet/config/risk-baseline.txt` (модуль — `gauntlet/config/<модуль>/risk-baseline.txt`) командой `python3
+  gauntlet/tools/risk_map.py --baseline` из корня репозитория (у модуля — с `--module <модуль>`) после `./gradlew
+  riskCensus riskProbes -Pgauntlet.scope=all --continue`: прогон оставляет `risk-debt.txt` с открытыми триггерами и
+  находками и коммитом, долг другого коммита не записывается, комментарии в начале файла сохраняются. Строка триггера —
+  класс, путь и текст строки со сжатыми пробелами, без номера; у пробы — класс, метод и путь эндпоинта, у обработчика
+  ошибок — `risk-infra-errors handler <исключение>`. При `scope=all` `riskCensus` и `riskProbes` красные только вне
+  списка, печатают его размер и называют закрытые и исчезнувшие записи; в таблице переписи и в `probes.md` запись списка
+  — «долг (базовый список)». При `scope=changed` список не читается. guard отклоняет `risk_map.py --baseline` всем
   ролям, основному агенту тоже. Шаблон списка — без записей, манифест — 112 файлов.
 - **Мелкие правки перед раскаткой (`.claude/settings.json`, `gauntlet/PROCESS.md`, раздел 8.4 инструкции, шапка
   бандла; контракт, раздел 16.3):** `risk_map.py` — в разрешённых командах `.claude/settings.json` в тех же трёх
@@ -190,7 +190,7 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 216298 |
+| `gauntlet/README.md` | 206562 | 216388 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 8817 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
@@ -213,15 +213,15 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 12499 |
-| `gauntlet/risk/probe/Report.java` | — | 8998 |
+| `gauntlet/risk/probe/Report.java` | — | 9128 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
-| `gauntlet/risk/probe/RiskProbes.java` | — | 3794 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 3860 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
 | `gauntlet/risks.md` | — | 23822 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 95169 |
+| `gauntlet/tools/risk_map.py` | — | 95789 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

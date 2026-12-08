@@ -585,11 +585,16 @@ class ProbesOfAService(GradleCase):
         listed = kit.read(os.path.join(self.lab, BASELINE))
         self.assertIn("\nrisk-storage POST /api/plans\n", listed)
         self.assertRegex(listed, r"\nrisk-[a-z-]+ src/main/java/com/example/service/plans/PlanController\.java ")
+        # an entry that names no finding of the run: a warning with the owner's command of this build, not a failure
+        kit.write(os.path.join(self.lab, BASELINE), listed + "risk-storage POST /api/gone\n")
         self.commit("the owner's baseline")
         r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
         self.assert_build(r, True)
         self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\); \d+ finding\(s\), each in the "
                                 r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
+        self.assertRegex(r.out, r"(?m)^riskProbes: warning - gauntlet/config/risk-baseline\.txt:\d+ names no finding of "
+                                r"this run \(risk-storage POST /api/gone\): closed or gone - the owner writes the list "
+                                r"anew with python3 gauntlet/tools/risk_map\.py --baseline$")
         self.assertIn(f"  in the baseline ({BASELINE}:", r.out)
         self.assertRegex(r.out, r"riskCensus: OK - 0 of (\d+) triggers in \d+ classes closed, 0 by a waiver, \1 in the "
                                 r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")

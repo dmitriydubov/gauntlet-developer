@@ -132,7 +132,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (12499 байт)
-- `gauntlet/risk/probe/Report.java` (8993 байт)
+- `gauntlet/risk/probe/Report.java` (8998 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3794 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
@@ -28008,8 +28008,8 @@ final class Report {
 
     String headline(String where) {
         return "riskProbes: FAILED - " + outside().size() + " finding(s) in " + endpoints.size() + " endpoint(s), "
-                + requests + " request(s) (" + where + (baselineFile == null ? "" : "; outside the baseline "
-                + baselineFile) + ")";
+                + requests + " request(s)" + (baselineFile == null ? "" : ", outside the baseline " + baselineFile)
+                + " (" + where + ")";
     }
 
     /** The lines the build prints. */

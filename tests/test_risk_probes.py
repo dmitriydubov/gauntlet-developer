@@ -605,8 +605,9 @@ class ProbesOfAService(GradleCase):
         # a finding outside the list is red over all the code, the listed one stays debt
         self.credits(NO_CHECK)
         r = self.probes(False, "-Pgauntlet.scope=all")
-        self.assertRegex(r.out, r"riskProbes: FAILED - \d+ finding\(s\) in 2 endpoint\(s\), \d+ request\(s\) \(all the "
-                                r"code; outside the baseline gauntlet/config/risk-baseline\.txt\)")
+        # the same shape as the census line: the baseline, then the scope in parentheses
+        self.assertRegex(r.out, r"riskProbes: FAILED - \d+ finding\(s\) in 2 endpoint\(s\), \d+ request\(s\), "
+                                r"outside the baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
         self.assertIn(f"\n  risk-storage {CREDITS_PATH} amount=a number of 66 integer digits - 500 ", r.out)
         self.assertNotIn("\n" + PLANS_FINDING, r.out)
         self.assertIn(f"): {PLANS_FINDING.strip()}", r.out)

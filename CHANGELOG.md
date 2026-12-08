@@ -204,7 +204,7 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 12499 |
-| `gauntlet/risk/probe/Report.java` | — | 8993 |
+| `gauntlet/risk/probe/Report.java` | — | 8998 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3794 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |

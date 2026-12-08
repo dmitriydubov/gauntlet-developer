@@ -1,6 +1,7 @@
 """gauntlet/install.sh: fresh install, merge into existing Claude Code settings, upgrade, and what stays the user's."""
 import ast
 import glob
+import hashlib
 import json
 import os
 import re
@@ -517,6 +518,69 @@ class KitUpdate(InstallCase):
         self.assertIn("Not in the new kit, left in place", r.out)
         self.assertIn("  gauntlet/tools/retired.py", r.out)
         self.assertTrue(os.path.exists(self.path("gauntlet/tools/retired.py")))
+
+
+class KitRevision(InstallCase):
+    """Contract 16.4: install.sh records the revision and the SHA-256 of the bundle; kit_update.py --kit-repo finds the
+    installed bundle in the history of gauntlet-developer by them."""
+
+    def bundle(self, path, files, revision="4.99.0"):
+        with open(path, "w", encoding="utf-8", newline="\n") as out:
+            out.write(f"# Бандл эталонного набора gauntlet (ревизия {revision} от 2026-12-01)\n\n## Файлы\n\n")
+            for rel, body in sorted(files.items()):
+                out.write(f"===== BEGIN FILE {rel} =====\n{body}\n===== END FILE {rel} =====\n\n")
+        return path
+
+    def test_gauntlet_bundle_is_recorded_and_a_wrong_one_refused(self):
+        p = self.project()
+        bundle = self.bundle(os.path.join(self.tmp.name, "b.md"), {"gauntlet/x.md": "x\n"})
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=dict(os.environ, GAUNTLET_BUNDLE=bundle))
+        self.assertEqual(r.code, 0, r)
+        manifest = json.loads(kit.read(p.path(".claude/.gauntlet-manifest.json")))
+        with open(bundle, "rb") as f:
+            self.assertEqual(manifest["kit"], {"revision": "4.99.0", "date": "2026-12-01",
+                                               "bundle_sha256": hashlib.sha256(f.read()).hexdigest()})
+        self.assertIn("files", manifest)
+        q = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        kit.write(os.path.join(self.tmp.name, "not-a-bundle.md"), "# notes\n")
+        r = kit.run(["bash", "gauntlet/install.sh"], cwd=q.root,
+                    env=dict(os.environ, GAUNTLET_BUNDLE=os.path.join(self.tmp.name, "not-a-bundle.md")))
+        self.assert_refused_before_any_change(q, r, "is not a gauntlet bundle (no revision line or no files)")
+
+    def test_kit_update_finds_the_installed_bundle_by_its_record(self):
+        old_files = {"gauntlet/install.sh": "#!/bin/sh\n", "gauntlet/notes.md": "kit line\n\nsecond\n"}
+        repo = os.path.join(self.tmp.name, "gauntlet-developer")
+        os.makedirs(repo)
+        for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.com"), ("config", "user.name", "t")):
+            kit.run(["git", *args], cwd=repo)
+        installed = self.bundle(os.path.join(repo, "gauntlet-kit-bundle.md"), old_files)
+        kit.run(["git", "add", "-A"], cwd=repo)
+        kit.run(["git", "commit", "-qm", "4.99.0"], cwd=repo)
+        self.bundle(installed, dict(old_files, **{"gauntlet/notes.md": "kit line\n\nsecond, later\n"}), "4.99.1")
+        kit.run(["git", "commit", "-qam", "4.99.1"], cwd=repo)
+        recorded = hashlib.sha256(subprocess.check_output(["git", "show", "HEAD~1:gauntlet-kit-bundle.md"],
+                                                          cwd=repo)).hexdigest()
+        with open(os.path.join(repo, "gauntlet-kit-bundle.md"), "rb") as f:
+            self.assertNotEqual(recorded, hashlib.sha256(f.read()).hexdigest())
+        project = os.path.join(self.tmp.name, "project")
+        kit.write(os.path.join(project, "gauntlet/install.sh"), "#!/bin/sh\n")
+        kit.write(os.path.join(project, "gauntlet/notes.md"), "project line\nkit line\n\nsecond\n")
+        new = os.path.join(self.tmp.name, "new")
+        kit.write(os.path.join(new, "gauntlet/install.sh"), "#!/bin/sh\n")
+        kit.write(os.path.join(new, "gauntlet/notes.md"), "kit line\n\nsecond, now third\n")
+        tool = [sys.executable, os.path.join(kit.kit(), "gauntlet/tools/kit_update.py")]
+        stage = os.path.join(self.tmp.name, "stage")
+        r = kit.run(tool + ["--stage", stage, "--kit-repo", repo, "--new", new, "--project", project])
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("records no kit revision (a 4.x install", r.out)
+        kit.write(os.path.join(project, ".claude/.gauntlet-manifest.json"),
+                  json.dumps({"files": {}, "kit": {"revision": "4.99.0", "bundle_sha256": recorded}}))
+        r = kit.run(tool + ["--stage", stage, "--kit-repo", repo, "--new", new, "--project", project])
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("  old    the bundle of 4.99.0 from", r.out)
+        self.assertIn("  merged gauntlet/notes.md", r.out)
+        self.assertEqual(kit.read(os.path.join(stage, "files", "gauntlet/notes.md")),
+                         "project line\nkit line\n\nsecond, now third\n")
 
 
 class UpgradeFrom4(InstallCase):
@@ -1465,6 +1529,14 @@ class ReadmeInstallSteps(unittest.TestCase):
         self.assertTrue(settings["hooks"]["Stop"])
         self.assertEqual(kit.read(os.path.join(self.root, ".github", "workflows", "build.yml")), "name: build\n")
         self.assertTrue(os.path.isfile(os.path.join(self.root, ".github", "workflows", "gauntlet.yml")))
+        # contract 16.4: the revision and the SHA-256 of the bundle, for kit_update.py of a later revision
+        with open(kit.BUNDLE, "rb") as f:
+            raw = f.read()
+        revision = re.match(r"# .*\(ревизия (\S+) от", raw.decode("utf-8")).group(1)
+        manifest = json.loads(kit.read(os.path.join(self.root, ".claude", ".gauntlet-manifest.json")))
+        self.assertEqual(manifest["kit"]["revision"], revision)
+        self.assertEqual(manifest["kit"]["bundle_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertIn(f"recorded kit {revision}", r.out)
 
     def test_an_existing_gauntlet_directory_is_refused_without_a_change(self):
         kit.write(os.path.join(self.root, "gauntlet", "RULES.md"), "# ours\n")

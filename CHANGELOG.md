@@ -238,6 +238,12 @@
   (`tests/fixtures/kit-4.22.0/`), правки проекта — по образцу rvl-online (две охраняемые сборки, оверлей, источники
   предметной области, строки рядом с переименованным именем, фильтры путей и окружение workflow, свой хук), и тест
   проверяет точный исход: файлы слиты без конфликтов, роли обновлены на месте, `install.sh` — код `0`.
+- **16.4. Ревизия установленного набора:** до правки установленный проект не хранил, какой бандл в нём стоит, и для
+  обновления его приходилось искать по PR прежней установки. Теперь `install.sh` записывает ревизию и SHA-256 бандла в
+  `.claude/.gauntlet-manifest.json` (ключ `kit`; источник — `GAUNTLET_BUNDLE=<бандл>` или `gauntlet/claude/bundle.json`,
+  который оставляют команды корневого `README.md`), остальные ключи манифеста сохраняет, а `kit_update.py --kit-repo
+  <клон gauntlet-developer>` находит прежний бандл в истории по этому SHA-256. Для проектов 4.x источник — по-прежнему
+  PR прежней установки (`--old`).
 
 ### Размеры затронутых файлов бандла
 
@@ -250,7 +256,7 @@
 | `.claude/settings.json` | 4067 | 4334 |
 | `CLAUDE.md` | 279 | 278 |
 | `gauntlet/CLAUDE.md` | 21593 | — |
-| `gauntlet/INSTALL.md` | 27071 | 36747 |
+| `gauntlet/INSTALL.md` | 27071 | 37214 |
 | `gauntlet/PROCESS.md` | — | 21593 |
 | `gauntlet/README.md` | 199760 | 206562 |
 | `gauntlet/REFACTOR.md` | — | 5823 |
@@ -274,14 +280,14 @@
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/selftest.py` | 298332 | 298337 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10756 |
-| `gauntlet/install.sh` | 25384 | 33794 |
+| `gauntlet/install.sh` | 25384 | 35947 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/subagents.md` | 97920 | 97928 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |
 | `gauntlet/templates/pr-body.md` | — | 1490 |
 | `gauntlet/templates/task-card.md` | — | 2671 |
-| `gauntlet/tools/kit_update.py` | — | 16229 |
+| `gauntlet/tools/kit_update.py` | — | 19065 |
 | `gauntlet/tools/prose_check.py` | 46507 | 48288 |
 
 ## Ревизия 4.22.0 — 2026-12-06

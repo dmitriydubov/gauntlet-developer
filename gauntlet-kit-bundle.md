@@ -62,7 +62,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (36747 байт)
+- `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
 - `gauntlet/REFACTOR.md` (5823 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298337 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (33794 байт)
+- `gauntlet/install.sh` (35947 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97928 байт)
@@ -144,7 +144,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (16229 байт)
+- `gauntlet/tools/kit_update.py` (19065 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48288 байт)
@@ -2054,8 +2054,10 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 - **Шаг 0 — владелец.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
   `.claude/settings.json`, корневой `CLAUDE.md` и проектные правки файлов набора. В ветке обновления:
   1. Распакуй во временные каталоги вне репозитория новый бандл (`<tmp>/new`) и бандл установленной ревизии
-     (`<tmp>/old`) — `gauntlet-kit-bundle.md` из `gauntlet-developer` на коммите этой ревизии; её называет PR прежней
-     установки. Распаковщик и `chmod` — по шапке бандла.
+     (`<tmp>/old`) — `gauntlet-kit-bundle.md` из `gauntlet-developer` на коммите этой ревизии; для 4.x её называет PR
+     прежней установки. Набор 5.0 и новее записал ревизию и SHA-256 своего бандла в `.claude/.gauntlet-manifest.json`:
+     тогда вместо `--old <tmp>/old` дай `--kit-repo <клон gauntlet-developer>`, и скрипт найдёт бандл в его истории
+     сам. Распаковщик и `chmod` — по шапке бандла.
   2. `python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new <tmp>/new --project .`
      готовит обновление в `<tmp>/stage` и ничего не меняет в проекте: роли, настройки и workflow — в
      `gauntlet/claude/` и `gauntlet/ci/`; роли и workflow проекта сверяются с прежним бандлом так же, как файлы
@@ -2069,7 +2071,8 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   3. Разреши маркеры в файлах `<tmp>/stage/files/…`, затем `python3 <tmp>/new/gauntlet/tools/kit_update.py --apply
      <tmp>/stage --project .`: перенос в проект; пока маркер остался или файл проекта изменился после `--stage` —
      отказ без изменений.
-  4. `GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` из терминала или из сессии облачной среды с
+  4. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
+     запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
@@ -25471,6 +25474,38 @@ if [ -n "$codeowner" ] && ! { [[ $codeowner =~ $owner_re ]] && [ "${#BASH_REMATC
     && { [ -z "${BASH_REMATCH[4]}" ] || [ $(( ${#BASH_REMATCH[1]} + ${#BASH_REMATCH[4]} )) -le 39 ]; }; }; then
   echo "GAUNTLET_CODEOWNER=$codeowner is not a GitHub @user or @org/team. Nothing was changed." >&2; exit 1
 fi
+# The revision of the kit and the SHA-256 of its bundle go into .claude/.gauntlet-manifest.json, so kit_update.py of a
+# later revision finds the installed bundle by them. GAUNTLET_BUNDLE=<gauntlet-kit-bundle.md> names the bundle (the
+# update, INSTALL.md step 0); the commands of the root README.md leave the same record in gauntlet/claude/bundle.json.
+if ! GAUNTLET_BUNDLE_INFO=$(python3 - <<'PY'
+import hashlib, json, os, re, sys
+REVISION = re.compile(r"^# .*\(ревизия (\S+) от (\S+)\)$")
+bundle = os.environ.get("GAUNTLET_BUNDLE", "")
+if bundle:
+    try:
+        with open(bundle, "rb") as f:
+            data = f.read()
+        m = REVISION.match(data.split(b"\n", 1)[0].decode("utf-8"))
+    except (OSError, UnicodeDecodeError):
+        m = None
+    if not m or b"\n===== BEGIN FILE " not in data:
+        sys.exit(f"GAUNTLET_BUNDLE={bundle} is not a gauntlet bundle (no revision line or no files)")
+    print(json.dumps({"revision": m.group(1), "date": m.group(2), "bundle_sha256": hashlib.sha256(data).hexdigest()}))
+elif os.path.isfile("gauntlet/claude/bundle.json"):
+    try:
+        with open("gauntlet/claude/bundle.json", encoding="utf-8") as f:
+            info = json.load(f)
+        ok = isinstance(info, dict) and all(isinstance(info.get(k), str) for k in ("revision", "bundle_sha256"))
+    except (OSError, ValueError):
+        ok = False
+    if not ok:
+        sys.exit("gauntlet/claude/bundle.json does not hold the revision and bundle_sha256 of the kit")
+    print(json.dumps(info))
+PY
+); then
+  echo "Nothing was changed." >&2; exit 1
+fi
+export GAUNTLET_BUNDLE_INFO
 # A listed build that is not there is refused, not warned about: the hooks would watch a directory where nothing
 # changes and let every stop pass without Gradle, while CI fails the same commit.
 missing=
@@ -25855,10 +25890,13 @@ STOCK_SHA256 = {
 
 manifest_path = ".claude/.gauntlet-manifest.json"
 prior_files = {}
+manifest = {}
 if os.path.isfile(manifest_path):
     try:
         with open(manifest_path, encoding="utf-8") as f:
             loaded = json.load(f)
+        if isinstance(loaded, dict):
+            manifest = loaded
         if isinstance(loaded, dict) and isinstance(loaded.get("files"), dict):
             prior_files = loaded["files"]
     except (OSError, ValueError):
@@ -25914,8 +25952,17 @@ for src, dst, kind in items:
         known.append(src_sha)
     new_files[dst] = known
 
+manifest["files"] = new_files
+bundle_info = os.environ.get("GAUNTLET_BUNDLE_INFO", "")
+if bundle_info:
+    manifest["kit"] = json.loads(bundle_info)
+    print(f"  recorded kit {manifest['kit']['revision']} (bundle sha256 {manifest['kit']['bundle_sha256'][:12]}...) "
+          f"in {manifest_path}")
+elif "kit" not in manifest:
+    print(f"  note   the kit revision is not recorded in {manifest_path}: GAUNTLET_BUNDLE=<gauntlet-kit-bundle.md> "
+          "records it for kit_update.py")
 with open(manifest_path, "w", encoding="utf-8") as f:
-    json.dump({"files": new_files}, f, indent=2, ensure_ascii=False)
+    json.dump(manifest, f, indent=2, ensure_ascii=False)
     f.write("\n")
 PY
 # 5.0: the owner's paths are guarded on GitHub. GitHub reads the first CODEOWNERS it finds in .github/, the root and
@@ -37730,6 +37777,9 @@ Two steps, run from the new bundle unpacked into a temporary directory outside t
         revision> --new <tmp>/new --project <repository>
     python3 <tmp>/new/gauntlet/tools/kit_update.py --apply <tmp>/stage --project <repository>
 
+Instead of --old, --kit-repo <clone of gauntlet-developer> finds the installed bundle by the revision and SHA-256 that
+install.sh recorded in .claude/.gauntlet-manifest.json (an install of 5.0 or later; for 4.x pass --old).
+
 --stage writes the whole update into the stage directory and changes nothing in the project. For every file of the
 new bundle:
 - .claude/settings.json and .claude/agents/* are staged as gauntlet/claude/..., .github/workflows/* as gauntlet/ci/...,
@@ -37877,7 +37927,49 @@ def decide(rel, old, new, project, work):
     return target, merged, mode, ours_rel, "merged {}" + via, False
 
 
+BUNDLE_FILE = re.compile(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", re.S | re.M)
+
+
+def old_from_repo(repo, project, work):
+    """Unpacks the installed bundle from the history of gauntlet-developer by the SHA-256 install.sh recorded."""
+    try:
+        with open(os.path.join(project, MANIFEST), encoding="utf-8") as f:
+            kit = json.load(f).get("kit") or {}
+    except (OSError, ValueError, AttributeError):
+        kit = {}
+    want = kit.get("bundle_sha256") if isinstance(kit, dict) else None
+    if not isinstance(want, str):
+        sys.exit(f"{MANIFEST} records no kit revision (a 4.x install, or one without GAUNTLET_BUNDLE): pass --old with "
+                 "the bundle of the installed revision - the PR of that install names it. Nothing was changed.")
+    log = subprocess.run(["git", "-C", repo, "log", "--all", "--format=%H", "--", "gauntlet-kit-bundle.md"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if log.returncode != 0:
+        sys.exit(f"--kit-repo {repo}: git log failed: {log.stderr.decode(errors='replace').strip()}. Nothing was changed.")
+    for commit in log.stdout.decode().split():
+        shown = subprocess.run(["git", "-C", repo, "show", f"{commit}:gauntlet-kit-bundle.md"],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if shown.returncode != 0 or hashlib.sha256(shown.stdout).hexdigest() != want:
+            continue
+        old = os.path.join(work, "old")
+        for m in BUNDLE_FILE.finditer(shown.stdout.decode("utf-8")):
+            path = os.path.join(old, m.group(1))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(m.group(2))
+        print(f"  old    the bundle of {kit.get('revision', '?')} from {repo} at {commit[:12]}")
+        return old
+    sys.exit(f"--kit-repo {repo}: no gauntlet-kit-bundle.md in its history has the sha256 {want} of the installed kit "
+             f"{kit.get('revision', '?')} (fetch the repository, or pass --old). Nothing was changed.")
+
+
 def stage(args):
+    if args.old is None:
+        holder = tempfile.mkdtemp(prefix="gauntlet-kit-old-")
+        try:
+            args.old = old_from_repo(os.path.abspath(args.kit_repo), os.path.abspath(args.project), holder)
+            return stage(args)
+        finally:
+            shutil.rmtree(holder, ignore_errors=True)
     old, new, project, stage_dir = (os.path.abspath(p) for p in (args.old, args.new, args.project, args.stage))
     for name, root in (("--old", old), ("--new", new)):
         if not os.path.isfile(os.path.join(root, "gauntlet", "install.sh")):
@@ -38037,14 +38129,15 @@ def main():
     ap.add_argument("--stage", help="directory to stage the update in (new or empty, outside the project)")
     ap.add_argument("--apply", help="a stage directory to move into the project")
     ap.add_argument("--old", help="unpacked bundle of the installed revision")
+    ap.add_argument("--kit-repo", help="a clone of gauntlet-developer: the installed bundle by the manifest's record")
     ap.add_argument("--new", help="unpacked bundle of the new revision")
     ap.add_argument("--project", required=True, help="the repository with the installed kit")
     args = ap.parse_args()
     if bool(args.stage) == bool(args.apply):
         ap.error("give exactly one of --stage and --apply")
     if args.stage:
-        if not (args.old and args.new):
-            ap.error("--stage needs --old and --new")
+        if not args.new or bool(args.old) == bool(args.kit_repo):
+            ap.error("--stage needs --new and one of --old and --kit-repo")
         return stage(args)
     return apply(args)
 

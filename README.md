@@ -64,7 +64,8 @@
    бандлу и выполните команды ниже — в терминале или первым сообщением сессии установки. Бандл распаковывается во
    временный каталог вне репозитория; в проект переносятся `gauntlet/`, роли и `settings.json` — в `gauntlet/claude/`,
    workflow — в `gauntlet/ci/`. Оттуда их ставит `install.sh` и сливает с вашими файлами. Корневой `CLAUDE.md`
-   бандла не копируется: подключение `@gauntlet/RULES.md` добавит `install.sh`. Если `gauntlet/` уже есть, команды
+   бандла не копируется: подключение `@gauntlet/RULES.md` добавит `install.sh`; ревизию и SHA-256 бандла он запишет в
+   `.claude/.gauntlet-manifest.json` для будущих обновлений. Если `gauntlet/` уже есть, команды
    ничего не меняют: это обновление (`gauntlet/INSTALL.md`, раздел «Переход с 4.x»).
 
    ```bash
@@ -77,7 +78,7 @@
      fi
      kit=$(mktemp -d)
      python3 - "$BUNDLE" "$kit" <<'PY'
-   import re, os, sys
+   import hashlib, json, re, os, sys
    bundle = open(sys.argv[1], encoding="utf-8").read()
    os.chdir(sys.argv[2])
    for m in re.finditer(r"^===== BEGIN FILE (.+?) =====\n(.*?)\n===== END FILE \1 =====$", bundle, re.S | re.M):
@@ -85,6 +86,11 @@
        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
        with open(path, "w", encoding="utf-8", newline="\n") as f:
            f.write(body)
+   # the revision and SHA-256 of the bundle: install.sh records them for kit_update.py of a later revision
+   revision = re.match(r"# .*\(ревизия (\S+) от (\S+)\)$", bundle.split("\n", 1)[0])
+   with open(".claude/bundle.json", "w", encoding="utf-8") as f:
+       json.dump({"revision": revision.group(1), "date": revision.group(2),
+                  "bundle_sha256": hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()}, f)
    PY
      cp -R "$kit/gauntlet" gauntlet
      mkdir -p gauntlet/claude gauntlet/ci

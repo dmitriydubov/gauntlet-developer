@@ -396,7 +396,9 @@ class BundleContainer(unittest.TestCase):
                        "пока маркер остался или файл проекта изменился после `--stage` — отказ без изменений",
                        # contract 16.2: roles and workflows of the project against the old bundle
                        "роли и workflow проекта сверяются с прежним бандлом", "`.claude/.gauntlet-manifest.json`",
-                       "`*.gauntlet.new` не появляется"):
+                       "`*.gauntlet.new` не появляется",
+                       # contract 16.4: the record of the installed revision
+                       "дай `--kit-repo <клон gauntlet-developer>`", "`GAUNTLET_BUNDLE=<новый бандл>"):
             self.assertIn(needle, upgrade)
         self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))

@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/CLAUDE.md` (21593 байт)
 - `gauntlet/INSTALL.md` (33472 байт)
 - `gauntlet/README.md` (205299 байт)
-- `gauntlet/REFACTOR.md` (4837 байт)
+- `gauntlet/REFACTOR.md` (5219 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
 - `gauntlet/RULES.md` (7188 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
@@ -3498,8 +3498,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    `gh api .../runs/<id>/artifacts` и `gh run download <id> -n <артефакт>`.
 2. Нет артефактов или они старше базы — локальный прогон в фоне:
    `./gradlew gauntletFast -Pgauntlet.scope=all --continue`.
-3. Мутационный долг — `mutationGate` по пакету: выжившие мутанты пакета — из отчёта PIT ночного прогона; после
-   правок пакета `./gradlew mutationGate` (`scope=changed`) мутирует его изменённые классы.
+3. Мутационный долг — `mutationGate` по пакету. `gauntletFast -Pgauntlet.scope=all` PIT не запускает: число
+   выживших «до» — `./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите (в фоне) или отчёт PIT ночного
+   прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из
+   `build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета (`mutatedClass`).
 
 Составь список нарушений: гейт, файл, правило, число.
 
@@ -3535,7 +3537,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 | CPD | | |
 | Выжившие мутанты | | |
 
-«До» — по источнику раздела 2, «после» — по прогону `scope=all` на последнем коммите PR.
+«До» — по источнику раздела 2, «после» — по прогону `scope=all` на последнем коммите PR; выжившие мутанты — по
+пакету, как в разделе 2, п. 3.
 
 ===== END FILE gauntlet/REFACTOR.md =====
 

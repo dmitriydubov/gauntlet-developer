@@ -304,6 +304,10 @@ class BundleContainer(unittest.TestCase):
         for needle in ("`GAUNTLET_MODE=refactor`", "`<repo> refactor`", "`GAUNTLET_MODE=refactor claude`",
                        "mode: refactor; process: gauntlet/REFACTOR.md", "шаги 1, 5–8",
                        "`claudeMdExcludes`", "прочитай его целиком", "`wc -l gauntlet/CLAUDE.md`",
+                       # contract 14.9: where the count of survivors before and after comes from
+                       "`gauntletFast -Pgauntlet.scope=all` PIT не запускает",
+                       "`./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите",
+                       "мутирует весь `basePackage`", "`build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета",
                        "`scope=all`", "`gh api", "`./gradlew gauntletFast -Pgauntlet.scope=all --continue`",
                        "`mutationGate` по пакету", "Один PR — один пакет или один вид нарушения",
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",

@@ -142,6 +142,11 @@
 - **14.8. Гейт в монорепозитории:** до правки `RULES.md` называл `./gradlew gauntletFast` без каталога, и в
   монорепозитории сессия запускала его из корня, где сборки нет. Теперь при `module=` гейт запускается из каталога
   каждой изменённой сборки.
+- **14.9. Мутационный долг в `refactor`:** до правки `REFACTOR.md` подразумевал, что выживших даёт
+  `gauntletFast -Pgauntlet.scope=all` и что после правки `mutationGate` мутирует только изменённые классы пакета.
+  Теперь: `gauntletFast` PIT не запускает, число «до» — `mutationGate -Pgauntlet.scope=all` на исходном коммите или
+  ночной отчёт; после правки тестов `scope=changed` мутирует весь `basePackage`, число по пакету — из
+  `mutations.xml`, отфильтрованного по классам пакета.
 
 ### Размеры затронутых файлов бандла
 
@@ -151,7 +156,7 @@
 | `CLAUDE.md` | 279 | 278 |
 | `gauntlet/INSTALL.md` | 27071 | 33472 |
 | `gauntlet/README.md` | 199760 | 205299 |
-| `gauntlet/REFACTOR.md` | — | 4837 |
+| `gauntlet/REFACTOR.md` | — | 5219 |
 | `gauntlet/RULES.md` | — | 7188 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |

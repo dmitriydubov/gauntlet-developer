@@ -329,10 +329,19 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, step8)
         self.assertIn("\n## Переход с 4.x\n", text)
         upgrade = re.sub(r"\s+", " ", text.split("\n## Переход с 4.x\n", 1)[1])
-        for needle in ("Проектные части прежнего `gauntlet/CLAUDE.md`", "перенеси в `gauntlet/RULES.md`",
+        for needle in ("проектные части прежнего `gauntlet/CLAUDE.md`", "перенеси в `gauntlet/RULES.md`",
                        "`CLAUDE.md` модулей не меняются", "остаются регрессией", "`@gauntlet/RULES.md`", "`CODEOWNERS`",
                        "Облачные среды"):
             self.assertIn(needle, upgrade)
+
+    def test_the_way_from_4_x_starts_with_step_0_under_the_guard_of_4_22(self):
+        # contract 14.3
+        upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1])
+        for needle in ("Шаг 0", "хуки 4.22 вызывают guard напрямую", "bash gauntlet/install.sh`", "из терминала",
+                       "`GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`", "после шага 0", "в сессии `daily`",
+                       "красный на `gauntlet kit unchanged`", "мержит владелец"):
+            self.assertIn(needle, upgrade)
+        self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

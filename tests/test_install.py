@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -275,6 +276,35 @@ class UpgradeFrom4(InstallCase):
         self.assertEqual(kit.read(p.path("gauntlet/RULES.md")), "# Правила проекта\n")
         self.assertEqual(kit.read(p.path("CLAUDE.md")), "@gauntlet/RULES.md\n")
         self.assertIn("updated CLAUDE.md (@gauntlet/CLAUDE.md -> @gauntlet/RULES.md)", r.out)
+
+    def test_step_0_moves_the_4_22_hooks_behind_the_mode_check(self):
+        # contract 14.3: under the hooks of 4.22 the guard refuses a write to gauntlet/ before install.sh of 5.0 has
+        # moved them behind mode.sh; step 0 runs install.sh with the guard off (terminal or GAUNTLET_GUARD=off), then
+        # the daily session may write the rules of the project
+        p = self.project()
+        p.settings(self.settings_of_4_22())
+        event = {"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": p.root,
+                 "tool_input": {"file_path": p.path("gauntlet/RULES.md"), "content": "# Правила\n"}}
+
+        def decisions(**extra):
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("GAUNTLET_", "CLAUDE_"))}
+            env.update(CLAUDE_PROJECT_DIR=p.root, PYTHONDONTWRITEBYTECODE="1", **extra)
+            out = []
+            for group in p.settings()["hooks"]["PreToolUse"]:
+                if re.fullmatch(group.get("matcher", ".*"), "Write"):
+                    for h in group["hooks"]:
+                        r = subprocess.run(["sh", "-c", h["command"]], cwd=p.root, input=json.dumps(event), text=True,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+                        out.append((r.returncode, r.stdout.strip()))
+            return out
+
+        before = decisions()
+        self.assertTrue(any(code == 2 or '"deny"' in out for code, out in before), before)
+        self.assertTrue(all(code == 0 and '"deny"' not in out for code, out in decisions(GAUNTLET_GUARD="off")))
+        r = p.install()                                     # step 0
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(decisions(), [(0, "")])
+        self.assertTrue(any('"deny"' in out for _, out in decisions(GAUNTLET_MODE="refactor")))
 
     def test_the_import_line_of_4_x_is_replaced_and_every_other_line_stays(self):
         cases = {

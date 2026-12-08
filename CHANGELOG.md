@@ -117,6 +117,11 @@
   `.claude/settings.json` набора исключает его (`"claudeMdExcludes": ["**/gauntlet/CLAUDE.md"]`), `install.sh` сливает
   массив с шаблонами проекта и отказывает до изменений, если значение не массив строк; `REFACTOR.md` требует прочитать
   `gauntlet/CLAUDE.md` целиком первым действием и указать в итоге число строк по `wc -l`.
+- **14.3. Переход с 4.x под guard 4.22:** до правки раздел «Переход с 4.x» поручал перенос правил и запуск
+  `install.sh` сессии установки — а установленные хуки 4.22 вызывают guard напрямую и отказывают ей в записи в
+  `gauntlet/`. Теперь шаг 0 — владелец: файлы набора из бандла 5.0 и `bash gauntlet/install.sh` из терминала или из
+  среды с `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`; перенос проектных правил в `gauntlet/RULES.md` — после шага 0,
+  в сессии `daily`; PR обновления красный на `gauntlet kit unchanged`, мержит владелец.
 
 ### Размеры затронутых файлов бандла
 
@@ -124,7 +129,7 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4067 | 4391 |
 | `CLAUDE.md` | 279 | 278 |
-| `gauntlet/INSTALL.md` | 27071 | 32628 |
+| `gauntlet/INSTALL.md` | 27071 | 33472 |
 | `gauntlet/README.md` | 199760 | 205299 |
 | `gauntlet/REFACTOR.md` | — | 4837 |
 | `gauntlet/RULES.md` | — | 7015 |

@@ -47,6 +47,13 @@ class RiskCatalogue(unittest.TestCase):
                        "`python3 gauntlet/tools/risk_map.py`"):
             self.assertIn(needle, flat)
 
+    def test_a_test_closes_the_order_only_on_a_monotonic_last_sort_key(self):
+        # decision 15.1: the order of a query the change does not touch is the reviewer's question
+        order = re.sub(r"\s+", " ", self.sections()["risk-order"])
+        for needle in ("`IDENTITY`", "`AUTO_INCREMENT`", "`SERIAL`", "`GENERATED … AS IDENTITY`", "последовательность",
+                       "тест не закрывает", "отказ с причиной", "порядок неизменённого запроса"):
+            self.assertIn(needle, order)
+
     def test_the_probe_limits_are_stated(self):
         # contract 14.2: without RiskProbeFixtures an endpoint with path variables is probed before the lookup
         flat = re.sub(r"\s+", " ", self.text)

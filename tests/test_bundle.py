@@ -327,6 +327,12 @@ class BundleContainer(unittest.TestCase):
                        "класс карты рисков не закрыт, отказ отклонён"):
             self.assertIn(needle, review)
 
+    def test_review_prompt_checks_the_order_of_a_query_outside_the_diff(self):
+        # 5.1.0, decision 15.1: the risk map sees the changed lines only
+        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/review.md"]))
+        for needle in ("порядок запроса вне диффа", "карта рисков его не видит", "монотонный столбец"):
+            self.assertIn(needle, review)
+
     def test_pr_body_of_daily_work(self):
         # 5.0, contract item 6: one screen; report_check.py does not check this form
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])

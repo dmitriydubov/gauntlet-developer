@@ -120,6 +120,17 @@
   статических методов давали триггеры `risk-replay`. Теперь `new BigDecimal(` со строковым литералом первым
   аргументом — не триггер. Триггер `risk-replay` — поле, параметр, метод, колонка или SQL с `idempotency`; имя типа с
   заглавной буквы (класс, запись, аннотация, конструктор) — нет.
+- **`risk-order`: последний ключ сортировки (`gauntlet/tools/risk_map.py`, `gauntlet/risks.md`,
+  `gauntlet/prompts/review.md`; контракт, п. 2 и 3; решение 15.1; найдено ретроспективой п. 10):** до правки
+  `riskCensus` закрывал триггер `ORDER BY` тестом с меткой, который выполнял строку, даже когда последний ключ
+  сортировки — UUID: такой тест не проверяет порядок строк с равными первыми ключами. Теперь карта находит для
+  SQL-триггера `risk-order` последний ключ `ORDER BY` и по схеме (`CREATE TABLE` и `ALTER TABLE` в файлах `.sql`)
+  решает, монотонный ли столбец: `IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`,
+  последовательность. Текст запроса карта собирает из цепочки `+` со строковыми константами того же файла. Монотонный
+  ключ закрывает тест с меткой, как прежде. Иной ключ, выражение, столбец вне схемы и `LIMIT 1` без `ORDER BY`
+  закрывают только правка кода или отказ с причиной; причину карта пишет в таблицу, перепись — в строку триггера.
+  Порядок неизменённого запроса, на который опирается новый код, карта не видит: это вопрос ревьюеру класса в
+  `risks.md` и строка проверки в `gauntlet/prompts/review.md`.
 
 ### Размеры затронутых файлов бандла
 
@@ -137,7 +148,7 @@
 | `gauntlet/gradle/risks.gradle` | — | 18339 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |
 | `gauntlet/install.sh` | 35947 | 36019 |
-| `gauntlet/prompts/review.md` | 4376 | 5788 |
+| `gauntlet/prompts/review.md` | 4376 | 6113 |
 | `gauntlet/prompts/task-card.md` | 3677 | 4338 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
@@ -148,11 +159,11 @@
 | `gauntlet/risk/probe/Report.java` | — | 5306 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 22586 |
+| `gauntlet/risks.md` | — | 23112 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 67528 |
+| `gauntlet/tools/risk_map.py` | — | 79794 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

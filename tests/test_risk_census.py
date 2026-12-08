@@ -135,6 +135,32 @@ class Census(CensusCase):
         self.assertRegex(r.stdout, r"riskCensus: OK - \d+ triggers in \d+ classes closed, 1 by a waiver")
         self.assertIn("| `risk-atomicity` |", kit.read(self.report))
 
+    def test_a_tagged_test_does_not_close_an_order_whose_last_sort_key_is_not_monotonic(self):
+        # executing the query does not prove the order of rows with equal first keys (5.1.0, decision 15.1)
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE invoices (id VARCHAR(64) PRIMARY KEY, seq BIGINT GENERATED ALWAYS AS IDENTITY,\n"
+                        "                       issued_at TIMESTAMP);\n")
+        self.repo.java("Invoices", """
+            class Invoices {
+                static final String FIRST = "SELECT id FROM invoices ORDER BY issued_at, id LIMIT 1";
+                static final String HISTORY = "SELECT id FROM invoices ORDER BY issued_at, seq";
+                static final java.util.Comparator<String> NAMES = java.util.Comparator.naturalOrder();
+            }
+            """)
+        self.repo.commit()
+        self.ran("SUCCESSFUL\trisk-order\tcom.example.app.InvoicesTest#first\tfirst()")
+        path = "src/main/java/com/example/app/Invoices.java"
+        r, rows = self.census(covered={}, cls="risk-order")
+        why = ("последний ключ сортировки id (invoices.id) не монотонный - тест не закрывает: выполнение строки не "
+               "доказывает порядок")
+        test = "`com.example.app.InvoicesTest#first`"
+        self.assertEqual(rows, {("risk-order", 4): ("—", f"не закрыт: {why}"), ("risk-order", 5): (test, "закрыт"),
+                                ("risk-order", 6): (test, "закрыт")})
+        self.assertIn(f"  risk-order {path}:4 ORDER BY - {why}; закрытие (gauntlet/risks.md): ", r.stdout)
+        _, rows = self.census(covered={}, waivers=f"risk-order {path}:4 # one open invoice per subscription\n",
+                              cls="risk-order")
+        self.assertEqual(rows[("risk-order", 4)], ("отказ: one open invoice per subscription", "отказ"))
+
     def test_without_triggers_there_is_nothing_to_check(self):
         r, _ = self.repo.map("--census", "--base", "HEAD", "--report", self.report)
         self.assertEqual(r.returncode, 0, r.stdout)

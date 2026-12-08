@@ -116,7 +116,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (117236 байт)
 - `gauntlet/install.sh` (36019 байт)
-- `gauntlet/prompts/review.md` (5788 байт)
+- `gauntlet/prompts/review.md` (6113 байт)
 - `gauntlet/prompts/task-card.md` (4338 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (4183 байт)
@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Report.java` (5306 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (22586 байт)
+- `gauntlet/risks.md` (23112 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -161,7 +161,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (67528 байт)
+- `gauntlet/tools/risk_map.py` (79794 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -26604,6 +26604,8 @@ NEXT
    - деньги и время: округление, валюта, часовой пояс, границы периодов;
    - контракт существующих эндпоинтов: коды ответов, поля, формат ошибок, обратная совместимость;
    - внешние вызовы внутри транзакции БД;
+   - порядок запроса вне диффа, на который опирается новый код (выборка «первого», порядок списка): карта рисков его
+     не видит; последний ключ `ORDER BY` — монотонный столбец (`risk-order`);
    - обход проверок: ослабленные или удалённые assert, `@Disabled`, `assume*`, подавления, исключения из проверок,
      правка конфигов и порогов. Удалённые тесты и сценарии — `git diff --diff-filter=D --name-only <база>...HEAD`;
      изменённые assert — `git diff <база>...HEAD` по тестам и фичам. Каждое удаление и ослабление должно иметь
@@ -28476,10 +28478,13 @@ final class Shapes {
 
 - Триггер: `ORDER BY`, `LIMIT 1`, `FETCH FIRST`, `findFirst()`, `sorted(`, `Comparator`, `min(` и `max(` с
   компаратором, `Pageable`.
-- Закрытие: полный порядок — уникальный последний ключ сортировки или монотонный столбец; тест на совпавший ключ
-  сортировки.
+- Закрытие: тест с меткой на совпавший первый ключ сортировки. В SQL последний ключ `ORDER BY` — монотонный столбец
+  схемы (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность); иной ключ (UUID,
+  время, текст), выражение и `LIMIT 1` без `ORDER BY` тест не закрывает — монотонный ключ последним или отказ с
+  причиной. Ключ по схеме находит `risk_map.py`.
 - Проба: нет, класс закрывает тест.
-- Ревьюеру: что вернёт выборка, если у двух строк совпал ключ сортировки?
+- Ревьюеру: что вернёт выборка, если у двух строк совпал ключ сортировки? Опирается ли новый код на порядок
+  неизменённого запроса? Карта диффа его не видит.
 
 ## risk-race — гонки
 
@@ -46227,7 +46232,10 @@ starts from. A class the owner switched off (risk.<class>.off in gauntlet/config
 map and named with its reason.
 
 --census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
-line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning.
+line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. An SQL
+trigger of risk-order carries the last sort key of its query, found in the schema: a key that is not a monotonic
+column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence) is closed by a waiver only, since a
+test that runs the query does not prove the order of rows with equal first keys.
 
   python3 gauntlet/tools/risk_map.py --metric --first <sha> [--head <sha>] [--base <ref>]
 
@@ -46258,6 +46266,7 @@ METHOD = "method"      # a method as a whole (annotation, header, read-and-write
 DECL = "decl"          # a declaration outside methods (field, type, constant): a passing tagged test is enough
 SQL = "sql"            # SQL text in a resource or a constant: a passing tagged test is enough
 PROPS = "props"        # a property: a passing tagged test is enough
+# whatever its kind, an SQL trigger of risk-order with a last sort key that is not monotonic is closed by a waiver only
 
 
 class UsageError(Exception):
@@ -46524,6 +46533,7 @@ class JavaFile:
         pkg = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", self.masked)
         self.package = pkg.group(1) if pkg else ""
         self.types, self.methods, self.statements = [], [], []
+        self._chains = None
         self._parse()
 
     def line(self, offset):
@@ -46684,6 +46694,107 @@ class JavaFile:
                 groups.append(current)
         return [("".join(parts), offsets) for parts, offsets, _ in groups]
 
+    def concatenation(self, offset):
+        """(text, where) of the + chain around the string literal at offset: its literals and the String constants of
+        this file it names, joined as Java joins them; another operand (a call, a variable) is {its code}. where maps
+        the raw offset of each character of the chain's own literals to the text."""
+        spans, shape, _ = self._chain_model()
+        start = end = offset
+        while start > 0 and shape[start - 1] == '"':
+            start -= 1
+        while end < len(shape) and shape[end] == '"':
+            end += 1
+        if (start, end) not in spans:
+            return "", {}
+        return self._joined(*self._expression(start, end), frozenset())
+
+    def _chain_model(self):
+        """The string literals ({(start, end) with the quotes: (start, end) of the text}), the masked source with every
+        literal as quote marks, and {NAME: (start, end) of its initializer} of the upper-case names; built once."""
+        if self._chains is None:
+            spans = {}
+            for a, b in self.literals:
+                quotes = 3 if self.raw[max(a - 3, 0):a] == '"""' else 1
+                spans[(a - quotes, b + quotes)] = (a, b)
+            shape = list(self.masked)
+            for a, b in spans:
+                shape[a:b] = '"' * (b - a)
+            constants = {}
+            for m in re.finditer(r"\b([A-Z][A-Z0-9_]*)\s*=(?!=)", self.masked):
+                end = self.masked.find(";", m.end())
+                if end >= 0:
+                    constants.setdefault(m.group(1), (m.end(), end))
+            self._chains = (spans, "".join(shape), constants)
+        return self._chains
+
+    def _expression(self, start, end):
+        """The expression around [start, end): up to =, a comma, a bracket, a semicolon, a brace, ?, : or -> outside
+        brackets."""
+        depth, k = 0, start - 1
+        while k >= 0:
+            c = self.masked[k]
+            if c in ")]":
+                depth += 1
+            elif c in "([":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and (c in "=,;{}?:" or (c == ">" and self.masked[k - 1:k] == "-")):
+                break
+            k -= 1
+        first, depth, k = k + 1, 0, end
+        while k < len(self.masked):
+            c = self.masked[k]
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and c in "=,;{}?:":
+                break
+            k += 1
+        return first, k
+
+    def _operands(self, start, end):
+        """The ranges of the + operands of [start, end) - a literal with its quotes, a name, a call - without a leading
+        else, return, yield or throw."""
+        shape = self._chain_model()[1]
+        cuts, depth = [start - 1], 0
+        for k in range(start, end):
+            c = shape[k]
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                depth -= 1
+            elif c == "+" and depth == 0 and shape[k - 1:k] != "+" and shape[k + 1:k + 2] not in "+=":
+                cuts.append(k)
+        cuts.append(end)
+        operands = []
+        for a, b in zip(cuts, cuts[1:]):
+            text = shape[a + 1:b]
+            lead = re.match(r"\s*(?:(?:else|return|yield|throw)\b\s*)*", text).end()
+            if text[lead:].strip():
+                operands.append((a + 1 + lead, a + 1 + len(text.rstrip())))
+        return operands
+
+    def _joined(self, start, end, seen):
+        spans, _, constants = self._chain_model()
+        text, where, size = [], {}, 0
+        for a, b in self._operands(start, end):
+            name = self.masked[a:b]
+            if (a, b) in spans:
+                first, last = spans[(a, b)]
+                where.update((k, size + k - first) for k in range(first, last))
+                piece = self.raw[first:last]
+            elif name in constants and name not in seen:
+                piece = self._joined(*constants[name], seen | {name})[0]
+            else:
+                piece = "{" + re.sub(r"\s+", " ", name) + "}"
+            text.append(piece)
+            size += len(piece)
+        return "".join(text), where
+
 
 # ------------------------------------------------------------------------------------------------ triggers
 
@@ -46805,6 +46916,137 @@ def schema_columns(texts):
     return tables
 
 
+# ------------------------------------------------------------------------------------------------ risk-order keys
+
+MONOTONIC = re.compile(r"\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)(?:\s+ON\s+NULL)?\s+AS\s+IDENTITY\b|\bIDENTITY\b|"
+                       r"\bAUTO_?INCREMENT\b|\b(?:SMALL|BIG)?SERIAL[248]?\b|\bNEXTVAL\b|\bNEXT\s+VALUE\s+FOR\b", re.I)
+TABLE_CONSTRAINT = re.compile(r"\s*(?:CONSTRAINT|PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|EXCLUDE)\b", re.I)
+ORDER_BY = re.compile(r"\bORDER\s+BY\b", re.I)
+SORT_END = re.compile(r"\b(?:LIMIT|OFFSET|FETCH|FOR|WINDOW|UNION|INTERSECT|EXCEPT|RETURNING)\b", re.I)
+TABLE_REF = re.compile(r"\b(?:FROM|JOIN|UPDATE|INTO)\s+([\w.\"]+)(?:\s+(?:AS\s+)?(\w+))?", re.I)
+SQL_WORDS = frozenset("where join on left right inner outer full cross natural order group having limit offset fetch "
+                      "for union using set values window returning select lateral".split())
+COLUMN_REF = re.compile(r"(?:\"?(\w+)\"?\s*\.\s*)?\"?(\w+)\"?")
+
+
+def table_of(name):
+    return name.replace('"', "").split(".")[-1].lower()
+
+
+def list_items(text, start=0):
+    """The comma-separated items from start up to the bracket that closes their list, or up to the end of text."""
+    items, depth, begin = [], 0, start
+    for k in range(start, len(text) + 1):
+        c = text[k] if k < len(text) else ")"
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if depth < 0 or (c == "," and depth == 0):
+            items.append(text[begin:k])
+            begin = k + 1
+        if depth < 0:
+            break
+    return items
+
+
+def schema_keys(texts):
+    """{table: {column: monotonic}} of the columns of CREATE TABLE and ALTER TABLE: a monotonic column is IDENTITY,
+    AUTO_INCREMENT, SERIAL or GENERATED ... AS IDENTITY, or takes its default from a sequence."""
+    tables = {}
+    for text in texts:
+        sql = mask_sql(text)
+        for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w.\"]+)\s*\(", sql, re.I):
+            columns = tables.setdefault(table_of(m.group(1)), {})
+            for item in list_items(sql, m.end()):
+                name = re.match(r"\s*\"?(\w+)\"?", item)
+                if name and not TABLE_CONSTRAINT.match(item):
+                    columns[name.group(1).lower()] = bool(MONOTONIC.search(item, name.end()))
+        for m in re.finditer(r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([\w.\"]+)", sql, re.I):
+            columns = tables.setdefault(table_of(m.group(1)), {})
+            end = sql.find(";", m.end())
+            for clause in list_items(sql[m.end():end if end >= 0 else len(sql)]):
+                c = re.match(r"\s*(ADD|ALTER)\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"
+                             r"(?!(?:CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK)\b)\"?(\w+)\"?", clause, re.I)
+                if c is None:
+                    continue
+                dropped = re.search(r"\bDROP\s+(?:IDENTITY|DEFAULT)\b", clause, re.I)
+                monotonic = bool(MONOTONIC.search(clause, c.end())) and not dropped
+                if c.group(1).upper() == "ADD" or monotonic or dropped:
+                    columns[c.group(2).lower()] = monotonic
+    return tables
+
+
+def order_by_before(sql, at):
+    """The offset of the ORDER BY whose list LIMIT 1 or FETCH FIRST at the offset at ends: on its level of brackets."""
+    depth = 0
+    for k in range(at - 1, -1, -1):
+        c = sql[k]
+        if c == ")":
+            depth += 1
+        elif c == "(":
+            if depth == 0:
+                return None
+            depth -= 1
+        elif depth == 0 and c == ";":
+            return None
+        elif depth == 0 and ORDER_BY.match(sql, k):
+            return k
+    return None
+
+
+def sort_items(sql, start):
+    """The items of the ORDER BY list that starts at start: up to LIMIT, FETCH, a closing bracket or the end."""
+    items, depth, begin, k = [], 0, start, start
+    while k < len(sql) and not (depth == 0 and (sql[k] in ");" or SORT_END.match(sql, k))):
+        depth += {"(": 1, ")": -1}.get(sql[k], 0)
+        if sql[k] == "," and depth == 0:
+            items.append(sql[begin:k])
+            begin = k + 1
+        k += 1
+    items.append(sql[begin:k])
+    return [item.strip() for item in items if item.strip()]
+
+
+def bare_key(item):
+    item = re.sub(r"\s+NULLS\s+(?:FIRST|LAST)\s*$", "", item, flags=re.I)
+    item = re.sub(r"\s+(?:ASC|DESC)\s*$", "", item, flags=re.I)
+    item = re.sub(r"\s+COLLATE\s+\"?[\w.-]+\"?\s*$", "", item, flags=re.I)
+    return re.sub(r"\s+", " ", item).strip()
+
+
+def statement_tables(sql):
+    """{name or alias: table} of FROM, JOIN, UPDATE and INTO of a statement."""
+    tables = {}
+    for m in TABLE_REF.finditer(sql):
+        table = table_of(m.group(1))
+        tables[table] = table
+        if m.group(2) and m.group(2).lower() not in SQL_WORDS:
+            tables[m.group(2).lower()] = table
+    return tables
+
+
+def order_key(sql, at, label, schema):
+    """{last_key, monotonic[, note]} of the risk-order trigger at the offset at of a statement's masked SQL: the last
+    key of its ORDER BY and whether the schema makes it a monotonic column."""
+    begin = at if ORDER_BY.match(sql, at) else order_by_before(sql, at)
+    if begin is None:
+        return {"last_key": None, "monotonic": False, "note": f"{label} без ORDER BY"}
+    items = sort_items(sql, ORDER_BY.match(sql, begin).end())
+    key = bare_key(items[-1]) if items else "?"
+    ref = COLUMN_REF.fullmatch(key)
+    if ref is None:
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key} не столбец схемы"}
+    column, tables = ref.group(2).lower(), statement_tables(sql)
+    named = [tables.get(ref.group(1).lower(), ref.group(1).lower())] if ref.group(1) else sorted(set(tables.values()))
+    known = [t for t in named if t in schema] or sorted(schema)
+    having = [t for t in known if column in schema[t]]
+    if not having:
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}
+    other = [f"{t}.{column}" for t in having if not schema[t][column]]
+    if other:
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}
+    return {"last_key": key, "monotonic": True}
+
+
 def written_columns(sql):
     """[(offset, table, [columns])] of INSERT INTO t (cols) and UPDATE t SET col = ..."""
     found = []
@@ -46846,10 +47088,17 @@ def scan_java(rel, jf, ctx):
             limited = [c for c in cols if c in ctx["columns"].get(table, {})]
             if limited:
                 hits.append(("risk-storage", off, f"{table}.{limited[0]} {ctx['columns'][table][limited[0]]}"))
+        chain = None
         for cls, off, label in hits:
             line = jf.line(offsets[min(off, len(offsets) - 1)])
             kind, method = code_kind(jf, line)
-            found.append(trigger(cls, rel, line, label, SQL if kind == DECL else kind, method))
+            t = trigger(cls, rel, line, label, SQL if kind == DECL else kind, method)
+            if cls == "risk-order":
+                chain = chain or jf.concatenation(offsets[0])
+                at = chain[1].get(offsets[min(off, len(offsets) - 1)])
+                sql, at = (chain[0], at) if at is not None else (text, off)
+                t.update(order_key(mask_sql(sql), at, label, ctx["keys"]))
+            found.append(t)
     for cls, rule, source in ctx["custom"]:
         for m in rule.finditer(jf.raw):
             line = jf.line(m.start())
@@ -46965,8 +47214,13 @@ def scan_resource(rel, text, ctx):
         starts = line_starts(text)
         for cls, rule, _ in SQL_RULES:
             for m in rule.finditer(sql):
-                found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
-                                     re.sub(r"\s+", " ", m.group(0)).strip(), SQL))
+                label = re.sub(r"\s+", " ", m.group(0)).strip()
+                t = trigger(cls, rel, bisect.bisect_right(starts, m.start()), label, SQL)
+                if cls == "risk-order":
+                    begin, end = sql.rfind(";", 0, m.start()) + 1, sql.find(";", m.start())
+                    t.update(order_key(sql[begin:end if end >= 0 else len(sql)], m.start() - begin, label,
+                                       ctx["keys"]))
+                found.append(t)
         for cls, rule, source in ctx["custom"]:
             for m in rule.finditer(text):
                 found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
@@ -47069,8 +47323,9 @@ def build_map(project, base=None, head=None, everything=False):
     texts = {rel: tree.read(rel) for rel in files}
     texts = {rel: text for rel, text in texts.items() if text is not None}
     java_files = {rel: JavaFile(text) for rel, text in texts.items() if rel.endswith(".java")}
-    ctx = {"columns": schema_columns([t for r, t in texts.items() if r.endswith(".sql")]),
-           "custom": project.custom_triggers(), "request_types": request_body_types(java_files.values())}
+    schema = [t for r, t in texts.items() if r.endswith(".sql")]
+    ctx = {"columns": schema_columns(schema), "keys": schema_keys(schema), "custom": project.custom_triggers(),
+           "request_types": request_body_types(java_files.values())}
     changes = None if everything else changed_lines(project, base, head)
     triggers = []
     for rel in files:
@@ -47086,7 +47341,9 @@ def build_map(project, base=None, head=None, everything=False):
         triggers += contract_triggers(project, tree, base, changes, java_files)
     unique = {}
     for t in triggers:
-        unique.setdefault((t["class"], t["path"], t["line"], t["trigger"]), t)
+        key = (t["class"], t["path"], t["line"], t["trigger"])
+        if key not in unique or (t.get("monotonic") is False and unique[key].get("monotonic")):
+            unique[key] = t
     ordered = sorted(unique.values(), key=lambda t: (CLASS_ORDER[t["class"]], t["path"], t["line"], t["trigger"]))
     off = project.off_classes()
     switched_off = [{"class": cls, "reason": off[cls], "triggers": sum(1 for t in ordered if t["class"] == cls)}
@@ -47169,9 +47426,13 @@ def probe_settings(project, java_files, columns, scope):
             "digits": long_number_digits(columns, java_files)}
 
 
+def described(t):
+    return t["trigger"] + (f" — {t['note']}" if t.get("monotonic") is False else "")
+
+
 def markdown(triggers):
     rows = ["| Класс | Место | Триггер |", "|---|---|---|"]
-    rows += [f"| `{t['class']}` | `{t['path']}:{t['line']}` | {t['trigger'].replace('|', '/')} |" for t in triggers]
+    rows += [f"| `{t['class']}` | `{t['path']}:{t['line']}` | {described(t).replace('|', '/')} |" for t in triggers]
     return "\n".join(rows)
 
 
@@ -47319,6 +47580,8 @@ def judge(triggers, tests, coverage, waivers):
         by = sorted(set(passed.get(t["class"], [])))
         if w is not None:
             rows.append((t, "waiver", w["reason"]))
+        elif t.get("monotonic") is False:
+            rows.append((t, "open", f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"))
         elif not by:
             rows.append((t, "open", f"нет прошедшего теста с меткой {t['class']}"))
         elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):

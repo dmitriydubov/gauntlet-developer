@@ -36,9 +36,9 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 92)
+        self.assertEqual(len(self.manifest), 93)
         self.assertIn("gauntlet/RULES.md", self.manifest)
-        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md"):
+        for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md"):
             self.assertIn(path, self.manifest)
         self.assertIn("gauntlet/hooks/mode.sh", self.manifest)
         self.assertIn("gauntlet/tools/turbo.py", self.manifest)
@@ -255,6 +255,18 @@ class BundleContainer(unittest.TestCase):
                        "транзакции, конкурентность, слои, деньги и время", "модульный", "интеграционный",
                        "URL документации с версией или jar и класс", "Оценка"):
             self.assertIn(needle, card)
+
+    def test_review_prompt_holds_the_criteria_table_the_defect_classes_the_verdict_and_one_round(self):
+        # 5.0, contract item 5
+        review = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/review.md"]))
+        for needle in ("## Вход", "PR: ссылка или ветка", "Карточка задачи",
+                       "| AC | Вывод | Доказательство |", "`файл:строка`", "имя теста",
+                       "сбоях и гонках", "деньги и время", "контракт существующих эндпоинтов",
+                       "Внешние вызовы внутри транзакции".lower(), "`git diff --diff-filter=D", "изменённые assert",
+                       "`blocker`", "`major`", "`minor`", "сценарий", "ожидается",
+                       "«ПРИНЯТЬ»", "«ВЕРНУТЬ НА ДОРАБОТКУ»", "## Один раунд",
+                       "Повторное ревью — только если в этом были `blocker` или `major`"):
+            self.assertIn(needle, review)
 
     def test_code_and_gradle_modules_stay_bounded(self):
         java_oversized = {p: sz for p, sz in self.manifest.items()

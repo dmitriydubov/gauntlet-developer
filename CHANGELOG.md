@@ -5,10 +5,10 @@
 
 ## Ревизия 5.1.0 — 2026-12-08
 
-Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 4, с решениями по ретроспективе в разделе 15): контур
-инженерных рисков. Гейты 5.0 проверяют структуру и силу написанных тестов; край, которого нет ни в ТЗ, ни в коде (сумма
-длиннее колонки, «первая» строка при равном времени, таймаут блокировки → 500), они не видят. Ревизия делает такие края
-видимыми и проверяемыми.
+Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 5: решения по ретроспективе — раздел 15, правки перед
+раскаткой — раздел 16): контур инженерных рисков. Гейты 5.0 проверяют структуру и силу написанных тестов; край, которого
+нет ни в ТЗ, ни в коде (сумма длиннее колонки, «первая» строка при равном времени, таймаут блокировки → 500), они не
+видят. Ревизия делает такие края видимыми и проверяемыми.
 
 ### Что изменилось
 
@@ -151,20 +151,31 @@
   шага 2 протокола `start` и адаптация триггеров, переписи и проб под стек; слушатель и движок проб — образец для
   порта, как остальная Java-часть. Шапка бандла — та же строка для `start` и история ревизий до 5.1.0;
   `docs/decisions.md` — решения 5.1.0 с отвергнутыми вариантами.
+- **Перепись проверяет семь классов (`gauntlet/tools/risk_map.py`, `gauntlet/config/risks.properties`,
+  `gauntlet/risks.md`, `gauntlet/RULES.md`, `gauntlet/README.md`; контракт, раздел 16.2):** до правки `riskCensus`
+  требовал тест с меткой или отказ на каждый триггер всех 12 классов. На копии rvl-online карта всего кода — 390 и 481
+  триггеров, из них время, состояния и деньги — 240 и 381: объявления `enum *State`, ссылки на константы статуса, бин
+  `Clock`, поля `Duration`. В ретроспективе эти классы, `risk-contract` и `risk-volume` ни одного кандидата не
+  отличили. Теперь перепись требует тест или отказ для `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`,
+  `risk-atomicity`, `risk-replay` и `risk-infra-errors` (константа `CENSUS_CLASSES`). Остальные пять остаются в карте,
+  в разделе «Риски» карточки и в вердикте ревьюера; перепись называет каждый такой класс с числом триггеров
+  (`riskCensus: <класс> not checked - …`, строка «Вне переписи» в `risk-census.md`). Проект включает класс в перепись
+  ключом `risk.<класс>.census=on` в `gauntlet/config/risks.properties`; другое значение или класс не из каталога —
+  ошибка карты.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.0.0), байт | Стало (5.1.0), байт |
 |---|---:|---:|
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
-| `gauntlet/README.md` | 206562 | 213613 |
+| `gauntlet/README.md` | 206562 | 214174 |
 | `gauntlet/REFACTOR.md` | 5823 | 6697 |
-| `gauntlet/RULES.md` | 7188 | 8728 |
+| `gauntlet/RULES.md` | 7188 | 8817 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
-| `gauntlet/config/risks.properties` | — | 1626 |
+| `gauntlet/config/risks.properties` | — | 1965 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 18339 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |
@@ -181,11 +192,11 @@
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 23538 |
+| `gauntlet/risks.md` | — | 23801 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 79794 |
+| `gauntlet/tools/risk_map.py` | — | 82466 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

@@ -47,6 +47,17 @@ class RiskCatalogue(unittest.TestCase):
                        "`python3 gauntlet/tools/risk_map.py`"):
             self.assertIn(needle, flat)
 
+    def test_the_census_checks_seven_classes_and_the_project_switches_one_in(self):
+        # contract 16.2: the set is named here and in the constants of risk_map.py (test_risk_census)
+        flat = re.sub(r"\s+", " ", self.text)
+        m = re.search(r"- Перепись\. `riskCensus` требует тест с меткой или отказ для классов ((?:`risk-[a-z-]+`(?:, | и ))+"
+                      r"`risk-[a-z-]+`)\. Классы ((?:`risk-[a-z-]+`(?:, | и ))+`risk-[a-z-]+`) — в карте, в разделе «Риски» "
+                      r"карточки и в вердикте ревьюера", flat)
+        self.assertIsNotNone(m, "the closing section names the classes of the census and the rest")
+        self.assertEqual(tuple(re.findall(r"`(risk-[a-z-]+)`", m.group(1))), CLASSES[:7])
+        self.assertEqual(sorted(re.findall(r"`(risk-[a-z-]+)`", m.group(2))), sorted(CLASSES[7:]))
+        self.assertIn("`risk.<класс>.census=on`", flat)
+
     def test_a_test_closes_the_order_only_on_a_monotonic_last_sort_key(self):
         # decision 15.1: the order of a query the change does not touch is the reviewer's question
         order = re.sub(r"\s+", " ", self.sections()["risk-order"])
@@ -69,7 +80,7 @@ class OwnerExtension(unittest.TestCase):
 
     def test_the_template_documents_every_key_and_sets_none(self):
         text = kit.read(os.path.join(kit.kit(), "gauntlet", "config", "risks.properties"))
-        for key in ("risk.<class>.trigger=", "risk.<class>.off=", "risk.probes=off", "risk.probes.reason=",
+        for key in ("risk.<class>.trigger=", "risk.<class>.off=", "risk.<class>.census=on", "risk.probes=off", "risk.probes.reason=",
                     "risk.probe.budgetMs=", "risk.probe.exclude.<name>=", "risk.probe.package=", "risk.probe.base="):
             self.assertIn(key, text)
         live = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "!"))]

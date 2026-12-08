@@ -3602,7 +3602,8 @@ STAMPS_FEATURE = ("# language: ru\n@risk-time\nФункционал: Отмет�
 
 class RiskCensus(GradleCase):
     """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
-    risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt."""
+    risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt. The trigger of
+    these scenarios is of risk-time, which the census checks once the project switches it in (contract 16.2)."""
 
     TRIGGER = f"src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE} Instant.now("
 
@@ -3620,6 +3621,15 @@ class RiskCensus(GradleCase):
         self.file(DOMAIN + "Stamps.java", STAMPS)
         self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
         self.commit("stamps")
+        # the census checks seven classes: risk-time stays in the map for the card and the reviewer (contract 16.2)
+        r = self.census(True)
+        self.assertIn("riskCensus: risk-time not checked - 1 trigger(s) of the map go to the card and the reviewer "
+                      "(gauntlet/risks.md); risk.risk-time.census=on in gauntlet/config/risks.properties checks them",
+                      r.out)
+        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
+        # the project switches it in
+        self.file("gauntlet/config/risks.properties", "risk.risk-time.census=on\n")
+        self.commit("risk-time in the census")
         r = self.census(False)
         self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)")
         self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time; закрытие "
@@ -3651,6 +3661,7 @@ class RiskCensus(GradleCase):
         self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
         self.file(GLUE + "StampSteps.java", STAMP_STEPS)
         self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", "risk.risk-time.census=on\n")
         self.commit("stamps with a scenario")
         r = self.gradle("gauntletFast", "--continue")
         self.assert_build(r, True)

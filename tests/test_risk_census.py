@@ -1,6 +1,7 @@
 """riskCensus (5.1.0, contract item 3): gauntlet/tools/risk_map.py --census judges the risk map of a change against
 the records of the risk-* tests (the kit's JUnit Platform listener), their JaCoCo XML and the waivers. Gradle wires it
 (gauntlet/gradle/risks.gradle); the real-Gradle scenarios are in test_gradle_e2e.RiskCensus."""
+import importlib.util
 import os
 import re
 import subprocess
@@ -9,7 +10,7 @@ import unittest
 
 import kit
 from test_risk_catalogue import CLASSES
-from test_risk_map import Case, risk_map_path
+from test_risk_map import Case, Repo, risk_map_path
 
 STAMPS = """
 import java.time.Instant;
@@ -50,12 +51,18 @@ def coverage(lines):
             f'<sourcefile name="Stamps.java">{rows}</sourcefile></package></report>')
 
 
+SETTINGS = "gauntlet/config/risks.properties"
+
+
 class CensusCase(Case):
     """A repository with Stamps.java committed after the base, the records of the risk-* tests, a JaCoCo report and a
-    waivers file in a temporary directory."""
+    waivers file in a temporary directory. The census checks risk-time only when the project switches it on
+    (contract 16.2), and the fixture's line and declaration triggers are of risk-time: the project of these cases
+    switches it on - the census closes every class it checks by the same rules."""
 
     def setUp(self):
         super().setUp()
+        self.repo.write(SETTINGS, "risk.risk-time.census=on\n")
         self.repo.java("Stamps", STAMPS)
         self.repo.commit()
         self.records = os.path.join(self.tmp.name, "records")
@@ -172,6 +179,79 @@ class Census(CensusCase):
         r, _ = self.repo.map("--census", "--base", self.base, "--waivers", self.waivers)
         self.assertEqual(r.returncode, 2)
         self.assertIn("risk-waivers.txt:1: not a waiver", r.stdout)
+
+
+class TheClassesTheCensusChecks(CensusCase):
+    """Contract 16.2: riskCensus requires a tagged test or a waiver for seven classes. risk-time, risk-money,
+    risk-state, risk-contract and risk-volume stay in the map, in the card and in the reviewer's verdict; the project
+    switches one into the census with risk.<class>.census=on in gauntlet/config/risks.properties."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo.write(SETTINGS, "")          # nothing switched in: the kit's seven classes
+
+    def test_seven_classes_are_checked_and_the_rest_of_the_map_is_named(self):
+        self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
+        r, rows = self.census(covered={KEEP + 1: 2})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(rows, {("risk-atomicity", KEEP): ("`com.example.app.StampsTest#keep`", "закрыт")})
+        self.assertIn("riskCensus: risk-time not checked - 2 trigger(s) of the map go to the card and the reviewer "
+                      "(gauntlet/risks.md); risk.risk-time.census=on in gauntlet/config/risks.properties checks them",
+                      r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
+        self.assertIn("Вне переписи (раздел «Риски» карточки и вердикт ревьюера): `risk-time` — 2.",
+                      kit.read(self.report))
+        # the map keeps every class
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(sorted({t["class"] for t in data["triggers"]}), ["risk-atomicity", "risk-time"])
+
+    def test_a_map_of_unchecked_classes_only_has_nothing_to_check(self):
+        self.repo.java("Stamps", STAMPS.replace("stamps.save(stamp.copy());", ""))
+        self.repo.commit()
+        r, rows = self.census(covered={})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(rows, {})
+        self.assertIn("riskCensus: risk-time not checked - 2 trigger(s) of the map", r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: nothing to check \(changed since \w+\)\n$")
+
+    def test_the_project_switches_a_class_into_the_census(self):
+        self.repo.write(SETTINGS, "risk.risk-time.census=on\n")
+        self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
+        r, rows = self.census(covered={KEEP + 1: 2})
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: нет прошедшего теста с меткой risk-time"))
+        self.assertNotIn("not checked", r.stdout)
+        # a module adds its own switch to the project's
+        self.repo.write(SETTINGS, "")
+        mono = Repo(os.path.join(self.tmp.name, "mono"), module="core")
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "core", "risks.properties"), "risk.risk-time.census=on\n")
+        mono.java("Stamps", STAMPS)
+        mono.commit()
+        r, _ = mono.map("--census", "--all", "--module", "core", cwd=mono.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(f"  risk-time {PATH}:{NOW} Instant.now( - нет прошедшего теста с меткой risk-time", r.stdout)
+
+    def test_the_switch_takes_on_and_a_class_of_the_catalogue(self):
+        for text, message in (("risk.risk-time.census=yes\n", "risks.properties: risk.risk-time.census=yes: on or "
+                                                                "nothing"),
+                              ("risk.risk-time.census=off\n", "risks.properties: risk.risk-time.census=off: on or "
+                                                                "nothing"),
+                              ("risk.risk-clock.census=on\n", "risks.properties: risk.risk-clock.census: no such class "
+                                                               "in gauntlet/risks.md")):
+            with self.subTest(text=text):
+                self.repo.write(SETTINGS, text)
+                r, _ = self.repo.map("--census", "--base", self.base)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn(message, r.stdout)
+
+    def test_the_seven_are_constants_of_the_tool(self):
+        spec = importlib.util.spec_from_file_location("risk_map_under_test", risk_map_path())
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.CENSUS_CLASSES, CLASSES[:7])
+        self.assertEqual(CLASSES[:7], ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity",
+                                       "risk-replay", "risk-infra-errors"))
 
 
 def junit_platform_jars():

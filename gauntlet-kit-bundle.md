@@ -70,10 +70,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
-- `gauntlet/README.md` (213613 байт)
+- `gauntlet/README.md` (214174 байт)
 - `gauntlet/REFACTOR.md` (6697 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (8728 байт)
+- `gauntlet/RULES.md` (8817 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -101,7 +101,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
-- `gauntlet/config/risks.properties` (1626 байт)
+- `gauntlet/config/risks.properties` (1965 байт)
 - `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
@@ -134,7 +134,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (23538 байт)
+- `gauntlet/risks.md` (23801 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -168,7 +168,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (79794 байт)
+- `gauntlet/tools/risk_map.py` (82466 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2454,12 +2454,14 @@ JVM, на которой пошла бы, и падает. На JVM проект
 коде, закрытие, пробу и вопрос ревьюеру. Идентификатор класса — это и метка теста, и ключ карты.
 
 Что проверяется. `tools/risk_map.py` ищет триггеры классов в изменённых строках `src/main/java/**` и
-`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. `riskCensus` требует закрыть
-каждый триггер. `riskProbes` поднимает контекст проекта и шлёт в эндпоинты, которые задел дифф, корректный запрос и
-граничные значения по одному полю: экспоненты `1E+20000000` и `1E-20000000`, число длиннее самой широкой колонки,
-пустые и длинные строки, даты, коллекции из 10 000 элементов. С бином `RiskProbeFixtures` из тестов проекта проба
-доходит до записи и шлёт одно корректное тело дважды параллельно. Ещё она проводит транзиентные ошибки БД
-(`ConcurrencyFailureException` и её виды) через обработчики приложения.
+`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. `riskCensus` требует закрыть каждый
+триггер семи классов: `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`,
+`risk-infra-errors`. Остальные пять остаются в карте, в разделе «Риски» карточки и в вердикте ревьюера;
+`risk.<класс>.census=on` в `config/risks.properties` включает класс в перепись. `riskProbes` поднимает контекст проекта
+и шлёт в эндпоинты, которые задел дифф, корректный запрос и граничные значения по одному полю: экспоненты `1E+20000000`
+и `1E-20000000`, число длиннее самой широкой колонки, пустые и длинные строки, даты, коллекции из 10 000 элементов. С
+бином `RiskProbeFixtures` из тестов проекта проба доходит до записи и шлёт одно корректное тело дважды параллельно. Ещё
+она проводит транзиентные ошибки БД (`ConcurrencyFailureException` и её виды) через обработчики приложения.
 
 Чем закрывается. Прошедший тест с меткой `@Tag("risk-<класс>")` (сценарий Gherkin — тег `@risk-<класс>`), который
 выполнил строку Java-триггера или его метод; для SQL, свойств и объявлений достаточно прошедшего теста с меткой.
@@ -2472,13 +2474,13 @@ JVM, на которой пошла бы, и падает. На JVM проект
 
 Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
-закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в
-`build/gauntlet/risk/risk-census.md` для описания PR. `riskProbes: OK - …` или `riskProbes: FAILED - …` со строками
-«класс, эндпоинт, вход — исход»: 5xx — `risk-storage`; ответ дольше бюджета или без ответа за бюджет и 1 с —
-`risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`; обработчик ошибок БД — `risk-infra-errors`. Строка
-`the probe did not reach the write` называет эндпоинты, где корректный запрос получил 4xx: без `RiskProbeFixtures`
-поиск ресурса по случайному UUID отвечает 404 раньше записи. Отчёт для PR —
-`build/gauntlet/risk/probe/report/probes.md`.
+закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в `build/gauntlet/risk/risk-census.md`
+для описания PR; строка `riskCensus: <класс> not checked - …` называет класс карты вне переписи и число его триггеров.
+`riskProbes: OK - …` или `riskProbes: FAILED - …` со строками «класс, эндпоинт, вход — исход»: 5xx — `risk-storage`;
+ответ дольше бюджета или без ответа за бюджет и 1 с — `risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`;
+обработчик ошибок БД — `risk-infra-errors`. Строка `the probe did not reach the write` называет эндпоинты, где
+корректный запрос получил 4xx: без `RiskProbeFixtures` поиск ресурса по случайному UUID отвечает 404 раньше записи.
+Отчёт для PR — `build/gauntlet/risk/probe/report/probes.md`.
 
 Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю классов
 финальной карты, закрытых уже на первом push тестом с меткой или отказом с причиной: строка «Закрыто до ревью, по
@@ -4270,8 +4272,9 @@ PR не мержи: мерж — решение владельца.
 2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
    или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>`. Отказ — только когда край
    класса к триггеру не относится; ревьюер даёт вердикт по каждому.
-3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов) и `riskProbes` (граничные входы
-   эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или тест, а не карту.
+3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
+   у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
+   тест, а не карту.
 4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только владелец.
 
 ## 6. Вопросы владельцу
@@ -7757,6 +7760,11 @@ gate.java.version=21
 # risk.<class>.off=<reason>
 #     The class is off for the whole project: riskCensus prints it with the reason and checks nothing for it.
 #     A waiver of one trigger is the executor's line in risk-waivers.txt, not this key.
+#
+# risk.<class>.census=on
+#     riskCensus checks the class too: a tagged test or a waiver for each of its triggers. Without the key it checks
+#     risk-storage, risk-input-cost, risk-order, risk-race, risk-atomicity, risk-replay and risk-infra-errors; the
+#     other classes stay in the map, in the card and in the reviewer's verdict.
 #
 # risk.probes=off
 # risk.probes.reason=<reason>
@@ -28589,8 +28597,8 @@ final class Shapes {
 
 ## Как закрыть класс
 
-- Карта. `python3 gauntlet/tools/risk_map.py` ищет триггеры классов в изменённых и добавленных строках диффа к
-  `baseRef` вместе с незакоммиченными (`--all` — во всём коде, `--module <каталог>` — сборка монорепозитория). Смотрит
+- Карта. `python3 gauntlet/tools/risk_map.py` ищет триггеры классов в строках диффа к `baseRef`, включая
+  незакоммиченные (`--all` — во всём коде, `--module <каталог>` — сборка монорепозитория). Смотрит
   `src/main/java/**` и `src/main/resources/**` (схема, миграции, свойства), тесты не смотрит. Пишет
   `build/gauntlet/risk-map.json` и таблицу: класс, `файл:строка`, триггер.
 - Тест с меткой. `@Tag("risk-<класс>")` JUnit 5 на тестовом классе или методе в `src/test` либо тег `@risk-<класс>`
@@ -28599,22 +28607,25 @@ final class Shapes {
   метод. Для триггера в SQL, в свойствах, в объявлении поля или типа и в SQL-тексте константы достаточно прошедшего
   теста с меткой.
 - Отказ «не применимо». Строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt` (путь задаёт
-  `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель, причина обязательна: без неё гейт
-  красный; класс не из каталога — тоже. Отказ закрывает только свой триггер текущей карты; отказ без триггера —
-  предупреждение. `riskCensus` печатает каждый отказ строкой `riskCensus: waiver`. Ревьюер даёт вердикт по каждому
-  отказу.
+  `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом не из
+  каталога гейт красный. Отказ закрывает только свой триггер текущей карты; отказ без триггера — предупреждение.
+  `riskCensus` печатает каждый отказ строкой `riskCensus: waiver`. Ревьюер даёт вердикт по каждому отказу.
 - Класс для всего проекта отключает только владелец: `risk.<класс>.off=<причина>` в
   `gauntlet/config/risks.properties`. Карта и перепись называют такой класс с причиной и его триггеры не проверяют.
-- Гейты в `gauntletFast`: `riskCensus` сверяет карту с прогоном тестов и отказами, `riskProbes` шлёт граничные входы
-  в эндпоинты и проверяет обработчик ошибок. При `scope=changed` оба смотрят дифф, при `scope=all` — весь код.
-- Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии с тегами `@risk-*`)
-  идут на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает каждый тест с метками и исходом. При пустой
-  карте оба пропускаются. `riskCensus` печатает таблицу «класс, триггер, тесты или отказ, статус» и пишет её в
-  `build/gauntlet/risk/risk-census.md` для описания PR; без триггеров — `riskCensus: nothing to check`.
-- Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю
-  классов финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых уже на первом push тестом с меткой или
-  отказом с причиной для файла триггера. Тесты не запускаются. Последняя строка «Закрыто до ревью, по меткам и
-  отказам» идёт в описание PR; отказ, отклонённый ревьюером, исключает `--rejected "<класс> <путь>:<строка>"`.
+- Перепись. `riskCensus` требует тест с меткой или отказ для классов `risk-storage`, `risk-input-cost`, `risk-order`,
+  `risk-race`, `risk-atomicity`, `risk-replay` и `risk-infra-errors`. Классы `risk-time`, `risk-money`, `risk-state`,
+  `risk-volume` и `risk-contract` — в карте, в разделе «Риски» карточки и в вердикте ревьюера; `risk.<класс>.census=on`
+  в `gauntlet/config/risks.properties` включает класс в перепись.
+- Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»): при `scope=changed` смотрят дифф, при
+  `scope=all` — весь код.
+- Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
+  на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает тест, метки и исход. При пустой карте оба
+  пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
+  для описания PR; без триггеров — `riskCensus: nothing to check`.
+- Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
+  финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
+  файла триггера; тесты не запускаются. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ,
+  отклонённый ревьюером, исключает `--rejected "<класс> <путь>:<строка>"`.
 
 ## risk-storage — пределы хранения
 
@@ -28767,6 +28778,7 @@ final class Shapes {
 
 - `risk.<класс>.trigger=<регулярное выражение>` — свой триггер класса; ищется в строках Java, SQL и свойств.
 - `risk.<класс>.off=<причина>` — класс отключён для всего проекта.
+- `risk.<класс>.census=on` — класс проверяет перепись.
 - `risk.probes=off` и `risk.probes.reason=<причина>` — пробы отключены.
 - `risk.probe.budgetMs=<мс>` — бюджет одного запроса пробы, по умолчанию 2000.
 - `risk.probe.exclude.<имя>=<МЕТОД> <путь> # <причина>` — эндпоинт не пробуется.
@@ -46393,7 +46405,9 @@ starts from. A class the owner switched off (risk.<class>.off in gauntlet/config
 map and named with its reason.
 
 --census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
-line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. An SQL
+line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. It checks
+the seven classes of CENSUS_CLASSES and those risk.<class>.census=on switches in; the other classes of the map are
+named with the number of their triggers, for the card and the reviewer. An SQL
 trigger of risk-order carries the last sort key of its query, found in the schema: a key that is not a monotonic
 column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence) is closed by a waiver only, since a
 test that runs the query does not prove the order of rows with equal first keys.
@@ -46417,6 +46431,10 @@ import sys
 CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
            "risk-infra-errors", "risk-time", "risk-money", "risk-state", "risk-volume", "risk-contract")
 CLASS_ORDER = {name: i for i, name in enumerate(CLASSES)}
+# the classes riskCensus requires a tagged test or a waiver for; the others stay in the map, in the card and in the
+# reviewer's verdict, and risk.<class>.census=on in gauntlet/config/risks.properties switches one in
+CENSUS_CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
+                  "risk-infra-errors")
 JAVA_ROOT = "src/main/java/"
 RESOURCES_ROOT = "src/main/resources/"
 RESOURCE_EXTS = (".sql", ".properties", ".yml", ".yaml")
@@ -46515,6 +46533,22 @@ class Project:
             if not self.risks[key].strip():
                 raise UsageError(f"risks.properties: {key}: the value is the reason, {key}=<reason>")
             found[m.group(1)] = self.risks[key].strip()
+        return found
+
+    def census_classes(self):
+        """The classes riskCensus checks: the kit's CENSUS_CLASSES and those risk.<class>.census=on switches in."""
+        found = set(CENSUS_CLASSES)
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.census", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            value = self.risks[key].strip()
+            if value not in ("", "on"):
+                raise UsageError(f"risks.properties: {key}={value}: on or nothing")
+            if value == "on":
+                found.add(m.group(1))
         return found
 
     def custom_triggers(self):
@@ -47781,19 +47815,43 @@ def print_waivers(waivers, triggers):
                   f"{w['path']}:{w['at']}): remove the line or name the trigger's line or method")
 
 
-def run_census(args, project, triggers, where, off=()):
+def print_unchecked(triggers, census):
+    """{class: triggers} of the classes of the map the census does not check, each printed with its number."""
+    counts = {}
+    for t in triggers:
+        if t["class"] not in census:
+            counts[t["class"]] = counts.get(t["class"], 0) + 1
+    for cls in sorted(counts, key=CLASS_ORDER.get):
+        print(f"riskCensus: {cls} not checked - {counts[cls]} trigger(s) of the map go to the card and the reviewer "
+              f"(gauntlet/risks.md); risk.{cls}.census=on in gauntlet/config/risks.properties checks them")
+    return counts
+
+
+def outside_the_census(counts):
+    """The line of the census report that names the classes of the map the census does not check."""
+    if not counts:
+        return ""
+    items = ", ".join(f"`{cls}` — {counts[cls]}" for cls in sorted(counts, key=CLASS_ORDER.get))
+    return f"\nВне переписи (раздел «Риски» карточки и вердикт ревьюера): {items}.\n"
+
+
+def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES):
     waivers = read_waivers(args.waivers, project)
     print_off("riskCensus", off)
-    if not triggers:
+    unchecked = print_unchecked(triggers, census)
+    checked = [t for t in triggers if t["class"] in census]
+    if not checked:
         print_waivers(waivers, triggers)
         print(f"riskCensus: nothing to check ({where})")
-        write_report(args.report, f"Карта рисков пуста ({where}).\n")
+        empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
+        write_report(args.report, empty + outside_the_census(unchecked))
         return 0
-    rows = judge(triggers, read_records(args.results or []), read_coverage(args.coverage), waivers)
+    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers)
     table = census_table(rows)
     print(table)
-    write_report(args.report, table + "\n")
+    write_report(args.report, table + "\n" + outside_the_census(unchecked))
     print_waivers(waivers, triggers)
+    triggers = checked
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
     by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
@@ -47920,6 +47978,7 @@ def run_metric(args, project):
 
 
 def run_map(args, project):
+    census = project.census_classes()
     base = None
     if not args.all:
         ref = args.base or project.settings.get("baseRef") or "origin/main"
@@ -47934,7 +47993,7 @@ def run_map(args, project):
         with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
             f.write("".join(line + "\n" for line in scope))
     if args.census:
-        return run_census(args, project, triggers, where, off)
+        return run_census(args, project, triggers, where, off, census)
     print_off("risk_map", off)
     if not triggers:
         print(f"risk_map: nothing to check ({where})")

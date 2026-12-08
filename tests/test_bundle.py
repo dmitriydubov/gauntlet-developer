@@ -628,11 +628,30 @@ class RevisionMarks(unittest.TestCase):
                            "--metric --first", "«Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»"):
                 self.assertIn(needle, text, name)
         revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
-        for needle in ("редакция 4", "`riskCensus`", "`riskProbes`", "18 из 18"):
+        for needle in ("редакция 5", "`riskCensus`", "`riskProbes`", "18 из 18"):
             self.assertIn(needle, revision)
         changelog = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.1.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
-        self.assertIn("(редакция 4", changelog.split("### Что изменилось", 1)[0])
+        self.assertIn("(редакция 5", changelog.split("### Что изменилось", 1)[0])
         self.assertIn("контракт, п. 11", changelog)
+
+    def test_5_1_the_census_checks_seven_classes_in_every_document(self):
+        # contract 16.2: riskCensus requires a tagged test or a waiver for seven classes, the other five stay in the
+        # map, the card and the reviewer's verdict, and the project switches a class in with risk.<class>.census=on
+        seven = ("`risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`, "
+                 "`risk-infra-errors`")
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        root = self.readme.split("\n## Как это работает\n", 1)[1].split("\n## ", 1)[0]
+        for name, part in (("gauntlet/README.md", guide.split("### Контур рисков (5.1)\n", 1)[1].split("\n## ", 1)[0]),
+                           ("README.md", root.split("### Контур рисков\n", 1)[1])):
+            flat = re.sub(r"\s+", " ", part)
+            for needle in ("требует закрыть каждый триггер семи классов: " + seven,
+                           "Остальные пять остаются в карте, в разделе «Риски» карточки и в вердикте ревьюера",
+                           "`risk.<класс>.census=on`"):
+                self.assertIn(needle, flat, name)
+        self.assertIn("`riskCensus: <класс> not checked - …`", re.sub(r"\s+", " ", guide))
+        rules = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "RULES.md")))
+        self.assertIn("`riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные — у "
+                      "ревьюера)", rules)
 
     def test_the_start_protocol_moves_every_file_of_5_1(self):
         # 5.1.0, contract item 11: the risk contour in item 1 of step 2 of section 8.1 and in the bundle header,

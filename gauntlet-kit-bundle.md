@@ -118,16 +118,16 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (5788 байт)
 - `gauntlet/prompts/task-card.md` (4338 байт)
-- `gauntlet/risk/GauntletRiskListener.java` (5213 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (4183 байт)
-- `gauntlet/risk/probe/Fixtures.java` (4024 байт)
+- `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
-- `gauntlet/risk/probe/Prober.java` (9570 байт)
+- `gauntlet/risk/probe/Prober.java` (10539 байт)
 - `gauntlet/risk/probe/Report.java` (5306 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3380 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (22092 байт)
+- `gauntlet/risks.md` (22407 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -26739,7 +26739,8 @@ import org.junit.platform.launcher.TestPlan;
  * <p>The kit puts it on the classpath of those two tasks only; the JUnit Platform launcher finds it through
  * ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system property
  * gauntlet.risk.results - the directory of the records - it records nothing. Each test JVM writes a file of its own,
- * one line per test: status, tags (comma-separated), source, display name, separated by tabs.
+ * one line per test: status, tags (comma-separated), source, display name, separated by tabs. The source of a test
+ * method is class#method, of a scenario its feature file from the project directory with the line.
  */
 public final class GauntletRiskListener implements TestExecutionListener {
     static final String RESULTS = "gauntlet.risk.results";
@@ -26824,12 +26825,22 @@ public final class GauntletRiskListener implements TestExecutionListener {
             return type.getClassName();
         }
         if (source instanceof FileSource file) {
-            return file.getFile().getPath() + line(file.getPosition());
+            return fromProject(file.getFile().toPath()) + line(file.getPosition());
         }
         if (source instanceof ClasspathResourceSource resource) {
             return resource.getClasspathResourceName() + line(resource.getPosition());
         }
         return source.toString();
+    }
+
+    /**
+     * A file of the project by its path from the project directory, the working directory of the Gradle test JVM: the
+     * census table goes into the PR description, where the runner's absolute path says nothing.
+     */
+    private static String fromProject(Path file) {
+        Path project = Path.of("").toAbsolutePath();
+        Path path = file.toAbsolutePath().normalize();
+        return (path.startsWith(project) ? project.relativize(path) : path).toString().replace('\\', '/');
     }
 
     private static String line(Optional<FilePosition> position) {
@@ -26963,8 +26974,9 @@ import org.springframework.context.ApplicationContext;
  *   Map&lt;String, ?&gt; pathVariables(String method, String pathPattern)   existing identifiers for the path variables
  *   Object body(String method, String pathPattern)                     a correct body: JSON text, a Map or a List
  * </pre>
- * null (or an empty Optional) means none for that endpoint. The probe takes the bean of that class from the test
- * context, or creates one with its dependencies autowired.
+ * null (or an empty Optional) means none for that endpoint. The probe asks for a body before every request it sends,
+ * so a body with an idempotency key can carry a new key each time; the duplicate probe sends one body twice. The probe
+ * takes the bean of that class from the test context, or creates one with its dependencies autowired.
  */
 final class Fixtures {
     static final Fixtures NONE = new Fixtures(null, null, null);
@@ -27496,9 +27508,11 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /**
  * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
  * RiskProbeFixtures, or neutral values and a random UUID for each path variable; then one part at a time gets a
- * boundary value, the cheap values of every part before the costly ones. A 5xx is a risk-storage finding; an answer
- * slower than the budget is a risk-input-cost finding and ends the endpoint's probe. The requests run in the test's
- * own thread, so its security context and transaction are theirs too.
+ * boundary value, the cheap values of every part before the costly ones. Each request takes a correct body of its own
+ * from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of replaying the
+ * key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget is a risk-input-cost
+ * finding and ends the endpoint's probe. The requests run in the test's own thread, so its security context and
+ * transaction are theirs too.
  */
 final class Prober {
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
@@ -27561,7 +27575,7 @@ final class Prober {
             return;
         }
         if (fixtures.present() && !READS.contains(endpoint.method()) && (given.isPresent() || !variables.isEmpty())) {
-            duplicate(endpoint, correct);
+            duplicate(endpoint, renewed(endpoint, correct, given.isPresent()));
         }
     }
 
@@ -27576,7 +27590,10 @@ final class Prober {
         for (boolean costly : new boolean[] {false, true}) {
             for (Part part : parts) {
                 for (Value value : Shapes.values(part.type(), digits)) {
-                    Request request = value.costly() == costly ? variant(correct, part, value) : null;
+                    if (value.costly() != costly) {
+                        continue;
+                    }
+                    Request request = variant(renewed(endpoint, correct, given), part, value);
                     if (request == null) {
                         continue;
                     }
@@ -27593,6 +27610,18 @@ final class Prober {
             }
         }
         return true;
+    }
+
+    /**
+     * The correct request with a body of its own: RiskProbeFixtures gives a new correct body for every request (a new
+     * idempotency key, say), its first body when it gives none; without the project's body the neutral body stays.
+     */
+    private Request renewed(Endpoint endpoint, Request correct, boolean given) throws ReflectiveOperationException {
+        if (!given) {
+            return correct;
+        }
+        Object body = fixtures.body(endpoint).orElseGet(() -> Json.copy(correct.body()));
+        return new Request(correct.uri(), correct.parameters(), body, correct.label());
     }
 
     /** The correct request with one part replaced, or null when the correct request has no such part. */
@@ -27625,7 +27654,7 @@ final class Prober {
         return new Request(correct.uri(), correct.parameters(), body, label);
     }
 
-    /** The same correct request twice at once (risk-replay): neither may answer 5xx. */
+    /** The same correct request, with a body of its own, twice at once (risk-replay): neither may answer 5xx. */
     private void duplicate(Endpoint endpoint, Request correct) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2, task -> {
             Thread thread = new Thread(task, "gauntlet-risk-probe-duplicate");
@@ -28472,7 +28501,7 @@ final class Shapes {
 - Триггер: имена с `idempotency`, `@RabbitListener`, `@KafkaListener`, `UNIQUE` в DDL.
 - Закрытие: повтор возвращает сохранённый результат при любом текущем состоянии ресурса; тест гонки двух одинаковых
   запросов.
-- Проба: проба дубля при бине `RiskProbeFixtures` — каждый корректный запрос уходит дважды параллельно, без 5xx.
+- Проба: проба дубля при бине `RiskProbeFixtures` — одно корректное тело уходит дважды параллельно, без 5xx.
 - Ревьюеру: что вернёт повтор после смены состояния ресурса?
 
 ## risk-infra-errors — ошибки инфраструктуры
@@ -28553,11 +28582,12 @@ final class Shapes {
 - `RiskProbeFixtures` — класс тестов проекта с методами `pathVariables(String method, String path)` (`Map` имён и
   значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
   JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
-  зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. Без него переменная пути —
-  случайный UUID (у `{action:pause|resume}` — первое слово), а поля — нейтральные значения, поэтому эндпоинт с
-  переменными пути пробуется до поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на
-  корректном запросе).
-- Проба дубля: при бине каждый корректный запрос уходит дважды параллельно — без 5xx.
+  зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед
+  каждым запросом: тело с ключом идемпотентности даёт на каждый вызов новый ключ, иначе запрос с граничным значением
+  получит отказ повтора ключа раньше записи. Без бина переменная пути — случайный UUID (у `{action:pause|resume}` —
+  первое слово), а поля — нейтральные значения, поэтому эндпоинт с переменными пути пробуется до поиска ресурса. Вывод
+  называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
+- Проба дубля: при бине одно корректное тело уходит дважды параллельно — без 5xx.
 - Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
   `HandlerMethod` первого эндпоинта области.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,

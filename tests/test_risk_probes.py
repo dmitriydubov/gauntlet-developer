@@ -224,7 +224,7 @@ JDBC = """    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
 SCHEMA = """CREATE TABLE account (id UUID PRIMARY KEY);
 CREATE TABLE plan (id UUID PRIMARY KEY, price NUMERIC(14,2) NOT NULL);
 CREATE TABLE credit (id UUID PRIMARY KEY, account_id UUID NOT NULL REFERENCES account (id),
-                     amount NUMERIC(14,2) NOT NULL);
+                     idempotency_key VARCHAR(64) NOT NULL, amount NUMERIC(14,2) NOT NULL);
 """
 ACCOUNT = "5f0c6c2e-8f0a-4c37-9d5e-2b1f3f8a9c11"
 DATA = f"INSERT INTO account (id) VALUES ('{ACCOUNT}');\n"
@@ -261,6 +261,7 @@ CREDITS = """package com.example.service.credits;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -280,17 +281,29 @@ class CreditController {
 
     @PostMapping("/api/accounts/{accountId}/credits")
     ResponseEntity<Void> add(@PathVariable UUID accountId, @RequestBody CreditRequest request) {
+        String key = request.idempotencyKey();
+        if (key == null || key.isBlank() || key.length() > 64) {
+            return ResponseEntity.badRequest().build();
+        }
         Integer accounts = jdbc.queryForObject("SELECT COUNT(*) FROM account WHERE id = ?", Integer.class, accountId);
         if (accounts == null || accounts == 0) {
             return ResponseEntity.notFound().build();
         }
         BigDecimal amount = request.amount();
 %s
-        jdbc.update("INSERT INTO credit (id, account_id, amount) VALUES (?, ?, ?)", UUID.randomUUID(), accountId, amount);
+        // a key seen before: the same amount is a replay, another amount a conflict - neither writes
+        List<BigDecimal> granted = jdbc.queryForList("SELECT amount FROM credit WHERE account_id = ? "
+                + "AND idempotency_key = ?", BigDecimal.class, accountId, key);
+        if (!granted.isEmpty()) {
+            HttpStatus replay = granted.get(0).compareTo(amount) == 0 ? HttpStatus.OK : HttpStatus.CONFLICT;
+            return ResponseEntity.status(replay).build();
+        }
+        jdbc.update("INSERT INTO credit (id, account_id, idempotency_key, amount) VALUES (?, ?, ?, ?)",
+                UUID.randomUUID(), accountId, key, amount);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    record CreditRequest(BigDecimal amount) {
+    record CreditRequest(String idempotencyKey, BigDecimal amount) {
     }
 }
 """
@@ -322,15 +335,19 @@ TRANSIENT = ("org.springframework.dao.ConcurrencyFailureException", "CONFLICT")
 FIXTURES = """package com.example.service;
 
 import java.util.Map;
+import java.util.UUID;
 
-/** Existing identifiers and correct bodies for riskProbes. */
+/** Existing identifiers and correct bodies for riskProbes: a new idempotency key for every request. */
 public class RiskProbeFixtures {
     public Map<String, String> pathVariables(String method, String path) {
         return Map.of("accountId", "%s");
     }
 
     public String body(String method, String path) {
-        return path.endsWith("/credits") ? "{\\"amount\\": 12.50}" : null;
+        if (!path.endsWith("/credits")) {
+            return null;
+        }
+        return "{\\"idempotencyKey\\": \\"" + UUID.randomUUID() + "\\", \\"amount\\": 12.50}";
     }
 }
 """ % ACCOUNT
@@ -388,7 +405,8 @@ class ProbesOfAService(GradleCase):
         self.assertIn("riskProbes: the probe did not reach the write (4xx on the correct request): "
                       f"{CREDITS_PATH} (404) - RiskProbeFixtures gives path variables and a correct body", r.out)
         self.assertNotIn("/api/plans", r.out)
-        # with the project's fixtures the probe reaches the write: a number longer than NUMERIC(14,2) is a 500
+        # with the project's fixtures the probe reaches the write: each request takes a body of its own from them (a
+        # new idempotency key, not a replay of the first key - 409), and a number longer than NUMERIC(14,2) is a 500
         self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
         self.commit("fixtures")
         r = self.probes(False)

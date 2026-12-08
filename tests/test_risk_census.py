@@ -189,6 +189,49 @@ class TheGradlePartNamesTheSameClasses(unittest.TestCase):
                                env=kit.java_env())
             self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_a_scenario_is_recorded_by_its_path_from_the_project_directory(self):
+        # 5.1, found by the retrospective (contract item 10): the census table goes into the PR description, where an
+        # absolute path of the runner's checkout says nothing; a file outside the project keeps its own path
+        jars = junit_platform_jars()
+        if not jars:
+            self.skipTest("no JUnit Platform jars in the Gradle cache (python3 tests/run.py --gradle fills it)")
+        source = os.path.join(kit.kit(), "gauntlet", "risk", "GauntletRiskListener.java")
+        with tempfile.TemporaryDirectory() as tmp:
+            classes, project = os.path.join(tmp, "classes"), os.path.join(tmp, "project")
+            driver = os.path.join(tmp, "Describe.java")
+            kit.write(driver, DESCRIBE)
+            cp = os.pathsep.join(jars)
+            r = subprocess.run(["javac", "-cp", cp, "-d", classes, source, driver], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, env=kit.java_env())
+            self.assertEqual(r.returncode, 0, r.stdout)
+            feature = os.path.join(project, "src", "acceptanceTest", "resources", "features", "credits.feature")
+            os.makedirs(os.path.dirname(feature))
+            outside = os.path.join(tmp, "elsewhere.feature")
+            r = subprocess.run(["java", "-cp", classes + os.pathsep + cp, "Describe", feature, outside], cwd=project,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=kit.java_env())
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertEqual([line for line in r.stdout.splitlines() if not line.startswith("Picked up")],
+                             ["src/acceptanceTest/resources/features/credits.feature:12",
+                              os.path.realpath(outside) + ":12"])
+
+
+DESCRIBE = """import java.io.File;
+import java.lang.reflect.Method;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.support.descriptor.FilePosition;
+import org.junit.platform.engine.support.descriptor.FileSource;
+
+public class Describe {
+    public static void main(String[] args) throws Exception {
+        Method describe = Class.forName("gauntlet.risk.GauntletRiskListener").getDeclaredMethod("describe",
+                TestSource.class);
+        describe.setAccessible(true);
+        for (String path : args) {
+            System.out.println(describe.invoke(null, FileSource.from(new File(path), FilePosition.from(12))));
+        }
+    }
+}
+"""
 
 if __name__ == "__main__":
     unittest.main()

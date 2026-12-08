@@ -103,6 +103,17 @@
   `stop_gate.py`, которая называет задачу без строки `> Task`: так файл уложился в 24 000 байт (23 982). Роль
   `reviewer` адаптера даёт те же вердикты по классам карты и отказам, что роль Claude Code; координатор вкладывает
   раздел «Риски» карточки шага в промпт сессии. `agy_hooks.py` не менялся.
+- **Проба доходит до записи (`gauntlet/risk/probe/Prober.java`, `Fixtures.java`, `gauntlet/risks.md`; контракт, п. 4;
+  ответ 14.2; найдено ретроспективой п. 10):** до правки проба брала у `RiskProbeFixtures` одно корректное тело и
+  меняла в нём по одному полю. Тело с ключом идемпотентности повторяло ключ первого запроса, эндпоинт отвечал отказом
+  повтора раньше записи, и сумма длиннее колонки до записи не доходила. Теперь `body` вызывается перед каждым запросом
+  пробы: тело с ключом идемпотентности получает новый ключ. Проба дубля отправляет одно тело дважды; без тела от бина
+  проба берёт копию первого корректного тела, как прежде.
+- **Сценарии в переписи — путь от проекта (`gauntlet/risk/GauntletRiskListener.java`; контракт, п. 3; найдено
+  ретроспективой п. 10):** до правки слушатель записывал сценарий Gherkin абсолютным путём файла на машине прогона, и
+  этот путь попадал в таблицу `risk-census.md` и в описание PR. Теперь путь сценария записывается от каталога проекта
+  (рабочий каталог тестовой JVM), например `src/acceptanceTest/resources/features/credits.feature:12`; файл вне
+  проекта сохраняет свой путь.
 
 ### Размеры затронутых файлов бандла
 
@@ -122,16 +133,16 @@
 | `gauntlet/install.sh` | 35947 | 36019 |
 | `gauntlet/prompts/review.md` | 4376 | 5788 |
 | `gauntlet/prompts/task-card.md` | 3677 | 4338 |
-| `gauntlet/risk/GauntletRiskListener.java` | — | 5213 |
+| `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
-| `gauntlet/risk/probe/Fixtures.java` | — | 4024 |
+| `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
-| `gauntlet/risk/probe/Prober.java` | — | 9570 |
+| `gauntlet/risk/probe/Prober.java` | — | 10539 |
 | `gauntlet/risk/probe/Report.java` | — | 5306 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3380 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 22092 |
+| `gauntlet/risks.md` | — | 22407 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |

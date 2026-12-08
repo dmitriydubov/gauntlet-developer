@@ -72,7 +72,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48330 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (26311 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (27142 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5634 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -80,12 +80,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4123 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6479 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7789 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4397 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23885 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23982 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
@@ -6085,6 +6085,11 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 - `Маршрут ревьюера (решение владельца, заново не спрашивай): <свои | CLI вендора (копия на коммите без push по subagents.md, п. 5.6) | вручную через владельца>`;
 - `Турбо: off` (при координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется; `"owner_approved": true` не ставить);
 - `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение владельца)`.
+После параметров вложи в промпт раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`): классы
+`gauntlet/risks.md`, которые создаст шаг, — строки затрагиваемых файлов в выводе `python3 gauntlet/tools/risk_map.py
+--all` и триггеры, которые появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
+`@Tag("risk-<класс>")` или «не применимо» с причиной; отдельной строкой — классы без следа в коде. Сессия закрывает
+раздел по `gauntlet/RULES.md`, раздел 5: тестом с меткой или строкой `risk-waivers.txt`.
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
 `--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` только с `TypeName` из восьми агентов адаптера
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
@@ -6497,6 +6502,14 @@ hooks:
 4. Формат ответа — ровно форма «Output (exactly this shape)» из `.claude/agents/reviewer.md`; в `Residual risks` —
    честный остаток с одной из трёх причин (`нет доступа`, `вне карточки`, `исчерпан бюджет`); основной агент проверяет
    твой отчёт через `gauntlet/tools/report_check.py --reviewer`.
+5. Классы риска (`gauntlet/risks.md`, п. 12 роли): карта диффа —
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>` (из корня многомодульного
+   репозитория — с `--module <module>`), отказы — строки `risk-waivers.txt` (`risk.waivers` в `gauntlet.properties`),
+   перепись — таблица `riskCensus` в логе гейта. Вердикт по каждому классу карты: «закрыт», если тест с меткой класса
+   проверяет его край (наблюдаемый исход входа или сбоя из каталога, а не только выполнение строки), иначе «не закрыт»
+   — дефект `major`. Вердикт по каждому отказу: «принят», если край класса к триггеру не относится, иначе «отклонён» —
+   дефект `major`, нужен тест с меткой. Классы без следа в коде из каталога — вердикт по каждому отдельной строкой.
+   В ответе — строки `Риски:` и `Без следа в коде:` формы роли.
 
 ===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md =====
 
@@ -6745,15 +6758,16 @@ hooks:
 
 1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`
-   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet(:| scope:) ' <путь лога из 1-й строки>` — строка
-   `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
-   `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`, `cpdReport`, `dryGate`) и итог;
+   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — строка
+   `> Task …` у каждой задачи гейта (задачу без неё называет сам `stop_gate.py`) и итог;
    рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
    `--run-logged mutationGate --timeout 3300`, в финале (шаг 8) — с
    `--run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
 2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
+4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md`, раздел 5, и `gauntlet/risks.md`; `riskCensus` и
+   `riskProbes` входят в `gauntletFast`.
 
 ## 4. Правило тщательности (для тебя и для каждого сабагента; полное — gauntlet/subagents.md, раздел 1)
 

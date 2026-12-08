@@ -248,6 +248,20 @@ class RoleFormats(unittest.TestCase):
         self.assertLess(shape.index("Риски:"), shape.index("Осмотрено:"))
 
 
+    def test_the_agy_reviewer_gives_the_same_risk_verdicts_as_the_reviewer_of_claude_code(self):
+        # 5.1, contract item 9 and answer 14.4: the same map command, waivers, verdicts and lines in both roles
+        cc = re.sub(r"\s+", " ", kit_text(os.path.join(AGENTS, "reviewer.md")))
+        agy = re.sub(r"\s+", " ", kit_text(os.path.join(AGY_AGENTS, "reviewer", "agent.md")))
+        command = '`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>`'
+        for text in (cc, agy):
+            for needle in (command, "`--module <module>`", "`risk-waivers.txt`", "`riskCensus`", "«закрыт»",
+                           "«не закрыт»", "«принят»", "«отклонён»", "`major`"):
+                self.assertIn(needle, text)
+        for needle in ("5. Классы риска (`gauntlet/risks.md`, п. 12 роли)", "Вердикт по каждому классу карты",
+                       "а не только выполнение строки", "Вердикт по каждому отказу", "нужен тест с меткой",
+                       "Классы без следа в коде из каталога", "строки `Риски:` и `Без следа в коде:` формы роли"):
+            self.assertIn(needle, agy)
+
 class Route(unittest.TestCase):
     """subagents.route: one list of values in the core (section 5), in gauntlet.properties and in the method."""
 

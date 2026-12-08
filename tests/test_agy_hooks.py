@@ -719,6 +719,33 @@ class AgyHooksTests(unittest.TestCase):
                 full = os.path.join(root_dir, name)
                 self.assertNotIn("json-schema", kit.read(full).lower(), os.path.relpath(full, unpacked))
 
+    def test_gemini_md_refers_to_the_risk_rules_and_the_coordinator_hands_the_risks_section_to_the_step(self):
+        # 5.1, contract item 9 and answer 14.3: a reference of at most 300 bytes to section 5 of RULES.md and to
+        # risks.md, the risk gates come with gauntletFast; the coordinator puts the card's risks into the step prompt
+        adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity")
+        gemini = kit.read(os.path.join(adapter, "project", "GEMINI.md"))
+        self.assertLessEqual(len(gemini.encode("utf-8")), 24_000)
+        ready = gemini.split("## 3. ", 1)[1].split("\n## ", 1)[0]
+        reference = re.search(r"(?ms)^4\. Классы риска.*?(?=^\d+\. |\Z)", ready)
+        self.assertIsNotNone(reference, ready)
+        self.assertLessEqual(len(reference.group(0).encode("utf-8")), 300)
+        flat_reference = " ".join(reference.group(0).split())
+        for needle in ("`gauntlet/RULES.md`, раздел 5", "`gauntlet/risks.md`",
+                       "`riskCensus` и `riskProbes` входят в `gauntletFast`"):
+            self.assertIn(needle, flat_reference)
+        flat_ready = " ".join(ready.split())
+        self.assertIn("^(gauntlet|riskCensus|riskProbes)(:| scope:) ", flat_ready)
+        self.assertIn("задачу без неё называет сам `stop_gate.py`", flat_ready)
+        rules = kit.read(os.path.join(kit.kit(), "gauntlet", "RULES.md"))
+        self.assertIn("\n## 5. Классы риска\n", rules)
+        coordinator = " ".join(kit.read(os.path.join(adapter, "coordinator.md")).split())
+        prompt = coordinator.split("## 4. Промпт сессии задачи", 1)[1].split(" ## ", 1)[0]
+        for needle in ("раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`)",
+                       "`python3 gauntlet/tools/risk_map.py --all`", '`@Tag("risk-<класс>")`',
+                       "«не применимо» с причиной", "классы без следа в коде",
+                       "`gauntlet/RULES.md`, раздел 5: тестом с меткой или строкой `risk-waivers.txt`"):
+            self.assertIn(needle, prompt)
+
     def test_agy_hooks_json_strict_repo_root_and_workspace_uri_fallback(self):
         gemini_files = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")
         hook_paths = (

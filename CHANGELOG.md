@@ -95,6 +95,14 @@
   `risk-race`, `risk-order`, далее остальные) → размер и сложность → дубли → выжившие мутанты → документация и имена.
   Триггер закрывает тест с меткой на нынешнее поведение или отказ с причиной; находку пробы и край, который не закрыть
   без смены поведения, исполнитель описывает владельцу. Таблица долга в описании PR получила строку классов риска.
+- **Адаптер agy (`gauntlet/adapters/antigravity/project/GEMINI.md`, `project/.agents/agents/reviewer/agent.md`,
+  `gauntlet/adapters/antigravity/coordinator.md`; контракт, п. 9; ответы 14.3, 14.4):** до правок agy не знал о
+  классах риска, а раздел 3 `GEMINI.md` перечислял задачи `gauntletFast` без новых гейтов. Теперь раздел 3 ссылается на
+  `RULES.md`, раздел 5, и на `risks.md` (200 байт): карта, метки и отказы; `riskCensus` и `riskProbes` приходят через
+  `gauntletFast`, `grep` отчёта забирает их строки. Явный перечень задач гейта заменён проверкой самого
+  `stop_gate.py`, которая называет задачу без строки `> Task`: так файл уложился в 24 000 байт (23 982). Роль
+  `reviewer` адаптера даёт те же вердикты по классам карты и отказам, что роль Claude Code; координатор вкладывает
+  раздел «Риски» карточки шага в промпт сессии. `agy_hooks.py` не менялся.
 
 ### Размеры затронутых файлов бандла
 
@@ -103,6 +111,9 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `gauntlet/REFACTOR.md` | 5823 | 6697 |
 | `gauntlet/RULES.md` | 7188 | 8728 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
 | `gauntlet/config/risks.properties` | — | 1626 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |

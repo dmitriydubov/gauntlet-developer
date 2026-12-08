@@ -393,7 +393,10 @@ class BundleContainer(unittest.TestCase):
                        "`python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new "
                        "<tmp>/new --project .`", "конфликта не дают", "с маркерами git",
                        "`python3 <tmp>/new/gauntlet/tools/kit_update.py --apply <tmp>/stage --project .`",
-                       "пока маркер остался или файл проекта изменился после `--stage` — отказ без изменений"):
+                       "пока маркер остался или файл проекта изменился после `--stage` — отказ без изменений",
+                       # contract 16.2: roles and workflows of the project against the old bundle
+                       "роли и workflow проекта сверяются с прежним бандлом", "`.claude/.gauntlet-manifest.json`",
+                       "`*.gauntlet.new` не появляется"):
             self.assertIn(needle, upgrade)
         self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))

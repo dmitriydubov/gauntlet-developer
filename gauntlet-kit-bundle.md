@@ -62,7 +62,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (36347 байт)
+- `gauntlet/INSTALL.md` (36747 байт)
 - `gauntlet/PROCESS.md` (21593 байт)
 - `gauntlet/README.md` (206562 байт)
 - `gauntlet/REFACTOR.md` (5823 байт)
@@ -144,7 +144,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (13657 байт)
+- `gauntlet/tools/kit_update.py` (16229 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48288 байт)
@@ -2058,7 +2058,10 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      установки. Распаковщик и `chmod` — по шапке бандла.
   2. `python3 <tmp>/new/gauntlet/tools/kit_update.py --stage <tmp>/stage --old <tmp>/old --new <tmp>/new --project .`
      готовит обновление в `<tmp>/stage` и ничего не меняет в проекте: роли, настройки и workflow — в
-     `gauntlet/claude/` и `gauntlet/ci/`, файл `gauntlet/`, равный файлу прежнего бандла, заменяется, изменённый
+     `gauntlet/claude/` и `gauntlet/ci/`; роли и workflow проекта сверяются с прежним бандлом так же, как файлы
+     `gauntlet/` (штатные `install.sh` заменит на месте, изменённые проектом сливаются; `--apply` записывает их версию в
+     `.claude/.gauntlet-manifest.json`, и `*.gauntlet.new` не появляется); файл `gauntlet/`, равный файлу прежнего
+     бандла, заменяется, изменённый
      проектом — сливается трёхсторонне (строки, где набор только переименовал `gauntlet/CLAUDE.md` в
      `gauntlet/PROCESS.md`, конфликта не дают); оверлеи `gauntlet/config/<module>/` и существующий `gauntlet/RULES.md`
      не пишутся. Конфликт скрипт кладёт в каталог этапа с маркерами git и называет файлы и следующую команду. Файлы,
@@ -37729,9 +37732,12 @@ Two steps, run from the new bundle unpacked into a temporary directory outside t
 
 --stage writes the whole update into the stage directory and changes nothing in the project. For every file of the
 new bundle:
-- .claude/settings.json and .claude/agents/* are staged as gauntlet/claude/..., .github/workflows/* as gauntlet/ci/...:
-  install.sh merges them into the project afterwards; the root CLAUDE.md of the bundle is a template and is not
-  staged (install.sh edits the project's import line);
+- .claude/settings.json and .claude/agents/* are staged as gauntlet/claude/..., .github/workflows/* as gauntlet/ci/...,
+  where install.sh takes them from; the root CLAUDE.md of the bundle is a template and is not staged (install.sh
+  edits the project's import line). install.sh merges settings.json itself. A role or workflow of the project is
+  compared with the old bundle like a file under gauntlet/: equal - the stock version; changed by the project - merged
+  three ways into the staged file. Either way --apply records the project's version as known in
+  .claude/.gauntlet-manifest.json, so install.sh replaces it in place instead of writing *.gauntlet.new;
 - a file under gauntlet/ that equals the file of the old bundle is replaced; one the project changed is merged three
   ways (base: the old bundle, ours: the project, theirs: the new bundle). Before the merge the files a revision
   renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
@@ -37755,6 +37761,9 @@ import tempfile
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
 NEVER_WRITTEN = ("gauntlet/RULES.md",)
+# files install.sh puts outside gauntlet/ and refreshes only when it knows the installed version (its manifest)
+MANAGED = (".claude/agents/", ".github/workflows/")
+MANIFEST = ".claude/.gauntlet-manifest.json"
 PLAN = "plan.json"
 FILES = "files"
 MARKER = re.compile(rb"^(?:<{7}|>{7}|\|{7})(?: |$)|^={7}$", re.M)
@@ -37814,7 +37823,7 @@ def renamed_text(data):
     return data
 
 
-def merge(base, ours, theirs, rel, work):
+def merge(base, ours, theirs, label, work):
     """Three-way merge with git merge-file: (merged bytes, conflict?)."""
     paths = []
     for name, data in (("ours", ours), ("base", base), ("theirs", theirs)):
@@ -37822,10 +37831,10 @@ def merge(base, ours, theirs, rel, work):
         with open(path, "wb") as f:
             f.write(data)
         paths.append(path)
-    r = subprocess.run(["git", "merge-file", "-p", "-L", "project " + rel, "-L", "installed kit", "-L", "new kit",
+    r = subprocess.run(["git", "merge-file", "-p", "-L", "project " + label, "-L", "installed kit", "-L", "new kit",
                         *paths], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if r.returncode < 0 or r.returncode > 127:
-        sys.exit(f"git merge-file failed on {rel}: {r.stderr.decode(errors='replace').strip()}")
+        sys.exit(f"git merge-file failed on {label}: {r.stderr.decode(errors='replace').strip()}")
     return r.stdout, r.returncode != 0
 
 
@@ -37834,13 +37843,14 @@ def decide(rel, old, new, project, work):
     target = target_of(rel)
     theirs = read(new, rel)
     mode = stat.S_IMODE(os.stat(os.path.join(new, rel)).st_mode)
-    ours_rel = target
-    if not os.path.lexists(os.path.join(project, target)) and RENAMED.get(target):
+    managed = rel.startswith(MANAGED)
+    ours_rel = rel if managed else target          # a role or workflow lives where install.sh put it
+    if not os.path.lexists(os.path.join(project, ours_rel)) and RENAMED.get(target):
         ours_rel = RENAMED[target]
     ours = read(project, ours_rel)
     if target in NEVER_WRITTEN and ours is not None:
         return target, None, mode, ours_rel, "kept   {} (the project's)", False
-    if ours is not None:
+    if ours is not None and not managed:
         mode = stat.S_IMODE(os.stat(os.path.join(project, ours_rel)).st_mode)
     base = read(old, rel)
     if base is None and ours_rel != target:
@@ -37850,14 +37860,18 @@ def decide(rel, old, new, project, work):
         return target, theirs, mode, ours_rel, "added  {}", False
     if ours == theirs and ours_rel == target:
         return target, None, mode, ours_rel, "kept   {} (already current)", False
-    if target.startswith(("gauntlet/claude/", "gauntlet/ci/")) or ours == base:
+    if managed and ours == theirs:              # install.sh needs its source even when nothing changes
+        return target, theirs, mode, ours_rel, "staged {} (" + ours_rel + " is already current)", False
+    if managed and ours == base:
+        return target, theirs, mode, ours_rel, "staged {} (" + ours_rel + " is the stock version of the installed kit)", False
+    if rel == ".claude/settings.json" or ours == base:
         return target, theirs, mode, ours_rel, "replaced {}" + via, False
     if base is None:                            # the project has its own file where the installed kit had none
         base = b""
     base, ours = renamed_text(base), renamed_text(ours)
     if ours == base or ours == theirs:
         return target, theirs, mode, ours_rel, "replaced {}" + via + " (the project changed only renamed names)", False
-    merged, conflict = merge(base, ours, theirs, target, work)
+    merged, conflict = merge(base, ours, theirs, ours_rel, work)
     if conflict:
         return target, merged, mode, ours_rel, "conflict {}: resolve the markers in the stage", True
     return target, merged, mode, ours_rel, "merged {}" + via, False
@@ -37886,7 +37900,7 @@ def stage(args):
             if target is None:
                 report.append(f"  skipped {rel} (the root CLAUDE.md is the project's; install.sh edits its import)")
                 continue
-            if through_link(project, target):
+            if through_link(project, target) or (rel.startswith(MANAGED) and through_link(project, rel)):
                 refused.append(f"{target}: lies behind a symbolic link")
                 continue
             if module_overlay(target):
@@ -37902,8 +37916,11 @@ def stage(args):
             os.makedirs(os.path.dirname(os.path.join(stage_dir, FILES, target)), exist_ok=True)
             with open(os.path.join(stage_dir, FILES, target), "wb") as f:
                 f.write(data)
+            ours_sha = sha(read(project, ours_rel))
             plan["files"].append({"path": target, "mode": mode, "conflict": conflict, "ours": ours_rel,
-                                  "ours_sha256": sha(read(project, ours_rel))})
+                                  "ours_sha256": ours_sha})
+            if rel.startswith(MANAGED) and ours_sha is not None:
+                plan.setdefault("known", {})[ours_rel] = ours_sha
             if conflict:
                 conflicts.append(target)
     finally:
@@ -37975,6 +37992,7 @@ def apply(args):
         moved.append((tmp, path))
     for tmp, path in moved:
         os.replace(tmp, path)
+    record_known(project, plan.get("known", {}))
     for entry in plan["files"]:
         print(f"  wrote  {entry['path']}")
     if plan["gone"]:
@@ -37982,6 +38000,36 @@ def apply(args):
     print("Next: GAUNTLET_CODEOWNER=@<owner> bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and "
           "GAUNTLET_STOP_HOOK=off).")
     return 0
+
+
+def record_known(project, known):
+    """Adds the project's versions of roles and workflows to install.sh's manifest as versions it may replace."""
+    if not known:
+        return
+    path = os.path.join(project, MANIFEST)
+    manifest = {}
+    if os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            manifest = {}
+    if not isinstance(manifest, dict):
+        manifest = {}
+    entries = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+    for dst, digest in sorted(known.items()):
+        listed = entries.get(dst, [])
+        listed = [listed] if isinstance(listed, str) else [x for x in listed if isinstance(x, str)]
+        if digest not in listed:
+            listed.append(digest)
+        entries[dst] = listed
+        print(f"  known  {dst} (install.sh replaces it in place)")
+    manifest["files"] = entries
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".gauntlet-update", "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(path + ".gauntlet-update", path)
 
 
 def main():

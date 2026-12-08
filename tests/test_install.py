@@ -1,5 +1,6 @@
 """gauntlet/install.sh: fresh install, merge into existing Claude Code settings, upgrade, and what stays the user's."""
 import ast
+import glob
 import json
 import os
 import re
@@ -403,11 +404,11 @@ class KitUpdate(InstallCase):
         self.assertTrue(os.path.exists(self.path("gauntlet/CLAUDE.md")))
         for rel in ("gauntlet/RULES.md", "gauntlet/hooks/mode.sh", "gauntlet/tools/kit_update.py"):
             self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
-        # a role goes through install.sh as before: replaced when the installed one is a known stock version,
-        # offered as *.gauntlet.new otherwise (this synthetic 4.22 role is not a stock one)
-        role = kit.read(os.path.join(self.new, ".claude/agents/reviewer.md"))
-        self.assertIn(role, (kit.read(self.path(".claude/agents/reviewer.md")),
-                             kit.read(self.path(".claude/agents/reviewer.md.gauntlet.new"))))
+        # contract 16.2: the roles of the installed kit are stock - install.sh replaces them in place, no *.gauntlet.new
+        for role in ("specifier", "hardener", "reviewer", "checker"):
+            rel = f".claude/agents/{role}.md"
+            self.assertEqual(kit.read(self.path(rel)), kit.read(os.path.join(self.new, rel)), rel)
+        self.assertEqual(glob.glob(os.path.join(self.root, "**", "*.gauntlet.new"), recursive=True), [])
         self.assertEqual(kit.read(self.path("CLAUDE.md")), "# Сервис заказов\n\n@gauntlet/RULES.md\n")
         self.assertFalse(os.path.exists(self.path("gauntlet/claude")))
 
@@ -463,6 +464,25 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.code, 1, r)
         self.assertIn("gauntlet/REFERENCE.md: changed in the project since --stage; stage again", r.out)
         self.assertEqual(self.tree(), before)
+
+    def test_a_role_and_a_workflow_the_project_changed_are_merged_and_replaced_in_place(self):
+        # contract 16.2: the project's own lines in a role and in gauntlet.yml survive the update, no *.gauntlet.new
+        self.edit(self.path(".github/workflows/gauntlet.yml"), "on:\n  pull_request:\n",
+                  "on:\n  pull_request:\n    paths: ['orders/**', 'gauntlet/**']\n")
+        reviewer = self.path(".claude/agents/reviewer.md")
+        kit.write(reviewer, kit.read(reviewer) + "\nOrders: check the idempotency key of every payment call.\n")
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("  known  .claude/agents/reviewer.md (install.sh replaces it in place)", r.out)
+        install = kit.run(["bash", "gauntlet/install.sh"], cwd=self.root)
+        self.assertEqual(install.code, 0, install)
+        self.assertIn("updated .claude/agents/reviewer.md", install.out)
+        self.assertEqual(glob.glob(os.path.join(self.root, "**", "*.gauntlet.new"), recursive=True), [])
+        self.assertIn("    paths: ['orders/**', 'gauntlet/**']\n", kit.read(self.path(".github/workflows/gauntlet.yml")))
+        role = kit.read(reviewer)
+        self.assertIn("Orders: check the idempotency key of every payment call.", role)
+        self.assertIn("gauntlet/PROCESS.md", role)
+        self.assertNotIn("gauntlet/CLAUDE.md", role)
 
     def test_a_file_the_new_kit_dropped_is_listed_not_deleted(self):
         kit.write(os.path.join(self.old, "gauntlet/tools/retired.py"), "print('4.22')\n")

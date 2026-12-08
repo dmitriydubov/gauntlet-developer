@@ -224,6 +224,13 @@
   с маркерами git) и не меняет проект, `--apply <каталог> --project .` переносит его и отказывает, пока маркер остался
   или файл проекта изменился после этапа. Отказ называет каталог и следующую команду; шаг 0 `INSTALL.md` описывает оба
   шага.
+- **16.2. Роли и workflow вне `gauntlet/` (major):** до правки `kit_update.py` клал роли и workflow нового бандла в
+  `gauntlet/claude/` и `gauntlet/ci/`, а `install.sh` узнавал штатные версии только по `STOCK_SHA256` (выпуски до
+  4.14.2) и своему манифесту; роли 4.18 и 4.22 раскатывались без него, поэтому на копии проекта с 4.22 все четыре роли
+  получили `*.gauntlet.new` и остались старыми со ссылками на переименованный файл. Теперь `kit_update.py` сверяет
+  `.claude/agents/*` и `.github/workflows/*` проекта с прежним бандлом: штатная версия или изменённая проектом и слитая
+  трёхсторонне — `--apply` записывает её SHA-256 в `.claude/.gauntlet-manifest.json`, и `install.sh` заменяет файл на
+  месте; `*.gauntlet.new` — только если проект изменил файл после этапа.
 
 ### Размеры затронутых файлов бандла
 
@@ -236,7 +243,7 @@
 | `.claude/settings.json` | 4067 | 4334 |
 | `CLAUDE.md` | 279 | 278 |
 | `gauntlet/CLAUDE.md` | 21593 | — |
-| `gauntlet/INSTALL.md` | 27071 | 36347 |
+| `gauntlet/INSTALL.md` | 27071 | 36747 |
 | `gauntlet/PROCESS.md` | — | 21593 |
 | `gauntlet/README.md` | 199760 | 206562 |
 | `gauntlet/REFACTOR.md` | — | 5823 |
@@ -267,7 +274,7 @@
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |
 | `gauntlet/templates/pr-body.md` | — | 1490 |
 | `gauntlet/templates/task-card.md` | — | 2671 |
-| `gauntlet/tools/kit_update.py` | — | 13657 |
+| `gauntlet/tools/kit_update.py` | — | 16229 |
 | `gauntlet/tools/prose_check.py` | 46507 | 48288 |
 
 ## Ревизия 4.22.0 — 2026-12-06

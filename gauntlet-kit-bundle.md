@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (298332 байт)
 - `gauntlet/hooks/session_start.sh` (10755 байт)
 - `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (31414 байт)
+- `gauntlet/install.sh` (31963 байт)
 - `gauntlet/prompts/review.md` (4376 байт)
 - `gauntlet/prompts/task-card.md` (3677 байт)
 - `gauntlet/subagents.md` (97920 байт)
@@ -25904,8 +25904,21 @@ if [ -n "$codeowner" ]; then
 else
   cp gauntlet/templates/CODEOWNERS "$rendered"
 fi
+# the real directory of a path (docs/ may be a symbolic link), to delete nothing outside the project
+inside_project() {
+  local real
+  real=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 1
+  case "$real/" in "$(pwd -P)/"*) return 0 ;; *) return 1 ;; esac
+}
 if [ -n "$codeowners" ] && [ ! -L "$codeowners" ] && cmp -s "$rendered" "$codeowners"; then
-  rm -f "$codeowners.gauntlet.new"            # a re-run: the file is the kit's own, as this install writes it
+  # a re-run: the file is the kit's own, as this install writes it; a stale copy next to it goes
+  if [ ! -e "$codeowners.gauntlet.new" ] && [ ! -L "$codeowners.gauntlet.new" ]; then
+    :
+  elif inside_project "$codeowners.gauntlet.new"; then
+    rm -f "$codeowners.gauntlet.new"
+  else
+    echo "  refused to delete $codeowners.gauntlet.new (its directory lies outside the project)" >&2
+  fi
   echo "  kept   $codeowners (already current)"
 elif [ -L "$target" ] || [ -L "$(dirname "$target")" ]; then
   echo "  refused $target (a symbolic link; nothing is written through it)" >&2

@@ -239,6 +239,29 @@ class CodeOwners(InstallCase):
         self.assertEqual(kit.read(p.path(".github/CODEOWNERS")), written)
         self.assertFalse(os.path.exists(p.path(".github/CODEOWNERS.gauntlet.new")))
 
+    def test_a_stale_copy_is_not_deleted_through_a_link_out_of_the_project(self):
+        # contract 14.11: docs/ is a link to a directory outside the project that holds the kit's own CODEOWNERS
+        p = self.project()
+        outside = os.path.join(self.tmp.name, "outside")
+        os.makedirs(outside)
+        kit.write(os.path.join(outside, "CODEOWNERS"), self.template().replace("@<owner>", "@octo-owner"))
+        kit.write(os.path.join(outside, "CODEOWNERS.gauntlet.new"), "theirs\n")
+        os.symlink(outside, p.path("docs"))
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("refused to delete docs/CODEOWNERS.gauntlet.new (its directory lies outside the project)", r.out)
+        self.assertEqual(kit.read(os.path.join(outside, "CODEOWNERS.gauntlet.new")), "theirs\n")
+        self.assertEqual(sorted(os.listdir(outside)), ["CODEOWNERS", "CODEOWNERS.gauntlet.new"])
+
+    def test_a_stale_copy_inside_the_project_goes(self):
+        p = self.project()
+        kit.write(p.path("docs/CODEOWNERS"), self.template().replace("@<owner>", "@octo-owner"))
+        kit.write(p.path("docs/CODEOWNERS.gauntlet.new"), "stale\n")
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("kept   docs/CODEOWNERS (already current)", r.out)
+        self.assertFalse(os.path.exists(p.path("docs/CODEOWNERS.gauntlet.new")))
+
     def test_nothing_is_written_through_a_symbolic_link(self):
         p = self.project()
         outside = os.path.join(self.tmp.name, "outside")

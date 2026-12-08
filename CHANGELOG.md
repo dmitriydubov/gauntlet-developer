@@ -152,6 +152,10 @@
   Cucumber и в 5.0, как в 4.x. Теперь сценарий проверяет то, что гарантирует установка: в `src/acceptanceTest` только
   `resources/features/.gitkeep`, шаблонов приёмки в проекте нет, а `dependencies` Gradle показывает Cucumber из
   конфигурации набора; шаг 5 говорит, что зависимости Cucumber объявляет набор.
+- **14.11. Удаление `CODEOWNERS.gauntlet.new`:** до правки повторная установка удаляла копию рядом с собственным
+  `CODEOWNERS` набора, не проверив, где лежит каталог: при `docs/` — ссылке на каталог вне проекта — удалялся чужой
+  файл. Теперь до удаления настоящий путь каталога (`pwd -P`) сверяется с корнем проекта; вне проекта — отказ без
+  удаления.
 
 ### Размеры затронутых файлов бандла
 
@@ -166,7 +170,7 @@
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10755 |
-| `gauntlet/install.sh` | 25384 | 31414 |
+| `gauntlet/install.sh` | 25384 | 31963 |
 | `gauntlet/prompts/review.md` | — | 4376 |
 | `gauntlet/prompts/task-card.md` | — | 3677 |
 | `gauntlet/templates/CODEOWNERS` | — | 1088 |

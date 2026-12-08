@@ -139,6 +139,9 @@
   (`stop_gate.py`), а в `daily` Gradle запускает сама сессия — без `DOCKER_HOST`, и пауза контейнера при
   `CgroupDriver=none` не работала. Теперь, когда прокси поднят, а `DOCKER_HOST` владельца не задан,
   `session_start.sh` в `daily` пишет `export DOCKER_HOST=unix://<сокет>` в `CLAUDE_ENV_FILE`.
+- **14.8. Гейт в монорепозитории:** до правки `RULES.md` называл `./gradlew gauntletFast` без каталога, и в
+  монорепозитории сессия запускала его из корня, где сборки нет. Теперь при `module=` гейт запускается из каталога
+  каждой изменённой сборки.
 
 ### Размеры затронутых файлов бандла
 
@@ -149,7 +152,7 @@
 | `gauntlet/INSTALL.md` | 27071 | 33472 |
 | `gauntlet/README.md` | 199760 | 205299 |
 | `gauntlet/REFACTOR.md` | — | 4837 |
-| `gauntlet/RULES.md` | — | 7015 |
+| `gauntlet/RULES.md` | — | 7188 |
 | `gauntlet/hooks/guard.py` | 297179 | 297357 |
 | `gauntlet/hooks/mode.sh` | — | 1093 |
 | `gauntlet/hooks/session_start.sh` | 8537 | 10755 |

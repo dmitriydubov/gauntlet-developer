@@ -215,7 +215,9 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, section)
         done = rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0]
         for needle in ("`./gradlew gauntletFast` зелёный", "в фоне", "уведомления", "запушена",
-                       "gauntlet/templates/pr-body.md", "CI `gauntlet`", "PR не мержи"):
+                       "gauntlet/templates/pr-body.md", "CI `gauntlet`", "PR не мержи",
+                       # contract 14.8: in a monorepo the gate runs in every changed build
+                       "При нескольких сборках (`module=`", "из каталога каждой изменённой сборки"):
             self.assertIn(needle, re.sub(r"\s+", " ", done))
         tests = rules.split("## 4. Тесты вместо Gherkin\n", 1)[1].split("\n## ", 1)[0]
         for needle in ("Критерий — тест", "модульный", "интеграционный через настоящий HTTP и БД", "`AC-3: …`",

@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/README.md` (205299 байт)
 - `gauntlet/REFACTOR.md` (4837 байт)
 - `gauntlet/REFERENCE.md` (81411 байт)
-- `gauntlet/RULES.md` (7015 байт)
+- `gauntlet/RULES.md` (7188 байт)
 - `gauntlet/SOURCES.md` (16978 байт)
 - `gauntlet/adapters/antigravity/README.md` (53656 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -4088,8 +4088,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 
 Задача готова, когда выполнено всё:
 1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4.
-2. `./gradlew gauntletFast` зелёный на последнем коммите. Долгий прогон запускай в фоне и дождись уведомления о
-   завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
+2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
+   `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
+   дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
 3. Ветка запушена, PR открыт с описанием по `gauntlet/templates/pr-body.md`.
 4. CI `gauntlet` на PR зелёный. Красный — чини в той же ветке.
 

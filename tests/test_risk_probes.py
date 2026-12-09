@@ -435,6 +435,41 @@ import org.springframework.security.test.context.support.WithMockUser;
 public abstract class ServiceTest {
 }
 """
+REGION = """package com.example.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/** The region of the service: each environment sets it, and without it the context does not start. */
+@Component
+class Region {
+    Region(@Value("${service.region}") String region) {
+    }
+}
+"""
+TESTS_ANNOTATION = "com.example.service.testing.ServiceTest"
+TESTS_ANNOTATION_PATH = "src/test/java/com/example/service/testing/ServiceTest.java"
+BOOT_TEST = '@SpringBootTest(properties = "service.region=north")\n'
+SERVICE_TEST = """package com.example.service.testing;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
+
+/** The tests of the project: the region of the context and the user for @PreAuthorize. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+""" + BOOT_TEST + """@WithMockUser
+public @interface ServiceTest {
+}
+"""
+TEST_FIXTURES = """    testFixturesImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testFixturesImplementation 'org.springframework.security:spring-security-test'
+"""
+PROBE_TEST = "build/gauntlet/risk/probe/src/com/example/service/GauntletRiskProbesTest.java"
 
 NOT_TRANSIENT = ("IllegalArgumentException", "BAD_REQUEST")
 LOCKS_PATH = "src/main/java/com/example/service/locks/LockController.java"
@@ -777,6 +812,55 @@ class ProbesOfAService(GradleCase):
         r = self.probes(True)
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
         self.assertNotIn("did not reach the write", r.out)
+
+    def grants_of_annotated_tests(self, build, annotation_path):
+        """The secured grants of a service whose context needs a property its tests set through their annotation."""
+        self.service()
+        self.file("build.gradle", build)
+        self.file("src/main/java/com/example/service/MethodSecurity.java", METHOD_SECURITY)
+        self.file("src/main/java/com/example/service/Region.java", REGION)
+        self.file("src/main/java/com/example/service/grants/GrantController.java", GRANTS)
+        self.file(annotation_path, SERVICE_TEST)
+        self.file("gauntlet/config/risks.properties", f"risk.probe.base={TESTS_ANNOTATION}\n")
+        self.commit("grants")
+
+    def test_a_test_annotation_of_the_project_is_the_base_of_the_probe_test(self):
+        # contract 17.4: the tests of the project start their context through an annotation of their own: it carries
+        # @SpringBootTest with a property the context needs and @WithMockUser. The probe test carries the annotation
+        # in place of its own @SpringBootTest, which would hide the property: then the context does not start
+        self.grants_of_annotated_tests(SERVICE_BUILD % (JDBC + SECURITY), TESTS_ANNOTATION_PATH)
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
+        probe_test = kit.read(os.path.join(self.lab, PROBE_TEST))
+        self.assertIn(f"@{TESTS_ANNOTATION}\nclass GauntletRiskProbesTest {{\n", probe_test)
+        self.assertNotIn("SpringBootTest", probe_test)
+        # contract 19.5: an annotation without @SpringBootTest of its own starts no context - riskProbeClasses refuses it
+        self.file(TESTS_ANNOTATION_PATH, SERVICE_TEST.replace(BOOT_TEST, ""))
+        self.commit("no @SpringBootTest")
+        r = self.probes(False)
+        self.assertIn("Execution failed for task ':riskProbeClasses'", r.out)
+        self.assertIn(f"gauntlet: risk.probe.base={TESTS_ANNOTATION} of gauntlet/config/risks.properties is an "
+                      "annotation without @SpringBootTest among its own annotations.", r.out)
+        # a name no class file of the test runtime classpath has
+        self.file("gauntlet/config/risks.properties", "risk.probe.base=com.example.service.testing.Missing\n")
+        self.commit("no such base")
+        r = self.probes(False)
+        self.assertIn("gauntlet: risk.probe.base=com.example.service.testing.Missing of gauntlet/config/risks.properties: "
+                      "no such class or annotation on the test runtime classpath.", r.out)
+
+    def test_the_base_annotation_is_read_from_a_jar_of_the_test_runtime_classpath(self):
+        # contract 19.5: the class file of risk.probe.base is looked up over the whole test runtime classpath, jars
+        # included: here the test fixtures of the project (java-test-fixtures), which the test runtime takes as a jar
+        build = SERVICE_BUILD.replace("    id 'java'\n", "    id 'java'\n    id 'java-test-fixtures'\n")
+        self.grants_of_annotated_tests(build % (JDBC + SECURITY + TEST_FIXTURES),
+                                       TESTS_ANNOTATION_PATH.replace("src/test/", "src/testFixtures/"))
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertIn(f"@{TESTS_ANNOTATION}\nclass GauntletRiskProbesTest {{\n", kit.read(os.path.join(self.lab, PROBE_TEST)))
+        # the classpath the probe test was compiled against: the jar of the fixtures, not their classes directory
+        classpath = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/test.javac-args"))
+        self.assertIn("/build/libs/lab-test-fixtures.jar", classpath)
+        self.assertNotIn("/build/classes/java/testFixtures", classpath)
 
     def test_the_owner_s_baseline_keeps_the_old_code_s_findings_at_scope_all_only(self):
         # contract 16.1: the old plans endpoint has the defect; the owner lists the debt of a run over all the code, and

@@ -237,6 +237,13 @@
   Пропуская пробу, набор удаляет её прежний отчёт, а при `scope=all` пишет пустой долг этого коммита с причиной;
   `--baseline` пишет список без записей пробы и называет причину. Формат меняется до раскатки: списков владельцев ещё
   нет.
+- **База теста пробы — класс или аннотация (`gauntlet/gradle/risks.gradle`, `gauntlet/risks.md`,
+  `gauntlet/config/risks.properties`; контракт, разделы 17.4 и 19.5):** до правки тест пробы наследовал
+  `risk.probe.base`, и общая аннотация тестов модуля с `@SpringBootTest` и Testcontainers базой быть не могла: тест пробы
+  не компилировался («no interface expected here»), а без базы не поднимался контекст. Теперь набор читает файл класса
+  базы на тестовом classpath, в каталоге или jar, и классов проекта в демон Gradle не загружает. Класс тест пробы
+  наследует, аннотацию несёт вместо своего `@SpringBootTest`. Аннотация без `@SpringBootTest` среди своих и имя без
+  файла класса — отказ `riskProbeClasses` с сообщением.
 
 ### Размеры затронутых файлов бандла
 
@@ -253,9 +260,9 @@
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
 | `gauntlet/config/risk-baseline.txt` | — | 838 |
-| `gauntlet/config/risks.properties` | — | 1965 |
+| `gauntlet/config/risks.properties` | — | 2114 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
-| `gauntlet/gradle/risks.gradle` | — | 19644 |
+| `gauntlet/gradle/risks.gradle` | — | 24913 |
 | `gauntlet/hooks/guard.py` | 297357 | 299506 |
 | `gauntlet/hooks/selftest.py` | 298337 | 301280 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
@@ -272,7 +279,7 @@
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
-| `gauntlet/risks.md` | — | 23792 |
+| `gauntlet/risks.md` | — | 23793 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |

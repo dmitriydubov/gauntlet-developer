@@ -103,7 +103,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (838 байт)
-- `gauntlet/config/risks.properties` (1965 байт)
+- `gauntlet/config/risks.properties` (2114 байт)
 - `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (19644 байт)
+- `gauntlet/gradle/risks.gradle` (24913 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -136,7 +136,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
-- `gauntlet/risks.md` (23792 байт)
+- `gauntlet/risks.md` (23793 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -7826,8 +7826,10 @@ gate.java.version=21
 #     The package of the generated probe test; by default the package of the @SpringBootApplication class, so that
 #     @SpringBootTest finds the application.
 #
-# risk.probe.base=<fully qualified class>
-#     A class of the project's tests the probe test extends: its profile, @Import and Testcontainers come along.
+# risk.probe.base=<fully qualified class or annotation>
+#     A class of the project's tests the probe test extends, or a test annotation of the project that carries
+#     @SpringBootTest itself, which the probe test carries in place of its own: the profile, @Import and
+#     Testcontainers come along.
 
 ===== END FILE gauntlet/config/risks.properties =====
 
@@ -11561,13 +11563,130 @@ def probeSkipped = { Task task, String reason ->
     return skipBecause(task, reason)
 }
 
-def probeTestSource = { String pkg, String base, String fixtures ->
+// risk.probe.base is a class of the tests the probe test extends, or a test annotation it carries in place of its own
+// @SpringBootTest. Which one, the class file says - the flag ACC_ANNOTATION and the annotations the type carries
+// itself - as the JVM finds it on the test runtime classpath, in a directory or a jar: the Gradle daemon loads no
+// class of the project.
+def classFileBytes = { Collection<File> classpath, String name ->
+    def parts = name.split('\\.') as List
+    // Outer.Inner is the file Outer$Inner.class
+    def candidates = (parts.size()..1).collect { int outer ->
+        parts.subList(0, outer).join('/') + parts.subList(outer, parts.size()).collect { '$' + it }.join('') + '.class'
+    }
+    for (File entry : classpath) {
+        if (entry.isDirectory()) {
+            def file = candidates.collect { new File(entry, it) }.find { it.isFile() }
+            if (file != null) {
+                return file.bytes
+            }
+        } else if (entry.isFile() && entry.name.endsWith('.jar')) {
+            def jar = new java.util.zip.ZipFile(entry)
+            try {
+                def found = candidates.collect { jar.getEntry(it) }.find { it != null }
+                if (found != null) {
+                    return jar.getInputStream(found).bytes
+                }
+            } finally {
+                jar.close()
+            }
+        }
+    }
+    return null
+}
+// element values of an annotation in a class file (JVMS 4.7.16.1): skipped, only the types of the annotations count
+def skipElementValue
+def skipElementPairs = { DataInputStream data ->
+    data.readUnsignedShort().times {
+        data.skipBytes(2)
+        skipElementValue(data)
+    }
+}
+skipElementValue = { DataInputStream data ->
+    switch (String.valueOf((char) data.readUnsignedByte())) {
+        case 'e': data.skipBytes(4); break
+        case '@': data.skipBytes(2); skipElementPairs(data); break
+        case '[': data.readUnsignedShort().times { skipElementValue(data) }; break
+        default: data.skipBytes(2)
+    }
+}
+def skipAttributes = { DataInputStream data ->
+    data.readUnsignedShort().times {
+        data.skipBytes(2)
+        data.skipBytes(data.readInt())
+    }
+}
+// the access flags of the type and the descriptors of the annotations it carries itself (RuntimeVisibleAnnotations)
+def readClassFile = { byte[] bytes, String name ->
+    def data = new DataInputStream(new ByteArrayInputStream(bytes))
+    if (Integer.toUnsignedLong(data.readInt()) != 0xCAFEBABEL) {
+        throw new GradleException("gauntlet: ${name} on the test runtime classpath is no class file.")
+    }
+    data.skipBytes(4)
+    def utf8 = [:]
+    def count = data.readUnsignedShort()
+    for (int index = 1; index < count; index++) {
+        int tag = data.readUnsignedByte()
+        switch (tag) {
+            case 1: utf8[index] = data.readUTF(); break
+            case [7, 8, 16, 19, 20]: data.skipBytes(2); break
+            case 15: data.skipBytes(3); break
+            case [3, 4, 9, 10, 11, 12, 17, 18]: data.skipBytes(4); break
+            case [5, 6]: data.skipBytes(8); index++; break
+            default: throw new GradleException("gauntlet: ${name}: constant pool tag ${tag} of a newer class file " +
+                    "format than the kit reads.")
+        }
+    }
+    int access = data.readUnsignedShort()
+    data.skipBytes(4)
+    data.skipBytes(2 * data.readUnsignedShort())
+    2.times {
+        data.readUnsignedShort().times {
+            data.skipBytes(6)
+            skipAttributes(data)
+        }
+    }
+    def annotations = []
+    data.readUnsignedShort().times {
+        def attribute = utf8[data.readUnsignedShort()]
+        int length = data.readInt()
+        if (attribute != 'RuntimeVisibleAnnotations') {
+            data.skipBytes(length)
+            return
+        }
+        data.readUnsignedShort().times {
+            annotations << utf8[data.readUnsignedShort()]
+            skipElementPairs(data)
+        }
+    }
+    return [annotation: (access & 0x2000) != 0, annotations: annotations]
+}
+def probeBaseDeclaration = { Collection<File> classpath, String base ->
+    if (!base) {
+        return ['@org.springframework.boot.test.context.SpringBootTest', "class ${probeTestName} {"]
+    }
+    def bytes = classFileBytes(classpath, base)
+    if (bytes == null) {
+        throw new GradleException("gauntlet: risk.probe.base=${base} of gauntlet/config/risks.properties: no such " +
+                "class or annotation on the test runtime classpath.")
+    }
+    def type = readClassFile(bytes, base)
+    if (!type.annotation) {
+        return ["class ${probeTestName} extends ${base} {"]
+    }
+    // the annotation's own @SpringBootTest, with its attributes, starts the context: a second one would hide them
+    if (!('Lorg/springframework/boot/test/context/SpringBootTest;' in type.annotations)) {
+        throw new GradleException("gauntlet: risk.probe.base=${base} of gauntlet/config/risks.properties is an " +
+                "annotation without @SpringBootTest among its own annotations. The probe test carries the annotation " +
+                "in place of its own @SpringBootTest: name an annotation that carries @SpringBootTest itself, or a " +
+                "base test class (gauntlet/risks.md, \"Пробы\").")
+    }
+    return ["@${base}", "class ${probeTestName} {"]
+}
+
+def probeTestSource = { String pkg, List declaration, String fixtures ->
     def lines = pkg ? ["package ${pkg};", ''] : []
     lines << '/** Generated by the kit for riskProbes (gauntlet/risks.md): not a part of the project. */'
-    if (!base) {
-        lines << '@org.springframework.boot.test.context.SpringBootTest'
-    }
-    lines << "class ${probeTestName}${base ? " extends ${base}" : ''} {"
+    lines.addAll(declaration)
     lines << '    @org.springframework.beans.factory.annotation.Autowired'
     lines << '    private org.springframework.web.context.WebApplicationContext gauntletRiskProbeContext;'
     lines << ''
@@ -11606,7 +11725,8 @@ tasks.register('riskProbeClasses') {
         def source = new File(probeSource, (pkg ? pkg.replace('.', '/') + '/' : '') + "${probeTestName}.java")
         probeSource.deleteDir()
         source.parentFile.mkdirs()
-        source.setText(probeTestSource(pkg, probe.base as String, fixtures ? fixtures[0] : ''), 'UTF-8')
+        def declaration = probeBaseDeclaration(classpath, probe.base as String)
+        source.setText(probeTestSource(pkg, declaration, fixtures ? fixtures[0] : ''), 'UTF-8')
         def engineSources = probeEngineSources.listFiles().findAll { it.name.endsWith('.java') }.sort()
         javac('riskProbes (the probe engine)', classpath, probeEngine, engineSources, [])
         javac('riskProbes (the generated probe test)', classpath + [probeEngine], probeTest, [source], [])
@@ -11638,8 +11758,8 @@ tasks.register('riskProbes', Test) {
             lines.eachLine('UTF-8') { logger.lifecycle(it) }
         } else {
             logger.lifecycle('riskProbes: the probe test failed before the probe - see the failure above. Tests that ' +
-                    'start with a profile, a database or Testcontainers name their Spring Boot base test class in ' +
-                    'risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
+                    'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
+                    'annotation in risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
         }
     }
 }
@@ -29158,10 +29278,11 @@ final class Shapes {
 
 - Набор создаёт тест `GauntletRiskProbesTest` с `@SpringBootTest` в пакете класса `@SpringBootApplication`, собирает
   его с движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Если тесты проекта поднимают
-  контекст с профилем, базой или Testcontainers, базовый класс задаёт `risk.probe.base`: тест пробы наследует его.
-  Базовый класс — не `@Transactional`: каждый запрос идёт в своём потоке и данных транзакции теста не видит.
-  `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо входа, пользователя для `@PreAuthorize` даёт
-  базовый класс (`@WithMockUser`), поток запроса получает контекст безопасности теста.
+  контекст с профилем, базой или Testcontainers, `risk.probe.base` задаёт класс, который тест пробы наследует, или
+  аннотацию с `@SpringBootTest`, которую он несёт вместо своей. База — не `@Transactional`: каждый запрос идёт в своём
+  потоке и данных транзакции теста не видит. `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо
+  входа, пользователя для `@PreAuthorize` даёт база (`@WithMockUser`), поток запроса получает контекст безопасности
+  теста.
 - Эндпоинт — сопоставление `RequestMappingHandlerMapping`: запрос выполняет его `params`, `headers` и `consumes`,
   невыполнимое условие вывод называет. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
   метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При `scope=all` —
@@ -29198,7 +29319,7 @@ final class Shapes {
 - `risk.probe.budgetMs=<мс>` — бюджет одного запроса пробы, по умолчанию 2000.
 - `risk.probe.exclude.<имя>=<МЕТОД> <путь> # <причина>` — эндпоинт не пробуется.
 - `risk.probe.package=<пакет>` — пакет теста пробы.
-- `risk.probe.base=<класс>` — базовый класс теста пробы из тестов проекта: профиль, `@Import`, Testcontainers.
+- `risk.probe.base=<класс или аннотация>` — база теста пробы из тестов проекта: профиль, `@Import`, Testcontainers.
 
 ## Ограничения
 
@@ -29207,8 +29328,7 @@ final class Shapes {
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
-- Поток запроса без ответа работает до конца JVM гейта: он занимает процессор, и следующие запросы пробы могут
-  отвечать медленнее.
+- Поток запроса без ответа работает до конца JVM гейта и замедляет следующие запросы пробы.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
   окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.

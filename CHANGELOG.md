@@ -203,6 +203,16 @@
   `createWithResolvedBean()`, как `DispatcherServlet`, и идёт через один эндпоинт каждого контроллера области; находка
   называет контроллер, запись базового списка — `risk-infra-errors handler <контроллер>` (полное имя класса, одна запись
   на три исключения пробы).
+- **Проба доходит до обработчика и не теряет вход (`gauntlet/risk/probe/`; контракт, разделы 18.4 и 19.2):** до правки
+  обязательный `@RequestParam boolean` не уходил (400 вместо обработчика), тело `List<String>` с телом из
+  `RiskProbeFixtures` теряло значение 10 000 элементов, второй обработчик того же пути с другими `params`, `headers` или
+  `consumes` выпадал из пробы, а корректный запрос дольше бюджета находкой не считался. Теперь булев параметр уходит
+  текстом `false`; поля корректного тела берутся только у тела `Map`, `JsonNode` или `Object`, типизированная коллекция
+  и скаляр сохраняют свои граничные значения; эндпоинт — каждое сопоставление обработчика, запрос выполняет условия
+  `params`, `headers` и `consumes` (обработчик выводится как `GET /report [params v=2]`, запись базового списка
+  прежняя — метод и путь), а невыполнимое условие называет строка `riskProbes: not probed`; корректный запрос дольше
+  бюджета — `risk-input-cost` с меткой `the correct request`, проба эндпоинта на этом кончается. Подсказка о 4xx на
+  корректном запросе говорит, что параметры запроса — нейтральные значения.
 
 ### Размеры затронутых файлов бандла
 
@@ -211,7 +221,7 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 216388 |
+| `gauntlet/README.md` | 206562 | 216654 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 8817 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
@@ -229,16 +239,16 @@
 | `gauntlet/prompts/review.md` | 4376 | 6113 |
 | `gauntlet/prompts/task-card.md` | 3677 | 4338 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
-| `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
+| `gauntlet/risk/probe/Endpoints.java` | — | 7750 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9148 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
-| `gauntlet/risk/probe/Prober.java` | — | 12499 |
-| `gauntlet/risk/probe/Report.java` | — | 9683 |
+| `gauntlet/risk/probe/Prober.java` | — | 14572 |
+| `gauntlet/risk/probe/Report.java` | — | 10355 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
-| `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 23783 |
+| `gauntlet/risk/probe/Shapes.java` | — | 20856 |
+| `gauntlet/risks.md` | — | 23796 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |

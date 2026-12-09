@@ -510,6 +510,121 @@ TRANSIENT_ERRORS = ("ConcurrencyFailureException", "PessimisticLockingFailureExc
                     "OptimisticLockingFailureException")
 
 
+FLAGS_PATH = "src/main/java/com/example/service/flags/FlagController.java"
+FLAGS = """package com.example.service.flags;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class FlagController {
+    @GetMapping("/api/flags")
+    String flags(@RequestParam boolean enabled) {
+        throw new IllegalStateException("the handler is reached");
+    }
+}
+"""
+TAGS_PATH = "src/main/java/com/example/service/tags/TagController.java"
+TAGS = """package com.example.service.tags;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class TagController {
+    @PostMapping("/api/tags")
+    String tags(@RequestBody List<String> tags) {
+        if (tags.size() > 1000) {
+            throw new IllegalStateException("a long list reached the handler: " + tags.size());
+        }
+        return "ok";
+    }
+
+    @PostMapping("/api/notes")
+    String notes(@RequestBody Map<String, Object> note) {
+        if (String.valueOf(note.get("text")).length() > 1000) {
+            throw new IllegalStateException("a long text reached the handler");
+        }
+        return "ok";
+    }
+}
+"""
+TAG_FIXTURES_PATH = "src/test/java/com/example/service/RiskProbeFixtures.java"
+# %s: the correct bodies, "path.endsWith(\"/tags\") ? ..." or null
+TAG_FIXTURES = """package com.example.service;
+
+import java.util.Map;
+
+/** Correct bodies for riskProbes: a list of tags and a note. */
+public class RiskProbeFixtures {
+    public Map<String, String> pathVariables(String method, String path) {
+        return Map.of();
+    }
+
+    public String body(String method, String path) {
+        return %s;
+    }
+}
+"""
+TAG_BODIES = 'path.endsWith("/tags") ? "[\\"ok\\"]" : path.endsWith("/notes") ? "{\\"text\\": \\"ok\\"}" : null'
+SLOW_PATH = "src/main/java/com/example/service/slow/SlowController.java"
+SLOW = """package com.example.service.slow;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class SlowController {
+    @GetMapping("/api/slow")
+    String slow() throws InterruptedException {
+        Thread.sleep(2500);
+        return "late";
+    }
+}
+"""
+REPORTS_PATH = "src/main/java/com/example/service/reports/ReportController.java"
+# %s: the body of the handlers of v=2 and of the header X-Report=3 - return "..." or throw
+REPORTS = """package com.example.service.reports;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class ReportController {
+    @GetMapping(path = "/api/report", params = "v=1")
+    String first() {
+        return "v1";
+    }
+
+    @GetMapping(path = "/api/report", params = "v=2")
+    String second(@RequestParam String v) {
+        %s
+    }
+
+    @GetMapping(path = "/api/report", headers = "X-Report=3")
+    String third() {
+        %s
+    }
+
+    @PostMapping(path = "/api/report", consumes = "application/xml")
+    String upload(@RequestBody String xml) {
+        return "ok";
+    }
+}
+"""
+REPORT_ANSWERS = 'return "v2";'
+REPORT_THROWS = 'throw new IllegalStateException("the handler of the mapping is reached");'
+NOT_PROBED = ("riskProbes: not probed - the request cannot meet a condition of the mapping: POST /api/report "
+              "[consumes application/xml] (consumes application/xml - the probe sends JSON)")
+
+
 def no_handler(controller, exception):
     return f"  risk-infra-errors error handler {controller} {exception} - 500: no @ExceptionHandler takes it"
 
@@ -578,7 +693,8 @@ class ProbesOfAService(GradleCase):
                                 r"PessimisticLockingFailureException, OptimisticLockingFailureException in 1 "
                                 r"controller\(s\) \(changed since \w+\)")
         self.assertIn("riskProbes: the probe did not reach the write (4xx on the correct request): "
-                      f"{CREDITS_PATH} (404) - RiskProbeFixtures gives path variables and a correct body", r.out)
+                      f"{CREDITS_PATH} (404) - query parameters get neutral values, RiskProbeFixtures gives path "
+                      "variables and a correct body", r.out)
         self.assertNotIn("/api/plans", r.out)
         # with the project's fixtures the probe reaches the write: each request takes a body of its own from them (a
         # new idempotency key, not a replay of the first key - 409), and a number longer than NUMERIC(14,2) is a 500
@@ -800,6 +916,59 @@ class ProbesOfAService(GradleCase):
         r = self.probes(True)
         self.assertIn("gauntlet: :riskProbes skipped by the kit - risk.probes=off in gauntlet/config/risks.properties - "
                       "the endpoints are internal", r.out)
+
+    def test_the_correct_request_reaches_the_handler_and_answers_within_the_budget(self):
+        # contract 18.4: a required boolean parameter goes as the text "false" (it went as no parameter: 400); a typed
+        # list body keeps its own boundary value with the project's correct body (it took the parts of that body: none);
+        # an untyped body takes the fields of the project's body; a correct request slower than the budget is a finding
+        self.service()
+        self.file(FLAGS_PATH, FLAGS)
+        self.file(TAGS_PATH, TAGS)
+        self.file(SLOW_PATH, SLOW)
+        self.file(TAG_FIXTURES_PATH, TAG_FIXTURES % TAG_BODIES)
+        self.commit("flags, tags and a slow endpoint")
+        r = self.probes(False)
+        self.assertRegex(r.out, r"riskProbes: FAILED - 4 finding\(s\) in 4 endpoint\(s\), \d+ request\(s\) "
+                                r"\(changed since \w+\)")
+        self.assertIn("  risk-storage GET /api/flags the correct request - 500 IllegalStateException; the endpoint is "
+                      "not probed further", r.out)
+        self.assertIn("  risk-storage POST /api/tags body=10000 elements - 500 IllegalStateException", r.out)
+        self.assertIn("  risk-storage POST /api/notes text=10000 characters - 500 IllegalStateException", r.out)
+        self.assertRegex(r.out, r"  risk-input-cost GET /api/slow the correct request - 2\d{3} ms over the budget of "
+                                r"2000 ms; the endpoint is not probed further")
+        self.assertNotIn("did not reach the write", r.out)
+        # without the project's bodies the typed list keeps its boundary value; the untyped note has no fields to vary
+        self.file(TAG_FIXTURES_PATH, TAG_FIXTURES % "null")
+        self.commit("no correct bodies")
+        r = self.probes(False)
+        self.assertIn("  risk-storage POST /api/tags body=10000 elements - 500 IllegalStateException", r.out)
+        self.assertNotIn("/api/notes text=", r.out)
+
+    def test_each_mapping_of_a_route_is_an_endpoint_and_its_request_meets_the_conditions(self):
+        # contract 18.4: two handlers of GET /api/report with params v=1 and v=2 and one with a header - one endpoint
+        # each, the request of each carries what its mapping asks for (the second handler was lost, the request had no
+        # v: 400); a mapping the probe cannot meet is named with the reason
+        self.service()
+        self.file(REPORTS_PATH, REPORTS % (REPORT_ANSWERS, REPORT_ANSWERS))
+        self.commit("reports")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 3 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertIn(NOT_PROBED, r.out)
+        self.assertNotIn("did not reach the write", r.out)
+        # the handlers of v=2 and of the header throw: the probe reaches each, the output names its conditions
+        self.file(REPORTS_PATH, REPORTS % (REPORT_THROWS, REPORT_THROWS))
+        self.commit("reports throw")
+        r = self.probes(False)
+        self.assertRegex(r.out, r"riskProbes: FAILED - 2 finding\(s\) in 3 endpoint\(s\)")
+        for conditions in ("params v=2", "headers X-Report=3"):
+            self.assertIn(f"  risk-storage GET /api/report [{conditions}] the correct request - 500 "
+                          "IllegalStateException; the endpoint is not probed further", r.out)
+        self.assertNotIn("[params v=1]", r.out)
+        # contract 19.2: the baseline names the route without the conditions, one entry for its handlers
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        debt = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/report/risk-debt.txt")).splitlines()
+        self.assertIn("risk-storage GET /api/report", debt)
+        self.assertEqual([line for line in debt if "/api/report" in line], ["risk-storage GET /api/report"], debt)
 
 
 PING = """package com.example.service;

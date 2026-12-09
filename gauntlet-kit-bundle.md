@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (216388 байт)
+- `gauntlet/README.md` (216654 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8817 байт)
@@ -127,16 +127,16 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/prompts/review.md` (6113 байт)
 - `gauntlet/prompts/task-card.md` (4338 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
-- `gauntlet/risk/probe/Endpoints.java` (4183 байт)
+- `gauntlet/risk/probe/Endpoints.java` (7750 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9148 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
-- `gauntlet/risk/probe/Prober.java` (12499 байт)
-- `gauntlet/risk/probe/Report.java` (9683 байт)
+- `gauntlet/risk/probe/Prober.java` (14572 байт)
+- `gauntlet/risk/probe/Report.java` (10355 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
-- `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (23783 байт)
+- `gauntlet/risk/probe/Shapes.java` (20856 байт)
+- `gauntlet/risks.md` (23796 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -2501,6 +2501,8 @@ riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/too
 ответ дольше бюджета или без ответа за бюджет и 1 с — `risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`;
 обработчик ошибок БД — `risk-infra-errors`. Строка `the probe did not reach the write` называет эндпоинты, где
 корректный запрос получил 4xx: без `RiskProbeFixtures` поиск ресурса по случайному UUID отвечает 404 раньше записи.
+Эндпоинт с условиями сопоставления выводится как `GET /report [params v=2]`; строка `not probed` называет условие,
+которое проба выполнить не может (`consumes` без JSON).
 Отчёт для PR — `build/gauntlet/risk/probe/report/probes.md`.
 
 Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю классов
@@ -27052,32 +27054,47 @@ package gauntlet.risk.probe;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.MethodParameter;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.condition.NameValueExpression;
+import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** The endpoints of the application's own controllers (RequestMappingHandlerMapping) and the scope of the probe. */
 final class Endpoints {
 
-    /** One HTTP method and one path pattern of a controller method. */
-    record Endpoint(String method, String pattern, HandlerMethod handler) {
-        String label() {
+    /**
+     * One HTTP method and one path pattern of a mapping of a controller method: a handler of the same route with other
+     * params, headers or consumes is an endpoint of its own.
+     */
+    record Endpoint(String method, String pattern, HandlerMethod handler, RequestMappingInfo info) {
+        /** The route, as the owner's exclusions and baseline name it: the method and the path pattern. */
+        String route() {
             return method + " " + pattern;
+        }
+
+        /** The route and the conditions of its mapping in the output: GET /report [params v=2]. */
+        String label() {
+            String conditions = conditions(this);
+            return conditions.isEmpty() ? route() : route() + " [" + conditions + "]";
         }
     }
 
     private Endpoints() {
     }
 
-    /** Every endpoint of the application's controllers, ordered by method and pattern. */
+    /** Every endpoint of the application's controllers, ordered by its label. */
     static List<Endpoint> all(ApplicationContext context) {
         Map<String, Endpoint> found = new TreeMap<>();
         for (RequestMappingHandlerMapping mapping : context.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
@@ -27088,12 +27105,66 @@ final class Endpoints {
                 }
                 for (String pattern : entry.getKey().getPatternValues()) {
                     for (String method : methods(entry.getKey())) {
-                        found.putIfAbsent(method + " " + pattern, new Endpoint(method, pattern, handler));
+                        Endpoint endpoint = new Endpoint(method, pattern, handler, entry.getKey());
+                        found.putIfAbsent(endpoint.label() + " " + handler, endpoint);
                     }
                 }
             }
         }
         return new ArrayList<>(found.values());
+    }
+
+    /**
+     * The request parameters or headers a params or headers condition of a mapping asks for: a name with its value
+     * (v=2), or with null when it asks only for the name (v). A negated expression (!v, v!=2) asks for nothing.
+     */
+    static Map<String, String> asked(Collection<? extends NameValueExpression<String>> expressions) {
+        Map<String, String> asked = new LinkedHashMap<>();
+        for (NameValueExpression<String> expression : expressions) {
+            if (!expression.isNegated()) {
+                asked.put(expression.getName(), expression.getValue());
+            }
+        }
+        return asked;
+    }
+
+    /**
+     * Why the request cannot reach the endpoint's handler: the first of its params, headers and consumes conditions
+     * the request does not meet (Spring's own matching of the mapping), or null when it meets them all.
+     */
+    static String unmet(Endpoint endpoint, MockHttpServletRequest request) {
+        Map<String, RequestCondition<?>> conditions = new LinkedHashMap<>();
+        conditions.put("params", endpoint.info().getParamsCondition());
+        conditions.put("headers", endpoint.info().getHeadersCondition());
+        conditions.put("consumes", endpoint.info().getConsumesCondition());
+        for (Map.Entry<String, RequestCondition<?>> condition : conditions.entrySet()) {
+            if (condition.getValue().getMatchingCondition(request) == null) {
+                return condition.getKey() + " " + expressions(condition.getKey(), endpoint)
+                        + ("consumes".equals(condition.getKey()) ? " - the probe sends JSON" : "");
+            }
+        }
+        return null;
+    }
+
+    /** The params, headers and consumes conditions of the endpoint's mapping as the output names them. */
+    private static String conditions(Endpoint endpoint) {
+        List<String> parts = new ArrayList<>();
+        for (String name : List.of("params", "headers", "consumes")) {
+            String expressions = expressions(name, endpoint);
+            if (!expressions.isEmpty()) {
+                parts.add(name + " " + expressions);
+            }
+        }
+        return String.join("; ", parts);
+    }
+
+    private static String expressions(String condition, Endpoint endpoint) {
+        Collection<?> expressions = switch (condition) {
+            case "params" -> endpoint.info().getParamsCondition().getExpressions();
+            case "headers" -> endpoint.info().getHeadersCondition().getExpressions();
+            default -> endpoint.info().getConsumesCondition().getExpressions();
+        };
+        return expressions.stream().map(String::valueOf).sorted().collect(Collectors.joining(", "));
     }
 
     /**
@@ -27122,7 +27193,7 @@ final class Endpoints {
         return false;
     }
 
-    /** The owner's exclusion of the endpoint (risk.probe.exclude.*), or null. */
+    /** The owner's exclusion of the endpoint's route (risk.probe.exclude.*), or null. */
     static String excluded(Endpoint endpoint, Collection<?> exclusions) {
         for (Object item : exclusions) {
             if (item instanceof Map<?, ?> exclusion && endpoint.method().equalsIgnoreCase(String.valueOf(exclusion.get("method")))
@@ -27712,18 +27783,22 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
- * RiskProbeFixtures, or neutral values and a random UUID for each path variable; then one part at a time gets a
- * boundary value, the cheap values of every part before the costly ones. Each request takes a correct body of its own
+ * RiskProbeFixtures, or neutral values and a random UUID for each path variable, and what the params, headers and
+ * consumes conditions of the endpoint's mapping ask for; then one part at a time gets a boundary value, the cheap values
+ * of every part before the costly ones. A request that cannot meet a condition of the mapping is not sent: the output
+ * names the endpoint and the reason. Each request takes a correct body of its own
  * from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of replaying the
- * key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget is a risk-input-cost
- * finding and ends the endpoint's probe. Each request runs in a daemon thread of its own with the test's security
+ * key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget, the correct request's
+ * too, is a risk-input-cost finding and ends the endpoint's probe. Each request runs in a daemon thread of its own with the test's security
  * context (RequestThreads), and the probe waits for its answer no longer than the budget and 1 s: a request without an
  * answer by then is a finding too, and it is left running while the probe goes on. The test's transaction is not
  * theirs: a request sees only committed data.
@@ -27797,14 +27872,29 @@ final class Prober {
                 parameters.put(part.path().get(0), Shapes.parameterText(Shapes.neutral(part.type())));
             }
         }
+        // the params condition of the mapping: v=2 fixes the value, v asks for any - the neutral one when there is one
+        Endpoints.asked(endpoint.info().getParamsCondition().getExpressions()).forEach((name, value) -> {
+            if (value == null) {
+                parameters.putIfAbsent(name, "probe");
+            } else {
+                parameters.put(name, value);
+            }
+        });
         Request correct = new Request(Shapes.expand(endpoint.pattern(), variables), parameters, body, "the correct request");
-        Outcome first = send(endpoint, correct);
-        if (!first.answered()) {
-            report.finding("risk-input-cost", endpoint.label(), correct.label(), first.late(budget) + FURTHER);
+        String unmet = Endpoints.unmet(endpoint, builder(endpoint, correct).buildRequest(new MockServletContext()));
+        if (unmet != null) {
+            report.unmet(endpoint.label(), unmet);
             return;
         }
+        Outcome first = send(endpoint, correct);
+        boolean late = !first.answered() || first.millis() > budget;
         if (first.serverError()) {
-            report.finding("risk-storage", endpoint.label(), correct.label(), first.describe() + FURTHER);
+            report.finding("risk-storage", endpoint, correct.label(), first.describe() + (late ? "" : FURTHER));
+        }
+        if (late) {
+            report.finding("risk-input-cost", endpoint, correct.label(), first.late(budget) + FURTHER);
+        }
+        if (late || first.serverError()) {
             return;
         }
         if (first.status() >= 400) {
@@ -27820,11 +27910,17 @@ final class Prober {
 
     /** false when the budget ran out and the endpoint's probe ended. */
     private boolean boundaries(Endpoint endpoint, Shape shape, Request correct, boolean given) throws Exception {
-        List<Part> parts = new ArrayList<>(shape.parameters());
+        // a parameter the mapping fixes (params v=2) keeps its value: another one leads to another handler or to none
+        Map<String, String> asked = Endpoints.asked(endpoint.info().getParamsCondition().getExpressions());
+        List<Part> parts = new ArrayList<>();
+        for (Part part : shape.parameters()) {
+            if (asked.get(part.path().get(0)) == null) {
+                parts.add(part);
+            }
+        }
         if (shape.body() != null) {
-            List<Part> body = Shapes.bodyParts(shape.body());
-            parts.addAll(given && body.stream().allMatch(p -> p.path().isEmpty())
-                    ? Shapes.documentParts(correct.body(), List.of()) : body);
+            parts.addAll(given && Shapes.untyped(shape.body()) ? Shapes.documentParts(correct.body(), List.of())
+                    : Shapes.bodyParts(shape.body()));
         }
         for (boolean costly : new boolean[] {false, true}) {
             for (Part part : parts) {
@@ -27838,11 +27934,10 @@ final class Prober {
                     }
                     Outcome outcome = send(endpoint, request);
                     if (outcome.serverError()) {
-                        report.finding("risk-storage", endpoint.label(), request.label(), outcome.describe());
+                        report.finding("risk-storage", endpoint, request.label(), outcome.describe());
                     }
                     if (!outcome.answered() || outcome.millis() > budget) {
-                        report.finding("risk-input-cost", endpoint.label(), request.label(),
-                                outcome.late(budget) + FURTHER);
+                        report.finding("risk-input-cost", endpoint, request.label(), outcome.late(budget) + FURTHER);
                         return false;
                     }
                 }
@@ -27906,7 +28001,7 @@ final class Prober {
         for (FutureTask<Outcome> answer : both) {
             Outcome outcome = RequestThreads.await(answer, deadline).orElseGet(() -> Outcome.none(wait));
             if (!outcome.answered() || outcome.serverError()) {
-                report.finding("risk-replay", endpoint.label(), "the correct request twice at once",
+                report.finding("risk-replay", endpoint, "the correct request twice at once",
                         outcome.answered() ? outcome.describe() : outcome.late(budget));
                 return;
             }
@@ -27926,16 +28021,30 @@ final class Prober {
     /** Starts one request in a thread of its own: it waits for the latch, then goes through MockMvc. */
     private FutureTask<Outcome> start(Endpoint endpoint, Request request, CountDownLatch together)
             throws ReflectiveOperationException {
-        var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
-        request.parameters().forEach(builder::param);
-        if (request.body() != null) {
-            builder.contentType(MediaType.APPLICATION_JSON).content(Json.write(request.body()));
-        }
+        var builder = builder(endpoint, request);
         report.request(endpoint.label());
         return threads.start(() -> {
             together.await();
             return perform(builder);
         });
+    }
+
+    /**
+     * The request as MockMvc sends it: its parameters and JSON body, and the headers the headers condition of the
+     * endpoint's mapping asks for. A body, or a consumes condition, gives it the content type application/json.
+     */
+    private static MockHttpServletRequestBuilder builder(Endpoint endpoint, Request request) {
+        var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
+        request.parameters().forEach(builder::param);
+        Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions())
+                .forEach((name, value) -> builder.header(name, value == null ? "probe" : value));
+        if (request.body() != null || !endpoint.info().getConsumesCondition().isEmpty()) {
+            builder.contentType(MediaType.APPLICATION_JSON);
+        }
+        if (request.body() != null) {
+            builder.content(Json.write(request.body()));
+        }
+        return builder;
     }
 
     private Outcome perform(RequestBuilder builder) {
@@ -27970,6 +28079,7 @@ final class Prober {
 ===== BEGIN FILE gauntlet/risk/probe/Report.java =====
 package gauntlet.risk.probe;
 
+import gauntlet.risk.probe.Endpoints.Endpoint;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -28010,6 +28120,7 @@ final class Report {
     private String baselineCommand;
     private final Set<String> endpoints = new TreeSet<>();
     private final Map<String, String> unreached = new LinkedHashMap<>();
+    private final Map<String, String> unmet = new LinkedHashMap<>();
     private final Map<String, String> excluded = new LinkedHashMap<>();
     private final Set<String> handlerExceptions = new LinkedHashSet<>();
     private final Set<String> handlerControllers = new TreeSet<>();
@@ -28021,12 +28132,18 @@ final class Report {
         requests++;
     }
 
-    void finding(String riskClass, String where, String input, String outcome) {
-        findings.add(new Finding(riskClass, where, input, outcome, where));
+    /** A finding of an endpoint: the output names it with the conditions of its mapping, the baseline by its route. */
+    void finding(String riskClass, Endpoint endpoint, String input, String outcome) {
+        findings.add(new Finding(riskClass, endpoint.label(), input, outcome, endpoint.route()));
     }
 
     void unreached(String endpoint, int status) {
         unreached.put(endpoint, String.valueOf(status));
+    }
+
+    /** An endpoint the probe sends nothing to: its request cannot meet a condition of the mapping, for the reason. */
+    void unmet(String endpoint, String reason) {
+        unmet.put(endpoint, reason);
     }
 
     void excluded(String endpoint, String reason) {
@@ -28097,8 +28214,11 @@ final class Report {
         }
         if (!unreached.isEmpty()) {
             lines.add("riskProbes: the probe did not reach the write (4xx on the correct request): "
-                    + join(unreached) + (fixtures ? "" : " - RiskProbeFixtures gives path variables and a correct body "
-                    + "(gauntlet/risks.md, \"Пробы\")"));
+                    + join(unreached) + " - query parameters get neutral values" + (fixtures ? ""
+                    : ", RiskProbeFixtures gives path variables and a correct body (gauntlet/risks.md, \"Пробы\")"));
+        }
+        if (!unmet.isEmpty()) {
+            lines.add("riskProbes: not probed - the request cannot meet a condition of the mapping: " + join(unmet));
         }
         if (!excluded.isEmpty()) {
             lines.add("riskProbes: excluded by the owner (risk.probe.exclude): " + join(excluded));
@@ -28445,7 +28565,25 @@ final class Shapes {
         return parts;
     }
 
-    /** The parts of a correct body the project gave, when its Java type tells nothing (a Map, a JsonNode). */
+    /**
+     * A body type that tells nothing of its fields - Object, a Map, a JsonNode: the probe takes its parts from the
+     * correct body the project gave (documentParts). A typed collection or a scalar keeps the body itself as its part.
+     */
+    static boolean untyped(Type type) {
+        Class<?> raw = raw(type);
+        if (raw == Object.class || Map.class.isAssignableFrom(raw)) {
+            return true;
+        }
+        for (Class<?> c = raw; c != null; c = c.getSuperclass()) {
+            // Jackson 2 (com.fasterxml.jackson.databind) and Jackson 3 (tools.jackson.databind)
+            if (c.getName().endsWith(".databind.JsonNode")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The parts of a correct body the project gave, when its Java type tells nothing (untyped). */
     static List<Part> documentParts(Object document, List<String> path) {
         List<Part> parts = new ArrayList<>();
         if (document instanceof Map<?, ?> map) {
@@ -28492,9 +28630,9 @@ final class Shapes {
         };
     }
 
-    /** The same boundary values for a request parameter: its text. */
+    /** The same boundary values for a request parameter: its text; a boolean is "true" or "false". */
     static String parameterText(Object json) {
-        return json instanceof Json.Literal || json instanceof String ? json.toString() : null;
+        return json instanceof Json.Literal || json instanceof String || json instanceof Boolean ? json.toString() : null;
     }
 
     static List<String> pathVariables(String pattern) {
@@ -28891,8 +29029,7 @@ final class Shapes {
 - Триггер: `new BigDecimal(` не от строкового литерала, `BigInteger`, `Instant.parse`, `LocalDate.parse`,
   `Pattern.compile`; поля запросов типа `BigDecimal` и коллекций.
 - Закрытие: длина, порядок величины и размер ограничены до разбора; проба укладывается в бюджет.
-- Проба: `1E+20000000`, `1E-20000000`, коллекция из 10 000 элементов; ответ дольше `risk.probe.budgetMs`
-  (по умолчанию 2000 мс) — провал.
+- Проба: `1E+20000000`, `1E-20000000`, коллекция из 10 000 элементов; ответ дольше `risk.probe.budgetMs` — провал.
 - Ревьюеру: сколько стоит разбор самого большого входа, который пропускает проверка, и что его ограничивает?
 
 ## risk-order — детерминизм
@@ -28997,9 +29134,10 @@ final class Shapes {
   Базовый класс — не `@Transactional`: каждый запрос идёт в своём потоке и данных транзакции теста не видит.
   `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо входа, пользователя для `@PreAuthorize` даёт
   базовый класс (`@WithMockUser`), поток запроса получает контекст безопасности теста.
-- Эндпоинты — из `RequestMappingHandlerMapping`. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки
-  объявления метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При
-  `scope=all` — все эндпоинты.
+- Эндпоинт — сопоставление `RequestMappingHandlerMapping`: запрос выполняет его `params`, `headers` и `consumes`,
+  невыполнимое условие вывод называет. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
+  метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При `scope=all` —
+  все эндпоинты.
 - Граничные входы: в запросе по одному полю заменяется граничным значением, остальные поля — корректные. Числа:
   `1E+20000000`, `1E-20000000`, число длиннее любой колонки (на цифру шире самой широкой `NUMERIC` схемы и
   `@Column(precision)`, от 66 цифр, в пределе Jackson 1000 символов), `-0.00`; целые: минимум и максимум; строки:
@@ -29012,10 +29150,9 @@ final class Shapes {
   значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
   JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
   зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед
-  каждым запросом: тело с ключом идемпотентности получает новый ключ и доходит до записи. Без бина переменная пути —
-  случайный UUID (у `{action:pause|resume}` — первое слово), а поля — нейтральные значения, поэтому эндпоинт с
-  переменными пути пробуется до поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на
-  корректном запросе).
+  каждым запросом: тело с ключом идемпотентности получает новый ключ. Без бина переменная пути — случайный UUID (у
+  `{action:pause|resume}` — первое слово), а поля — нейтральные значения: эндпоинт с переменными пути пробуется до
+  поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
 - Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
   `HandlerMethod` одного эндпоинта каждого контроллера области; находка называет контроллер.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
@@ -29042,8 +29179,8 @@ final class Shapes {
 - Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
-- Запрос без ответа за бюджет и 1 с продолжает работать в своём потоке до конца JVM гейта: он занимает процессор,
-  и следующие запросы пробы могут отвечать медленнее.
+- Поток запроса без ответа работает до конца JVM гейта: он занимает процессор, и следующие запросы пробы могут
+  отвечать медленнее.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
   окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.

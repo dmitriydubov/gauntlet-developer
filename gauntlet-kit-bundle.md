@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (216654 байт)
+- `gauntlet/README.md` (217137 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (8817 байт)
@@ -136,7 +136,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
-- `gauntlet/risks.md` (23796 байт)
+- `gauntlet/risks.md` (23792 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (95866 байт)
+- `gauntlet/tools/risk_map.py` (98812 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2471,9 +2471,11 @@ JVM, на которой пошла бы, и падает. На JVM проект
 
 Чем закрывается. Прошедший тест с меткой `@Tag("risk-<класс>")` (сценарий Gherkin — тег `@risk-<класс>`), который
 выполнил строку Java-триггера или его метод; для SQL, свойств и объявлений достаточно прошедшего теста с меткой.
-Триггер `risk-order` в SQL тест закрывает, только если последний ключ `ORDER BY` — монотонный столбец схемы
-(`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность): иной ключ закрывают правка
-кода или отказ. Отказ «не применимо» — строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt`;
+Триггер `risk-order` в SQL тест закрывает, только если последний ключ `ORDER BY` — монотонный столбец таблицы
+запроса (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность): иной ключ закрывают
+правка кода или отказ. Столбец представления, CTE или фрагмента запроса без `FROM` карта не относит к таблице схемы
+и пишет «источник столбца не установлен». Строки триггера сортировки — от `ORDER BY` до последнего ключа: правка
+ключа на следующей строке вводит триггер и при `scope=changed`. Отказ «не применимо» — строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt`;
 пишет исполнитель, вердикт даёт ревьюер. Класс для всего проекта отключает только владелец:
 `risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
 записи, обработчик ошибок БД.
@@ -28987,10 +28989,9 @@ final class Shapes {
   `src/main/java/**` и `src/main/resources/**` (схема, миграции, свойства), тесты не смотрит. Пишет
   `build/gauntlet/risk-map.json` и таблицу: класс, `файл:строка`, триггер.
 - Тест с меткой. `@Tag("risk-<класс>")` JUnit 5 на тестовом классе или методе в `src/test` либо тег `@risk-<класс>`
-  сценария Gherkin. Хотя бы один такой тест проходит. Строку Java-триггера выполняет прогон тестов с метками `risk-*`
-  (отдельный прогон с JaCoCo). Строка без инструкций (аннотация, заголовок метода) засчитывается, если выполнен её
-  метод. Для триггера в SQL, в свойствах, в объявлении поля или типа и в SQL-тексте константы достаточно прошедшего
-  теста с меткой.
+  сценария Gherkin. Хотя бы один такой тест проходит. Строку Java-триггера выполняет прогон тестов с метками `risk-*`.
+  Строка без инструкций (аннотация, заголовок метода) засчитывается, если выполнен её метод. Для триггера в SQL, в
+  свойствах, в объявлении поля или типа и в SQL-тексте константы достаточно прошедшего теста с меткой.
 - Отказ «не применимо». Строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt` (путь задаёт
   `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом не из
   каталога гейт красный. Отказ закрывает только свой триггер текущей карты; отказ без триггера — предупреждение.
@@ -29013,13 +29014,14 @@ final class Shapes {
   для описания PR.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
-  файла триггера; тесты не запускаются. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ,
-  отклонённый ревьюером, исключает `--rejected "<класс> <путь>:<строка>"`.
+  файла триггера. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ, отклонённый ревьюером,
+  исключает `--rejected "<класс> <путь>:<строка>"`.
 
 ## risk-storage — пределы хранения
 
 - Триггер: колонка с точностью или длиной (`NUMERIC(p,s)`, `DECIMAL(p,s)`, `VARCHAR(n)`, `CHAR(n)`); `@Column` с
-  `length` или `precision`; SQL `INSERT` или `UPDATE`, который пишет такую колонку (колонки — по схеме проекта).
+  `length` или `precision`; SQL `INSERT` или `UPDATE` в Java или с параметром (`?`, `:имя`) в `.sql`, который пишет
+  такую колонку (колонки — по схеме проекта).
 - Закрытие: предел проверяется до записи, ответ 4xx; тест «предел + 1 → 4xx».
 - Проба: граничные входы — число длиннее любой колонки, строка 10 000 символов; ответ 5xx — провал.
 - Ревьюеру: какие колонки пишет изменение и где проверяется их предел до записи?
@@ -29037,9 +29039,9 @@ final class Shapes {
 - Триггер: `ORDER BY`, `LIMIT 1`, `FETCH FIRST`, `findFirst()`, `sorted(`, `Comparator`, `min(` и `max(` с
   компаратором, `Pageable`.
 - Закрытие: тест с меткой на совпавший первый ключ сортировки. В SQL последний ключ `ORDER BY` — монотонный столбец
-  схемы (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность); иной ключ (UUID,
-  время, текст), выражение и `LIMIT 1` без `ORDER BY` тест не закрывает — монотонный ключ последним или отказ с
-  причиной. Ключ по схеме находит `risk_map.py`.
+  таблицы запроса (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность); иной ключ
+  (UUID, время, текст, столбец представления или фрагмента), выражение и `LIMIT 1` без `ORDER BY` тест не закрывает —
+  монотонный ключ последним или отказ с причиной. Ключ по схеме находит `risk_map.py`.
 - Проба: нет, класс закрывает тест.
 - Ревьюеру: что вернёт выборка, если у двух строк совпал ключ сортировки? Опирается ли новый код на порядок
   неизменённого запроса? Карта диффа его не видит.
@@ -29169,7 +29171,7 @@ final class Shapes {
 - `risk.probes=off` и `risk.probes.reason=<причина>` — пробы отключены.
 - `risk.probe.budgetMs=<мс>` — бюджет одного запроса пробы, по умолчанию 2000.
 - `risk.probe.exclude.<имя>=<МЕТОД> <путь> # <причина>` — эндпоинт не пробуется.
-- `risk.probe.package=<пакет>` — пакет теста пробы, по умолчанию пакет класса `@SpringBootApplication`.
+- `risk.probe.package=<пакет>` — пакет теста пробы.
 - `risk.probe.base=<класс>` — базовый класс теста пробы из тестов проекта: профиль, `@Import`, Testcontainers.
 
 ## Ограничения
@@ -46793,9 +46795,10 @@ map and named with its reason.
 line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. It checks
 the seven classes of CENSUS_CLASSES and those risk.<class>.census=on switches in; the other classes of the map are
 named with the number of their triggers, for the card and the reviewer. An SQL
-trigger of risk-order carries the last sort key of its query, found in the schema: a key that is not a monotonic
-column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence) is closed by a waiver only, since a
-test that runs the query does not prove the order of rows with equal first keys.
+trigger of risk-order carries the last sort key of its query, found in the schema among the tables of the query: a key
+that is not a monotonic column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence), or whose
+table the schema does not show, is closed by a waiver only, since a test that runs the query does not prove the order
+of rows with equal first keys. In a diff an ORDER BY trigger is new when a line from ORDER BY to its last key changed.
 
   python3 gauntlet/tools/risk_map.py --baseline [--module core]
 
@@ -47472,8 +47475,13 @@ LIST_QUERY = re.compile(r"\.\s*(?:query|queryForList|queryForStream)\s*\(|\.\s*l
 BOUNDED_SQL = re.compile(r"\bLIMIT\b|\bFETCH\s+(?:FIRST|NEXT)\b|\bOFFSET\b|\bCOUNT\s*\(", re.I)
 MAPPING = re.compile(annotation("(?:Get|Post|Put|Patch|Delete|Request)Mapping"))
 CONTROLLER = re.compile(annotation("RestController|Controller"))
+# SQL in a Java string: a keyword in upper case, or a statement in any case - a lower-case word alone (from, values,
+# where) is as likely a word of a message
 SQL_LIKE = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|MERGE|FROM|WHERE|ORDER\s+BY|JOIN|VALUES|"
-                      r"LIMIT|RETURNING)\b|(?i:\b(?:select\s+[\w*]|insert\s+into|delete\s+from|order\s+by)\b)")
+                      r"LIMIT|RETURNING)\b|(?i:\b(?:select\s+[\w*]|insert\s+into|delete\s+from|order\s+by|"
+                      r"update\s+[\w.\"]+\s+set|merge\s+into|(?:create|alter)\s+table)\b)")
+# a parameter of a query: JDBC ? or a named :name (::type is a cast); a statement without one writes no input
+PARAMETER = re.compile(r"\?|(?<![:\w]):[A-Za-z_]\w*")
 
 
 class Trigger(dict):
@@ -47598,16 +47606,17 @@ def order_by_before(sql, at):
 
 
 def sort_items(sql, start):
-    """The items of the ORDER BY list that starts at start: up to LIMIT, FETCH, a closing bracket or the end."""
-    items, depth, begin, k = [], 0, start, start
+    """The items of the ORDER BY list that starts at start, each with the offset after its last character: up to LIMIT,
+    FETCH, a closing bracket or the end."""
+    spans, depth, begin, k = [], 0, start, start
     while k < len(sql) and not (depth == 0 and (sql[k] in ");" or SORT_END.match(sql, k))):
         depth += {"(": 1, ")": -1}.get(sql[k], 0)
         if sql[k] == "," and depth == 0:
-            items.append(sql[begin:k])
+            spans.append((begin, k))
             begin = k + 1
         k += 1
-    items.append(sql[begin:k])
-    return [item.strip() for item in items if item.strip()]
+    spans.append((begin, k))
+    return [(sql[a:b].strip(), a + len(sql[a:b].rstrip())) for a, b in spans if sql[a:b].strip()]
 
 
 def bare_key(item):
@@ -47629,27 +47638,31 @@ def statement_tables(sql):
 
 
 def order_key(sql, at, label, schema):
-    """{last_key, monotonic[, note]} of the risk-order trigger at the offset at of a statement's masked SQL: the last
-    key of its ORDER BY and whether the schema makes it a monotonic column."""
+    """({last_key, monotonic[, note]}, end) of the risk-order trigger at the offset at of a statement's masked SQL: the
+    last key of its ORDER BY, whether it is a monotonic column of a table of the statement, and the offset after the
+    last key (None without ORDER BY). A key whose table is not one of the schema - a view, a CTE, a fragment of a query
+    without FROM - has no source the map can see."""
     begin = at if ORDER_BY.match(sql, at) else order_by_before(sql, at)
     if begin is None:
-        return {"last_key": None, "monotonic": False, "note": f"{label} без ORDER BY"}
+        return {"last_key": None, "monotonic": False, "note": f"{label} без ORDER BY"}, None
     items = sort_items(sql, ORDER_BY.match(sql, begin).end())
-    key = bare_key(items[-1]) if items else "?"
+    key, end = (bare_key(items[-1][0]), items[-1][1]) if items else ("?", ORDER_BY.match(sql, begin).end())
     ref = COLUMN_REF.fullmatch(key)
     if ref is None:
-        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key} не столбец схемы"}
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key} не столбец схемы"}, end
     column, tables = ref.group(2).lower(), statement_tables(sql)
     named = [tables.get(ref.group(1).lower(), ref.group(1).lower())] if ref.group(1) else sorted(set(tables.values()))
-    known = [t for t in named if t in schema] or sorted(schema)
-    having = [t for t in known if column in schema[t]]
+    if not named or any(t not in schema for t in named):
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end
+    having = [t for t in named if column in schema[t]]
     if not having:
-        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}, end
     other = [f"{t}.{column}" for t in having if not schema[t][column]]
     if other:
         return {"last_key": key, "monotonic": False,
-                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}
-    return {"last_key": key, "monotonic": True}
+                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}, end
+    return {"last_key": key, "monotonic": True}, end
 
 
 def written_columns(sql):
@@ -47702,7 +47715,13 @@ def scan_java(rel, jf, ctx):
                 chain = chain or jf.concatenation(offsets[0])
                 at = chain[1].get(offsets[min(off, len(offsets) - 1)])
                 sql, at = (chain[0], at) if at is not None else (text, off)
-                t.update(order_key(mask_sql(sql), at, label, ctx["keys"]))
+                key, end = order_key(mask_sql(sql), at, label, ctx["keys"])
+                t.update(key)
+                # the lines from ORDER BY to the last key: where the last key's text is in this file's own literals
+                raw = ({v: k for k, v in chain[1].items()} if sql is chain[0] else dict(enumerate(offsets))).get(
+                    end - 1) if end is not None and ORDER_BY.match(mask_sql(sql), at) else None
+                if raw is not None and jf.line(raw) > line:
+                    t["lines"] = [line, jf.line(raw)]
             found.append(t)
     for cls, rule, source in ctx["custom"]:
         for m in rule.finditer(jf.raw):
@@ -47812,6 +47831,22 @@ def loop_end(body, pos):
     return len(body) if end < 0 else end
 
 
+def resource_writes(rel, sql, starts, ctx):
+    """risk-storage of an SQL resource: a statement with parameters (?, :name) that writes a column with a precision or
+    a length - a query of the application. A migration or seed data writes literals, no input."""
+    found, begin = [], 0
+    for end in [k for k, c in enumerate(sql) if c == ";"] + [len(sql)]:
+        statement = sql[begin:end]
+        if PARAMETER.search(statement):
+            for off, table, cols in written_columns(statement):
+                limited = [c for c in cols if c in ctx["columns"].get(table, {})]
+                if limited:
+                    found.append(trigger("risk-storage", rel, bisect.bisect_right(starts, begin + off),
+                                         f"{table}.{limited[0]} {ctx['columns'][table][limited[0]]}", SQL))
+        begin = end + 1
+    return found
+
+
 def scan_resource(rel, text, ctx):
     found = []
     if rel.endswith(".sql"):
@@ -47823,9 +47858,15 @@ def scan_resource(rel, text, ctx):
                 t = trigger(cls, rel, bisect.bisect_right(starts, m.start()), label, SQL)
                 if cls == "risk-order":
                     begin, end = sql.rfind(";", 0, m.start()) + 1, sql.find(";", m.start())
-                    t.update(order_key(sql[begin:end if end >= 0 else len(sql)], m.start() - begin, label,
-                                       ctx["keys"]))
+                    key, last = order_key(sql[begin:end if end >= 0 else len(sql)], m.start() - begin, label,
+                                          ctx["keys"])
+                    t.update(key)
+                    last_line = bisect.bisect_right(starts, begin + last - 1) if last and ORDER_BY.match(sql, m.start()) \
+                        else t["line"]
+                    if last_line > t["line"]:
+                        t["lines"] = [t["line"], last_line]
                 found.append(t)
+        found += resource_writes(rel, sql, starts, ctx)
         for cls, rule, source in ctx["custom"]:
             for m in rule.finditer(text):
                 found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
@@ -47940,7 +47981,8 @@ def build_map(project, base=None, head=None, everything=False):
         if changes is not None:
             touched = changes[rel][0] | {at for _, at in changes[rel][1]}
             found = [t for t in found if t["line"] in changes[rel][0] or
-                     (t["kind"] == METHOD and any(t["decl"][0] <= n <= t["decl"][1] for n in touched))]
+                     (t["kind"] == METHOD and any(t["decl"][0] <= n <= t["decl"][1] for n in touched)) or
+                     ("lines" in t and any(t["lines"][0] <= n <= t["lines"][1] for n in touched))]
         triggers += found
     if changes is not None:
         triggers += contract_triggers(project, tree, base, changes, java_files)

@@ -122,6 +122,32 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
         self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
                          [("Ledger.java", 5, "ledger.amount NUMERIC(14,2)"), ("V2__more.sql", 1, "VARCHAR(16)")])
 
+    def test_storage_of_a_statement_in_either_case_and_of_a_query_of_the_resources(self):
+        # contract 18.5: SQL keywords in either case; a statement of the resources writes the input only with a
+        # parameter (?, :name) - a migration or seed data writes literals
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE tickets (id BIGSERIAL PRIMARY KEY, label VARCHAR(16));\n")
+        self.repo.commit("schema")
+        self.base = self.repo.git("rev-parse", "HEAD")
+        self.repo.java("Tickets", """
+            class Tickets {
+                void upper(org.springframework.jdbc.core.JdbcTemplate jdbc, String v) {
+                    jdbc.update("UPDATE tickets SET label = ?", v);
+                }
+
+                void lower(org.springframework.jdbc.core.JdbcTemplate jdbc, String v) {
+                    jdbc.update("update tickets set label = ?", v);
+                }
+            }
+            """)
+        self.repo.write("src/main/resources/queries/rename.sql", "update tickets set label = :label where id = :id;\n")
+        self.repo.write("src/main/resources/db/V2__seed.sql", "INSERT INTO tickets (label) VALUES ('x');\n"
+                                                              "UPDATE tickets SET label = 'y' WHERE id = 1;\n")
+        found = self.change("risk-storage")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in found],
+                         [("Tickets.java", 5, "tickets.label VARCHAR(16)"), ("Tickets.java", 9, "tickets.label VARCHAR(16)"),
+                          ("rename.sql", 1, "tickets.label VARCHAR(16)")])
+
     def test_input_cost(self):
         self.repo.java("Parser", """
             import java.math.BigDecimal;
@@ -245,13 +271,16 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
             }
             """)
         found = self.change("risk-order")
+        # the constant of line 5 is a fragment without FROM: the source of its key is not established (contract
+        # 18.5); the query of line 8 joins it with its table
         self.assertEqual([(t["line"], t["trigger"], t["last_key"], t["monotonic"]) for t in found],
-                         [(5, "ORDER BY", "seq", True), (8, "LIMIT 1", "seq", True), (12, "LIMIT 1", "id", False),
+                         [(5, "ORDER BY", "seq", False), (8, "LIMIT 1", "seq", True), (12, "LIMIT 1", "id", False),
                           (12, "ORDER BY", "id", False), (16, "ORDER BY", "l.id", True),
                           (20, "FETCH FIRST", "id", True), (20, "ORDER BY", "id", True), (24, "ORDER BY", "id", True),
                           (28, "LIMIT 1", None, False), (32, "ORDER BY", "LOWER(body)", False),
                           (36, "ORDER BY", "{column}", False), (40, "ORDER BY", "score", False)])
         self.assertEqual({(t["line"], t["trigger"]): t["note"] for t in found if not t["monotonic"]}, {
+            (5, "ORDER BY"): "последний ключ сортировки seq: источник столбца не установлен",
             (12, "LIMIT 1"): "последний ключ сортировки id (invoices.id) не монотонный",
             (12, "ORDER BY"): "последний ключ сортировки id (invoices.id) не монотонный",
             (28, "LIMIT 1"): "LIMIT 1 без ORDER BY",
@@ -262,6 +291,56 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
         r, _ = self.repo.map("--base", self.base)
         self.assertIn("| `risk-order` | `src/main/java/com/example/app/Queries.java:12` | ORDER BY — последний ключ "
                       "сортировки id (invoices.id) не монотонный |", r.stdout)
+
+    def test_order_takes_the_last_sort_key_from_the_tables_of_the_query(self):
+        # contract 18.5: a view of the schema is not a table the map knows - its id is a UUID, while audit.id of another
+        # table is BIGSERIAL; the source of the key is not established
+        self.repo.write("src/main/resources/schema.sql", """
+            CREATE TABLE audit (id BIGSERIAL PRIMARY KEY, note TEXT);
+            CREATE TABLE tickets (token UUID PRIMARY KEY, label TEXT);
+            CREATE VIEW api_tickets AS SELECT token AS id, label FROM tickets;
+            """)
+        self.repo.commit("schema")
+        self.base = self.repo.git("rev-parse", "HEAD")
+        self.repo.java("Api", """
+            class Api {
+                String page() {
+                    return "SELECT label FROM api_tickets ORDER BY id LIMIT 10";
+                }
+
+                String audit() {
+                    return "SELECT note FROM audit ORDER BY id LIMIT 10";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        self.assertEqual([(t["line"], t["last_key"], t["monotonic"], t.get("note")) for t in found],
+                         [(5, "id", False, "последний ключ сортировки id: источник столбца не установлен"),
+                          (9, "id", True, None)])
+
+    def test_order_of_the_diff_takes_the_lines_from_order_by_to_the_last_key(self):
+        # contract 18.5: the last key changes on the line after ORDER BY, in a resource and in a text block of Java
+        self.repo.write("src/main/resources/schema.sql", "CREATE TABLE tickets (id BIGSERIAL PRIMARY KEY, token UUID);\n")
+        page = "SELECT * FROM tickets\nORDER BY\n  %s\nLIMIT 10;\n"
+        pages = '''
+            class Pages {
+                static final String PAGE = """
+                    SELECT * FROM tickets
+                    ORDER BY
+                      %s
+                    LIMIT 10
+                    """;
+            }
+            '''
+        self.repo.write("src/main/resources/queries/page.sql", page % "id")
+        self.repo.java("Pages", pages % "id")
+        self.base = self.repo.commit("pages")
+        self.repo.write("src/main/resources/queries/page.sql", page % "token")
+        self.repo.java("Pages", pages % "token")
+        found = self.change("risk-order")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t.get("lines"), t["last_key"], t["monotonic"])
+                          for t in found],
+                         [("Pages.java", 6, [6, 7], "token", False), ("page.sql", 2, [2, 3], "token", False)])
 
     def test_race(self):
         self.repo.java("Service", SERVICE % """

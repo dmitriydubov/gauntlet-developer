@@ -213,6 +213,14 @@
   прежняя — метод и путь), а невыполнимое условие называет строка `riskProbes: not probed`; корректный запрос дольше
   бюджета — `risk-input-cost` с меткой `the correct request`, проба эндпоинта на этом кончается. Подсказка о 4xx на
   корректном запросе говорит, что параметры запроса — нейтральные значения.
+- **Пропущенные триггеры классов переписи (`gauntlet/tools/risk_map.py`, `risks.md`; контракт, раздел 18.5):** до
+  правки строка Java `update tickets set label = ?` в нижнем регистре не считалась SQL, запрос `.sql` из ресурсов не
+  проверялся на запись в колонку с пределом, последний ключ `ORDER BY` получал монотонность одноимённого столбца любой
+  таблицы схемы (столбец `id` представления — по `audit.id BIGSERIAL`), а при `scope=changed` триггер сортировки
+  пропадал, если правка задела ключ на следующей строке. Теперь оператор SQL узнаётся в любом регистре; запрос `.sql` с
+  параметром (`?`, `:имя`) — запись входа, миграция и наполнение литералами — нет; ключ сортировки ищется только в
+  таблицах запроса, иначе пометка «источник столбца не установлен»; строки триггера сортировки — от `ORDER BY` до
+  последнего ключа, в ресурсе и в SQL-константе Java.
 
 ### Размеры затронутых файлов бандла
 
@@ -221,7 +229,7 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 216654 |
+| `gauntlet/README.md` | 206562 | 217137 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 8817 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
@@ -248,11 +256,11 @@
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
-| `gauntlet/risks.md` | — | 23796 |
+| `gauntlet/risks.md` | — | 23792 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 95866 |
+| `gauntlet/tools/risk_map.py` | — | 98812 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

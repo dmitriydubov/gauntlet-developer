@@ -263,6 +263,13 @@
   закрыл тестом или отказом или не нашёл в карте, и не добавляет новых; комментарии и остальные строки файла не
   меняются. Записи пробы, которую набор пропустил или которая не запускалась, остаются, команда печатает причину.
   Без долга переписи при текущем HEAD — код 2, как у `--baseline`. Guard отказывает в команде всем агентам.
+- **Отказ перегруженного метода и настройки метрики (`gauntlet/tools/risk_map.py`, `risks.md`, `RULES.md`,
+  `gauntlet/README.md`, шаблон `config/gauntlet.properties`; контракт, раздел 18.8):** до правки отказ по имени метода
+  закрывал все перегрузки (`Amounts.java:parse` закрыл `parse(String)` и `parse(char[])`), а `--metric` строил карту с
+  настройками рабочей копии: незакоммиченная строка `risk.<класс>.off` меняла метрику истории. Теперь отказ называет
+  строку, метод или сигнатуру (`parse(char[])`, простые имена типов параметров); если триггеры класса есть в
+  нескольких перегрузках, отказ по имени не действует и перепись пишет «перегруженный метод: укажите строку или
+  сигнатуру». `--metric` берёт настройки из коммита `--head`, файл отказов — по `risk.waivers` первого push.
 
 ### Размеры затронутых файлов бандла
 
@@ -271,13 +278,13 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 218463 |
+| `gauntlet/README.md` | 206562 | 219437 |
 | `gauntlet/REFACTOR.md` | 5823 | 7296 |
-| `gauntlet/RULES.md` | 7188 | 9055 |
+| `gauntlet/RULES.md` | 7188 | 9075 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
-| `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
+| `gauntlet/config/gauntlet.properties` | 13578 | 14069 |
 | `gauntlet/config/risk-baseline.txt` | — | 878 |
 | `gauntlet/config/risks.properties` | — | 2114 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
@@ -298,11 +305,11 @@
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
-| `gauntlet/risks.md` | — | 23753 |
+| `gauntlet/risks.md` | — | 23779 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 108931 |
+| `gauntlet/tools/risk_map.py` | — | 114645 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

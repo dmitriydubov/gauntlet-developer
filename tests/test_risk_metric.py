@@ -1,5 +1,6 @@
 """risk_map.py --metric (5.1.0, contract item 7; answer 14.6): the share of the classes of the final map that the first
-push of the branch already closed by a tagged test or a waiver, statically, on temporary git repositories."""
+push of the branch already closed by a tagged test or a waiver, statically, on temporary git repositories. The settings
+are those committed at --head, the waivers file the one risk.waivers named at --first (contract 18.8)."""
 import unittest
 
 from test_risk_map import Case
@@ -86,6 +87,32 @@ class TheMetricOfTheFirstPush(Case):
         self.assertIn("  risk-order open - the reviewer rejected its waiver (risk-order "
                       "src/main/java/com/example/app/Reports.java:5)", rejected)
 
+    def test_an_uncommitted_setting_does_not_change_the_metric_and_a_setting_of_head_does(self):
+        before = self.metric()
+        self.assertEqual(before.splitlines()[-1], f"{LABEL}: 1 из 2 классов карты (50 %).", before)
+        self.repo.write("gauntlet/config/risks.properties", "risk.risk-order.off=the names are not ordered\n")
+        self.assertEqual(self.metric(), before)
+        head = self.repo.commit("risk-order off")
+        out = self.metric(head=head)
+        self.assertIn("risk_map: risk-order is off for the project (risk.risk-order.off in "
+                      "gauntlet/config/risks.properties) - the names are not ordered; 1 trigger(s) not checked\n", out)
+        self.assertEqual(out.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", out)
+
+    def test_the_waivers_file_is_the_one_risk_waivers_named_at_the_first_push(self):
+        self.repo.write("gauntlet/config/gauntlet.properties", "risk.waivers=config/waivers.txt\n")
+        self.repo.write("config/waivers.txt", "risk-order src/main/java/com/example/app/Reports.java:5 "
+                                              "# the names are shown sorted by the client\n")
+        self.first = self.repo.commit("first push with its waivers in config/")
+        self.repo.write("gauntlet/config/gauntlet.properties", "risk.waivers=risk-waivers.txt\n")
+        head = self.repo.commit("the waivers file moves")
+        closed = ("  risk-order closed - a waiver: risk-order src/main/java/com/example/app/Reports.java:5 # the names "
+                  "are shown sorted by the client (config/waivers.txt:1)")
+        out = self.metric(head=head)
+        self.assertIn(closed, out)
+        self.assertEqual(out.splitlines()[-1], f"{LABEL}: 2 из 2 классов карты (100 %).", out)
+        self.repo.write("gauntlet/config/gauntlet.properties", "risk.waivers=elsewhere.txt\n")
+        self.assertEqual(self.metric(head=head), out)
+
     def test_a_waiver_of_another_file_or_without_a_reason_closes_nothing(self):
         self.repo.write("risk-waivers.txt", "risk-order src/main/java/com/example/app/Other.java:4 # elsewhere\n"
                                             "risk-order src/main/java/com/example/app/Reports.java:5\n")
@@ -125,7 +152,8 @@ class TheMetricOfTheFirstPush(Case):
         self.assertIn("risk_map: --first, --head and --rejected go with --metric", r.stdout)
         r, _ = self.repo.map("--metric", "--first", self.first, "--rejected", "risk-order Reports.java")
         self.assertEqual(r.returncode, 2, r.stdout)
-        self.assertIn("risk_map: --rejected 'risk-order Reports.java': <class> <path>:<line or method>", r.stdout)
+        self.assertIn("risk_map: --rejected 'risk-order Reports.java': <class> <path>:<line, method or signature>",
+                      r.stdout)
 
 
 if __name__ == "__main__":

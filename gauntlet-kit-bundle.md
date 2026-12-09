@@ -71,10 +71,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (218463 байт)
+- `gauntlet/README.md` (219437 байт)
 - `gauntlet/REFACTOR.md` (7296 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (9055 байт)
+- `gauntlet/RULES.md` (9075 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -98,7 +98,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (14026 байт)
+- `gauntlet/config/gauntlet.properties` (14069 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
@@ -136,7 +136,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
-- `gauntlet/risks.md` (23753 байт)
+- `gauntlet/risks.md` (23779 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (108931 байт)
+- `gauntlet/tools/risk_map.py` (114645 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2477,8 +2477,11 @@ JVM, на которой пошла бы, и падает. На JVM проект
 запроса (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность): иной ключ закрывают
 правка кода или отказ. Столбец представления, CTE или фрагмента запроса без `FROM` карта не относит к таблице схемы
 и пишет «источник столбца не установлен». Строки триггера сортировки — от `ORDER BY` до последнего ключа: правка
-ключа на следующей строке вводит триггер и при `scope=changed`. Отказ «не применимо» — строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt`;
-пишет исполнитель, вердикт даёт ревьюер. Класс для всего проекта отключает только владелец:
+ключа на следующей строке вводит триггер и при `scope=changed`. Отказ «не применимо» — строка
+`<класс> <путь>:<строка, метод или сигнатура> # <причина>` в `risk-waivers.txt`; пишет исполнитель, вердикт даёт
+ревьюер. Сигнатура — имя метода и простые имена типов параметров: `parse(char[])`, `sum(List, int...)`. Если триггеры
+класса есть в нескольких перегрузках метода, отказ по имени не закрывает ни одну из них: перепись пишет «перегруженный
+метод: укажите строку или сигнатуру». Класс для всего проекта отключает только владелец:
 `risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
 записи, обработчик ошибок БД.
 
@@ -2501,6 +2504,7 @@ gauntlet/tools/risk_map.py --baseline-prune` после того же прого
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
 закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в `build/gauntlet/risk/risk-census.md`
 для описания PR; строка `riskCensus: <класс> not checked - …` называет класс карты вне переписи и число его триггеров.
+Каждый отказ, закрывший триггер, — строка `riskCensus: waiver <класс> <путь>:<место> # <причина> (<файл>:<строка>)`.
 С базовым списком: `riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`, строка
 `riskCensus: baseline … - N entries …` с размером списка и `riskProbes: OK - …; F finding(s), each in the baseline …`;
 `warning - <файл>:<строка> names no open trigger` (у пробы — `no finding of this run`) называет закрытую или
@@ -2517,6 +2521,8 @@ gauntlet/tools/risk_map.py --baseline-prune` после того же прого
 финальной карты, закрытых уже на первом push тестом с меткой или отказом с причиной: строка «Закрыто до ревью, по
 меткам и отказам: X из Y классов карты (Z %)» идёт в описание PR. Метрика статическая: тесты не запускаются, тест с
 меткой засчитывается по наличию; выполняет ли он строку триггера, проверяет `riskCensus` на финальной голове.
+Настройки (`gauntlet.properties`, `risks.properties` и оверлеи модуля) берутся из коммита `--head`, файл отказов — из
+`risk.waivers` на первом push: незакоммиченные правки рабочей копии метрику не меняют.
 
 ## 4. Утверждение спецификации без терминала
 
@@ -4305,9 +4311,9 @@ PR не мержи: мерж — решение владельца.
 1. До PR запусти `python3 gauntlet/tools/risk_map.py` (в монорепозитории — из корня с `--module <модуль>` для каждой
    затронутой сборки): карта рисков диффа — класс, `файл:строка`, триггер.
 2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
-   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>` (у каждой сборки свой файл —
-   `risk.waivers` в `gauntlet.properties`). Отказ — только когда край класса к триггеру не относится; ревьюер даёт
-   вердикт по каждому.
+   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>` (у каждой сборки
+   свой файл — `risk.waivers` в `gauntlet.properties`). Отказ — только когда край класса к триггеру не относится;
+   ревьюер даёт вердикт по каждому.
 3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
    у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
    тест, а не карту.
@@ -7476,8 +7482,8 @@ dry.exclude=
 
 # --- Risk classes (gauntlet/risks.md) ---------------------------------------------
 # The executor's waivers of risk triggers, relative to the build directory: one line per trigger,
-# <class> <path>:<line or method> # <reason>. riskCensus prints each; a line without a reason fails it, a line that
-# names no trigger of the map is a warning. The owner's switches of the classes are gauntlet/config/risks.properties.
+# <class> <path>:<line, method or signature> # <reason>, the signature as parse(char[]). riskCensus prints each; a
+# line without a reason fails it, a line that names no trigger of the map is a warning. The owner's switches of the classes are gauntlet/config/risks.properties.
 risk.waivers=risk-waivers.txt
 
 # --- Mutation testing (PIT) -------------------------------------------------------
@@ -29259,10 +29265,10 @@ final class Shapes {
   сценария Gherkin. Хотя бы один такой тест проходит. Строку Java-триггера выполняет прогон тестов с метками `risk-*`.
   Строка без инструкций (аннотация, заголовок метода) засчитывается, если выполнен её метод. Для триггера в SQL, в
   свойствах, в объявлении поля или типа и в SQL-тексте константы достаточно прошедшего теста с меткой.
-- Отказ «не применимо». Строка `<класс> <путь>:<строка или метод> # <причина>` в `risk-waivers.txt` (путь задаёт
-  `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом не из
-  каталога гейт красный. Отказ закрывает только свой триггер текущей карты; отказ без триггера — предупреждение.
-  `riskCensus` печатает каждый отказ строкой `riskCensus: waiver`. Ревьюер даёт вердикт по каждому отказу.
+- Отказ «не применимо». Строка `<класс> <путь>:<строка, метод или сигнатура> # <причина>` в `risk-waivers.txt`
+  (путь — `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом
+  не из каталога гейт красный. Отказ закрывает только свой триггер текущей карты; у перегрузок с триггерами класса —
+  строка или сигнатура `parse(char[])`. Отказ без триггера — предупреждение. Ревьюер даёт вердикт по каждому отказу.
 - Класс для всего проекта отключает только владелец: `risk.<класс>.off=<причина>` в
   `gauntlet/config/risks.properties`. Карта и перепись называют такой класс с причиной и его триггеры не проверяют.
 - Перепись. `riskCensus` требует тест с меткой или отказ для классов `risk-storage`, `risk-input-cost`, `risk-order`,
@@ -29276,7 +29282,7 @@ final class Shapes {
   `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
-  на JVM гейта с JaCoCo; слушатель JUnit Platform набора записывает тест, метки и исход. При пустой карте оба
+  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. При пустой карте оба
   пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
   для описания PR.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
@@ -47067,7 +47073,9 @@ starts from. A class the owner switched off (risk.<class>.off in gauntlet/config
 map and named with its reason.
 
 --census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
-line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. It checks
+line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. A waiver
+names its trigger by line, by method or by signature - parse(char[]), the simple names of the parameter types; a
+method name waives nothing when overloads of the name carry triggers of the class. It checks
 the seven classes of CENSUS_CLASSES and those risk.<class>.census=on switches in; the other classes of the map are
 named with the number of their triggers, for the card and the reviewer. An SQL
 trigger of risk-order carries the last sort key of its query, found in the schema among the tables of the query: a key
@@ -47097,12 +47105,15 @@ code at this HEAD; a probe the kit skipped keeps its entries, and the reason is 
 --metric is the share of the classes of the final map (the change from the merge base to --head) that the first push
 of the branch (--first, the head of the branch then) already closed, statically: a test of src/test tagged
 @Tag("<class>") or a scenario of src/acceptanceTest tagged @<class>, or a waiver line of the class that names a file
-of its triggers. No test runs: riskCensus judges the final head. --rejected "<class> <path>:<line or method>" drops
-the waivers the reviewer rejected (matched by class and path). The last line goes to the PR description.
+of its triggers. No test runs: riskCensus judges the final head. --rejected "<class> <path>:<line, method or
+signature>" drops the waivers the reviewer rejected (matched by class and path). The settings (gauntlet.properties,
+risks.properties and the module's overlays) are those committed at --head, the waivers file is the one risk.waivers
+named at --first: the working copy does not change the metric. The last line goes to the PR description.
 """
 import argparse
 import bisect
 import collections
+import copy
 import json
 import os
 import re
@@ -47167,12 +47178,17 @@ def git(root, *args, check=True):
 
 
 def read_properties(path):
+    """java.util.Properties of a file for the keys the kit uses; no file - no keys."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return parse_properties(f.read())
+
+
+def parse_properties(text):
     """java.util.Properties for the keys the kit uses: comments, key=value, key:value, key value, continuations."""
     props = {}
-    if not os.path.isfile(path):
-        return props
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    lines = text.splitlines()
     i = 0
     while i < len(lines):
         line = lines[i].lstrip()
@@ -47227,6 +47243,20 @@ class Project:
         self.risks = read_properties(os.path.join(config, "risks.properties"))
         if module:
             self.risks.update(read_properties(os.path.join(config, module, "risks.properties")))
+
+    def at(self, commit):
+        """The project with its settings as committed at the commit - gauntlet.properties, risks.properties and the
+        module's overlays of both: what the map of a commit is built with, whatever the working copy holds."""
+        view = copy.copy(self)
+        view.settings = self.committed(commit, "gauntlet.properties")
+        view.risks = self.committed(commit, "risks.properties")
+        return view
+
+    def committed(self, commit, name):
+        props = {}
+        for path in [f"gauntlet/config/{name}"] + ([f"gauntlet/config/{self.module}/{name}"] if self.module else []):
+            props.update(parse_properties(git(self.root, "show", f"{commit}:{path}", check=False) or ""))
+        return props
 
     def build_at(self, rel):
         """The build of the directory the map runs in without --module: the repository root of a single build or a
@@ -47449,6 +47479,50 @@ def without_parens(text):
     return text
 
 
+PARAMETER_ANNOTATION = re.compile(r"@[\w$.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?")
+METHOD_PARAMETER = re.compile(r"\s*([\w$.]+)\s*((?:\[\s*\]\s*)*)(\.\.\.)?\s*[\w$]+\s*((?:\[\s*\]\s*)*)")
+
+
+def without_type_arguments(text):
+    prev = None
+    while prev != text:
+        prev, text = text, re.sub(r"<[^<>]*>", "", text)
+    return text
+
+
+def simple_type(text):
+    """A parameter type as a signature names it: the simple name, with its array brackets and varargs."""
+    t = "".join(text.split())
+    varargs = t.endswith("...")
+    t = t[:-3] if varargs else t
+    dims = ""
+    while t.endswith("[]"):
+        t, dims = t[:-2], dims + "[]"
+    return t.rsplit(".", 1)[-1] + dims + ("..." if varargs else "")
+
+
+def signature(name, rest):
+    """name(T1,T2) of a method header whose parameter list starts rest: the simple names of the parameter types,
+    annotations, final, type arguments and parameter names dropped - parse(char[]), sum(List,int...)."""
+    m = re.match(r"\s*\(((?:[^()]|\([^()]*\))*)\)", rest)
+    params = without_type_arguments(PARAMETER_ANNOTATION.sub(" ", m.group(1) if m else ""))
+    types = []
+    for p in params.split(","):
+        pm = METHOD_PARAMETER.fullmatch(re.sub(r"\bfinal\b", " ", p))
+        if pm:
+            types.append(simple_type(pm.group(1) + pm.group(2) + pm.group(4) + (pm.group(3) or "")))
+        elif p.strip():
+            types.append(simple_type(p))
+    return f"{name}({','.join(types)})"
+
+
+def waiver_signature(at):
+    """The signature a waiver names, written as the map writes it: parse( char [] ) is parse(char[])."""
+    name, _, rest = at.partition("(")
+    types = [simple_type(t) for t in without_type_arguments(rest.rstrip(")")).split(",") if t.strip()]
+    return f"{name.strip()}({','.join(types)})"
+
+
 class JavaFile:
     """Types, methods and type-level statements of one Java source, by brace structure (no type resolution)."""
 
@@ -47488,7 +47562,8 @@ class JavaFile:
         h = header.strip()
         mm = METHOD_RE.search(h)
         if mm and mm.group(1) not in NOT_METHODS and not re.search(r"\bnew\s+[\w$.<>?,\s]*$", h[:mm.start(1)]):
-            return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header}
+            return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header,
+                    "signature": signature(mm.group(1), h[mm.end(1):])}
         words = re.sub(r"@[\w$.]+(?:\s*\(\))?", " ", flat).split()
         if parent.get("keyword") == "record" and words and words[-1] == parent["name"]:
             return {"kind": "method", "name": "<init>", "hstart": hstart, "type": parent, "header": header}
@@ -47812,6 +47887,8 @@ def trigger(cls, rel, line, label, kind, method=None):
     t = Trigger(**{"class": cls, "path": rel, "line": line, "trigger": label, "kind": kind})
     if method is not None:
         t["method"] = method["name"]
+        if method.get("signature"):
+            t["signature"] = method["signature"]
         t["range"] = [method["oline"], method["cline"]]
         t["decl"] = [method["hline"], method["cline"]]
     return t
@@ -48313,6 +48390,7 @@ def build_map(project, base=None, head=None, everything=False):
         if rel not in texts or (changes is not None and rel not in changes):
             continue
         found = scan_java(rel, java_files[rel], ctx) if rel in java_files else scan_resource(rel, texts[rel], ctx)
+        mark_overloads(found)
         if changes is not None:
             touched = changes[rel][0] | {at for _, at in changes[rel][1]}
             found = [t for t in found if t["line"] in changes[rel][0] or
@@ -48320,7 +48398,7 @@ def build_map(project, base=None, head=None, everything=False):
                      ("lines" in t and any(t["lines"][0] <= n <= t["lines"][1] for n in touched))]
         triggers += found
     if changes is not None:
-        triggers += contract_triggers(project, tree, base, changes, java_files, ctx)
+        triggers += mark_overloads(contract_triggers(project, tree, base, changes, java_files, ctx))
     for t in triggers:
         t["text"] = line_text(texts.get(t["path"]), t["line"])
     unique = {}
@@ -48335,6 +48413,19 @@ def build_map(project, base=None, head=None, everything=False):
     ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
     return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
+
+
+def mark_overloads(found):
+    """Marks the triggers of a file whose method name other methods of the file share, each with a trigger of the same
+    class: a waiver by the name alone would close them all, so it waives none of them."""
+    signatures = {}
+    for t in found:
+        if t.get("signature"):
+            signatures.setdefault((t["class"], t["method"]), set()).add(t["signature"])
+    for t in found:
+        if len(signatures.get((t["class"], t.get("method")), ())) > 1:
+            t["overloaded"] = True
+    return found
 
 
 def line_text(text, line):
@@ -48438,7 +48529,10 @@ def write_json(path, payload):
 # ------------------------------------------------------------------------------------------------ the census
 
 PASSED = "SUCCESSFUL"
-WAIVER_LINE = re.compile(r"^(\S+)\s+(\S+):([^\s#]+)\s*(?:#\s*(.*?))?\s*$")
+# where a waiver points in its file: a line, a method, or a signature, whose parameter types may be split by blanks
+WAIVER_AT = r"[^\s#(]+(?:\([^()#]*\))?"
+WAIVER_LINE = re.compile(r"^(\S+)\s+(\S+):(" + WAIVER_AT + r")\s*(?:#\s*(.*?))?\s*$")
+OVERLOADED = "перегруженный метод: укажите строку или сигнатуру"
 
 
 def read_records(dirs):
@@ -48493,16 +48587,18 @@ def parse_waivers(text, shown, project, strict=True):
         m = WAIVER_LINE.match(line.strip())
         problem = None
         if not m:
-            problem = f"{shown}:{n}: not a waiver - <class> <path>:<line or method> # <reason>"
+            problem = f"{shown}:{n}: not a waiver - <class> <path>:<line, method or signature> # <reason>"
         elif not (m.group(4) or "").strip():
-            problem = f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line or method> # <reason>"
+            problem = (f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line, method or signature> "
+                       f"# <reason>")
         elif m.group(1) not in CLASS_ORDER:
             problem = f"{shown}:{n}: {m.group(1)}: no such class in gauntlet/risks.md"
         if problem:
             if strict:
                 raise UsageError(problem)
             continue
-        waivers.append({"class": m.group(1), "path": build_relative(m.group(2), project), "at": m.group(3),
+        at = waiver_signature(m.group(3)) if "(" in m.group(3) else m.group(3)
+        waivers.append({"class": m.group(1), "path": build_relative(m.group(2), project), "at": at,
                         "reason": m.group(4).strip(), "line": n, "file": shown})
     return waivers
 
@@ -48522,9 +48618,30 @@ def waivers_name(path, project):
 
 
 def covers(w, t):
-    """Whether the waiver names the trigger: its class, its path, its line or the method it is in."""
-    return w["class"] == t["class"] and w["path"] == t["path"] and \
-        (w["at"] == str(t["line"]) or (not w["at"].isdigit() and w["at"] == t.get("method")))
+    """Whether the waiver names the trigger: its class, its path, and its line, the signature of its method, or the
+    name of its method when no other method of the name carries a trigger of the class."""
+    if w["class"] != t["class"] or w["path"] != t["path"]:
+        return False
+    if w["at"].isdigit():
+        return w["at"] == str(t["line"])
+    if "(" in w["at"]:
+        return w["at"] == t.get("signature")
+    return w["at"] == t.get("method") and not t.get("overloaded")
+
+
+def names_an_overload(w, t):
+    """Whether the waiver names the trigger's method by the name alone while overloads of the name carry triggers of
+    its class: such a waiver waives none of them."""
+    return w["class"] == t["class"] and w["path"] == t["path"] and w["at"] == t.get("method") and \
+        bool(t.get("overloaded"))
+
+
+def overload_note(t, waivers):
+    """The hint of an open trigger whose overloaded method a waiver names by the name alone."""
+    w = next((w for w in waivers if names_an_overload(w, t)), None)
+    if w is None:
+        return ""
+    return f"; отказ по имени {w['at']} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {t['signature']}"
 
 
 def waived(t, waivers):
@@ -48570,15 +48687,17 @@ def judge(triggers, tests, coverage, waivers):
         by = sorted(set(passed.get(t["class"], [])))
         if w is not None:
             rows.append((t, "waiver", w["reason"]))
-        elif t.get("monotonic") is False:
-            rows.append((t, "open", f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"))
+            continue
+        if t.get("monotonic") is False:
+            reason = f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"
         elif not by:
-            rows.append((t, "open", f"нет прошедшего теста с меткой {t['class']}"))
+            reason = f"нет прошедшего теста с меткой {t['class']}"
         elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):
-            what = "строку" if t["kind"] == JAVA else "метод"
-            rows.append((t, "open", f"{what} не выполнил ни один тест с меткой risk-*"))
+            reason = f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один тест с меткой risk-*"
         else:
             rows.append((t, "tests", ", ".join(f"`{s}`" for s in by[:3]) + (f" и ещё {len(by) - 3}" if len(by) > 3 else "")))
+            continue
+        rows.append((t, "open", reason + overload_note(t, waivers)))
     return rows
 
 
@@ -48605,9 +48724,16 @@ def print_waivers(waivers, triggers):
         if any(covers(w, t) for t in triggers):
             print(f"riskCensus: waiver {w['class']} {w['path']}:{w['at']} # {w['reason']} ({w['file']}:{w['line']})")
     for w in waivers:
-        if not any(covers(w, t) for t in triggers):
-            print(f"riskCensus: warning - {w['file']}:{w['line']} waives no trigger of the map ({w['class']} "
-                  f"{w['path']}:{w['at']}): remove the line or name the trigger's line or method")
+        if any(covers(w, t) for t in triggers):
+            continue
+        overloads = []
+        for t in sorted(triggers, key=lambda t: t["line"]):
+            if names_an_overload(w, t) and t["signature"] not in overloads:
+                overloads.append(t["signature"])
+        hint = f"{OVERLOADED} - {', '.join(overloads)}" if overloads else \
+            "remove the line or name the trigger's line, method or signature"
+        print(f"riskCensus: warning - {w['file']}:{w['line']} waives no trigger of the map ({w['class']} "
+              f"{w['path']}:{w['at']}): {hint}")
 
 
 def print_unchecked(triggers, census):
@@ -48671,7 +48797,8 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     outside = "" if baseline is None else f", outside the baseline {shown}"
     print(f"riskCensus: FAILED - {len(open_rows)} of {len(triggers)} triggers are not closed{outside} ({where}). Close "
           f"each with a passing test tagged @Tag(\"<class>\") (a Gherkin scenario: @<class>) that executes the trigger, "
-          f"or with a waiver line <class> <path>:<line or method> # <reason> in {args.waivers or 'risk-waivers.txt'}:")
+          f"or with a waiver line <class> <path>:<line, method or signature> # <reason> in "
+          f"{args.waivers or 'risk-waivers.txt'}:")
     for t, detail in open_rows:
         hint = hints.get(t["class"])
         print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
@@ -48979,12 +49106,14 @@ def tags_at(project, commit):
 
 
 def rejected_waivers(values, project):
-    """--rejected "<class> <path>:<line or method>": [(class, path)] of the waivers the reviewer rejected."""
+    """--rejected "<class> <path>:<line, method or signature>": [(class, path)] of the waivers the reviewer
+    rejected."""
     rejected = []
     for value in values or []:
-        m = re.match(r"^(\S+)\s+(\S+):(\S+)$", value.strip())
+        m = re.match(r"^(\S+)\s+(\S+):(" + WAIVER_AT + r")$", value.strip())
         if not m or m.group(1) not in CLASS_ORDER:
-            raise UsageError(f"--rejected {value!r}: <class> <path>:<line or method>, a class of gauntlet/risks.md")
+            raise UsageError(f"--rejected {value!r}: <class> <path>:<line, method or signature>, a class of "
+                             f"gauntlet/risks.md")
         rejected.append((m.group(1), build_relative(m.group(2), project)))
     return rejected
 
@@ -48995,6 +49124,8 @@ def run_metric(args, project):
     rejected = rejected_waivers(args.rejected, project)
     head = commit_of(project, args.head or "HEAD", "--head")
     first = commit_of(project, args.first, "--first")
+    waivers_setting = project.at(first).settings.get("risk.waivers")
+    project = project.at(head)
     ref = args.base or project.settings.get("baseRef") or "origin/main"
     base = merge_base(project, ref, head)
     if not is_ancestor(project, first, head):
@@ -49009,7 +49140,7 @@ def run_metric(args, project):
         print(f"{METRIC_LABEL}: карта рисков пуста.")
         return 0
     tags = tags_at(project, first)
-    waivers_file = args.waivers or os.path.join(project.dir, project.settings.get("risk.waivers") or "risk-waivers.txt")
+    waivers_file = args.waivers or os.path.join(project.dir, waivers_setting or "risk-waivers.txt")
     rel = os.path.relpath(os.path.abspath(waivers_file), project.dir).replace(os.sep, "/")
     text = None if rel.startswith("..") else Tree(project, first).read(rel)
     at_first = parse_waivers(text or "", rel, project, strict=False)
@@ -49084,7 +49215,7 @@ def main(argv=None):
     ap.add_argument("--first", help="--metric: the head of the branch at its first push")
     ap.add_argument("--head", help="--metric: the final head (default: HEAD)")
     ap.add_argument("--rejected", action="append", help="--metric: a waiver the reviewer rejected, "
-                    "\"<class> <path>:<line or method>\" (repeatable)")
+                    "\"<class> <path>:<line, method or signature>\" (repeatable)")
     ap.add_argument("--baseline", action="store_true", help="the owner writes gauntlet/config/risk-baseline.txt from "
                     "the debt of a run over all the code at HEAD")
     ap.add_argument("--baseline-prune", action="store_true", help="the owner drops the entries of the baseline that "

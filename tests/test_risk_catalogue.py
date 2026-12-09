@@ -42,7 +42,9 @@ class RiskCatalogue(unittest.TestCase):
     def test_closing_a_class_tagged_test_waiver_and_owner_switch(self):
         flat = re.sub(r"\s+", " ", self.text)
         for needle in ('`@Tag("risk-<класс>")`', "`@risk-<класс>`", "`risk-waivers.txt`",
-                       "`<класс> <путь>:<строка или метод> # <причина>`", "`risk.<класс>.off=<причина>`",
+                       "`<класс> <путь>:<строка, метод или сигнатура> # <причина>`", "`risk.<класс>.off=<причина>`",
+                       # contract 18.8: an overloaded method is waived by its line or signature
+                       "у перегрузок с триггерами класса — строка или сигнатура `parse(char[])`",
                        "`gauntlet/config/risks.properties`", "`riskCensus`", "`riskProbes`", "`RiskProbeFixtures`",
                        "`python3 gauntlet/tools/risk_map.py`"):
             self.assertIn(needle, flat)

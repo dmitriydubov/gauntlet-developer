@@ -56,6 +56,24 @@ class Waivers(CensusCase):
         self.assertIn("risk-waivers.txt:1 waives no trigger of the map", r.stdout)
         self.assertRegex(r.stdout, r"riskCensus: nothing to check \(changed since \w+\)\n$")
 
+    def test_a_waiver_with_spaces_in_path_closes_its_trigger_and_invalid_lines_still_fail(self):
+        # 5.1.0 review #4861377132: paths with spaces must work in risk-waivers.txt without relaxing syntax validation
+        migration = "src/main/resources/db/Release 1/V2.sql"
+        self.repo.write(migration, "CREATE TABLE items (code VARCHAR(16));\n")
+        self.repo.commit("migration with space in path")
+        r, rows = self.census(waivers=f"risk-storage {migration}:1 # bounded by API\n", cls="risk-storage")
+        self.assertEqual(rows[("risk-storage", 1)], ("отказ: bounded by API", "отказ"))
+        self.assertIn(f"riskCensus: waiver risk-storage {migration}:1 # bounded by API (risk-waivers.txt:1)", r.stdout)
+        for bad, expected in (
+                (f"risk-storage {migration}:1\n", "a waiver needs its reason"),
+                (f"risk-storage {migration} # no position\n", "not a waiver"),
+                ("risk-storage :1 # empty path\n", "not a waiver"),
+                (f"risk-storage {migration} :1 # space before colon\n", "not a waiver"),
+                (f"risk-storage {migration}: # empty position\n", "not a waiver"),
+        ):
+            with self.subTest(bad=bad):
+                self.assert_usage_error(bad, expected)
+
 
 AMOUNTS = """
 import java.math.BigDecimal;
@@ -127,6 +145,166 @@ class WaiversOfOverloadedMethods(CensusCase):
         self.assertIn(f"riskCensus: warning - risk-waivers.txt:1 waives no trigger of the map (risk-input-cost "
                       f"{AMOUNTS_PATH}:parse(Integer)): remove the line or name the trigger's line, method or "
                       "signature", r.stdout)
+
+    def test_same_simple_name_parameter_types_require_qualified_signature_or_line(self):
+        # 5.1.0 review #4861377112: parse(java.sql.Date) and parse(java.util.Date) must stay distinct in waivers
+        self.repo.java("Dates", """
+            import java.math.BigDecimal;
+
+            public class Dates {
+                public BigDecimal parse(java.sql.Date d) {
+                    return new BigDecimal(d.toString());
+                }
+
+                public BigDecimal parse(java.util.Date d) {
+                    return new BigDecimal(d.toString());
+                }
+            }
+            """)
+        self.repo.java("ImportedDates", """
+            import java.math.BigDecimal;
+            import java.util.Date;
+
+            public class ImportedDates {
+                public BigDecimal parse(Date d) {
+                    return new BigDecimal(d.toString());
+                }
+
+                public BigDecimal parse(java.sql.Date d) {
+                    return new BigDecimal(d.toString());
+                }
+            }
+            """)
+        self.repo.java("NestedDates", """
+            import java.math.BigDecimal;
+
+            public class NestedDates {
+                static class First {
+                    BigDecimal parse(java.sql.Date d) {
+                        return new BigDecimal(d.toString());
+                    }
+                }
+
+                static class Second {
+                    BigDecimal parse(java.sql.Date d) {
+                        return new BigDecimal(d.toString());
+                    }
+                }
+            }
+            """)
+        self.base = self.repo.commit("dates")
+        dates_path = "src/main/java/com/example/app/Dates.java"
+        imp_path = "src/main/java/com/example/app/ImportedDates.java"
+        nested_path = "src/main/java/com/example/app/NestedDates.java"
+
+        # bare parse and short parse(Date) waive neither overload and suggest qualified signatures
+        for at in ("parse", "parse(Date)"):
+            with self.subTest(file="Dates", at=at):
+                r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+                kit.write(self.waivers, f"risk-input-cost {dates_path}:{at} # bounded\n")
+                r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertNotIn("riskCensus: waiver", r.stdout)
+                self.assertIn("parse(java.sql.Date), parse(java.util.Date)", r.stdout)
+
+        # qualified parse(java.sql.Date) closes only line 7, leaving java.util.Date (line 11) open
+        kit.write(self.waivers, f"risk-input-cost {dates_path}:parse(java.sql.Date) # bounded sql date\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{dates_path}:7` new BigDecimal( | отказ: bounded sql date | отказ |",
+                      r.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{dates_path}:11` new BigDecimal( | — | не закрыт:", r.stdout)
+
+        # import java.util.Date resolves parse(Date) to parse(java.util.Date), kept distinct from parse(java.sql.Date)
+        kit.write(self.waivers, f"risk-input-cost {imp_path}:parse(Date) # ambiguous\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertNotIn("riskCensus: waiver", r.stdout)
+        self.assertIn("parse(java.util.Date), parse(java.sql.Date)", r.stdout)
+
+        kit.write(self.waivers, f"risk-input-cost {imp_path}:parse(java.sql.Date) # only sql\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertIn(f"| `risk-input-cost` | `{imp_path}:8` new BigDecimal( | — | не закрыт:", r.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{imp_path}:12` new BigDecimal( | отказ: only sql | отказ |", r.stdout)
+
+        kit.write(self.waivers, f"risk-input-cost {imp_path}:parse(java.util.Date) # only util\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertIn(f"| `risk-input-cost` | `{imp_path}:8` new BigDecimal( | отказ: only util | отказ |", r.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{imp_path}:12` new BigDecimal( | — | не закрыт:", r.stdout)
+
+        # identical qualified signatures in nested classes of the same file require a line number
+        for at in ("parse", "parse(Date)", "parse(java.sql.Date)"):
+            with self.subTest(file="NestedDates", at=at):
+                kit.write(self.waivers, f"risk-input-cost {nested_path}:{at} # ambiguous\n")
+                r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+                self.assertNotIn("riskCensus: waiver", r.stdout)
+                self.assertIn("укажите строку", r.stdout)
+        kit.write(self.waivers, f"risk-input-cost {nested_path}:8 # only First\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertIn(f"| `risk-input-cost` | `{nested_path}:8` new BigDecimal( | отказ: only First | отказ |", r.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{nested_path}:14` new BigDecimal( | — | не закрыт:", r.stdout)
+
+    def test_overloads_are_scoped_to_a_single_file_for_contract_triggers(self):
+        # 5.1.0 review #4861377123: A.java:show(String) and B.java:show(long) in contract_triggers are not overloads
+        self.repo.write("gauntlet/config/risks.properties", "risk.risk-contract.census=on\n")
+        self.repo.java("ControllerA", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class ControllerA {
+                @GetMapping("/a")
+                String show(String id) {
+                    return "a:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        self.repo.java("ControllerB", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class ControllerB {
+                @GetMapping("/b")
+                String show(long id) {
+                    return "b:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        base = self.repo.commit("two controllers")
+        self.repo.java("ControllerA", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class ControllerA {
+                @GetMapping("/a")
+                String show(String id) {
+                    return "a2:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        self.repo.java("ControllerB", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class ControllerB {
+                @GetMapping("/b")
+                String show(long id) {
+                    return "b2:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        self.repo.commit("edit both show methods")
+        a_path = "src/main/java/com/example/web/ControllerA.java"
+        b_path = "src/main/java/com/example/web/ControllerB.java"
+        kit.write(self.waivers, f"risk-contract {a_path}:show # format unchanged\n"
+                                f"risk-contract {b_path}:show # format unchanged\n")
+        r, _ = self.repo.map("--census", "--base", base, "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("перегруженный метод", r.stdout)
+        self.assertIn(f"riskCensus: waiver risk-contract {a_path}:show # format unchanged", r.stdout)
+        self.assertIn(f"riskCensus: waiver risk-contract {b_path}:show # format unchanged", r.stdout)
 
 
 class TheOwnerSwitchesAClassOff(CensusCase):

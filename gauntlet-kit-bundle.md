@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (129858 байт)
+- `gauntlet/tools/risk_map.py` (140422 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47347,6 +47347,7 @@ import collections
 import copy
 import json
 import os
+import posixpath
 import re
 import shlex
 import subprocess
@@ -47501,12 +47502,28 @@ def normalize_module(raw):
 class Project:
     """The repository, the build (module) inside it and the kit's configuration for that build."""
 
-    def __init__(self, module=None, cwd=None):
+    def __init__(self, module=None, cwd=None, commit=None):
         cwd = os.path.abspath(cwd or os.getcwd())
         top = git(cwd, "rev-parse", "--show-toplevel", check=False)
         if top is None:
             raise UsageError("not inside a git repository")
         self.root = os.path.realpath(top.strip())
+        if commit is not None:
+            self.settings = parse_properties(
+                git(self.root, "show", f"{commit}:gauntlet/config/gauntlet.properties", check=False) or ""
+            )
+            if module is None:
+                module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"))
+            module = normalize_module(module)
+            self.module = module
+            self.dir = os.path.join(self.root, module) if module else self.root
+            if module:
+                trees = git(self.root, "ls-tree", "-d", "-z", "--name-only", commit, "--", module, check=False) or ""
+                if module not in trees.split("\0"):
+                    raise UsageError(f"--module {module}: no such directory at {commit[:12]}")
+            self.settings = self.committed(commit, "gauntlet.properties")
+            self.risks = self.committed(commit, "risks.properties")
+            return
         config = os.path.join(self.root, "gauntlet", "config")
         self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
         if module is None:
@@ -47553,11 +47570,15 @@ class Project:
 
     def baseline_command(self):
         """The owner's command that writes the baseline of this build, run from the repository root."""
-        return "python3 gauntlet/tools/risk_map.py --baseline" + (f" --module {self.module}" if self.module else "")
+        return "python3 gauntlet/tools/risk_map.py --baseline" + (
+            f" --module {shlex.quote(self.module)}" if self.module else ""
+        )
 
     def prune_command(self):
         """The owner's command that drops closed or gone entries of this build's baseline, run from the repository root."""
-        return "python3 gauntlet/tools/risk_map.py --baseline-prune" + (f" --module {self.module}" if self.module else "")
+        return "python3 gauntlet/tools/risk_map.py --baseline-prune" + (
+            f" --module {shlex.quote(self.module)}" if self.module else ""
+        )
 
     def rel(self, path):
         """A path of the repository relative to the build."""
@@ -47807,37 +47828,72 @@ def without_type_arguments(text):
     return text
 
 
-def simple_type(text):
-    """A parameter type as a signature names it: the simple name, with its array brackets and varargs."""
+def split_type(text):
+    """(base_type, suffix) of a parameter type with blanks dropped: 'java.sql.Date []...' -> ('java.sql.Date', '[]...')."""
     t = "".join(text.split())
     varargs = t.endswith("...")
     t = t[:-3] if varargs else t
     dims = ""
     while t.endswith("[]"):
         t, dims = t[:-2], dims + "[]"
-    return t.rsplit(".", 1)[-1] + dims + ("..." if varargs else "")
+    return t, dims + ("..." if varargs else "")
+
+
+def simple_type(text):
+    """A parameter type as a signature names it: the simple name, with its array brackets and varargs."""
+    base, suffix = split_type(text)
+    return base.rsplit(".", 1)[-1] + suffix
+
+
+def resolved_type(text, imports=None):
+    """A parameter type keeping explicit qualifiers and resolving explicit single-type imports of the file."""
+    base, suffix = split_type(text)
+    if imports:
+        head, dot, tail = base.partition(".")
+        if head in imports:
+            base = imports[head] + (dot + tail if dot else "")
+    return base + suffix
+
+
+def method_signatures(name, rest, imports=None):
+    """(short, qualified) signatures of a method header whose parameter list starts rest: short uses simple parameter
+    type names, qualified preserves package/outer qualifiers and resolves explicit single-type imports."""
+    m = re.match(r"\s*\(((?:[^()]|\([^()]*\))*)\)", rest)
+    params = without_type_arguments(PARAMETER_ANNOTATION.sub(" ", m.group(1) if m else ""))
+    short_types, qual_types = [], []
+    for p in params.split(","):
+        pm = METHOD_PARAMETER.fullmatch(re.sub(r"\bfinal\b", " ", p))
+        raw = pm.group(1) + pm.group(2) + pm.group(4) + (pm.group(3) or "") if pm else p.strip()
+        if raw:
+            short_types.append(simple_type(raw))
+            qual_types.append(resolved_type(raw, imports))
+    return f"{name}({','.join(short_types)})", f"{name}({','.join(qual_types)})"
 
 
 def signature(name, rest):
-    """name(T1,T2) of a method header whose parameter list starts rest: the simple names of the parameter types,
-    annotations, final, type arguments and parameter names dropped - parse(char[]), sum(List,int...)."""
-    m = re.match(r"\s*\(((?:[^()]|\([^()]*\))*)\)", rest)
-    params = without_type_arguments(PARAMETER_ANNOTATION.sub(" ", m.group(1) if m else ""))
-    types = []
-    for p in params.split(","):
-        pm = METHOD_PARAMETER.fullmatch(re.sub(r"\bfinal\b", " ", p))
-        if pm:
-            types.append(simple_type(pm.group(1) + pm.group(2) + pm.group(4) + (pm.group(3) or "")))
-        elif p.strip():
-            types.append(simple_type(p))
-    return f"{name}({','.join(types)})"
+    """name(T1,T2) of a method header whose parameter list starts rest: the simple names of the parameter types."""
+    return method_signatures(name, rest)[0]
+
+
+def parse_waiver_signature(at):
+    """(short_sig, qualified_sig, [(simple, raw_type), ...]) of a signature in a waiver line."""
+    name, _, rest = at.partition("(")
+    name = name.strip()
+    items = [t for t in without_type_arguments(rest.rstrip(")")).split(",") if t.strip()]
+    params = [(simple_type(t), resolved_type(t)) for t in items]
+    return f"{name}({','.join(s for s, _ in params)})", f"{name}({','.join(q for _, q in params)})", params
 
 
 def waiver_signature(at):
     """The signature a waiver names, written as the map writes it: parse( char [] ) is parse(char[])."""
-    name, _, rest = at.partition("(")
-    types = [simple_type(t) for t in without_type_arguments(rest.rstrip(")")).split(",") if t.strip()]
-    return f"{name.strip()}({','.join(types)})"
+    return parse_waiver_signature(at)[0]
+
+
+def signature_params(sig):
+    """The comma-separated parameter types inside name(T1,T2)."""
+    _, _, rest = sig.partition("(")
+    inner = rest.rstrip(")")
+    return [t for t in inner.split(",") if t]
 
 
 class JavaFile:
@@ -47851,6 +47907,9 @@ class JavaFile:
         self.masked_lines = self.masked.split("\n")
         pkg = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", self.masked)
         self.package = pkg.group(1) if pkg else ""
+        self.imports = {}
+        for im in re.finditer(r"(?m)^\s*import\s+(?!static\b)([\w.]+)\.([A-Za-z_$][\w$]*)\s*;", self.masked):
+            self.imports[im.group(2)] = f"{im.group(1)}.{im.group(2)}"
         self.types, self.methods, self.statements = [], [], []
         self._chains = None
         self._parse()
@@ -47879,8 +47938,9 @@ class JavaFile:
         h = header.strip()
         mm = METHOD_RE.search(h)
         if mm and mm.group(1) not in NOT_METHODS and not re.search(r"\bnew\s+[\w$.<>?,\s]*$", h[:mm.start(1)]):
+            short_sig, qual_sig = method_signatures(mm.group(1), h[mm.end(1):], self.imports)
             return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header,
-                    "signature": signature(mm.group(1), h[mm.end(1):])}
+                    "signature": short_sig, "qualified_signature": qual_sig}
         words = re.sub(r"@[\w$.]+(?:\s*\(\))?", " ", flat).split()
         if parent.get("keyword") == "record" and words and words[-1] == parent["name"]:
             return {"kind": "method", "name": "<init>", "hstart": hstart, "type": parent, "header": header}
@@ -48206,6 +48266,8 @@ def trigger(cls, rel, line, label, kind, method=None):
         t["method"] = method["name"]
         if method.get("signature"):
             t["signature"] = method["signature"]
+        if method.get("qualified_signature"):
+            t["qualified_signature"] = method["qualified_signature"]
         t["range"] = [method["oline"], method["cline"]]
         t["decl"] = [method["hline"], method["cline"]]
     return t
@@ -48950,7 +49012,8 @@ def build_map(project, base=None, head=None, everything=False):
                      ("lines" in t and any(t["lines"][0] <= n <= t["lines"][1] for n in touched))]
         triggers += found
     if changes is not None:
-        triggers += mark_overloads(contract_triggers(project, tree, base, changes, java_files, ctx))
+        triggers += contract_triggers(project, tree, base, changes, java_files, ctx)
+    mark_overloads(triggers)
     for t in triggers:
         t["text"] = line_text(texts.get(t["path"]), t["line"])
     unique = {}
@@ -48985,15 +49048,43 @@ def deleted_routes(rel, before, ctx):
 
 
 def mark_overloads(found):
-    """Marks the triggers of a file whose method name other methods of the file share, each with a trigger of the same
-    class: a waiver by the name alone would close them all, so it waives none of them."""
-    signatures = {}
+    """Marks the triggers of each file whose method name, short signature or qualified signature other methods of the
+    same file share, each with a trigger of the same class: an ambiguous waiver closes none of them."""
+    by_method, by_short, by_qual, short_quals = {}, {}, {}, {}
     for t in found:
-        if t.get("signature"):
-            signatures.setdefault((t["class"], t["method"]), set()).add(t["signature"])
+        if not t.get("signature") or "decl" not in t:
+            continue
+        decl = tuple(t["decl"])
+        cls, path = t["class"], t["path"]
+        by_method.setdefault((cls, path, t["method"]), set()).add(decl)
+        by_short.setdefault((cls, path, t["signature"]), set()).add(decl)
+        qsig = t.get("qualified_signature") or t["signature"]
+        by_qual.setdefault((cls, path, qsig), set()).add(decl)
+        short_quals.setdefault((cls, path, t["signature"]), set()).add(qsig)
+    ambiguous_idx = {}
+    for key, qsigs in short_quals.items():
+        if len(by_short[key]) <= 1:
+            continue
+        param_lists = [signature_params(q) for q in qsigs]
+        if param_lists:
+            cols = len(param_lists[0])
+            diff = [i for i in range(cols) if len({pl[i] for pl in param_lists if i < len(pl)}) > 1]
+            if diff:
+                ambiguous_idx[key] = diff
     for t in found:
-        if len(signatures.get((t["class"], t.get("method")), ())) > 1:
+        if not t.get("signature") or "decl" not in t:
+            continue
+        cls, path = t["class"], t["path"]
+        if len(by_method.get((cls, path, t["method"]), ())) > 1:
             t["overloaded"] = True
+        short_key = (cls, path, t["signature"])
+        if len(by_short.get(short_key, ())) > 1:
+            t["ambiguous_short"] = True
+            if short_key in ambiguous_idx:
+                t["ambiguous_params"] = sorted(set(t.get("ambiguous_params", [])) | set(ambiguous_idx[short_key]))
+        qsig = t.get("qualified_signature") or t["signature"]
+        if len(by_qual.get((cls, path, qsig), ())) > 1:
+            t["ambiguous_qualified"] = True
     return found
 
 
@@ -49098,10 +49189,12 @@ def write_json(path, payload):
 # ------------------------------------------------------------------------------------------------ the census
 
 PASSED = "SUCCESSFUL"
-# where a waiver points in its file: a line, a method, or a signature, whose parameter types may be split by blanks
+# where a waiver points in its file: a path (which may hold spaces, never : or #) and a line, a method, or a signature
+WAIVER_PATH = r"[^:#\s](?:[^:#]*[^:#\s])?"
 WAIVER_AT = r"[^\s#(]+(?:\([^()#]*\))?"
-WAIVER_LINE = re.compile(r"^(\S+)\s+(\S+):(" + WAIVER_AT + r")\s*(?:#\s*(.*?))?\s*$")
+WAIVER_LINE = re.compile(r"^(\S+)\s+(" + WAIVER_PATH + r"):(" + WAIVER_AT + r")\s*(?:#\s*(.*?))?\s*$")
 OVERLOADED = "перегруженный метод: укажите строку или сигнатуру"
+AMBIGUOUS_SIGNATURE = "одноимённые методы с одинаковой сигнатурой: укажите строку"
 
 
 def read_records(dirs):
@@ -49166,8 +49259,12 @@ def parse_waivers(text, shown, project, strict=True):
             if strict:
                 raise UsageError(problem)
             continue
-        at = waiver_signature(m.group(3)) if "(" in m.group(3) else m.group(3)
+        if "(" in m.group(3):
+            at, qual_at, sig_params = parse_waiver_signature(m.group(3))
+        else:
+            at, qual_at, sig_params = m.group(3), None, ()
         waivers.append({"class": m.group(1), "path": build_relative(m.group(2), project), "at": at,
+                        "qualified_at": qual_at, "sig_params": sig_params,
                         "reason": m.group(4).strip(), "line": n, "file": shown})
     return waivers
 
@@ -49186,6 +49283,34 @@ def waivers_name(path, project):
     return path if rel.startswith("..") else rel.replace(os.sep, "/")
 
 
+def signature_matches(w, t):
+    """(matches_strictly, matches_ambiguously) for a signature waiver w against trigger t."""
+    if w["at"] != t.get("signature"):
+        return False, False
+    w_params = w.get("sig_params", ())
+    t_params = signature_params(t.get("qualified_signature") or t.get("signature", ""))
+    if len(w_params) != len(t_params):
+        return False, False
+    ambiguous_pos = set(t.get("ambiguous_params", ()))
+    unqualified_at_ambiguous = False
+    for idx, ((_, w_raw), t_raw) in enumerate(zip(w_params, t_params)):
+        w_base, _ = split_type(w_raw)
+        t_base, _ = split_type(t_raw)
+        if "." in w_base:
+            if "." in t_base:
+                if w_raw != t_raw:
+                    return False, False
+            elif idx in ambiguous_pos or t.get("ambiguous_short"):
+                return False, False
+        elif idx in ambiguous_pos:
+            unqualified_at_ambiguous = True
+    if t.get("ambiguous_qualified"):
+        return False, True
+    if unqualified_at_ambiguous:
+        return False, True
+    return True, False
+
+
 def covers(w, t):
     """Whether the waiver names the trigger: its class, its path, and its line, the signature of its method, or the
     name of its method when no other method of the name carries a trigger of the class."""
@@ -49194,23 +49319,45 @@ def covers(w, t):
     if w["at"].isdigit():
         return w["at"] == str(t["line"])
     if "(" in w["at"]:
-        return w["at"] == t.get("signature")
+        return signature_matches(w, t)[0]
     return w["at"] == t.get("method") and not t.get("overloaded")
 
 
 def names_an_overload(w, t):
-    """Whether the waiver names the trigger's method by the name alone while overloads of the name carry triggers of
-    its class: such a waiver waives none of them."""
-    return w["class"] == t["class"] and w["path"] == t["path"] and w["at"] == t.get("method") and \
-        bool(t.get("overloaded"))
+    """Whether the waiver names the trigger's method ambiguously (bare name on overloads, short signature on
+    same-simple-name overloads, or signature when identical qualified signatures appear in the same file)."""
+    if w["class"] != t["class"] or w["path"] != t["path"]:
+        return False
+    if "(" in w["at"]:
+        return signature_matches(w, t)[1]
+    return not w["at"].isdigit() and w["at"] == t.get("method") and bool(t.get("overloaded"))
+
+
+def signature_hint(t):
+    """The unambiguous target the census suggests for an overloaded trigger: line number or signature."""
+    if t.get("ambiguous_qualified"):
+        return str(t["line"])
+    if t.get("ambiguous_short"):
+        qsig = t.get("qualified_signature") or t["signature"]
+        params = signature_params(qsig)
+        if any("." not in split_type(params[i])[0] for i in t.get("ambiguous_params", ()) if i < len(params)):
+            return str(t["line"])
+        return qsig
+    return t["signature"]
 
 
 def overload_note(t, waivers):
-    """The hint of an open trigger whose overloaded method a waiver names by the name alone."""
+    """The hint of an open trigger whose overloaded method a waiver names ambiguously."""
     w = next((w for w in waivers if names_an_overload(w, t)), None)
     if w is None:
         return ""
-    return f"; отказ по имени {w['at']} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {t['signature']}"
+    hint = signature_hint(t)
+    shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") else w["at"]
+    if hint.isdigit():
+        return f"; отказ {shown_at} ({w['file']}:{w['line']}) не действует - {AMBIGUOUS_SIGNATURE} {hint}"
+    if "(" in w["at"]:
+        return f"; отказ по сигнатуре {shown_at} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {hint}"
+    return f"; отказ по имени {w['at']} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {hint}"
 
 
 def waived(t, waivers):
@@ -49290,19 +49437,30 @@ def print_off(tool, off):
 def print_waivers(waivers, triggers):
     """Each waiver the census used, then each one that waives no trigger of the map (a warning, not a failure)."""
     for w in waivers:
-        if any(covers(w, t) for t in triggers):
-            print(f"riskCensus: waiver {w['class']} {w['path']}:{w['at']} # {w['reason']} ({w['file']}:{w['line']})")
+        matched = [t for t in triggers if covers(w, t)]
+        if matched:
+            shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") and any(
+                t.get("ambiguous_short") for t in matched) else w["at"]
+            print(f"riskCensus: waiver {w['class']} {w['path']}:{shown_at} # {w['reason']} ({w['file']}:{w['line']})")
     for w in waivers:
         if any(covers(w, t) for t in triggers):
             continue
         overloads = []
         for t in sorted(triggers, key=lambda t: t["line"]):
-            if names_an_overload(w, t) and t["signature"] not in overloads:
-                overloads.append(t["signature"])
-        hint = f"{OVERLOADED} - {', '.join(overloads)}" if overloads else \
-            "remove the line or name the trigger's line, method or signature"
+            if names_an_overload(w, t):
+                h = signature_hint(t)
+                if h not in overloads:
+                    overloads.append(h)
+        shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") and w["qualified_at"] != w["at"] \
+            else w["at"]
+        if overloads and all(h.isdigit() for h in overloads):
+            hint = f"{AMBIGUOUS_SIGNATURE} - {', '.join(overloads)}"
+        elif overloads:
+            hint = f"{OVERLOADED} - {', '.join(overloads)}"
+        else:
+            hint = "remove the line or name the trigger's line, method or signature"
         print(f"riskCensus: warning - {w['file']}:{w['line']} waives no trigger of the map ({w['class']} "
-              f"{w['path']}:{w['at']}): {hint}")
+              f"{w['path']}:{shown_at}): {hint}")
 
 
 def print_unchecked(triggers, census):
@@ -49335,7 +49493,8 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     shown = project.baseline_name()
     rows, stale = apply_baseline(rows, baseline or [], shown)
     if args.all:
-        write_debt(debt_path(args, project), project, rows)
+        checked_classes = sorted(set(census) - {o["class"] for o in off}, key=CLASS_ORDER.get)
+        write_debt(debt_path(args, project), project, rows, checked_classes)
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
     note = "" if baseline is None else (f"\nБазовый список `{shown}`: записей — {len(baseline)}, открытых триггеров карты "
                                         f"в нём — {debt}, закрыто или нет в коде — {len(stale)}.\n")
@@ -49405,7 +49564,9 @@ BASELINE_HEADER = """\
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline-prune drops them
 # and --baseline writes the list anew.
 """
-DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(\S*)")
+DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(.*)")
+# the second line of the debt riskCensus leaves: the classes checked in that run over all the code
+DEBT_CLASSES = re.compile(r"# classes=(.*)")
 # the second line of the debt riskProbes leaves when the kit skips the probe over all the code (risks.gradle)
 DEBT_SKIPPED = re.compile(r"# riskProbes skipped - (.+)")
 
@@ -49499,9 +49660,11 @@ def debt_path(args, project):
     return os.path.join(project.dir, "build", "gauntlet", "risk", DEBT)
 
 
-def write_debt(path, project, rows):
-    """The open triggers of a run over all the code, the baseline's included, for --baseline."""
+def write_debt(path, project, rows, classes=None):
+    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune."""
     lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
+    if classes is not None:
+        lines.append(f"# classes={','.join(sorted(classes, key=CLASS_ORDER.get))}")
     lines += [entry_line("trigger", (t["class"], t["path"], t["text"])) for t, verdict, _ in rows
               if verdict in ("open", "baseline")]
     write_report(path, "".join(line + "\n" for line in lines))
@@ -49511,7 +49674,7 @@ def read_debt(path, project, head):
     """The entries of a debt file of a run over all the code at this HEAD of this build."""
     shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
     with open(path, encoding="utf-8") as f:
-        first = (f.readline() or "").strip()
+        first = (f.readline() or "").rstrip("\r\n")
     m = DEBT_HEADER.fullmatch(first)
     if not m or m.group(2) != "all" or m.group(4) != project.module:
         raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
@@ -49523,7 +49686,22 @@ def read_debt(path, project, head):
 def debt_gate(path):
     """The gate that wrote a debt file, riskCensus or riskProbes: its first line, which read_debt checked."""
     with open(path, encoding="utf-8") as f:
-        return DEBT_HEADER.fullmatch((f.readline() or "").strip()).group(1)
+        return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(1)
+
+
+def debt_classes(path, shown):
+    """The set of classes checked by the riskCensus run that left this debt, or None if the header has none."""
+    with open(path, encoding="utf-8") as f:
+        f.readline()
+        second = (f.readline() or "").rstrip("\r\n")
+    m = DEBT_CLASSES.fullmatch(second)
+    if not m:
+        return None
+    names = [c.strip() for c in m.group(1).split(",") if c.strip()]
+    unknown = [c for c in names if c not in CLASS_ORDER]
+    if unknown:
+        raise UsageError(f"{shown}: unknown class in # classes=: {', '.join(unknown)}")
+    return set(names)
 
 
 def debt_skipped(path):
@@ -49554,31 +49732,38 @@ def leading_comments(path, project):
 def owner_debt(args, project, head, effect):
     """The entries of the debt files of a run over all the code at this HEAD - build/gauntlet/risk/risk-debt.txt of
     riskCensus, which must be there, and build/gauntlet/risk/probe/report/risk-debt.txt of riskProbes, or --debt FILE -
-    with the gates whose findings they hold: a probe the kit skipped or that did not run holds none. effect - what that
-    means for the list."""
+    with the gates whose findings they hold and the classes checked by riskCensus."""
     risk = os.path.join(project.dir, "build", "gauntlet", "risk")
     files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
-    entries, gates = [], set()
+    entries, gates, saved_classes, missing_classes = [], set(), None, None
     for i, path in enumerate(files):
         if os.path.isfile(path):
+            shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
             entries += read_debt(path, project, head)
             skipped = debt_skipped(path)
             if skipped:
                 print(f"risk_map: riskProbes skipped over all the code at this HEAD - {skipped}: {effect}")
             else:
-                gates.add(debt_gate(path))
+                gate = debt_gate(path)
+                gates.add(gate)
+                if gate == "riskCensus":
+                    cls = debt_classes(path, shown)
+                    if cls is None:
+                        missing_classes = missing_classes or shown
+                    else:
+                        saved_classes = cls if saved_classes is None else (saved_classes | cls)
         elif args.debt or i == 0:
             raise UsageError(f"{path}: no such file - {RUN_ALL} first")
         else:
             print(f"risk_map: warning - no {os.path.relpath(path, project.dir)}: riskProbes did not run over all the "
                   f"code at this HEAD (left out of the run or failed before the probe) - {effect}")
-    return entries, gates
+    return entries, gates, (None if missing_classes else saved_classes), missing_classes
 
 
 def run_baseline(args, project):
     """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
     head = head_of(project)
-    entries, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
+    entries, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
     lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
                    key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
     target = project.baseline_path()
@@ -49596,16 +49781,18 @@ def run_baseline(args, project):
 def run_baseline_prune(args, project):
     """--baseline-prune: the owner's list without the entries that a run over all the code at the current HEAD closed
     - by a tagged test or a waiver - or no longer has in the map. It adds no entry and keeps every other line of the
-    file. A trigger entry is judged when the census checks its class, an entry of riskProbes when the probe ran over
-    all the code at this HEAD: the others stay. An entry names one trigger, as at scope=all."""
+    file. A trigger entry is judged when the saved census run checked its class, an entry of riskProbes when the probe
+    ran over all the code at this HEAD: the others stay. An entry names one trigger, as at scope=all."""
     target, shown = project.baseline_path(), project.baseline_name()
     if not os.path.isfile(target):
         raise UsageError(f"{shown}: no such file - the owner writes it with {project.baseline_command()}")
     head = head_of(project)
-    debt, gates = owner_debt(args, project, head, "the entries of riskProbes stay")
+    debt, gates, saved_classes, missing_classes = owner_debt(args, project, head, "the entries of riskProbes stay")
     if "riskCensus" not in gates:
         raise UsageError(f"--debt: no debt of riskCensus over all the code at this HEAD - {RUN_ALL} first")
-    census = project.census_classes() - set(project.off_classes())
+    if saved_classes is None:
+        raise UsageError(f"{missing_classes}: missing checked classes (# classes=...) - {RUN_ALL} first")
+    census = saved_classes & (project.census_classes() - set(project.off_classes()))
     still_open = collections.Counter((e["kind"], e["key"]) for e in debt)
     entries = read_entries(target, shown, project)
     dropped, unchecked = [], set()
@@ -49645,11 +49832,15 @@ FEATURES_ROOT = "src/acceptanceTest/"
 METRIC_LABEL = "Закрыто до ревью, по меткам и отказам"
 
 
-def commit_of(project, rev, option):
-    sha = git(project.root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}", check=False)
+def commit_of_root(root, rev, option):
+    sha = git(root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}", check=False)
     if not sha:
         raise UsageError(f"{option} {rev}: no such commit")
     return sha.strip()
+
+
+def commit_of(project, rev, option):
+    return commit_of_root(project.root, rev, option)
 
 
 def is_ancestor(project, older, newer):
@@ -49678,12 +49869,15 @@ def tags_at(project, commit):
     return found
 
 
+REJECTED_LINE = re.compile(r"^(\S+)\s+(" + WAIVER_PATH + r"):(" + WAIVER_AT + r")$")
+
+
 def rejected_waivers(values, project):
     """--rejected "<class> <path>:<line, method or signature>": [(class, path)] of the waivers the reviewer
     rejected."""
     rejected = []
     for value in values or []:
-        m = re.match(r"^(\S+)\s+(\S+):(" + WAIVER_AT + r")$", value.strip())
+        m = REJECTED_LINE.match(value.strip())
         if not m or m.group(1) not in CLASS_ORDER:
             raise UsageError(f"--rejected {value!r}: <class> <path>:<line, method or signature>, a class of "
                              f"gauntlet/risks.md")
@@ -49691,14 +49885,38 @@ def rejected_waivers(values, project):
     return rejected
 
 
-def run_metric(args, project):
+def resolve_metric_waivers(args, project, waivers_setting):
+    """(repo_rel or None, shown) of the waivers file to read from --first: resolved logically inside the repository."""
+    if args.waivers:
+        rel = os.path.relpath(os.path.realpath(args.waivers), project.root).replace(os.sep, "/")
+        if os.path.isabs(rel) or rel == ".." or rel.startswith("../"):
+            return None, args.waivers
+        shown = project.rel(rel) if (not project.module or rel.startswith(project.module + "/")) else rel
+        return rel, shown
+    setting = (waivers_setting or "risk-waivers.txt").strip()
+    slashed = setting.replace("\\", "/")
+    if not slashed or os.path.isabs(setting) or os.path.isabs(slashed) or re.match(r"^[A-Za-z]:", setting):
+        return None, setting or "risk-waivers.txt"
+    norm = posixpath.normpath(posixpath.join(project.module or ".", slashed))
+    if norm in (".", "..") or norm.startswith("../") or norm.startswith("/"):
+        return None, setting
+    shown = project.rel(norm) if (not project.module or norm.startswith(project.module + "/")) else norm
+    return norm, shown
+
+
+def run_metric(args):
+    cwd = os.path.abspath(os.getcwd())
+    top = git(cwd, "rev-parse", "--show-toplevel", check=False)
+    if top is None:
+        raise UsageError("not inside a git repository")
+    root = os.path.realpath(top.strip())
+    head = commit_of_root(root, args.head or "HEAD", "--head")
+    project = writes_under_build(args, Project(args.module, cwd=cwd, commit=head))
     if not args.first:
         raise UsageError("--metric needs --first <the head of the branch at its first push>")
     rejected = rejected_waivers(args.rejected, project)
-    head = commit_of(project, args.head or "HEAD", "--head")
     first = commit_of(project, args.first, "--first")
     waivers_setting = project.at(first).settings.get("risk.waivers")
-    project = project.at(head)
     ref = args.base or project.settings.get("baseRef") or "origin/main"
     base = merge_base(project, ref, head)
     if not is_ancestor(project, first, head):
@@ -49713,10 +49931,11 @@ def run_metric(args, project):
         print(f"{METRIC_LABEL}: карта рисков пуста.")
         return 0
     tags = tags_at(project, first)
-    waivers_file = args.waivers or os.path.join(project.dir, waivers_setting or "risk-waivers.txt")
-    rel = os.path.relpath(os.path.abspath(waivers_file), project.dir).replace(os.sep, "/")
-    text = None if rel.startswith("..") else Tree(project, first).read(rel)
-    at_first = parse_waivers(text or "", rel, project, strict=False)
+    repo_rel, shown = resolve_metric_waivers(args, project, waivers_setting)
+    text = None
+    if repo_rel and (git(project.root, "cat-file", "-t", f"{first}:{repo_rel}", check=False) or "").strip() == "blob":
+        text = git(project.root, "show", f"{first}:{repo_rel}", check=False)
+    at_first = parse_waivers(text or "", shown, project, strict=False)
     closed = 0
     for cls in classes:
         paths = {t["path"] for t in triggers if t["class"] == cls}
@@ -49729,7 +49948,7 @@ def run_metric(args, project):
         elif kept:
             closed += 1
             w = kept[0]
-            print(f"  {cls} closed - a waiver: {cls} {w['path']}:{w['at']} # {w['reason']} ({rel}:{w['line']})")
+            print(f"  {cls} closed - a waiver: {cls} {w['path']}:{w['at']} # {w['reason']} ({shown}:{w['line']})")
         elif waivers:
             print(f"  {cls} open - the reviewer rejected its waiver ({cls} {waivers[0]['path']}:{waivers[0]['at']})")
         else:
@@ -49827,7 +50046,7 @@ def run(args):
     if not args.metric and (args.first or args.head or args.rejected):
         raise UsageError("--first, --head and --rejected go with --metric")
     if args.metric:
-        return run_metric(args, writes_under_build(args, Project(args.module)))
+        return run_metric(args)
     return run_map(args, writes_under_build(args, Project(args.module)))
 
 

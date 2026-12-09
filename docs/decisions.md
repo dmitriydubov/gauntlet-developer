@@ -5478,6 +5478,59 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   считая само объявление `@interface` контроллером (согласованно с `probe_scope`, `deleted_routes` и 5.1.22). Тест —
   `EveryClassHasAPositiveAndANegativeExample.test_deleted_controller_reads_composed_annotations_from_base` в
   `test_risk_map.py`.
-
-
-
+- **5.1.41. Одноимённые типы параметров в отказах по сигнатуре (ревью PR #35, замечание 4861377112).** Перегрузки
+  `parse(java.sql.Date)` и `parse(java.util.Date)` обе сжимались в `parse(Date)`: `mark_overloads` складывал их в
+  множество размера 1 и даже не помечал `parse` перегруженным, из-за чего один отказ `parse(java.sql.Date)` (и голый
+  `parse`) закрывал оба метода. Теперь `JavaFile` сохраняет явные одиночные `import pkg.Type;` и строит для каждого
+  метода пару `(signature, qualified_signature)`, а `mark_overloads` считает отдельные объявления `tuple(t["decl"])` по
+  имени, короткой и квалифицированной сигнатурам, отмечая `ambiguous_short`, `ambiguous_params` и
+  `ambiguous_qualified`. В `covers`/`signature_matches` квалифицированный тип в отказе не совпадает с другим пакетом,
+  короткая сигнатура не закрывает коллидирующие перегрузки и подсказывает квалифицированные сигнатуры, а совпадение даже
+  квалифицированных сигнатур (в двух вложенных классах одного файла) требует номер строки; для однозначных методов
+  удобство 5.1.25 (`sum(List,int...)` и `sum(java.util.List<String>, int ...)`) сохранено. Тест —
+  `WaiversOfOverloadedMethods.test_same_simple_name_parameter_types_require_qualified_signature_or_line` в
+  `test_risk_waivers.py`.
+- **5.1.42. Перегрузки только в пределах одного файла (ревью PR #35, замечание 4861377123).** `contract_triggers`
+  возвращал триггеры всех изменённых файлов разом, а `mark_overloads` группировал их по `(class, method)` без `path`,
+  ложно помечая `ControllerA.java:show(String)` и `ControllerB.java:show(long)` перегрузками друг друга. Теперь все
+  ключи группировки в `mark_overloads` содержат `t["path"]`, и `mark_overloads(triggers)` дополнительно выполняется на
+  объединённом списке триггеров `scan_java` + `contract_triggers` (не сбрасывая флагов, найденных до фильтра диффа).
+  Тест — `WaiversOfOverloadedMethods.test_overloads_are_scoped_to_a_single_file_for_contract_triggers` в
+  `test_risk_waivers.py`.
+- **5.1.43. Пути с пробелами в `risk-waivers.txt` и `--rejected` (ревью PR #35, замечание 4861377132).** Карта и
+  базовый список уже поддерживали пробелы в путях (`src/main/resources/db/Release 1/V2.sql`), но `WAIVER_LINE` и
+  `rejected_waivers` требовали `(\S+):`, отвергая такие пути кодом 2. Теперь `WAIVER_PATH = r"[^:#\s](?:[^:#]*[^:#\s])?"`
+  используется одинаково в `WAIVER_LINE` и `REJECTED_LINE`: пробелы внутри пути принимаются, а строки без `:позиции`,
+  без `# причины`, с пустым путём, пробелом перед `:` или `:` внутри комментария по-прежнему дают код 2. Тесты —
+  `Waivers.test_a_waiver_with_spaces_in_path_closes_its_trigger_and_invalid_lines_still_fail` в `test_risk_waivers.py`
+  и `TheMetricOfTheFirstPush.test_waiver_and_rejected_with_spaces_in_path` в `test_risk_metric.py`.
+- **5.1.44. Пробел в имени модуля в заголовке `risk-debt.txt` и командах-подсказках (ревью PR #35, замечание
+  4861377145).** При `module=Order Service` заголовок `# riskCensus scope=all head=<sha> module=Order Service` не
+  проходил `DEBT_HEADER` (`module=(\S*)`), а `baseline_command()` и `prune_command()` печатали неэкранированный
+  `--module Order Service`. Теперь `DEBT_HEADER` читает `module=(.*)` до конца строки (`.rstrip("\r\n")`, сохраняя
+  пустое `module=` для корневой сборки), а `baseline_command()` и `prune_command()` оборачивают `self.module` в
+  `shlex.quote(self.module)`. Тест —
+  `TheOwnerWritesTheList.test_module_with_spaces_round_trips_through_debt_baseline_and_prune` в `test_risk_baseline.py`.
+- **5.1.45. Очистка базового списка строго по классам сохранённого прогона (ревью PR #35, замечание 4861377155).** Если
+  `riskCensus --all` прошёл с выключенным классом (`risk-time` — `not checked` или `risk.risk-time.off=…`), а затем
+  класс включили в `risks.properties` без смены `HEAD`, `--baseline-prune` судил по текущему `risks.properties` и
+  удалял действующие записи `risk-time` как закрытые. Теперь `write_debt` записывает второй строкой `# classes=<список>`
+  с перечнем реально проверенных классов прогона; `run_baseline_prune` требует эту строку (без неё — код 2 и повторный
+  `RUN_ALL`) и судит триггеры только по пересечению сохранённого списка с текущими классами переписи. Тест —
+  `TheOwnerPrunesTheList.test_prune_judges_only_classes_checked_in_the_saved_debt_run` в `test_risk_baseline.py`.
+- **5.1.46. Выбор сборки в `--metric` по коммиту `--head` (ревью PR #35, замечание 4861377167).** `run()` создавал
+  `Project(args.module)` по рабочему дереву до входа в `run_metric`, поэтому правка `module=` в рабочей копии или
+  удаление исторического каталога модуля ломали `--metric` кодом 2 вопреки контракту «рабочая копия метрику не меняет».
+  Теперь `run_metric` сначала разрешает коммит `--head` (по умолчанию `HEAD`) от корня репозитория и конструирует
+  `Project(args.module, commit=head)`: корневой `module=` читается из `<head>:gauntlet/config/gauntlet.properties`, а
+  существование каталога модуля проверяется в дереве коммита через `git ls-tree -d -z --name-only <head> -- <module>`,
+  без обращения к рабочей копии и `os.path.isdir`. Тест —
+  `TheMetricOfTheFirstPush.test_metric_selects_build_from_head_commit_ignoring_working_tree` в `test_risk_metric.py`.
+- **5.1.47. Чтение общего файла отказов (`risk.waivers=../shared-waivers.txt`) в `--metric` (ревью PR #35, замечание
+  4861377180).** Для модуля `core` с `risk.waivers=../shared-waivers.txt` `run_metric` вычислял путь относительно
+  каталога модуля и при `rel.startswith("..")` обнулял текст отказов, хотя файл лежал внутри репозитория и был в
+  коммите `--first`. Теперь `resolve_metric_waivers` разрешает `risk.waivers` логически от `project.module` через
+  `posixpath.normpath` (а явный `--waivers` — относительно корня репозитория), отбрасывает выход за корень репозитория
+  и абсолютные пути, проверяет тип объекта `blob` в `--first` и читает файл через `git show <first>:<repo_rel>`,
+  печатая понятный путь файла отказов. Тест —
+  `TheMetricOfTheFirstPush.test_metric_reads_shared_waivers_file_above_module_dir` в `test_risk_metric.py`.

@@ -4,6 +4,7 @@ outside it, at scope=changed it is not read. The probe part of the map is here; 
 --baseline round trip through Gradle, is in test_risk_probes.ProbesOfAService."""
 import os
 import re
+import shlex
 import tempfile
 import unittest
 
@@ -316,6 +317,43 @@ class TheOwnerWritesTheList(BaselineCase):
         self.assertIn("0 entries dropped, 1 kept", r.stdout)
         self.assertEqual(kit.read(baseline_file), before)
 
+    def test_module_with_spaces_round_trips_through_debt_baseline_and_prune(self):
+        # 5.1.0 review #4861377145: module name with spaces must work in risk-debt.txt header and shell-quoted hints
+        mono = tempfile.TemporaryDirectory()
+        self.addCleanup(mono.cleanup)
+        repo = Repo(mono.name, module="Order Service")
+        kit.write(os.path.join(mono.name, "gauntlet", "config", "gauntlet.properties"), "module=Order Service\n")
+        repo.write(".gitignore", "build/\n")
+        repo.write("src/main/resources/schema.sql", "CREATE TABLE orders (code VARCHAR(16));\n")
+        repo.commit("order service schema")
+        report = os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md")
+        debt = os.path.join(repo.dir, "build/gauntlet/risk/risk-debt.txt")
+        baseline_file = os.path.join(mono.name, "gauntlet/config/Order Service/risk-baseline.txt")
+        head = repo.git("rev-parse", "HEAD")
+
+        r, _ = repo.map("--all", "--census", "--module", "Order Service", "--report", report, cwd=mono.name)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} module=Order Service\n"),
+                        kit.read(debt))
+        m = re.search(r"(python3 gauntlet/tools/risk_map\.py --baseline [^\n]+) after", r.stdout)
+        self.assertIsNotNone(m, r.stdout)
+        self.assertEqual(m.group(1), "python3 gauntlet/tools/risk_map.py --baseline --module 'Order Service'")
+        cmd_args = shlex.split(m.group(1))[2:]
+        r, _ = repo.map(*cmd_args, cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        before = kit.read(baseline_file)
+        self.assertIn("risk-storage\tsrc/main/resources/schema.sql\tCREATE TABLE orders (code VARCHAR(16));\n", before)
+
+        r, _ = repo.map("--all", "--census", "--module", "Order Service", "--report", report, cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        r, data = repo.map("--all", "--module", "Order Service", cwd=mono.name)
+        self.assertEqual(data["probe"]["baselineCommand"],
+                         "python3 gauntlet/tools/risk_map.py --baseline-prune --module 'Order Service'")
+        prune_args = shlex.split(data["probe"]["baselineCommand"])[2:]
+        r, _ = repo.map(*prune_args, cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("0 entries dropped, 1 kept", r.stdout)
+        self.assertEqual(kit.read(baseline_file), before)
 
     def test_the_options_of_the_list(self):
         for args, message in ((["--baseline", "--all"], "--baseline writes the list from the debt files"),
@@ -414,6 +452,28 @@ class TheOwnerPrunesTheList(BaselineCase):
                               r.stdout)
                 self.assertIn("0 entries dropped, 3 kept", r.stdout)
                 self.assertEqual(self.baseline_text(), listed)
+
+    def test_prune_judges_only_classes_checked_in_the_saved_debt_run(self):
+        # 5.1.0 review #4861377155: enabling risk-time after a run where it was not checked (same HEAD) must not prune
+        # its baseline entries; an old debt file without the checked classes line is refused with code 2
+        self.owner_writes_the_baseline()
+        listed = self.baseline_text()
+        self.repo.write(SETTINGS, "")
+        self.repo.commit("risk-time off in census")
+        self.assertEqual(self.census_all().returncode, 0)
+        # enable risk-time in working tree without changing HEAD or rerunning riskCensus
+        self.repo.write(SETTINGS, "risk.risk-time.census=on\n")
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("risk_map: the entries of risk-time stay - the census does not check the class\n", r.stdout)
+        self.assertIn("0 entries dropped, 3 kept", r.stdout)
+        self.assertEqual(self.baseline_text(), listed)
+        # a debt file missing the # classes= line must be refused instead of trusting current risks.properties
+        debt_lines = [ln for ln in kit.read(self.debt).splitlines() if not ln.startswith("# classes=")]
+        kit.write(self.debt, "\n".join(debt_lines) + "\n")
+        r = self.prune()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertEqual(self.baseline_text(), listed)
 
     def test_without_the_debt_of_the_census_at_this_head_the_list_stays(self):
         r = self.prune()

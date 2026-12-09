@@ -1218,8 +1218,8 @@ class CapturedParamController {
                       "GET /api/captured (routes to CapturedParamController#neutralOne)", r.out)
 
     def test_produces_selects_the_matching_handler_and_keeps_route_for_baseline(self):
-        # 5.1.0 review #4861377018: Accept must be derived from produces, label() includes [produces ...], route() stays
-        # <METHOD> <path> for risk-debt.txt / --baseline, and an unroutable negated produces goes to not probed
+        # 5.1.0 review #4861377018 & #4863534397: Accept is chosen for positive and reachable negated produces,
+        # label() includes [produces ...], route() stays <METHOD> <path>, and truly unreachable produces goes to not probed
         fmt_path = "src/main/java/com/example/service/format/FormatController.java"
         fmt = """package com.example.service.format;
 
@@ -1243,13 +1243,29 @@ class FormatController {
     }
 
     @GetMapping(path = "/api/fmt-neg", produces = "!application/json")
-    String negJson() {
-        return "not-json";
+    String negJson(@RequestParam(defaultValue = "1") int n) {
+        if (n == Integer.MIN_VALUE) {
+            throw new IllegalStateException("neg-json overflow");
+        }
+        return "not-json:" + n;
     }
 
     @GetMapping(path = "/api/fmt-neg", produces = "!text/plain")
-    String negPlain() {
-        return "not-plain";
+    String negPlain(@RequestParam(defaultValue = "1") int n) {
+        if (n == Integer.MIN_VALUE) {
+            throw new IllegalStateException("neg-plain overflow");
+        }
+        return "not-plain:" + n;
+    }
+
+    @GetMapping(path = "/api/fmt-conflict")
+    String conflictLive() {
+        return "live";
+    }
+
+    @GetMapping(path = "/api/fmt-conflict", produces = "!*/*")
+    String conflict() {
+        return "unreachable";
     }
 }
 """
@@ -1260,18 +1276,126 @@ class FormatController {
         self.assertIn("  risk-storage GET /api/fmt [produces text/plain] n=-2147483648 - 500 IllegalStateException",
                       r.out)
         self.assertNotIn("GET /api/fmt [produces application/json] n=", r.out)
+        self.assertIn("  risk-storage GET /api/fmt-neg [produces !application/json] n=-2147483648 - 500 IllegalStateException",
+                      r.out)
+        self.assertIn("  risk-storage GET /api/fmt-neg [produces !text/plain] n=-2147483648 - 500 IllegalStateException",
+                      r.out)
         self.assertIn("riskProbes: not probed - the request cannot meet a condition of the mapping: "
-                      "GET /api/fmt-neg [produces !application/json] (no matching handler (IllegalStateException)); "
-                      "GET /api/fmt-neg [produces !text/plain] (no matching handler (IllegalStateException))", r.out)
+                      "GET /api/fmt-conflict [produces !*/*] (no matching handler (IllegalStateException))",
+                      r.out)
         # over all the code: risk-debt.txt keeps route() without spaces so risk_map.py --baseline accepts it
         self.over_all_the_code(False)
         debt = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/report/risk-debt.txt")).splitlines()
         self.assertIn("risk-storage\tGET\t/api/fmt", debt)
+        self.assertIn("risk-storage\tGET\t/api/fmt-neg", debt)
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
         self.assertEqual(owner.code, 0, owner.out)
         self.assertIn("\nrisk-storage\tGET\t/api/fmt\n", kit.read(os.path.join(self.lab, BASELINE)))
+        self.assertIn("\nrisk-storage\tGET\t/api/fmt-neg\n", kit.read(os.path.join(self.lab, BASELINE)))
         self.commit("baseline includes produces endpoint")
         self.probes(True, "-Pgauntlet.scope=all")
+
+    def test_router_function_handler_mapping_order_is_checked_before_probing(self):
+        # 5.1.0 review #4863534386: a higher-priority RouterFunction intercepting a boundary value or the correct
+        # request must be detected through all HandlerMappings in DispatcherServlet order
+        hybrid_path = "src/main/java/com/example/service/hybrid/HybridController.java"
+        hybrid = """package com.example.service.hybrid;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.function.RequestPredicates;
+import org.springframework.web.servlet.function.RouterFunction;
+import org.springframework.web.servlet.function.RouterFunctions;
+import org.springframework.web.servlet.function.ServerResponse;
+
+@RestController
+class HybridController {
+    @GetMapping("/api/hybrid")
+    String hybrid(@RequestParam(defaultValue = "1") int p) {
+        return "ctrl:" + p;
+    }
+
+    @GetMapping("/api/captured-fn")
+    String captured() {
+        return "ctrl";
+    }
+
+    @Configuration
+    static class Routes {
+        @Bean
+        RouterFunction<ServerResponse> hybridRoutes() {
+            return RouterFunctions.route()
+                    .GET("/api/hybrid", RequestPredicates.param("p", String.valueOf(Integer.MIN_VALUE)),
+                            req -> {
+                                throw new IllegalStateException("router function boom");
+                            })
+                    .GET("/api/captured-fn", req -> ServerResponse.ok().body("from-fn"))
+                    .build();
+        }
+    }
+}
+"""
+        self.service()
+        self.file(hybrid_path, hybrid)
+        self.commit("hybrid controller with RouterFunction")
+        r = self.probes(True)
+        self.assertNotIn("router function boom", r.out)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertIn("riskProbes: not probed - the request cannot meet a condition of the mapping: "
+                      "GET /api/captured-fn (routes to ", r.out)
+
+    def test_typed_list_and_dto_list_repeat_fixture_element_on_size_boundary(self):
+        # 5.1.0 review #4863534402: typed List<String> body and DTO list field must repeat the valid element sample
+        # from RiskProbeFixtures so element validation passes and size limits are actually reached
+        batch_path = "src/main/java/com/example/service/batch/BatchController.java"
+        batch = """package com.example.service.batch;
+
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+class BatchController {
+    record Batch(List<String> codes) {
+    }
+
+    @PostMapping("/api/typed-list")
+    String typedList(@RequestBody List<String> codes) {
+        check(codes);
+        return "ok";
+    }
+
+    @PostMapping("/api/typed-batch")
+    String typedBatch(@RequestBody Batch batch) {
+        check(batch.codes());
+        return "ok";
+    }
+
+    private static void check(List<String> codes) {
+        if (codes == null || codes.stream().anyMatch(c -> !"ok".equals(c))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid item");
+        }
+        if (codes.size() > 100) {
+            throw new IllegalStateException("batch too large: " + codes.size());
+        }
+    }
+}
+"""
+        fixtures = ('path.endsWith("/typed-list") ? "[\\"ok\\"]" : '
+                    'path.endsWith("/typed-batch") ? "{\\"codes\\": [\\"ok\\"]}" : null')
+        self.service()
+        self.file(batch_path, batch)
+        self.file(TAG_FIXTURES_PATH, TAG_FIXTURES % fixtures)
+        self.commit("typed list and dto list with element validation")
+        r = self.probes(False)
+        self.assertIn("  risk-storage POST /api/typed-list body=10000 elements - 500 IllegalStateException", r.out)
+        self.assertIn("  risk-storage POST /api/typed-batch codes=10000 elements - 500 IllegalStateException", r.out)
 
     def test_untyped_request_body_probes_root_array_and_scalar_boundaries(self):
         # 5.1.0 review #4861377033: @RequestBody Object with a JSON array or scalar root from RiskProbeFixtures must

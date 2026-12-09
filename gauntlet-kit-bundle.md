@@ -127,15 +127,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4486 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
-- `gauntlet/risk/probe/Endpoints.java` (10941 байт)
+- `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
-- `gauntlet/risk/probe/Prober.java` (16869 байт)
+- `gauntlet/risk/probe/Prober.java` (17566 байт)
 - `gauntlet/risk/probe/Report.java` (11887 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
-- `gauntlet/risk/probe/Shapes.java` (21627 байт)
+- `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23542 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
@@ -27345,11 +27345,13 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
@@ -27359,13 +27361,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.mvc.condition.MediaTypeExpression;
 import org.springframework.web.servlet.mvc.condition.NameValueExpression;
 import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 /** The endpoints of the application's own controllers (RequestMappingHandlerMapping) and the scope of the probe. */
 final class Endpoints {
+    private static final List<MediaType> DEFAULT_MEDIA_TYPES = List.of(
+            MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.TEXT_HTML,
+            MediaType.APPLICATION_XML, MediaType.APPLICATION_OCTET_STREAM);
 
     /**
      * One HTTP method and one path pattern of a mapping of a controller method: a handler of the same route with other
@@ -27388,17 +27396,42 @@ final class Endpoints {
     }
 
     /** The RequestMappingHandlerMapping beans of the context in Spring MVC dispatch order. */
-    static List<RequestMappingHandlerMapping> mappings(ApplicationContext context) {
+    static List<RequestMappingHandlerMapping> requestMappings(ApplicationContext context) {
         List<RequestMappingHandlerMapping> mappings = new ArrayList<>(
-                context.getBeansOfType(RequestMappingHandlerMapping.class).values());
+                BeanFactoryUtils.beansOfTypeIncludingAncestors(context, RequestMappingHandlerMapping.class, true, false)
+                        .values());
         AnnotationAwareOrderComparator.sort(mappings);
         return mappings;
+    }
+
+    /** Every HandlerMapping of the context in DispatcherServlet dispatch order (including RouterFunctionMapping). */
+    static List<HandlerMapping> handlerMappings(ApplicationContext context) {
+        List<HandlerMapping> mappings = new ArrayList<>(
+                BeanFactoryUtils.beansOfTypeIncludingAncestors(context, HandlerMapping.class, true, false).values());
+        AnnotationAwareOrderComparator.sort(mappings);
+        return mappings;
+    }
+
+    /** Every concrete MediaType mentioned in produces expressions of the context (including negated ones). */
+    static List<MediaType> contextMediaTypes(ApplicationContext context) {
+        Set<MediaType> found = new LinkedHashSet<>();
+        for (RequestMappingHandlerMapping mapping : requestMappings(context)) {
+            for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+                for (MediaTypeExpression expression : info.getProducesCondition().getExpressions()) {
+                    MediaType type = expression.getMediaType();
+                    if (!type.isWildcardType() && !type.isWildcardSubtype()) {
+                        found.add(type);
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(found);
     }
 
     /** Every endpoint of the application's controllers, ordered by its label. */
     static List<Endpoint> all(ApplicationContext context) {
         Map<String, Endpoint> found = new TreeMap<>();
-        for (RequestMappingHandlerMapping mapping : mappings(context)) {
+        for (RequestMappingHandlerMapping mapping : requestMappings(context)) {
             for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mapping.getHandlerMethods().entrySet()) {
                 HandlerMethod handler = entry.getValue();
                 if (framework(handler.getBeanType())) {
@@ -27430,21 +27463,35 @@ final class Endpoints {
     }
 
     /**
-     * The positive media types of the mapping's produces condition, concrete ones before wildcards: used to form the
-     * Accept header when the mapping does not fix Accept explicitly.
+     * Ordered concrete Accept candidates for an endpoint: its own concrete producible types, concrete expansions of
+     * its wildcard producible types, concrete types declared across the context (covering negated and vendor types),
+     * and standard defaults.
      */
-    static List<MediaType> acceptable(Endpoint endpoint) {
-        List<MediaType> concrete = new ArrayList<>();
+    static List<MediaType> acceptable(Endpoint endpoint, List<MediaType> contextTypes) {
+        Set<MediaType> candidates = new LinkedHashSet<>();
         List<MediaType> wildcards = new ArrayList<>();
         for (MediaType mediaType : endpoint.info().getProducesCondition().getProducibleMediaTypes()) {
             if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {
                 wildcards.add(mediaType);
             } else {
-                concrete.add(mediaType);
+                candidates.add(mediaType);
             }
         }
-        concrete.addAll(wildcards);
-        return concrete;
+        for (MediaType wildcard : wildcards) {
+            for (MediaType known : DEFAULT_MEDIA_TYPES) {
+                if (wildcard.includes(known)) {
+                    candidates.add(known);
+                }
+            }
+            for (MediaType known : contextTypes) {
+                if (wildcard.includes(known)) {
+                    candidates.add(known);
+                }
+            }
+        }
+        candidates.addAll(contextTypes);
+        candidates.addAll(DEFAULT_MEDIA_TYPES);
+        return new ArrayList<>(candidates);
     }
 
     /**
@@ -27468,16 +27515,18 @@ final class Endpoints {
 
     /**
      * Why the built request does not select this endpoint's handler in Spring MVC: first its own mapping conditions,
-     * then which HandlerMethod RequestMappingHandlerMapping actually picks for the request (so a boundary value or
-     * negated condition intercepted by another handler is caught before MockMvc invokes it).
+     * then which handler DispatcherServlet's ordered HandlerMappings actually pick for the request (so a boundary
+     * value or negated condition intercepted by another controller or RouterFunction is caught before MockMvc runs).
      */
-    static String mismatch(Endpoint endpoint, List<RequestMappingHandlerMapping> mappings,
-            MockHttpServletRequest request) {
+    static String mismatch(Endpoint endpoint, List<HandlerMapping> mappings, MockHttpServletRequest request) {
         String unmet = unmet(endpoint, request);
         if (unmet != null) {
             return unmet;
         }
-        for (RequestMappingHandlerMapping mapping : mappings) {
+        if (!ServletRequestPathUtils.hasCachedPath(request)) {
+            ServletRequestPathUtils.parseAndCache(request);
+        }
+        for (HandlerMapping mapping : mappings) {
             HandlerExecutionChain chain;
             try {
                 chain = mapping.getHandler(request);
@@ -27487,13 +27536,15 @@ final class Endpoints {
             if (chain == null) {
                 continue;
             }
-            if (chain.getHandler() instanceof HandlerMethod selected) {
+            Object handler = chain.getHandler();
+            if (handler instanceof HandlerMethod selected) {
                 if (sameHandler(selected, endpoint.handler())) {
                     return null;
                 }
                 return "routes to " + selected.getBeanType().getSimpleName() + "#" + selected.getMethod().getName();
             }
-            return "routes to " + chain.getHandler().getClass().getSimpleName();
+            String name = handler.getClass().getSimpleName();
+            return "routes to " + (name.isEmpty() ? handler.getClass().getName() : name);
         }
         return "no matching handler";
     }
@@ -28166,7 +28217,7 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
@@ -28220,7 +28271,8 @@ final class Prober {
 
     private final MockMvc mvc;
     private final WebApplicationContext context;
-    private final List<RequestMappingHandlerMapping> mappings;
+    private final List<HandlerMapping> mappings;
+    private final List<MediaType> contextMediaTypes;
     private final Fixtures fixtures;
     private final RequestThreads threads;
     private final long budget;
@@ -28232,7 +28284,8 @@ final class Prober {
             throws NoSuchMethodException {
         this.mvc = mvc;
         this.context = context;
-        this.mappings = Endpoints.mappings(context);
+        this.mappings = Endpoints.handlerMappings(context);
+        this.contextMediaTypes = Endpoints.contextMediaTypes(context);
         this.fixtures = fixtures;
         this.threads = RequestThreads.of(Thread.currentThread().getContextClassLoader());
         this.budget = limits.budgetMs();
@@ -28306,7 +28359,7 @@ final class Prober {
         }
         if (shape.body() != null) {
             parts.addAll(given && Shapes.untyped(shape.body()) ? Shapes.documentParts(correct.body(), List.of())
-                    : Shapes.bodyParts(shape.body()));
+                    : Shapes.bodyParts(shape.body(), given ? correct.body() : null));
         }
         for (boolean costly : new boolean[] {false, true}) {
             for (Part part : parts) {
@@ -28334,24 +28387,30 @@ final class Prober {
     }
 
     /**
-     * Picks a concrete Accept media type from the endpoint's produces condition that routes the correct request to
-     * this endpoint (unless Accept is already fixed by an explicit headers condition).
+     * Picks a concrete Accept media type that routes the correct request to this endpoint (handling positive, wildcard,
+     * negated and shadowed produces conditions), unless Accept is already fixed by an explicit headers condition.
      */
     private MediaType chooseAccept(Endpoint endpoint, Request correct) {
         Map<String, String> headers = Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions());
-        if (headers.keySet().stream().anyMatch("Accept"::equalsIgnoreCase)) {
+        boolean acceptRequired = false;
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            if ("Accept".equalsIgnoreCase(header.getKey())) {
+                if (header.getValue() != null) {
+                    return null;
+                }
+                acceptRequired = true;
+            }
+        }
+        if (!acceptRequired && endpoint.info().getProducesCondition().isEmpty()
+                && Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, null)) == null) {
             return null;
         }
-        List<MediaType> candidates = Endpoints.acceptable(endpoint);
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        for (MediaType candidate : candidates) {
+        for (MediaType candidate : Endpoints.acceptable(endpoint, contextMediaTypes)) {
             if (Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, candidate)) == null) {
                 return candidate;
             }
         }
-        return candidates.get(0);
+        return null;
     }
 
     private MockHttpServletRequest buildRequest(Endpoint endpoint, Request request, MediaType accept) {
@@ -28451,8 +28510,15 @@ final class Prober {
     private static MockHttpServletRequestBuilder builder(Endpoint endpoint, Request request, MediaType accept) {
         var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
         request.parameters().forEach(builder::param);
-        Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions())
-                .forEach((name, value) -> builder.header(name, value == null ? "probe" : value));
+        Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions()).forEach((name, value) -> {
+            if ("Accept".equalsIgnoreCase(name) && value == null) {
+                if (accept == null) {
+                    builder.accept(MediaType.ALL);
+                }
+            } else {
+                builder.header(name, value == null ? "probe" : value);
+            }
+        });
         if (accept != null) {
             builder.accept(accept);
         }
@@ -29030,6 +29096,28 @@ final class Shapes {
             parts.add(new Part(List.of(), type, false));
         }
         return parts;
+    }
+
+    /** The fields of a body type, enriching collection parts with a non-null element sample from the fixture body. */
+    static List<Part> bodyParts(Type type, Object document) {
+        List<Part> rawParts = bodyParts(type);
+        if (document == null) {
+            return rawParts;
+        }
+        List<Part> enriched = new ArrayList<>(rawParts.size());
+        for (Part part : rawParts) {
+            Object sample = kind(raw(part.type())) == Kind.COLLECTION ? sampleAt(document, part.path()) : part.sample();
+            enriched.add(sample == part.sample() ? part : new Part(part.path(), part.type(), part.parameter(), sample));
+        }
+        return enriched;
+    }
+
+    private static Object sampleAt(Object document, List<String> path) {
+        Object at = document;
+        for (String key : path) {
+            at = at instanceof Map<?, ?> map ? map.get(key) : null;
+        }
+        return at instanceof List<?> list && !list.isEmpty() && list.get(0) != null ? list.get(0) : null;
     }
 
     /**

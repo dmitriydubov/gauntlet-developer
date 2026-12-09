@@ -5579,4 +5579,29 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   чтение и запись временного файла ведутся с `newline=""`, сохраняя исходные `\r\n`/`\n` каждой оставшейся строки
   байт-в-байт. Тест — `TheOwnerPrunesTheList.test_prune_preserves_crlf_line_endings_of_kept_lines` в
   `test_risk_baseline.py`.
+- **5.1.53. Учёт порядка всех `HandlerMapping` контекста при выборе обработчика `riskProbes` (ревью PR #35, замечание
+  4863534386).** `Endpoints.mappings` просматривала только `RequestMappingHandlerMapping`, не видя более приоритетные
+  `RouterFunctionMapping` (порядок `-1` перед `0`) и другие `HandlerMapping`, из-за чего перехваченный функциональным
+  маршрутом 500 приписывался аннотированному контроллеру. Теперь `Endpoints.requestMappings` используется для сбора
+  методов контроллеров, а `Endpoints.handlerMappings` — все `HandlerMapping` контекста в порядке
+  `AnnotationAwareOrderComparator` (как в `DispatcherServlet`) — для `Endpoints.mismatch`; перед `getHandler` кэшируется
+  `RequestPath` через `ServletRequestPathUtils.parseAndCache` (требование Spring MVC 6/7 для `RouterFunctionMapping`),
+  причём каждый вызов получает свежий `MockHttpServletRequest`. Тест —
+  `ProbesOfAService.test_router_function_handler_mapping_order_is_checked_before_probing` в `test_risk_probes.py`.
+- **5.1.54. Достижимые варианты `Accept` при отрицательном, масочном или затенённом `produces` (ревью PR #35, замечание
+  4863534397).** Для маршрутов с `!application/json` и `!text/plain` `getProducibleMediaTypes()` пуст, без `Accept` оба
+  конфликтовали и попадали в `not probed`, хотя конкретные `Accept: text/plain` и `Accept: application/json` однозначно
+  выбирают оба метода. Теперь `Endpoints.acceptable` строит упорядоченный список конкретных `MediaType` (собственные
+  конкретные типы → расширения масок → конкретные типы из выражений `produces` всего контекста, включая отрицательные и
+  вендорные → стандартный перечень), а `Prober.chooseAccept` перебирает его через `Endpoints.mismatch` (сохраняя явный
+  `Accept=<val>` и не подставляя `"probe"` при `headers="Accept"`), отправляя в `not probed` лишь действительно
+  недостижимые маршруты. Тест —
+  `ProbesOfAService.test_produces_selects_the_matching_handler_and_keeps_route_for_baseline` в `test_risk_probes.py`.
+- **5.1.55. Элементы фикстуры для типизированных коллекций и массивов на границе размера (ревью PR #35, замечание
+  4863534402).** Для `@RequestBody List<String>` или списочного поля типизированного DTO `Shapes.bodyParts` оставляла
+  `Part.sample == null`, и граница `10 000 elements` слала `"probe"`, получая 400 на валидации элемента раньше проверки
+  размера. Теперь `Shapes.bodyParts(Type, Object)` при наличии тела от `RiskProbeFixtures` извлекает по пути `part.path()`
+  ненулевой первый элемент списка `list.get(0)` в `Part.sample` для каждой части вида `COLLECTION` (как корневых
+  `List`/`Set`/массивов, так и вложенных полей DTO), меняя только количество элементов. Тест —
+  `ProbesOfAService.test_typed_list_and_dto_list_repeat_fixture_element_on_size_boundary` в `test_risk_probes.py`.
 

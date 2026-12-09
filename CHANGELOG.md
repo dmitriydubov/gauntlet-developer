@@ -369,6 +369,17 @@
   отклоняя выход за корень до `isdir`; `--metric` лексически сопоставляет `--waivers` с корнем и обходит отслеживаемые
   симлинки строго в дереве `--first`; `read_debt` не режет пути долга, а `build_relative` сохраняет `src/main/...` при
   `module=src` и `module=src/main`.
+- **Движок `riskProbes`: порядок всех `HandlerMapping`, достижимый `Accept` и элементы фикстуры в типизированных списках
+  (`gauntlet/risk/probe/Endpoints.java`, `Prober.java`, `Shapes.java`; ревью PR #35, замечания 4863534386, 4863534397,
+  4863534402):** до правки `Endpoints.mismatch` проверяла только `RequestMappingHandlerMapping` (пропуская более
+  приоритетные `RouterFunctionMapping`), `chooseAccept` не находила `Accept` для отрицательного/масочного/затенённого
+  `produces`, а типизированный `@RequestBody List<String>` или списочное поле DTO на границе `10 000 elements` слали
+  `"probe"` вместо элемента фикстуры. Теперь `Endpoints.handlerMappings` собирает все `HandlerMapping` контекста в
+  порядке `AnnotationAwareOrderComparator` и кэширует `RequestPath` через `ServletRequestPathUtils.parseAndCache` до
+  `getHandler`; `Endpoints.acceptable` и `Prober.chooseAccept` подбирают конкретный `Accept` из собственных типов,
+  расширений масок, типов контекста (включая отрицательные выражения) и стандартного перечня с проверкой через
+  `Endpoints.mismatch`; `Shapes.bodyParts(Type, Object)` берёт образец элемента из корректного тела `RiskProbeFixtures`
+  для корневых и вложенных типизированных коллекций и массивов.
 
 ### Размеры затронутых файлов бандла
 
@@ -396,15 +407,15 @@
 | `gauntlet/prompts/review.md` | 4376 | 6344 |
 | `gauntlet/prompts/task-card.md` | 3677 | 4486 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
-| `gauntlet/risk/probe/Endpoints.java` | — | 10941 |
+| `gauntlet/risk/probe/Endpoints.java` | — | 13618 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9953 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
-| `gauntlet/risk/probe/Prober.java` | — | 16869 |
+| `gauntlet/risk/probe/Prober.java` | — | 17566 |
 | `gauntlet/risk/probe/Report.java` | — | 11887 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 4334 |
-| `gauntlet/risk/probe/Shapes.java` | — | 21627 |
+| `gauntlet/risk/probe/Shapes.java` | — | 22639 |
 | `gauntlet/risks.md` | — | 23542 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |

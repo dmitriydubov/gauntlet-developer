@@ -122,7 +122,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (301280 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
-- `gauntlet/hooks/stop_gate.py` (117236 байт)
+- `gauntlet/hooks/stop_gate.py` (118472 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (6113 байт)
 - `gauntlet/prompts/task-card.md` (4338 байт)
@@ -23763,7 +23763,8 @@ SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest
 MODULES = []
 WATCHED = list(BUILD_FILES) + ["gauntlet"]
 INPUT_KEYS = ["acceptance.inputs", "test.inputs"]   # files the tests read outside the source sets
-INPUTS = []          # those files, relative to the repository root: watched even when missing
+WAIVERS_KEY, WAIVERS_DEFAULT = "risk.waivers", "risk-waivers.txt"   # the waivers riskCensus reads (risks.gradle)
+INPUTS = []          # those files and the waivers, relative to the repository root: watched even when missing
 LOCK_WAIT_S = 1500
 REPORT_DIRS = ["build/test-results", "build/reports"]   # newer files here = the agent ran Gradle itself
 INTERESTING = re.compile(
@@ -24793,8 +24794,7 @@ def resolve_cli_context(module_arg=None):
 def module_watched(module):
     props = module_properties(module) if MODULES else properties()
     paths = [under(module, p) for p in BUILD_FILES] + ["gauntlet"]
-    inputs = [under(module, p) for p in test_inputs(props)]
-    return existing(paths) + inputs
+    return existing(paths) + build_inputs(module, props)
 
 
 def module_files(module):
@@ -25861,6 +25861,19 @@ def test_inputs(props):
     return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
 
 
+def build_inputs(module, props):
+    """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
+    read (INPUT_KEYS) and the waivers file of riskCensus - a waiver closes a trigger. A change to one, its creation or
+    its removal, is a code change. The waivers file is risk.waivers of the build's settings, relative to the build as
+    risks.gradle reads it (risk-waivers.txt when unset); a path outside the repository is no input here."""
+    inputs = [under(module, p) for p in test_inputs(props)]
+    waivers = os.path.normpath(os.path.join(module, props.get(WAIVERS_KEY, "").strip() or WAIVERS_DEFAULT))
+    waivers = waivers.replace(os.sep, "/")
+    if not os.path.isabs(waivers) and waivers != ".." and not waivers.startswith("../"):
+        inputs.append(waivers)
+    return list(dict.fromkeys(inputs))
+
+
 def module_dirs(value):
     """The module list as CI reads it: comma-separated, every entry stripped of blanks and slashes and read as a
     path - ./core, core/. and core/ are core, . and ./ the build at the repository root. Git names a changed
@@ -25885,9 +25898,9 @@ def configure_module():
     if MODULES:
         WATCHED = [under(m, p) for m in MODULES for p in BUILD_FILES] + ["gauntlet"]
         REPORT_DIRS = [under(m, p) for m in MODULES for p in REPORT_DIRS]
-        INPUTS = [under(m, p) for m in MODULES for p in test_inputs(module_properties(m))]
+        INPUTS = list(dict.fromkeys(p for m in MODULES for p in build_inputs(m, module_properties(m))))
     else:
-        INPUTS = test_inputs(properties())
+        INPUTS = build_inputs(".", properties())
 
 
 def watched():
@@ -25903,7 +25916,10 @@ def affected_modules(changed):
     if not MODULES:
         return ["."]
     touched, shared = set(), False
+    inputs = {m: build_inputs(m, module_properties(m)) for m in MODULES}
     for p in changed:
+        # a build input outside the module's directory (risk.waivers=../risk-waivers.txt) touches the builds that read it
+        touched.update(m for m in MODULES if p in inputs[m])
         # Longest (most specific) prefix wins: with module=core,core/adapter a change inside core/adapter
         # belongs to the nested build, not the parent core - the first match depended on module order.
         # A root build listed beside modules ('.') owns what no module owns, except the gauntlet's own files.

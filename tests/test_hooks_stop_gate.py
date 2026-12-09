@@ -1207,6 +1207,73 @@ class LoggedGreenStamp(StampCase):
 
 
 
+class RiskWaiversAreAnInput(StampCase):
+    """5.1.0, contract 18.2: a waiver closes a trigger of riskCensus, so the Stop hook watches the waivers file of each
+    guarded build like a test input - risk.waivers of the build, risk-waivers.txt of the build directory by default,
+    and when it is missing too. Creating, editing or deleting it changes the fingerprint: the green run of the tree
+    before is not taken, and the Stop hook runs the gate again."""
+
+    WAIVER = "risk-time src/main/java/x/Order.java:1 # the stamp only labels a log line\n"
+
+    def verify(self, p, module):
+        log = os.path.join(self.tmp.name, f"gauntletFast-{module or 'root'}.log")      # the log of self.logged
+        args = ["--verify-green", "gauntletFast", "--log", log]
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"
+        return subprocess.run([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+                              cwd=p.path(""), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+
+    def assert_the_gate_ran(self, p, before):
+        self.assertIn("gauntletFast", [call.split()[0] for call in self.calls(p)[before:]], self.calls(p))
+
+    def assert_each_change_of_the_waivers_runs_the_gate(self, p, waivers, module=None):
+        for change, edit in (("created", lambda: kit.write(waivers, self.WAIVER)),
+                             ("edited", lambda: kit.write(waivers, self.WAIVER.replace("log line", "trace line"))),
+                             ("deleted", lambda: os.remove(waivers))):
+            with self.subTest(waivers=change):
+                self.assertEqual(self.logged(p, "gauntletFast", module=module).returncode, 0)
+                r = self.verify(p, module)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                edit()
+                r = self.verify(p, module)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)        # the green run before is not taken
+                before = len(self.calls(p))
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assert_the_gate_ran(p, before)                             # the Stop hook runs it again
+
+    def test_the_waivers_of_the_build_at_the_root(self):
+        p = self.project()
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"))
+
+    def test_the_waivers_of_a_module_and_its_own_risk_waivers(self):
+        p = self.project(module="core")
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"), module="core")
+        # risk.waivers of the module's settings names another file: that one is the input, the default is not
+        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"), "risk.waivers=config/waivers.txt\n")
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("config/waivers.txt"), module="core")
+        self.assertEqual(self.logged(p, "gauntletFast", module="core").returncode, 0)
+        kit.write(p.path("risk-waivers.txt"), self.WAIVER)
+        r = self.verify(p, "core")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_waivers_file_outside_the_module_directory_is_the_input_of_that_module(self):
+        p = Project(self.tmp.name, module="core")
+        p.gradlew(green_gradlew(":"))
+        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"),
+                  "risk.waivers=../shared-waivers.txt\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "shared waivers")
+        p.hook({"session_id": "s2", "hook_event_name": "SessionStart"}, "--record-start")
+        # the only change of the session: the shared file the module reads
+        kit.write(os.path.join(p.root, "shared-waivers.txt"), self.WAIVER)
+        before = len(self.calls(p))
+        r = p.hook({"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False},
+                   "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assert_the_gate_ran(p, before)
+
+
 def project_gradlew():
     """Like green_gradlew, for a task path too: `:sub:gauntletFast` prints the gate tasks of the project `:sub:`."""
     gate = kit.stop_gate()

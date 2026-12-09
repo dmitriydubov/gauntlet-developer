@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (18339 байт)
+- `gauntlet/gradle/risks.gradle` (19049 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -11345,6 +11345,12 @@ def skipBecause = { Task task, String reason ->
     kitSkipped << task.name
     skippedByTheKit(task, reason)
 }
+// What a task left on disk is this build's only when the task ran in it, or found its outputs UP-TO-DATE or FROM-CACHE
+// on these very inputs. Skipped (by the kit, by the build) or NO-SOURCE, the records, the execution data and the report
+// on disk are an earlier run's: a deleted scenario or test class would still close its lines with them.
+def ranInThisBuild = { Task task ->
+    task.state.executed && (!task.state.skipped || task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])
+}
 
 // javac of the gate JDK, with its arguments in a file: the test runtime classpath of a Spring Boot project outgrows
 // the command line of Windows
@@ -11443,7 +11449,11 @@ tasks.register('riskAcceptanceTest', Test) {
     }
 }
 
-def riskExecutionData = { -> riskTestTasks.collect { tasks.getByName(it).extensions.getByType(JacocoTaskExtension).destinationFile } }
+// the execution data of the risk-* test tasks that ran in this build (ranInThisBuild), none of an earlier run's
+def riskExecutionData = { ->
+    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }
+            .collect { it.extensions.getByType(JacocoTaskExtension).destinationFile }
+}
 tasks.register('riskCoverage', JacocoReport) {
     group = 'gauntlet'
     description = 'JaCoCo XML of the risk-* tests alone: the lines riskCensus finds executed.'
@@ -11473,24 +11483,24 @@ tasks.register('riskCensus', Exec) {
                 '--out', new File(riskDir, 'risk-map.json').absolutePath,
                 '--report', new File(riskDir, 'risk-census.md').absolutePath,
                 '--waivers', file(setting('risk.waivers', 'risk-waivers.txt')).absolutePath
-        // The records on disk are this build's only when the test task is part of it and ran (or is UP-TO-DATE on
-        // these very inputs); left out with -x or skipped by the build itself, they are an earlier run's.
+        // The records and the JaCoCo report on disk are this build's only when their task ran in it (ranInThisBuild);
+        // left out with -x, skipped or NO-SOURCE, they are an earlier run's. NO-SOURCE - no test class to run - is no
+        // result of that task, and the census goes on to the scenarios and the waivers.
         riskTestTasks.each { name ->
             def task = tasks.getByName(name)
             if (!gradle.taskGraph.hasTask(task)) {
                 throw new GradleException("gauntlet: riskCensus judges the risk-* tests of this build, and ${task.path} " +
                         "is not part of it (left out with -x, or by the build itself): run them together.")
             }
-            def outcome = task.state.skipped ? task.state.skipMessage : null
-            if (outcome in [null, 'UP-TO-DATE', 'FROM-CACHE']) {
+            if (ranInThisBuild(task)) {
                 args '--results', riskRecords(name).absolutePath
-            } else if (!(name in kitSkipped)) {
-                throw new GradleException("gauntlet: ${task.path} did not run (${outcome}) - the build skipped it " +
-                        "(enabled = false, an onlyIf of its own), so which risk-* tests pass is unknown. Remove that " +
-                        "setting.")
+            } else if (!(name in kitSkipped) && !task.state.noSource) {
+                throw new GradleException("gauntlet: ${task.path} did not run (${task.state.skipMessage}) - the build " +
+                        "skipped it (enabled = false, an onlyIf of its own), so which risk-* tests pass is unknown. " +
+                        "Remove that setting.")
             }
         }
-        if (!tasks.getByName('riskCoverage').state.skipped) {
+        if (ranInThisBuild(tasks.getByName('riskCoverage'))) {
             args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
         }
     }

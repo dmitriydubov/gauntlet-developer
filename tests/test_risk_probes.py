@@ -11,7 +11,7 @@ import time
 import unittest
 
 import kit
-from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION
+from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION, census_lines
 from test_risk_map import Case
 
 APP = """
@@ -477,6 +477,21 @@ class ProbesOfAService(GradleCase):
         self.assert_build(r, ok)
         return r
 
+    def twice(self, ok, *tasks):
+        """The tasks, and once more without a change: the census gives the same verdict (contract 18.1). ok None: the
+        build's outcome is not the census's alone (gauntletFast of a lab red on other gates by design)."""
+        r = self.gradle(*tasks)
+        again = self.gradle(*tasks)
+        if ok is not None:
+            self.assert_build(r, ok)
+            self.assert_build(again, ok)
+        self.assertTrue(census_lines(r.out), r.out[-4000:])
+        self.assertEqual(census_lines(again.out), census_lines(r.out), again.out[-4000:])
+        return r
+
+    def over_all_the_code(self, ok):
+        return self.twice(ok, "riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+
     def test_a_decimal_into_a_numeric_column_is_probed_up_to_the_write_of_the_endpoints_the_change_touched(self):
         self.service(credits=NO_CHECK)
         # without RiskProbeFixtures the account of a random UUID does not exist: no write, and the output says so
@@ -501,7 +516,7 @@ class ProbesOfAService(GradleCase):
         self.assertIn(f"| `risk-storage` | {CREDITS_PATH} | amount=a number of 66 integer digits | 500", report)
         # the limit check before the write: 422, and the gate is green
         self.credits(CHECK)
-        r = self.gradle("gauntletFast", "--continue")
+        r = self.twice(None, "gauntletFast", "--continue")
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx")
         self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
         self.assertNotIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
@@ -576,8 +591,7 @@ class ProbesOfAService(GradleCase):
         self.service(credits=CHECK)
         self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
         self.commit("fixtures")
-        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
-        self.assert_build(r, False)
+        r = self.over_all_the_code(False)
         self.assertIn(PLANS_FINDING, r.out)
         self.assertIn(f"riskCensus: the debt of the old code goes into the owner's baseline {BASELINE}", r.out)
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
@@ -588,8 +602,7 @@ class ProbesOfAService(GradleCase):
         # an entry that names no finding of the run: a warning with the owner's command of this build, not a failure
         kit.write(os.path.join(self.lab, BASELINE), listed + "risk-storage POST /api/gone\n")
         self.commit("the owner's baseline")
-        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
-        self.assert_build(r, True)
+        r = self.over_all_the_code(True)
         self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\); \d+ finding\(s\), each in the "
                                 r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
         self.assertRegex(r.out, r"(?m)^riskProbes: warning - gauntlet/config/risk-baseline\.txt:\d+ names no finding of "
@@ -605,8 +618,7 @@ class ProbesOfAService(GradleCase):
         r = self.probes(False)
         self.assertIn(PLANS_FINDING, r.out)
         self.assertNotIn("baseline", r.out)
-        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
-        self.assert_build(r, True)
+        r = self.over_all_the_code(True)
         # a finding outside the list is red over all the code, the listed one stays debt
         self.credits(NO_CHECK)
         r = self.probes(False, "-Pgauntlet.scope=all")

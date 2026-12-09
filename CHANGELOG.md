@@ -182,6 +182,14 @@
   файл — 21 594 байт при прежнем лимите 21 600. По разделу 8.4 `clean_kit.py` берёт `gauntlet/config/risks.properties`
   и `gauntlet/config/risk-baseline.txt` из прежнего бандла как шаблоны без ключей и записей (прежний бандл до 5.1 —
   из бандла 5.1.0). Шапка бандла называет ядром правил `gauntlet/PROCESS.md`, а не `gauntlet/CLAUDE.md`.
+- **Перепись судит только задачи этой сборки (`gauntlet/gradle/risks.gradle`; контракт, раздел 18.1):** до правки
+  повторный `riskCensus` без правок был красным: `riskCoverage` в состоянии UP-TO-DATE считалась пропущенной, и
+  перепись шла без покрытия. Отчёт JaCoCo при этом собирался из всех файлов `.exec` на диске, и данные удалённого
+  сценария или теста закрывали строку. Теперь результаты тестов (`--results`) и данные JaCoCo берутся только у задач,
+  которые выполнились в этой сборке или нашли свои выходы UP-TO-DATE или FROM-CACHE; отчёт покрытия (`--coverage`) —
+  при таком же исходе `riskCoverage`. Задача без исходников (NO-SOURCE, например сборка без `src/test`) даёт ноль
+  результатов, и перепись продолжает по сценариям и отказам. Повтор без правок даёт тот же вердикт; каждый
+  e2e-сценарий переписи проверяет это повторным прогоном.
 
 ### Размеры затронутых файлов бандла
 
@@ -200,7 +208,7 @@
 | `gauntlet/config/risk-baseline.txt` | — | 789 |
 | `gauntlet/config/risks.properties` | — | 1965 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
-| `gauntlet/gradle/risks.gradle` | — | 18339 |
+| `gauntlet/gradle/risks.gradle` | — | 19049 |
 | `gauntlet/hooks/guard.py` | 297357 | 299506 |
 | `gauntlet/hooks/selftest.py` | 298337 | 301280 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 117236 |

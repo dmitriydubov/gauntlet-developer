@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (160086 байт)
+- `gauntlet/tools/risk_map.py` (165310 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47929,16 +47929,6 @@ def changed_lines(project, base, head=None):
             and scanned(p.rel(path))}
 
 
-def deleted_java(project, base, head=None):
-    """The build-relative paths of the Java files the change deletes; a renamed file is not deleted."""
-    p = project
-    rng = [base, head] if head else [base]
-    out = git(p.root, "diff", "-M", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", *rng, "--",
-              p.repo_path(JAVA_ROOT.rstrip("/"))) or ""
-    return sorted(p.rel(path) for path in out.split("\0") if path and (not p.module or path.startswith(p.module + "/"))
-                  and scanned(p.rel(path)))
-
-
 # ------------------------------------------------------------------------------------------------ Java model
 
 def line_starts(text):
@@ -48079,6 +48069,9 @@ def signature_params(sig):
     return [t for t in inner.split(",") if t]
 
 
+JAVA_PRIMITIVES = frozenset({"boolean", "byte", "short", "int", "long", "char", "float", "double"})
+
+
 class JavaFile:
     """Types, methods and type-level statements of one Java source, by brace structure (no type resolution)."""
 
@@ -48093,6 +48086,8 @@ class JavaFile:
         self.imports = {}
         for im in re.finditer(r"(?m)^\s*import\s+(?!static\b)([\w.]+)\.([A-Za-z_$][\w$]*)\s*;", self.masked):
             self.imports[im.group(2)] = f"{im.group(1)}.{im.group(2)}"
+        self.wildcard_imports = tuple(dict.fromkeys(
+            im.group(1) for im in re.finditer(r"(?m)^\s*import\s+(?!static\b)([\w.]+)\.\*\s*;", self.masked)))
         self.types, self.methods, self.statements = [], [], []
         self._chains = None
         self._parse()
@@ -48123,7 +48118,8 @@ class JavaFile:
         if mm and mm.group(1) not in NOT_METHODS and not re.search(r"\bnew\s+[\w$.<>?,\s]*$", h[:mm.start(1)]):
             short_sig, qual_sig = method_signatures(mm.group(1), h[mm.end(1):], self.imports)
             return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header,
-                    "signature": short_sig, "qualified_signature": qual_sig}
+                    "signature": short_sig, "qualified_signature": qual_sig,
+                    "package": self.package, "wildcard_packages": self.wildcard_imports}
         words = re.sub(r"@[\w$.]+(?:\s*\(\))?", " ", flat).split()
         if parent.get("keyword") == "record" and words and words[-1] == parent["name"]:
             return {"kind": "method", "name": "<init>", "hstart": hstart, "type": parent, "header": header}
@@ -48462,6 +48458,12 @@ def trigger(cls, rel, line, label, kind, method=None):
             t["signature"] = method["signature"]
         if method.get("qualified_signature"):
             t["qualified_signature"] = method["qualified_signature"]
+            qparams = signature_params(method["qualified_signature"])
+            if any("." not in split_type(p)[0] and split_type(p)[0] not in JAVA_PRIMITIVES for p in qparams):
+                if method.get("package"):
+                    t["package"] = method["package"]
+                if method.get("wildcard_packages"):
+                    t["wildcard_packages"] = list(method["wildcard_packages"])
         t["range"] = [method["oline"], method["cline"]]
         t["decl"] = [method["hline"], method["cline"]]
     return t
@@ -49298,20 +49300,64 @@ def scan_resource(rel, text, ctx):
 
 # ------------------------------------------------------------------------------------------------ the contract
 
+def match_methods(base_list, head_list):
+    """Pairs base and head non-lambda methods of one type: exact qualified signature, then unambiguous short signature,
+    then unique in-place signature change under the same method name."""
+    base_to_head, head_to_base = {}, {}
+    rem_base = list(base_list)
+    rem_head = list(head_list)
+    h_by_q = {}
+    for m in rem_head:
+        h_by_q.setdefault(m.get("qualified_signature") or m.get("signature") or m["name"], []).append(m)
+    next_base = []
+    for bm in rem_base:
+        q = bm.get("qualified_signature") or bm.get("signature") or bm["name"]
+        bucket = h_by_q.get(q)
+        if bucket:
+            hm = bucket.pop(0)
+            base_to_head[id(bm)] = hm
+            head_to_base[id(hm)] = bm
+        else:
+            next_base.append(bm)
+    rem_base = next_base
+    rem_head = [m for m in rem_head if id(m) not in head_to_base]
+    b_by_s, h_by_s = {}, {}
+    for m in rem_base:
+        b_by_s.setdefault(m.get("signature") or m["name"], []).append(m)
+    for m in rem_head:
+        h_by_s.setdefault(m.get("signature") or m["name"], []).append(m)
+    for sig, bs in b_by_s.items():
+        hs = h_by_s.get(sig, [])
+        if len(bs) == 1 and len(hs) == 1:
+            base_to_head[id(bs[0])] = hs[0]
+            head_to_base[id(hs[0])] = bs[0]
+    rem_base = [m for m in rem_base if id(m) not in base_to_head]
+    rem_head = [m for m in rem_head if id(m) not in head_to_base]
+    b_by_n, h_by_n = {}, {}
+    for m in rem_base:
+        b_by_n.setdefault(m["name"], []).append(m)
+    for m in rem_head:
+        h_by_n.setdefault(m["name"], []).append(m)
+    for name, bs in b_by_n.items():
+        hs = h_by_n.get(name, [])
+        if len(bs) == 1 and len(hs) == 1:
+            base_to_head[id(bs[0])] = hs[0]
+            head_to_base[id(hs[0])] = bs[0]
+    return base_to_head, head_to_base
+
+
 def contract_triggers(project, tree, base, changes, java_files, ctx):
     """risk-contract: a change to what was already in the base - a controller method, a request or response type of
-    the web package, a column of an existing table - and each route of a controller file the change deletes, at its
-    path and line in the base. @JsonProperty is found with the other triggers of a Java file (scan_java)."""
+    the web package, a column of an existing table - and each mapped route whose controller or mapping disappeared
+    between the base and the current tree (including untracked files). @JsonProperty is found in scan_java."""
     found = []
     base_tree = Tree(project, base)
-    deleted = deleted_java(project, base, tree.commit)
-    deleted_set = set(deleted)
     changed_or_old = set(changes) | {project.rel(old) for _, _, old in changes.values() if old}
     base_java = {}
     for rel in base_tree.files():
         if not rel.endswith(".java"):
             continue
-        if rel in java_files and rel not in changed_or_old and rel not in deleted_set:
+        if rel in java_files and rel not in changed_or_old:
             base_java[rel] = java_files[rel]
         else:
             before = base_tree.read(rel)
@@ -49323,34 +49369,76 @@ def contract_triggers(project, tree, base, changes, java_files, ctx):
                      if any(not t["annotation_type"] and ctx["controller"].search(t["header"]) for t in jf.types)}
                     | {jf.package for jf in base_java.values()
                        if any(not t["annotation_type"] and base_ctx["controller"].search(t["header"]) for t in jf.types)})
-    for rel in deleted:
-        found += deleted_routes(rel, base_java.get(rel), base_ctx)
+    head_controllers, head_routes = set(), {}
+    for jf in java_files.values():
+        for t in jf.types:
+            if not t["annotation_type"] and ctx["controller"].search(t["header"]):
+                head_controllers.add(t["binary"])
+                mapped = [m for m in jf.methods if m["type"] is t and ctx["mapping"].search(m.get("header", ""))]
+                head_routes.setdefault(t["binary"], []).extend(mapped)
+    removed_controller_types, removed_routes = set(), set()
+    for base_rel, bf in sorted(base_java.items()):
+        for t in bf.types:
+            if t["annotation_type"] or not base_ctx["controller"].search(t["header"]):
+                continue
+            base_mapped = [m for m in bf.methods if m["type"] is t and base_ctx["mapping"].search(m.get("header", ""))]
+            if not base_mapped:
+                continue
+            if t["binary"] not in head_controllers:
+                removed_controller_types.add((base_rel, t["binary"]))
+                for m in base_mapped:
+                    found.append(trigger("risk-contract", base_rel, m["hline"],
+                                         f"маршрут удалён: {t['simple']}#{m['name']}", DECL))
+            else:
+                b2h, _ = match_methods(base_mapped, head_routes.get(t["binary"], ()))
+                for m in base_mapped:
+                    if id(m) not in b2h:
+                        removed_routes.add((base_rel, t["binary"], (m["hline"], m["cline"])))
+                        found.append(trigger("risk-contract", base_rel, m["hline"],
+                                             f"маршрут удалён: {t['simple']}#{m['name']}", DECL))
     for rel, (added, deleted, old) in sorted(changes.items()):
         jf = java_files.get(rel)
         if jf is None:
             continue
         if jf.package not in web_packages:
             continue
-        bf = base_java.get(project.rel(old) if old else rel)
+        base_rel = project.rel(old) if old else rel
+        bf = base_java.get(base_rel)
         if bf is None:
             continue
         old_types = {t["binary"] for t in bf.types}
-        old_methods = {(m["type"]["binary"], m["name"]) for m in bf.methods if m["name"] != "<lambda>"}
-        new_methods = {(m["type"]["binary"], m["name"]): m for m in jf.methods if m["name"] != "<lambda>"}
         new_types = {t["binary"]: t for t in jf.types}
+        bf_by_type, jf_by_type = {}, {}
+        for bm in bf.methods:
+            if bm["name"] != "<lambda>":
+                bf_by_type.setdefault(bm["type"]["binary"], []).append(bm)
+        for jm in jf.methods:
+            if jm["name"] != "<lambda>":
+                jf_by_type.setdefault(jm["type"]["binary"], []).append(jm)
+        base_to_head, head_to_base = {}, {}
+        for binary, b_list in bf_by_type.items():
+            h_list = jf_by_type.get(binary)
+            if h_list:
+                b2h, h2b = match_methods(b_list, h_list)
+                base_to_head.update(b2h)
+                head_to_base.update(h2b)
         places = [(line, jf.method_at(line), jf.type_at(line)) for line in sorted(added)
                   if line <= len(jf.masked_lines) and jf.masked_lines[line - 1].strip()]
         for old_line, at_line in deleted:
             if old_line <= len(bf.masked_lines) and bf.masked_lines[old_line - 1].strip():
                 om, ot = bf.method_at(old_line), bf.type_at(old_line)
-                places.append((at_line, om and new_methods.get((om["type"]["binary"], om["name"])),
-                               ot and new_types.get(ot["binary"])))
+                if ot is not None and (base_rel, ot["binary"]) in removed_controller_types:
+                    continue
+                if om is not None and (base_rel, om["type"]["binary"], (om["hline"], om["cline"])) in removed_routes:
+                    continue
+                places.append((at_line, base_to_head.get(id(om)) if om is not None else None,
+                               new_types.get(ot["binary"]) if ot is not None else None))
         seen = set()
         for line, m, t in sorted(places, key=lambda p: p[0]):
             if m is not None and m["name"] != "<lambda>":
-                if (m["type"]["binary"], m["name"]) not in old_methods:
+                if id(m) not in head_to_base:
                     continue
-                key = ("m", m["type"]["binary"], m["name"])
+                key = ("m", m["type"]["binary"], (m["hline"], m["cline"]))
                 label = f"метод {m['type']['simple']}#{m['name']} был в базе"
                 kind, at = METHOD, m
             else:
@@ -49432,23 +49520,6 @@ def build_map(project, base=None, head=None, everything=False):
     ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
     return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
-
-
-def deleted_routes(rel, before, ctx):
-    """risk-contract of a deleted Java file: each mapped method of a controller it held in the base - the route is
-    gone for the clients that call it."""
-    if before is None:
-        return []
-    bf = before if isinstance(before, JavaFile) else JavaFile(before)
-    found = []
-    for t in bf.types:
-        if t["annotation_type"] or not ctx["controller"].search(t["header"]):
-            continue
-        for m in bf.methods:
-            if m["type"] is t and ctx["mapping"].search(m.get("header", "")):
-                found.append(trigger("risk-contract", rel, m["hline"], f"маршрут удалён: {t['simple']}#{m['name']}",
-                                     DECL))
-    return found
 
 
 def mark_overloads(found):
@@ -49599,6 +49670,7 @@ WAIVER_AT = r"[^\s#(]+(?:\([^()#]*\))?"
 WAIVER_LINE = re.compile(r"^(\S+)\s+(" + WAIVER_PATH + r"):(" + WAIVER_AT + r")\s*(?:#\s*(.*?))?\s*$")
 OVERLOADED = "перегруженный метод: укажите строку или сигнатуру"
 AMBIGUOUS_SIGNATURE = "одноимённые методы с одинаковой сигнатурой: укажите строку"
+UNCONFIRMED_QUALIFIER = "квалификатор типа в исходнике не установлен: укажите строку"
 
 
 def read_records(dirs):
@@ -49690,32 +49762,49 @@ def waivers_name(path, project):
     return path if rel.startswith("..") else rel.replace(os.sep, "/")
 
 
-def signature_matches(w, t):
-    """(matches_strictly, matches_ambiguously) for a signature waiver w against trigger t."""
+def signature_match_state(w, t):
+    """(matched, reason) for a signature waiver w against trigger t: reason is None, 'overload', 'line', or 'qualifier'
+    when the waiver names the trigger's method ambiguously or with a qualifier source cannot confirm."""
     if w["at"] != t.get("signature"):
-        return False, False
+        return False, None
     w_params = w.get("sig_params", ())
     t_params = signature_params(t.get("qualified_signature") or t.get("signature", ""))
     if len(w_params) != len(t_params):
-        return False, False
+        return False, None
     ambiguous_pos = set(t.get("ambiguous_params", ()))
     unqualified_at_ambiguous = False
+    unconfirmed_qualifier = False
     for idx, ((_, w_raw), t_raw) in enumerate(zip(w_params, t_params)):
         w_base, _ = split_type(w_raw)
         t_base, _ = split_type(t_raw)
         if "." in w_base:
             if "." in t_base:
                 if w_raw != t_raw:
-                    return False, False
-            elif idx in ambiguous_pos or t.get("ambiguous_short"):
-                return False, False
+                    return False, None
+            else:
+                w_pkg = w_base.rsplit(".", 1)[0]
+                possible = set(t.get("wildcard_packages", ())) | {"java.lang"}
+                if t.get("package"):
+                    possible.add(t["package"])
+                if t_base not in JAVA_PRIMITIVES and w_pkg in possible:
+                    unconfirmed_qualifier = True
+                else:
+                    return False, None
         elif idx in ambiguous_pos:
             unqualified_at_ambiguous = True
     if t.get("ambiguous_qualified"):
-        return False, True
+        return False, "line"
+    if unconfirmed_qualifier:
+        return False, "qualifier"
     if unqualified_at_ambiguous:
-        return False, True
-    return True, False
+        return False, "overload"
+    return True, None
+
+
+def signature_matches(w, t):
+    """(matches_strictly, matches_ambiguously) for a signature waiver w against trigger t."""
+    matched, reason = signature_match_state(w, t)
+    return matched, reason is not None
 
 
 def covers(w, t):
@@ -49726,17 +49815,16 @@ def covers(w, t):
     if w["at"].isdigit():
         return w["at"] == str(t["line"])
     if "(" in w["at"]:
-        return signature_matches(w, t)[0]
+        return signature_match_state(w, t)[0]
     return w["at"] == t.get("method") and not t.get("overloaded")
 
 
 def names_an_overload(w, t):
-    """Whether the waiver names the trigger's method ambiguously (bare name on overloads, short signature on
-    same-simple-name overloads, or signature when identical qualified signatures appear in the same file)."""
+    """Whether the waiver names the trigger's method ambiguously or with an unconfirmed qualifier."""
     if w["class"] != t["class"] or w["path"] != t["path"]:
         return False
     if "(" in w["at"]:
-        return signature_matches(w, t)[1]
+        return signature_match_state(w, t)[1] is not None
     return not w["at"].isdigit() and w["at"] == t.get("method") and bool(t.get("overloaded"))
 
 
@@ -49753,13 +49841,22 @@ def signature_hint(t):
     return t["signature"]
 
 
+def qualifier_hint(t):
+    """The target the census suggests when a waiver qualifier cannot be confirmed from source."""
+    if t.get("ambiguous_short") or t.get("ambiguous_qualified"):
+        return str(t["line"])
+    return f"{t['line']} или {t['signature']}"
+
+
 def overload_note(t, waivers):
-    """The hint of an open trigger whose overloaded method a waiver names ambiguously."""
+    """The hint of an open trigger whose method a waiver names ambiguously or with an unconfirmed qualifier."""
     w = next((w for w in waivers if names_an_overload(w, t)), None)
     if w is None:
         return ""
-    hint = signature_hint(t)
     shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") else w["at"]
+    if "(" in w["at"] and signature_match_state(w, t)[1] == "qualifier":
+        return f"; отказ {shown_at} ({w['file']}:{w['line']}) не действует - {UNCONFIRMED_QUALIFIER} {qualifier_hint(t)}"
+    hint = signature_hint(t)
     if hint.isdigit():
         return f"; отказ {shown_at} ({w['file']}:{w['line']}) не действует - {AMBIGUOUS_SIGNATURE} {hint}"
     if "(" in w["at"]:
@@ -49852,15 +49949,22 @@ def print_waivers(waivers, triggers):
     for w in waivers:
         if any(covers(w, t) for t in triggers):
             continue
-        overloads = []
+        overloads, unconfirmed = [], []
         for t in sorted(triggers, key=lambda t: t["line"]):
             if names_an_overload(w, t):
-                h = signature_hint(t)
-                if h not in overloads:
-                    overloads.append(h)
+                if "(" in w["at"] and signature_match_state(w, t)[1] == "qualifier":
+                    h = qualifier_hint(t)
+                    if h not in unconfirmed:
+                        unconfirmed.append(h)
+                else:
+                    h = signature_hint(t)
+                    if h not in overloads:
+                        overloads.append(h)
         shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") and w["qualified_at"] != w["at"] \
             else w["at"]
-        if overloads and all(h.isdigit() for h in overloads):
+        if unconfirmed and not overloads:
+            hint = f"{UNCONFIRMED_QUALIFIER} - {', '.join(unconfirmed)}"
+        elif overloads and all(h.isdigit() for h in overloads):
             hint = f"{AMBIGUOUS_SIGNATURE} - {', '.join(overloads)}"
         elif overloads:
             hint = f"{OVERLOADED} - {', '.join(overloads)}"

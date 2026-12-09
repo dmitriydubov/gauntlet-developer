@@ -327,6 +327,137 @@ class WaiversOfOverloadedMethods(CensusCase):
         self.assertIn(f"riskCensus: waiver risk-contract {a_path}:show # format unchanged", r.stdout)
         self.assertIn(f"riskCensus: waiver risk-contract {b_path}:show # format unchanged", r.stdout)
 
+    def test_overloaded_contract_routes_in_same_controller_require_signature_waivers(self):
+        # 5.1.0 review #4863534474: editing two existing overloaded routes in one controller produces two triggers;
+        # a bare :show waiver closes neither, while signature waivers close each independently
+        self.repo.write("gauntlet/config/risks.properties", "risk.risk-contract.census=on\n")
+        self.repo.java("DualController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class DualController {
+                @GetMapping("/s")
+                String show(String id) {
+                    return "s:" + id;
+                }
+
+                @GetMapping("/l")
+                String show(long id) {
+                    return "l:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        base = self.repo.commit("dual controller")
+        self.repo.java("DualController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class DualController {
+                @GetMapping("/s")
+                String show(String id) {
+                    return "s2:" + id;
+                }
+
+                @GetMapping("/l")
+                String show(long id) {
+                    return "l2:" + id;
+                }
+            }
+            """, pkg="com.example.web")
+        self.repo.commit("edit both overloads")
+        path = "src/main/java/com/example/web/DualController.java"
+        kit.write(self.waivers, f"risk-contract {path}:show # format unchanged\n")
+        r, _ = self.repo.map("--census", "--base", base, "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertNotIn("riskCensus: waiver", r.stdout)
+        self.assertIn("перегруженный метод: укажите строку или сигнатуру - show(String), show(long)", r.stdout)
+
+        kit.write(self.waivers, f"risk-contract {path}:show(String) # string route unchanged\n")
+        r_one, _ = self.repo.map("--census", "--base", base, "--waivers", self.waivers)
+        self.assertEqual(r_one.returncode, 1, r_one.stdout)
+        self.assertIn(f"riskCensus: waiver risk-contract {path}:show(String) # string route unchanged", r_one.stdout)
+
+        kit.write(self.waivers, f"risk-contract {path}:show(String) # string route unchanged\n"
+                                f"risk-contract {path}:show(long) # long route unchanged\n")
+        r_both, _ = self.repo.map("--census", "--base", base, "--waivers", self.waivers)
+        self.assertEqual(r_both.returncode, 0, r_both.stdout)
+
+    def test_qualified_waiver_does_not_match_wildcard_imported_parameter_type(self):
+        # 5.1.0 review #4863534480: when a parameter type comes from wildcard import (import java.util.*;), its package
+        # cannot be established from source alone - a qualified waiver must NOT match by short name
+        self.repo.java("WildcardDate", """
+            import java.math.BigDecimal;
+            import java.util.*;
+
+            public class WildcardDate {
+                public BigDecimal parse(Date d) {
+                    return new BigDecimal(d.toString());
+                }
+            }
+            """)
+        self.repo.java("WildcardOverload", """
+            import java.math.BigDecimal;
+            import java.util.*;
+
+            public class WildcardOverload {
+                public BigDecimal parse(Date d) {
+                    return new BigDecimal(d.toString());
+                }
+
+                public BigDecimal parse(java.sql.Date d) {
+                    return new BigDecimal(d.toString());
+                }
+            }
+            """)
+        self.repo.commit("wildcard date")
+        single = "src/main/java/com/example/app/WildcardDate.java"
+        both = "src/main/java/com/example/app/WildcardOverload.java"
+
+        # stale parse(java.sql.Date) must NOT close parse(Date) under import java.util.*
+        kit.write(self.waivers, f"risk-input-cost {single}:parse(java.sql.Date) # old sql date waiver\n")
+        r, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertNotIn("riskCensus: waiver", r.stdout)
+        self.assertIn(f"waives no trigger of the map (risk-input-cost {single}:parse(java.sql.Date))", r.stdout)
+
+        # even parse(java.util.Date) is unconfirmed under wildcard import -> must NOT close, suggests line or short sig
+        kit.write(self.waivers, f"risk-input-cost {single}:parse(java.util.Date) # wildcard package\n")
+        r_unconf, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertEqual(r_unconf.returncode, 1, r_unconf.stdout)
+        self.assertNotIn("riskCensus: waiver", r_unconf.stdout)
+        self.assertIn("8", r_unconf.stdout)
+
+        # short parse(Date) and line 8 DO close the single non-overloaded method
+        for ok_at in ("parse(Date)", "8"):
+            with self.subTest(single_at=ok_at):
+                kit.write(self.waivers, f"risk-input-cost {single}:{ok_at} # bounded\n")
+                r_ok, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+                self.assertIn(f"| `risk-input-cost` | `{single}:8` new BigDecimal( | отказ: bounded | отказ |",
+                              r_ok.stdout)
+
+        # with overloads parse(Date) (wildcard, line 8) + parse(java.sql.Date) (line 12):
+        # parse(java.sql.Date) closes ONLY line 12; parse(java.util.Date) closes neither and suggests line 8
+        kit.write(self.waivers, f"risk-input-cost {both}:parse(java.sql.Date) # sql date only\n")
+        r_ov, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertIn(f"| `risk-input-cost` | `{both}:8` new BigDecimal( | — | не закрыт:", r_ov.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{both}:12` new BigDecimal( | отказ: sql date only | отказ |",
+                      r_ov.stdout)
+
+        kit.write(self.waivers, f"risk-input-cost {both}:parse(java.util.Date) # unconfirmed util\n")
+        r_ov_u, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertNotIn("riskCensus: waiver", r_ov_u.stdout)
+        self.assertIn("8", r_ov_u.stdout)
+
+        kit.write(self.waivers, f"risk-input-cost {both}:8 # util date by line\n"
+                                f"risk-input-cost {both}:parse(java.sql.Date) # sql date\n")
+        r_ov_both, _ = self.repo.map("--census", "--all", "--waivers", self.waivers)
+        self.assertIn(f"| `risk-input-cost` | `{both}:8` new BigDecimal( | отказ: util date by line | отказ |",
+                      r_ov_both.stdout)
+        self.assertIn(f"| `risk-input-cost` | `{both}:12` new BigDecimal( | отказ: sql date | отказ |",
+                      r_ov_both.stdout)
+
 
 class TheOwnerSwitchesAClassOff(CensusCase):
 

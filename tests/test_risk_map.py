@@ -1117,6 +1117,216 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
                           ("RemovedController.java", "маршрут удалён: RemovedController#y"),
                           ("OldController.java", "маршрут удалён: OldController#show")])
 
+    def test_contract_detects_removed_routes_by_declaration_and_ignores_untracked_move(self):
+        # 5.1.0 review #4863534467: disappearing controller class inside a multi-type file, stripped @RestController,
+        # and stripped @GetMapping emit "маршрут удалён" without duplicate class triggers; moving an unchanged
+        # controller into a new untracked file produces 0 triggers both before and after git add
+        self.repo.java("ApiBundle", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            class Helper {
+                String ok() { return "ok"; }
+            }
+
+            @RestController
+            class PriceController {
+                @GetMapping("/price")
+                String price() {
+                    return "10";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("KeepClassController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class KeepClassController {
+                @GetMapping("/keep-class")
+                String list() {
+                    return "[]";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("KeepMethodController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class KeepMethodController {
+                @GetMapping("/keep-method")
+                String gone() {
+                    return "x";
+                }
+
+                @GetMapping("/still-here")
+                String stay() {
+                    return "y";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("OldLocation", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class MovedController {
+                @GetMapping("/moved")
+                String ping() {
+                    return "pong";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.base = self.repo.commit("routes base")
+
+        # 1) move unchanged MovedController to a new untracked file first: 0 triggers before and after git add
+        moved_src = kit.read(os.path.join(self.repo.dir, "src/main/java/com/example/app/web/OldLocation.java"))
+        os.remove(os.path.join(self.repo.dir, "src/main/java/com/example/app/web/OldLocation.java"))
+        self.repo.write("src/main/java/com/example/app/web/MovedController.java", moved_src)
+        r_untracked, data_untracked = self.repo.map("--base", self.base)
+        self.assertEqual((r_untracked.returncode, triggers(data_untracked, "risk-contract")), (0, []),
+                         r_untracked.stdout)
+        self.repo.git("add", "-A")
+        r_staged, data_staged = self.repo.map("--base", self.base)
+        self.assertEqual((r_staged.returncode, triggers(data_staged, "risk-contract")), (0, []), r_staged.stdout)
+        self.assertEqual(self.change("risk-contract"), [])
+
+        # 2) delete PriceController from ApiBundle (Helper stays), strip @RestController, strip @GetMapping
+        self.repo.java("ApiBundle", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            class Helper {
+                String ok() { return "ok"; }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("KeepClassController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            class KeepClassController {
+                @GetMapping("/keep-class")
+                String list() {
+                    return "[]";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("KeepMethodController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class KeepMethodController {
+                String gone() {
+                    return "x";
+                }
+
+                @GetMapping("/still-here")
+                String stay() {
+                    return "y";
+                }
+            }
+            """, pkg="com.example.app.web")
+        found = self.change("risk-contract")
+        self.assertEqual([(os.path.basename(t["path"]), t["trigger"]) for t in found], [
+            ("ApiBundle.java", "маршрут удалён: PriceController#price"),
+            ("KeepClassController.java", "маршрут удалён: KeepClassController#list"),
+            ("KeepMethodController.java", "маршрут удалён: KeepMethodController#gone"),
+        ])
+
+    def test_contract_preserves_overloaded_methods_and_in_place_signature_change(self):
+        # 5.1.0 review #4863534474: editing two existing overloads keeps both triggers (marked overloaded), changing
+        # one method's signature in place is a METHOD modification (not route deletion), and adding a new overload is new
+        self.repo.java("OverloadController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class OverloadController {
+                @GetMapping("/show-s")
+                String show(String id) {
+                    return "s:" + id;
+                }
+
+                @GetMapping("/show-l")
+                String show(long id) {
+                    return "l:" + id;
+                }
+
+                @GetMapping("/get")
+                String get(String id) {
+                    return id;
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.base = self.repo.commit("overloaded routes base")
+
+        # add a brand-new overload show(int) while leaving existing methods untouched -> 0 risk-contract triggers
+        self.repo.java("OverloadController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class OverloadController {
+                @GetMapping("/show-s")
+                String show(String id) {
+                    return "s:" + id;
+                }
+
+                @GetMapping("/show-l")
+                String show(long id) {
+                    return "l:" + id;
+                }
+
+                @GetMapping("/show-i")
+                String show(int id) {
+                    return "i:" + id;
+                }
+
+                @GetMapping("/get")
+                String get(String id) {
+                    return id;
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.assertEqual(self.change("risk-contract"), [])
+
+        # edit both show(String) and show(long) and change get(String) -> get(String, boolean) in place
+        self.repo.java("OverloadController", """
+            import org.springframework.web.bind.annotation.GetMapping;
+            import org.springframework.web.bind.annotation.RestController;
+
+            @RestController
+            class OverloadController {
+                @GetMapping("/show-s")
+                String show(String id) {
+                    return "s2:" + id;
+                }
+
+                @GetMapping("/show-l")
+                String show(long id) {
+                    return "l2:" + id;
+                }
+
+                @GetMapping("/show-i")
+                String show(int id) {
+                    return "i:" + id;
+                }
+
+                @GetMapping("/get")
+                String get(String id, boolean full) {
+                    return full ? id : "";
+                }
+            }
+            """, pkg="com.example.app.web")
+        found = self.change("risk-contract")
+        self.assertEqual([(t["kind"], t.get("signature"), t.get("overloaded"), t["trigger"]) for t in found], [
+            ("method", "show(String)", True, "метод OverloadController#show был в базе"),
+            ("method", "show(long)", True, "метод OverloadController#show был в базе"),
+            ("method", "get(String,boolean)", None, "метод OverloadController#get был в базе"),
+        ])
+
 
 class WhatTheMapLooksAt(Case):
 

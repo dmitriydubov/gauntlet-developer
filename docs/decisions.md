@@ -5659,4 +5659,35 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `ORDER BY … <ключ>` прежний непрерывный `t["lines"]` сохранён). Тесты —
   `EveryClassHasAPositiveAndANegativeExample.test_storage_insert_keeps_column_and_value_spans_disjoint` и
   `test_storage_multiline_sql_attaches_to_target_column_and_assignment_span` в `test_risk_map.py`.
+- **5.1.63. Исчезновение маршрутов по объявлениям контроллеров и учёт неотслеживаемых файлов (ревью PR #35, замечание
+  4863534467).** `deleted_routes` смотрел только `deleted_java` (`--diff-filter=D`), пропуская удаление класса
+  контроллера из многотипового файла, снятие `@RestController`/`@*Mapping` и давая ложный «маршрут удалён» при переносе
+  неизменённого контроллера в новый неотслеживаемый файл до `git add`. Теперь `contract_triggers` сопоставляет все
+  маршрутные методы контроллеров из `base_java` (`base_ctx`) с полным деревом `java_files` (`ctx`, включая
+  неотслеживаемые файлы рабочей копии): исчезнувший контроллер или потерявший аннотацию/удалённый маршрутный метод дают
+  `маршрут удалён: <Тип>#<метод>` на строке базы без дублирующего `class … был в базе` от чистых удалений, а перенос в
+  неотслеживаемый файл и после `git add` одинаково даёт 0 триггеров. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_contract_detects_removed_routes_by_declaration_and_ignores_untracked_move`
+  в `test_risk_map.py`.
+- **5.1.64. Сохранение перегруженных маршрутов и точное сопоставление методов в `contract_triggers` (ревью PR #35,
+  замечание 4863534474).** `old_methods`, `new_methods` и `seen` в `contract_triggers` опирались только на `(binary,
+  name)`, из-за чего правка обеих существующих перегрузок `show(String)` и `show(long)` в одном контроллере теряла
+  вторую до `mark_overloads` и принимала голый отказ `:show`, а добавление новой перегрузки `show(int)` ложно помечалось
+  как «метод был в базе». Теперь `match_methods` попарно сопоставляет методы одного типа (квалифицированная сигнатура →
+  однозначная короткая → смена сигнатуры единственного одноимённого метода `get(String) -> get(String, boolean)` на
+  месте), а `seen` использует `("m", binary, (hline, cline))`, поэтому обе изменённые перегрузки доходят до
+  `mark_overloads` и требуют отказов по сигнатуре или строке. Тесты —
+  `EveryClassHasAPositiveAndANegativeExample.test_contract_preserves_overloaded_methods_and_in_place_signature_change` в
+  `test_risk_map.py` и `WaiversOfOverloadedMethods.test_overloaded_contract_routes_in_same_controller_require_signature_waivers`
+  в `test_risk_waivers.py`.
+- **5.1.65. Проверка квалификатора отказа при `import …*` и неустановленном пакете параметра (ревью PR #35, замечание
+  4863534480).** После замены `parse(java.sql.Date)` на `import java.util.*; … parse(Date)` старый отказ
+  `parse(java.sql.Date)` продолжал закрывать триггер по совпадению короткого имени, потому что `signature_matches`
+  отклонял неразрешённый тип только при `ambiguous_short`. Теперь `JavaFile` и `trigger()` сохраняют `package` и
+  `wildcard_packages` для методов с неразрешёнными не-примитивными параметрами, а `signature_match_state` никогда не
+  засчитывает квалифицированный параметр отказа против типа без подтверждённого пакета в исходнике (для несовпадающего
+  пакета — обычный промах/предупреждение, для возможного пакета из `import …*`/текущего пакета/`java.lang` — отказ с
+  подсказкой указать номер строки или, для неперегруженного метода, короткую сигнатуру). Тест —
+  `WaiversOfOverloadedMethods.test_qualified_waiver_does_not_match_wildcard_imported_parameter_type` в
+  `test_risk_waivers.py`.
 

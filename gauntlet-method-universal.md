@@ -1086,7 +1086,8 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    - Файлы 5.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/task-card.md`, `prompts/review.md`,
      `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
      `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
-     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе 3 `RULES.md` — из конфигов стека.
+     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе «Жёсткие правила» `RULES.md` — из
+     конфигов стека.
      `mode.sh` и проверка режима в `session_start.sh` (`--mode`) переносятся как есть; шаблон `CODEOWNERS` — по
      `HUMAN_OWNED` адаптированного `guard.py` (файлы CI платформы владельца вместо workflow GitHub).
    - Файлы 5.1, контур рисков: `risks.md`, `config/risks.properties`, `config/risk-baseline.txt`, `tools/risk_map.py`,

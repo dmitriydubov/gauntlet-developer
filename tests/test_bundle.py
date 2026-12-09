@@ -251,7 +251,9 @@ class BundleContainer(unittest.TestCase):
                        # contract 14.8: in a monorepo the gate runs in every changed build
                        "При нескольких сборках (`module=`", "из каталога каждой изменённой сборки",
                        # 5.1, contract item 6
-                       "каждый класс карты рисков — по разделу 5"):
+                       # contract 18.10: sections by their titles
+                       "закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты рисков — по разделу "
+                       "«Классы риска»"):
             self.assertIn(needle, re.sub(r"\s+", " ", done))
         risks = re.sub(r"\s+", " ", rules.split("## 5. Классы риска\n", 1)[1].split("\n## ", 1)[0])
         for needle in ("`gauntlet/risks.md`", "До PR запусти `python3 gauntlet/tools/risk_map.py`",
@@ -277,7 +279,8 @@ class BundleContainer(unittest.TestCase):
         # kit's tasks green and a missing one stays an error
         step = kit.read(self.files["gauntlet/INSTALL.md"]).split("## 5. Приёмочные тесты\n", 1)[1].split("\n## ", 1)[0]
         flat = re.sub(r"\s+", " ", step)
-        for needle in ("приёмка на Gherkin в новом проекте не ставится", "`gauntlet/RULES.md`, раздел 4",
+        for needle in ("приёмка на Gherkin в новом проекте не ставится",
+                       "`gauntlet/RULES.md`, раздел «Тесты вместо Gherkin»",
                        "пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`",
                        "`gauntlet/templates/acceptanceTest/` не копируй", "`no feature file`",
                        # contract 14.10: the kit's acceptanceTest configuration declares Cucumber, as in 4.x
@@ -443,6 +446,32 @@ class BundleContainer(unittest.TestCase):
                        "Облачные среды"):
             self.assertIn(needle, upgrade)
 
+    # contract 18.10: a section of gauntlet/RULES.md by its number - after the file's name, before it, or as
+    # «`RULES.md`, 5»; inside RULES.md - any section by its number
+    RULES_SECTION_BY_NUMBER = re.compile(
+        r"RULES\.md`?[^.;`]*?\b(?:раздел[а-яё]*|section)\s+\d"
+        r"|\b(?:раздел[а-яё]*|section)\s+\d+(?:\s*(?:и|,|and)\s*\d+)*[^.;`]{0,30}?`?(?:gauntlet/)?RULES\.md"
+        r"|RULES\.md`?,\s*\d")
+
+    def test_no_text_names_a_section_of_the_rules_by_its_number(self):
+        # contract 18.10: the project keeps its gauntlet/RULES.md through an update, and section 5 of 5.0 is
+        # «Вопросы владельцу», of 5.1 - «Классы риска»: the kit and the method name a section by its title
+        texts = {rel: kit.read(path) for rel, path in self.files.items()}
+        texts["gauntlet-method-universal.md"] = kit.read(kit.METHOD)
+        found = []
+        for rel, text in sorted(texts.items()):
+            flat = " ".join(text.split())
+            found += [(rel, m.group(0)) for m in self.RULES_SECTION_BY_NUMBER.finditer(flat)]
+            if rel == "gauntlet/RULES.md":
+                found += [(rel, m.group(0)) for m in re.finditer(r"\bраздел[а-яё]*\s+\d", flat)]
+        self.assertEqual(found, [])
+        rules = " ".join(texts["gauntlet/RULES.md"].split())
+        for needle in ("по разделу «Тесты вместо Gherkin»", "по разделу «Классы риска»",
+                       "(раздел «Тесты вместо Gherkin»)"):
+            self.assertIn(needle, rules)
+        method = " ".join(texts["gauntlet-method-universal.md"].split())
+        self.assertIn("лимиты размера в разделе «Жёсткие правила» `RULES.md` — из конфигов стека", method)
+
     def test_install_names_the_import_as_the_first_line(self):
         # contract 15.3
         text = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]))
@@ -466,12 +495,18 @@ class BundleContainer(unittest.TestCase):
                        "роли и workflow проекта сверяются с прежним бандлом", "`.claude/.gauntlet-manifest.json`",
                        "`*.gauntlet.new` не появляется",
                        # contract 16.4: the record of the installed revision
-                       "дай `--kit-repo <клон gauntlet-developer>`", "`GAUNTLET_BUNDLE=<новый бандл>"):
+                       "дай `--kit-repo <клон gauntlet-developer>`", "`GAUNTLET_BUNDLE=<новый бандл>",
+                       # contract 18.10: a section of the new rules template the project's rules file lacks
+                       "Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем "
+                       "`gauntlet/RULES.md` (при обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и "
+                       "названные строки других разделов из `<tmp>/new/gauntlet/RULES.md`, сохранив проектные "
+                       "правила", "(разделы «Проект» и «Жёсткие правила»; шаг 7)"):
             self.assertIn(needle, upgrade)
         self.assertNotIn("распаковка по шапке бандла; конфиги", upgrade)
         self.assertLess(upgrade.index("Шаг 0"), upgrade.index("перенеси в `gauntlet/RULES.md`"))
         self.assertLess(upgrade.index("kit_update.py --stage"), upgrade.index("kit_update.py --apply"))
-        self.assertLess(upgrade.index("kit_update.py --apply"), upgrade.index("bash gauntlet/install.sh`"))
+        self.assertLess(upgrade.index("kit_update.py --apply"), upgrade.index("Если `--stage` назвал раздел"))
+        self.assertLess(upgrade.index("Если `--stage` назвал раздел"), upgrade.index("bash gauntlet/install.sh`"))
 
     def test_start_ends_in_daily_for_claude_code_and_in_scan_for_antigravity(self):
         # contract 15.4: the session line of daily is the installed state of Claude Code
@@ -679,10 +714,10 @@ class RevisionMarks(unittest.TestCase):
                            "--metric --first", "«Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»"):
                 self.assertIn(needle, text, name)
         revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
-        for needle in ("редакция 5", "`riskCensus`", "`riskProbes`", "18 из 18"):
+        for needle in ("редакция 8", "`riskCensus`", "`riskProbes`", "18 из 18"):
             self.assertIn(needle, revision)
         changelog = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.1.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
-        self.assertIn("(редакция 5", changelog.split("### Что изменилось", 1)[0])
+        self.assertIn("(редакция 8", changelog.split("### Что изменилось", 1)[0])
         self.assertIn("контракт, п. 11", changelog)
 
     def test_5_1_the_census_checks_seven_classes_in_every_document(self):

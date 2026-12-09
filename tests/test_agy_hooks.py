@@ -720,8 +720,9 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertNotIn("json-schema", kit.read(full).lower(), os.path.relpath(full, unpacked))
 
     def test_gemini_md_refers_to_the_risk_rules_and_the_coordinator_hands_the_risks_section_to_the_step(self):
-        # 5.1, contract item 9 and answer 14.3: a reference of at most 300 bytes to section 5 of RULES.md and to
-        # risks.md, the risk gates come with gauntletFast; the coordinator puts the card's risks into the step prompt
+        # 5.1, contract item 9 and answer 14.3: a reference of at most 300 bytes to the section «Классы риска» of
+        # RULES.md (by its title, contract 18.10) and to risks.md, the risk gates come with gauntletFast; the
+        # coordinator puts the card's risks into the step prompt
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity")
         gemini = kit.read(os.path.join(adapter, "project", "GEMINI.md"))
         self.assertLessEqual(len(gemini.encode("utf-8")), 24_000)
@@ -730,7 +731,7 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIsNotNone(reference, ready)
         self.assertLessEqual(len(reference.group(0).encode("utf-8")), 300)
         flat_reference = " ".join(reference.group(0).split())
-        for needle in ("`gauntlet/RULES.md`, раздел 5", "`gauntlet/risks.md`",
+        for needle in ("`gauntlet/RULES.md` («Классы риска»)", "`gauntlet/risks.md`",
                        "`riskCensus` и `riskProbes` входят в `gauntletFast`"):
             self.assertIn(needle, flat_reference)
         flat_ready = " ".join(ready.split())
@@ -743,7 +744,7 @@ class AgyHooksTests(unittest.TestCase):
         for needle in ("раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`)",
                        "`python3 gauntlet/tools/risk_map.py --all`", '`@Tag("risk-<класс>")`',
                        "«не применимо» с причиной", "классы без следа в коде",
-                       "`gauntlet/RULES.md`, раздел 5: тестом с меткой или строкой `risk-waivers.txt`"):
+                       "`gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`"):
             self.assertIn(needle, prompt)
 
     def test_agy_hooks_json_strict_repo_root_and_workspace_uri_fallback(self):

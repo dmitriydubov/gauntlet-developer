@@ -69,17 +69,17 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (37214 байт)
+- `gauntlet/INSTALL.md` (37790 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (219437 байт)
 - `gauntlet/REFACTOR.md` (7296 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (9075 байт)
+- `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48330 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (27142 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (27168 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5634 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -92,7 +92,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4397 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23982 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23995 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
@@ -165,7 +165,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (19065 байт)
+- `gauntlet/tools/kit_update.py` (22391 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -1955,7 +1955,7 @@ PIT оставляет тесту прежние вердикты. Гейт от
 
 ## 5. Приёмочные тесты
 В Claude Code приёмка на Gherkin в новом проекте не ставится: каждому критерию задачи пишется модульный или
-интеграционный тест (`gauntlet/RULES.md`, раздел 4).
+интеграционный тест (`gauntlet/RULES.md`, раздел «Тесты вместо Gherkin»).
 - Создай пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`. Шаблоны
   `gauntlet/templates/acceptanceTest/` не копируй, glue не добавляй; зависимости Cucumber объявляет конфигурация
   `acceptanceTest` набора, как в 4.x, — свои не добавляй. На таком проекте
@@ -2019,8 +2019,8 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 приложения или его зависимостей. Такое обновление прекращает установку и уходит владельцу отдельным решением.
 
 ## 7. Правила, документы и подключение — последним
-**Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел 1 — 2–4 строки о
-сервисе, модули, документы; раздел 3, правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
+**Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
+сервисе, модули, документы; раздел «Жёсткие правила», правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
 `pmd-ruleset.xml` и `gauntlet.properties`. Остальной текст не меняй; файл не длиннее 6 000 символов
 (`python3 gauntlet/tools/prose_check.py gauntlet/RULES.md`).
 
@@ -2107,20 +2107,23 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   3. Разреши маркеры в файлах `<tmp>/stage/files/…`, затем `python3 <tmp>/new/gauntlet/tools/kit_update.py --apply
      <tmp>/stage --project .`: перенос в проект; пока маркер остался или файл проекта изменился после `--stage` —
      отказ без изменений.
-  4. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
+  4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md` (при
+     обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и названные строки других разделов из
+     `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
+  5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  5. Закоммить и запушь.
+  6. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
-  проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области,
-  проектные правки правил — перенеси в `gauntlet/RULES.md` (разделы 1 и 3; шаг 7); прежний текст — `git show
-  <коммит до обновления>:gauntlet/CLAUDE.md`. Затем удали прежний `gauntlet/CLAUDE.md`: в 5.0 файл процесса —
-  `gauntlet/PROCESS.md` (по нему работают режим `refactor` и адаптер Antigravity; `kit_update.py` слил в него
-  проектные правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` и `.agents/` скопируй из
-  `gauntlet/adapters/antigravity/project/` заново и проверь `python3 gauntlet/adapters/antigravity/agy_hooks.py
-  verify` — ссылки в них ведут на `gauntlet/PROCESS.md`.
+  проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
+  правки правил — перенеси в `gauntlet/RULES.md` (разделы «Проект» и «Жёсткие правила»; шаг 7); прежний текст —
+  `git show <коммит до обновления>:gauntlet/CLAUDE.md`. Затем удали прежний `gauntlet/CLAUDE.md`: в 5.0 файл процесса —
+  `gauntlet/PROCESS.md` (по нему работают режим `refactor` и адаптер Antigravity; `kit_update.py` слил в него проектные
+  правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` и `.agents/` скопируй из
+  `gauntlet/adapters/antigravity/project/` заново и проверь
+  `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — ссылки в них ведут на `gauntlet/PROCESS.md`.
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
@@ -4253,7 +4256,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ## 2. Готово
 
 Задача готова, когда выполнено всё:
-1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4, каждый класс карты рисков — по разделу 5.
+1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты
+   рисков — по разделу «Классы риска».
 2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
    `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
    дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
@@ -4271,7 +4275,7 @@ PR не мержи: мерж — решение владельца.
    ради гейта, фильтров и исключений тестов, `enabled = false`, `-x`, ослабленных или удалённых assert, правки
    порогов и allowlist.
 3. **Фичи**: новых `.feature` не пиши. Существующие сценарии — регрессия; меняй сценарий, только если карточка меняет
-   описанное им поведение (раздел 4).
+   описанное им поведение (раздел «Тесты вместо Gherkin»).
 4. **TDD**: падающий сфокусированный тест → минимум кода → рефакторинг.
 5. **Лимиты размера** — из конфигов проекта (`gauntlet/config/checkstyle.xml`, `pmd-ruleset.xml`,
    `gauntlet.properties`): <CC ≤ 3, NPath ≤ 20, метод ≤ 25 строк, ≤ 4 параметров, файл ≤ 300 строк, ≤ 12 методов,
@@ -6187,7 +6191,7 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 `gauntlet/risks.md`, которые создаст шаг, — строки затрагиваемых файлов в выводе `python3 gauntlet/tools/risk_map.py
 --all` и триггеры, которые появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
 `@Tag("risk-<класс>")` или «не применимо» с причиной; отдельной строкой — классы без следа в коде. Сессия закрывает
-раздел по `gauntlet/RULES.md`, раздел 5: тестом с меткой или строкой `risk-waivers.txt`.
+раздел по `gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`.
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
 `--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` только с `TypeName` из восьми агентов адаптера
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
@@ -6864,7 +6868,7 @@ hooks:
 2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
-4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md`, раздел 5, и `gauntlet/risks.md`; `riskCensus` и
+4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
    `riskProbes` входят в `gauntletFast`.
 
 ## 4. Правило тщательности (для тебя и для каждого сабагента; полное — gauntlet/subagents.md, раздел 1)
@@ -41041,7 +41045,9 @@ new bundle:
   ways (base: the old bundle, ours: the project, theirs: the new bundle). Before the merge the files a revision
   renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
 - a conflict is staged with git's conflict markers and listed: resolve the markers in the stage directory;
-- project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md.
+- project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md. A section of the
+  new rules template the project's rules file lacks (5.0 has no «Классы риска») is named by --stage with the lines
+  of the template to copy by hand: the section and the items of other sections that name it.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
 project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
@@ -41059,7 +41065,10 @@ import tempfile
 
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
-NEVER_WRITTEN = ("gauntlet/RULES.md",)
+RULES = "gauntlet/RULES.md"
+NEVER_WRITTEN = (RULES,)
+# a section heading of the rules file: its number is dropped, sections are matched by name
+SECTION = re.compile(r"^## +(?:\d+\. +)?(.+?)\s*$")
 # files install.sh puts outside gauntlet/ and refreshes only when it knows the installed version (its manifest)
 MANAGED = (".claude/agents/", ".github/workflows/")
 MANIFEST = ".claude/.gauntlet-manifest.json"
@@ -41113,6 +41122,69 @@ def through_link(project, rel):
         if os.path.islink(path):
             return True
     return False
+
+
+def heading(line):
+    """The name of the section a heading line of the rules file opens, or None."""
+    m = SECTION.match(line)
+    return m.group(1) if m else None
+
+
+def item_of(lines, n):
+    """(first, last) line of the list item or paragraph that holds line n: its continuation lines are indented."""
+    first, last = n, n
+    while first > 1 and lines[first - 1].startswith(" ") and lines[first - 2].strip():
+        first -= 1
+    while last < len(lines) and lines[last].startswith(" ") and lines[last].strip():
+        last += 1
+    return first, last
+
+
+def missing_sections(ours, template):
+    """The sections of the rules template the project's rules file lacks, by name: [(name, first line, last line,
+    [(first, last, section) of each item of another section that names it])], lines of the template."""
+    have = {heading(line) for line in ours.splitlines()}
+    lines = template.splitlines()
+    heads = [(n, heading(line)) for n, line in enumerate(lines, 1) if heading(line)]
+    found = []
+    for k, (start, name) in enumerate(heads):
+        if name in have:
+            continue
+        end = heads[k + 1][0] - 1 if k + 1 < len(heads) else len(lines)
+        while end > start and not lines[end - 1].strip():
+            end -= 1
+        refs = []
+        for n, line in enumerate(lines, 1):
+            if f"«{name}»" in line and not start <= n <= end:
+                first, last = item_of(lines, n)
+                ref = (first, last, next((h for at, h in reversed(heads) if at < first), None))
+                if ref not in refs:
+                    refs.append(ref)
+        found.append((name, start, end, refs))
+    return found
+
+
+def lines_of(first, last):
+    return f"line {first}" if first == last else f"lines {first}-{last}"
+
+
+def rules_notes(project, new):
+    """What to copy by hand from the rules template of the new revision into the project's rules file, which the
+    update never writes: one block per section the project's file lacks."""
+    ours, template = read(project, RULES), read(new, RULES)
+    if ours is None or template is None:
+        return []
+    notes = []
+    for name, first, last, refs in missing_sections(ours.decode("utf-8", "replace"),
+                                                    template.decode("utf-8", "replace")):
+        notes.append(f"{RULES} has no section «{name}» of the new revision. kit_update.py does not write the "
+                     f"project's rules: copy from the template of the new revision, {os.path.join(new, RULES)}, "
+                     f"keeping the project's own rules:")
+        notes.append(f"  the section «{name}», {lines_of(first, last)}")
+        for a, b, section in refs:
+            where = f" of the section «{section}»" if section else ""
+            notes.append(f"  {lines_of(a, b)}{where}, which name it")
+    return notes
 
 
 def renamed_text(data):
@@ -41272,6 +41344,7 @@ def stage(args):
         for line in refused:
             print("  " + line, file=sys.stderr)
         return 1
+    notes = rules_notes(project, new)
     renamed_from = set(RENAMED.values())
     plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
                     and os.path.lexists(os.path.join(project, rel))]
@@ -41285,6 +41358,8 @@ def stage(args):
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
         for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
+    for line in notes:
+        print(line)
     apply_cmd = (f"python3 {os.path.abspath(__file__)} --apply {stage_dir} --project {project}")
     if conflicts:
         print(f"Staged in {stage_dir} with {len(conflicts)} conflict(s); the project was not changed. Resolve the "

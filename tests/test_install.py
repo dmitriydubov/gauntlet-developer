@@ -314,6 +314,9 @@ class KitUpdate(InstallCase):
     # the files of 4.22 as its bundle shipped them (tests/fixtures/kit-4.22.0); the rest of the installed kit is this
     # revision's, so the update leaves it as it is
     FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-4.22.0")
+    # gauntlet/RULES.md of 5.0 as its bundle shipped it (tests/fixtures/kit-5.0.0): no section «Классы риска» yet
+    RULES_5_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.0.0", "gauntlet",
+                             "RULES.md")
     FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                  "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
@@ -414,6 +417,8 @@ class KitUpdate(InstallCase):
                           f"installed kit)", update.out)
             self.assertIn(f"  updated .claude/agents/{role}.md", r.out)
         self.assertNotIn("conflict", update.out)
+        # contract 18.10: 4.22 had no rules file, the update adds the template - nothing to copy by hand
+        self.assertNotIn("has no section", update.out)
         # the project's lines, with the renamed file spelled as this revision spells it
         self.assertIn("Проект: контур заказов.", kit.read(self.path("gauntlet/REFERENCE.md")))
         sources = kit.read(self.path("gauntlet/SOURCES.md"))
@@ -453,6 +458,40 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.code, 0, r)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), "# Правила проекта\n")
         self.assertIn("kept   gauntlet/RULES.md (the project's)", r.out)
+
+    def test_rules_of_5_0_get_the_missing_section_named_with_the_lines_to_copy(self):
+        # contract 18.10: the update keeps the project's rules file, and that of 5.0 has no section «Классы риска»:
+        # --stage names it with the lines of the new template to copy - the section and the item of «Готово» that
+        # names it; the sections 5.0 has are not named, and the rules file is not written
+        rules = kit.read(self.RULES_5_0).replace("<2–4 строки: что делает сервис, для кого, главные интеграции.>",
+                                                 "Сервис заказов: приём, оплата и выдача заказов магазина.")
+        kit.write(self.path("gauntlet/RULES.md"), rules)
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
+        template = os.path.join(self.new, "gauntlet/RULES.md")
+        lines = kit.read(template).splitlines()
+        heads = [n for n, line in enumerate(lines, 1) if line.startswith("## ")]
+        first = next(n for n in heads if lines[n - 1].endswith(" Классы риска"))
+        last = heads[heads.index(first) + 1] - 2          # the line before the blank line of the next heading
+        self.assertTrue(lines[last - 1].strip())
+        item = next(n for n, line in enumerate(lines, 1) if line.startswith("1. Каждый критерий приёмки"))
+        self.assertIn("по разделу «Классы риска»", lines[item])       # the item goes on in its next line
+        self.assertTrue(lines[item + 1].startswith("2. "))
+        self.assertIn(f"gauntlet/RULES.md has no section «Классы риска» of the new revision. kit_update.py does not "
+                      f"write the project's rules: copy from the template of the new revision, {template}, keeping "
+                      f"the project's own rules:\n  the section «Классы риска», lines {first}-{last}\n"
+                      f"  lines {item}-{item + 1} of the section «Готово», which name it\n", r.out + "\n")
+        self.assertEqual(r.out.count("has no section"), 1, r)
+
+    def test_rules_with_every_section_of_the_template_get_no_note(self):
+        # contract 18.10: a section is found by its title, whatever its number
+        rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(os.path.join(self.new, "gauntlet/RULES.md")))
+        kit.write(self.path("gauntlet/RULES.md"), rules)
+        r = self.update()
+        self.assertEqual(r.code, 0, r)
+        self.assertNotIn("has no section", r.out)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
 
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 

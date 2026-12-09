@@ -251,6 +251,12 @@
   аннотации, объявленные в Java-коде сборки и несущие `@RestController` или `@Controller` прямо или через другую такую
   аннотацию, — аннотации контроллера для области пробы и веб-пакетов `risk-contract`; так же составные аннотации
   маршрута с `@RequestMapping`, `@GetMapping` и т. п.
+- **Пути записи `risk_map.py` (`gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`, `gauntlet/hooks/guard.py`;
+  контракт, разделы 17.1 и 19.5):** до правки `--out`, `--report` и `--declarations` писали в любой путь, в том числе в
+  базовый список владельца и `.claude/settings.json`, а скрипт разрешён без подтверждения. Теперь скрипт отказывает с
+  кодом 2 и ничего не пишет, если настоящий путь опции (после разрешения ссылок) лежит вне `build/` сборки; guard
+  отказывает в тех же опциях любой роли, включая путь из переменной и встроенный код со скриптом. `build/` понимается
+  буквально: при другом `layout.buildDirectory` сборка с гейтами риска останавливается с сообщением до первой задачи.
 
 ### Размеры затронутых файлов бандла
 
@@ -269,9 +275,9 @@
 | `gauntlet/config/risk-baseline.txt` | — | 838 |
 | `gauntlet/config/risks.properties` | — | 2114 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
-| `gauntlet/gradle/risks.gradle` | — | 24913 |
-| `gauntlet/hooks/guard.py` | 297357 | 299506 |
-| `gauntlet/hooks/selftest.py` | 298337 | 301280 |
+| `gauntlet/gradle/risks.gradle` | — | 25889 |
+| `gauntlet/hooks/guard.py` | 297357 | 303558 |
+| `gauntlet/hooks/selftest.py` | 298337 | 304160 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
 | `gauntlet/install.sh` | 35947 | 36019 |
 | `gauntlet/prompts/review.md` | 4376 | 6344 |
@@ -286,11 +292,11 @@
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
-| `gauntlet/risks.md` | — | 23793 |
+| `gauntlet/risks.md` | — | 23753 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 103181 |
+| `gauntlet/tools/risk_map.py` | — | 104536 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

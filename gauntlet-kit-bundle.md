@@ -113,14 +113,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (24913 байт)
+- `gauntlet/gradle/risks.gradle` (25889 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (299506 байт)
+- `gauntlet/hooks/guard.py` (303558 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (301280 байт)
+- `gauntlet/hooks/selftest.py` (304160 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (118472 байт)
 - `gauntlet/install.sh` (36019 байт)
@@ -136,7 +136,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
-- `gauntlet/risks.md` (23793 байт)
+- `gauntlet/risks.md` (23753 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (103181 байт)
+- `gauntlet/tools/risk_map.py` (104536 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2906,7 +2906,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3895 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3927 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -11337,6 +11337,21 @@ def python = { ->
 }.memoize()
 // what the map looks at: the change since the merge base of baseRef (the scope of every gate), or all the code
 def mapArgs = { -> (scope == 'all' ? ['--all'] : ['--base', mergeBase()]) + (moduleName ? ['--module', moduleName] : []) }
+// risk_map.py writes under build/ of the build only, literally (gauntlet/risks.md, "Ограничения"): with another
+// layout.buildDirectory the tasks that run it stop the build before any task runs - Gradle would not show the message
+// of an exception in their onlyIf
+def riskMapTasks = ['riskTest', 'riskAcceptanceTest', 'riskCensus', 'riskProbeClasses', 'riskProbes']
+gradle.taskGraph.whenReady { graph ->
+    if (!graph.allTasks.any { it.project == project && it.name in riskMapTasks }) {
+        return
+    }
+    def dir = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+    if (dir != projectDir.toPath().resolve('build').toAbsolutePath().normalize()) {
+        throw new GradleException("gauntlet: the risk gates write under build/ of the build, and its " +
+                "layout.buildDirectory is ${dir}: gauntlet/tools/risk_map.py writes nowhere else (gauntlet/risks.md, " +
+                "\"Ограничения\").")
+    }
+}
 // The map of this build, once: riskTest and riskAcceptanceTest run only when it has a trigger; riskProbes reads its
 // "probe" part - the scope, the owner's settings of gauntlet/config/risks.properties, the application
 def riskMapFile = new File(riskDir, 'risk-map.json')
@@ -13332,6 +13347,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             return reason
         if risk_baseline_started(words, segment, raw):
             return RISK_BASELINE_OWNER
+        reason = risk_map_write_violation(words, segment, raw, cwd, ctx)
+        if reason:
+            return reason
         if agent != "main":
             if turbo_started(words, segment, raw):
                 return TURBO_MAIN_ONLY.format(agent)
@@ -14845,9 +14863,9 @@ def risk_baseline_started(words, segment="", raw=None):
     """The command runs gauntlet/tools/risk_map.py with --baseline, which rewrites the owner's file - every role is
     refused: the script as the program itself, as the script of a Python interpreter or as its module, behind any
     wrapper, read like turbo_started. Inline code that names the script or imports the module and holds the word
-    baseline counts whole, and so does the script behind xargs. The other modes of the script only read and write
-    under build/. An option the guard does not see as written - in a variable, from a file - is the known limit of this
-    reading (gauntlet/README.md, section 9)."""
+    baseline counts whole, and so does the script behind xargs. The other modes of the script only read, and write
+    under build/ (risk_map_write_violation). An option the guard does not see as written - in a variable, from a
+    file - is the known limit of this reading (gauntlet/README.md, section 9)."""
     if not words:
         return False
     program = os.path.basename(words[0])
@@ -14857,10 +14875,72 @@ def risk_baseline_started(words, segment="", raw=None):
     if inline_code(words) or kind == "code":
         text = raw if raw is not None else segment
         return (mentions(text, RISK_MAP) or RISK_MAP_IN_CODE.search(text) is not None) and "baseline" in text
-    runs = program == RISK_MAP or (kind == "module" and (name == "risk_map" or name.endswith(".risk_map"))) or \
-        (kind == "script" and os.path.basename(name) == RISK_MAP)
     # behind xargs the arguments come from the pipeline: the guard does not see them, and --baseline may be one
-    return runs and ("--baseline" in words or XARGS.search(segment) is not None)
+    return risk_map_runs(program, kind, name) and ("--baseline" in words or XARGS.search(segment) is not None)
+
+
+def risk_map_runs(program, kind, name):
+    """The words run risk_map.py: the script as the program itself, as the script of a Python interpreter or as its
+    module (-m gauntlet.tools.risk_map, -m risk_map)."""
+    return program == RISK_MAP or (kind == "module" and (name == "risk_map" or name.endswith(".risk_map"))) or \
+        (kind == "script" and os.path.basename(name) == RISK_MAP)
+
+
+RISK_MAP_WRITES = ("--out", "--report", "--declarations")
+RISK_MAP_OUTSIDE_BUILD = ("`risk_map.py {}` writes {}, outside {}/ of its build: the script writes the map, the "
+                          "census table and the probe scope under build/ of the build only (gauntlet/risks.md, "
+                          "\"Ограничения\"). Name a path under it, or leave the option out.")
+RISK_MAP_UNSEEN_WRITE = ("`risk_map.py {}` writes a path the guard does not see ({}): the script writes under build/ of "
+                         "the build only (gauntlet/risks.md, \"Ограничения\").")
+RISK_MAP_INLINE_WRITE = ("Inline code that runs risk_map.py with --out, --report or --declarations: the guard does not "
+                         "see where it writes. Run the script itself with a path under build/ of the build "
+                         "(gauntlet/risks.md, \"Ограничения\").")
+
+
+def long_option_values(words, names):
+    """(option, value) of the long options names among words, spelled `--out path` or `--out=path`."""
+    found = []
+    for i, word in enumerate(words):
+        for name in names:
+            if word == name and i + 1 < len(words):
+                found.append((name, words[i + 1]))
+            elif word.startswith(name + "="):
+                found.append((name, word[len(name) + 1:]))
+    return found
+
+
+def risk_map_write_violation(words, segment, raw, cwd, ctx):
+    """risk_map.py with --out, --report or --declarations outside build/ of its build is refused to every role, as the
+    script refuses it itself: the path as the system resolves it, links included, from the directory the command runs
+    in - each candidate after a cd the guard could not follow. The build is the --module directory under the project,
+    else that directory. A path or a module from a variable or a substitution is refused, and so is inline code that
+    runs the script with one of the options: the guard does not see where it writes."""
+    if not words:
+        return None
+    program = os.path.basename(words[0])
+    if program in SHELLS:
+        return None
+    kind, name = (python_target(words[1:]) if PYTHON_PROGRAM.match(program) else None) or ("", "")
+    if inline_code(words) or kind == "code":
+        text = raw if raw is not None else segment
+        runs = mentions(text, RISK_MAP) or RISK_MAP_IN_CODE.search(text) is not None
+        return RISK_MAP_INLINE_WRITE if runs and any(option in text for option in RISK_MAP_WRITES) else None
+    if not risk_map_runs(program, kind, name):
+        return None
+    modules = [expand(value, cwd, ctx.project) for _, value in long_option_values(words, ("--module",))]
+    for option, value in long_option_values(words, RISK_MAP_WRITES):
+        path = expand(value, cwd, ctx.project)
+        if unresolvable(path) or (modules and unresolvable(modules[-1])):
+            unseen = value if unresolvable(path) else "--module " + modules[-1]
+            return RISK_MAP_UNSEEN_WRITE.format(option, with_backticks(unseen)) + " " + UNRESOLVED_PATH_HINT
+        for where in candidates(cwd, ctx.project):
+            build = os.path.join(ctx.project, modules[-1].strip().strip("/")) if modules else where
+            top = os.path.join(os.path.realpath(build), "build")
+            if not os.path.realpath(os.path.join(where, path)).startswith(top + os.sep):
+                shown = relative(os.path.join(where, path), ctx.project) or os.path.realpath(os.path.join(where, path))
+                return RISK_MAP_OUTSIDE_BUILD.format(option, with_backticks(shown),
+                                                     relative(top, ctx.project) or top)
+    return None
 
 
 def looks_up(piece):
@@ -21830,7 +21910,9 @@ def release_5_1_guard_tests(repo):
     """Revision 5.1, the baseline of the old code: `risk_map.py --baseline` rewrites gauntlet/config/risk-baseline.txt,
     a file of the owner, and the guard refuses it to every role, the main agent included, in every form it reads
     turbo.py in. The other modes of the script - the map, the census, the metric - only read and write under build/:
-    allowed to every role, like the reading of the list itself."""
+    allowed to every role, like the reading of the list itself. --out, --report and --declarations outside build/ of
+    the build - the owner's list, an agent's settings, a link out of build/, the build/ of the root for a module - are
+    refused to every role, as the script refuses them itself."""
     top = '"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py"'
     baseline = (f"python3 -B {top} --baseline", "python3 gauntlet/tools/risk_map.py --baseline",
                 "python3 -I -B gauntlet/tools/risk_map.py --baseline --module core",
@@ -21847,7 +21929,39 @@ def release_5_1_guard_tests(repo):
             expect_reason(repo, f"[{agent}] the baseline is the owner's: {command}",
                           ("risk_map.py --baseline", "gauntlet/config/risk-baseline.txt", "the owner runs it"),
                           agent, "Bash", command=command)
-    neighbours = (f"python3 -B {top} --all", f"python3 -B {top} --census --all --report /tmp/risk-census.md",
+    link = os.path.join(repo, "build", "agent")
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(os.path.join("..", ".claude"), link)
+    try:
+        outside = ((f"python3 -B {top} --census --all --report /tmp/risk-census.md", "--report", "/tmp/risk-census.md",
+                    "build"),
+                   ("python3 gauntlet/tools/risk_map.py --all --out gauntlet/config/risk-baseline.txt", "--out",
+                    "gauntlet/config/risk-baseline.txt", "build"),
+                   ("python3 gauntlet/tools/risk_map.py --census --all --report=.claude/settings.json", "--report",
+                    ".claude/settings.json", "build"),
+                   ("python3 gauntlet/tools/risk_map.py --all --declarations build/agent/settings.json",
+                    "--declarations", ".claude/settings.json", "build"),
+                   ("timeout 60 python3 -m gauntlet.tools.risk_map --module core --all --out build/risk-map.json", "--out",
+                    "build/risk-map.json", "core/build"),
+                   ("cd core && python3 ../gauntlet/tools/risk_map.py --all --report ../build/risk-census.md", "--report",
+                    "build/risk-census.md", "core/build"))
+        for agent in ("main", "checker", "hardener"):
+            for command, option, written, build in outside:
+                expect_reason(repo, f"[{agent}] risk_map.py writes under build/ of the build only: {command}",
+                              (f"`risk_map.py {option}` writes {written}, outside {build}/ of its build",
+                               "gauntlet/risks.md"), agent, "Bash", command=command)
+            expect_reason(repo, f"[{agent}] risk_map.py writes a path the guard sees",
+                          ("`risk_map.py --out` writes a path the guard does not see", "spell the path out"),
+                          agent, "Bash", command='python3 gauntlet/tools/risk_map.py --all --out "$OUT"')
+            expect_reason(repo, f"[{agent}] inline code that runs risk_map.py with --out",
+                          ("Inline code that runs risk_map.py with --out, --report or --declarations",),
+                          agent, "Bash", command="python3 -c 'import sys; sys.path.insert(0, \"gauntlet/tools\"); "
+                                                 "import risk_map; risk_map.main([\"--all\", \"--out\", \"/tmp/m.json\"])'")
+    finally:
+        os.remove(link)
+    neighbours = (f"python3 -B {top} --all", f"python3 -B {top} --census --all --report build/gauntlet/risk/risk-census.md",
+                  "python3 gauntlet/tools/risk_map.py --module core --all --out core/build/gauntlet/risk-map.json",
+                  "cd core && python3 ../gauntlet/tools/risk_map.py --all --declarations build/gauntlet/scope.txt",
                   "python3 gauntlet/tools/risk_map.py --base origin/main",
                   "python3 gauntlet/tools/risk_map.py --metric --first 0f3a --base origin/main",
                   "python3 -B gauntlet/tools/risk_map.py --module core --all",
@@ -29125,8 +29239,8 @@ final class Shapes {
 
 Класс риска — край, которого нет ни в ТЗ, ни в карточке, но который ломает сервис в эксплуатации: сумма длиннее
 колонки, «первая» строка при равном времени, таймаут блокировки, ответ 500. Гейты структуры и мутаций такой край не
-видят: они проверяют силу написанных тестов. Каталог перечисляет классы, их следы в коде, закрытие, пробы и вопрос
-ревьюеру. Идентификатор класса — это и метка теста (`@Tag("risk-storage")`), и ключ карты рисков.
+видят: они проверяют силу написанных тестов. Идентификатор класса — это и метка теста (`@Tag("risk-storage")`), и
+ключ карты рисков.
 
 ## Как закрыть класс
 
@@ -29280,9 +29394,8 @@ final class Shapes {
   его с движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Если тесты проекта поднимают
   контекст с профилем, базой или Testcontainers, `risk.probe.base` задаёт класс, который тест пробы наследует, или
   аннотацию с `@SpringBootTest`, которую он несёт вместо своей. База — не `@Transactional`: каждый запрос идёт в своём
-  потоке и данных транзакции теста не видит. `MockMvc` строится по контексту без фильтров сервлета: проба идёт мимо
-  входа, пользователя для `@PreAuthorize` даёт база (`@WithMockUser`), поток запроса получает контекст безопасности
-  теста.
+  потоке и данных транзакции теста не видит. `MockMvc` — без фильтров сервлета: пользователя для `@PreAuthorize`
+  даёт база (`@WithMockUser`), поток запроса получает контекст безопасности теста.
 - Эндпоинт — сопоставление `RequestMappingHandlerMapping`: запрос выполняет его `params`, `headers` и `consumes`,
   невыполнимое условие вывод называет. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
   метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При `scope=all` —
@@ -29329,6 +29442,8 @@ final class Shapes {
 - Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
   проверяет только `riskCensus` на финальной голове.
 - Поток запроса без ответа работает до конца JVM гейта и замедляет следующие запросы пробы.
+- `risk_map.py` пишет только в `build/` сборки, ссылки разрешаются; другой `layout.buildDirectory` гейты риска
+  отклоняют.
 - `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
   окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
   `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.
@@ -46937,7 +47052,8 @@ module= in gauntlet/config/gauntlet.properties. From any other directory - the r
 every mode exits 2 and names the command of each build.
 
 Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdown table: class, file:line, trigger.
---declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
+--out, --report and --declarations write under build/ of the build only, the path as the system resolves it, links
+included: any other path exits 2 and nothing is written. --declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
 declaration lines the diff touched ("all" with --all). The JSON carries the same scope under "probe", with the
 settings of riskProbes from gauntlet/config/risks.properties and the @SpringBootApplication class the probe test
 starts from. A class the owner switched off (risk.<class>.off in gauntlet/config/risks.properties) is left out of the
@@ -48920,14 +49036,36 @@ def run(args):
     if args.debt and not args.baseline:
         raise UsageError("--debt goes with --baseline")
     if args.baseline:
-        return run_baseline(args, Project(args.module))
+        return run_baseline(args, writes_under_build(args, Project(args.module)))
     if args.metric and (args.all or args.census):
         raise UsageError("--metric judges the change of a branch: without --all and --census")
     if not args.metric and (args.first or args.head or args.rejected):
         raise UsageError("--first, --head and --rejected go with --metric")
     if args.metric:
-        return run_metric(args, Project(args.module))
-    return run_map(args, Project(args.module))
+        return run_metric(args, writes_under_build(args, Project(args.module)))
+    return run_map(args, writes_under_build(args, Project(args.module)))
+
+
+WRITTEN = ("out", "report", "declarations")
+
+
+def writes_under_build(args, project):
+    """The project, once --out, --report and --declarations lie under build/ of the build: the path as the system
+    resolves it, links included, so that no option of the script rewrites a file of the kit, of the owner or of an
+    agent (gauntlet/config/, .claude/). build/ is meant literally - the risk gates refuse a build whose Gradle
+    buildDirectory is another one."""
+    build = os.path.join(os.path.realpath(project.dir), "build")
+    shown = os.path.relpath(build, project.root).replace(os.sep, "/")
+    for option in WRITTEN:
+        path = getattr(args, option)
+        if not path:
+            continue
+        real = os.path.realpath(path)
+        if not real.startswith(build + os.sep):
+            link = "" if real == os.path.abspath(path) else f", which leads to {real}"
+            raise UsageError(f"--{option} {path}{link}: outside {shown}/ of the build - the script writes under build/ "
+                             f"only (gauntlet/risks.md, \"Ограничения\")")
+    return project
 
 
 if __name__ == "__main__":

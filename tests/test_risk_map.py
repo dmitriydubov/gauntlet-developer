@@ -758,7 +758,7 @@ class ProbeScope(Case):
 
     def scope(self):
         self.repo.commit()
-        out = os.path.join(self.tmp.name, "declarations.txt")
+        out = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "declarations.txt")
         r, _ = self.repo.map("--base", self.base, "--declarations", out)
         self.assertEqual(r.returncode, 0, r.stdout)
         return kit.read(out).splitlines()
@@ -845,9 +845,79 @@ class ProbeScope(Case):
     def test_all_probes_everything(self):
         self.write_api()
         self.repo.commit()
-        out = os.path.join(self.tmp.name, "declarations.txt")
+        out = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "declarations.txt")
         r, _ = self.repo.map("--all", "--declarations", out)
         self.assertEqual((r.returncode, kit.read(out)), (0, "all\n"))
+
+
+class WritesUnderBuildOnly(Case):
+    """Contract 17.1: --out, --report and --declarations write under build/ of the build only, the path as the system
+    resolves it, links included - not into the owner's list, the kit's settings or an agent's configuration. Any other
+    path exits 2 and the project stays as it was: nothing is written, the map of the build included."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo.write("gauntlet/config/risk-baseline.txt", "# the owner's list\n")
+        self.repo.write(".claude/settings.json", "{}\n")
+        self.repo.write("core/README.md", "a module\n")
+        self.repo.java("Stamps", "public class Stamps { java.time.Instant now() { return java.time.Instant.now(); } }")
+        self.repo.commit()
+        os.makedirs(os.path.join(self.repo.dir, "build"))
+        os.symlink(os.path.join("..", ".claude"), os.path.join(self.repo.dir, "build", "agent"))
+
+    def project(self):
+        """Every file and link of the project, .git aside: what a refused run must leave as it was."""
+        found = {}
+        for top, dirs, names in os.walk(self.repo.dir):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            for name in names + [d for d in dirs if os.path.islink(os.path.join(top, d))]:
+                path = os.path.join(top, name)
+                if os.path.islink(path):
+                    found[path] = "-> " + os.readlink(path)
+                else:
+                    with open(path, "rb") as f:
+                        found[path] = f.read()
+        return found
+
+    def test_a_path_outside_build_of_the_build_is_refused_and_nothing_is_written(self):
+        real = os.path.join(os.path.realpath(self.repo.dir), ".claude", "settings.json")
+        for args, refusal in (
+                (["--all", "--out", "gauntlet/config/risk-baseline.txt"],
+                 "--out gauntlet/config/risk-baseline.txt: outside build/ of the build"),
+                (["--census", "--all", "--report", ".claude/settings.json"],
+                 "--report .claude/settings.json: outside build/ of the build"),
+                (["--base", self.base, "--declarations", "build/agent/settings.json"],
+                 f"--declarations build/agent/settings.json, which leads to {real}: outside build/ of the build"),
+                (["--module", "core", "--all", "--out", "build/gauntlet/risk-map.json"],
+                 "--out build/gauntlet/risk-map.json: outside core/build/ of the build")):
+            with self.subTest(args=args):
+                before = self.project()
+                r, _ = self.repo.map(*args)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn(f"risk_map: {refusal} - the script writes under build/ only (gauntlet/risks.md, "
+                              "\"Ограничения\")", r.stdout)
+                self.assertEqual(self.project(), before)
+
+    def test_a_build_directory_that_is_a_link_out_of_the_project_is_refused(self):
+        # build/ is meant literally: the real path of the option is checked, not the link of build itself
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        build = os.path.join(self.repo.dir, "build")
+        os.remove(os.path.join(build, "agent"))
+        os.rmdir(build)
+        os.symlink(elsewhere.name, build)
+        r, _ = self.repo.map("--all", "--out", "build/gauntlet/risk-map.json")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        real = os.path.join(os.path.realpath(elsewhere.name), "gauntlet", "risk-map.json")
+        self.assertIn(f"risk_map: --out build/gauntlet/risk-map.json, which leads to {real}: outside build/ of the "
+                      "build", r.stdout)
+        self.assertEqual(os.listdir(elsewhere.name), [])
+
+    def test_a_path_under_build_of_the_build_is_written(self):
+        report = os.path.join("build", "gauntlet", "risk", "risk-census.md")
+        r, _ = self.repo.map("--census", "--all", "--report", report)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("Триггеров классов переписи нет", kit.read(os.path.join(self.repo.dir, report)))
 
 
 class Speed(Case):

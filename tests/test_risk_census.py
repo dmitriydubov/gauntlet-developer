@@ -68,7 +68,8 @@ class CensusCase(Case):
         os.makedirs(self.records)
         self.xml = os.path.join(self.tmp.name, "coverage.xml")
         self.waivers = os.path.join(self.tmp.name, "risk-waivers.txt")
-        self.report = os.path.join(self.tmp.name, "risk-census.md")
+        # where riskCensus of Gradle puts it: the script writes under build/ only (contract 17.1)
+        self.report = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "risk-census.md")
 
     def ran(self, *lines):
         kit.write(os.path.join(self.records, "tests-1.tsv"), "".join(line + "\n" for line in lines))

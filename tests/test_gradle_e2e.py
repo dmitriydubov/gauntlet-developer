@@ -3674,6 +3674,18 @@ class RiskCensus(GradleCase):
         self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
         self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
 
+    def test_a_build_directory_other_than_build_stops_the_risk_gates(self):
+        # contract 17.1: risk_map.py writes under build/ of the build only, and the risk gates name another
+        # layout.buildDirectory before the map - on the run again without a change too
+        self.project(build_extra="layout.buildDirectory = layout.projectDirectory.dir('out')\n")
+        for _ in range(2):
+            r = self.gradle("riskCensus")
+            self.assert_build(r, False)
+            self.assertRegex(r.out, r"gauntlet: the risk gates write under build/ of the build, and its "
+                                    r"layout\.buildDirectory is \S+/lab/out: gauntlet/tools/risk_map\.py writes "
+                                    r'nowhere else \(gauntlet/risks\.md, "Ограничения"\)\.')
+            self.assertFalse(os.path.exists(os.path.join(self.lab, "out", "gauntlet", "risk-map.json")))
+
     def test_a_gherkin_scenario_tagged_with_the_class_closes_it_and_the_fast_gate_runs_the_census(self):
         self.project()
         self.file(DOMAIN + "Stamps.java", STAMPS)

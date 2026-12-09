@@ -368,6 +368,27 @@ class ApiErrors {
     }
 }
 """
+WIDE_ERRORS = """package com.example.service;
+
+import org.springframework.dao.TransientDataAccessException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+class ApiErrors {
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<Void> unexpected(Exception error) {
+        %s
+    }
+}
+"""
+WIDE_DISTINGUISHING = """for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof TransientDataAccessException) {
+                return ResponseEntity.status(503).build();
+            }
+        }
+        return ResponseEntity.status(500).build();"""
 TRANSIENT = ("org.springframework.dao.ConcurrencyFailureException", "CONFLICT")
 FIXTURES = """package com.example.service;
 
@@ -1010,13 +1031,14 @@ class ProbesOfAService(GradleCase):
         self.commit("errors")
         r = self.probes(False)
         self.assertIn(no_handler("com.example.service.Ping", "ConcurrencyFailureException"), r.out)
-        # a handler of RuntimeException answers 503 for everything: it does not count
+        # a handler of RuntimeException answers 503 for everything, including the control RuntimeException: it hides errors
         self.file("src/main/java/com/example/service/ApiErrors.java",
                   ERRORS % ("RuntimeException", "SERVICE_UNAVAILABLE"))
         self.commit("errors")
         r = self.probes(False)
         self.assertIn("  risk-infra-errors error handler com.example.service.Ping ConcurrencyFailureException - 503 "
-                      "from ApiErrors#busy(RuntimeException) - a handler wider than DataAccessException does not count",
+                      "from ApiErrors#busy(RuntimeException) - a handler wider than DataAccessException answers 503 to "
+                      "an ordinary error too: it hides the code's errors",
                       r.out)
         # DataAccessException with 503 counts
         self.file("src/main/java/com/example/service/ApiErrors.java",
@@ -1029,6 +1051,35 @@ class ProbesOfAService(GradleCase):
         r = self.probes(True)
         self.assertIn("gauntlet: :riskProbes skipped by the kit - risk.probes=off in gauntlet/config/risks.properties - "
                       "the endpoints are internal", r.out)
+
+    def test_a_wide_handler_counts_when_it_distinguishes_transient_db_errors_from_ordinary_errors(self):
+        # contract 20.2 and 20.5: a wide @ExceptionHandler(Exception.class) is judged by behaviour using a control
+        # RuntimeException - 503 for transient DB errors and 500 otherwise passes; 503 for everything hides code errors;
+        # 500 for everything fails with "500 ... not 409 or 503" without mentioning width
+        self.service(jdbc=True)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.file("src/main/java/com/example/service/ApiErrors.java", WIDE_ERRORS % WIDE_DISTINGUISHING)
+        self.commit("wide handler distinguishing transient DB errors")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"error handler: 409 or 503 for ConcurrencyFailureException, "
+                                r"PessimisticLockingFailureException, OptimisticLockingFailureException in 1 "
+                                r"controller\(s\) \(changed since \w+\)")
+        # wide handler answering 503 to everything (including the control RuntimeException)
+        self.file("src/main/java/com/example/service/ApiErrors.java", WIDE_ERRORS % "return ResponseEntity.status(503).build();")
+        self.commit("wide handler 503 for everything")
+        r = self.probes(False)
+        for exception in TRANSIENT_ERRORS:
+            self.assertIn(f"  risk-infra-errors error handler com.example.service.Ping {exception} - 503 from "
+                          "ApiErrors#unexpected(Exception) - a handler wider than DataAccessException answers 503 to "
+                          "an ordinary error too: it hides the code's errors", r.out)
+        # wide handler answering 500 to everything (including transient DB errors)
+        self.file("src/main/java/com/example/service/ApiErrors.java", WIDE_ERRORS % "return ResponseEntity.status(500).build();")
+        self.commit("wide handler 500 for everything")
+        r = self.probes(False)
+        for exception in TRANSIENT_ERRORS:
+            self.assertIn(f"  risk-infra-errors error handler com.example.service.Ping {exception} - 500 from "
+                          "ApiErrors#unexpected(Exception), not 409 or 503", r.out)
+        self.assertNotIn("wider than DataAccessException", r.out)
 
     def test_the_correct_request_reaches_the_handler_and_answers_within_the_budget(self):
         # contract 18.4: a required boolean parameter goes as the text "false" (it went as no parameter: 400); a typed

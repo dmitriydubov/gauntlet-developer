@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37790 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (219437 байт)
+- `gauntlet/README.md` (219874 байт)
 - `gauntlet/REFACTOR.md` (7296 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
@@ -129,14 +129,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (7750 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
-- `gauntlet/risk/probe/HandlerProbe.java` (9148 байт)
+- `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (14572 байт)
 - `gauntlet/risk/probe/Report.java` (10564 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
-- `gauntlet/risks.md` (23779 байт)
+- `gauntlet/risks.md` (23542 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -2472,7 +2472,10 @@ JVM, на которой пошла бы, и падает. На JVM проект
 и шлёт в эндпоинты, которые задел дифф, корректный запрос и граничные значения по одному полю: экспоненты `1E+20000000`
 и `1E-20000000`, число длиннее самой широкой колонки, пустые и длинные строки, даты, коллекции из 10 000 элементов. С
 бином `RiskProbeFixtures` из тестов проекта проба доходит до записи и шлёт одно корректное тело дважды параллельно. Ещё
-она проводит транзиентные ошибки БД (`ConcurrencyFailureException` и её виды) через обработчики приложения.
+она проводит транзиентные ошибки БД (`ConcurrencyFailureException` и её виды) через обработчики приложения: узкий
+обработчик (до `DataAccessException` включительно) засчитывается при ответе 409 или 503; более широкий — если на
+временный сбой БД отвечает 409 или 503, а на контрольное `RuntimeException` движка пробы — другим кодом, не 409 и не
+503 (иначе он прячет ошибки кода).
 
 Чем закрывается. Прошедший тест с меткой `@Tag("risk-<класс>")` (сценарий Gherkin — тег `@risk-<класс>`), который
 выполнил строку Java-триггера или его метод; для SQL, свойств и объявлений достаточно прошедшего теста с меткой.
@@ -27627,15 +27630,25 @@ import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExc
  * deadlock, an optimistic conflict: ConcurrencyFailureException and its kinds - goes through the application's own
  * HandlerExceptionResolvers with a real HandlerMethod, as DispatcherServlet sends it: one endpoint of each controller in
  * scope, since a controller's own handlers and the advice that applies to it (assignableTypes, basePackages,
- * annotations) are the controller's. It passes when an {@code @ExceptionHandler} of a type from the thrown one up to
- * DataAccessException answers 409 or 503; a handler of NestedRuntimeException, RuntimeException or wider does not count:
- * it hides the code's errors under the same answer.
+ * annotations) are the controller's. A narrow {@code @ExceptionHandler} (up to DataAccessException inclusive) passes
+ * when it answers 409 or 503. A wider handler passes when it answers 409 or 503 to transient data access errors and
+ * another status (neither 409 nor 503) to a control RuntimeException of the probe engine; answering 409 or 503 to the
+ * control exception too hides the code's errors.
  */
 final class HandlerProbe {
     private static final String DATA_ACCESS = "org.springframework.dao.DataAccessException";
     private static final List<String> TRANSIENT = List.of("org.springframework.dao.ConcurrencyFailureException",
             "org.springframework.dao.PessimisticLockingFailureException",
             "org.springframework.dao.OptimisticLockingFailureException");
+
+    /** An ordinary RuntimeException no project handler names, used to check whether a wide handler hides code errors. */
+    private static final class ControlError extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        ControlError() {
+            super("gauntlet risk probe control error");
+        }
+    }
 
     /** The @ExceptionHandler method that takes an exception, and the type it took it as. */
     private record Handler(Class<?> owner, Method method, Class<?> type) {
@@ -27662,11 +27675,12 @@ final class HandlerProbe {
             // a HandlerMethod of the mapping holds the bean's name: the resolver calls the controller's own
             // @ExceptionHandler on the bean, as DispatcherServlet does after the lookup
             HandlerMethod handler = endpoint.handler().createWithResolvedBean();
+            int ordinaryStatus = answer(resolvers, endpoint, handler, new ControlError());
             for (String name : TRANSIENT) {
                 Exception error = (Exception) Class.forName(name, true, loader).getConstructor(String.class)
                         .newInstance("gauntlet risk probe");
                 String verdict = verdict(answer(resolvers, endpoint, handler, error), find(resolvers, handler, error),
-                        dataAccess);
+                        dataAccess, ordinaryStatus);
                 report.handler(handler.getBeanType().getName(), error.getClass().getSimpleName(), verdict);
             }
         }
@@ -27702,14 +27716,20 @@ final class HandlerProbe {
     }
 
     /** null when the answer passes, otherwise why it does not. */
-    private static String verdict(int status, Handler handler, Class<?> dataAccess) {
+    private static String verdict(int status, Handler handler, Class<?> dataAccess, int ordinaryStatus) {
         if (handler == null) {
             return status == 409 || status == 503 ? null : status + ": no @ExceptionHandler takes it";
         }
-        if (handler.type() == null || !dataAccess.isAssignableFrom(handler.type())) {
-            return status + " from " + handler.label() + " - a handler wider than DataAccessException does not count";
+        if (status != 409 && status != 503) {
+            return status + " from " + handler.label() + ", not 409 or 503";
         }
-        return status == 409 || status == 503 ? null : status + " from " + handler.label() + ", not 409 or 503";
+        if (handler.type() == null || !dataAccess.isAssignableFrom(handler.type())) {
+            if (ordinaryStatus == 409 || ordinaryStatus == 503) {
+                return status + " from " + handler.label() + " - a handler wider than DataAccessException answers "
+                        + ordinaryStatus + " to an ordinary error too: it hides the code's errors";
+            }
+        }
+        return null;
     }
 
     /** The handler ExceptionHandlerExceptionResolver takes: the controller's own first, then the advice in order. */
@@ -29353,11 +29373,10 @@ final class Shapes {
 - Триггер: `@ExceptionHandler`, `@RestControllerAdvice`, `@ControllerAdvice`; новые `UNIQUE`, `CHECK`, `FOREIGN KEY`,
   `FOR UPDATE`; HTTP-клиенты (`RestClient`, `WebClient`, `RestTemplate`); свойства `spring.datasource`.
 - Закрытие: ошибки БД и соседей переведены в 4xx, 409 или 503; таймауты заданы; проба обработчика проходит.
-- Проба: обработчик `@RestControllerAdvice` или `@ControllerAdvice` отвечает 409 или 503 на
-  `ConcurrencyFailureException` (таймаут блокировки, дедлок, оптимистический конфликт) — прямо или через предка до
-  `DataAccessException` включительно. Обработчик `NestedRuntimeException`, `RuntimeException` и шире не засчитывается:
-  он прячет ошибки кода. Нарушение ограничения БД — пропущенная проверка ввода, его ловит проба граничных входов как
-  5xx. Проект без `DataSource` — пропуск с причиной.
+- Проба: обработчик отвечает 409 или 503 на `ConcurrencyFailureException` (таймаут блокировки, дедлок, оптимистический
+  конфликт) — прямо или через предка до `DataAccessException` включительно. Более широкий обработчик засчитывается,
+  если на контрольное `RuntimeException` отвечает не 409 и не 503 (иначе он прячет ошибки кода). Нарушение ограничения
+  БД — пропущенная проверка ввода, его ловит проба граничных входов как 5xx. Без `DataSource` — пропуск с причиной.
 - Ревьюеру: какой ответ получит клиент при таймауте блокировки, дедлоке, недоступности соседа?
 
 ## risk-time — время
@@ -29415,28 +29434,27 @@ final class Shapes {
   даёт база (`@WithMockUser`), поток запроса получает контекст безопасности теста.
 - Эндпоинт — сопоставление `RequestMappingHandlerMapping`: запрос выполняет его `params`, `headers` и `consumes`,
   невыполнимое условие вывод называет. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
-  метода контроллера или типа тела запроса; правка соседнего типа в том же файле эндпоинт не вводит. При `scope=all` —
-  все эндпоинты.
-- Граничные входы: в запросе по одному полю заменяется граничным значением, остальные поля — корректные. Числа:
+  метода контроллера или типа тела запроса; соседний тип в файле эндпоинт не вводит. При `scope=all` — все эндпоинты.
+- Граничные входы: в запросе по одному полю заменяется граничным значением, остальные — корректные. Числа:
   `1E+20000000`, `1E-20000000`, число длиннее любой колонки (на цифру шире самой широкой `NUMERIC` схемы и
   `@Column(precision)`, от 66 цифр, в пределе Jackson 1000 символов), `-0.00`; целые: минимум и максимум; строки:
-  пустая и 10 000 символов, а также числовые литералы и даты — деньги и даты в JSON обычно идут строкой; даты: неверный
-  формат, далёкое прошлое и будущее; идентификаторы: неверный формат; коллекции: 10 000 элементов. Сначала идут дешёвые
-  значения всех полей, затем дорогие (экспоненты, коллекции). Проходит, если каждый ответ не 5xx и уложился в бюджет;
-  первое превышение бюджета завершает пробу эндпоинта. Ответ проба ждёт не дольше бюджета и 1 с: запрос без ответа —
-  превышение, его поток (daemon) не прерывается, проба идёт дальше.
-- `RiskProbeFixtures` — класс тестов проекта с методами `pathVariables(String method, String path)` (`Map` имён и
-  значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
-  JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
-  зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед
-  каждым запросом: тело с ключом идемпотентности получает новый ключ. Без бина переменная пути — случайный UUID (у
-  `{action:pause|resume}` — первое слово), а поля — нейтральные значения: эндпоинт с переменными пути пробуется до
-  поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
-- Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
-  `HandlerMethod` одного эндпоинта каждого контроллера области; находка называет контроллер.
+  пустая и 10 000 символов, числа и даты (в JSON часто строкой); даты: неверный формат, далёкое прошлое и будущее;
+  идентификаторы: неверный формат; коллекции: 10 000 элементов. Сначала идут дешёвые значения всех полей, затем дорогие
+  (экспоненты, коллекции). Проходит, если каждый ответ не 5xx и уложился в бюджет; первое превышение бюджета завершает
+  пробу эндпоинта. Ответ проба ждёт не дольше бюджета и 1 с: запрос без ответа — превышение, его поток (daemon) не
+  прерывается, проба идёт дальше.
+- `RiskProbeFixtures` — класс `src/test` с `pathVariables(String method, String path)` (`Map` переменных пути) и
+  `body(String method, String path)` (JSON, `Map`, `List` или `null`); берётся из контекста или создаётся с DI. С ним
+  проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед каждым запросом: тело с
+  ключом идемпотентности получает новый ключ. Без бина переменные пути — случайный UUID (у `{action:pause|resume}` —
+  первое слово), поля — нейтральные: эндпоинт с путём пробуется до поиска ресурса. Вывод называет эндпоинты, до записи
+  которых проба не дошла (4xx на корректном запросе).
+- Проба обработчика (`risk-infra-errors`): временные ошибки БД и контрольное `RuntimeException` проходят через
+  `HandlerExceptionResolver` с `HandlerMethod` одного эндпоинта каждого контроллера области. Широкий обработчик
+  засчитывается при 409 или 503 на сбой БД и ответе не 409 и не 503 на контрольное; находка называет контроллер.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
-  дубль — `risk-replay`, обработчик — `risk-infra-errors`. Итог — строки `riskProbes:` в выводе Gradle и
-  `build/gauntlet/risk/probe/report/probes.md` для описания PR.
+  дубль — `risk-replay`, обработчик — `risk-infra-errors`. Итог — `riskProbes:` в выводе и
+  `build/gauntlet/risk/probe/report/probes.md`.
 
 ## Расширение проекта: `gauntlet/config/risks.properties`
 

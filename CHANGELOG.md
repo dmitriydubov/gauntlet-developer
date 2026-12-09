@@ -285,6 +285,15 @@
   шаблона новой ревизии, которого нет в `RULES.md` проекта (у 5.0 — «Классы риска»), его строки в шаблоне и строки
   других разделов, которые его называют; переносит их владелец с сохранением проектных правил — шаг 4 перехода в
   `gauntlet/INSTALL.md`.
+- **Широкий обработчик, различающий сбои БД (`gauntlet/risk/probe/HandlerProbe.java`, `gauntlet/risks.md`,
+  `gauntlet/README.md`; контракт, разделы 20.2 и 20.5):** до правки любой `@ExceptionHandler` шире
+  `DataAccessException` не засчитывался по объявленному типу (правило 14.0), даже если он отвечает 503 на временные сбои
+  БД и 500 на остальные ошибки. Теперь проба передаёт тем же резолверам с тем же `HandlerMethod`
+  (`createWithResolvedBean()`) один раз на контроллер контрольное исключение (`HandlerProbe.ControlError extends
+  RuntimeException`): широкий обработчик засчитывается при ответе 409 или 503 на временные сбои БД и другом коде (не 409
+  и не 503) на контрольное; 409 или 503 и на контрольное — находка «прячет ошибки кода»; ответ широкого обработчика не
+  409 и не 503 на сбой БД — находка «`<код> from <обработчик>, not 409 or 503`» без упоминания ширины. Узкий обработчик
+  и отсутствие обработчика судятся как прежде.
 
 ### Размеры затронутых файлов бандла
 
@@ -294,7 +303,7 @@
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/INSTALL.md` | 37214 | 37790 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 219437 |
+| `gauntlet/README.md` | 206562 | 219874 |
 | `gauntlet/REFACTOR.md` | 5823 | 7296 |
 | `gauntlet/RULES.md` | 7188 | 9172 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27168 |
@@ -314,14 +323,14 @@
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 7750 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
-| `gauntlet/risk/probe/HandlerProbe.java` | — | 9148 |
+| `gauntlet/risk/probe/HandlerProbe.java` | — | 9953 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 14572 |
 | `gauntlet/risk/probe/Report.java` | — | 10564 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
-| `gauntlet/risks.md` | — | 23779 |
+| `gauntlet/risks.md` | — | 23542 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/kit_update.py` | 19065 | 22391 |

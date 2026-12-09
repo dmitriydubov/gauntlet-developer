@@ -713,6 +713,9 @@ class RevisionMarks(unittest.TestCase):
                            "`build/gauntlet/risk/risk-census.md`", "`build/gauntlet/risk/probe/report/probes.md`",
                            "--metric --first", "«Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»"):
                 self.assertIn(needle, text, name)
+        guide_risks = re.sub(r"\s+", " ", gates.split("### Контур рисков (5.1)\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("контрольное", "не 409 и не 503"):
+            self.assertIn(needle, guide_risks)
         revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
         for needle in ("редакция 8", "`riskCensus`", "`riskProbes`", "18 из 18"):
             self.assertIn(needle, revision)

@@ -84,6 +84,13 @@ class RiskCatalogue(unittest.TestCase):
         flat = re.sub(r"\s+", " ", self.text)
         self.assertIn("до записи которых проба не дошла", flat)
         self.assertIn("до `DataAccessException` включительно", flat)
+        # contract 20.2 and 20.5: a wider handler counts when it answers other than 409/503 to a control RuntimeException
+        self.assertNotIn("Обработчик `NestedRuntimeException`, `RuntimeException` и шире не засчитывается", flat)
+        self.assertIn("контрольное", flat)
+        self.assertIn("не 409 и не 503", flat)
+        probes = re.sub(r"\s+", " ", self.text.split("\n## Пробы `riskProbes`\n", 1)[1].split("\n## ", 1)[0])
+        self.assertIn("контрольное", probes)
+        self.assertIn("не 409 и не 503", probes)
         # decision 15.4: the probe waits for an answer no longer than the budget and 1 s and leaves the thread running
         for needle in ("Ответ проба ждёт не дольше бюджета и 1 с", "его поток (daemon) не прерывается",
                        "поток запроса получает контекст безопасности теста", "до конца JVM гейта"):

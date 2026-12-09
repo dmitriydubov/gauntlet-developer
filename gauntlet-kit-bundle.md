@@ -71,10 +71,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (217137 байт)
+- `gauntlet/README.md` (217531 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (8817 байт)
+- `gauntlet/RULES.md` (9055 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -124,8 +124,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/session_start.sh` (10756 байт)
 - `gauntlet/hooks/stop_gate.py` (118472 байт)
 - `gauntlet/install.sh` (36019 байт)
-- `gauntlet/prompts/review.md` (6113 байт)
-- `gauntlet/prompts/task-card.md` (4338 байт)
+- `gauntlet/prompts/review.md` (6344 байт)
+- `gauntlet/prompts/task-card.md` (4486 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (7750 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
@@ -141,8 +141,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2046 байт)
-- `gauntlet/templates/task-card.md` (3672 байт)
+- `gauntlet/templates/pr-body.md` (2072 байт)
+- `gauntlet/templates/task-card.md` (3888 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (98812 байт)
+- `gauntlet/tools/risk_map.py` (100979 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2460,7 +2460,9 @@ JVM, на которой пошла бы, и падает. На JVM проект
 коде, закрытие, пробу и вопрос ревьюеру. Идентификатор класса — это и метка теста, и ключ карты.
 
 Что проверяется. `tools/risk_map.py` ищет триггеры классов в изменённых строках `src/main/java/**` и
-`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. `riskCensus` требует закрыть каждый
+`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. Карта строится по одной сборке:
+без `--module` — по каталогу запуска, если это корень одной сборки или модуль из `module=`; из корня монорепозитория
+и других каталогов она завершается кодом 2 и называет команду каждой сборки. `riskCensus` требует закрыть каждый
 триггер семи классов: `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`,
 `risk-infra-errors`. Остальные пять остаются в карте, в разделе «Риски» карточки и в вердикте ревьюера;
 `risk.<класс>.census=on` в `config/risks.properties` включает класс в перепись. `riskProbes` поднимает контекст проекта
@@ -4296,10 +4298,12 @@ PR не мержи: мерж — решение владельца.
 
 Каталог — `gauntlet/risks.md`: края, которых нет в карточке, но которые ломают сервис (сумма длиннее колонки,
 «первая» строка при равном времени, ошибка БД в ответе 500).
-1. До PR запусти `python3 gauntlet/tools/risk_map.py`: карта рисков диффа — класс, `файл:строка`, триггер.
+1. До PR запусти `python3 gauntlet/tools/risk_map.py` (в монорепозитории — из корня с `--module <модуль>` для каждой
+   затронутой сборки): карта рисков диффа — класс, `файл:строка`, триггер.
 2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
-   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>`. Отказ — только когда край
-   класса к триггеру не относится; ревьюер даёт вердикт по каждому.
+   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>` (у каждой сборки свой файл —
+   `risk.waivers` в `gauntlet.properties`). Отказ — только когда край класса к триггеру не относится; ревьюер даёт
+   вердикт по каждому.
 3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
    у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
    тест, а не карту.
@@ -26804,11 +26808,12 @@ NEXT
      правка конфигов и порогов. Удалённые тесты и сценарии — `git diff --diff-filter=D --name-only <база>...HEAD`;
      изменённые assert — `git diff <база>...HEAD` по тестам и фичам. Каждое удаление и ослабление должно иметь
      причину в описании PR.
-4. Классы риска (`gauntlet/risks.md`): карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>`, отказы —
-   `risk-waivers.txt`, перепись — таблица `riskCensus` в описании PR. По каждому классу карты — вердикт: «закрыт»,
-   если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое из каталога, а не только
-   выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к триггеру не относится,
-   иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
+4. Классы риска (`gauntlet/risks.md`): карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>` (в
+   монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки), отказы — `risk-waivers.txt` каждой
+   затронутой сборки (`risk.waivers` в `gauntlet.properties`), перепись — таблица `riskCensus` в описании PR. По каждому
+   классу карты — вердикт: «закрыт», если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое
+   из каталога, а не только выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к
+   триггеру не относится, иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
 5. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
    `CLAUDE.md`, workflow, `CODEOWNERS`, файлы других агентов).
 
@@ -26876,8 +26881,9 @@ NEXT
    Допущение без источника не попадает в карточку.
 4. Определи класс риска: низкий, средний, высокий — по деньгам, времени, конкурентности, транзакциям, контракту
    существующих эндпоинтов и объёму правок.
-5. Перечисли классы `gauntlet/risks.md`, которые создаст изменение: запусти `python3 gauntlet/tools/risk_map.py --all`,
-   возьми строки файлов, которые задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
+5. Перечисли классы `gauntlet/risks.md`, которые создаст изменение: запусти `python3 gauntlet/tools/risk_map.py --all`
+   (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки), возьми строки файлов, которые
+   задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
    критерий приёмки с тестом с меткой `@Tag("risk-<класс>")` или «не применимо» с причиной. Отдельно ответь на классы
    без следа в коде. Это раздел «Риски» карточки.
 6. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
@@ -29944,7 +29950,7 @@ public class CucumberSpringConfiguration {
 
 - `riskProbes`: <итоговая строка; находки — `build/gauntlet/risk/probe/report/probes.md`>.
 - Отказы, отклонённые ревьюером: <класс `путь:строка` — почему> или «нет».
-- Закрыто до ревью, по меткам и отказам: <строка `python3 gauntlet/tools/risk_map.py --metric`>.
+- Закрыто до ревью, по меткам и отказам: <строка `python3 gauntlet/tools/risk_map.py --metric [--module <модуль>]`>.
 
 ## Удалённые и изменённые тесты и сценарии
 
@@ -30026,8 +30032,10 @@ public class CucumberSpringConfiguration {
 ## Риски
 
 Классы `gauntlet/risks.md`, которые создаст изменение: строки затрагиваемых файлов в выводе
-`python3 gauntlet/tools/risk_map.py --all` и триггеры, которые появятся с правкой. Каждому классу — критерий
-приёмки с тестом с меткой класса или «не применимо» с причиной (строка `risk-waivers.txt`).
+`python3 gauntlet/tools/risk_map.py --all` (в монорепозитории — из корня с `--module <модуль>` для каждой
+затрагиваемой сборки) и триггеры, которые появятся с правкой. Каждому классу — критерий приёмки с тестом с меткой
+класса или «не применимо» с причиной (строка `risk-waivers.txt` сборки триггера, `risk.waivers` в
+`gauntlet.properties`).
 
 | Класс | Где | Критерий приёмки | Тест или отказ |
 |---|---|---|---|
@@ -46784,6 +46792,10 @@ src/main/resources/** (schema, migrations, properties) of the build, never at te
   python3 gauntlet/tools/risk_map.py --all              all the code
   python3 gauntlet/tools/risk_map.py --module core      a build of a monorepo (a directory under the repository root)
 
+Without --module the build is the directory the map runs in: the repository root of a single build or a module of
+module= in gauntlet/config/gauntlet.properties. From any other directory - the root of a monorepo, gauntlet/, src/ -
+every mode exits 2 and names the command of each build.
+
 Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdown table: class, file:line, trigger.
 --declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
 declaration lines the diff touched ("all" with --all). The JSON carries the same scope under "probe", with the
@@ -46823,6 +46835,7 @@ import bisect
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -46852,6 +46865,24 @@ PROPS = "props"        # a property: a passing tagged test is enough
 
 class UsageError(Exception):
     pass
+
+
+class NoBuild(UsageError):
+    """The map runs without --module in a directory that is no build: the builds it could mean, "." for the
+    repository root."""
+
+    def __init__(self, builds):
+        super().__init__(builds)
+        self.builds = builds
+
+    def explain(self, argv):
+        command = " ".join(["python3 gauntlet/tools/risk_map.py"] + [shlex.quote(a) for a in argv])
+        if self.builds == ["."]:
+            return ("the build is the repository root (module= of gauntlet/config/gauntlet.properties is empty): "
+                    "run from it\n  " + command)
+        return (f"module={','.join(self.builds)} in gauntlet/config/gauntlet.properties: the map of a monorepo is the "
+                "map of one build - run from the repository root\n"
+                + "\n".join(f"  {command} --module {b}" for b in self.builds))
 
 
 # ------------------------------------------------------------------------------------------------ git and config
@@ -46887,6 +46918,17 @@ def read_properties(path):
     return props
 
 
+def module_dirs(value):
+    """The builds of module= in gauntlet.properties as CI reads them: comma-separated paths - ./core and core/ are
+    core, . is the build at the repository root; an empty list is a single build at the root."""
+    dirs = []
+    for entry in value.split(","):
+        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+        if d and d not in dirs:
+            dirs.append(d)
+    return [] if dirs == ["."] else dirs
+
+
 class Project:
     """The repository, the build (module) inside it and the kit's configuration for that build."""
 
@@ -46896,9 +46938,10 @@ class Project:
         if top is None:
             raise UsageError("not inside a git repository")
         self.root = os.path.realpath(top.strip())
+        config = os.path.join(self.root, "gauntlet", "config")
+        self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
         if module is None:
-            rel = os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/")
-            module = "" if rel == "." or rel.startswith("..") else rel
+            module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"))
         module = module.strip().strip("/")
         if module in (".", ""):
             module = ""
@@ -46908,13 +46951,19 @@ class Project:
         self.dir = os.path.join(self.root, module) if module else self.root
         if not os.path.isdir(self.dir):
             raise UsageError(f"--module {module}: no such directory")
-        config = os.path.join(self.root, "gauntlet", "config")
-        self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
         if module:
             self.settings.update(read_properties(os.path.join(config, module, "gauntlet.properties")))
         self.risks = read_properties(os.path.join(config, "risks.properties"))
         if module:
             self.risks.update(read_properties(os.path.join(config, module, "risks.properties")))
+
+    def build_at(self, rel):
+        """The build of the directory the map runs in without --module: the repository root of a single build or a
+        module of the list. Any other directory names no build - in a monorepo the root would map nothing."""
+        builds = module_dirs(self.settings.get("module", "")) or ["."]
+        if rel in builds:
+            return "" if rel == "." else rel
+        raise NoBuild(builds)
 
     def baseline_path(self):
         """The owner's baseline of the old code: gauntlet/config/risk-baseline.txt, of a module in its directory."""
@@ -48673,25 +48722,33 @@ def main(argv=None):
                     "default: both of build/gauntlet/risk)")
     args = ap.parse_args(argv)
     try:
-        if args.all and args.base:
-            raise UsageError("--all and --base exclude each other")
-        if args.baseline and (args.all or args.base or args.census or args.metric):
-            raise UsageError("--baseline writes the list from the debt files of a run over all the code: without --all, "
-                             "--base, --census and --metric")
-        if args.debt and not args.baseline:
-            raise UsageError("--debt goes with --baseline")
-        if args.baseline:
-            return run_baseline(args, Project(args.module))
-        if args.metric and (args.all or args.census):
-            raise UsageError("--metric judges the change of a branch: without --all and --census")
-        if not args.metric and (args.first or args.head or args.rejected):
-            raise UsageError("--first, --head and --rejected go with --metric")
-        if args.metric:
-            return run_metric(args, Project(args.module))
-        return run_map(args, Project(args.module))
+        return run(args)
+    except NoBuild as e:
+        print(f"risk_map: {e.explain(sys.argv[1:] if argv is None else argv)}", file=sys.stderr)
+        return 2
     except UsageError as e:
         print(f"risk_map: {e}", file=sys.stderr)
         return 2
+
+
+def run(args):
+    """The mode the options name."""
+    if args.all and args.base:
+        raise UsageError("--all and --base exclude each other")
+    if args.baseline and (args.all or args.base or args.census or args.metric):
+        raise UsageError("--baseline writes the list from the debt files of a run over all the code: without --all, "
+                         "--base, --census and --metric")
+    if args.debt and not args.baseline:
+        raise UsageError("--debt goes with --baseline")
+    if args.baseline:
+        return run_baseline(args, Project(args.module))
+    if args.metric and (args.all or args.census):
+        raise UsageError("--metric judges the change of a branch: without --all and --census")
+    if not args.metric and (args.first or args.head or args.rejected):
+        raise UsageError("--first, --head and --rejected go with --metric")
+    if args.metric:
+        return run_metric(args, Project(args.module))
+    return run_map(args, Project(args.module))
 
 
 if __name__ == "__main__":

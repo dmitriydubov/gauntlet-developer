@@ -255,6 +255,9 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, re.sub(r"\s+", " ", done))
         risks = re.sub(r"\s+", " ", rules.split("## 5. Классы риска\n", 1)[1].split("\n## ", 1)[0])
         for needle in ("`gauntlet/risks.md`", "До PR запусти `python3 gauntlet/tools/risk_map.py`",
+                       # contract 18.6: the build of a monorepo and its own waivers file
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки)",
+                       "(у каждой сборки свой файл — `risk.waivers` в `gauntlet.properties`)",
                        'тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера',
                        "отказом в `risk-waivers.txt`: `<класс> <путь>:<строка или метод> # <причина>`",
                        "ревьюер даёт вердикт по каждому", "`gauntletFast` включает `riskCensus`", "`riskProbes`",
@@ -295,6 +298,7 @@ class BundleContainer(unittest.TestCase):
                        # 5.1, contract item 6: the classes the change creates, each with a criterion or a reason
                        "классы `gauntlet/risks.md`, которые создаст изменение",
                        "`python3 gauntlet/tools/risk_map.py --all`", "строки файлов, которые задача затронет",
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
                        '`@Tag("risk-<класс>")`', "«не применимо» с причиной",
                        "Отдельно ответь на классы без следа в коде", "раздел «Риски» карточки"):
             self.assertIn(needle, prompt)
@@ -308,6 +312,8 @@ class BundleContainer(unittest.TestCase):
             self.assertIn(needle, card)
         risks = re.sub(r"\s+", " ", card.split("## Риски\n", 1)[1].split("\n## ", 1)[0])
         for needle in ("`python3 gauntlet/tools/risk_map.py --all`", "| Класс | Где | Критерий приёмки | Тест или отказ |",
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
+                       "(строка `risk-waivers.txt` сборки триггера, `risk.waivers` в `gauntlet.properties`)",
                        '`@Tag("risk-<класс>")`', "не применимо: <причина>", "`risk-waivers.txt`",
                        "Классы без следа в коде", "последовательность операций", "чужой ресурс", "ПДн в логах"):
             self.assertIn(needle, risks)
@@ -324,6 +330,8 @@ class BundleContainer(unittest.TestCase):
                        "Повторное ревью — только если в этом были `blocker` или `major`",
                        # 5.1, contract item 6: a verdict on every class of the map and on every waiver
                        "`python3 gauntlet/tools/risk_map.py --base <база>`", "`risk-waivers.txt`",
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки)",
+                       "`risk-waivers.txt` каждой затронутой сборки (`risk.waivers` в `gauntlet.properties`)",
                        "По каждому классу карты — вердикт", "По каждому отказу — «принят»", "иначе «отклонён»",
                        "Классы без следа в коде — отдельным пунктом", "### Классы риска",
                        "| Класс | Триггер или отказ | Вердикт | Доказательство |",
@@ -347,7 +355,8 @@ class BundleContainer(unittest.TestCase):
                        # 5.1, contract items 6 and 7: the census table, the probes, the waivers and the metric
                        "Таблица `riskCensus` из `build/gauntlet/risk/risk-census.md`",
                        "`build/gauntlet/risk/probe/report/probes.md`", "Отказы, отклонённые ревьюером",
-                       "Закрыто до ревью, по меткам и отказам", "`python3 gauntlet/tools/risk_map.py --metric`"):
+                       "Закрыто до ревью, по меткам и отказам",
+                       "`python3 gauntlet/tools/risk_map.py --metric [--module <модуль>]`"):
             self.assertIn(needle, body)
         self.assertLessEqual(len(body.splitlines()), 50)
         self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))

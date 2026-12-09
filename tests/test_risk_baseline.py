@@ -201,6 +201,7 @@ class TheOwnerWritesTheList(BaselineCase):
         self.addCleanup(mono.cleanup)
         self.tmp2 = mono.name
         repo = Repo(self.tmp2, module="core")
+        kit.write(os.path.join(self.tmp2, "gauntlet", "config", "gauntlet.properties"), "module=core\n")
         repo.write(".gitignore", "build/\n")
         repo.java("Stamps", kit.read(os.path.join(self.repo.dir, PATH)).split("\n", 2)[2])
         repo.commit()

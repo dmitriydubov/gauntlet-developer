@@ -221,6 +221,14 @@
   параметром (`?`, `:имя`) — запись входа, миграция и наполнение литералами — нет; ключ сортировки ищется только в
   таблицах запроса, иначе пометка «источник столбца не установлен»; строки триггера сортировки — от `ORDER BY` до
   последнего ключа, в ресурсе и в SQL-константе Java.
+- **Карта монорепозитория — по сборке (`gauntlet/tools/risk_map.py`, правила, промпты и шаблоны; контракт, разделы 18.6
+  и 19.5):** до правки `risk_map.py` из корня репозитория с `module=core` без `--module` строил карту корня, где сборки
+  нет, и писал «nothing to check», хотя у модуля был триггер; команды в `RULES.md`, промптах карточки и ревью, шаблонах
+  карточки и описания PR шли без `--module`. Теперь без `--module` сборка — каталог запуска, только если это корень одной
+  сборки или модуль из `module=`; из корня монорепозитория, `gauntlet/`, `src/` и других каталогов любой режим (карта,
+  `--census`, `--metric`, `--baseline`) завершается кодом 2 и печатает команду каждой сборки с `--module`. Тексты
+  называют `--module <модуль>` для каждой затронутой сборки и файл отказов каждой сборки (`risk.waivers` в её
+  `gauntlet.properties`), как роли ревьюера.
 
 ### Размеры затронутых файлов бандла
 
@@ -229,9 +237,9 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 217137 |
+| `gauntlet/README.md` | 206562 | 217531 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
-| `gauntlet/RULES.md` | 7188 | 8817 |
+| `gauntlet/RULES.md` | 7188 | 9055 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
@@ -244,8 +252,8 @@
 | `gauntlet/hooks/selftest.py` | 298337 | 301280 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
 | `gauntlet/install.sh` | 35947 | 36019 |
-| `gauntlet/prompts/review.md` | 4376 | 6113 |
-| `gauntlet/prompts/task-card.md` | 3677 | 4338 |
+| `gauntlet/prompts/review.md` | 4376 | 6344 |
+| `gauntlet/prompts/task-card.md` | 3677 | 4486 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 7750 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
@@ -257,10 +265,10 @@
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
 | `gauntlet/risks.md` | — | 23792 |
-| `gauntlet/templates/pr-body.md` | 1490 | 2046 |
-| `gauntlet/templates/task-card.md` | 2671 | 3672 |
+| `gauntlet/templates/pr-body.md` | 1490 | 2072 |
+| `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 98812 |
+| `gauntlet/tools/risk_map.py` | — | 100979 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

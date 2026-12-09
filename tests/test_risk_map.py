@@ -646,6 +646,52 @@ class WhatTheMapLooksAt(Case):
         self.assertEqual([(t["path"], t["line"]) for t in data["triggers"]], [("src/main/java/a/A.java", 3)])
         self.assertTrue(os.path.isfile(os.path.join(core.root, "core", "build", "gauntlet", "risk-map.json")))
 
+    def test_the_root_of_a_monorepo_maps_no_build_in_any_mode(self):
+        # contract 18.6 and 19.5 (A20 of the review of PR #35): from the root of a monorepo the map without --module
+        # was empty - "nothing to check" - while the module had a trigger; now every mode exits 2 there, in gauntlet/
+        # and in a directory inside a module, and names the command of each build of module=
+        mono = Repo(os.path.join(self.tmp.name, "mono"))
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "gauntlet.properties"), "module=core, ./api/\n")
+        mono.write("core/src/main/resources/schema.sql", "CREATE TABLE a (id BIGINT);\n")
+        mono.write("api/src/main/java/a/A.java", "package a;\n\nclass A {\n}\n")
+        base = mono.commit("base")
+        mono.write("core/src/main/resources/schema.sql", "CREATE TABLE a (id BIGINT);\nALTER TABLE a ADD COLUMN c VARCHAR(20);\n")
+        mono.commit("column")
+        for where in ("", "gauntlet", "core/src"):
+            for args in (("--base", base), ("--all",), ("--metric", "--first", base), ("--baseline",)):
+                with self.subTest(where=where, mode=args[0]):
+                    r, _ = mono.map(*args, cwd=os.path.join(mono.root, where))
+                    self.assertEqual(r.returncode, 2, r.stdout)
+                    self.assertIn("risk_map: module=core,api in gauntlet/config/gauntlet.properties: the map of a "
+                                  "monorepo is the map of one build", r.stdout)
+                    self.assertIn("\n".join(f"  python3 gauntlet/tools/risk_map.py {' '.join(args)} --module {b}"
+                                            for b in ("core", "api")), r.stdout)
+        out = os.path.join(mono.root, "core", "build", "gauntlet", "risk-map.json")
+        self.assertFalse(os.path.exists(out))
+        for cwd, args in ((mono.root, ("--module", "core")), (os.path.join(mono.root, "core"), ())):
+            r, _ = mono.map("--base", base, *args, cwd=cwd)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            data = json.loads(kit.read(out))
+            self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-storage")],
+                             [("src/main/resources/schema.sql", 2, "VARCHAR(20)")], r.stdout)
+
+    def test_a_single_build_maps_from_the_repository_root(self):
+        # contract 19.5: without --module the build is the directory the map runs in only at the root of a single
+        # build; gauntlet/ or src/ would map a build that is not there
+        self.repo.java("Stamp", "class Stamp {\n    Object now = java.time.Instant.now();\n}\n")
+        kit.write(os.path.join(self.repo.root, "gauntlet", "config", "gauntlet.properties"), "baseRef=main\n")
+        self.repo.commit()
+        for where in ("gauntlet", "src"):
+            with self.subTest(where):
+                r, _ = self.repo.map("--all", cwd=os.path.join(self.repo.root, where))
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn("risk_map: the build is the repository root (module= of gauntlet/config/gauntlet.properties "
+                              "is empty): run from it\n  python3 gauntlet/tools/risk_map.py --all", r.stdout)
+        r, data = self.repo.map("--all")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual([(t["path"], t["line"]) for t in triggers(data, "risk-time")],
+                         [("src/main/java/com/example/app/Stamp.java", 4)])
+
     def test_the_project_s_own_trigger_and_a_wrong_one(self):
         kit.write(os.path.join(self.repo.root, "gauntlet", "config", "risks.properties"),
                   "risk.risk-order.trigger=\\\\bnewestFirst\\\\(\n")

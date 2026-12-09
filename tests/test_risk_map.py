@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -727,6 +728,74 @@ class WhatTheMapLooksAt(Case):
             data = json.loads(kit.read(out))
             self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-storage")],
                              [("src/main/resources/schema.sql", 2, "VARCHAR(20)")], r.stdout)
+
+    def test_the_suggested_monorepo_command_places_written_paths_under_the_module_build(self):
+        # contract 20.3: without --module, repeating --out build/m.json with --module core failed rule 17.1
+        # ("outside core/build/"); the suggested commands put --out, --report and --declarations under <module>/build/
+        mono_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(mono_tmp.cleanup)
+        mono = Repo(os.path.join(mono_tmp.name, "mono-hint"))
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "gauntlet.properties"), "module=core, api\n")
+        mono.write("core/src/main/resources/schema.sql", "CREATE TABLE a (id BIGINT, note VARCHAR(20));\n")
+        mono.write("api/src/main/java/a/A.java", "package a;\nclass A {}\n")
+        mono.commit("monorepo")
+
+        def suggested_args(output, module=None):
+            suffix = f" --module {module}" if module else ""
+            lines = [line.strip() for line in output.splitlines()
+                     if line.startswith("  python3 gauntlet/tools/risk_map.py ") and line.endswith(suffix)]
+            self.assertEqual(len(lines), 1, output)
+            tokens = shlex.split(lines[0])
+            self.assertEqual(tokens[:2], ["python3", "gauntlet/tools/risk_map.py"])
+            return tokens[2:]
+
+        r, _ = mono.map("--all", "--out", "build/m.json", "--report", "build/r.md", "--declarations", "build/d.txt",
+                        cwd=mono.root)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("  python3 gauntlet/tools/risk_map.py --all --out core/build/m.json --report core/build/r.md "
+                      "--declarations core/build/d.txt --module core", r.stdout)
+        self.assertIn("  python3 gauntlet/tools/risk_map.py --all --out api/build/m.json --report api/build/r.md "
+                      "--declarations api/build/d.txt --module api", r.stdout)
+        ran, _ = mono.map(*suggested_args(r.stdout, "core"), cwd=mono.root)
+        self.assertEqual(ran.returncode, 0, ran.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(mono.root, "core/build/m.json")))
+        self.assertTrue(os.path.isfile(os.path.join(mono.root, "core/build/d.txt")))
+
+        # --opt=value form with --census (writes all three outputs)
+        r, _ = mono.map("--census", "--all", "--out=build/c.json", "--report=build/c.md", "--declarations=build/c.txt",
+                        cwd=mono.root)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("  python3 gauntlet/tools/risk_map.py --census --all --out=api/build/c.json "
+                      "--report=api/build/c.md --declarations=api/build/c.txt --module api", r.stdout)
+        ran, _ = mono.map(*suggested_args(r.stdout, "api"), cwd=mono.root)
+        self.assertEqual(ran.returncode, 0, ran.stdout)
+        for rel in ("api/build/c.json", "api/build/c.md", "api/build/c.txt"):
+            self.assertTrue(os.path.isfile(os.path.join(mono.root, rel)), rel)
+
+        # paths with spaces, relative ../build/ from a subdir, and a path outside build/ all rewrite into <module>/build/
+        for cwd, args, expected in (
+            (mono.root, ("--all", "--out", "build/sub dir/m.json"), "core/build/sub dir/m.json"),
+            (os.path.join(mono.root, "core", "src"), ("--all", "--out", "../build/sub/m.json"), "core/build/sub/m.json"),
+            (mono.root, ("--all", "--out", "outside.json"), "core/build/outside.json"),
+            (mono.root, ("--all", "--out", "api/build/m.json"), "core/build/m.json"),
+        ):
+            with self.subTest(cwd=cwd, args=args):
+                r, _ = mono.map(*args, cwd=cwd)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                ran, _ = mono.map(*suggested_args(r.stdout, "core"), cwd=mono.root)
+                self.assertEqual(ran.returncode, 0, ran.stdout)
+                self.assertTrue(os.path.isfile(os.path.join(mono.root, expected)), expected)
+
+        # a single build run from gauntlet/ with ../build/m.json suggests build/m.json and executes from root
+        self.repo.java("Stamp", "class Stamp {\n    Object now = java.time.Instant.now();\n}\n")
+        kit.write(os.path.join(self.repo.root, "gauntlet", "config", "gauntlet.properties"), "baseRef=main\n")
+        self.repo.commit()
+        r, _ = self.repo.map("--all", "--out", "../build/single.json", cwd=os.path.join(self.repo.root, "gauntlet"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("  python3 gauntlet/tools/risk_map.py --all --out build/single.json", r.stdout)
+        ran, _ = self.repo.map(*suggested_args(r.stdout), cwd=self.repo.root)
+        self.assertEqual(ran.returncode, 0, ran.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(self.repo.root, "build/single.json")))
 
     def test_a_single_build_maps_from_the_repository_root(self):
         # contract 19.5: without --module the build is the directory the map runs in only at the root of a single

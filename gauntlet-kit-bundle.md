@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (117219 байт)
+- `gauntlet/tools/risk_map.py` (118780 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47251,13 +47251,46 @@ class NoBuild(UsageError):
         self.builds = builds
 
     def explain(self, argv):
-        command = " ".join(["python3 gauntlet/tools/risk_map.py"] + [shlex.quote(a) for a in argv])
         if self.builds == ["."]:
             return ("the build is the repository root (module= of gauntlet/config/gauntlet.properties is empty): "
-                    "run from it\n  " + command)
+                    "run from it\n  " + self._command(argv, "."))
         return (f"module={','.join(self.builds)} in gauntlet/config/gauntlet.properties: the map of a monorepo is the "
                 "map of one build - run from the repository root\n"
-                + "\n".join(f"  {command} --module {b}" for b in self.builds))
+                + "\n".join(f"  {self._command(argv, b)} --module {shlex.quote(b)}" for b in self.builds))
+
+    @staticmethod
+    def _command(argv, build):
+        """The invocation rewritten for a build run from the repository root: --out, --report and --declarations
+        point under <build>/build/ (or build/ for the root build) so the suggested command passes rule 17.1."""
+        options = {f"--{name}" for name in WRITTEN}
+        rewritten, i = ["python3 gauntlet/tools/risk_map.py"], 0
+        while i < len(argv):
+            arg = argv[i]
+            if arg in options and i + 1 < len(argv):
+                rewritten += [arg, shlex.quote(NoBuild._under_build(argv[i + 1], build))]
+                i += 2
+            elif "=" in arg and arg.split("=", 1)[0] in options:
+                opt, val = arg.split("=", 1)
+                rewritten.append(f"{opt}={shlex.quote(NoBuild._under_build(val, build))}")
+                i += 1
+            else:
+                rewritten.append(shlex.quote(arg))
+                i += 1
+        return " ".join(rewritten)
+
+    @staticmethod
+    def _under_build(path, build):
+        """Rewrite a written path so it lands inside build/ of the given build from the repository root."""
+        prefix = "build" if build == "." else f"{build}/build"
+        norm = os.path.normpath(path.replace("\\", "/")).replace(os.sep, "/")
+        if norm.startswith("build/"):
+            tail = norm[len("build/"):]
+        elif "/build/" in norm:
+            tail = norm.split("/build/", 1)[1]
+        else:
+            name = os.path.basename(norm.rstrip("/"))
+            tail = name if name and name not in (".", "..", "build") else "risk-map.json"
+        return f"{prefix}/{tail}"
 
 
 # ------------------------------------------------------------------------------------------------ git and config

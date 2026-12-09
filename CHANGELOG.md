@@ -229,6 +229,14 @@
   `--census`, `--metric`, `--baseline`) завершается кодом 2 и печатает команду каждой сборки с `--module`. Тексты
   называют `--module <модуль>` для каждой затронутой сборки и файл отказов каждой сборки (`risk.waivers` в её
   `gauntlet.properties`), как роли ревьюера.
+- **Базовый список: поля через табуляцию, долг пропущенной пробы (`gauntlet/tools/risk_map.py`,
+  `gauntlet/gradle/risks.gradle`, `gauntlet/risk/probe/Report.java`; контракт, раздел 18.7):** до правки строку долга с
+  путём `src/main/resources/db/initial migration.sql` команда `--baseline` делила по пробелу и завершалась кодом 2, а
+  проба, пропущенная набором (`risk.probes=off`), оставляла отчёт прежнего коммита, и `--baseline` отказывал «written at
+  …, HEAD is …». Теперь поля строк долга и базового списка разделены табуляцией, вывод показывает запись через пробел.
+  Пропуская пробу, набор удаляет её прежний отчёт, а при `scope=all` пишет пустой долг этого коммита с причиной;
+  `--baseline` пишет список без записей пробы и называет причину. Формат меняется до раскатки: списков владельцев ещё
+  нет.
 
 ### Размеры затронутых файлов бандла
 
@@ -237,17 +245,17 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 217531 |
+| `gauntlet/README.md` | 206562 | 217989 |
 | `gauntlet/REFACTOR.md` | 5823 | 7222 |
 | `gauntlet/RULES.md` | 7188 | 9055 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
-| `gauntlet/config/risk-baseline.txt` | — | 805 |
+| `gauntlet/config/risk-baseline.txt` | — | 838 |
 | `gauntlet/config/risks.properties` | — | 1965 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
-| `gauntlet/gradle/risks.gradle` | — | 19049 |
+| `gauntlet/gradle/risks.gradle` | — | 19644 |
 | `gauntlet/hooks/guard.py` | 297357 | 299506 |
 | `gauntlet/hooks/selftest.py` | 298337 | 301280 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
@@ -260,7 +268,7 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9148 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 14572 |
-| `gauntlet/risk/probe/Report.java` | — | 10355 |
+| `gauntlet/risk/probe/Report.java` | — | 10564 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
@@ -268,7 +276,7 @@
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 100979 |
+| `gauntlet/tools/risk_map.py` | — | 102271 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

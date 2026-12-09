@@ -57,14 +57,15 @@ class TheCensusOverAllTheCode(BaselineCase):
                       "-Pgauntlet.scope=all --continue (gauntlet/risks.md)", r.stdout)
         r = self.baseline()
         self.assertEqual(r.stdout, "risk_map: warning - no build/gauntlet/risk/probe/report/risk-debt.txt: riskProbes "
-                                   "did not run over all the code at this HEAD (off, skipped or failed before the probe) "
+                                   "did not run over all the code at this HEAD (left out of the run or failed before the "
+                                   "probe) "
                                    "- the list gets no entry of riskProbes\n"
                                    f"risk_map: baseline {BASELINE} - 3 entries: 3 triggers of riskCensus, 0 of riskProbes "
                                    f"(head {self.repo.git('rev-parse', 'HEAD')[:12]})\n")
-        # class, path and the trigger's line with its blanks collapsed - no line number
-        self.assertEqual(self.listed(), [f"risk-atomicity {PATH} public void keep(Stamp stamp) {{",
-                                         f"risk-time {PATH} return Instant.now();",
-                                         f"risk-time {PATH} static final java.time.Duration TTL = null;"])
+        # class, path and the trigger's line with its blanks collapsed, separated by a tab - no line number
+        self.assertEqual(self.listed(), [f"risk-atomicity\t{PATH}\tpublic void keep(Stamp stamp) {{",
+                                         f"risk-time\t{PATH}\treturn Instant.now();",
+                                         f"risk-time\t{PATH}\tstatic final java.time.Duration TTL = null;"])
         r = self.census_all()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("riskCensus: OK - 0 of 3 triggers in 2 classes closed, 0 by a waiver, 3 in the baseline "
@@ -115,10 +116,10 @@ class TheCensusOverAllTheCode(BaselineCase):
             "    static final", "    public Instant again() {\n        return Instant.now();\n    }\n\n    static final"))
         self.repo.commit()
         self.owner_writes_the_baseline()
-        self.assertEqual(self.listed().count(f"risk-time {PATH} {NOW_TEXT}"), 2)
+        self.assertEqual(self.listed().count(f"risk-time\t{PATH}\t{NOW_TEXT}"), 2)
         # two equal lines take two entries: with one of them the other line is outside the list
         text = kit.read(os.path.join(self.repo.dir, BASELINE))
-        kit.write(os.path.join(self.repo.dir, BASELINE), text.replace(f"risk-time {PATH} {NOW_TEXT}\n", "", 1))
+        kit.write(os.path.join(self.repo.dir, BASELINE), text.replace(f"risk-time\t{PATH}\t{NOW_TEXT}\n", "", 1))
         r = self.census_all()
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn(f"riskCensus: FAILED - 1 of 4 triggers are not closed, outside the baseline {BASELINE}", r.stdout)
@@ -140,11 +141,14 @@ class TheCensusOverAllTheCode(BaselineCase):
             f" names no open trigger of the map (risk-time {PATH} {NOW_TEXT})"))
 
     def test_a_malformed_entry_is_a_usage_error_with_its_line(self):
-        for text, message in (("risk-clock src/main/java/A.java x\n", ":2: risk-clock: no such class"),
-                              ("risk-time\n", ":2: not an entry - <class> <path> <line text>"),
-                              ("risk-time src/test/java/A.java x\n", ":2: src/test/java/A.java: not a file risk_map.py "
-                                                                       "scans"),
-                              ("risk-replay POST /api/x extra\n", ":2: not an entry")):
+        for text, message in (("risk-clock\tsrc/main/java/A.java\tx\n", ":2: risk-clock: no such class"),
+                              ("risk-time\n", ":2: not an entry - three fields separated by a tab: <class> <path> "
+                                             "<line text>"),
+                              ("risk-time\tsrc/test/java/A.java\tx\n", ":2: src/test/java/A.java: not a file "
+                                                                         "risk_map.py scans"),
+                              ("risk-replay\tPOST\t/api/x extra\n", ":2: not an entry"),
+                              # contract 18.7: a blank separates no fields, a path may hold one
+                              (f"risk-time {PATH} {NOW_TEXT}\n", ":2: not an entry - three fields separated by a tab")):
             with self.subTest(text):
                 kit.write(os.path.join(self.repo.dir, BASELINE), "# the owner's list\n" + text)
                 r = self.census_all()
@@ -172,21 +176,39 @@ class TheOwnerWritesTheList(BaselineCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo.dir, BASELINE)))
 
     def test_the_owner_s_comments_stay_and_the_entries_are_sorted_by_class(self):
-        kit.write(os.path.join(self.repo.dir, BASELINE), "# the owner's note\n\n# second line\nrisk-replay POST /x\n")
+        kit.write(os.path.join(self.repo.dir, BASELINE), "# the owner's note\n\n# second line\nrisk-replay\tPOST\t/x\n")
         self.census_all()
         probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
         kit.write(probe_debt, f"# riskProbes scope=all head={self.repo.git('rev-parse', 'HEAD')} module=\n"
-                              "risk-infra-errors handler com.example.service.StampController\nrisk-storage POST /api/stamps\n")
+                              "risk-infra-errors\thandler\tcom.example.service.StampController\n"
+                              "risk-storage\tPOST\t/api/stamps\n")
         r = self.baseline()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("- 5 entries: 3 triggers of riskCensus, 2 of riskProbes", r.stdout)
         self.assertEqual(kit.read(os.path.join(self.repo.dir, BASELINE)),
                          "# the owner's note\n\n# second line\n"
-                         "risk-storage POST /api/stamps\n"
-                         f"risk-atomicity {PATH} public void keep(Stamp stamp) {{\n"
-                         "risk-infra-errors handler com.example.service.StampController\n"
-                         f"risk-time {PATH} return Instant.now();\n"
-                         f"risk-time {PATH} static final java.time.Duration TTL = null;\n")
+                         "risk-storage\tPOST\t/api/stamps\n"
+                         f"risk-atomicity\t{PATH}\tpublic void keep(Stamp stamp) {{\n"
+                         "risk-infra-errors\thandler\tcom.example.service.StampController\n"
+                         f"risk-time\t{PATH}\treturn Instant.now();\n"
+                         f"risk-time\t{PATH}\tstatic final java.time.Duration TTL = null;\n")
+
+    def test_a_path_with_a_blank_goes_through_the_list(self):
+        # contract 18.7 (A17 of the review of PR #35): the census wrote the debt of a migration whose path holds a
+        # blank, and --baseline split the line at that blank and exited 2; the fields are separated by a tab now
+        migration = "src/main/resources/db/initial migration.sql"
+        self.repo.write(migration, "CREATE TABLE notes (body VARCHAR(20));\n")
+        self.repo.commit("a migration")
+        line = f"risk-storage\t{migration}\tCREATE TABLE notes (body VARCHAR(20));"
+        self.assertEqual(self.census_all().returncode, 1)
+        self.assertIn(line + "\n", kit.read(self.debt))
+        r = self.baseline()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(line, self.listed())
+        r = self.census_all()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: OK - 0 of (\d+) triggers in \d+ classes closed, 0 by a waiver, \1 in "
+                                   r"the baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
 
     def test_without_a_list_the_header_of_the_kit_s_template(self):
         self.owner_writes_the_baseline()
@@ -214,14 +236,14 @@ class TheOwnerWritesTheList(BaselineCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("risk_map: baseline gauntlet/config/core/risk-baseline.txt - 1 entries", r.stdout)
         listed = kit.read(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt"))
-        self.assertIn(f"risk-atomicity {PATH} public void keep(Stamp stamp) {{\n", listed)
+        self.assertIn(f"risk-atomicity\t{PATH}\tpublic void keep(Stamp stamp) {{\n", listed)
         self.assertIn("# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline --module core after\n",
                       listed)
         r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.tmp2, BASELINE)))
         kit.write(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt"),
-                  listed + f"risk-race {PATH} synchronized (gone) {{\n")
+                  listed + f"risk-race\t{PATH}\tsynchronized (gone) {{\n")
         r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertRegex(r.stdout, r"riskCensus: warning - gauntlet/config/core/risk-baseline\.txt:\d+ names no open "
@@ -245,9 +267,9 @@ class TheOwnerWritesTheList(BaselineCase):
 class TheProbePartOfTheMap(BaselineCase):
 
     def test_the_entries_of_risk_probes_go_into_the_map_at_scope_all_only(self):
-        kit.write(os.path.join(self.repo.dir, BASELINE), "# list\nrisk-storage POST /api/stamps/{id}\n"
-                                                         f"risk-time {PATH} {NOW_TEXT}\n"
-                                                         "risk-infra-errors handler com.example.service.StampController\n")
+        kit.write(os.path.join(self.repo.dir, BASELINE), "# list\nrisk-storage\tPOST\t/api/stamps/{id}\n"
+                                                         f"risk-time\t{PATH}\t{NOW_TEXT}\n"
+                                                         "risk-infra-errors\thandler\tcom.example.service.StampController\n")
         r, data = self.repo.map("--all")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(data["probe"]["baseline"], [{"entry": "risk-storage POST /api/stamps/{id}", "line": 2},

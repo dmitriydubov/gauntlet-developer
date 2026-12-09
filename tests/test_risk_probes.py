@@ -790,10 +790,10 @@ class ProbesOfAService(GradleCase):
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
         self.assertEqual(owner.code, 0, owner.out)
         listed = kit.read(os.path.join(self.lab, BASELINE))
-        self.assertIn("\nrisk-storage POST /api/plans\n", listed)
-        self.assertRegex(listed, r"\nrisk-[a-z-]+ src/main/java/com/example/service/plans/PlanController\.java ")
+        self.assertIn("\nrisk-storage\tPOST\t/api/plans\n", listed)
+        self.assertRegex(listed, r"\nrisk-[a-z-]+\tsrc/main/java/com/example/service/plans/PlanController\.java\t")
         # an entry that names no finding of the run: a warning with the owner's command of this build, not a failure
-        kit.write(os.path.join(self.lab, BASELINE), listed + "risk-storage POST /api/gone\n")
+        kit.write(os.path.join(self.lab, BASELINE), listed + "risk-storage\tPOST\t/api/gone\n")
         self.commit("the owner's baseline")
         r = self.over_all_the_code(True)
         self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\); \d+ finding\(s\), each in the "
@@ -854,6 +854,35 @@ class ProbesOfAService(GradleCase):
                                 r"PessimisticLockingFailureException, OptimisticLockingFailureException in 2 "
                                 r"controller\(s\)")
 
+    def test_a_probe_the_kit_skips_over_all_the_code_leaves_an_empty_debt_of_this_head(self):
+        # contract 18.7 (A5 of the review of PR #35): after a run over all the code the owner switches the probe off;
+        # the skipped probe kept the report of the earlier HEAD, and --baseline exited 2 ("written at …, HEAD is …").
+        # The skip removes the earlier report, and over all the code the debt of this HEAD is empty with the reason
+        self.service(credits=CHECK)
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.commit("fixtures")
+        self.over_all_the_code(False)
+        debt = os.path.join(self.lab, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        self.assertIn("\nrisk-storage\tPOST\t/api/plans\n", kit.read(debt))
+        self.file("gauntlet/config/risks.properties", "risk.probes=off\nrisk.probes.reason=internal endpoints\n")
+        self.commit("probes off")
+        reason = "risk.probes=off in gauntlet/config/risks.properties - internal endpoints"
+        r = self.over_all_the_code(False)
+        self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
+        head = self.git("rev-parse", "HEAD").strip()
+        self.assertEqual(kit.read(debt), f"# riskProbes scope=all head={head} module=\n# riskProbes skipped - {reason}\n")
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(debt), "probes.md")))
+        owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        self.assertEqual(owner.code, 0, owner.out)
+        self.assertIn(f"risk_map: riskProbes skipped over all the code at this HEAD - {reason}: the list gets no entry "
+                      "of riskProbes", owner.out)
+        self.assertNotIn("\tPOST\t", kit.read(os.path.join(self.lab, BASELINE)))
+        self.commit("the owner's baseline")
+        self.over_all_the_code(True)
+        # at scope=changed the skip leaves no debt and no earlier report
+        self.probes(True)
+        self.assertFalse(os.path.exists(debt))
+
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers
         # is two entries, and over all the code a third controller without a handler is red outside the list
@@ -864,9 +893,9 @@ class ProbesOfAService(GradleCase):
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
         self.assertEqual(owner.code, 0, owner.out)
         listed = kit.read(os.path.join(self.lab, BASELINE))
-        self.assertEqual(sorted(line for line in listed.splitlines() if line.startswith("risk-infra-errors handler")),
-                         ["risk-infra-errors handler com.example.service.alpha.AlphaController",
-                          "risk-infra-errors handler com.example.service.plans.PlanController"])
+        self.assertEqual(sorted(line for line in listed.splitlines() if line.startswith("risk-infra-errors\thandler")),
+                         ["risk-infra-errors\thandler\tcom.example.service.alpha.AlphaController",
+                          "risk-infra-errors\thandler\tcom.example.service.plans.PlanController"])
         self.commit("the owner's baseline")
         self.over_all_the_code(True)
         self.file(BETA_PATH, BETA)
@@ -967,8 +996,9 @@ class ProbesOfAService(GradleCase):
         # contract 19.2: the baseline names the route without the conditions, one entry for its handlers
         r = self.probes(False, "-Pgauntlet.scope=all")
         debt = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/report/risk-debt.txt")).splitlines()
-        self.assertIn("risk-storage GET /api/report", debt)
-        self.assertEqual([line for line in debt if "/api/report" in line], ["risk-storage GET /api/report"], debt)
+        self.assertIn("risk-storage\tGET\t/api/report", debt)
+        self.assertEqual([line for line in debt if "/api/report" in line], ["risk-storage\tGET\t/api/report"],
+                         debt)
 
 
 PING = """package com.example.service;

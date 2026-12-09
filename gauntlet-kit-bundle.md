@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37214 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (217531 байт)
+- `gauntlet/README.md` (217989 байт)
 - `gauntlet/REFACTOR.md` (7222 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9055 байт)
@@ -102,7 +102,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
-- `gauntlet/config/risk-baseline.txt` (805 байт)
+- `gauntlet/config/risk-baseline.txt` (838 байт)
 - `gauntlet/config/risks.properties` (1965 байт)
 - `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (19049 байт)
+- `gauntlet/gradle/risks.gradle` (19644 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -132,7 +132,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (9148 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (14572 байт)
-- `gauntlet/risk/probe/Report.java` (10355 байт)
+- `gauntlet/risk/probe/Report.java` (10564 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (100979 байт)
+- `gauntlet/tools/risk_map.py` (102271 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2487,11 +2487,13 @@ JVM, на которой пошла бы, и падает. На JVM проект
 riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py --baseline` из корня репозитория
 (у модуля — с `--module <модуль>`) переписывает файл из того, что прогон того же коммита оставил открытым
 (`build/gauntlet/risk/risk-debt.txt` и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его
-начале. Строка списка — класс, путь и текст строки триггера без номера, пробелы сжаты: сдвиг строк совпадения не ломает,
-правка строки делает триггер новым. Эндпоинт пробы — класс, метод и путь; обработчик — `risk-infra-errors handler
-<контроллер>`. При `scope=all` гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый
-список)»; при `scope=changed` список не читается. Запуск `--baseline` guard отклоняет всем агентам: файл принадлежит
-владельцу.
+начале. Строка списка — три поля через табуляцию: класс, путь и текст строки триггера без номера, пробелы сжаты (путь
+может содержать пробел); сдвиг строк совпадения не ломает, правка строки делает триггер новым. Эндпоинт пробы — класс,
+метод и путь; обработчик — `risk-infra-errors handler <контроллер>`. Пробу, которую пропустил набор (`risk.probes=off`,
+нет контроллера в области, нет Spring MVC), при `scope=all` заменяет пустой долг этого коммита с причиной: `--baseline`
+пишет список без записей пробы и называет причину. При `scope=all` гейты красные только вне списка, в таблице переписи
+такой триггер — «долг (базовый список)»; при `scope=changed` список не читается. Запуск `--baseline` guard отклоняет
+всем агентам: файл принадлежит владельцу.
 
 Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
 `riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
@@ -7782,7 +7784,7 @@ gate.java.version=21
 # The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
 # code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
 # trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
-# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is three fields separated by a tab:
 #   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
 #   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
 #   risk-infra-errors handler <controller class>             the error handler probe of a controller
@@ -11546,6 +11548,19 @@ def probeSkip = { ->
     return null
 }.memoize()
 
+// Skipped by the kit, riskProbes leaves no earlier report behind: risk_map.py --baseline would read the debt of another
+// HEAD. Over all the code the debt of this HEAD is empty and carries the reason.
+def probeSkipped = { Task task, String reason ->
+    probeReport.deleteDir()
+    def map = riskMap()
+    if (map.scope == 'all') {
+        probeReport.mkdirs()
+        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} module=${map.module}\n" +
+                "# riskProbes skipped - ${reason}\n", 'UTF-8')
+    }
+    return skipBecause(task, reason)
+}
+
 def probeTestSource = { String pkg, String base, String fixtures ->
     def lines = pkg ? ["package ${pkg};", ''] : []
     lines << '/** Generated by the kit for riskProbes (gauntlet/risks.md): not a part of the project. */'
@@ -11610,7 +11625,7 @@ tasks.register('riskProbes', Test) {
     testLogging { events 'failed'; exceptionFormat = 'full' }
     outputs.upToDateWhen { false }
     extensions.getByType(JacocoTaskExtension).enabled = false
-    onlyIf { task -> probeSkip() == null || skipBecause(task, probeSkip()) }
+    onlyIf { task -> probeSkip() == null || probeSkipped(task, probeSkip()) }
     mustRunAfter 'test', 'archTest', 'acceptanceTest', 'riskCensus'
     doFirst { probeReport.deleteDir() }
     // the probe's own lines, red or green, after its test; without them the test failed before the probe ran
@@ -28120,6 +28135,11 @@ final class Report {
         String entry() {
             return riskClass + " " + unit;
         }
+
+        /** The finding as a line of risk-debt.txt: the fields of its entry separated by a tab. */
+        String debtLine() {
+            return riskClass + "\t" + unit.replaceFirst(" ", "\t");
+        }
     }
 
     private final List<Finding> findings = new ArrayList<>();
@@ -28285,7 +28305,7 @@ final class Report {
     /** risk-debt.txt of a run over all the code: every finding as the baseline names it, for risk_map.py --baseline. */
     void writeDebt(Path dir, String header) throws IOException {
         Set<String> entries = new TreeSet<>();
-        findings.forEach(f -> entries.add(f.entry()));
+        findings.forEach(f -> entries.add(f.debtLine()));
         List<String> lines = new ArrayList<>();
         lines.add(header);
         lines.addAll(entries);
@@ -48406,43 +48426,52 @@ def write_report(path, text):
 
 # ------------------------------------------------------------------------------------------------ the baseline
 
-BASELINE_SHAPES = ("<class> <path> <line text>, <class> <METHOD> <path pattern> or risk-infra-errors handler "
-                   "<controller class>")
+BASELINE_SHAPES = ("three fields separated by a tab: <class> <path> <line text>, <class> <METHOD> <path pattern> or "
+                   "risk-infra-errors handler <controller class>")
 BASELINE_HEADER = """\
 # The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
 # code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
 # trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
-# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is three fields separated by a tab:
 #   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
 #   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
 #   risk-infra-errors handler <controller class>             the error handler probe of a controller
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline writes it anew.
 """
 DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(\S*)")
+# the second line of the debt riskProbes leaves when the kit skips the probe over all the code (risks.gradle)
+DEBT_SKIPPED = re.compile(r"# riskProbes skipped - (.+)")
 
 
 def baseline_entry(line, shown, project):
-    """An entry of the baseline or of a debt file: ("trigger", (class, path, line text)) of riskCensus, or ("probe",
-    "<class> <METHOD> <pattern>") and ("probe", "<class> handler <controller class>") of riskProbes."""
-    parts = line.split()
-    if len(parts) < 3:
+    """An entry of the baseline or of a debt file, three fields separated by a tab - a path may hold a blank:
+    ("trigger", (class, path, line text)) of riskCensus, or ("probe", "<class> <METHOD> <pattern>") and ("probe",
+    "<class> handler <controller class>") of riskProbes, the key the probe matches its findings by."""
+    parts = [part.strip() for part in line.split("\t")]
+    if len(parts) != 3 or not all(parts):
         raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
-    cls, where = parts[0], parts[1]
+    cls, where, rest = parts
     if cls not in CLASS_ORDER:
         raise UsageError(f"{shown}: {cls}: no such class in gauntlet/risks.md")
     if where in HTTP_METHODS or where == "handler":
-        if len(parts) != 3:
+        if len(rest.split()) != 1:
             raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
-        return "probe", " ".join(parts)
+        return "probe", f"{cls} {where} {rest}"
     path = build_relative(where, project)
     if not scanned(path):
         raise UsageError(f"{shown}: {where}: not a file risk_map.py scans (src/main/java/**/*.java, "
                          f"src/main/resources/**) - {BASELINE_SHAPES}")
-    return "trigger", (cls, path, " ".join(parts[2:]))
+    return "trigger", (cls, path, " ".join(rest.split()))
 
 
 def entry_text(kind, key):
+    """An entry as the output shows it, its fields separated by a blank."""
     return " ".join(key) if kind == "trigger" else key
+
+
+def entry_line(kind, key):
+    """An entry as a line of the baseline or of a debt file: its fields separated by a tab."""
+    return "\t".join(key if kind == "trigger" else key.split(" ", 2))
 
 
 def read_entries(path, shown, project):
@@ -48506,7 +48535,8 @@ def debt_path(args, project):
 def write_debt(path, project, rows):
     """The open triggers of a run over all the code, the baseline's included, for --baseline."""
     lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
-    lines += [f"{t['class']} {t['path']} {t['text']}" for t, verdict, _ in rows if verdict in ("open", "baseline")]
+    lines += [entry_line("trigger", (t["class"], t["path"], t["text"])) for t, verdict, _ in rows
+              if verdict in ("open", "baseline")]
     write_report(path, "".join(line + "\n" for line in lines))
 
 
@@ -48521,6 +48551,14 @@ def read_debt(path, project, head):
     if m.group(3) != head:
         raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
     return read_entries(path, shown, project)
+
+
+def debt_skipped(path):
+    """Why the kit skipped riskProbes in the run over all the code that left this debt, or None: its second line."""
+    with open(path, encoding="utf-8") as f:
+        f.readline()
+        m = DEBT_SKIPPED.fullmatch((f.readline() or "").strip())
+    return m.group(1) if m else None
 
 
 def leading_comments(path, project):
@@ -48549,12 +48587,18 @@ def run_baseline(args, project):
     for i, path in enumerate(files):
         if os.path.isfile(path):
             entries += read_debt(path, project, head)
+            skipped = debt_skipped(path)
+            if skipped:
+                print(f"risk_map: riskProbes skipped over all the code at this HEAD - {skipped}: the list gets no "
+                      f"entry of riskProbes")
         elif args.debt or i == 0:
             raise UsageError(f"{path}: no such file - {RUN_ALL} first")
         else:
             print(f"risk_map: warning - no {os.path.relpath(path, project.dir)}: riskProbes did not run over all the "
-                  f"code at this HEAD (off, skipped or failed before the probe) - the list gets no entry of riskProbes")
-    lines = sorted((entry_text(e["kind"], e["key"]) for e in entries), key=lambda s: (CLASS_ORDER[s.split()[0]], s))
+                  f"code at this HEAD (left out of the run or failed before the probe) - the list gets no entry of "
+                  f"riskProbes")
+    lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
+                   key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
     target = project.baseline_path()
     text = leading_comments(target, project) + "".join(line + "\n" for line in lines)
     os.makedirs(os.path.dirname(target), exist_ok=True)

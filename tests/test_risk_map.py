@@ -700,6 +700,36 @@ class WhatTheMapLooksAt(Case):
         self.assertEqual([(t["path"], t["line"]) for t in data["triggers"]], [("src/main/java/a/A.java", 3)])
         self.assertTrue(os.path.isfile(os.path.join(core.root, "core", "build", "gauntlet", "risk-map.json")))
 
+    def test_module_option_is_normalized_and_rejects_outside_paths(self):
+        # 5.1.0 review #4861377003: --module ./core must normalize to core before reading files and writing debt
+        mono_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(mono_tmp.cleanup)
+        core = Repo(mono_tmp.name, module="core")
+        kit.write(os.path.join(core.root, "gauntlet", "config", "gauntlet.properties"), "module=core\n")
+        core.write("src/main/resources/schema.sql", "CREATE TABLE items (code VARCHAR(16));\n")
+        core.commit("schema")
+        head = core.git("rev-parse", "HEAD")
+        report = os.path.join(core.dir, "build", "gauntlet", "risk", "risk-census.md")
+        debt = os.path.join(core.dir, "build", "gauntlet", "risk", "risk-debt.txt")
+        for form in ("core", "./core", "core/", "core/.", "./core/"):
+            with self.subTest(module=form):
+                r, _ = core.map("--all", "--census", "--module", form, "--report", report, cwd=core.root)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("risk-storage src/main/resources/schema.sql:1 VARCHAR(16)", r.stdout)
+                self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} module=core\n"),
+                                kit.read(debt))
+                r_map, data = core.map("--all", "--module", form, cwd=core.root)
+                self.assertEqual(r_map.returncode, 0, r_map.stdout)
+                self.assertEqual(data["module"], "core")
+                self.assertEqual([(t["path"], t["line"]) for t in triggers(data, "risk-storage")],
+                                 [("src/main/resources/schema.sql", 1)])
+        for bad in ("core/../..", "..", "../core", "/core", "\\core", "/", "C:\\core"):
+            with self.subTest(bad=bad):
+                r, _ = core.map("--all", "--module", bad, cwd=core.root)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn("a directory inside the repository", r.stdout)
+
+
     def test_the_root_of_a_monorepo_maps_no_build_in_any_mode(self):
         # contract 18.6 and 19.5 (A20 of the review of PR #35): from the root of a monorepo the map without --module
         # was empty - "nothing to check" - while the module had a trigger; now every mode exits 2 there, in gauntlet/

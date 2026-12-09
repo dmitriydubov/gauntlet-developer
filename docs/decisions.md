@@ -5393,3 +5393,22 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   долгом, который закрывают тест с меткой или отказ с причиной, а запись в список — решение владельца. Номер редакции
   контракта в `CHANGELOG.md` и `README.md` поднят до 9. Тесты — `test_bundle.py`, `test_agy_hooks.py`, `test_install.py`,
   `test_risk_baseline.py`, `test_risk_probes.py`.
+- **5.1.31. Входы и переменные окружения `riskTest` и `riskAcceptanceTest` (ревью PR #35, замечание 4861376983).**
+  `ranInThisBuild` засчитывает `UP-TO-DATE` и `FROM-CACHE`, чтобы повторный прогон без правок переиспользовал покрытие,
+  но `riskTest` не объявляла `test.inputs`/`test.env`, а `riskAcceptanceTest` — `acceptance.inputs`/`acceptance.env`.
+  При изменении только внешнего входного файла или переменной среды тест не перезапускался, и `riskCensus` закрывал
+  триггер по устаревшему `coverage.xml`. Теперь в `gauntlet/gradle/risks.gradle` подключены те же `declareInputs` и
+  `declareEnvInputs` из `gauntlet.gradle`, что и у `test` с `acceptanceTest`. Тесты — `RiskCensus` в
+  `test_gradle_e2e.py` (`test_risk_test_reruns_when_test_inputs_or_test_env_changes`,
+  `test_risk_acceptance_test_reruns_when_acceptance_inputs_or_acceptance_env_changes`).
+- **5.1.32. Нормализация `--module` до чтения файлов и очистки базового списка (ревью PR #35, замечание 4861377003).**
+  `module_dirs` нормализовала пути `module=` через `os.path.normpath`, а `Project.__init__` снимала только крайние `/`
+  до проверки `os.path.isabs`: при `--module ./core` `Project.rel()` отрезала `len("./core") + 1`, все файлы модуля
+  отфильтровывались (`nothing to check`), а `--baseline-prune --module ./core` удалял действующие записи из
+  `gauntlet/config/core/risk-baseline.txt`; вдобавок `/core` терял ведущий `/` и не отклонялся как абсолютный путь.
+  Теперь `normalize_module` сначала отклоняет абсолютные пути (включая обратные косые черты и диски Windows), затем
+  приводит путь через `os.path.normpath(text.replace("\\", "/")).replace(os.sep, "/").strip("/")`, сводит `.` к пустой
+  строке и отклоняет `..` и `../…` кодом 2. Тесты — `WhatTheMapLooksAt.test_module_option_is_normalized_and_rejects_outside_paths`
+  в `test_risk_map.py` и `TheOwnerWritesTheList.test_normalized_module_option_keeps_valid_baseline_entries_on_prune` в
+  `test_risk_baseline.py`.
+

@@ -310,6 +310,14 @@
   называют `--baseline-prune` (с `--module <модуль>` у модуля). Подсказка переписи при `scope=all` про `--baseline`
   выводится только пока в списке нет записей; при непустом списке открытые триггеры вне него названы новым долгом
   (тест с меткой или отказ с причиной; запись в список — решение владельца). Номер редакции контракта поднят до 9.
+- **Входы `riskTest`/`riskAcceptanceTest` и нормализация `--module` (`gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/risk_map.py`; ревью PR #35, замечания 4861376983 и 4861377003):** до правки `riskTest` и
+  `riskAcceptanceTest` не объявляли `test.inputs`/`test.env` и `acceptance.inputs`/`acceptance.env`, поэтому правка
+  только входного файла или переменной среды оставляла их `UP-TO-DATE`, и `riskCensus` ложно закрывал триггер по
+  старому покрытию; в `risk_map.py` явный `--module ./core` не нормализовался, карта оказывалась пустой, а
+  `--baseline-prune --module ./core` удалял действующие записи `gauntlet/config/core/risk-baseline.txt`. Теперь к
+  `riskTest` и `riskAcceptanceTest` подключены `declareInputs` и `declareEnvInputs`, а `--module` до чтения файлов и
+  записи долга нормализуется тем же правилом, что `module=` (абсолютные пути и выход через `..` отклоняются с кодом 2).
 
 ### Размеры затронутых файлов бандла
 
@@ -329,7 +337,7 @@
 | `gauntlet/config/risk-baseline.txt` | — | 878 |
 | `gauntlet/config/risks.properties` | — | 2114 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
-| `gauntlet/gradle/risks.gradle` | — | 25889 |
+| `gauntlet/gradle/risks.gradle` | — | 26333 |
 | `gauntlet/hooks/guard.py` | 297357 | 303652 |
 | `gauntlet/hooks/selftest.py` | 298337 | 304504 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
@@ -351,7 +359,7 @@
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/kit_update.py` | 19065 | 22391 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 119332 |
+| `gauntlet/tools/risk_map.py` | — | 119889 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

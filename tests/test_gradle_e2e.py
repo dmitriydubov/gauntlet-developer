@@ -3769,6 +3769,131 @@ class RiskCensus(GradleCase):
         r = self.census(False)
         self.assertRegex(r.out, self.FAILED)
 
+    def test_risk_test_reruns_when_test_inputs_or_test_env_changes(self):
+        # 5.1.0 review #4861376983: riskTest must declare test.inputs and test.env like test does
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        kit.set_property(self.lab, "test.inputs", "scenario.txt")
+        kit.set_property(self.lab, "test.env", "RISK_STAMP_MODE")
+        self.file("scenario.txt", "NOW\n")
+        self.file(DOMAIN_TEST + "StampsNowTest.java", """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("risk-time")
+class StampsNowTest {
+    @Test
+    void nowDependsOnDeclaredInputAndEnv() throws Exception {
+        String mode = Files.readString(Path.of("scenario.txt")).trim();
+        String env = System.getenv("RISK_STAMP_MODE");
+        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
+            assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
+        } else {
+            assertTrue(new Stamps().seconds(Instant.ofEpochSecond(1)) == 1L);
+        }
+    }
+}
+""")
+        self.commit("risk-time unit test driven by test.inputs and test.env")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        # Changing only scenario.txt without --rerun-tasks must invalidate riskTest and riskCoverage
+        self.file("scenario.txt", "SKIP\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+        # Restoring scenario.txt turns riskCensus green again; changing only test.env turns it red
+        self.file("scenario.txt", "NOW\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+    def test_risk_acceptance_test_reruns_when_acceptance_inputs_or_acceptance_env_changes(self):
+        # 5.1.0 review #4861376983: riskAcceptanceTest must declare acceptance.inputs and acceptance.env
+        self.scripts_only()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        kit.set_property(self.lab, "acceptance.inputs", "scenario.txt")
+        kit.set_property(self.lab, "acceptance.env", "RISK_STAMP_MODE")
+        self.file("scenario.txt", "NOW\n")
+        self.file(GLUE + "StampSteps.java", """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+public class StampSteps {
+    private Instant stamp;
+
+    @Когда("отметка времени берётся сейчас")
+    public void now() throws Exception {
+        String mode = Files.readString(Path.of("scenario.txt")).trim();
+        String env = System.getenv("RISK_STAMP_MODE");
+        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
+            stamp = new Stamps().now();
+        } else {
+            stamp = Instant.parse("2025-01-01T00:00:00Z");
+        }
+    }
+
+    @Тогда("отметка не раньше {int} года")
+    public void notBefore(int year) {
+        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
+    }
+}
+""")
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.commit("risk-time scenario driven by acceptance.inputs and acceptance.env")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        # Changing only scenario.txt without --rerun-tasks must invalidate riskAcceptanceTest and riskCoverage
+        self.file("scenario.txt", "SKIP\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+        # Restoring scenario.txt turns riskCensus green again; changing only acceptance.env turns it red
+        self.file("scenario.txt", "NOW\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+
 
 class ForksCensusMatchTest(unittest.TestCase):
     """Exact census-line matching for the forks race in GherkinHarness (revision 4.21.0, review r14 item 4)."""

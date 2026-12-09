@@ -282,6 +282,41 @@ class TheOwnerWritesTheList(BaselineCase):
                          re.escape(PATH) + r" synchronized \(gone\) \{\) - closed or gone\n")
         self.assertEqual(kit.read(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt")), listed)
 
+    def test_normalized_module_option_keeps_valid_baseline_entries_on_prune(self):
+        # 5.1.0 review #4861377003: --all --census --module ./core and --baseline-prune --module ./core must keep
+        # valid baseline entries in gauntlet/config/core/risk-baseline.txt instead of pruning them as empty map
+        mono = tempfile.TemporaryDirectory()
+        self.addCleanup(mono.cleanup)
+        repo = Repo(mono.name, module="core")
+        kit.write(os.path.join(mono.name, "gauntlet", "config", "gauntlet.properties"), "module=core\n")
+        repo.write(".gitignore", "build/\n")
+        repo.write("src/main/resources/schema.sql", "CREATE TABLE items (code VARCHAR(16));\n")
+        repo.commit("schema")
+        report = os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md")
+        debt = os.path.join(repo.dir, "build/gauntlet/risk/risk-debt.txt")
+        baseline_file = os.path.join(mono.name, "gauntlet/config/core/risk-baseline.txt")
+        head = repo.git("rev-parse", "HEAD")
+
+        r, _ = repo.map("--all", "--census", "--module", "./core", "--report", report, cwd=mono.name)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("risk-storage src/main/resources/schema.sql:1 VARCHAR(16)", r.stdout)
+        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} module=core\n"), kit.read(debt))
+
+        r, _ = repo.map("--baseline", "--module", "./core", cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        expected_entry = "risk-storage\tsrc/main/resources/schema.sql\tCREATE TABLE items (code VARCHAR(16));\n"
+        before = kit.read(baseline_file)
+        self.assertIn(expected_entry, before)
+
+        r, _ = repo.map("--all", "--census", "--module", "./core", "--report", report, cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+        r, _ = repo.map("--baseline-prune", "--module", "./core", cwd=mono.name)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("0 entries dropped, 1 kept", r.stdout)
+        self.assertEqual(kit.read(baseline_file), before)
+
+
     def test_the_options_of_the_list(self):
         for args, message in ((["--baseline", "--all"], "--baseline writes the list from the debt files"),
                               (["--baseline", "--census"], "--baseline writes the list from the debt files"),

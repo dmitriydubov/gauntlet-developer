@@ -113,7 +113,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (25889 байт)
+- `gauntlet/gradle/risks.gradle` (26333 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (119332 байт)
+- `gauntlet/tools/risk_map.py` (119889 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -11318,6 +11318,12 @@ def gateJavaBin = g.gateJavaBin
 def configureCucumber = g.configureCucumber
 def hasFeatures = g.hasFeatures
 def cucumberRun = g.cucumberRun
+def acceptanceInputs = g.acceptanceInputs
+def testInputs = g.testInputs
+def acceptanceEnvKeys = g.acceptanceEnvKeys
+def testEnvKeys = g.testEnvKeys
+def declareInputs = g.declareInputs
+def declareEnvInputs = g.declareEnvInputs
 
 // ------------------------------------------------------------------------------ risk classes (gauntlet/risks.md)
 
@@ -11472,6 +11478,8 @@ tasks.register('riskTest', Test) {
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform { includeTags(*riskTags) }
+    declareInputs(it, testInputs, 'testInputs')
+    declareEnvInputs(it, testEnvKeys, 'testEnv')
     riskRun(it)
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
     mustRunAfter 'test', 'archTest'
@@ -11483,6 +11491,8 @@ tasks.register('riskAcceptanceTest', Test) {
     configureCucumber(it, featuresDir)
     useJUnitPlatform { includeTags(*riskTags) }      // the engine stays cucumber: one framework, its options grow
     inputs.dir(featuresDir).optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    declareInputs(it, acceptanceInputs, 'acceptanceInputs')
+    declareEnvInputs(it, acceptanceEnvKeys, 'acceptanceEnv')
     riskRun(it)
     onlyIf { task -> hasFeatures(featuresDir) || skipBecause(task, 'no feature file') }
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
@@ -47339,10 +47349,28 @@ def module_dirs(value):
     core, . is the build at the repository root; an empty list is a single build at the root."""
     dirs = []
     for entry in value.split(","):
-        d = os.path.normpath(entry.strip()).replace(os.sep, "/").strip("/") if entry.strip() else ""
+        raw = entry.strip().replace("\\", "/")
+        d = os.path.normpath(raw).replace(os.sep, "/").strip("/") if raw else ""
         if d and d not in dirs:
             dirs.append(d)
     return [] if dirs == ["."] else dirs
+
+
+def normalize_module(raw):
+    """Normalize an explicit --module value the way module_dirs normalizes module= entries, rejecting absolute paths
+    and parent-directory escapes before reading files or writing debt."""
+    text = raw.strip()
+    slashed = text.replace("\\", "/")
+    if os.path.isabs(text) or os.path.isabs(slashed) or re.match(r"^[A-Za-z]:", text):
+        raise UsageError(f"--module {raw}: a directory inside the repository")
+    if not slashed:
+        return ""
+    norm = os.path.normpath(slashed).replace(os.sep, "/").strip("/")
+    if norm == ".":
+        return ""
+    if norm == ".." or norm.startswith("../"):
+        raise UsageError(f"--module {raw}: a directory inside the repository")
+    return norm
 
 
 class Project:
@@ -47358,11 +47386,7 @@ class Project:
         self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
         if module is None:
             module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"))
-        module = module.strip().strip("/")
-        if module in (".", ""):
-            module = ""
-        if module.startswith("..") or os.path.isabs(module):
-            raise UsageError(f"--module {module}: a directory inside the repository")
+        module = normalize_module(module)
         self.module = module
         self.dir = os.path.join(self.root, module) if module else self.root
         if not os.path.isdir(self.dir):

@@ -5604,4 +5604,59 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   ненулевой первый элемент списка `list.get(0)` в `Part.sample` для каждой части вида `COLLECTION` (как корневых
   `List`/`Set`/массивов, так и вложенных полей DTO), меняя только количество элементов. Тест —
   `ProbesOfAService.test_typed_list_and_dto_list_repeat_fixture_element_on_size_boundary` в `test_risk_probes.py`.
+- **5.1.56. Защита `changed_lines` от `diff.interHunkContext` и строк `++ ` внутри блока (ревью PR #35, замечание
+  4863534411).** При `diff.interHunkContext > 0` Git склеивает близкие блоки даже при `-U0`, а прежний парсер добавлял
+  весь диапазон `range(start, start + count)` из заголовка `@@` и реагировал на любую строку `+++ ` вне учёта тела блока.
+  Теперь `git diff` вызывается с `--inter-hunk-context=0`, а парсер дополнительно отслеживает счётчики `(old_rem, new_rem)`
+  строк каждого блока, записывая только реальные `'+'` и непарные кластеры `'-'` и не путая добавленную строку `++ n;`
+  (`+++ n;`) с заголовком файла. Тест —
+  `WhatTheMapLooksAt.test_inter_hunk_context_and_plus_plus_lines_do_not_corrupt_diff` в `test_risk_map.py`.
+- **5.1.57. Диапазоны зависимостей проекции `SELECT` и строковых констант Java для `ORDER BY` (ревью PR #35, замечание
+  4863534417).** Правка `SELECT id AS sort_key` на `SELECT token AS sort_key` (или правка второй ветви `UNION` либо
+  строковой константы `HEAD` в Java) при неизменной строке `ORDER BY sort_key` не попадала в `scope=changed`. Теперь
+  `order_key` возвращает смещения задействованных элементов проекции `dep_spans`, `JavaFile._joined` сохраняет карту
+  `pos_to_raw` также для подставленных строковых констант файла, а `scan_java`/`scan_resource` записывают эти несвязные
+  диапазоны строк в `t["spans"]` (проверяемые в `build_map` наряду с `t["line"]` и `t["lines"]`), не затрагивая
+  промежуточные `FROM`/`WHERE`. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_by_tracks_changed_select_projection_and_constant_spans` в
+  `test_risk_map.py`.
+- **5.1.58. Сохранение таблиц внешнего `SELECT` для оконных и агрегатных `ORDER BY` (ревью PR #35, замечание
+  4863534425).** `query_scope` останавливался на любой скобке `(`, поэтому `OVER (ORDER BY e.id)`, `WITHIN GROUP (ORDER BY …)`,
+  `WINDOW w AS (ORDER BY …)` и `array_agg(x ORDER BY …)` теряли внешний `FROM events e` (тем более что `FROM` идёт после
+  `OVER`). Теперь `query_scope` поднимается из не-подзапросных скобок с флагом `in_expr_parens=True`, `select_branches`
+  разбирает ветви по всему `scope_sql` (до верхнеуровневого `ORDER BY`), а оконная/агрегатная сортировка проверяется
+  напрямую по таблицам ветви без подмены выходными алиасами `SELECT`. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_key_preserves_outer_tables_for_window_and_aggregate_order_by` в
+  `test_risk_map.py`.
+- **5.1.59. Сверка позиций столбцов `UNION` по неявному выходному имени и в скобочных ветвях (ревью PR #35, замечание
+  4863534432).** В `SELECT id FROM events UNION ALL SELECT source_id FROM audit ORDER BY id` первая ветвь не имела
+  явного `AS`-алиаса, поэтому проверка по позиции пропускалась, и `id` признавался монотонным по физическому `audit.id`.
+  Теперь каждый элемент проекции несёт `output` (явный алиас или имя столбца из `COLUMN_REF`) и флаг `star`, скобочные
+  ветви `(SELECT … LIMIT 5)` раскрываются, а для `len(branches) > 1` квалифицированный ключ или `*` на/до позиции дают
+  `monotonic=False`, иначе проверяется выражение на позиции `idx` во всех ветвях. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_key_checks_union_positions_by_implicit_output_name` в
+  `test_risk_map.py`.
+- **5.1.60. Запрет подстановки физической таблицы вместо алиаса подзапроса, функции, CTE или скрытой таблицы (ревью PR #35,
+  замечание 4863534442).** `check_column_ref` подставлял отсутствующий квалификатор как имя таблицы схемы, а
+  `statement_tables` оставляла имя таблицы рядом с её алиасом и не регистрировала производные таблицы, табличные функции
+  и CTE. Теперь `check_column_ref` не подменяет отсутствующий/`None` квалификатор; `statement_tables` при наличии алиаса
+  регистрирует только алиас, а для `FROM/JOIN [LATERAL] (...)`, табличных функций и имён CTE из `WITH` выставляет `None`
+  и `has_derived=True`. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_key_does_not_substitute_physical_table_for_derived_or_hidden_alias`
+  в `test_risk_map.py`.
+- **5.1.61. Общая грамматика `UPDATE` (с `ONLY` и `[AS] alias`) в `SQL_LIKE` и `written_columns` (ревью PR #35,
+  замечание 4863534446).** Строчная Java-строка `"update tickets as t set label = ? where t.id = ?"` не проходила фильтр
+  `SQL_LIKE`, хотя `written_columns` уже понимал алиас. Теперь `UPDATE_HEAD` (с `ONLY` и `[AS] alias`) используется в
+  обоих местах (`SQL_LIKE` дополнительно требует `<col> =` после `SET`, чтобы отсекать обычную прозу вроде `"update the
+  user set of roles"`), а `written_columns` поддерживает и квалифицированную колонку `SET t.label = :v`. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_storage_recognizes_lowercase_update_with_alias_and_only_in_java` в
+  `test_risk_map.py`.
+- **5.1.62. Раздельные диапазоны колонки и значений `INSERT` в `t["spans"]` (ревью PR #35, замечание 4863534455).**
+  `written_columns` для многострочного `INSERT INTO tickets (note, label) VALUES (:note, :label)` склеивал позицию `label`
+  и `:label` в непрерывный отрезок `lines=[3, 6]`, накрывая строку `:note`, поэтому правка только `:note` (`TEXT`) давала
+  ложный `risk-storage` для `label VARCHAR(16)`. Теперь `INSERT` возвращает отдельные смещения имени колонки и каждого
+  соответствующего ей значения `VALUES`, записываемые в `t["spans"]` без непрерывного `t["lines"]` (для `UPDATE` и
+  `ORDER BY … <ключ>` прежний непрерывный `t["lines"]` сохранён). Тесты —
+  `EveryClassHasAPositiveAndANegativeExample.test_storage_insert_keeps_column_and_value_spans_disjoint` и
+  `test_storage_multiline_sql_attaches_to_target_column_and_assignment_span` в `test_risk_map.py`.
 

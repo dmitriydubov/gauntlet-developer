@@ -510,16 +510,282 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
             }
             ''')
         found = self.change("risk-storage")
-        got = [(os.path.basename(t["path"]), t["line"], t.get("lines"), t["trigger"]) for t in found]
+        got = [(os.path.basename(t["path"]), t["line"], t.get("lines"), t.get("spans"), t["trigger"]) for t in found]
         self.assertEqual(got, [
-            ("TicketUpdates.java", 6, None, "tickets.label VARCHAR(16)"),
-            ("TicketUpdates.java", 12, [12, 13], "tickets.label VARCHAR(16)"),
-            ("TicketUpdates.java", 20, None, "tickets.label VARCHAR(16)"),
-            ("ins.sql", 3, [3, 6], "tickets.label VARCHAR(16)"),
-            ("u1.sql", 2, None, "tickets.label VARCHAR(16)"),
-            ("u2.sql", 2, [2, 3], "tickets.label VARCHAR(16)"),
-            ("u3.sql", 3, None, "tickets.label VARCHAR(16)"),
+            ("TicketUpdates.java", 6, None, None, "tickets.label VARCHAR(16)"),
+            ("TicketUpdates.java", 12, [12, 13], None, "tickets.label VARCHAR(16)"),
+            ("TicketUpdates.java", 20, None, None, "tickets.label VARCHAR(16)"),
+            ("ins.sql", 3, None, [[3, 3], [6, 6]], "tickets.label VARCHAR(16)"),
+            ("u1.sql", 2, None, None, "tickets.label VARCHAR(16)"),
+            ("u2.sql", 2, [2, 3], None, "tickets.label VARCHAR(16)"),
+            ("u3.sql", 3, None, None, "tickets.label VARCHAR(16)"),
         ])
+
+    def test_storage_insert_keeps_column_and_value_spans_disjoint(self):
+        # 5.1.0 review #4863534455: editing :note in INSERT INTO tickets (note, label) VALUES (:note, :label) must not
+        # trigger risk-storage for unchanged label VARCHAR(16), while editing :label (in any tuple) must trigger it
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE tickets (id BIGINT, note TEXT, label VARCHAR(16));\n")
+        ins_sql = (
+            "INSERT INTO tickets (\n"
+            "  note,\n"
+            "  label\n"
+            ") VALUES (\n"
+            "  %s,\n"
+            "  %s\n"
+            "), (\n"
+            "  %s,\n"
+            "  %s\n"
+            ");\n"
+        )
+        ins_java = '''
+            class Inserts {
+                static final String INS = """
+                    INSERT INTO tickets (
+                      note,
+                      label
+                    ) VALUES (
+                      %s,
+                      %s
+                    )
+                    """;
+            }
+            '''
+        self.repo.write("src/main/resources/queries/ins.sql", ins_sql % (":note", ":label", ":note2", ":label2"))
+        self.repo.java("Inserts", ins_java % (":note", ":label"))
+        self.base = self.repo.commit("multiline insert base")
+
+        # editing only :note and :note2 (note is TEXT) must produce no risk-storage trigger for label
+        self.repo.write("src/main/resources/queries/ins.sql",
+                        ins_sql % ("lower(:note)", ":label", "lower(:note2)", ":label2"))
+        self.repo.java("Inserts", ins_java % ("lower(:note)", ":label"))
+        self.assertEqual(self.change("risk-storage"), [])
+
+        # editing :label2 in the second VALUES tuple and :label in Java must trigger risk-storage for label
+        self.repo.write("src/main/resources/queries/ins.sql",
+                        ins_sql % ("lower(:note)", ":label", "lower(:note2)", "trim(:label2)"))
+        self.repo.java("Inserts", ins_java % ("lower(:note)", "trim(:label)"))
+        found = self.change("risk-storage")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t.get("lines"), t.get("spans"), t["trigger"])
+                          for t in found], [
+            ("Inserts.java", 7, None, [[7, 7], [10, 10]], "tickets.label VARCHAR(16)"),
+            ("ins.sql", 3, None, [[3, 3], [6, 6], [9, 9]], "tickets.label VARCHAR(16)"),
+        ])
+
+    def test_storage_recognizes_lowercase_update_with_alias_and_only_in_java(self):
+        # 5.1.0 review #4863534446: SQL_LIKE and written_columns share one UPDATE grammar (ONLY, [AS] alias, SET col =)
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE tickets (id BIGINT, label VARCHAR(16));\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("Aliases", """
+            class Aliases {
+                void aliasedAs(org.springframework.jdbc.core.JdbcTemplate jdbc, String v, long id) {
+                    jdbc.update("update tickets as t set label = ? where t.id = ?", v, id);
+                }
+
+                void onlyQualified(org.springframework.jdbc.core.JdbcTemplate jdbc, String v, long id) {
+                    jdbc.update("update only tickets t set t.label = :v where t.id = :id", v, id);
+                }
+
+                String prose() {
+                    return "update the user set of roles";
+                }
+            }
+            """)
+        found = self.change("risk-storage")
+        self.assertEqual([(t["method"], t["line"], t["trigger"]) for t in found], [
+            ("aliasedAs", 5, "tickets.label VARCHAR(16)"),
+            ("onlyQualified", 9, "tickets.label VARCHAR(16)"),
+        ])
+
+    def test_order_by_tracks_changed_select_projection_and_constant_spans(self):
+        # 5.1.0 review #4863534417: editing the SELECT projection expression (or a Java constant / UNION branch)
+        # that defines the ORDER BY key must surface risk-order at scope=changed without triggering on WHERE edits
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, token UUID, note TEXT, active BOOLEAN);\n"
+                        "CREATE TABLE audit (id BIGSERIAL PRIMARY KEY, source_id BIGINT);\n")
+        q_sql = "SELECT\n  %s,\n  %s\nFROM events\nWHERE active = %s\nORDER BY sort_key;\n"
+        u_sql = "SELECT id\nFROM events\nUNION ALL\nSELECT %s\nFROM audit\nORDER BY id;\n"
+        j_src = '''
+            class Views {
+                static final String HEAD = """
+                    SELECT
+                      %s
+                    FROM events
+                    WHERE active = %s
+                    """;
+
+                String ordered() {
+                    return HEAD + "ORDER BY sort_key";
+                }
+            }
+            '''
+        self.repo.write("src/main/resources/queries/q.sql", q_sql % ("id AS sort_key", "note", "true"))
+        self.repo.write("src/main/resources/queries/u.sql", u_sql % "id")
+        self.repo.java("Views", j_src % ("id AS sort_key", "true"))
+        self.base = self.repo.commit("order projections base")
+
+        # editing only WHERE or an unrelated projection column must not trigger risk-order
+        self.repo.write("src/main/resources/queries/q.sql", q_sql % ("id AS sort_key", "lower(note)", "false"))
+        self.repo.java("Views", j_src % ("id AS sort_key", "false"))
+        self.assertEqual(self.change("risk-order"), [])
+
+        # editing the SELECT alias expression in .sql, in Java HEAD constant, and in UNION branch 2 must trigger
+        self.repo.write("src/main/resources/queries/q.sql", q_sql % ("token AS sort_key", "lower(note)", "false"))
+        self.repo.write("src/main/resources/queries/u.sql", u_sql % "source_id")
+        self.repo.java("Views", j_src % ("token AS sort_key", "false"))
+        found = self.change("risk-order")
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["last_key"], t["monotonic"]) for t in found], [
+            ("Views.java", 12, "sort_key", False),
+            ("q.sql", 6, "sort_key", False),
+            ("u.sql", 6, "id", False),
+        ])
+
+    def test_order_key_preserves_outer_tables_for_window_and_aggregate_order_by(self):
+        # 5.1.0 review #4863534425: OVER (ORDER BY ...), WITHIN GROUP, WINDOW and aggregate ORDER BY use enclosing
+        # SELECT tables (even when FROM follows OVER), not an empty scope and not SELECT output aliases
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, token UUID);\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("Windows", """
+            class Windows {
+                String rowNum() {
+                    return "SELECT row_number() OVER (ORDER BY e.id) FROM events e";
+                }
+
+                String partitioned() {
+                    return "SELECT row_number() OVER (PARTITION BY e.token ORDER BY e.id) FROM events e";
+                }
+
+                String aliasDoesNotMaskWindow() {
+                    return "SELECT token AS id, row_number() OVER (ORDER BY id) FROM events";
+                }
+
+                String inSubquery() {
+                    return "SELECT s.x FROM (SELECT row_number() OVER (ORDER BY e.id) AS x FROM events e) s";
+                }
+
+                String aggregateOrder() {
+                    return "SELECT array_agg(e.token ORDER BY e.id) FROM events e";
+                }
+
+                String withinGroup() {
+                    return "SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY e.id) FROM events e";
+                }
+
+                String namedWindow() {
+                    return "SELECT e.id FROM events e WINDOW w AS (ORDER BY e.id)";
+                }
+
+                String nonMonotonicWindow() {
+                    return "SELECT row_number() OVER (ORDER BY e.token) FROM events e";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        by_method = {t["method"]: (t["last_key"], t["monotonic"], t.get("note")) for t in found}
+        self.assertEqual(by_method["rowNum"], ("e.id", True, None))
+        self.assertEqual(by_method["partitioned"], ("e.id", True, None))
+        self.assertEqual(by_method["aliasDoesNotMaskWindow"], ("id", True, None))
+        self.assertEqual(by_method["inSubquery"], ("e.id", True, None))
+        self.assertEqual(by_method["aggregateOrder"], ("e.id", True, None))
+        self.assertEqual(by_method["withinGroup"], ("e.id", True, None))
+        self.assertEqual(by_method["namedWindow"], ("e.id", True, None))
+        self.assertEqual(by_method["nonMonotonicWindow"][:2], ("e.token", False))
+        self.assertIn("events.token", by_method["nonMonotonicWindow"][2])
+
+    def test_order_key_checks_union_positions_by_implicit_output_name(self):
+        # 5.1.0 review #4863534432: UNION/INTERSECT/EXCEPT ORDER BY must check every branch at the matching column
+        # position even when branch 1 uses an implicit output name (SELECT id, no AS alias) or parenthesized branches
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, token UUID);\n"
+                        "CREATE TABLE audit (id BIGSERIAL PRIMARY KEY, source_id BIGINT);\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("Unions", """
+            class Unions {
+                String mismatchedSecondBranch() {
+                    return "SELECT id FROM events UNION ALL SELECT source_id FROM audit ORDER BY id";
+                }
+
+                String bothMonotonic() {
+                    return "SELECT id FROM events UNION ALL SELECT id FROM audit ORDER BY id";
+                }
+
+                String parenthesizedMonotonic() {
+                    return "(SELECT id FROM events LIMIT 5) UNION ALL (SELECT id FROM audit LIMIT 5) ORDER BY id";
+                }
+
+                String parenthesizedMismatched() {
+                    return "(SELECT id FROM events LIMIT 5) UNION ALL (SELECT source_id FROM audit LIMIT 5) ORDER BY id";
+                }
+
+                String qualifiedOnUnion() {
+                    return "SELECT id FROM events UNION ALL SELECT id FROM audit ORDER BY events.id";
+                }
+
+                String starBeforePosition() {
+                    return "SELECT *, id FROM events UNION ALL SELECT *, id FROM audit ORDER BY id";
+                }
+
+                String starInSecondBranch() {
+                    return "SELECT id FROM events UNION ALL SELECT * FROM audit ORDER BY id";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        by_method = {t["method"]: (t["last_key"], t["monotonic"], t.get("note")) for t in found}
+        self.assertEqual(by_method["mismatchedSecondBranch"][:2], ("id", False))
+        self.assertIn("audit.source_id", by_method["mismatchedSecondBranch"][2])
+        self.assertEqual(by_method["bothMonotonic"], ("id", True, None))
+        self.assertEqual(by_method["parenthesizedMonotonic"], ("id", True, None))
+        self.assertEqual(by_method["parenthesizedMismatched"][:2], ("id", False))
+        self.assertIn("audit.source_id", by_method["parenthesizedMismatched"][2])
+        self.assertEqual(by_method["qualifiedOnUnion"][:2], ("events.id", False))
+        self.assertEqual(by_method["starBeforePosition"][:2], ("id", False))
+        self.assertEqual(by_method["starInSecondBranch"][:2], ("id", False))
+
+    def test_order_key_does_not_substitute_physical_table_for_derived_or_hidden_alias(self):
+        # 5.1.0 review #4863534442: a qualifier must resolve in the current query's FROM/JOIN tables (never falling
+        # back to a physical schema table when shadowed by a subquery, table function, CTE or alias)
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, token UUID);\n"
+                        "CREATE TABLE audit (id BIGSERIAL PRIMARY KEY, token UUID);\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("DerivedAliases", """
+            class DerivedAliases {
+                String subqueryShadowingTableName() {
+                    return "SELECT events.id FROM (SELECT token AS id FROM events) events ORDER BY events.id";
+                }
+
+                String subqueryUnqualified() {
+                    return "SELECT id FROM (SELECT token AS id FROM events) events ORDER BY id";
+                }
+
+                String physicalHiddenByAlias() {
+                    return "SELECT e.id FROM events e ORDER BY events.id";
+                }
+
+                String tableFunctionShadowingTableName() {
+                    return "SELECT events.id FROM generate_series(1, 5) events ORDER BY events.id";
+                }
+
+                String cteShadowingTableName() {
+                    return "WITH events AS (SELECT token AS id FROM audit) SELECT events.id FROM events ORDER BY events.id";
+                }
+
+                String validAlias() {
+                    return "SELECT e.id FROM events e ORDER BY e.id";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        by_method = {t["method"]: (t["last_key"], t["monotonic"], t.get("note")) for t in found}
+        for bad in ("subqueryShadowingTableName", "subqueryUnqualified", "physicalHiddenByAlias",
+                    "tableFunctionShadowingTableName", "cteShadowingTableName"):
+            with self.subTest(method=bad):
+                self.assertEqual(by_method[bad][1], False, by_method[bad])
+                self.assertIn("источник столбца не установлен", by_method[bad][2])
+        self.assertEqual(by_method["validAlias"], ("e.id", True, None))
 
 
     def test_race(self):
@@ -890,6 +1156,35 @@ class WhatTheMapLooksAt(Case):
                 self.assertEqual(r.returncode, 0, r.stdout)
                 self.assertEqual([(t["line"], t["trigger"]) for t in triggers(data, "risk-order")],
                                  [(5, "LIMIT 1"), (5, "ORDER BY")], r.stdout)
+
+    def test_inter_hunk_context_and_plus_plus_lines_do_not_corrupt_diff(self):
+        # 5.1.0 review #4863534411: diff.interHunkContext > 0 must not pull unchanged lines between hunks into
+        # scope=changed, and added lines starting with "++ " inside a hunk must not be mistaken for a file header
+        self.repo.write("src/main/resources/schema.sql",
+                        "-- comment one\n"
+                        "CREATE TABLE items (code VARCHAR(20));\n"
+                        "-- comment two\n")
+        self.repo.java("Counter", "class Counter {\n    int n;\n    Object run() {\n        return null;\n    }\n}\n")
+        self.base = self.repo.commit("interhunk base")
+        self.repo.write("src/main/resources/schema.sql",
+                        "-- comment one edited\n"
+                        "CREATE TABLE items (code VARCHAR(20));\n"
+                        "-- comment two edited\n")
+        self.repo.git("config", "diff.interHunkContext", "5")
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual((r.returncode, data["triggers"]), (0, []), r.stdout)
+        self.assertIn("risk_map: nothing to check", r.stdout)
+
+        # a line starting with "++ n;" at column 0 produces "+++ n;" inside a unified diff hunk
+        self.repo.write("src/main/java/com/example/app/Counter.java",
+                        "package com.example.app;\n\nclass Counter {\n    int n;\n    Object run() {\n"
+                        "++ n;\n"
+                        "        return java.time.Instant.now();\n"
+                        "    }\n}\n")
+        r2, data2 = self.repo.map("--base", self.base)
+        self.assertEqual(r2.returncode, 0, r2.stdout)
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in triggers(data2, "risk-time")],
+                         [("Counter.java", 7, "Instant.now(")], r2.stdout)
 
     def test_only_the_changed_lines_of_a_changed_file(self):
         self.repo.java("Clocks", """

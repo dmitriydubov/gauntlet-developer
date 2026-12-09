@@ -775,6 +775,73 @@ class ProbeScope(Case):
                                         "type com.example.app.web.ApiViews$CreateOrder",
                                         "type com.example.app.web.ApiViews$CreateRefund"])
 
+    def write_offers(self, offers_body, create_body):
+        """@WebApi carries @RestController, @PartnerApi carries @WebApi and the path, @JsonPost carries @RequestMapping -
+        all of the build, in another package than the controller, which carries @PartnerApi alone."""
+        self.repo.java("WebApi", """
+            @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+            @org.springframework.web.bind.annotation.RestController
+            public @interface WebApi {
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("PartnerApi", """
+            import java.lang.annotation.Retention;
+            import java.lang.annotation.RetentionPolicy;
+            import org.springframework.web.bind.annotation.RequestMapping;
+
+            @Retention(RetentionPolicy.RUNTIME)
+            @WebApi
+            @RequestMapping("/partner/v1")
+            public @interface PartnerApi {
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("JsonPost", """
+            import java.lang.annotation.Retention;
+            import java.lang.annotation.RetentionPolicy;
+            import org.springframework.core.annotation.AliasFor;
+            import org.springframework.web.bind.annotation.RequestMapping;
+            import org.springframework.web.bind.annotation.RequestMethod;
+
+            @Retention(RetentionPolicy.RUNTIME)
+            @RequestMapping(method = RequestMethod.POST, consumes = "application/json")
+            public @interface JsonPost {
+                @AliasFor(annotation = RequestMapping.class, attribute = "path")
+                String[] value() default {};
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("OfferController", f"""
+            import com.example.platform.JsonPost;
+            import com.example.platform.PartnerApi;
+            import org.springframework.web.bind.annotation.GetMapping;
+
+            @PartnerApi
+            class OfferController {{
+                @GetMapping("/offers")
+                String offers() {{
+                    {offers_body}
+                }}
+
+                @JsonPost("/offers")
+                String create(String body) {{
+                    {create_body}
+                }}
+            }}
+            """, pkg="com.example.app.offers")
+
+    def test_a_controller_of_an_annotation_of_the_build_and_a_composed_mapping(self):
+        # contract 19.4: the controller carries no @RestController of its own, only @PartnerApi of another package;
+        # its changed methods - one with the composed @JsonPost - are in the probe scope, and risk-contract sees the
+        # change of the methods that were in the base
+        self.write_offers('return "[]";', "return body;")
+        self.base = self.repo.commit("offers")
+        self.write_offers('return "[ ]";', "return body.trim();")
+        self.assertEqual(self.scope(), ["method com.example.app.offers.OfferController#create",
+                                        "method com.example.app.offers.OfferController#offers"])
+        r, data = self.repo.map("--base", self.base)
+        self.assertEqual([(os.path.basename(t["path"]), t["line"], t["trigger"]) for t in triggers(data, "risk-contract")],
+                         [("OfferController.java", 11, "метод OfferController#offers был в базе"),
+                          ("OfferController.java", 16, "метод OfferController#create был в базе")], r.stdout)
+
     def test_all_probes_everything(self):
         self.write_api()
         self.repo.commit()

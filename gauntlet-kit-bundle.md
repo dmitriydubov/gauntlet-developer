@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (102271 байт)
+- `gauntlet/tools/risk_map.py` (103181 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47346,7 +47346,7 @@ class JavaFile:
         if m and not re.search(r"\bnew\s", header[:m.start()]):
             keyword = "interface" if m.group(1).startswith("@") else m.group(1)
             return {"kind": "type", "keyword": keyword, "name": m.group(2), "hstart": hstart,
-                    "header": header, "outer": parent}
+                    "header": header, "outer": parent, "annotation_type": m.group(1).startswith("@")}
         if parent is None or parent["kind"] != "type":
             return {"kind": "block"}
         flat = without_parens(header).strip()
@@ -47662,8 +47662,8 @@ READ_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*(find\w*|get\w*|loa
 ANY_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*([a-z][\w$]*)\s*\(")
 LIST_QUERY = re.compile(r"\.\s*(?:query|queryForList|queryForStream)\s*\(|\.\s*list\s*\(\s*\)|\.\s*findAll\s*\(\s*\)")
 BOUNDED_SQL = re.compile(r"\bLIMIT\b|\bFETCH\s+(?:FIRST|NEXT)\b|\bOFFSET\b|\bCOUNT\s*\(", re.I)
-MAPPING = re.compile(annotation("(?:Get|Post|Put|Patch|Delete|Request)Mapping"))
-CONTROLLER = re.compile(annotation("RestController|Controller"))
+MAPPING = ("GetMapping", "PostMapping", "PutMapping", "PatchMapping", "DeleteMapping", "RequestMapping")
+CONTROLLER = ("RestController", "Controller")
 # SQL in a Java string: a keyword in upper case, or a statement in any case - a lower-case word alone (from, values,
 # where) is as likely a word of a message
 SQL_LIKE = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|MERGE|FROM|WHERE|ORDER\s+BY|JOIN|VALUES|"
@@ -47864,6 +47864,20 @@ def written_columns(sql):
         cols = [c.lower() for c in re.findall(r"(?:^|,)\s*\"?(\w+)\"?\s*=", m.group(2))]
         found.append((m.start(), m.group(1).strip('"').split(".")[-1].lower(), cols))
     return found
+
+
+def composed(java_files, names):
+    """An annotation of names or of an annotation type the build declares that carries one of them - directly or
+    through another such type: @PartnerApi with @RestController on it marks a controller, @JsonPost with
+    @RequestMapping on it a mapping."""
+    declared = [(t["simple"], t["header"]) for jf in java_files for t in jf.types if t["annotation_type"]]
+    names = set(names)
+    while True:
+        rule = re.compile(annotation("|".join(sorted(names))))
+        carriers = {name for name, header in declared if name not in names and rule.search(header)}
+        if not carriers:
+            return rule
+        names |= carriers
 
 
 def request_body_types(java_files):
@@ -48076,12 +48090,12 @@ def scan_resource(rel, text, ctx):
 
 # ------------------------------------------------------------------------------------------------ the contract
 
-def contract_triggers(project, tree, base, changes, java_files):
+def contract_triggers(project, tree, base, changes, java_files, ctx):
     """risk-contract: a change to what was already in the base - a controller method, a request or response type of
     the web package, a column of an existing table - and any @JsonProperty."""
     found = []
     base_tree = Tree(project, base)
-    web_packages = {jf.package for jf in java_files.values() if CONTROLLER.search(jf.masked)}
+    web_packages = {jf.package for jf in java_files.values() if ctx["controller"].search(jf.masked)}
     for rel, (added, deleted, old) in sorted(changes.items()):
         jf = java_files.get(rel)
         if jf is None:
@@ -48160,7 +48174,8 @@ def build_map(project, base=None, head=None, everything=False):
     java_files = {rel: JavaFile(text) for rel, text in texts.items() if rel.endswith(".java")}
     schema = [t for r, t in texts.items() if r.endswith(".sql")]
     ctx = {"columns": schema_columns(schema), "keys": schema_keys(schema), "custom": project.custom_triggers(),
-           "request_types": request_body_types(java_files.values())}
+           "request_types": request_body_types(java_files.values()),
+           "controller": composed(java_files.values(), CONTROLLER), "mapping": composed(java_files.values(), MAPPING)}
     changes = None if everything else changed_lines(project, base, head)
     triggers = []
     for rel in files:
@@ -48174,7 +48189,7 @@ def build_map(project, base=None, head=None, everything=False):
                      ("lines" in t and any(t["lines"][0] <= n <= t["lines"][1] for n in touched))]
         triggers += found
     if changes is not None:
-        triggers += contract_triggers(project, tree, base, changes, java_files)
+        triggers += contract_triggers(project, tree, base, changes, java_files, ctx)
     for t in triggers:
         t["text"] = line_text(texts.get(t["path"]), t["line"])
     unique = {}
@@ -48210,12 +48225,12 @@ def probe_scope(java_files, ctx, changes):
         for t in jf.types:
             if t["simple"] in ctx["request_types"] and hit(t["hline"], t["cline"]):
                 scope.add(f"type {t['binary']}")
-            if not CONTROLLER.search(t["header"]):
+            if t["annotation_type"] or not ctx["controller"].search(t["header"]):
                 continue
             header_touched = hit(t["hline"], t["oline"])
             for m in jf.methods:
-                if m["type"] is t and MAPPING.search(m.get("header", "")) and (header_touched or
-                                                                              hit(m["hline"], m["cline"])):
+                if m["type"] is t and ctx["mapping"].search(m.get("header", "")) and (header_touched or
+                                                                                     hit(m["hline"], m["cline"])):
                     scope.add(f"method {t['binary']}#{m['name']}")
     return sorted(scope)
 

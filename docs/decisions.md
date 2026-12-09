@@ -5411,4 +5411,31 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   строке и отклоняет `..` и `../…` кодом 2. Тесты — `WhatTheMapLooksAt.test_module_option_is_normalized_and_rejects_outside_paths`
   в `test_risk_map.py` и `TheOwnerWritesTheList.test_normalized_module_option_keeps_valid_baseline_entries_on_prune` в
   `test_risk_baseline.py`.
+- **5.1.33. Проверка выбранного `HandlerMethod` на каждом запросе `riskProbes` (ревью PR #35, замечание 4861377011).**
+  `Endpoints.unmet` проверялась только на исходном `correct`-запросе: граничное значение параметра (`p=-2147483648`) у
+  метода с `params="p!=-2147483648"` или без `params` перехватывалось соседним обработчиком с `params="p=-2147483648"`,
+  и его 500 приписывалось первому методу. Теперь `Endpoints.mismatch` до вызова `MockMvc.perform` проверяет и условия
+  `endpoint`, и какой `HandlerMethod` фактически выбирает `RequestMappingHandlerMapping.getHandler(request)` в порядке
+  диспетчеризации Spring MVC (`AnnotationAwareOrderComparator`), сравнивая `getBeanType()` и `Method` с
+  `endpoint.handler()`. Перехваченный граничный вариант пропускается без вызова `MockMvc`; если же уже исходный
+  `correct`-запрос уходит в другой обработчик или неоднозначен, эндпоинт фиксируется в `report.unmet(...)` (`not probed`).
+  Тест — `ProbesOfAService.test_boundary_request_is_skipped_when_it_routes_to_another_handler` в `test_risk_probes.py`.
+- **5.1.34. Учёт `produces` и заголовка `Accept` в `riskProbes` (ревью PR #35, замечание 4861377018).** Два обработчика
+  одного пути с разными `produces` (`application/json` и `text/plain`) раньше отправлялись без `Accept` и склеивались в
+  одну запись `GET /fmt`. Теперь `Prober.chooseAccept` подбирает для `Accept` подходящий положительный `MediaType` из
+  `getProducesCondition().getProducibleMediaTypes()` (конкретные типы раньше масок, если `Accept` не зафиксирован явным
+  `headers`), `Endpoints.unmet` проверяет `produces`, а `Endpoints.conditions` включает `produces` в `Endpoint.label()`
+  (`GET /fmt [produces text/plain]`). `Endpoint.route()` сохранён без пробелов (`<METHOD> <path>`), чтобы не ломать
+  формат 3-го поля `risk-debt.txt`/`risk-baseline.txt` и сопоставление `risk.probe.exclude.*`. Неоднозначные или
+  недостижимые чисто отрицательные условия `produces` попадают в `not probed`. Тест —
+  `ProbesOfAService.test_produces_selects_the_matching_handler_and_keeps_route_for_baseline` в `test_risk_probes.py`.
+- **5.1.35. Границы корневого массива и скаляра для нетипизированного `@RequestBody` (ревью PR #35, замечание
+  4861377033).** Для `@RequestBody Object` (или `JsonNode`), когда фикстура возвращает JSON-массив `["ok"]` или скаляр
+  в корне, `Shapes.documentParts` отбрасывала его из-за `else if (!path.isEmpty())`, а сырой `List.class` в
+  `Shapes.values` наполнял список из 10 000 элементов значением `neutral(Object.class, 1)` → `null`. Теперь
+  `documentParts` создаёт `Part` и при пустом `path` для любого не-`null` не-`Map` документа (сохраняя первый элемент
+  непустого списка как образец `Part.sample`), а `Shapes.values(Part, digits)` повторяет копию образца (или
+  `neutralOrText` для пустого списка и прямых вызовов по `Type`). Тест —
+  `ProbesOfAService.test_untyped_request_body_probes_root_array_and_scalar_boundaries` в `test_risk_probes.py`.
+
 

@@ -318,6 +318,18 @@
   `--baseline-prune --module ./core` удалял действующие записи `gauntlet/config/core/risk-baseline.txt`. Теперь к
   `riskTest` и `riskAcceptanceTest` подключены `declareInputs` и `declareEnvInputs`, а `--module` до чтения файлов и
   записи долга нормализуется тем же правилом, что `module=` (абсолютные пути и выход через `..` отклоняются с кодом 2).
+- **Движок `riskProbes`: выбор обработчика, `produces`/`Accept` и нетипизированный корень (`gauntlet/risk/probe/Endpoints.java`,
+  `Prober.java`, `RiskProbes.java`, `Shapes.java`; ревью PR #35, замечания 4861377011, 4861377018, 4861377033):** до
+  правки `Endpoints.unmet` проверялась только на исходном запросе, поэтому граничное значение параметра могло увести
+  запрос в соседний обработчик и приписать его 500 текущему; `produces` не формировал `Accept` и не входил в подпись
+  `label()`, склеивая два метода одного маршрута; для `@RequestBody Object` с массивом или скаляром в корне
+  `documentParts` не создавала часть, а сырой `List` давал 10 000 `null`. Теперь перед отправкой исходного и каждого
+  граничного запроса проверяются все условия сопоставления (включая `produces`) и фактически выбранный
+  `RequestMappingHandlerMapping` `HandlerMethod` (по `getBeanType()` и `Method`): перехваченный граничный вариант не
+  отправляется, а недостижимый исходный запрос попадает в `not probed`. `Prober` подбирает `Accept` из `produces`,
+  `Endpoint.label()` включает `[produces …]`, а `Endpoint.route()` остаётся `<METHOD> <path>` для `risk-debt.txt` и
+  исключений. `Shapes.documentParts` создаёт корневую часть для не-`null` массива/скаляра, а `Shapes.values(Part, …)`
+  повторяет не-`null` образец элемента фикстуры (или `neutralOrText`).
 
 ### Размеры затронутых файлов бандла
 
@@ -345,15 +357,15 @@
 | `gauntlet/prompts/review.md` | 4376 | 6344 |
 | `gauntlet/prompts/task-card.md` | 3677 | 4486 |
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
-| `gauntlet/risk/probe/Endpoints.java` | — | 7750 |
+| `gauntlet/risk/probe/Endpoints.java` | — | 10941 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9953 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
-| `gauntlet/risk/probe/Prober.java` | — | 14572 |
+| `gauntlet/risk/probe/Prober.java` | — | 16869 |
 | `gauntlet/risk/probe/Report.java` | — | 10572 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
-| `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
-| `gauntlet/risk/probe/Shapes.java` | — | 20856 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 3862 |
+| `gauntlet/risk/probe/Shapes.java` | — | 21627 |
 | `gauntlet/risks.md` | — | 23542 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |

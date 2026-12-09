@@ -127,15 +127,15 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4486 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
-- `gauntlet/risk/probe/Endpoints.java` (7750 байт)
+- `gauntlet/risk/probe/Endpoints.java` (10941 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
-- `gauntlet/risk/probe/Prober.java` (14572 байт)
+- `gauntlet/risk/probe/Prober.java` (16869 байт)
 - `gauntlet/risk/probe/Report.java` (10572 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
-- `gauntlet/risk/probe/Shapes.java` (20856 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (3862 байт)
+- `gauntlet/risk/probe/Shapes.java` (21627 байт)
 - `gauntlet/risks.md` (23542 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
@@ -27352,10 +27352,13 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.MethodParameter;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerExecutionChain;
 import org.springframework.web.servlet.mvc.condition.NameValueExpression;
 import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -27366,7 +27369,7 @@ final class Endpoints {
 
     /**
      * One HTTP method and one path pattern of a mapping of a controller method: a handler of the same route with other
-     * params, headers or consumes is an endpoint of its own.
+     * params, headers, consumes or produces is an endpoint of its own.
      */
     record Endpoint(String method, String pattern, HandlerMethod handler, RequestMappingInfo info) {
         /** The route, as the owner's exclusions and baseline name it: the method and the path pattern. */
@@ -27384,10 +27387,18 @@ final class Endpoints {
     private Endpoints() {
     }
 
+    /** The RequestMappingHandlerMapping beans of the context in Spring MVC dispatch order. */
+    static List<RequestMappingHandlerMapping> mappings(ApplicationContext context) {
+        List<RequestMappingHandlerMapping> mappings = new ArrayList<>(
+                context.getBeansOfType(RequestMappingHandlerMapping.class).values());
+        AnnotationAwareOrderComparator.sort(mappings);
+        return mappings;
+    }
+
     /** Every endpoint of the application's controllers, ordered by its label. */
     static List<Endpoint> all(ApplicationContext context) {
         Map<String, Endpoint> found = new TreeMap<>();
-        for (RequestMappingHandlerMapping mapping : context.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
+        for (RequestMappingHandlerMapping mapping : mappings(context)) {
             for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mapping.getHandlerMethods().entrySet()) {
                 HandlerMethod handler = entry.getValue();
                 if (framework(handler.getBeanType())) {
@@ -27419,14 +27430,33 @@ final class Endpoints {
     }
 
     /**
-     * Why the request cannot reach the endpoint's handler: the first of its params, headers and consumes conditions
-     * the request does not meet (Spring's own matching of the mapping), or null when it meets them all.
+     * The positive media types of the mapping's produces condition, concrete ones before wildcards: used to form the
+     * Accept header when the mapping does not fix Accept explicitly.
+     */
+    static List<MediaType> acceptable(Endpoint endpoint) {
+        List<MediaType> concrete = new ArrayList<>();
+        List<MediaType> wildcards = new ArrayList<>();
+        for (MediaType mediaType : endpoint.info().getProducesCondition().getProducibleMediaTypes()) {
+            if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {
+                wildcards.add(mediaType);
+            } else {
+                concrete.add(mediaType);
+            }
+        }
+        concrete.addAll(wildcards);
+        return concrete;
+    }
+
+    /**
+     * Why the request cannot reach the endpoint's handler: the first of its params, headers, consumes and produces
+     * conditions the request does not meet (Spring's own matching of the mapping), or null when it meets them all.
      */
     static String unmet(Endpoint endpoint, MockHttpServletRequest request) {
         Map<String, RequestCondition<?>> conditions = new LinkedHashMap<>();
         conditions.put("params", endpoint.info().getParamsCondition());
         conditions.put("headers", endpoint.info().getHeadersCondition());
         conditions.put("consumes", endpoint.info().getConsumesCondition());
+        conditions.put("produces", endpoint.info().getProducesCondition());
         for (Map.Entry<String, RequestCondition<?>> condition : conditions.entrySet()) {
             if (condition.getValue().getMatchingCondition(request) == null) {
                 return condition.getKey() + " " + expressions(condition.getKey(), endpoint)
@@ -27436,10 +27466,47 @@ final class Endpoints {
         return null;
     }
 
-    /** The params, headers and consumes conditions of the endpoint's mapping as the output names them. */
+    /**
+     * Why the built request does not select this endpoint's handler in Spring MVC: first its own mapping conditions,
+     * then which HandlerMethod RequestMappingHandlerMapping actually picks for the request (so a boundary value or
+     * negated condition intercepted by another handler is caught before MockMvc invokes it).
+     */
+    static String mismatch(Endpoint endpoint, List<RequestMappingHandlerMapping> mappings,
+            MockHttpServletRequest request) {
+        String unmet = unmet(endpoint, request);
+        if (unmet != null) {
+            return unmet;
+        }
+        for (RequestMappingHandlerMapping mapping : mappings) {
+            HandlerExecutionChain chain;
+            try {
+                chain = mapping.getHandler(request);
+            } catch (Exception noMatch) {
+                return "no matching handler (" + noMatch.getClass().getSimpleName() + ")";
+            }
+            if (chain == null) {
+                continue;
+            }
+            if (chain.getHandler() instanceof HandlerMethod selected) {
+                if (sameHandler(selected, endpoint.handler())) {
+                    return null;
+                }
+                return "routes to " + selected.getBeanType().getSimpleName() + "#" + selected.getMethod().getName();
+            }
+            return "routes to " + chain.getHandler().getClass().getSimpleName();
+        }
+        return "no matching handler";
+    }
+
+    private static boolean sameHandler(HandlerMethod selected, HandlerMethod expected) {
+        return selected.getBeanType().equals(expected.getBeanType())
+                && selected.getMethod().equals(expected.getMethod());
+    }
+
+    /** The params, headers, consumes and produces conditions of the endpoint's mapping as the output names them. */
     private static String conditions(Endpoint endpoint) {
         List<String> parts = new ArrayList<>();
-        for (String name : List.of("params", "headers", "consumes")) {
+        for (String name : List.of("params", "headers", "consumes", "produces")) {
             String expressions = expressions(name, endpoint);
             if (!expressions.isEmpty()) {
                 parts.add(name + " " + expressions);
@@ -27452,7 +27519,8 @@ final class Endpoints {
         Collection<?> expressions = switch (condition) {
             case "params" -> endpoint.info().getParamsCondition().getExpressions();
             case "headers" -> endpoint.info().getHeadersCondition().getExpressions();
-            default -> endpoint.info().getConsumesCondition().getExpressions();
+            case "consumes" -> endpoint.info().getConsumesCondition().getExpressions();
+            default -> endpoint.info().getProducesCondition().getExpressions();
         };
         return expressions.stream().map(String::valueOf).sorted().collect(Collectors.joining(", "));
     }
@@ -28090,25 +28158,29 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
- * RiskProbeFixtures, or neutral values and a random UUID for each path variable, and what the params, headers and
- * consumes conditions of the endpoint's mapping ask for; then one part at a time gets a boundary value, the cheap values
- * of every part before the costly ones. A request that cannot meet a condition of the mapping is not sent: the output
- * names the endpoint and the reason. Each request takes a correct body of its own
- * from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of replaying the
- * key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget, the correct request's
- * too, is a risk-input-cost finding and ends the endpoint's probe. Each request runs in a daemon thread of its own with the test's security
- * context (RequestThreads), and the probe waits for its answer no longer than the budget and 1 s: a request without an
- * answer by then is a finding too, and it is left running while the probe goes on. The test's transaction is not
- * theirs: a request sees only committed data.
+ * RiskProbeFixtures, or neutral values and a random UUID for each path variable, and what the params, headers,
+ * consumes and produces conditions of the endpoint's mapping ask for; then one part at a time gets a boundary value,
+ * the cheap values of every part before the costly ones. A request that cannot reach this endpoint's handler (fails a
+ * mapping condition or routes to another handler) is not sent: for the correct request the output names the endpoint
+ * and the reason, and a boundary variant intercepted by another handler is skipped. Each request takes a correct body
+ * of its own from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of
+ * replaying the key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget, the
+ * correct request's too, is a risk-input-cost finding and ends the endpoint's probe. Each request runs in a daemon
+ * thread of its own with the test's security context (RequestThreads), and the probe waits for its answer no longer
+ * than the budget and 1 s: a request without an answer by then is a finding too, and it is left running while the
+ * probe goes on. The test's transaction is not theirs: a request sees only committed data.
  */
 final class Prober {
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
@@ -28147,6 +28219,8 @@ final class Prober {
     }
 
     private final MockMvc mvc;
+    private final WebApplicationContext context;
+    private final List<RequestMappingHandlerMapping> mappings;
     private final Fixtures fixtures;
     private final RequestThreads threads;
     private final long budget;
@@ -28154,8 +28228,11 @@ final class Prober {
     private final int digits;
     private final Report report;
 
-    Prober(MockMvc mvc, Fixtures fixtures, Limits limits, Report report) throws NoSuchMethodException {
+    Prober(MockMvc mvc, WebApplicationContext context, Fixtures fixtures, Limits limits, Report report)
+            throws NoSuchMethodException {
         this.mvc = mvc;
+        this.context = context;
+        this.mappings = Endpoints.mappings(context);
         this.fixtures = fixtures;
         this.threads = RequestThreads.of(Thread.currentThread().getContextClassLoader());
         this.budget = limits.budgetMs();
@@ -28188,12 +28265,13 @@ final class Prober {
             }
         });
         Request correct = new Request(Shapes.expand(endpoint.pattern(), variables), parameters, body, "the correct request");
-        String unmet = Endpoints.unmet(endpoint, builder(endpoint, correct).buildRequest(new MockServletContext()));
+        MediaType accept = chooseAccept(endpoint, correct);
+        String unmet = Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, accept));
         if (unmet != null) {
             report.unmet(endpoint.label(), unmet);
             return;
         }
-        Outcome first = send(endpoint, correct);
+        Outcome first = send(endpoint, correct, accept);
         boolean late = !first.answered() || first.millis() > budget;
         if (first.serverError()) {
             report.finding("risk-storage", endpoint, correct.label(), first.describe() + (late ? "" : FURTHER));
@@ -28207,16 +28285,17 @@ final class Prober {
         if (first.status() >= 400) {
             report.unreached(endpoint.label(), first.status());
         }
-        if (!boundaries(endpoint, shape, correct, given.isPresent())) {
+        if (!boundaries(endpoint, shape, correct, given.isPresent(), accept)) {
             return;
         }
         if (fixtures.present() && !READS.contains(endpoint.method()) && (given.isPresent() || !variables.isEmpty())) {
-            duplicate(endpoint, renewed(endpoint, correct, given.isPresent()));
+            duplicate(endpoint, renewed(endpoint, correct, given.isPresent()), accept);
         }
     }
 
     /** false when the budget ran out and the endpoint's probe ended. */
-    private boolean boundaries(Endpoint endpoint, Shape shape, Request correct, boolean given) throws Exception {
+    private boolean boundaries(Endpoint endpoint, Shape shape, Request correct, boolean given, MediaType accept)
+            throws Exception {
         // a parameter the mapping fixes (params v=2) keeps its value: another one leads to another handler or to none
         Map<String, String> asked = Endpoints.asked(endpoint.info().getParamsCondition().getExpressions());
         List<Part> parts = new ArrayList<>();
@@ -28231,15 +28310,16 @@ final class Prober {
         }
         for (boolean costly : new boolean[] {false, true}) {
             for (Part part : parts) {
-                for (Value value : Shapes.values(part.type(), digits)) {
+                for (Value value : Shapes.values(part, digits)) {
                     if (value.costly() != costly) {
                         continue;
                     }
                     Request request = variant(renewed(endpoint, correct, given), part, value);
-                    if (request == null) {
+                    if (request == null
+                            || Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, request, accept)) != null) {
                         continue;
                     }
-                    Outcome outcome = send(endpoint, request);
+                    Outcome outcome = send(endpoint, request, accept);
                     if (outcome.serverError()) {
                         report.finding("risk-storage", endpoint, request.label(), outcome.describe());
                     }
@@ -28251,6 +28331,33 @@ final class Prober {
             }
         }
         return true;
+    }
+
+    /**
+     * Picks a concrete Accept media type from the endpoint's produces condition that routes the correct request to
+     * this endpoint (unless Accept is already fixed by an explicit headers condition).
+     */
+    private MediaType chooseAccept(Endpoint endpoint, Request correct) {
+        Map<String, String> headers = Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions());
+        if (headers.keySet().stream().anyMatch("Accept"::equalsIgnoreCase)) {
+            return null;
+        }
+        List<MediaType> candidates = Endpoints.acceptable(endpoint);
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        for (MediaType candidate : candidates) {
+            if (Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, candidate)) == null) {
+                return candidate;
+            }
+        }
+        return candidates.get(0);
+    }
+
+    private MockHttpServletRequest buildRequest(Endpoint endpoint, Request request, MediaType accept) {
+        var servletContext = context.getServletContext();
+        return builder(endpoint, request, accept)
+                .buildRequest(servletContext != null ? servletContext : new MockServletContext());
     }
 
     /**
@@ -28299,10 +28406,10 @@ final class Prober {
      * The same correct request, with a body of its own, twice at once (risk-replay): both answer within the budget and
      * 1 s, neither 5xx.
      */
-    private void duplicate(Endpoint endpoint, Request correct) throws Exception {
+    private void duplicate(Endpoint endpoint, Request correct, MediaType accept) throws Exception {
         CountDownLatch together = new CountDownLatch(1);
-        List<FutureTask<Outcome>> both = List.of(start(endpoint, correct, together),
-                start(endpoint, correct, together));
+        List<FutureTask<Outcome>> both = List.of(start(endpoint, correct, accept, together),
+                start(endpoint, correct, accept, together));
         together.countDown();
         long deadline = deadline();
         for (FutureTask<Outcome> answer : both) {
@@ -28316,8 +28423,8 @@ final class Prober {
     }
 
     /** One request: its answer, or none when it took longer than the budget and 1 s. */
-    private Outcome send(Endpoint endpoint, Request request) throws Exception {
-        FutureTask<Outcome> answer = start(endpoint, request, new CountDownLatch(0));
+    private Outcome send(Endpoint endpoint, Request request, MediaType accept) throws Exception {
+        FutureTask<Outcome> answer = start(endpoint, request, accept, new CountDownLatch(0));
         return RequestThreads.await(answer, deadline()).orElseGet(() -> Outcome.none(wait));
     }
 
@@ -28326,9 +28433,9 @@ final class Prober {
     }
 
     /** Starts one request in a thread of its own: it waits for the latch, then goes through MockMvc. */
-    private FutureTask<Outcome> start(Endpoint endpoint, Request request, CountDownLatch together)
+    private FutureTask<Outcome> start(Endpoint endpoint, Request request, MediaType accept, CountDownLatch together)
             throws ReflectiveOperationException {
-        var builder = builder(endpoint, request);
+        var builder = builder(endpoint, request, accept);
         report.request(endpoint.label());
         return threads.start(() -> {
             together.await();
@@ -28337,14 +28444,18 @@ final class Prober {
     }
 
     /**
-     * The request as MockMvc sends it: its parameters and JSON body, and the headers the headers condition of the
-     * endpoint's mapping asks for. A body, or a consumes condition, gives it the content type application/json.
+     * The request as MockMvc sends it: its parameters and JSON body, the headers the headers condition of the
+     * endpoint's mapping asks for, and the Accept header of its produces condition. A body, or a consumes condition,
+     * gives it the content type application/json.
      */
-    private static MockHttpServletRequestBuilder builder(Endpoint endpoint, Request request) {
+    private static MockHttpServletRequestBuilder builder(Endpoint endpoint, Request request, MediaType accept) {
         var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
         request.parameters().forEach(builder::param);
         Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions())
                 .forEach((name, value) -> builder.header(name, value == null ? "probe" : value));
+        if (accept != null) {
+            builder.accept(accept);
+        }
         if (request.body() != null || !endpoint.info().getConsumesCondition().isEmpty()) {
             builder.contentType(MediaType.APPLICATION_JSON);
         }
@@ -28750,7 +28861,7 @@ public final class RiskProbes {
             }
         }
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
-        Prober prober = new Prober(mvc, fixtures, new Prober.Limits(budget, digits), report);
+        Prober prober = new Prober(mvc, context, fixtures, new Prober.Limits(budget, digits), report);
         for (Endpoint endpoint : endpoints) {
             prober.probe(endpoint);
         }
@@ -28833,7 +28944,11 @@ final class Shapes {
     }
 
     /** A field of the body (the path of its JSON keys; empty: the body itself) or a request parameter. */
-    record Part(List<String> path, Type type, boolean parameter) {
+    record Part(List<String> path, Type type, boolean parameter, Object sample) {
+        Part(List<String> path, Type type, boolean parameter) {
+            this(path, type, parameter, null);
+        }
+
         String label() {
             return path.isEmpty() ? "body" : String.join(".", path);
         }
@@ -28904,16 +29019,26 @@ final class Shapes {
                 at.add(String.valueOf(entry.getKey()));
                 parts.addAll(documentParts(entry.getValue(), at));
             }
-        } else if (!path.isEmpty()) {
-            Class<?> type = document instanceof Json.Literal ? BigDecimal.class
+        } else if (document != null) {
+            Class<?> type = document instanceof Json.Literal || document instanceof Number ? BigDecimal.class
                     : document instanceof List<?> ? List.class : document instanceof String ? String.class : Boolean.class;
-            parts.add(new Part(path, type, false));
+            Object sample = document instanceof List<?> list && !list.isEmpty() ? list.get(0) : null;
+            parts.add(new Part(path, type, false, sample));
         }
         return parts;
     }
 
     static Object neutral(Type type) {
         return neutral(type, 0);
+    }
+
+    /** Boundary values for a part, repeating a non-null element sample for untyped lists from fixtures. */
+    static List<Value> values(Part part, int digits) {
+        if (kind(raw(part.type())) == Kind.COLLECTION) {
+            Object item = part.sample() != null ? Json.copy(part.sample()) : neutralOrText(element(part.type()), 1);
+            return List.of(costly(Collections.nCopies(MANY, item), MANY + " elements"));
+        }
+        return values(part.type(), digits);
     }
 
     /**
@@ -28937,7 +29062,7 @@ final class Shapes {
             case TIME -> dates("25:61");
             case YEAR_MONTH -> dates("not-a-month", "0001-01", "9999-12");
             case ID -> dates("not-a-uuid");
-            case COLLECTION -> List.of(costly(Collections.nCopies(MANY, neutral(element(type), 1)), MANY + " elements"));
+            case COLLECTION -> List.of(costly(Collections.nCopies(MANY, neutralOrText(element(type), 1)), MANY + " elements"));
             default -> List.of();
         };
     }

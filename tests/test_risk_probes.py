@@ -1135,6 +1135,193 @@ class ProbesOfAService(GradleCase):
         self.assertEqual([line for line in debt if "/api/report" in line], ["risk-storage\tGET\t/api/report"],
                          debt)
 
+    def test_boundary_request_is_skipped_when_it_routes_to_another_handler(self):
+        # 5.1.0 review #4861377011: a boundary parameter value that violates the endpoint's own params condition or gets
+        # routed to a more specific sibling handler must not be sent as a probe of this endpoint
+        negated_path = "src/main/java/com/example/service/routing/NegatedParamController.java"
+        fallback_path = "src/main/java/com/example/service/routing/FallbackParamController.java"
+        captured_path = "src/main/java/com/example/service/routing/CapturedParamController.java"
+        negated = """package com.example.service.routing;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class NegatedParamController {
+    @GetMapping(path = "/api/negated", params = "p!=-2147483648")
+    String normal(@RequestParam int p) {
+        return "%s" + p;
+    }
+
+    @GetMapping(path = "/api/negated", params = "p=-2147483648")
+    String minValue(@RequestParam int p) {
+        throw new IllegalStateException("minValue handler must not be called for normal");
+    }
+}
+"""
+        fallback = """package com.example.service.routing;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class FallbackParamController {
+    @GetMapping(path = "/api/fallback")
+    String normal(@RequestParam int p) {
+        return "%s" + p;
+    }
+
+    @GetMapping(path = "/api/fallback", params = "p=-2147483648")
+    String minValue(@RequestParam int p) {
+        throw new IllegalStateException("minValue handler must not be called for fallback normal");
+    }
+}
+"""
+        captured = """package com.example.service.routing;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class CapturedParamController {
+    @GetMapping(path = "/api/captured")
+    String normal(@RequestParam int p) {
+        return "%s" + p;
+    }
+
+    @GetMapping(path = "/api/captured", params = "p=1")
+    String neutralOne(@RequestParam int p) {
+        throw new IllegalStateException("neutralOne handler must not be called for captured normal");
+    }
+}
+"""
+        self.service()
+        # put all three controllers into the base branch, then change only normal() in each on the feature branch
+        self.git("checkout", "-q", "main")
+        self.file(negated_path, negated % "v1:")
+        self.file(fallback_path, fallback % "v1:")
+        self.file(captured_path, captured % "v1:")
+        self.commit("routing controllers in base")
+        self.git("push", "-q", "origin", "main")
+        self.git("fetch", "-q", "origin")
+        self.git("checkout", "-q", "-B", "feature", "main")
+        self.file(negated_path, negated % "v2:")
+        self.file(fallback_path, fallback % "v2:")
+        self.file(captured_path, captured % "v2:")
+        self.commit("touch only normal handlers")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\), none 5xx")
+        self.assertIn("riskProbes: not probed - the request cannot meet a condition of the mapping: "
+                      "GET /api/captured (routes to CapturedParamController#neutralOne)", r.out)
+
+    def test_produces_selects_the_matching_handler_and_keeps_route_for_baseline(self):
+        # 5.1.0 review #4861377018: Accept must be derived from produces, label() includes [produces ...], route() stays
+        # <METHOD> <path> for risk-debt.txt / --baseline, and an unroutable negated produces goes to not probed
+        fmt_path = "src/main/java/com/example/service/format/FormatController.java"
+        fmt = """package com.example.service.format;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class FormatController {
+    @GetMapping(path = "/api/fmt", produces = "application/json")
+    String asJson(@RequestParam(defaultValue = "1") int n) {
+        return "{\\"n\\":" + n + "}";
+    }
+
+    @GetMapping(path = "/api/fmt", produces = "text/plain")
+    String asText(@RequestParam(defaultValue = "1") int n) {
+        if (n == Integer.MIN_VALUE) {
+            throw new IllegalStateException("plain overflow");
+        }
+        return "n=" + n;
+    }
+
+    @GetMapping(path = "/api/fmt-neg", produces = "!application/json")
+    String negJson() {
+        return "not-json";
+    }
+
+    @GetMapping(path = "/api/fmt-neg", produces = "!text/plain")
+    String negPlain() {
+        return "not-plain";
+    }
+}
+"""
+        self.service()
+        self.file(fmt_path, fmt)
+        self.commit("format handlers with produces")
+        r = self.probes(False)
+        self.assertIn("  risk-storage GET /api/fmt [produces text/plain] n=-2147483648 - 500 IllegalStateException",
+                      r.out)
+        self.assertNotIn("GET /api/fmt [produces application/json] n=", r.out)
+        self.assertIn("riskProbes: not probed - the request cannot meet a condition of the mapping: "
+                      "GET /api/fmt-neg [produces !application/json] (no matching handler (IllegalStateException)); "
+                      "GET /api/fmt-neg [produces !text/plain] (no matching handler (IllegalStateException))", r.out)
+        # over all the code: risk-debt.txt keeps route() without spaces so risk_map.py --baseline accepts it
+        self.over_all_the_code(False)
+        debt = kit.read(os.path.join(self.lab, "build/gauntlet/risk/probe/report/risk-debt.txt")).splitlines()
+        self.assertIn("risk-storage\tGET\t/api/fmt", debt)
+        owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        self.assertEqual(owner.code, 0, owner.out)
+        self.assertIn("\nrisk-storage\tGET\t/api/fmt\n", kit.read(os.path.join(self.lab, BASELINE)))
+        self.commit("baseline includes produces endpoint")
+        self.probes(True, "-Pgauntlet.scope=all")
+
+    def test_untyped_request_body_probes_root_array_and_scalar_boundaries(self):
+        # 5.1.0 review #4861377033: @RequestBody Object with a JSON array or scalar root from RiskProbeFixtures must
+        # probe the root boundary (with non-null elements for lists) and ignore null fields
+        raw_path = "src/main/java/com/example/service/raw/RawBodyController.java"
+        raw = """package com.example.service.raw;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class RawBodyController {
+    @PostMapping("/api/raw-array")
+    String rawArray(@RequestBody Object body) {
+        if (body instanceof List<?> list && list.size() > 100 && list.stream().allMatch(Objects::nonNull)) {
+            throw new IllegalStateException("root array too large: " + list.size());
+        }
+        return "ok";
+    }
+
+    @PostMapping("/api/raw-text")
+    String rawText(@RequestBody Object body) {
+        if (body instanceof String text && text.length() > 1000) {
+            throw new IllegalStateException("root text too large: " + text.length());
+        }
+        return "ok";
+    }
+
+    @PostMapping("/api/raw-null-field")
+    String rawNullField(@RequestBody Map<String, Object> body) {
+        return "ok";
+    }
+}
+"""
+        fixtures = ('path.endsWith("/raw-array") ? "[\\"ok\\"]" : '
+                    'path.endsWith("/raw-text") ? "\\"ok\\"" : '
+                    'path.endsWith("/raw-null-field") ? "{\\"a\\": null}" : null')
+        self.service()
+        self.file(raw_path, raw)
+        self.file(TAG_FIXTURES_PATH, TAG_FIXTURES % fixtures)
+        self.commit("untyped root array and scalar bodies")
+        r = self.probes(False)
+        self.assertIn("  risk-storage POST /api/raw-array body=10000 elements - 500 IllegalStateException", r.out)
+        self.assertIn("  risk-storage POST /api/raw-text body=10000 characters - 500 IllegalStateException", r.out)
+        self.assertNotIn("/api/raw-null-field", r.out)
+
 
 PING = """package com.example.service;
 

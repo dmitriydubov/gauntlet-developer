@@ -5437,5 +5437,47 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   непустого списка как образец `Part.sample`), а `Shapes.values(Part, digits)` повторяет копию образца (или
   `neutralOrText` для пустого списка и прямых вызовов по `Type`). Тест —
   `ProbesOfAService.test_untyped_request_body_probes_root_array_and_scalar_boundaries` в `test_risk_probes.py`.
+- **5.1.36. Явные префиксы `git diff` в `changed_lines` (ревью PR #35, замечание 4861377047).** При настройках Git
+  `diff.noprefix=true` или `diff.mnemonicPrefix=true` заголовки `+++` приходят без `b/`, и отслеживаемые файлы выпадали
+  из `scope=changed`. Теперь `changed_lines` передаёт `--src-prefix=a/` и `--dst-prefix=b/` напрямую в `git diff`
+  (остальные вызовы `git diff` используют `--name-status` / `--name-only` без префиксов). Тест —
+  `WhatTheMapLooksAt.test_diff_prefixes_work_with_noprefix_and_mnemonic_prefix` в `test_risk_map.py`.
+- **5.1.37. Запрет ключевых слов SQL в алиасе `TABLE_REF` (ревью PR #35, замечание 4861377060).** В
+  `FROM accounts JOIN events e` необязательный алиас `TABLE_REF` жадно съедал `JOIN`, из-за чего курсор `finditer`
+  проскакивал `JOIN` и терял `events e`. Теперь `TABLE_REF` ограничивает неявный алиас отрицательным просмотром вперёд
+  по `SQL_WORDS` (`join`, `left`, `where`, `on`, `order`, `union`, `intersect`, `except`, …), поэтому ключевое слово не
+  поглощается, а `events e` попадает в таблицу алиасов. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_key_keeps_joined_table_when_first_table_has_no_alias` в
+  `test_risk_map.py`.
+- **5.1.38. Разрешение выходного алиаса `SELECT` в `ORDER BY` (ревью PR #35, замечание 4861377074).** В PostgreSQL
+  неквалифицированный `ORDER BY id` в `SELECT token AS id FROM events ORDER BY id` сортирует по выходному алиасу
+  `token`, а не по физическому `events.id`. Теперь `order_key` выделяет запрос на уровне скобок `ORDER BY`
+  (`query_scope`), маскирует содержимое скобок (`blank_parens`) и разбирает проекцию `SELECT` (`select_branches`,
+  `projection_alias`, учитывая подзапросы, CTE и `UNION`/`INTERSECT`/`EXCEPT`): для неквалифицированного ключа при
+  совпадении выходного алиаса проверяется целевой столбец (`COLUMN_REF`), а выражение, литерал или дублирующийся алиас
+  дают `monotonic=False` с понятной пометкой; квалифицированный `ORDER BY events.id` по-прежнему разрешается по
+  таблицам запроса. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_order_key_resolves_select_output_alias_before_physical_column` в
+  `test_risk_map.py`.
+- **5.1.39. Привязка `risk-storage` в многострочном SQL к целевой колонке и диапазону присваивания (ревью PR #35,
+  замечание 4861377085).** `written_columns` возвращал смещение начала `UPDATE`/`INSERT` и брал только первую
+  ограниченную колонку, поэтому правка `SET label = :input`, значения на следующей строке, второй ограниченной колонки
+  или элемента `VALUES (...)` в многострочном операторе давала пустую карту в `scope=changed`. Теперь `written_columns`
+  возвращает `(start_off, end_off, table, col)` для каждой записываемой колонки (`col = <expr>` в `UPDATE` до глубины 0
+  `,`/`WHERE`/`FROM`/`RETURNING`/`;`, и колонка с соответствующим значением `VALUES (...)` при совпадении арности в
+  `INSERT`), а `scan_java` и `resource_writes` создают триггер для каждой ограниченной колонки на её строке с
+  `t["lines"] = [start_line, end_line]` при многострочном диапазоне. Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_storage_multiline_sql_attaches_to_target_column_and_assignment_span`
+  в `test_risk_map.py`.
+- **5.1.40. Составные аннотации удалённого контроллера из базы сравнения (ревью PR #35, замечание 4861377099).** При
+  одновременном удалении контроллера и его составных аннотаций `@RestController @interface Api` / `@GetMapping
+  @interface ApiGet` (или снятии `@RestController` в `head`) `deleted_routes` и `web_packages` не видели удалённые
+  маршруты и базовые веб-пакеты. Теперь `contract_triggers` строит `base_java` (переиспользуя неизменённые `JavaFile`
+  из `head` и читая из `base_tree` только изменённые, переименованные и удалённые файлы) и вычисляет составные правила
+  `base_ctx["controller"]` и `base_ctx["mapping"]` по базе; `web_packages` объединяет веб-пакеты `head` и базы, не
+  считая само объявление `@interface` контроллером (согласованно с `probe_scope`, `deleted_routes` и 5.1.22). Тест —
+  `EveryClassHasAPositiveAndANegativeExample.test_deleted_controller_reads_composed_annotations_from_base` в
+  `test_risk_map.py`.
+
 
 

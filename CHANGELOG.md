@@ -330,6 +330,17 @@
   `Endpoint.label()` включает `[produces …]`, а `Endpoint.route()` остаётся `<METHOD> <path>` для `risk-debt.txt` и
   исключений. `Shapes.documentParts` создаёт корневую часть для не-`null` массива/скаляра, а `Shapes.values(Part, …)`
   повторяет не-`null` образец элемента фикстуры (или `neutralOrText`).
+- **Дифф, SQL и контракт в `risk_map.py` (`gauntlet/tools/risk_map.py`; ревью PR #35, замечания 4861377047,
+  4861377060, 4861377074, 4861377085, 4861377099):** до правки `changed_lines` терял файлы при `diff.noprefix=true` и
+  `diff.mnemonicPrefix=true`; `TABLE_REF` жадно съедал `JOIN` как алиас первой таблицы; `order_key` разрешал
+  неквалифицированный `ORDER BY id` по физическому столбцу `events.id` мимо выходного алиаса `SELECT token AS id`;
+  `written_columns` привязывал `risk-storage` к строке `UPDATE`/`INSERT` и брал только первую колонку; `deleted_routes`
+  искал составные аннотации удалённого контроллера только по `head`. Теперь `git diff` вызывается с `--src-prefix=a/`
+  и `--dst-prefix=b/`; `TABLE_REF` запрещает ключевые слова `SQL_WORDS` в алиасе; `order_key` сначала разрешает
+  выходной алиас проекции `SELECT` на том же уровне скобок (с учётом подзапросов, CTE и `UNION`/`INTERSECT`/`EXCEPT`),
+  оставляя квалифицированный ключ за таблицами; `written_columns` возвращает каждую ограниченную колонку на её строке с
+  диапазоном присваивания/`VALUES` в `lines`; `contract_triggers` строит составные правила контроллеров/маршрутов базы
+  по `base_tree` (переиспользуя неизменённые `JavaFile` и не считая `@interface` контроллером).
 
 ### Размеры затронутых файлов бандла
 
@@ -371,7 +382,7 @@
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/kit_update.py` | 19065 | 22391 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 119889 |
+| `gauntlet/tools/risk_map.py` | — | 129858 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

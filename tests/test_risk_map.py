@@ -343,6 +343,184 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
                           for t in found],
                          [("Pages.java", 6, [6, 7], "token", False), ("page.sql", 2, [2, 3], "token", False)])
 
+    def test_order_key_keeps_joined_table_when_first_table_has_no_alias(self):
+        # 5.1.0 review #4861377060: TABLE_REF must not consume JOIN as an alias of the first table
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE accounts (id UUID PRIMARY KEY);\n"
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, account_id UUID);\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("Joins", """
+            class Joins {
+                String plainJoin() {
+                    return "SELECT e.id FROM accounts JOIN events e ON e.account_id = accounts.id ORDER BY e.id";
+                }
+
+                String leftJoinAs() {
+                    return "SELECT e.id FROM accounts LEFT JOIN events AS e ON e.account_id = accounts.id ORDER BY e.id";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        self.assertEqual([(t["line"], t["last_key"], t["monotonic"], t.get("note")) for t in found],
+                         [(5, "e.id", True, None), (9, "e.id", True, None)])
+
+    def test_order_key_resolves_select_output_alias_before_physical_column(self):
+        # 5.1.0 review #4861377074: unqualified ORDER BY resolves a SELECT output alias before physical columns,
+        # qualified ORDER BY keeps table resolution, and subqueries/CTEs do not confuse outer vs inner SELECT
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE events (id BIGSERIAL PRIMARY KEY, token UUID);\n"
+                        "CREATE TABLE audit (id BIGSERIAL PRIMARY KEY, note TEXT);\n")
+        self.base = self.repo.commit("schema")
+        self.repo.java("Aliases", """
+            class Aliases {
+                String maskedByAs() {
+                    return "SELECT token AS id FROM events ORDER BY id";
+                }
+
+                String maskedImplicit() {
+                    return "SELECT token id FROM events ORDER BY id";
+                }
+
+                String monotonicAlias() {
+                    return "SELECT id AS sort_key FROM events ORDER BY sort_key";
+                }
+
+                String qualifiedIgnoresAlias() {
+                    return "SELECT token AS id FROM events ORDER BY events.id";
+                }
+
+                String expressionAlias() {
+                    return "SELECT LOWER(token) AS id FROM events ORDER BY id";
+                }
+
+                String literalAlias() {
+                    return "SELECT 1 AS id FROM events ORDER BY id";
+                }
+
+                String duplicateAlias() {
+                    return "SELECT token AS id, id AS id FROM events ORDER BY id";
+                }
+
+                String whereSubqueryDoesNotConfuseOuter() {
+                    return "SELECT id FROM events WHERE id IN (SELECT token AS id FROM events) ORDER BY id";
+                }
+
+                String fromSubqueryOuterUnknown() {
+                    return "SELECT s.id FROM (SELECT token AS id FROM events) s ORDER BY id";
+                }
+
+                String fromSubqueryInnerResolvesInner() {
+                    return "SELECT s.id FROM (SELECT token AS id FROM events ORDER BY id) s";
+                }
+
+                String cteWithQualifiedOuter() {
+                    return "WITH recent AS (SELECT token AS id FROM events) "
+                         + "SELECT e.id FROM events e JOIN recent r ON r.id = e.id ORDER BY e.id";
+                }
+
+                String unionFirstBranchAlias() {
+                    return "SELECT token AS id FROM events UNION ALL SELECT id FROM audit ORDER BY id";
+                }
+            }
+            """)
+        found = self.change("risk-order")
+        by_method = {t["method"]: (t["last_key"], t["monotonic"], t.get("note")) for t in found}
+        self.assertEqual(by_method["maskedByAs"][:2], ("id", False))
+        self.assertIn("events.token", by_method["maskedByAs"][2])
+        self.assertEqual(by_method["maskedImplicit"][:2], ("id", False))
+        self.assertEqual(by_method["monotonicAlias"], ("sort_key", True, None))
+        self.assertEqual(by_method["qualifiedIgnoresAlias"], ("events.id", True, None))
+        self.assertEqual(by_method["expressionAlias"][:2], ("id", False))
+        self.assertEqual(by_method["literalAlias"][:2], ("id", False))
+        self.assertEqual(by_method["duplicateAlias"][:2], ("id", False))
+        self.assertEqual(by_method["whereSubqueryDoesNotConfuseOuter"], ("id", True, None))
+        self.assertEqual(by_method["fromSubqueryOuterUnknown"][:2], ("id", False))
+        self.assertEqual(by_method["fromSubqueryInnerResolvesInner"][:2], ("id", False))
+        self.assertEqual(by_method["cteWithQualifiedOuter"], ("e.id", True, None))
+        self.assertEqual(by_method["unionFirstBranchAlias"][:2], ("id", False))
+
+    def test_storage_multiline_sql_attaches_to_target_column_and_assignment_span(self):
+        # 5.1.0 review #4861377085: editing the SET line, value line, second limited column or VALUES item of a
+        # multiline UPDATE/INSERT must surface risk-storage at scope=changed in both .sql and Java
+        self.repo.write("src/main/resources/schema.sql",
+                        "CREATE TABLE tickets (id BIGINT, code VARCHAR(8), label VARCHAR(16), note TEXT);\n")
+        self.repo.write("src/main/resources/queries/u1.sql",
+                        "UPDATE tickets\nSET note = :input\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/u2.sql",
+                        "UPDATE tickets\nSET label =\n  'fixed'\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/u3.sql",
+                        "UPDATE tickets\nSET code = :code,\n    note = :note\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/ins.sql",
+                        "INSERT INTO tickets (\n  note,\n  label\n) VALUES (\n  :note,\n  'fixed'\n);\n")
+        self.repo.java("TicketUpdates", '''
+            class TicketUpdates {
+                static final String U1 = """
+                    UPDATE tickets
+                    SET note = :input
+                    WHERE id = :id
+                    """;
+
+                static final String U2 = """
+                    UPDATE tickets
+                    SET label =
+                      'fixed'
+                    WHERE id = :id
+                    """;
+
+                static final String U3 = """
+                    UPDATE tickets
+                    SET code = :code,
+                        note = :note
+                    WHERE id = :id
+                    """;
+            }
+            ''')
+        self.base = self.repo.commit("multiline writes base")
+
+        self.repo.write("src/main/resources/queries/u1.sql",
+                        "UPDATE tickets\nSET label = :input\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/u2.sql",
+                        "UPDATE tickets\nSET label =\n  :input\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/u3.sql",
+                        "UPDATE tickets\nSET code = :code,\n    label = :label\nWHERE id = :id;\n")
+        self.repo.write("src/main/resources/queries/ins.sql",
+                        "INSERT INTO tickets (\n  note,\n  label\n) VALUES (\n  :note,\n  :input\n);\n")
+        self.repo.java("TicketUpdates", '''
+            class TicketUpdates {
+                static final String U1 = """
+                    UPDATE tickets
+                    SET label = :input
+                    WHERE id = :id
+                    """;
+
+                static final String U2 = """
+                    UPDATE tickets
+                    SET label =
+                      :input
+                    WHERE id = :id
+                    """;
+
+                static final String U3 = """
+                    UPDATE tickets
+                    SET code = :code,
+                        label = :label
+                    WHERE id = :id
+                    """;
+            }
+            ''')
+        found = self.change("risk-storage")
+        got = [(os.path.basename(t["path"]), t["line"], t.get("lines"), t["trigger"]) for t in found]
+        self.assertEqual(got, [
+            ("TicketUpdates.java", 6, None, "tickets.label VARCHAR(16)"),
+            ("TicketUpdates.java", 12, [12, 13], "tickets.label VARCHAR(16)"),
+            ("TicketUpdates.java", 20, None, "tickets.label VARCHAR(16)"),
+            ("ins.sql", 3, [3, 6], "tickets.label VARCHAR(16)"),
+            ("u1.sql", 2, None, "tickets.label VARCHAR(16)"),
+            ("u2.sql", 2, [2, 3], "tickets.label VARCHAR(16)"),
+            ("u3.sql", 3, None, "tickets.label VARCHAR(16)"),
+        ])
+
+
     def test_race(self):
         self.repo.java("Service", SERVICE % """
                 public void pay(String id) {
@@ -604,6 +782,74 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
         self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-contract")],
                          [("src/main/java/com/example/app/Dto.java", 3, "@JsonProperty")])
 
+    def test_deleted_controller_reads_composed_annotations_from_base(self):
+        # 5.1.0 review #4861377099: deleting a controller together with its composed @RestController / @GetMapping
+        # annotations (or stripping @RestController from a kept annotation) must still emit risk-contract from base
+        self.repo.java("Api", """
+            @org.springframework.web.bind.annotation.RestController
+            public @interface Api {
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("ApiGet", """
+            @org.springframework.web.bind.annotation.GetMapping
+            public @interface ApiGet {
+                String[] value() default {};
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("OldController", """
+            import com.example.platform.Api;
+            import com.example.platform.ApiGet;
+
+            @Api
+            class OldController {
+                @ApiGet("/x")
+                String show() {
+                    return "x";
+                }
+            }
+            """, pkg="com.example.app.oldweb")
+        self.repo.java("KeepApi", """
+            @org.springframework.web.bind.annotation.RestController
+            public @interface KeepApi {
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("RemovedController", """
+            import com.example.platform.KeepApi;
+            import org.springframework.web.bind.annotation.GetMapping;
+
+            @KeepApi
+            class RemovedController {
+                @GetMapping("/y")
+                String y() {
+                    return "y";
+                }
+            }
+            """, pkg="com.example.app.keepweb")
+        self.repo.java("KeptDto", """
+            public record KeptDto(String name) {
+            }
+            """, pkg="com.example.app.keepweb")
+        self.base = self.repo.commit("composed controllers in base")
+
+        for rel in ("src/main/java/com/example/platform/Api.java",
+                    "src/main/java/com/example/platform/ApiGet.java",
+                    "src/main/java/com/example/app/oldweb/OldController.java",
+                    "src/main/java/com/example/app/keepweb/RemovedController.java"):
+            os.remove(os.path.join(self.repo.dir, rel))
+        self.repo.java("KeepApi", """
+            public @interface KeepApi {
+            }
+            """, pkg="com.example.platform")
+        self.repo.java("KeptDto", """
+            public record KeptDto(String name, int code) {
+            }
+            """, pkg="com.example.app.keepweb")
+        found = self.change("risk-contract")
+        self.assertEqual([(os.path.basename(t["path"]), t["trigger"]) for t in found],
+                         [("KeptDto.java", "record KeptDto был в базе"),
+                          ("RemovedController.java", "маршрут удалён: RemovedController#y"),
+                          ("OldController.java", "маршрут удалён: OldController#show")])
+
 
 class WhatTheMapLooksAt(Case):
 
@@ -621,6 +867,28 @@ class WhatTheMapLooksAt(Case):
                 r, data = self.repo.map("--all")
                 self.assertIn((path, 2, "VARCHAR(20)"),
                               [(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-storage")])
+
+    def test_diff_prefixes_work_with_noprefix_and_mnemonic_prefix(self):
+        # 5.1.0 review #4861377047: git config diff.noprefix=true and diff.mnemonicPrefix=true must not hide tracked
+        # changes from scope=changed
+        self.repo.java("Feed", "class Feed {\n    String q() {\n        return \"SELECT 1\";\n    }\n}\n")
+        self.base = self.repo.commit("feed base")
+        self.repo.java("Feed", """
+            class Feed {
+                String q() {
+                    return "SELECT id FROM events ORDER BY created_at LIMIT 1";
+                }
+            }
+            """)
+        self.repo.commit("add order by")
+        for noprefix, mnemonic in (("true", "false"), ("false", "true"), ("true", "true")):
+            with self.subTest(noprefix=noprefix, mnemonic=mnemonic):
+                self.repo.git("config", "diff.noprefix", noprefix)
+                self.repo.git("config", "diff.mnemonicPrefix", mnemonic)
+                r, data = self.repo.map("--base", self.base)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertEqual([(t["line"], t["trigger"]) for t in triggers(data, "risk-order")],
+                                 [(5, "LIMIT 1"), (5, "ORDER BY")], r.stdout)
 
     def test_only_the_changed_lines_of_a_changed_file(self):
         self.repo.java("Clocks", """

@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (119889 байт)
+- `gauntlet/tools/risk_map.py` (129858 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47697,7 +47697,8 @@ def changed_lines(project, base, head=None):
             i += 3
         else:
             i += 2
-    diff = git(p.root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", *rng, "--", *roots) or ""
+    diff = git(p.root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+               *rng, "--", *roots) or ""
     current = None
     for line in diff.splitlines():
         if line.startswith("+++ "):
@@ -48249,10 +48250,20 @@ MONOTONIC = re.compile(r"\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)(?:\s+ON\s+NULL)?\
 TABLE_CONSTRAINT = re.compile(r"\s*(?:CONSTRAINT|PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|EXCLUDE)\b", re.I)
 ORDER_BY = re.compile(r"\bORDER\s+BY\b", re.I)
 SORT_END = re.compile(r"\b(?:LIMIT|OFFSET|FETCH|FOR|WINDOW|UNION|INTERSECT|EXCEPT|RETURNING)\b", re.I)
-TABLE_REF = re.compile(r"\b(?:FROM|JOIN|UPDATE|INTO)\s+([\w.\"]+)(?:\s+(?:AS\s+)?(\w+))?", re.I)
-SQL_WORDS = frozenset("where join on left right inner outer full cross natural order group having limit offset fetch "
-                      "for union using set values window returning select lateral".split())
+SQL_WORDS = frozenset("where join on left right inner outer full cross natural straight_join order group having limit "
+                      "offset fetch for union intersect except using set values window returning select lateral".split())
+_NO_SQL_WORD = "(?!(?:" + "|".join(sorted(SQL_WORDS)) + r")\b)"
+TABLE_REF = re.compile(
+    r"\b(?:FROM|JOIN|UPDATE|INTO)\s+([\w.\"]+)(?:\s+(?:AS\s+\"?(\w+)\"?|" + _NO_SQL_WORD + r"\"?(\w+)\"?))?",
+    re.I,
+)
 COLUMN_REF = re.compile(r"(?:\"?(\w+)\"?\s*\.\s*)?\"?(\w+)\"?")
+SET_OP = re.compile(r"\b(?:UNION|INTERSECT|EXCEPT)(?:\s+(?:ALL|DISTINCT))?\b", re.I)
+PROJ_END = re.compile(r"\b(?:FROM|WHERE|GROUP|HAVING|WINDOW|ORDER|LIMIT|OFFSET|FETCH|FOR)\b", re.I)
+UPDATE_END = re.compile(r"\b(?:WHERE|FROM|RETURNING)\b", re.I)
+ALIAS_STOP_WORDS = SQL_WORDS | frozenset("end null true false asc desc and or not is in then else when case".split())
+EXPR_PREFIX_WORDS = frozenset("distinct all not and or is in like ilike similar to between case when then else as "
+                              "from over filter nulls escape at time zone".split())
 
 
 def table_of(name):
@@ -48271,6 +48282,74 @@ def list_items(text, start=0):
         if depth < 0:
             break
     return items
+
+
+def list_item_spans(text, start=0):
+    """([(start, end), ...], close_pos) of comma-separated items from start up to the closing ')' or end."""
+    spans, depth, begin, k = [], 0, start, start
+    while k < len(text):
+        c = text[k]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            if depth == 0:
+                spans.append((begin, k))
+                return spans, k
+            depth -= 1
+        elif c == "," and depth == 0:
+            spans.append((begin, k))
+            begin = k + 1
+        k += 1
+    spans.append((begin, len(text)))
+    return spans, len(text)
+
+
+def blank_parens(sql):
+    """Same-length text with characters inside (...) replaced by spaces (newlines and outer parens kept)."""
+    out, depth = list(sql), 0
+    for i, c in enumerate(sql):
+        if c == "(":
+            if depth > 0:
+                out[i] = " "
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+            if depth > 0:
+                out[i] = " "
+        elif depth > 0 and c != "\n":
+            out[i] = " "
+    return "".join(out)
+
+
+def query_scope(sql, at):
+    """(slice, offset_in_slice) of the SQL query enclosing offset at at its own parenthesis level."""
+    depth, start = 0, 0
+    for k in range(at - 1, -1, -1):
+        c = sql[k]
+        if c == ")":
+            depth += 1
+        elif c == "(":
+            if depth == 0:
+                start = k + 1
+                break
+            depth -= 1
+        elif depth == 0 and c == ";":
+            start = k + 1
+            break
+    depth, end = 0, len(sql)
+    for k in range(at, len(sql)):
+        c = sql[k]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            if depth == 0:
+                end = k
+                break
+            depth -= 1
+        elif depth == 0 and c == ";":
+            end = k
+            break
+    return sql[start:end], at - start
 
 
 def schema_keys(texts):
@@ -48345,16 +48424,85 @@ def statement_tables(sql):
     for m in TABLE_REF.finditer(sql):
         table = table_of(m.group(1))
         tables[table] = table
-        if m.group(2) and m.group(2).lower() not in SQL_WORDS:
-            tables[m.group(2).lower()] = table
+        alias = m.group(2) or m.group(3)
+        if alias and alias.lower() not in SQL_WORDS:
+            tables[alias.lower()] = table
     return tables
+
+
+def projection_alias(item):
+    """(expr, alias_lower or None) of one SELECT projection item."""
+    text = item.strip()
+    top = blank_parens(text)
+    m = re.search(r"\s+AS\s+\"?([A-Za-z_]\w*)\"?\s*$", top, re.I)
+    if m:
+        return text[:m.start()].strip(), m.group(1).lower()
+    m = re.search(r"\s+\"?([A-Za-z_]\w*)\"?\s*$", top)
+    if not m:
+        return text, None
+    alias = m.group(1).lower()
+    if alias in ALIAS_STOP_WORDS:
+        return text, None
+    prefix = top[:m.start()].rstrip()
+    if not prefix or prefix[-1] in "+-*/%|&^<>=!~,.:":
+        return text, None
+    last_word = re.search(r"([A-Za-z_]\w*)$", prefix)
+    if last_word and last_word.group(1).lower() in EXPR_PREFIX_WORDS:
+        return text, None
+    return text[:m.start()].strip(), alias
+
+
+def select_branches(scope_sql, limit):
+    """[(projection [(expr, alias)], tables, has_derived)] of top-level SELECT branches before limit."""
+    prefix = scope_sql[:limit]
+    top = blank_parens(prefix)
+    cuts = [0] + [pos for m in SET_OP.finditer(top) for pos in (m.start(), m.end())] + [len(prefix)]
+    branches = []
+    for i in range(0, len(cuts), 2):
+        b_sql, b_top = prefix[cuts[i]:cuts[i + 1]], top[cuts[i]:cuts[i + 1]]
+        sm = re.search(r"\bSELECT\b", b_top, re.I)
+        if sm is None:
+            continue
+        pos = sm.end()
+        dm = re.match(r"\s+(?:ALL\b|DISTINCT\b(?:\s+ON\s*\([^)]*\))?)", b_top[pos:], re.I)
+        if dm:
+            pos += dm.end()
+        pm = PROJ_END.search(b_top, pos)
+        proj_end = pm.start() if pm else len(b_sql)
+        items = [projection_alias(it) for it in list_items(b_sql[pos:proj_end]) if it.strip()]
+        has_derived = bool(re.search(r"\b(?:FROM|JOIN)\s*\(", b_top, re.I))
+        branches.append((items, statement_tables(b_top), has_derived))
+    return branches
+
+
+def check_column_ref(key, ref, tables, has_derived, schema):
+    column = ref.group(2).lower()
+    if ref.group(1):
+        named = [tables.get(ref.group(1).lower(), ref.group(1).lower())]
+    else:
+        if has_derived:
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: источник столбца не установлен"}
+        named = sorted(set(tables.values()))
+    if not named or any(t not in schema for t in named):
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key}: источник столбца не установлен"}
+    having = [t for t in named if column in schema[t]]
+    if not having:
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}
+    other = [f"{t}.{column}" for t in having if not schema[t][column]]
+    if other:
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}
+    return {"last_key": key, "monotonic": True}
 
 
 def order_key(sql, at, label, schema):
     """({last_key, monotonic[, note]}, end) of the risk-order trigger at the offset at of a statement's masked SQL: the
     last key of its ORDER BY, whether it is a monotonic column of a table of the statement, and the offset after the
-    last key (None without ORDER BY). A key whose table is not one of the schema - a view, a CTE, a fragment of a query
-    without FROM - has no source the map can see."""
+    last key (None without ORDER BY). An unqualified key resolves an output alias of the matching SELECT level before
+    physical columns; a key whose table is not one of the schema - a view, a CTE, a subquery, a fragment without FROM -
+    has no source the map can see."""
     begin = at if ORDER_BY.match(sql, at) else order_by_before(sql, at)
     if begin is None:
         return {"last_key": None, "monotonic": False, "note": f"{label} без ORDER BY"}, None
@@ -48363,30 +48511,92 @@ def order_key(sql, at, label, schema):
     ref = COLUMN_REF.fullmatch(key)
     if ref is None:
         return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key} не столбец схемы"}, end
-    column, tables = ref.group(2).lower(), statement_tables(sql)
-    named = [tables.get(ref.group(1).lower(), ref.group(1).lower())] if ref.group(1) else sorted(set(tables.values()))
-    if not named or any(t not in schema for t in named):
-        return {"last_key": key, "monotonic": False,
-                "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end
-    having = [t for t in named if column in schema[t]]
-    if not having:
-        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}, end
-    other = [f"{t}.{column}" for t in having if not schema[t][column]]
-    if other:
-        return {"last_key": key, "monotonic": False,
-                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}, end
-    return {"last_key": key, "monotonic": True}, end
+    scope_sql, rel_begin = query_scope(sql, begin)
+    branches = select_branches(scope_sql, rel_begin)
+    column = ref.group(2).lower()
+    if ref.group(1) is None and branches:
+        matched = [(idx, expr) for idx, (expr, alias) in enumerate(branches[0][0]) if alias == column]
+        if len(matched) > 1:
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: неоднозначный алиас SELECT"}, end
+        if len(matched) == 1:
+            idx, expr = matched[0]
+            for b_idx, (b_items, b_tables, b_derived) in enumerate(branches):
+                if idx >= len(b_items):
+                    return {"last_key": key, "monotonic": False,
+                            "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end
+                b_expr = expr if b_idx == 0 else b_items[idx][0]
+                b_ref = COLUMN_REF.fullmatch(b_expr)
+                if b_ref is None or b_ref.group(2).isdigit():
+                    return {"last_key": key, "monotonic": False,
+                            "note": f"последний ключ сортировки {key} (алиас {b_expr}) не столбец схемы"}, end
+                verdict = check_column_ref(key, b_ref, b_tables, b_derived, schema)
+                if not verdict["monotonic"]:
+                    return verdict, end
+            return {"last_key": key, "monotonic": True}, end
+    if branches:
+        tables = {}
+        has_derived = any(d for _, _, d in branches)
+        for _, b_tables, _ in branches:
+            tables.update(b_tables)
+        return check_column_ref(key, ref, tables, has_derived, schema), end
+    top = blank_parens(scope_sql[:rel_begin])
+    has_derived = bool(re.search(r"\b(?:FROM|JOIN)\s*\(", top, re.I))
+    return check_column_ref(key, ref, statement_tables(top), has_derived, schema), end
 
 
 def written_columns(sql):
-    """[(offset, table, [columns])] of INSERT INTO t (cols) and UPDATE t SET col = ..."""
+    """[(start_offset, end_offset, table, column)] of INSERT INTO t (cols) [VALUES (...)] and UPDATE t SET col = ..."""
     found = []
-    for m in re.finditer(r"\bINSERT\s+INTO\s+([\w.\"]+)\s*\(([^)]*)\)", sql, re.I):
-        cols = [c.strip().strip('"').lower() for c in m.group(2).split(",")]
-        found.append((m.start(), m.group(1).strip('"').split(".")[-1].lower(), cols))
-    for m in re.finditer(r"\bUPDATE\s+([\w.\"]+)\s+SET\s+(.*?)(?:\bWHERE\b|$)", sql, re.I | re.S):
-        cols = [c.lower() for c in re.findall(r"(?:^|,)\s*\"?(\w+)\"?\s*=", m.group(2))]
-        found.append((m.start(), m.group(1).strip('"').split(".")[-1].lower(), cols))
+    for m in re.finditer(r"\bINSERT\s+INTO\s+([\w.\"]+)\s*\(", sql, re.I):
+        table = table_of(m.group(1))
+        col_spans, close_pos = list_item_spans(sql, m.end())
+        cols = []
+        for a, b in col_spans:
+            cm = re.match(r"\s*\"?(\w+)\"?\s*$", sql[a:b])
+            cols.append((a + cm.start(1), a + cm.end(1), cm.group(1).lower()) if cm else None)
+        val_ends = [c[1] if c else 0 for c in cols]
+        vm = re.match(r"\s*(?:OVERRIDING\s+(?:SYSTEM|USER)\s+VALUE\s+)?VALUES\s*\(", sql[close_pos + 1:], re.I)
+        if vm and cols and all(cols):
+            pos = close_pos + 1 + vm.end()
+            while True:
+                v_spans, v_close = list_item_spans(sql, pos)
+                if len(v_spans) == len(cols):
+                    for idx, (va, vb) in enumerate(v_spans):
+                        end = va + len(sql[va:vb].rstrip())
+                        if end > val_ends[idx]:
+                            val_ends[idx] = end
+                nxt = re.match(r"\s*,\s*\(", sql[v_close + 1:])
+                if not nxt:
+                    break
+                pos = v_close + 1 + nxt.end()
+        for idx, item in enumerate(cols):
+            if item:
+                found.append((item[0], val_ends[idx], table, item[2]))
+    for m in re.finditer(r"\bUPDATE\s+(?:ONLY\s+)?([\w.\"]+)(?:\s+(?:AS\s+)?(?!SET\b)\"?\w+\"?)?\s+SET\b", sql, re.I):
+        table = table_of(m.group(1))
+        k, depth, begin, spans = m.end(), 0, m.end(), []
+        while k < len(sql):
+            c = sql[k]
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and (c == ";" or UPDATE_END.match(sql, k)):
+                break
+            elif depth == 0 and c == ",":
+                spans.append((begin, k))
+                begin = k + 1
+            k += 1
+        spans.append((begin, k))
+        for a, b in spans:
+            cm = re.match(r"\s*\"?(\w+)\"?\s*=", sql[a:b])
+            if cm:
+                col_start = a + cm.start(1)
+                assign_end = a + len(sql[a:b].rstrip())
+                found.append((col_start, max(assign_end, a + cm.end(1)), table, cm.group(1).lower()))
     return found
 
 
@@ -48427,17 +48637,20 @@ def scan_java(rel, jf, ctx):
         if not SQL_LIKE.search(text):
             continue
         masked = mask_sql(text)
-        hits = [(cls, m.start(), re.sub(r"\s+", " ", m.group(0)).strip()) for cls, rule, _ in SQL_RULES
+        hits = [(cls, m.start(), None, re.sub(r"\s+", " ", m.group(0)).strip()) for cls, rule, _ in SQL_RULES
                 for m in rule.finditer(masked)]
-        for off, table, cols in written_columns(masked):
-            limited = [c for c in cols if c in ctx["columns"].get(table, {})]
-            if limited:
-                hits.append(("risk-storage", off, f"{table}.{limited[0]} {ctx['columns'][table][limited[0]]}"))
+        for off, end_off, table, col in written_columns(masked):
+            if col in ctx["columns"].get(table, {}):
+                hits.append(("risk-storage", off, end_off, f"{table}.{col} {ctx['columns'][table][col]}"))
         chain = None
-        for cls, off, label in hits:
+        for cls, off, end_off, label in hits:
             line = jf.line(offsets[min(off, len(offsets) - 1)])
             kind, method = code_kind(jf, line)
             t = trigger(cls, rel, line, label, SQL if kind == DECL else kind, method)
+            if end_off is not None:
+                end_line = jf.line(offsets[min(max(end_off - 1, off), len(offsets) - 1)])
+                if end_line > line:
+                    t["lines"] = [line, end_line]
             if cls == "risk-order":
                 chain = chain or jf.concatenation(offsets[0])
                 at = chain[1].get(offsets[min(off, len(offsets) - 1)])
@@ -48568,11 +48781,14 @@ def resource_writes(rel, sql, starts, ctx):
     for end in [k for k, c in enumerate(sql) if c == ";"] + [len(sql)]:
         statement = sql[begin:end]
         if PARAMETER.search(statement):
-            for off, table, cols in written_columns(statement):
-                limited = [c for c in cols if c in ctx["columns"].get(table, {})]
-                if limited:
-                    found.append(trigger("risk-storage", rel, bisect.bisect_right(starts, begin + off),
-                                         f"{table}.{limited[0]} {ctx['columns'][table][limited[0]]}", SQL))
+            for off, end_off, table, col in written_columns(statement):
+                if col in ctx["columns"].get(table, {}):
+                    start_line = bisect.bisect_right(starts, begin + off)
+                    end_line = bisect.bisect_right(starts, begin + max(end_off - 1, off))
+                    t = trigger("risk-storage", rel, start_line, f"{table}.{col} {ctx['columns'][table][col]}", SQL)
+                    if end_line > start_line:
+                        t["lines"] = [start_line, end_line]
+                    found.append(t)
         begin = end + 1
     return found
 
@@ -48623,19 +48839,36 @@ def contract_triggers(project, tree, base, changes, java_files, ctx):
     path and line in the base. @JsonProperty is found with the other triggers of a Java file (scan_java)."""
     found = []
     base_tree = Tree(project, base)
-    web_packages = {jf.package for jf in java_files.values() if ctx["controller"].search(jf.masked)}
-    for rel in deleted_java(project, base, tree.commit):
-        found += deleted_routes(rel, base_tree.read(rel), ctx)
+    deleted = deleted_java(project, base, tree.commit)
+    deleted_set = set(deleted)
+    changed_or_old = set(changes) | {project.rel(old) for _, _, old in changes.values() if old}
+    base_java = {}
+    for rel in base_tree.files():
+        if not rel.endswith(".java"):
+            continue
+        if rel in java_files and rel not in changed_or_old and rel not in deleted_set:
+            base_java[rel] = java_files[rel]
+        else:
+            before = base_tree.read(rel)
+            if before is not None:
+                base_java[rel] = JavaFile(before)
+    base_ctx = {"controller": composed(base_java.values(), CONTROLLER),
+                "mapping": composed(base_java.values(), MAPPING)}
+    web_packages = ({jf.package for jf in java_files.values()
+                     if any(not t["annotation_type"] and ctx["controller"].search(t["header"]) for t in jf.types)}
+                    | {jf.package for jf in base_java.values()
+                       if any(not t["annotation_type"] and base_ctx["controller"].search(t["header"]) for t in jf.types)})
+    for rel in deleted:
+        found += deleted_routes(rel, base_java.get(rel), base_ctx)
     for rel, (added, deleted, old) in sorted(changes.items()):
         jf = java_files.get(rel)
         if jf is None:
             continue
         if jf.package not in web_packages:
             continue
-        before = base_tree.read(project.rel(old) if old else rel)
-        if before is None:
+        bf = base_java.get(project.rel(old) if old else rel)
+        if bf is None:
             continue
-        bf = JavaFile(before)
         old_types = {t["binary"] for t in bf.types}
         old_methods = {(m["type"]["binary"], m["name"]) for m in bf.methods if m["name"] != "<lambda>"}
         new_methods = {(m["type"]["binary"], m["name"]): m for m in jf.methods if m["name"] != "<lambda>"}
@@ -48739,7 +48972,7 @@ def deleted_routes(rel, before, ctx):
     gone for the clients that call it."""
     if before is None:
         return []
-    bf = JavaFile(before)
+    bf = before if isinstance(before, JavaFile) else JavaFile(before)
     found = []
     for t in bf.types:
         if t["annotation_type"] or not ctx["controller"].search(t["header"]):

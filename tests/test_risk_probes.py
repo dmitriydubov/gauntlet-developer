@@ -1322,6 +1322,86 @@ class RawBodyController {
         self.assertIn("  risk-storage POST /api/raw-text body=10000 characters - 500 IllegalStateException", r.out)
         self.assertNotIn("/api/raw-null-field", r.out)
 
+    def test_excluded_route_and_unchecked_handler_stay_in_baseline_and_survive_prune(self):
+        # 5.1.0 review #4863534368: excluding a baselined route (including one with produces where label != route) must
+        # neither warn closed/gone nor be pruned, and excluding every route of a controller must keep its handler entry
+        fmt_path = "src/main/java/com/example/service/format/FormatController.java"
+        fmt = """package com.example.service.format;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class FormatController {
+    @GetMapping(path = "/api/fmt", produces = "text/plain")
+    String asText(@RequestParam(defaultValue = "1") int n) {
+        if (n == Integer.MIN_VALUE) {
+            throw new IllegalStateException("plain overflow");
+        }
+        return "n=" + n;
+    }
+}
+"""
+        gone_path = "src/main/java/com/example/service/gone/GoneController.java"
+        gone = """package com.example.service.gone;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class GoneController {
+    @GetMapping("/api/gone")
+    String gone(@RequestParam(defaultValue = "1") int n) {
+        if (n == Integer.MIN_VALUE) {
+            throw new IllegalStateException("gone overflow");
+        }
+        return "g=" + n;
+    }
+}
+"""
+        self.service(errors=NOT_TRANSIENT)
+        self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
+        self.file(fmt_path, fmt)
+        self.file(gone_path, gone)
+        self.commit("plans, produces format, and gone controllers without error handler")
+        self.over_all_the_code(False)
+        owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        self.assertEqual(owner.code, 0, owner.out)
+        baseline_file = os.path.join(self.lab, BASELINE)
+        initial = kit.read(baseline_file)
+        self.assertIn("risk-storage\tPOST\t/api/plans\n", initial)
+        self.assertIn("risk-storage\tGET\t/api/fmt\n", initial)
+        self.assertIn("risk-storage\tGET\t/api/gone\n", initial)
+        self.assertIn("risk-infra-errors\thandler\tcom.example.service.format.FormatController\n", initial)
+        self.assertIn("risk-infra-errors\thandler\tcom.example.service.gone.GoneController\n", initial)
+
+        # exclude POST /api/plans and GET /api/fmt (the only route of FormatController), and delete GoneController
+        os.remove(os.path.join(self.lab, gone_path))
+        self.file("gauntlet/config/risks.properties",
+                  "risk.probe.exclude.plans=POST /api/plans # temporarily excluded\n"
+                  "risk.probe.exclude.fmt=GET /api/fmt # temporarily excluded\n")
+        self.commit("exclude plans and fmt, remove gone controller")
+        r = self.over_all_the_code(True)
+        self.assertIn("riskProbes: excluded by the owner (risk.probe.exclude):", r.out)
+        self.assertNotIn("names no finding of this run (risk-storage POST /api/plans)", r.out)
+        self.assertNotIn("names no finding of this run (risk-storage GET /api/fmt)", r.out)
+        self.assertNotIn("names no finding of this run (risk-infra-errors handler com.example.service.format.FormatController)",
+                         r.out)
+        self.assertIn("names no finding of this run (risk-storage GET /api/gone): closed or gone", r.out)
+        self.assertIn("names no finding of this run (risk-infra-errors handler com.example.service.gone.GoneController): "
+                      "closed or gone", r.out)
+
+        prune = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline-prune"], cwd=self.lab)
+        self.assertEqual(prune.code, 0, prune.out)
+        pruned = kit.read(baseline_file)
+        self.assertIn("risk-storage\tPOST\t/api/plans\n", pruned)
+        self.assertIn("risk-storage\tGET\t/api/fmt\n", pruned)
+        self.assertIn("risk-infra-errors\thandler\tcom.example.service.format.FormatController\n", pruned)
+        self.assertNotIn("risk-storage\tGET\t/api/gone\n", pruned)
+        self.assertNotIn("risk-infra-errors\thandler\tcom.example.service.gone.GoneController\n", pruned)
+
 
 PING = """package com.example.service;
 

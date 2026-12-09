@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -996,6 +997,46 @@ class WhatTheMapLooksAt(Case):
                 r, _ = core.map("--all", "--module", bad, cwd=core.root)
                 self.assertEqual(r.returncode, 2, r.stdout)
                 self.assertIn("a directory inside the repository", r.stdout)
+
+    def test_module_option_resolves_symlinks_and_rejects_external_targets(self):
+        # 5.1.0 review #4863534380: symlinked --module outside repo is refused (no writes); internal symlink aligns
+        # with the canonical Git module path while <module>/build -> /outside stays refused
+        mono_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(mono_tmp.cleanup)
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        core = Repo(mono_tmp.name, module="packages/core")
+        kit.write(os.path.join(core.root, "gauntlet", "config", "gauntlet.properties"), "module=packages/core\n")
+        core.write("src/main/resources/schema.sql", "CREATE TABLE items (code VARCHAR(16));\n")
+        core.commit("nested core module")
+
+        os.symlink(outside.name, os.path.join(core.root, "ext"))
+        r_ext, _ = core.map("--all", "--module", "ext", cwd=core.root)
+        self.assertEqual(r_ext.returncode, 2, r_ext.stdout)
+        self.assertIn("a directory inside the repository", r_ext.stdout)
+        self.assertEqual(os.listdir(outside.name), [])
+
+        os.symlink("packages/core", os.path.join(core.root, "alias"))
+        r_real, data_real = core.map("--all", "--module", "packages/core", cwd=core.root)
+        r_alias, data_alias = core.map("--all", "--module", "alias", cwd=core.root)
+        self.assertEqual(r_real.returncode, 0, r_real.stdout)
+        self.assertEqual(r_alias.returncode, 0, r_alias.stdout)
+        self.assertEqual(data_alias["module"], "packages/core")
+        self.assertEqual([(t["path"], t["line"]) for t in triggers(data_alias, "risk-storage")],
+                         [(t["path"], t["line"]) for t in triggers(data_real, "risk-storage")])
+
+        # symlinked build/ inside the canonical module must still be refused by writes_under_build
+        out_link = tempfile.TemporaryDirectory()
+        self.addCleanup(out_link.cleanup)
+        mod_build = os.path.join(core.dir, "build")
+        if os.path.exists(mod_build):
+            shutil.rmtree(mod_build)
+        os.symlink(out_link.name, mod_build)
+        r_build, _ = core.map("--all", "--module", "packages/core",
+                              "--out", "packages/core/build/gauntlet/risk-map.json", cwd=core.root)
+        self.assertEqual(r_build.returncode, 2, r_build.stdout)
+        self.assertIn("outside packages/core/build/ of the build", r_build.stdout)
+        self.assertEqual(os.listdir(out_link.name), [])
 
 
     def test_the_root_of_a_monorepo_maps_no_build_in_any_mode(self):

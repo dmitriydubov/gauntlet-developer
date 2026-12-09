@@ -132,9 +132,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (16869 байт)
-- `gauntlet/risk/probe/Report.java` (10572 байт)
+- `gauntlet/risk/probe/Report.java` (11887 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (3862 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
 - `gauntlet/risk/probe/Shapes.java` (21627 байт)
 - `gauntlet/risks.md` (23542 байт)
 - `gauntlet/subagents.md` (97928 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (140422 байт)
+- `gauntlet/tools/risk_map.py` (147134 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -28545,6 +28545,8 @@ final class Report {
     private final Map<String, String> unreached = new LinkedHashMap<>();
     private final Map<String, String> unmet = new LinkedHashMap<>();
     private final Map<String, String> excluded = new LinkedHashMap<>();
+    private final Set<String> excludedRoutes = new TreeSet<>();
+    private final Set<String> excludedHandlers = new TreeSet<>();
     private final Set<String> handlerExceptions = new LinkedHashSet<>();
     private final Set<String> handlerControllers = new TreeSet<>();
     private String handlerSkipped;
@@ -28569,8 +28571,13 @@ final class Report {
         unmet.put(endpoint, reason);
     }
 
-    void excluded(String endpoint, String reason) {
-        excluded.put(endpoint, reason);
+    void excluded(Endpoint endpoint, String reason) {
+        excluded.put(endpoint.label(), reason);
+        excludedRoutes.add(endpoint.route());
+    }
+
+    void handlerExcluded(String controller) {
+        excludedHandlers.add("handler " + controller);
     }
 
     /**
@@ -28660,21 +28667,36 @@ final class Report {
                 found.add(f.entry());
             }
         }
+        Set<String> unchecked = new TreeSet<>();
+        baseline.forEach((entry, place) -> {
+            if (!found.contains(entry) && isUnchecked(entry)) {
+                unchecked.add(entry);
+            }
+        });
+        int stale = baseline.size() - found.size() - unchecked.size();
         lines.add("riskProbes: baseline " + baselineFile + " - " + baseline.size() + " entr(ies) of riskProbes: "
-                + (findings.size() - outside().size()) + " finding(s) of this run in " + found.size() + ", "
-                + (baseline.size() - found.size()) + " closed or gone");
+                + (findings.size() - outside().size()) + " finding(s) of this run in " + found.size()
+                + (unchecked.isEmpty() ? "" : ", " + unchecked.size() + " excluded or not probed")
+                + ", " + stale + " closed or gone");
         for (Finding f : findings) {
             if (baseline.containsKey(f.entry())) {
                 lines.add("  in the baseline (" + baseline.get(f.entry()) + "): " + described(f));
             }
         }
         baseline.forEach((entry, place) -> {
-            if (!found.contains(entry)) {
+            if (!found.contains(entry) && !unchecked.contains(entry)) {
                 lines.add("riskProbes: warning - " + place + " names no finding of this run (" + entry + "): closed or "
                         + "gone - the owner drops closed entries with " + baselineCommand);
             }
         });
         return lines;
+    }
+
+    private boolean isUnchecked(String entry) {
+        int space = entry.indexOf(' ');
+        String unit = space < 0 ? "" : entry.substring(space + 1);
+        return excludedRoutes.contains(unit) || excludedHandlers.contains(unit)
+                || (handlerSkipped != null && unit.startsWith("handler "));
     }
 
     private static String described(Finding f) {
@@ -28701,8 +28723,16 @@ final class Report {
     void writeDebt(Path dir, String header) throws IOException {
         Set<String> entries = new TreeSet<>();
         findings.forEach(f -> entries.add(f.debtLine()));
+        Set<String> skippedUnits = new TreeSet<>(excludedRoutes);
+        skippedUnits.addAll(excludedHandlers);
         List<String> lines = new ArrayList<>();
         lines.add(header);
+        for (String unit : skippedUnits) {
+            lines.add("# excluded=" + unit);
+        }
+        if (handlerSkipped != null) {
+            lines.add("# handlerProbe=skipped");
+        }
         lines.addAll(entries);
         Files.createDirectories(dir);
         Files.write(dir.resolve("risk-debt.txt"), lines, StandardCharsets.UTF_8);
@@ -28849,15 +28879,25 @@ public final class RiskProbes {
         }
         Fixtures fixtures = Fixtures.of(context, fixturesClass);
         List<Endpoint> endpoints = new ArrayList<>();
+        Set<String> controllersInScope = new HashSet<>();
+        Set<String> probedControllers = new HashSet<>();
         for (Endpoint endpoint : Endpoints.all(context)) {
             if (!Endpoints.inScope(endpoint, scope)) {
                 continue;
             }
+            String controller = endpoint.handler().getBeanType().getName();
+            controllersInScope.add(controller);
             String reason = Endpoints.excluded(endpoint, (Collection<?>) probe.get("exclude"));
             if (reason != null) {
-                report.excluded(endpoint.label(), reason);
+                report.excluded(endpoint, reason);
             } else {
                 endpoints.add(endpoint);
+                probedControllers.add(controller);
+            }
+        }
+        for (String controller : controllersInScope) {
+            if (!probedControllers.contains(controller)) {
+                report.handlerExcluded(controller);
             }
         }
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
@@ -47513,7 +47553,8 @@ class Project:
                 git(self.root, "show", f"{commit}:gauntlet/config/gauntlet.properties", check=False) or ""
             )
             if module is None:
-                module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"))
+                module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"),
+                                       check_fs=False)
             module = normalize_module(module)
             self.module = module
             self.dir = os.path.join(self.root, module) if module else self.root
@@ -47527,17 +47568,22 @@ class Project:
         config = os.path.join(self.root, "gauntlet", "config")
         self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
         if module is None:
-            module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"))
+            module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"),
+                                   check_fs=True)
         module = normalize_module(module)
-        self.module = module
-        self.dir = os.path.join(self.root, module) if module else self.root
-        if not os.path.isdir(self.dir):
+        candidate = os.path.join(self.root, module) if module else self.root
+        real_dir = os.path.realpath(candidate)
+        if real_dir != self.root and not real_dir.startswith(self.root + os.sep):
+            raise UsageError(f"--module {module}: a directory inside the repository")
+        if not os.path.isdir(real_dir):
             raise UsageError(f"--module {module}: no such directory")
-        if module:
-            self.settings.update(read_properties(os.path.join(config, module, "gauntlet.properties")))
+        self.dir = real_dir
+        self.module = "" if real_dir == self.root else os.path.relpath(real_dir, self.root).replace(os.sep, "/")
+        if self.module:
+            self.settings.update(read_properties(os.path.join(config, self.module, "gauntlet.properties")))
         self.risks = read_properties(os.path.join(config, "risks.properties"))
-        if module:
-            self.risks.update(read_properties(os.path.join(config, module, "risks.properties")))
+        if self.module:
+            self.risks.update(read_properties(os.path.join(config, self.module, "risks.properties")))
 
     def at(self, commit):
         """The project with its settings as committed at the commit - gauntlet.properties, risks.properties and the
@@ -47553,12 +47599,21 @@ class Project:
             props.update(parse_properties(git(self.root, "show", f"{commit}:{path}", check=False) or ""))
         return props
 
-    def build_at(self, rel):
+    def build_at(self, rel, check_fs=True):
         """The build of the directory the map runs in without --module: the repository root of a single build or a
         module of the list. Any other directory names no build - in a monorepo the root would map nothing."""
         builds = module_dirs(self.settings.get("module", "")) or ["."]
         if rel in builds:
             return "" if rel == "." else rel
+        if check_fs:
+            for b in builds:
+                if b == ".":
+                    continue
+                real_b = os.path.realpath(os.path.join(self.root, b))
+                if (real_b == self.root or real_b.startswith(self.root + os.sep)) and os.path.isdir(real_b):
+                    canon = "." if real_b == self.root else os.path.relpath(real_b, self.root).replace(os.sep, "/")
+                    if rel == canon:
+                        return "" if canon == "." else canon
         raise NoBuild(builds)
 
     def baseline_path(self):
@@ -49270,10 +49325,13 @@ def parse_waivers(text, shown, project, strict=True):
 
 
 def build_relative(path, project):
-    """A path of a waiver relative to the build: ./ and the build directory of a monorepo dropped."""
+    """A path of a waiver or baseline entry relative to the build: ./ dropped, and the build directory of a monorepo
+    dropped only when it is a repository prefix (keeping src/main/... intact for module=src or module=src/main)."""
     where = path[2:] if path.startswith("./") else path
     if project.module and where.startswith(project.module + "/"):
-        where = where[len(project.module) + 1:]
+        rest = where[len(project.module) + 1:]
+        if not where.startswith((JAVA_ROOT, RESOURCES_ROOT)) or rest.startswith((JAVA_ROOT, RESOURCES_ROOT)):
+            where = rest
     return where
 
 
@@ -49567,11 +49625,14 @@ BASELINE_HEADER = """\
 DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(.*)")
 # the second line of the debt riskCensus leaves: the classes checked in that run over all the code
 DEBT_CLASSES = re.compile(r"# classes=(.*)")
+# comment lines of riskProbes debt naming excluded routes / handlers or a skipped HandlerProbe
+DEBT_EXCLUDED = re.compile(r"# excluded=(.+)")
+DEBT_HANDLER_SKIPPED = re.compile(r"# handlerProbe=skipped(?:\s*-.*)?")
 # the second line of the debt riskProbes leaves when the kit skips the probe over all the code (risks.gradle)
 DEBT_SKIPPED = re.compile(r"# riskProbes skipped - (.+)")
 
 
-def baseline_entry(line, shown, project):
+def baseline_entry(line, shown, project, build_rel=False):
     """An entry of the baseline or of a debt file, three fields separated by a tab - a path may hold a blank:
     ("trigger", (class, path, line text)) of riskCensus, or ("probe", "<class> <METHOD> <pattern>") and ("probe",
     "<class> handler <controller class>") of riskProbes, the key the probe matches its findings by."""
@@ -49585,7 +49646,7 @@ def baseline_entry(line, shown, project):
         if len(rest.split()) != 1:
             raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
         return "probe", f"{cls} {where} {rest}"
-    path = build_relative(where, project)
+    path = where if build_rel else build_relative(where, project)
     if not scanned(path):
         raise UsageError(f"{shown}: {where}: not a file risk_map.py scans (src/main/java/**/*.java, "
                          f"src/main/resources/**) - {BASELINE_SHAPES}")
@@ -49602,13 +49663,13 @@ def entry_line(kind, key):
     return "\t".join(key if kind == "trigger" else key.split(" ", 2))
 
 
-def read_entries(path, shown, project):
+def read_entries(path, shown, project, build_rel=False):
     """The entries of a baseline file in its order: [{kind, key, line}]; a # line and a blank one are comments."""
     entries = []
     with open(path, encoding="utf-8") as f:
         for n, line in enumerate(f.read().splitlines(), 1):
             if line.strip() and not line.lstrip().startswith("#"):
-                kind, key = baseline_entry(line, f"{shown}:{n}", project)
+                kind, key = baseline_entry(line, f"{shown}:{n}", project, build_rel=build_rel)
                 entries.append({"kind": kind, "key": key, "line": n})
     return entries
 
@@ -49680,7 +49741,7 @@ def read_debt(path, project, head):
         raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
     if m.group(3) != head:
         raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
-    return read_entries(path, shown, project)
+    return read_entries(path, shown, project, build_rel=True)
 
 
 def debt_gate(path):
@@ -49712,6 +49773,34 @@ def debt_skipped(path):
     return m.group(1) if m else None
 
 
+def probe_unchecked(path):
+    """(excluded_units, handler_skipped) read from comment metadata of a riskProbes debt file."""
+    units, handler_skipped = set(), False
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines()[1:]:
+            stripped = line.rstrip("\r\n")
+            if not stripped.startswith("#"):
+                continue
+            m = DEBT_EXCLUDED.fullmatch(stripped)
+            if m:
+                units.add(m.group(1).strip())
+            elif DEBT_HANDLER_SKIPPED.fullmatch(stripped):
+                handler_skipped = True
+    return units, handler_skipped
+
+
+def current_probe_exclusions(project):
+    """The route units ('METHOD /path') currently excluded in project.risks (risk.probe.exclude.*)."""
+    units = set()
+    for key in sorted(project.risks):
+        if not re.fullmatch(r"risk\.probe\.exclude\.(.+)", key):
+            continue
+        m = re.fullmatch(r"([A-Za-z]+)\s+(\S+)\s*#\s*(\S.*)", project.risks[key].strip())
+        if m:
+            units.add(f"{m.group(1).upper()} {m.group(2)}")
+    return units
+
+
 def leading_comments(path, project):
     """The comment lines at the top of the owner's file, kept when --baseline writes it anew; a new file gets the
     header, whose command names the module of a monorepo build."""
@@ -49732,10 +49821,11 @@ def leading_comments(path, project):
 def owner_debt(args, project, head, effect):
     """The entries of the debt files of a run over all the code at this HEAD - build/gauntlet/risk/risk-debt.txt of
     riskCensus, which must be there, and build/gauntlet/risk/probe/report/risk-debt.txt of riskProbes, or --debt FILE -
-    with the gates whose findings they hold and the classes checked by riskCensus."""
+    with the gates whose findings they hold, the classes checked by riskCensus, and excluded/unchecked riskProbes units."""
     risk = os.path.join(project.dir, "build", "gauntlet", "risk")
     files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
     entries, gates, saved_classes, missing_classes = [], set(), None, None
+    excluded_units, handler_skipped = set(), False
     for i, path in enumerate(files):
         if os.path.isfile(path):
             shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
@@ -49752,18 +49842,22 @@ def owner_debt(args, project, head, effect):
                         missing_classes = missing_classes or shown
                     else:
                         saved_classes = cls if saved_classes is None else (saved_classes | cls)
+                elif gate == "riskProbes":
+                    units, h_skip = probe_unchecked(path)
+                    excluded_units |= units
+                    handler_skipped = handler_skipped or h_skip
         elif args.debt or i == 0:
             raise UsageError(f"{path}: no such file - {RUN_ALL} first")
         else:
             print(f"risk_map: warning - no {os.path.relpath(path, project.dir)}: riskProbes did not run over all the "
                   f"code at this HEAD (left out of the run or failed before the probe) - {effect}")
-    return entries, gates, (None if missing_classes else saved_classes), missing_classes
+    return entries, gates, (None if missing_classes else saved_classes), missing_classes, excluded_units, handler_skipped
 
 
 def run_baseline(args, project):
     """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
     head = head_of(project)
-    entries, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
+    entries, _, _, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
     lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
                    key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
     target = project.baseline_path()
@@ -49782,26 +49876,34 @@ def run_baseline_prune(args, project):
     """--baseline-prune: the owner's list without the entries that a run over all the code at the current HEAD closed
     - by a tagged test or a waiver - or no longer has in the map. It adds no entry and keeps every other line of the
     file. A trigger entry is judged when the saved census run checked its class, an entry of riskProbes when the probe
-    ran over all the code at this HEAD: the others stay. An entry names one trigger, as at scope=all."""
+    ran over all the code at this HEAD and did not exclude or skip it: the others stay."""
     target, shown = project.baseline_path(), project.baseline_name()
     if not os.path.isfile(target):
         raise UsageError(f"{shown}: no such file - the owner writes it with {project.baseline_command()}")
     head = head_of(project)
-    debt, gates, saved_classes, missing_classes = owner_debt(args, project, head, "the entries of riskProbes stay")
+    debt, gates, saved_classes, missing_classes, excluded_units, handler_skipped = owner_debt(
+        args, project, head, "the entries of riskProbes stay"
+    )
     if "riskCensus" not in gates:
         raise UsageError(f"--debt: no debt of riskCensus over all the code at this HEAD - {RUN_ALL} first")
     if saved_classes is None:
         raise UsageError(f"{missing_classes}: missing checked classes (# classes=...) - {RUN_ALL} first")
     census = saved_classes & (project.census_classes() - set(project.off_classes()))
+    excluded_units = excluded_units | current_probe_exclusions(project)
     still_open = collections.Counter((e["kind"], e["key"]) for e in debt)
     entries = read_entries(target, shown, project)
-    dropped, unchecked = [], set()
+    dropped, unchecked, kept_probes = [], set(), set()
     for e in entries:
         key = (e["kind"], e["key"])
         if e["kind"] == "trigger" and e["key"][0] not in census:
             unchecked.add(e["key"][0])
         elif e["kind"] == "probe" and "riskProbes" not in gates:
             continue
+        elif e["kind"] == "probe" and (
+            e["key"].split(" ", 1)[1] in excluded_units
+            or (handler_skipped and e["key"].split(" ", 1)[1].startswith("handler "))
+        ):
+            kept_probes.add(e["key"].split(" ", 1)[1])
         elif still_open[key]:
             still_open[key] -= 1
         else:
@@ -49811,11 +49913,13 @@ def run_baseline_prune(args, project):
     if unchecked:
         print(f"risk_map: the entries of {', '.join(sorted(unchecked, key=CLASS_ORDER.get))} stay - the census does "
               f"not check the class")
+    if kept_probes:
+        print(f"risk_map: the entries of {', '.join(sorted(kept_probes))} stay - excluded or not probed in riskProbes")
     if dropped:
         lines = {e["line"] for e in dropped}
-        with open(target, encoding="utf-8") as f:
+        with open(target, encoding="utf-8", newline="") as f:
             kept = [line for n, line in enumerate(f.read().splitlines(keepends=True), 1) if n not in lines]
-        with open(target + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        with open(target + ".tmp", "w", encoding="utf-8", newline="") as f:
             f.write("".join(kept))
         os.replace(target + ".tmp", target)
     print(f"risk_map: baseline {shown} - {len(dropped)} entries dropped, {len(entries) - len(dropped)} kept "
@@ -49885,11 +49989,92 @@ def rejected_waivers(values, project):
     return rejected
 
 
+def lexical_repo_path(path, root):
+    """Map path to a POSIX path relative to git root without following symlinks inside root (ancestors above root
+    may be symlinks, e.g. /tmp -> /private/tmp). Returns None if path lies outside root."""
+    abspath = os.path.abspath(path)
+    drive, rest = os.path.splitdrive(abspath)
+    parts = [p for p in rest.replace("\\", "/").split("/") if p]
+    prefix = drive + os.sep
+    if os.path.realpath(prefix) == root:
+        rel_parts = parts
+    else:
+        rel_parts = None
+        cur = prefix
+        for idx, part in enumerate(parts):
+            cur = os.path.join(cur, part)
+            if os.path.realpath(cur) == root:
+                rel_parts = parts[idx + 1:]
+                break
+    if not rel_parts:
+        return None
+    norm = posixpath.normpath("/".join(rel_parts))
+    if norm in (".", "..") or norm.startswith("../") or norm.startswith("/"):
+        return None
+    return norm
+
+
+def read_git_file_following_links(root, commit, repo_rel, max_links=40):
+    """Read a regular file from a git commit, following tracked symlinks (mode 120000) strictly inside the repository."""
+    path = posixpath.normpath(repo_rel)
+    if not path or path in (".", "..") or path.startswith("../") or path.startswith("/"):
+        return None
+    links = 0
+    while True:
+        segments = path.split("/")
+        restarted = False
+        for i in range(len(segments)):
+            prefix = "/".join(segments[:i + 1])
+            out = git(root, "ls-tree", "-z", commit, "--", prefix, check=False)
+            if not out:
+                return None
+            entry = None
+            for record in out.split("\0"):
+                if not record or "\t" not in record:
+                    continue
+                meta, name = record.split("\t", 1)
+                if name == prefix:
+                    entry = meta.split()
+                    break
+            if not entry or len(entry) != 3:
+                return None
+            mode, obj_type, oid = entry
+            if mode == "120000":
+                links += 1
+                if links > max_links:
+                    return None
+                target = git(root, "cat-file", "blob", oid, check=False)
+                if not target:
+                    return None
+                target_slashed = target.replace("\\", "/")
+                if os.path.isabs(target) or os.path.isabs(target_slashed) or re.match(r"^[A-Za-z]:", target):
+                    return None
+                parent = "/".join(segments[:i])
+                rest = segments[i + 1:]
+                joined = posixpath.join(parent, target_slashed, *rest) if parent else posixpath.join(target_slashed,
+                                                                                                     *rest)
+                path = posixpath.normpath(joined)
+                if not path or path in (".", "..") or path.startswith("../") or path.startswith("/"):
+                    return None
+                restarted = True
+                break
+            if i < len(segments) - 1:
+                if obj_type != "tree":
+                    return None
+            else:
+                if obj_type != "blob":
+                    return None
+                raw = git(root, "cat-file", "blob", oid, check=False)
+                return None if raw is None else raw.replace("\r\n", "\n")
+        if not restarted:
+            return None
+
+
 def resolve_metric_waivers(args, project, waivers_setting):
-    """(repo_rel or None, shown) of the waivers file to read from --first: resolved logically inside the repository."""
+    """(repo_rel or None, shown) of the waivers file to read from --first: resolved lexically inside the repository."""
     if args.waivers:
-        rel = os.path.relpath(os.path.realpath(args.waivers), project.root).replace(os.sep, "/")
-        if os.path.isabs(rel) or rel == ".." or rel.startswith("../"):
+        rel = lexical_repo_path(args.waivers, project.root)
+        if not rel:
             return None, args.waivers
         shown = project.rel(rel) if (not project.module or rel.startswith(project.module + "/")) else rel
         return rel, shown
@@ -49932,9 +50117,7 @@ def run_metric(args):
         return 0
     tags = tags_at(project, first)
     repo_rel, shown = resolve_metric_waivers(args, project, waivers_setting)
-    text = None
-    if repo_rel and (git(project.root, "cat-file", "-t", f"{first}:{repo_rel}", check=False) or "").strip() == "blob":
-        text = git(project.root, "show", f"{first}:{repo_rel}", check=False)
+    text = read_git_file_following_links(project.root, first, repo_rel) if repo_rel else None
     at_first = parse_waivers(text or "", shown, project, strict=False)
     closed = 0
     for cls in classes:

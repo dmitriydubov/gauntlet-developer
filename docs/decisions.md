@@ -5534,3 +5534,49 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   и абсолютные пути, проверяет тип объекта `blob` в `--first` и читает файл через `git show <first>:<repo_rel>`,
   печатая понятный путь файла отказов. Тест —
   `TheMetricOfTheFirstPush.test_metric_reads_shared_waivers_file_above_module_dir` в `test_risk_metric.py`.
+- **5.1.48. Сохранение долга исключённых маршрутов и непроверенных обработчиков `riskProbes` (ревью PR #35, замечание
+  4863534368).** При добавлении `risk.probe.exclude` для маршрута из базового списка `Report.baselineLines()` печатал
+  одновременно `excluded by the owner` и `warning … closed or gone`, а `--baseline-prune` удалял запись; при
+  исключении всех маршрутов контроллера (или пропуске `HandlerProbe` без `DataSource`) то же происходило с
+  `risk-infra-errors handler <Controller>`. Теперь `RiskProbes` передаёт в `Report` сам `Endpoint` (хранится
+  `endpoint.route()`, а не `endpoint.label()` с `[produces …]`) и отмечает контроллеры, у которых исключены все
+  маршруты области (`handlerExcluded`). `Report.baselineLines()` не считает исключённые маршруты и непроверенные
+  обработчики `closed or gone`, а `Report.writeDebt()` записывает их комментариями `# excluded=<unit>` и
+  `# handlerProbe=skipped` в `risk-debt.txt`; `run_baseline_prune` объединяет их с текущими `risk.probe.exclude.*` и
+  сохраняет в базовом списке, очищая только реально закрытые маршруты и удалённые контроллеры. Тесты —
+  `ProbesOfAService.test_excluded_route_and_unchecked_handler_stay_in_baseline_and_survive_prune` в
+  `test_risk_probes.py` и `TheOwnerPrunesTheList.test_prune_keeps_excluded_routes_and_unchecked_handlers_from_probe_debt`
+  в `test_risk_baseline.py`.
+- **5.1.49. Канонический каталог `--module` при симлинках рабочего дерева (ревью PR #35, замечание 4863534380).**
+  `normalize_module` проверяла только текст пути, а `os.path.isdir` следовала по симлинку: `ext -> /tmp/outside`
+  проходил проверку и позволял запись вне репозитория, а внутренний `alias -> packages/core` расходился с путями Git.
+  Теперь в режиме рабочего дерева `Project.__init__` сначала вычисляет `real_dir = os.path.realpath(candidate)` и
+  отклоняет выход за `self.root` кодом 2 до проверки `isdir`, затем выравнивает `self.dir` и `self.module` на
+  канонический путь внутри корня (а `build_at` учитывает канонические каталоги модулей), не затрагивая проверку
+  `writes_under_build` на `<module>/build -> /outside`. Тест —
+  `WhatTheMapLooksAt.test_module_option_resolves_symlinks_and_rejects_external_targets` в `test_risk_map.py`.
+- **5.1.50. Отслеживаемые симлинки на файл отказов в `--metric` (ревью PR #35, замечание 4863534493).** В Git симлинк
+  (режим `120000`) является `blob`, и `git show` отдавал строку цели вместо файла, а явный `--waivers` вызывал
+  `os.path.realpath` по рабочей копии. Теперь `lexical_repo_path` отображает `--waivers` на путь внутри корня
+  лексически (допуская симлинки только среди предков выше `project.root`), а `read_git_file_following_links` пошагово
+  обходит сегменты пути через `git ls-tree -z <first>` и `git cat-file blob`, следуя отслеживаемым симлинкам файлов и
+  каталогов строго внутри репозитория с лимитом переходов `max_links=40` (отвергая циклы, абсолютные цели и выход
+  через `..`). Тест —
+  `TheMetricOfTheFirstPush.test_metric_follows_tracked_symlinks_in_first_commit_and_rejects_cycles_and_escapes` в
+  `test_risk_metric.py`.
+- **5.1.51. Сохранение путей сборки при `module=src` и `module=src/main` (ревью PR #35, замечание 4863534503).**
+  `build_relative` отрезала префикс `module/` у любых путей, превращая `src/main/resources/db/Test.sql` в
+  `main/resources/db/Test.sql` и ломая `--baseline`, `--baseline-prune`, `risk-waivers.txt` и `--rejected`. Теперь
+  `read_debt` читает машинные пути долга с `build_rel=True` без обрезки префикса, а `build_relative` снимает
+  `project.module + "/"` только когда путь ещё не начинается с `src/main/java/` или `src/main/resources/`, либо когда
+  остаток после снятия сам начинается с них (`src/src/main/...` → `src/main/...`). Тесты —
+  `TheOwnerPrunesTheList.test_module_named_src_and_src_main_round_trip_debt_baseline_and_prune` в
+  `test_risk_baseline.py`, `Waivers.test_module_named_src_and_src_main_keeps_build_relative_waiver_paths` в
+  `test_risk_waivers.py`, `TheMetricOfTheFirstPush.test_metric_and_rejected_work_for_module_named_src` в
+  `test_risk_metric.py`.
+- **5.1.52. Сохранение окончаний строк CRLF в `--baseline-prune` (ревью PR #35, замечание 4863534516).** При удалении
+  закрытой записи `run_baseline_prune` открывал файл без `newline=""` и переписывал все оставшиеся строки с LF. Теперь
+  чтение и запись временного файла ведутся с `newline=""`, сохраняя исходные `\r\n`/`\n` каждой оставшейся строки
+  байт-в-байт. Тест — `TheOwnerPrunesTheList.test_prune_preserves_crlf_line_endings_of_kept_lines` в
+  `test_risk_baseline.py`.
+

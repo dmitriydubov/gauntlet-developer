@@ -475,6 +475,95 @@ class TheOwnerPrunesTheList(BaselineCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertEqual(self.baseline_text(), listed)
 
+    def test_prune_keeps_excluded_routes_and_unchecked_handlers_from_probe_debt(self):
+        # 5.1.0 review #4863534368: excluded routes and unchecked handlers must not be dropped by --baseline-prune
+        self.owner_writes_the_baseline()
+        probe_lines = (
+            "risk-storage\tPOST\t/api/plans\n"
+            "risk-storage\tGET\t/api/fixed\n"
+            "risk-infra-errors\thandler\tcom.example.ExcludedOnlyController\n"
+            "risk-infra-errors\thandler\tcom.example.DeletedController\n"
+        )
+        kit.write(os.path.join(self.repo.dir, BASELINE), self.baseline_text() + probe_lines)
+        head = self.repo.git("rev-parse", "HEAD")
+        probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        kit.write(probe_debt,
+                  f"# riskProbes scope=all head={head} module=\n"
+                  "# excluded=POST /api/plans\n"
+                  "# excluded=handler com.example.ExcludedOnlyController\n")
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        after = self.baseline_text()
+        self.assertIn("risk-storage\tPOST\t/api/plans\n", after)
+        self.assertIn("risk-infra-errors\thandler\tcom.example.ExcludedOnlyController\n", after)
+        self.assertNotIn("risk-storage\tGET\t/api/fixed\n", after)
+        self.assertNotIn("risk-infra-errors\thandler\tcom.example.DeletedController\n", after)
+        self.assertIn("stay - excluded or not probed in riskProbes", r.stdout)
+
+        # when HandlerProbe was skipped (e.g. no DataSource), handler entries stay while closed routes still drop
+        kit.write(os.path.join(self.repo.dir, BASELINE), self.baseline_text() +
+                  "risk-storage\tGET\t/api/fixed\n"
+                  "risk-infra-errors\thandler\tcom.example.AnyController\n")
+        kit.write(probe_debt,
+                  f"# riskProbes scope=all head={head} module=\n"
+                  "# handlerProbe=skipped\n")
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        after = self.baseline_text()
+        self.assertIn("risk-infra-errors\thandler\tcom.example.AnyController\n", after)
+        self.assertNotIn("risk-storage\tGET\t/api/fixed\n", after)
+
+    def test_module_named_src_and_src_main_round_trip_debt_baseline_and_prune(self):
+        # 5.1.0 review #4863534503: module=src and module=src/main must not strip src/ from src/main/... paths
+        for mod in ("src", "src/main"):
+            with self.subTest(module=mod):
+                mono = tempfile.TemporaryDirectory()
+                self.addCleanup(mono.cleanup)
+                repo = Repo(mono.name, module=mod)
+                kit.write(os.path.join(mono.name, "gauntlet", "config", "gauntlet.properties"), f"module={mod}\n")
+                repo.write(".gitignore", "build/\n")
+                repo.write("src/main/resources/db/Test.sql", "CREATE TABLE items (code VARCHAR(16));\n")
+                repo.commit("schema under src module")
+                report = os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md")
+                baseline_file = os.path.join(mono.name, "gauntlet/config", mod, "risk-baseline.txt")
+                r, _ = repo.map("--all", "--census", "--module", mod, "--report", report, cwd=mono.name)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                r, _ = repo.map("--baseline", "--module", mod, cwd=mono.name)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                expected_entry = "risk-storage\tsrc/main/resources/db/Test.sql\tCREATE TABLE items (code VARCHAR(16));\n"
+                self.assertIn(expected_entry, kit.read(baseline_file))
+                r, _ = repo.map("--all", "--census", "--module", mod, "--report", report, cwd=mono.name)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                r, _ = repo.map("--baseline-prune", "--module", mod, cwd=mono.name)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertIn("0 entries dropped, 1 kept", r.stdout)
+                self.assertIn(expected_entry, kit.read(baseline_file))
+
+    def test_prune_preserves_crlf_line_endings_of_kept_lines(self):
+        # 5.1.0 review #4863534516: --baseline-prune must keep original CRLF endings of every remaining line
+        self.owner_writes_the_baseline()
+        baseline_path = os.path.join(self.repo.dir, BASELINE)
+        keep_text = "public void keep(Stamp stamp) {"
+        crlf_text = (
+            "# owner header\r\n"
+            f"risk-time\t{PATH}\t{NOW_TEXT}\r\n"
+            f"risk-time\t{PATH}\tclosed.line();\r\n"
+            f"risk-atomicity\t{PATH}\t{keep_text}\r\n"
+        )
+        with open(baseline_path, "wb") as f:
+            f.write(crlf_text.encode("utf-8"))
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("1 entries dropped, 2 kept", r.stdout)
+        with open(baseline_path, "rb") as f:
+            raw = f.read()
+        expected = (
+            "# owner header\r\n"
+            f"risk-time\t{PATH}\t{NOW_TEXT}\r\n"
+            f"risk-atomicity\t{PATH}\t{keep_text}\r\n"
+        ).encode("utf-8")
+        self.assertEqual(raw, expected)
+
     def test_without_the_debt_of_the_census_at_this_head_the_list_stays(self):
         r = self.prune()
         self.assertEqual(r.returncode, 2, r.stdout)

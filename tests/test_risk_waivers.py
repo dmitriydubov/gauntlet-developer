@@ -3,10 +3,13 @@ known class and a reason, act on the triggers of the current map only, and the c
 gauntlet/config/risks.properties switches a class off for the whole project. A waiver names its trigger by line, method
 or signature, and a method name waives nothing when overloads of the name carry triggers of the class (contract
 18.8)."""
+import os
+import tempfile
 import unittest
 
 import kit
 from test_risk_census import KEEP, NOW, PATH, TTL, CensusCase
+from test_risk_map import Repo
 
 
 class Waivers(CensusCase):
@@ -73,6 +76,24 @@ class Waivers(CensusCase):
         ):
             with self.subTest(bad=bad):
                 self.assert_usage_error(bad, expected)
+
+    def test_module_named_src_and_src_main_keeps_build_relative_waiver_paths(self):
+        # 5.1.0 review #4863534503: waivers in module=src or module=src/main accept both build-relative and repo paths
+        for mod in ("src", "src/main"):
+            mono = tempfile.TemporaryDirectory()
+            self.addCleanup(mono.cleanup)
+            repo = Repo(mono.name, module=mod)
+            kit.write(os.path.join(mono.name, "gauntlet", "config", "gauntlet.properties"), f"module={mod}\n")
+            rel_sql = "src/main/resources/db/Test.sql"
+            repo.write(rel_sql, "CREATE TABLE items (code VARCHAR(16));\n")
+            repo.commit("schema")
+            waivers = os.path.join(repo.dir, "risk-waivers.txt")
+            for form in (rel_sql, f"{mod}/{rel_sql}"):
+                with self.subTest(module=mod, form=form):
+                    kit.write(waivers, f"risk-storage {form}:1 # bounded\n")
+                    r, _ = repo.map("--all", "--census", "--module", mod, "--waivers", waivers, cwd=mono.name)
+                    self.assertEqual(r.returncode, 0, r.stdout)
+                    self.assertIn(f"riskCensus: waiver risk-storage {rel_sql}:1 # bounded", r.stdout)
 
 
 AMOUNTS = """

@@ -228,6 +228,98 @@ class TheMetricOfTheFirstPush(Case):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 0 из 1 классов карты (0 %).", r.stdout)
 
+    def test_metric_follows_tracked_symlinks_in_first_commit_and_rejects_cycles_and_escapes(self):
+        # 5.1.0 review #4863534493: tracked symlinks (file, dir, chain) must resolve in --first tree, ignoring working
+        # tree mutations, while symlink cycles and external targets produce 0 closed without reading outside files
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        kit.write(os.path.join(outside.name, "ext-waivers.txt"),
+                  "risk-order src/main/java/com/example/app/Reports.java:5 # outside\n")
+
+        mono_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(mono_tmp.cleanup)
+        mono = Repo(mono_tmp.name, module="core")
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "gauntlet.properties"), "module=core\n")
+        mono.write("README.md", "base\n")
+        base = mono.commit("base")
+
+        mono.java("Reports", QUERY)
+        kit.write(os.path.join(mono.root, "shared", "real-waivers.txt"),
+                  "risk-order core/src/main/java/com/example/app/Reports.java:5 # via symlink\n")
+        # file symlink: core/risk-waivers.txt -> ../shared/real-waivers.txt
+        os.symlink("../shared/real-waivers.txt", os.path.join(mono.dir, "risk-waivers.txt"))
+        # chain of two symlinks via intermediate directory symlink: core/cfg -> ../shared, shared/hop.txt -> real-waivers.txt
+        os.symlink("../shared", os.path.join(mono.dir, "cfg"))
+        os.symlink("real-waivers.txt", os.path.join(mono.root, "shared", "hop.txt"))
+        # cycle and external symlink
+        os.symlink("loop-b.txt", os.path.join(mono.dir, "loop-a.txt"))
+        os.symlink("loop-a.txt", os.path.join(mono.dir, "loop-b.txt"))
+        os.symlink(os.path.join(outside.name, "ext-waivers.txt"), os.path.join(mono.dir, "ext-link.txt"))
+        os.symlink("../../outside-waivers.txt", os.path.join(mono.dir, "escape-link.txt"))
+        first = mono.commit("first with tracked symlinks")
+
+        # mutate working copy: delete core/risk-waivers.txt and redirect core/cfg to break working-tree realpath
+        os.unlink(os.path.join(mono.dir, "risk-waivers.txt"))
+        os.symlink(os.path.join(outside.name, "ext-waivers.txt"), os.path.join(mono.dir, "risk-waivers.txt"))
+
+        # default risk-waivers.txt (file symlink in --first)
+        r, _ = mono.map("--metric", "--module", "core", "--base", base, "--first", first, "--head", first,
+                        cwd=mono.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", r.stdout)
+
+        # explicit --waivers pointing at the mutated symlink must still resolve in --first, not working copy
+        r, _ = mono.map("--metric", "--module", "core", "--base", base, "--first", first, "--head", first,
+                        "--waivers", "core/risk-waivers.txt", cwd=mono.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", r.stdout)
+
+        # intermediate directory symlink + chained file symlink via --waivers
+        r, _ = mono.map("--metric", "--module", "core", "--base", base, "--first", first, "--head", first,
+                        "--waivers", "core/cfg/hop.txt", cwd=mono.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", r.stdout)
+
+        # intermediate directory symlink via risk.waivers property
+        os.unlink(os.path.join(mono.dir, "risk-waivers.txt"))
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "core", "gauntlet.properties"),
+                  "risk.waivers=cfg/hop.txt\n")
+        second = mono.commit("use dir symlink in risk.waivers")
+        r, _ = mono.map("--metric", "--module", "core", "--base", base, "--first", second, "--head", second,
+                        cwd=mono.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", r.stdout)
+
+        # cycle, absolute external symlink, and relative escaping symlink must all yield 0 without crashing
+        for bad_link in ("core/loop-a.txt", "core/ext-link.txt", "core/escape-link.txt"):
+            with self.subTest(bad_link=bad_link):
+                r, _ = mono.map("--metric", "--module", "core", "--base", base, "--first", first, "--head", first,
+                                "--waivers", bad_link, cwd=mono.root)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 0 из 1 классов карты (0 %).", r.stdout)
+
+    def test_metric_and_rejected_work_for_module_named_src(self):
+        # 5.1.0 review #4863534503: module=src must work with waivers and --rejected in build-relative and repo forms
+        mono_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(mono_tmp.cleanup)
+        mono = Repo(mono_tmp.name, module="src")
+        kit.write(os.path.join(mono.root, "gauntlet", "config", "gauntlet.properties"), "module=src\n")
+        mono.write("README.md", "base\n")
+        base = mono.commit("base")
+        rel_sql = "src/main/resources/db/Test.sql"
+        mono.write(rel_sql, "CREATE TABLE items (code VARCHAR(16));\n")
+        mono.write("risk-waivers.txt", f"risk-storage {rel_sql}:1 # bounded\n")
+        first = mono.commit("first")
+        r, _ = mono.map("--metric", "--module", "src", "--base", base, "--first", first, cwd=mono.root)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 1 из 1 классов карты (100 %).", r.stdout)
+        for rej in (f"risk-storage {rel_sql}:1", f"risk-storage src/{rel_sql}:1"):
+            with self.subTest(rejected=rej):
+                r, _ = mono.map("--metric", "--module", "src", "--base", base, "--first", first,
+                                "--rejected", rej, cwd=mono.root)
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertEqual(r.stdout.splitlines()[-1], f"{LABEL}: 0 из 1 классов карты (0 %).", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

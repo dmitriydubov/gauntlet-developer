@@ -356,6 +356,19 @@
   `--baseline-prune` судит только классы этого списка (без `# classes=` — код 2); `--metric` выбирает сборку и
   проверяет каталог модуля по коммиту `--head` (`git ls-tree -d`), а `risk.waivers` разрешает логически от модуля
   внутри репозитория и читает из `--first`.
+- **Базовый список исключённых маршрутов, канонический `--module`, симлинки в `--metric`, `module=src` и CRLF
+  (`gauntlet/risk/probe/RiskProbes.java`, `Report.java`, `gauntlet/tools/risk_map.py`; ревью PR #35, замечания
+  4863534368, 4863534380, 4863534493, 4863534503, 4863534516):** до правки исключённый через `risk.probe.exclude`
+  маршрут и непроверенный обработчик контроллера получали `closed or gone` и удалялись `--baseline-prune`; `--module`
+  по симлинку наружу репозитория принимался, а внутренний симлинк расходился с путями Git; `--metric` читал текст
+  цели отслеживаемого симлинка вместо целевого файла (а для `--waivers` зависел от `realpath` рабочей копии);
+  `module=src`/`src/main` отрезал `src/` у путей `src/main/...`; `--baseline-prune` переводил CRLF в LF. Теперь `Report`
+  хранит исключённые `route()` и непроверенные `handler <Controller>` (в том числе при пропуске `HandlerProbe`), не
+  предупреждает о них и записывает `# excluded=…` / `# handlerProbe=skipped` в `risk-debt.txt`, а `--baseline-prune`
+  сохраняет их (и исходные окончания строк CRLF/LF); `Project.__init__` в рабочем дереве канонизирует `--module`,
+  отклоняя выход за корень до `isdir`; `--metric` лексически сопоставляет `--waivers` с корнем и обходит отслеживаемые
+  симлинки строго в дереве `--first`; `read_debt` не режет пути долга, а `build_relative` сохраняет `src/main/...` при
+  `module=src` и `module=src/main`.
 
 ### Размеры затронутых файлов бандла
 
@@ -388,16 +401,16 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9953 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 16869 |
-| `gauntlet/risk/probe/Report.java` | — | 10572 |
+| `gauntlet/risk/probe/Report.java` | — | 11887 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
-| `gauntlet/risk/probe/RiskProbes.java` | — | 3862 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 4334 |
 | `gauntlet/risk/probe/Shapes.java` | — | 21627 |
 | `gauntlet/risks.md` | — | 23542 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/kit_update.py` | 19065 | 22391 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 140422 |
+| `gauntlet/tools/risk_map.py` | — | 147134 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

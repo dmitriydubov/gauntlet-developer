@@ -171,7 +171,7 @@
   riskCensus riskProbes -Pgauntlet.scope=all --continue`: прогон оставляет `risk-debt.txt` с открытыми триггерами и
   находками и коммитом, долг другого коммита не записывается, комментарии в начале файла сохраняются. Строка триггера —
   класс, путь и текст строки со сжатыми пробелами, без номера; у пробы — класс, метод и путь эндпоинта, у обработчика
-  ошибок — `risk-infra-errors handler <исключение>`. При `scope=all` `riskCensus` и `riskProbes` красные только вне
+  ошибок — `risk-infra-errors handler <контроллер>`. При `scope=all` `riskCensus` и `riskProbes` красные только вне
   списка, печатают его размер и называют закрытые и исчезнувшие записи; в таблице переписи и в `probes.md` запись списка
   — «долг (базовый список)». При `scope=changed` список не читается. guard отклоняет `risk_map.py --baseline` всем
   ролям, основному агенту тоже. Шаблон списка — без записей, манифест — 112 файлов.
@@ -196,6 +196,13 @@
   входит в отпечаток наравне с `test.inputs`, в том числе когда файла нет: создание, правка и удаление меняют отпечаток,
   прежний зелёный прогон не засчитывается, и хук запускает гейт. Файл вне каталога модуля
   (`risk.waivers=../risk-waivers.txt`) относится к модулю, который его читает.
+- **Проба обработчика — по контроллеру (`gauntlet/risk/probe/HandlerProbe.java`, `Report.java`; контракт, разделы 18.3
+  и 19.1):** до правки проба передавала резолверу `HandlerMethod` с именем бина вместо бина: собственный
+  `@ExceptionHandler` контроллера не вызывался, и проба видела 500 там, где приложение отвечает 409. Совет с
+  `assignableTypes` проверялся на первом эндпоинте области, остальные контроллеры не проверялись. Теперь проба берёт
+  `createWithResolvedBean()`, как `DispatcherServlet`, и идёт через один эндпоинт каждого контроллера области; находка
+  называет контроллер, запись базового списка — `risk-infra-errors handler <контроллер>` (полное имя класса, одна запись
+  на три исключения пробы).
 
 ### Размеры затронутых файлов бандла
 
@@ -211,7 +218,7 @@
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
-| `gauntlet/config/risk-baseline.txt` | — | 789 |
+| `gauntlet/config/risk-baseline.txt` | — | 805 |
 | `gauntlet/config/risks.properties` | — | 1965 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 19049 |
@@ -224,18 +231,18 @@
 | `gauntlet/risk/GauntletRiskListener.java` | — | 5851 |
 | `gauntlet/risk/probe/Endpoints.java` | — | 4183 |
 | `gauntlet/risk/probe/Fixtures.java` | — | 4191 |
-| `gauntlet/risk/probe/HandlerProbe.java` | — | 8010 |
+| `gauntlet/risk/probe/HandlerProbe.java` | — | 9148 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 12499 |
-| `gauntlet/risk/probe/Report.java` | — | 9128 |
+| `gauntlet/risk/probe/Report.java` | — | 9683 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
-| `gauntlet/risk/probe/RiskProbes.java` | — | 3860 |
+| `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20068 |
-| `gauntlet/risks.md` | — | 23822 |
+| `gauntlet/risks.md` | — | 23783 |
 | `gauntlet/templates/pr-body.md` | 1490 | 2046 |
 | `gauntlet/templates/task-card.md` | 2671 | 3672 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 95789 |
+| `gauntlet/tools/risk_map.py` | — | 95866 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

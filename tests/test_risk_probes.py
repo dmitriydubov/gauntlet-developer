@@ -436,6 +436,83 @@ public abstract class ServiceTest {
 }
 """
 
+NOT_TRANSIENT = ("IllegalArgumentException", "BAD_REQUEST")
+LOCKS_PATH = "src/main/java/com/example/service/locks/LockController.java"
+LOCKS = """package com.example.service.locks;
+
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class LockController {
+    @GetMapping("/api/locks")
+    String lock() {
+        return "ok";
+    }
+
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    void busy() {
+    }
+}
+"""
+ALPHA_PATH = "src/main/java/com/example/service/alpha/AlphaController.java"
+ALPHA = """package com.example.service.alpha;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class AlphaController {
+    @GetMapping("/api/alpha")
+    String alpha() {
+        return "a";
+    }
+}
+"""
+ALPHA_ERRORS_PATH = "src/main/java/com/example/service/alpha/AlphaErrors.java"
+# %s: the controllers the advice applies to - "(assignableTypes = AlphaController.class)", or "" for every controller
+ALPHA_ERRORS = """package com.example.service.alpha;
+
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice%s
+class AlphaErrors {
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    void busy() {
+    }
+}
+"""
+BETA_PATH = "src/main/java/com/example/service/beta/BetaController.java"
+BETA = """package com.example.service.beta;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class BetaController {
+    @GetMapping("/api/beta")
+    String beta() {
+        return "b";
+    }
+}
+"""
+TRANSIENT_ERRORS = ("ConcurrencyFailureException", "PessimisticLockingFailureException",
+                    "OptimisticLockingFailureException")
+
+
+def no_handler(controller, exception):
+    return f"  risk-infra-errors error handler {controller} {exception} - 500: no @ExceptionHandler takes it"
+
 
 class ProbesOfAService(GradleCase):
     """riskProbes on a Spring Boot 4 service with H2: a decimal into NUMERIC(14,2), a costly rounding before the check,
@@ -498,8 +575,8 @@ class ProbesOfAService(GradleCase):
         r = self.probes(True)
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\), \d+ request\(s\), none 5xx, each within 2000 ms; "
                                 r"error handler: 409 or 503 for ConcurrencyFailureException, "
-                                r"PessimisticLockingFailureException, OptimisticLockingFailureException "
-                                r"\(changed since \w+\)")
+                                r"PessimisticLockingFailureException, OptimisticLockingFailureException in 1 "
+                                r"controller\(s\) \(changed since \w+\)")
         self.assertIn("riskProbes: the probe did not reach the write (4xx on the correct request): "
                       f"{CREDITS_PATH} (404) - RiskProbeFixtures gives path variables and a correct body", r.out)
         self.assertNotIn("/api/plans", r.out)
@@ -629,6 +706,64 @@ class ProbesOfAService(GradleCase):
         self.assertNotIn("\n" + PLANS_FINDING, r.out)
         self.assertIn(f"): {PLANS_FINDING.strip()}", r.out)
 
+    def test_a_controller_s_own_handler_is_called_on_the_controller_bean(self):
+        # contract 18.3: the HandlerMethod of the mapping holds the bean's name; the probe resolves the bean, as
+        # DispatcherServlet does, and the controller's own @ExceptionHandler answers 409
+        self.service(errors=NOT_TRANSIENT)
+        self.file(LOCKS_PATH, LOCKS)
+        self.commit("locks")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"error handler: 409 or 503 for ConcurrencyFailureException, "
+                                r"PessimisticLockingFailureException, OptimisticLockingFailureException in 1 "
+                                r"controller\(s\) \(changed since \w+\)")
+
+    def test_the_handler_probe_takes_one_endpoint_of_each_controller(self):
+        # contract 18.3: the advice applies to AlphaController only; BetaController has no handler, and its findings
+        # name it
+        self.service(errors=NOT_TRANSIENT)
+        self.file(ALPHA_PATH, ALPHA)
+        self.file(ALPHA_ERRORS_PATH, ALPHA_ERRORS % "(assignableTypes = AlphaController.class)")
+        self.file(BETA_PATH, BETA)
+        self.commit("the advice of alpha, none for beta")
+        r = self.probes(False)
+        self.assertRegex(r.out, r"riskProbes: FAILED - 3 finding\(s\) in 2 endpoint\(s\)")
+        for exception in TRANSIENT_ERRORS:
+            self.assertIn(no_handler("com.example.service.beta.BetaController", exception), r.out)
+        self.assertNotIn("AlphaController", r.out)
+        # the advice of every controller
+        self.file(ALPHA_ERRORS_PATH, ALPHA_ERRORS % "")
+        self.commit("the advice of every controller")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"error handler: 409 or 503 for ConcurrencyFailureException, "
+                                r"PessimisticLockingFailureException, OptimisticLockingFailureException in 2 "
+                                r"controller\(s\)")
+
+    def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
+        # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers
+        # is two entries, and over all the code a third controller without a handler is red outside the list
+        self.service(errors=NOT_TRANSIENT)
+        self.file(ALPHA_PATH, ALPHA)
+        self.commit("alpha")
+        self.over_all_the_code(False)
+        owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        self.assertEqual(owner.code, 0, owner.out)
+        listed = kit.read(os.path.join(self.lab, BASELINE))
+        self.assertEqual(sorted(line for line in listed.splitlines() if line.startswith("risk-infra-errors handler")),
+                         ["risk-infra-errors handler com.example.service.alpha.AlphaController",
+                          "risk-infra-errors handler com.example.service.plans.PlanController"])
+        self.commit("the owner's baseline")
+        self.over_all_the_code(True)
+        self.file(BETA_PATH, BETA)
+        self.commit("beta")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertRegex(r.out, r"riskProbes: FAILED - 3 finding\(s\) in \d+ endpoint\(s\), \d+ request\(s\), "
+                                r"outside the baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
+        for exception in TRANSIENT_ERRORS:
+            self.assertIn("\n" + no_handler("com.example.service.beta.BetaController", exception), r.out)
+            for listed_controller in ("com.example.service.alpha.AlphaController",
+                                      "com.example.service.plans.PlanController"):
+                self.assertIn("): " + no_handler(listed_controller, exception).strip(), r.out)
+
     def test_transient_data_access_errors_need_their_own_handler_with_409_or_503(self):
         # no DataSource: the handler probe is skipped with its reason
         self.service(jdbc=False)
@@ -645,15 +780,15 @@ class ProbesOfAService(GradleCase):
                   ERRORS % ("IllegalArgumentException", "BAD_REQUEST"))
         self.commit("errors")
         r = self.probes(False)
-        self.assertIn("  risk-infra-errors error handler ConcurrencyFailureException - 500: no @ExceptionHandler takes "
-                      "it", r.out)
+        self.assertIn(no_handler("com.example.service.Ping", "ConcurrencyFailureException"), r.out)
         # a handler of RuntimeException answers 503 for everything: it does not count
         self.file("src/main/java/com/example/service/ApiErrors.java",
                   ERRORS % ("RuntimeException", "SERVICE_UNAVAILABLE"))
         self.commit("errors")
         r = self.probes(False)
-        self.assertIn("  risk-infra-errors error handler ConcurrencyFailureException - 503 from "
-                      "ApiErrors#busy(RuntimeException) - a handler wider than DataAccessException does not count", r.out)
+        self.assertIn("  risk-infra-errors error handler com.example.service.Ping ConcurrencyFailureException - 503 "
+                      "from ApiErrors#busy(RuntimeException) - a handler wider than DataAccessException does not count",
+                      r.out)
         # DataAccessException with 503 counts
         self.file("src/main/java/com/example/service/ApiErrors.java",
                   ERRORS % ("org.springframework.dao.DataAccessException", "SERVICE_UNAVAILABLE"))

@@ -176,7 +176,7 @@ class TheOwnerWritesTheList(BaselineCase):
         self.census_all()
         probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
         kit.write(probe_debt, f"# riskProbes scope=all head={self.repo.git('rev-parse', 'HEAD')} module=\n"
-                              "risk-infra-errors handler ConcurrencyFailureException\nrisk-storage POST /api/stamps\n")
+                              "risk-infra-errors handler com.example.service.StampController\nrisk-storage POST /api/stamps\n")
         r = self.baseline()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("- 5 entries: 3 triggers of riskCensus, 2 of riskProbes", r.stdout)
@@ -184,7 +184,7 @@ class TheOwnerWritesTheList(BaselineCase):
                          "# the owner's note\n\n# second line\n"
                          "risk-storage POST /api/stamps\n"
                          f"risk-atomicity {PATH} public void keep(Stamp stamp) {{\n"
-                         "risk-infra-errors handler ConcurrencyFailureException\n"
+                         "risk-infra-errors handler com.example.service.StampController\n"
                          f"risk-time {PATH} return Instant.now();\n"
                          f"risk-time {PATH} static final java.time.Duration TTL = null;\n")
 
@@ -246,11 +246,11 @@ class TheProbePartOfTheMap(BaselineCase):
     def test_the_entries_of_risk_probes_go_into_the_map_at_scope_all_only(self):
         kit.write(os.path.join(self.repo.dir, BASELINE), "# list\nrisk-storage POST /api/stamps/{id}\n"
                                                          f"risk-time {PATH} {NOW_TEXT}\n"
-                                                         "risk-infra-errors handler ConcurrencyFailureException\n")
+                                                         "risk-infra-errors handler com.example.service.StampController\n")
         r, data = self.repo.map("--all")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(data["probe"]["baseline"], [{"entry": "risk-storage POST /api/stamps/{id}", "line": 2},
-                                                     {"entry": "risk-infra-errors handler ConcurrencyFailureException",
+                                                     {"entry": "risk-infra-errors handler com.example.service.StampController",
                                                       "line": 4}])
         self.assertEqual(data["probe"]["baselineFile"], BASELINE)
         self.assertEqual(data["probe"]["baselineCommand"], "python3 gauntlet/tools/risk_map.py --baseline")

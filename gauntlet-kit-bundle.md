@@ -102,7 +102,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
-- `gauntlet/config/risk-baseline.txt` (789 байт)
+- `gauntlet/config/risk-baseline.txt` (805 байт)
 - `gauntlet/config/risks.properties` (1965 байт)
 - `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
@@ -129,14 +129,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (4183 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
-- `gauntlet/risk/probe/HandlerProbe.java` (8010 байт)
+- `gauntlet/risk/probe/HandlerProbe.java` (9148 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (12499 байт)
-- `gauntlet/risk/probe/Report.java` (9128 байт)
+- `gauntlet/risk/probe/Report.java` (9683 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (3860 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20068 байт)
-- `gauntlet/risks.md` (23822 байт)
+- `gauntlet/risks.md` (23783 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (95789 байт)
+- `gauntlet/tools/risk_map.py` (95866 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2485,7 +2485,7 @@ riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/too
 (`build/gauntlet/risk/risk-debt.txt` и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его
 начале. Строка списка — класс, путь и текст строки триггера без номера, пробелы сжаты: сдвиг строк совпадения не ломает,
 правка строки делает триггер новым. Эндпоинт пробы — класс, метод и путь; обработчик — `risk-infra-errors handler
-<исключение>`. При `scope=all` гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый
+<контроллер>`. При `scope=all` гейты красные только вне списка, в таблице переписи такой триггер — «долг (базовый
 список)»; при `scope=changed` список не читается. Запуск `--baseline` guard отклоняет всем агентам: файл принадлежит
 владельцу.
 
@@ -7777,7 +7777,7 @@ gate.java.version=21
 # ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
 #   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
 #   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
-#   risk-infra-errors handler <exception>                    the error handler probe
+#   risk-infra-errors handler <controller class>             the error handler probe of a controller
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline writes it anew.
 
 ===== END FILE gauntlet/config/risk-baseline.txt =====
@@ -27258,8 +27258,10 @@ import gauntlet.risk.probe.Endpoints.Endpoint;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import javax.sql.DataSource;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -27278,9 +27280,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExc
 /**
  * The error handler probe (gauntlet/risks.md, risk-infra-errors). A transient data access error - a lock timeout, a
  * deadlock, an optimistic conflict: ConcurrencyFailureException and its kinds - goes through the application's own
- * HandlerExceptionResolvers with a real HandlerMethod, as DispatcherServlet sends it. It passes when an
- * {@code @ExceptionHandler} of a type from the thrown one up to DataAccessException answers 409 or 503; a handler of
- * NestedRuntimeException, RuntimeException or wider does not count: it hides the code's errors under the same answer.
+ * HandlerExceptionResolvers with a real HandlerMethod, as DispatcherServlet sends it: one endpoint of each controller in
+ * scope, since a controller's own handlers and the advice that applies to it (assignableTypes, basePackages,
+ * annotations) are the controller's. It passes when an {@code @ExceptionHandler} of a type from the thrown one up to
+ * DataAccessException answers 409 or 503; a handler of NestedRuntimeException, RuntimeException or wider does not count:
+ * it hides the code's errors under the same answer.
  */
 final class HandlerProbe {
     private static final String DATA_ACCESS = "org.springframework.dao.DataAccessException";
@@ -27298,7 +27302,8 @@ final class HandlerProbe {
     private HandlerProbe() {
     }
 
-    static void probe(ApplicationContext context, Endpoint endpoint, Report report) throws ReflectiveOperationException {
+    static void probe(ApplicationContext context, List<Endpoint> endpoints, Report report)
+            throws ReflectiveOperationException {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         if (context.getBeanNamesForType(DataSource.class).length == 0) {
             report.handlerSkipped("the context has no DataSource");
@@ -27308,24 +27313,39 @@ final class HandlerProbe {
         List<HandlerExceptionResolver> resolvers = new ArrayList<>(
                 context.getBeansOfType(HandlerExceptionResolver.class).values());
         AnnotationAwareOrderComparator.sort(resolvers);
-        for (String name : TRANSIENT) {
-            Exception error = (Exception) Class.forName(name, true, loader).getConstructor(String.class)
-                    .newInstance("gauntlet risk probe");
-            String verdict = verdict(answer(resolvers, endpoint, error), find(resolvers, endpoint.handler(), error),
-                    dataAccess);
-            report.handler(error.getClass().getSimpleName(), verdict);
+        for (Endpoint endpoint : oneOfEachController(endpoints)) {
+            // a HandlerMethod of the mapping holds the bean's name: the resolver calls the controller's own
+            // @ExceptionHandler on the bean, as DispatcherServlet does after the lookup
+            HandlerMethod handler = endpoint.handler().createWithResolvedBean();
+            for (String name : TRANSIENT) {
+                Exception error = (Exception) Class.forName(name, true, loader).getConstructor(String.class)
+                        .newInstance("gauntlet risk probe");
+                String verdict = verdict(answer(resolvers, endpoint, handler, error), find(resolvers, handler, error),
+                        dataAccess);
+                report.handler(handler.getBeanType().getName(), error.getClass().getSimpleName(), verdict);
+            }
         }
     }
 
+    /** The first endpoint of each controller, by the controller's class name (getBeanType: the class, not a proxy). */
+    private static Collection<Endpoint> oneOfEachController(List<Endpoint> endpoints) {
+        Map<String, Endpoint> first = new TreeMap<>();
+        for (Endpoint endpoint : endpoints) {
+            first.putIfAbsent(endpoint.handler().getBeanType().getName(), endpoint);
+        }
+        return first.values();
+    }
+
     /** The status the application answers with: 500 when no resolver takes the exception. */
-    private static int answer(List<HandlerExceptionResolver> resolvers, Endpoint endpoint, Exception error) {
+    private static int answer(List<HandlerExceptionResolver> resolvers, Endpoint endpoint, HandlerMethod handler,
+            Exception error) {
         MockHttpServletRequest request = new MockHttpServletRequest(endpoint.method(), Shapes.expand(endpoint.pattern(), Map.of()));
         request.addHeader("Accept", "application/json");
         MockHttpServletResponse response = new MockHttpServletResponse();
         for (HandlerExceptionResolver resolver : resolvers) {
             ModelAndView view;
             try {
-                view = resolver.resolveException(request, response, endpoint.handler(), error);
+                view = resolver.resolveException(request, response, handler, error);
             } catch (RuntimeException failed) {
                 return 500;
             }
@@ -27957,6 +27977,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27972,11 +27993,14 @@ import java.util.TreeSet;
 final class Report {
     private static final String HANDLER = "error handler";
 
-    /** A red outcome: the class of gauntlet/risks.md, where, which input and what came back. */
-    record Finding(String riskClass, String where, String input, String outcome) {
-        /** The finding as the baseline names it: class, method and path, or the error handler and the exception. */
+    /**
+     * A red outcome: the class of gauntlet/risks.md, where, which input, what came back - and the unit of the probe the
+     * owner's baseline names: an endpoint's method and path, or "handler" and the controller's class.
+     */
+    record Finding(String riskClass, String where, String input, String outcome, String unit) {
+        /** The finding as the baseline names it: the class and the unit of the probe. */
         String entry() {
-            return riskClass + " " + (HANDLER.equals(where) ? "handler " + input : where);
+            return riskClass + " " + unit;
         }
     }
 
@@ -27987,7 +28011,8 @@ final class Report {
     private final Set<String> endpoints = new TreeSet<>();
     private final Map<String, String> unreached = new LinkedHashMap<>();
     private final Map<String, String> excluded = new LinkedHashMap<>();
-    private final Map<String, String> handler = new LinkedHashMap<>();
+    private final Set<String> handlerExceptions = new LinkedHashSet<>();
+    private final Set<String> handlerControllers = new TreeSet<>();
     private String handlerSkipped;
     private int requests;
 
@@ -27997,7 +28022,7 @@ final class Report {
     }
 
     void finding(String riskClass, String where, String input, String outcome) {
-        findings.add(new Finding(riskClass, where, input, outcome));
+        findings.add(new Finding(riskClass, where, input, outcome, where));
     }
 
     void unreached(String endpoint, int status) {
@@ -28008,11 +28033,16 @@ final class Report {
         excluded.put(endpoint, reason);
     }
 
-    /** The answer to one exception of the handler probe: null when it passes, otherwise the finding. */
-    void handler(String exception, String verdict) {
-        handler.put(exception, verdict);
+    /**
+     * The answer of a controller's error handler to one exception of the handler probe: null when it passes, otherwise
+     * the finding. The baseline names the controller: one entry for the three exceptions of its probe.
+     */
+    void handler(String controller, String exception, String verdict) {
+        handlerExceptions.add(exception);
+        handlerControllers.add(controller);
         if (verdict != null) {
-            finding("risk-infra-errors", HANDLER, exception, verdict);
+            findings.add(new Finding("risk-infra-errors", HANDLER + " " + controller, exception, verdict,
+                    "handler " + controller));
         }
     }
 
@@ -28139,10 +28169,11 @@ final class Report {
         if (handlerSkipped != null) {
             return "not probed - " + handlerSkipped;
         }
-        if (handler.isEmpty()) {
+        if (handlerControllers.isEmpty()) {
             return "not probed - no endpoint in scope";
         }
-        return "409 or 503 for " + String.join(", ", handler.keySet());
+        return "409 or 503 for " + String.join(", ", handlerExceptions) + " in " + handlerControllers.size()
+                + " controller(s)";
     }
 
     private static String join(Map<String, String> items) {
@@ -28292,7 +28323,7 @@ public final class RiskProbes {
             prober.probe(endpoint);
         }
         if (!endpoints.isEmpty()) {
-            HandlerProbe.probe(context, endpoints.get(0), report);
+            HandlerProbe.probe(context, endpoints, report);
         }
         report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
         if ("all".equals(map.get("scope"))) {
@@ -28835,7 +28866,7 @@ final class Shapes {
 - Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»). При `scope=changed` они смотрят дифф,
   изменённая строка — новый триггер; при `scope=all` — весь код и красные только вне базового списка
   `gauntlet/config/risk-baseline.txt` (файл владельца). Строка списка — класс, путь и текст строки триггера без
-  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <исключение>`. Список пишет владелец:
+  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`. Список пишет владелец:
   `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
@@ -28981,12 +29012,12 @@ final class Shapes {
   значений переменных пути, существующие идентификаторы) и `body(String method, String path)` (корректное тело: текст
   JSON, `Map` или `List`; `null` — нет значения). Бин берётся из контекста теста или создаётся с внедрением
   зависимостей. С ним проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед
-  каждым запросом: тело с ключом идемпотентности даёт на каждый вызов новый ключ, иначе запрос с граничным значением
-  получит отказ повтора ключа раньше записи. Без бина переменная пути — случайный UUID (у `{action:pause|resume}` —
-  первое слово), а поля — нейтральные значения, поэтому эндпоинт с переменными пути пробуется до поиска ресурса. Вывод
-  называет эндпоинты, до записи которых проба не дошла (4xx на корректном запросе).
+  каждым запросом: тело с ключом идемпотентности получает новый ключ и доходит до записи. Без бина переменная пути —
+  случайный UUID (у `{action:pause|resume}` — первое слово), а поля — нейтральные значения, поэтому эндпоинт с
+  переменными пути пробуется до поиска ресурса. Вывод называет эндпоинты, до записи которых проба не дошла (4xx на
+  корректном запросе).
 - Проба обработчика (`risk-infra-errors`): исключения проходят через `HandlerExceptionResolver` приложения с
-  `HandlerMethod` первого эндпоинта области.
+  `HandlerMethod` одного эндпоинта каждого контроллера области; находка называет контроллер.
 - Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
   дубль — `risk-replay`, обработчик — `risk-infra-errors`. Итог — строки `riskProbes:` в выводе Gradle и
   `build/gauntlet/risk/probe/report/probes.md` для описания PR.
@@ -46635,9 +46666,9 @@ test that runs the query does not prove the order of rows with equal first keys.
 gauntlet/config/<module>/risk-baseline.txt), from what riskCensus and riskProbes left open in a run over all the code
 at the current HEAD (build/gauntlet/risk/risk-debt.txt and build/gauntlet/risk/probe/report/risk-debt.txt, or --debt
 FILE): a trigger is "<class> <path> <its line, blanks collapsed>", without the line number, so that a shift of lines
-keeps the match; an endpoint "<class> <METHOD> <path>"; the error handler "risk-infra-errors handler <exception>". At
-scope=all the census and the probe are red only outside the list, and each names the entries that are closed or
-gone; at scope=changed the list is not read. The comments at the top of the file are kept.
+keeps the match; an endpoint "<class> <METHOD> <path>"; the error handler of a controller "risk-infra-errors handler
+<controller class>". At scope=all the census and the probe are red only outside the list, and each names the entries
+that are closed or gone; at scope=changed the list is not read. The comments at the top of the file are kept.
 
   python3 gauntlet/tools/risk_map.py --metric --first <sha> [--head <sha>] [--base <ref>]
 
@@ -48147,7 +48178,8 @@ def write_report(path, text):
 
 # ------------------------------------------------------------------------------------------------ the baseline
 
-BASELINE_SHAPES = "<class> <path> <line text>, <class> <METHOD> <path pattern> or risk-infra-errors handler <exception>"
+BASELINE_SHAPES = ("<class> <path> <line text>, <class> <METHOD> <path pattern> or risk-infra-errors handler "
+                   "<controller class>")
 BASELINE_HEADER = """\
 # The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
 # code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
@@ -48155,7 +48187,7 @@ BASELINE_HEADER = """\
 # ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is
 #   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
 #   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
-#   risk-infra-errors handler <exception>                    the error handler probe
+#   risk-infra-errors handler <controller class>             the error handler probe of a controller
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline writes it anew.
 """
 DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(\S*)")
@@ -48163,7 +48195,7 @@ DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) modu
 
 def baseline_entry(line, shown, project):
     """An entry of the baseline or of a debt file: ("trigger", (class, path, line text)) of riskCensus, or ("probe",
-    "<class> <METHOD> <pattern>") and ("probe", "<class> handler <exception>") of riskProbes."""
+    "<class> <METHOD> <pattern>") and ("probe", "<class> handler <controller class>") of riskProbes."""
     parts = line.split()
     if len(parts) < 3:
         raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")

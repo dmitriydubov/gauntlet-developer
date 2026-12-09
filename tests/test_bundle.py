@@ -705,7 +705,7 @@ class RevisionMarks(unittest.TestCase):
                        "`./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`",
                        "`python3 gauntlet/tools/risk_map.py --baseline`", "`build/gauntlet/risk/risk-debt.txt`",
                        "`build/gauntlet/risk/probe/report/risk-debt.txt`", "без номера, пробелы сжаты",
-                       "`risk-infra-errors handler <исключение>`", "гейты красные только вне списка",
+                       "`risk-infra-errors handler <контроллер>`", "гейты красные только вне списка",
                        "«долг (базовый список)»", "при `scope=changed` список не читается",
                        "Запуск `--baseline` guard отклоняет всем агентам",
                        "`riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`",

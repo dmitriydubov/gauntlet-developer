@@ -65,7 +65,7 @@ class RiskCatalogue(unittest.TestCase):
                        "при `scope=all` — весь код и красные только вне базового списка "
                        "`gauntlet/config/risk-baseline.txt` (файл владельца)",
                        "Строка списка — класс, путь и текст строки триггера без номера",
-                       "у пробы — класс, метод и путь или `risk-infra-errors handler <исключение>`",
+                       "у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`",
                        "Список пишет владелец: `python3 gauntlet/tools/risk_map.py --baseline` после "
                        "`riskCensus riskProbes` при `scope=all`", "закрытые и исчезнувшие записи гейты называют"):
             self.assertIn(needle, flat)

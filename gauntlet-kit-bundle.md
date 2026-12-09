@@ -69,17 +69,17 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (37790 байт)
+- `gauntlet/INSTALL.md` (37854 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (219874 байт)
-- `gauntlet/REFACTOR.md` (7296 байт)
+- `gauntlet/README.md` (220011 байт)
+- `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48330 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (27168 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (27313 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5634 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -132,7 +132,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
 - `gauntlet/risk/probe/Json.java` (7877 байт)
 - `gauntlet/risk/probe/Prober.java` (14572 байт)
-- `gauntlet/risk/probe/Report.java` (10564 байт)
+- `gauntlet/risk/probe/Report.java` (10572 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (3853 байт)
 - `gauntlet/risk/probe/Shapes.java` (20856 байт)
@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (118780 байт)
+- `gauntlet/tools/risk_map.py` (119332 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -1829,7 +1829,7 @@ jobs:
 Инструкция для Claude Code: выполняется в первой сессии по запросу «выполни gauntlet/INSTALL.md».
 Цель сессии: после неё `./gradlew gauntlet` зелёный на **текущем** коде, правила ежедневной работы
 `gauntlet/RULES.md` заполнены, хуки, роли и `CODEOWNERS` подключены, PR открыт. Бизнес-код и существующие тесты не
-менять: всё, что найдено про старый код, идёт в отчёт. Проект на наборе 4.x — сначала раздел «Переход с 4.x» в конце.
+менять: всё, что найдено про старый код, идёт в отчёт. Проект с установленным набором (4.x или 5.0) — сначала раздел «Обновление набора» в конце.
 
 Порядок важен: хуки становятся активны в момент появления `.claude/settings.json` (шаг 7) в режиме `refactor`
 (`GAUNTLET_MODE=refactor`) — тогда `gauntlet/` для агентов доступен только на чтение. В ежедневном режиме хуки
@@ -2084,7 +2084,7 @@ Owners» (`gauntlet/README.md`, раздел 5).
 PR установки проверки `gauntlet kit unchanged` не показывает: в основной ветке ещё нет её workflow. Каждый
 следующий PR обновления набора на ней красный — так задумано: человек читает список файлов и мержит сам.
 
-## Переход с 4.x
+## Обновление набора
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
 - **Шаг 0 — владелец.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
@@ -2370,7 +2370,7 @@ gauntlet/
                           turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
                           kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
-                          трёхсторонним слиянием; INSTALL.md, «Переход с 4.x»), risk_map.py (Python 3 и git — карта
+                          трёхсторонним слиянием; INSTALL.md, «Обновление набора»), risk_map.py (Python 3 и git — карта
                           рисков диффа, перепись riskCensus и метрика; risks.md)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
@@ -2523,7 +2523,8 @@ gauntlet/tools/risk_map.py --baseline-prune` после того же прого
 которое проба выполнить не может (`consumes` без JSON).
 Отчёт для PR — `build/gauntlet/risk/probe/report/probes.md`.
 
-Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` считает долю классов
+Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` (в монорепозитории —
+из корня с `--module <модуль>`) считает долю классов
 финальной карты, закрытых уже на первом push тестом с меткой или отказом с причиной: строка «Закрыто до ревью, по
 меткам и отказам: X из Y классов карты (Z %)» идёт в описание PR. Метрика статическая: тесты не запускаются, тест с
 меткой засчитывается по наличию; выполняет ли он строку триггера, проверяет `riskCensus` на финальной голове.
@@ -2675,8 +2676,8 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 4. Прочитайте отчёт (исключения для старого кода, рёбра архитектуры против направления) — merge.
 5. Настройте то, что может только владелец (отчёт PR установки перечисляет): защиту основной ветки (раздел 5) и две
    облачные среды — основную без `GAUNTLET_MODE` и `<repo> refactor` с `GAUNTLET_MODE=refactor`; в обеих
-   `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство. Проект на наборе 4.x —
-   `gauntlet/INSTALL.md`, раздел «Переход с 4.x».
+   `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство. Обновление установленного набора —
+   `gauntlet/INSTALL.md`, раздел «Обновление набора».
 
 Дальше — раздел 1. Полезно завести две закладки с готовым промптом:
 `https://claude.ai/code?repositories=<owner>/<repo>&prompt=...` (параметры `prompt` и `repositories`).
@@ -3662,9 +3663,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    выживших «до» — `./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите (в фоне) или отчёт PIT ночного
    прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из
    `build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета (`mutatedClass`).
-4. Долг рисков — `python3 gauntlet/tools/risk_map.py --all` (триггеры классов `gauntlet/risks.md` во всём коде) и
-   `riskCensus` с `riskProbes` при `scope=all` из того же прогона: незакрытые триггеры и находки проб. Записи базового
-   списка `gauntlet/config/risk-baseline.txt` — тот же долг: гейты не красные на них, но печатают их.
+4. Долг рисков — `python3 gauntlet/tools/risk_map.py --all` (в монорепозитории — из корня с `--module <модуль>` для
+   каждой сборки; триггеры классов `gauntlet/risks.md` во всём коде) и `riskCensus` с `riskProbes` при `scope=all` из
+   того же прогона: незакрытые триггеры и находки проб. Записи базового списка `gauntlet/config/risk-baseline.txt` —
+   тот же долг (у модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): гейты не красные на них, но печатают их.
 
 Составь список нарушений: гейт или класс риска, файл, правило, число.
 
@@ -6192,7 +6194,8 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 - `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение владельца)`.
 После параметров вложи в промпт раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`): классы
 `gauntlet/risks.md`, которые создаст шаг, — строки затрагиваемых файлов в выводе `python3 gauntlet/tools/risk_map.py
---all` и триггеры, которые появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
+--all` (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки) и триггеры, которые
+появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
 `@Tag("risk-<класс>")` или «не применимо» с причиной; отдельной строкой — классы без следа в коде. Сессия закрывает
 раздел по `gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`.
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
@@ -28463,8 +28466,8 @@ final class Report {
     }
 
     /**
-     * The riskProbes entries of the owner's baseline, {entry, line} each, and the owner's command that writes the list
-     * anew; the map gives them at scope=all only.
+     * The riskProbes entries of the owner's baseline, {entry, line} each, and the owner's command that drops closed or
+     * gone entries; the map gives them at scope=all only.
      */
     void baseline(String file, String command, Collection<?> entries) {
         baselineFile = file;
@@ -28547,7 +28550,7 @@ final class Report {
         baseline.forEach((entry, place) -> {
             if (!found.contains(entry)) {
                 lines.add("riskProbes: warning - " + place + " names no finding of this run (" + entry + "): closed or "
-                        + "gone - the owner writes the list anew with " + baselineCommand);
+                        + "gone - the owner drops closed entries with " + baselineCommand);
             }
         });
         return lines;
@@ -47403,6 +47406,10 @@ class Project:
         """The owner's command that writes the baseline of this build, run from the repository root."""
         return "python3 gauntlet/tools/risk_map.py --baseline" + (f" --module {self.module}" if self.module else "")
 
+    def prune_command(self):
+        """The owner's command that drops closed or gone entries of this build's baseline, run from the repository root."""
+        return "python3 gauntlet/tools/risk_map.py --baseline-prune" + (f" --module {self.module}" if self.module else "")
+
     def rel(self, path):
         """A path of the repository relative to the build."""
         return path[len(self.module) + 1:] if self.module else path
@@ -48953,7 +48960,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     if not checked:
         print_waivers(waivers, triggers)
         if baseline is not None:
-            print_baseline(shown, project.baseline_command(), baseline, rows, stale)
+            print_baseline(shown, project.prune_command(), baseline, rows, stale)
         print(f"riskCensus: nothing to check ({where})")
         empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
         write_report(args.report, empty + outside_the_census(unchecked) + note)
@@ -48963,7 +48970,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
     print_waivers(waivers, triggers)
     if baseline is not None:
-        print_baseline(shown, project.baseline_command(), baseline, rows, stale)
+        print_baseline(shown, project.prune_command(), baseline, rows, stale)
     triggers = checked
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
@@ -48984,8 +48991,12 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
               (f"; закрытие (gauntlet/risks.md): {hint}" if hint else ""))
     if args.all:
-        print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: "
-              f"{project.baseline_command()} after {RUN_ALL} (gauntlet/risks.md)")
+        if not baseline:
+            print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: "
+                  f"{project.baseline_command()} after {RUN_ALL} (gauntlet/risks.md)")
+        else:
+            print(f"riskCensus: triggers outside {shown} are new debt: close each with a tagged test or a waiver with a "
+                  f"reason; adding a trigger to the baseline is the owner's decision (gauntlet/risks.md)")
     return 1
 
 
@@ -49084,14 +49095,14 @@ def apply_baseline(rows, entries, shown):
 
 def print_baseline(shown, command, entries, rows, stale):
     """The size of the baseline and each trigger entry that names no open trigger of the map; command - the owner's
-    command that writes the list anew."""
+    command that drops closed or gone entries."""
     probes = sum(1 for e in entries if e["kind"] == "probe")
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
     print(f"riskCensus: baseline {shown} - {len(entries)} entries ({len(entries) - probes} triggers, {probes} of "
           f"riskProbes): {debt} open triggers of the map in it, {len(stale)} closed or gone")
     for e in stale:
         print(f"riskCensus: warning - {shown}:{e['line']} names no open trigger of the map ({entry_text(e['kind'], e['key'])})"
-              f": closed or gone - the owner writes the list anew with {command}")
+              f": closed or gone - the owner drops closed entries with {command}")
 
 
 def head_of(project):
@@ -49357,7 +49368,7 @@ def run_map(args, project):
     where = "all the code" if args.all else f"changed since {base[:12]}"
     probe["baseline"] = [{"entry": e["key"], "line": e["line"]} for e in baseline or [] if e["kind"] == "probe"]
     probe["baselineFile"] = project.baseline_name() if baseline is not None else None
-    probe["baselineCommand"] = project.baseline_command() if baseline is not None else None
+    probe["baselineCommand"] = project.prune_command() if baseline is not None else None
     out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
     write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
                      "head": head_of(project), "triggers": triggers, "probe": probe, "off": off})

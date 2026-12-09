@@ -104,14 +104,14 @@
    workflow — в `gauntlet/ci/`. Оттуда их ставит `install.sh` и сливает с вашими файлами. Корневой `CLAUDE.md`
    бандла не копируется: подключение `@gauntlet/RULES.md` добавит `install.sh`; ревизию и SHA-256 бандла он запишет в
    `.claude/.gauntlet-manifest.json` для будущих обновлений. Если `gauntlet/` уже есть, команды
-   ничего не меняют: это обновление (`gauntlet/INSTALL.md`, раздел «Переход с 4.x»).
+   ничего не меняют: это обновление (`gauntlet/INSTALL.md`, раздел «Обновление набора»).
 
    ```bash
    BUNDLE=~/Downloads/gauntlet-kit-bundle.md    # путь к сохранённому бандлу
    (
      set -eu
      if [ -e gauntlet ] || [ -L gauntlet ]; then
-       echo "gauntlet/ already exists: this is an upgrade (gauntlet/INSTALL.md, Переход с 4.x); nothing was changed" >&2
+       echo "gauntlet/ already exists: this is an upgrade (gauntlet/INSTALL.md, Обновление набора); nothing was changed" >&2
        exit 1
      fi
      kit=$(mktemp -d)
@@ -178,7 +178,7 @@
 ## Ревизии
 
 - **5.1.0 (2026-12-08)** — контур инженерных рисков по контракту ревизии (`docs/drafts/kit-5.1.0/contract.md`,
-  редакция 8): каталог 12 классов риска `gauntlet/risks.md` с идентификаторами-метками тестов; карта триггеров диффа
+  редакция 9): каталог 12 классов риска `gauntlet/risks.md` с идентификаторами-метками тестов; карта триггеров диффа
   `gauntlet/tools/risk_map.py`; в `gauntletFast` — гейт `riskCensus` (каждый триггер семи классов закрыт прошедшим
   тестом с меткой, который выполнил его строку, или отказом «не применимо» с причиной; `ORDER BY` с немонотонным
   последним ключом — только правкой кода или отказом; остальные пять классов — в карте, карточке и вердикте ревьюера)

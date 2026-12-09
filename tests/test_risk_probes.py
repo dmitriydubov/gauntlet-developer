@@ -904,8 +904,8 @@ class ProbesOfAService(GradleCase):
         self.assertRegex(r.out, r"riskProbes: OK - 2 endpoint\(s\), \d+ request\(s\); \d+ finding\(s\), each in the "
                                 r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")
         self.assertRegex(r.out, r"(?m)^riskProbes: warning - gauntlet/config/risk-baseline\.txt:\d+ names no finding of "
-                                r"this run \(risk-storage POST /api/gone\): closed or gone - the owner writes the list "
-                                r"anew with python3 gauntlet/tools/risk_map\.py --baseline$")
+                                r"this run \(risk-storage POST /api/gone\): closed or gone - the owner drops closed "
+                                r"entries with python3 gauntlet/tools/risk_map\.py --baseline-prune$")
         self.assertIn(f"  in the baseline ({BASELINE}:", r.out)
         self.assertRegex(r.out, r"riskCensus: OK - 0 of (\d+) triggers in \d+ classes closed, 0 by a waiver, \1 in the "
                                 r"baseline gauntlet/config/risk-baseline\.txt \(all the code\)")

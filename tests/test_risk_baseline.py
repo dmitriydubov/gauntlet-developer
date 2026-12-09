@@ -93,6 +93,22 @@ class TheCensusOverAllTheCode(BaselineCase):
                       "(all the code)", r.stdout)
         self.assertIn(f"  risk-time {PATH}:26 Instant.now( - нет прошедшего теста с меткой risk-time", r.stdout)
         self.assertNotIn(f"  risk-time {PATH}:{NOW} ", r.stdout)
+        # contract 20.4: with a non-empty baseline, open triggers outside it are new debt; no --baseline hint
+        self.assertNotIn("the debt of the old code goes into the owner's baseline", r.stdout)
+        self.assertNotIn("--baseline", r.stdout)
+        self.assertIn(f"riskCensus: triggers outside {BASELINE} are new debt: close each with a tagged test or a "
+                      "waiver with a reason; adding a trigger to the baseline is the owner's decision "
+                      "(gauntlet/risks.md)", r.stdout)
+
+    def test_an_empty_baseline_file_still_prints_the_initial_baseline_hint(self):
+        # contract 20.4: the --baseline hint stays while the list has no entries (including the kit's empty template)
+        kit.write(os.path.join(self.repo.dir, BASELINE), kit.read(os.path.join(kit.kit(), BASELINE)))
+        r = self.census_all()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("riskCensus: the debt of the old code goes into the owner's baseline "
+                      f"{BASELINE}: python3 gauntlet/tools/risk_map.py --baseline after ./gradlew riskCensus riskProbes "
+                      "-Pgauntlet.scope=all --continue (gauntlet/risks.md)", r.stdout)
+        self.assertNotIn("are new debt", r.stdout)
 
     def test_a_shift_of_lines_keeps_the_match(self):
         self.owner_writes_the_baseline()
@@ -140,7 +156,7 @@ class TheCensusOverAllTheCode(BaselineCase):
                       "the map in it, 2 closed or gone", r.stdout)
         self.assertRegex(r.stdout, re.escape(f"riskCensus: warning - {BASELINE}:") + r"\d+" + re.escape(
             f" names no open trigger of the map (risk-atomicity {PATH} public void keep(Stamp stamp) {{): closed or "
-            "gone - the owner writes the list anew with python3 gauntlet/tools/risk_map.py --baseline"))
+            "gone - the owner drops closed entries with python3 gauntlet/tools/risk_map.py --baseline-prune"))
         self.assertRegex(r.stdout, re.escape(f"riskCensus: warning - {BASELINE}:") + r"\d+" + re.escape(
             f" names no open trigger of the map (risk-time {PATH} {NOW_TEXT})"))
 
@@ -251,11 +267,11 @@ class TheOwnerWritesTheList(BaselineCase):
         r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertRegex(r.stdout, r"riskCensus: warning - gauntlet/config/core/risk-baseline\.txt:\d+ names no open "
-                                   r"trigger .+ - the owner writes the list anew with python3 "
-                                   r"gauntlet/tools/risk_map\.py --baseline --module core\n")
+                                   r"trigger .+ - the owner drops closed entries with python3 "
+                                   r"gauntlet/tools/risk_map\.py --baseline-prune --module core\n")
         r, data = repo.map("--all")
         self.assertEqual(data["probe"]["baselineCommand"],
-                         "python3 gauntlet/tools/risk_map.py --baseline --module core")
+                         "python3 gauntlet/tools/risk_map.py --baseline-prune --module core")
         # --baseline-prune names the build the same way, and drops the entry of the module's list that names nothing
         r, _ = repo.map("--baseline-prune", cwd=self.tmp2)
         self.assertEqual(r.returncode, 2, r.stdout)
@@ -403,7 +419,7 @@ class TheProbePartOfTheMap(BaselineCase):
                                                      {"entry": "risk-infra-errors handler com.example.service.StampController",
                                                       "line": 4}])
         self.assertEqual(data["probe"]["baselineFile"], BASELINE)
-        self.assertEqual(data["probe"]["baselineCommand"], "python3 gauntlet/tools/risk_map.py --baseline")
+        self.assertEqual(data["probe"]["baselineCommand"], "python3 gauntlet/tools/risk_map.py --baseline-prune")
         self.assertEqual(data["head"], self.repo.git("rev-parse", "HEAD"))
         self.assertEqual([t["text"] for t in data["triggers"] if t["line"] == NOW], [NOW_TEXT])
         r, data = self.repo.map("--base", self.base)

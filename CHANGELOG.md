@@ -5,8 +5,8 @@
 
 ## Ревизия 5.1.0 — 2026-12-08
 
-Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 8: решения по ретроспективе — раздел 15, правки перед
-раскаткой — разделы 16 и 17, правки по ревью PR #35 — разделы 18 и 19): контур инженерных рисков. Гейты 5.0 проверяют
+Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 9: решения по ретроспективе — раздел 15, правки перед
+раскаткой — разделы 16 и 17, правки по ревью PR #35 и сверке — разделы 18–20): контур инженерных рисков. Гейты 5.0 проверяют
 структуру и силу написанных тестов; край, которого нет ни в ТЗ, ни в коде (сумма длиннее колонки, «первая» строка при
 равном времени, таймаут блокировки → 500), они не видят. Ревизия делает такие края видимыми и проверяемыми.
 
@@ -299,6 +299,17 @@
   `core/build/`»). Теперь в предложенных командах пути `--out`, `--report` и `--declarations` (в обеих формах опции)
   переписываются внутрь `<модуль>/build/` (для корневой сборки — в `build/`), и предложенная команда выполняется из
   корня без правок.
+- **«Обновление набора», `--module` в документах, `--baseline-prune` в предупреждениях и подсказка переписи
+  (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/REFACTOR.md`, `gauntlet/adapters/antigravity/coordinator.md`,
+  `gauntlet/tools/risk_map.py`, `gauntlet/risk/probe/Report.java`, `README.md`, `gauntlet-method-universal.md`;
+  контракт, раздел 20.4):** раздел «Переход с 4.x» в `INSTALL.md` переименован в «Обновление набора» (охватывает 4.x и
+  5.0), обновлены все ссылки на него, включая текст `echo` блока установки в `README.md`; шаг 18.10 в
+  `gauntlet/README.md` не дублируется. В `REFACTOR.md` добавлены `--module <модуль>` и путь списка модуля
+  `gauntlet/config/<модуль>/risk-baseline.txt`, в `coordinator.md` и абзац метрики `gauntlet/README.md` —
+  `--module <модуль>`. Предупреждения `riskCensus` и `riskProbes` о закрытых и исчезнувших записях базового списка
+  называют `--baseline-prune` (с `--module <модуль>` у модуля). Подсказка переписи при `scope=all` про `--baseline`
+  выводится только пока в списке нет записей; при непустом списке открытые триггеры вне него названы новым долгом
+  (тест с меткой или отказ с причиной; запись в список — решение владельца). Номер редакции контракта поднят до 9.
 
 ### Размеры затронутых файлов бандла
 
@@ -306,12 +317,12 @@
 |---|---:|---:|
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
-| `gauntlet/INSTALL.md` | 37214 | 37790 |
+| `gauntlet/INSTALL.md` | 37214 | 37854 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 219874 |
-| `gauntlet/REFACTOR.md` | 5823 | 7296 |
+| `gauntlet/README.md` | 206562 | 220011 |
+| `gauntlet/REFACTOR.md` | 5823 | 7489 |
 | `gauntlet/RULES.md` | 7188 | 9172 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27168 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27313 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23995 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14069 |
@@ -331,7 +342,7 @@
 | `gauntlet/risk/probe/HandlerProbe.java` | — | 9953 |
 | `gauntlet/risk/probe/Json.java` | — | 7877 |
 | `gauntlet/risk/probe/Prober.java` | — | 14572 |
-| `gauntlet/risk/probe/Report.java` | — | 10564 |
+| `gauntlet/risk/probe/Report.java` | — | 10572 |
 | `gauntlet/risk/probe/RequestThreads.java` | — | 3049 |
 | `gauntlet/risk/probe/RiskProbes.java` | — | 3853 |
 | `gauntlet/risk/probe/Shapes.java` | — | 20856 |
@@ -340,7 +351,7 @@
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/kit_update.py` | 19065 | 22391 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 118780 |
+| `gauntlet/tools/risk_map.py` | — | 119332 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

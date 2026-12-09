@@ -742,7 +742,9 @@ class AgyHooksTests(unittest.TestCase):
         coordinator = " ".join(kit.read(os.path.join(adapter, "coordinator.md")).split())
         prompt = coordinator.split("## 4. Промпт сессии задачи", 1)[1].split(" ## ", 1)[0]
         for needle in ("раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`)",
-                       "`python3 gauntlet/tools/risk_map.py --all`", '`@Tag("risk-<класс>")`',
+                       "`python3 gauntlet/tools/risk_map.py --all`",
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки)",
+                       '`@Tag("risk-<класс>")`',
                        "«не применимо» с причиной", "классы без следа в коде",
                        "`gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`"):
             self.assertIn(needle, prompt)

@@ -1594,6 +1594,7 @@ class ReadmeInstallSteps(unittest.TestCase):
         r = self.run_steps()
         self.assertNotEqual(r.code, 0, r)
         self.assertIn("gauntlet/ already exists", r.out)
+        self.assertIn("gauntlet/INSTALL.md, Обновление набора", r.out)
         after = {os.path.relpath(os.path.join(d, n), self.root) for d, _, ns in os.walk(self.root) for n in ns}
         self.assertEqual(after, before)
         self.assertEqual(kit.read(os.path.join(self.root, "gauntlet", "RULES.md")), "# ours\n")

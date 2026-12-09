@@ -201,7 +201,7 @@ class BundleContainer(unittest.TestCase):
         # only where the way from 4.x describes it
         self.assertNotIn("gauntlet/CLAUDE.md", self.manifest)
         self.assertNotIn("claudeMdExcludes", json.loads(kit.read(self.files[".claude/settings.json"])))
-        upgrade = kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1].split("\n## ", 1)[0]
+        upgrade = kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Обновление набора\n", 1)[1].split("\n## ", 1)[0]
         allowed = {"gauntlet/INSTALL.md": [upgrade, "вне любого блока кода (строку `@gauntlet/CLAUDE.md` набора 4.x"],
                    "gauntlet/install.sh": ["a 4.x line @gauntlet/CLAUDE.md is replaced in place",
                                            'OLD, NEW = b"@gauntlet/CLAUDE.md", b"@gauntlet/RULES.md"',
@@ -403,12 +403,16 @@ class BundleContainer(unittest.TestCase):
                        "тесты и сценарии не ослабляются и не удаляются", "публичный контракт (HTTP, сообщения, схема БД)",
                        "остановись и опиши владельцу", "| Гейт | До | После |",
                        # 5.1, contract item 8: the risk debt of all the code and the order of the classes
-                       "`python3 gauntlet/tools/risk_map.py --all`", "`riskCensus` с `riskProbes` при `scope=all`",
+                       "`python3 gauntlet/tools/risk_map.py --all`",
+                       # contract 20.4: monorepo --module and module baseline path
+                       "(в монорепозитории — из корня с `--module <модуль>` для каждой сборки",
+                       "`riskCensus` с `riskProbes` при `scope=all`",
                        "гейт или класс риска", "тест с меткой на нынешнее поведение или отказ с причиной",
                        "находка пробы и край, который не закрыть без смены поведения, — владельцу по разделу 4",
                        "| Классы риска (незакрытые триггеры, находки проб) | | |",
                        # contract 16.1: the owner's baseline is debt too; a closed entry is named in the PR
                        "Записи базового списка `gauntlet/config/risk-baseline.txt` — тот же долг",
+                       "`gauntlet/config/<модуль>/risk-baseline.txt`",
                        "Закрытый триггер уходит из базового списка", "`warning - … closed or gone`",
                        # contract 17.3: the owner drops them with --baseline-prune, which adds no entry
                        "ты перечисляешь эти записи в PR, владелец удаляет их из списка "
@@ -427,7 +431,7 @@ class BundleContainer(unittest.TestCase):
                       kit.read(self.files["gauntlet/hooks/session_start.sh"]))
 
     def test_install_guide_names_the_5_0_steps_and_the_way_from_4_x(self):
-        # 5.0, contract item 9
+        # 5.0, contract item 9; 5.1, contract 20.4: the upgrade section is «Обновление набора» (covers 4.x and 5.0)
         text = kit.read(self.files["gauntlet/INSTALL.md"])
         step7 = re.sub(r"\s+", " ", text.split("\n## 7. ", 1)[1].split("\n## 8. ", 1)[0])
         for needle in ("`gauntlet/RULES.md`", "фактами проекта", "6 000 символов", "**Новый проект**", "`README.md` (пакеты, соглашения, HTTP API)",
@@ -439,12 +443,22 @@ class BundleContainer(unittest.TestCase):
         step8 = re.sub(r"\s+", " ", text.split("\n## 8. ", 1)[1].split("\n## ", 1)[0])
         for needle in ("облачные среды для владельца", "защита основной ветки для владельца", "«Require review from Code Owners»"):
             self.assertIn(needle, step8)
-        self.assertIn("\n## Переход с 4.x\n", text)
-        upgrade = re.sub(r"\s+", " ", text.split("\n## Переход с 4.x\n", 1)[1])
+        self.assertIn("\n## Обновление набора\n", text)
+        upgrade = re.sub(r"\s+", " ", text.split("\n## Обновление набора\n", 1)[1])
         for needle in ("проектные части прежнего `gauntlet/CLAUDE.md`", "перенеси в `gauntlet/RULES.md`",
                        "`CLAUDE.md` модулей не меняются", "остаются регрессией", "`@gauntlet/RULES.md`", "`CODEOWNERS`",
                        "Облачные среды"):
             self.assertIn(needle, upgrade)
+        # contract 20.4: every reference to the upgrade section uses «Обновление набора», none says «Переход с 4.x»
+        for rel, path in sorted(self.files.items()):
+            self.assertNotIn("Переход с 4.x", kit.read(path), rel)
+        self.assertNotIn("Переход с 4.x", kit.read(os.path.join(kit.REPO, "README.md")))
+        self.assertNotIn("Переход с 4.x", kit.read(kit.METHOD))
+        self.assertIn("раздел «Обновление набора»", kit.read(self.files["gauntlet/INSTALL.md"]))
+        self.assertIn("INSTALL.md, «Обновление набора»", kit.read(self.files["gauntlet/README.md"]))
+        self.assertIn("`gauntlet/INSTALL.md`, раздел «Обновление набора»", kit.read(self.files["gauntlet/README.md"]))
+        self.assertIn("`gauntlet/INSTALL.md`, раздел «Обновление набора»", kit.read(os.path.join(kit.REPO, "README.md")))
+        self.assertIn("INSTALL.md, «Обновление набора»", kit.read(kit.METHOD))
 
     # contract 18.10: a section of gauntlet/RULES.md by its number - after the file's name, before it, or as
     # «`RULES.md`, 5»; inside RULES.md - any section by its number
@@ -479,7 +493,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_the_way_from_4_x_starts_with_step_0_under_the_guard_of_4_22(self):
         # contract 14.3
-        upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Переход с 4.x\n", 1)[1])
+        upgrade = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/INSTALL.md"]).split("\n## Обновление набора\n", 1)[1])
         for needle in ("Шаг 0", "хуки 4.22 вызывают guard напрямую", "bash gauntlet/install.sh`", "из терминала",
                        "`GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`", "после шага 0", "в сессии `daily`",
                        "красный на `gauntlet kit unchanged`", "мержит владелец",
@@ -714,13 +728,15 @@ class RevisionMarks(unittest.TestCase):
                            "--metric --first", "«Закрыто до ревью, по меткам и отказам: X из Y классов карты (Z %)»"):
                 self.assertIn(needle, text, name)
         guide_risks = re.sub(r"\s+", " ", gates.split("### Контур рисков (5.1)\n", 1)[1].split("\n## ", 1)[0])
-        for needle in ("контрольное", "не 409 и не 503"):
+        for needle in ("контрольное", "не 409 и не 503",
+                       "`python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` "
+                       "(в монорепозитории — из корня с `--module <модуль>`)"):
             self.assertIn(needle, guide_risks)
         revision = re.sub(r"\s+", " ", self.readme.split("- **5.1.0 (2026-12-08)**", 1)[1].split("\n- **", 1)[0])
-        for needle in ("редакция 8", "`riskCensus`", "`riskProbes`", "18 из 18"):
+        for needle in ("редакция 9", "`riskCensus`", "`riskProbes`", "18 из 18"):
             self.assertIn(needle, revision)
         changelog = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.1.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
-        self.assertIn("(редакция 8", changelog.split("### Что изменилось", 1)[0])
+        self.assertIn("(редакция 9", changelog.split("### Что изменилось", 1)[0])
         self.assertIn("контракт, п. 11", changelog)
 
     def test_5_1_the_census_checks_seven_classes_in_every_document(self):

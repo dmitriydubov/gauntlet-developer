@@ -960,7 +960,7 @@ gauntlet/
                           turbo.py (Python 3, режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в CLI другого вендора, приёмка через report_check.py); kit_update.py (Python 3 и git,
                           5.0: обновление установленного набора — трёхстороннее слияние с прежним бандлом, запуск из
-                          нового бандла, INSTALL.md, «Переход с 4.x»);
+                          нового бандла, INSTALL.md, «Обновление набора»);
                           в Java-эталоне также tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java (SPI
                           пометодного сужения мутаций PIT)
   archtest/               ArchUnit-тест | import-linter контракты | dependency-cruiser config

@@ -407,8 +407,10 @@ class BundleContainer(unittest.TestCase):
                        # contract 16.1: the owner's baseline is debt too; a closed entry is named in the PR
                        "Записи базового списка `gauntlet/config/risk-baseline.txt` — тот же долг",
                        "Закрытый триггер уходит из базового списка", "`warning - … closed or gone`",
-                       "ты перечисляешь эти записи в PR, список переписывает владелец "
-                       "(`python3 gauntlet/tools/risk_map.py --baseline`)"):
+                       # contract 17.3: the owner drops them with --baseline-prune, which adds no entry
+                       "ты перечисляешь эти записи в PR, владелец удаляет их из списка "
+                       "(`python3 gauntlet/tools/risk_map.py --baseline-prune`, в монорепозитории — с `--module "
+                       "<модуль>`)"):
             self.assertIn(needle, flat)
         order = [flat.index(word) for word in ("1. Архитектура", "2. Классы риска", "3. Размер и сложность", "4. Дубли",
                                                "5. Выжившие мутанты", "6. Документация и имена")]
@@ -716,7 +718,10 @@ class RevisionMarks(unittest.TestCase):
                        "`build/gauntlet/risk/probe/report/risk-debt.txt`", "без номера, пробелы сжаты",
                        "`risk-infra-errors handler <контроллер>`", "гейты красные только вне списка",
                        "«долг (базовый список)»", "при `scope=changed` список не читается",
-                       "Запуск `--baseline` guard отклоняет всем агентам",
+                       "Запуск `--baseline` и `--baseline-prune` guard отклоняет всем агентам",
+                       # contract 17.3: the owner's command that only drops entries
+                       "`python3 gauntlet/tools/risk_map.py --baseline-prune`", "только удаляет записи",
+                       "и новых не добавляет", "записи пробы, пропущенной набором, остаются",
                        "`riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`",
                        "`riskCensus: baseline … - N entries …`", "`riskProbes: OK - …; F finding(s), each in the baseline …`",
                        "`warning - <файл>:<строка> names no open trigger`", "`no finding of this run`"):

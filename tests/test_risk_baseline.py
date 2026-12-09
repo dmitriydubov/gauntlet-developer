@@ -1,5 +1,5 @@
 """The baseline of the old code (5.1.0, contract 16.1): gauntlet/config/risk-baseline.txt, which the owner writes with
-risk_map.py --baseline from what a run over all the code left open. At scope=all riskCensus is red only on a trigger
+risk_map.py --baseline from what a run over all the code left open and prunes with --baseline-prune (contract 17.3). At scope=all riskCensus is red only on a trigger
 outside it, at scope=changed it is not read. The probe part of the map is here; riskProbes on a service, with the
 --baseline round trip through Gradle, is in test_risk_probes.ProbesOfAService."""
 import os
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 import kit
-from test_risk_census import KEEP, NOW, PATH, CensusCase, coverage
+from test_risk_census import KEEP, NOW, PATH, SETTINGS, CensusCase, coverage
 from test_risk_map import Repo, tool_constant
 
 BASELINE = "gauntlet/config/risk-baseline.txt"
@@ -34,6 +34,10 @@ class BaselineCase(CensusCase):
 
     def baseline(self, *args):
         r, _ = self.repo.map("--baseline", *args)
+        return r
+
+    def prune(self, *args):
+        r, _ = self.repo.map("--baseline-prune", *args)
         return r
 
     def listed(self):
@@ -252,16 +256,139 @@ class TheOwnerWritesTheList(BaselineCase):
         r, data = repo.map("--all")
         self.assertEqual(data["probe"]["baselineCommand"],
                          "python3 gauntlet/tools/risk_map.py --baseline --module core")
+        # --baseline-prune names the build the same way, and drops the entry of the module's list that names nothing
+        r, _ = repo.map("--baseline-prune", cwd=self.tmp2)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("  python3 gauntlet/tools/risk_map.py --baseline-prune --module core\n", r.stdout)
+        r, _ = repo.map("--baseline-prune", "--module", "core", cwd=self.tmp2)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"risk_map: drops gauntlet/config/core/risk-baseline\.txt:\d+ \(risk-race " +
+                         re.escape(PATH) + r" synchronized \(gone\) \{\) - closed or gone\n")
+        self.assertEqual(kit.read(os.path.join(self.tmp2, "gauntlet/config/core/risk-baseline.txt")), listed)
 
     def test_the_options_of_the_list(self):
         for args, message in ((["--baseline", "--all"], "--baseline writes the list from the debt files"),
                               (["--baseline", "--census"], "--baseline writes the list from the debt files"),
-                              (["--debt", "x"], "--debt goes with --baseline"),
+                              (["--baseline-prune", "--all"], "--baseline-prune judges the list by the debt files"),
+                              (["--baseline-prune", "--baseline"], "--baseline-prune judges the list by the debt files"),
+                              (["--debt", "x"], "--debt goes with --baseline or --baseline-prune"),
                               (["--basel"], "unrecognized arguments: --basel")):
             with self.subTest(args):
                 r, _ = self.repo.map(*args)
                 self.assertEqual(r.returncode, 2)
                 self.assertIn(message, r.stdout)
+
+
+class TheOwnerPrunesTheList(BaselineCase):
+    """Contract 17.3: --baseline-prune drops the entries that a run over all the code at this HEAD closed - by a tagged
+    test or a waiver - or no longer has in the map, and adds none; every other line of the file stays."""
+
+    def baseline_text(self):
+        return kit.read(os.path.join(self.repo.dir, BASELINE))
+
+    def line_of(self, entry):
+        return self.baseline_text().splitlines().index(entry) + 1
+
+    def test_a_closed_and_a_gone_entry_are_dropped_and_a_new_open_trigger_does_not_get_in(self):
+        self.owner_writes_the_baseline()
+        keep, now, ttl = (f"risk-atomicity\t{PATH}\tpublic void keep(Stamp stamp) {{", f"risk-time\t{PATH}\t{NOW_TEXT}",
+                          f"risk-time\t{PATH}\tstatic final java.time.Duration TTL = null;")
+        # the owner's note between the entries stays where it is
+        listed = self.baseline_text().replace(now + "\n", now + "\n# the owner's note\n")
+        kit.write(os.path.join(self.repo.dir, BASELINE), listed)
+        # keep() is closed by a tagged test, TTL is gone, later() is a new open trigger of risk-time
+        self.repo.write(PATH, kit.read(os.path.join(self.repo.dir, PATH)).replace(
+            "    static final java.time.Duration TTL = null;\n",
+            "    public Instant later() {\n        return Instant.now().plusSeconds(1);\n    }\n"))
+        self.repo.commit("keep closed, TTL gone, later() new")
+        self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
+        kit.write(self.xml, coverage({KEEP + 1: 2}))
+        self.assertEqual(self.census_all().returncode, 1)
+        lines = (self.line_of(keep), self.line_of(ttl))
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "risk_map: warning - no build/gauntlet/risk/probe/report/risk-debt.txt: riskProbes did "
+                                   "not run over all the code at this HEAD (left out of the run or failed before the "
+                                   "probe) - the entries of riskProbes stay\n"
+                                   f"risk_map: drops {BASELINE}:{lines[0]} (risk-atomicity {PATH} public void keep(Stamp "
+                                   "stamp) {) - closed or gone\n"
+                                   f"risk_map: drops {BASELINE}:{lines[1]} (risk-time {PATH} static final "
+                                   "java.time.Duration TTL = null;) - closed or gone\n"
+                                   f"risk_map: baseline {BASELINE} - 2 entries dropped, 1 kept "
+                                   f"(head {self.repo.git('rev-parse', 'HEAD')[:12]})\n")
+        self.assertEqual(self.baseline_text(), listed.replace(keep + "\n", "").replace(ttl + "\n", ""))
+        self.assertEqual(self.listed(), [now])
+        # once more: nothing left to drop, and the file is as it was
+        text = self.baseline_text()
+        r = self.prune()
+        self.assertIn(f"risk_map: baseline {BASELINE} - 0 entries dropped, 1 kept", r.stdout)
+        self.assertEqual(self.baseline_text(), text)
+
+    def test_the_entries_of_a_probe_that_did_not_run_stay_and_the_reason_is_printed(self):
+        self.owner_writes_the_baseline()
+        listed = self.baseline_text() + "risk-storage\tPOST\t/api/stamps\n"
+        kit.write(os.path.join(self.repo.dir, BASELINE), listed)
+        head = self.repo.git("rev-parse", "HEAD")
+        probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        kit.write(probe_debt, f"# riskProbes scope=all head={head} module=\n# riskProbes skipped - risk.probes=off in "
+                              "gauntlet/config/risks.properties - no web layer\n")
+        r = self.prune()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("risk_map: riskProbes skipped over all the code at this HEAD - risk.probes=off in "
+                      "gauntlet/config/risks.properties - no web layer: the entries of riskProbes stay\n", r.stdout)
+        self.assertIn(f"risk_map: baseline {BASELINE} - 0 entries dropped, 4 kept", r.stdout)
+        self.assertEqual(self.baseline_text(), listed)
+        # the probe ran and found the endpoint open: the entry stays
+        kit.write(probe_debt, f"# riskProbes scope=all head={head} module=\nrisk-storage\tPOST\t/api/stamps\n")
+        self.assertIn("0 entries dropped, 4 kept", self.prune().stdout)
+        self.assertEqual(self.baseline_text(), listed)
+        # the probe ran and found nothing: the entry goes
+        kit.write(probe_debt, f"# riskProbes scope=all head={head} module=\n")
+        r = self.prune()
+        self.assertIn(f"risk_map: drops {BASELINE}:{len(listed.splitlines())} (risk-storage POST /api/stamps) - closed "
+                      "or gone\n", r.stdout)
+        self.assertEqual(self.baseline_text(), listed.replace("risk-storage\tPOST\t/api/stamps\n", ""))
+
+    def test_the_entries_of_a_class_the_census_does_not_judge_stay(self):
+        self.owner_writes_the_baseline()
+        listed = self.baseline_text()
+        for settings in ("", "risk.risk-time.census=on\nrisk.risk-time.off=the clock is fixed\n"):
+            with self.subTest(settings=settings):
+                self.repo.write(SETTINGS, settings)
+                self.repo.commit("risk-time is not judged")
+                self.assertEqual(self.census_all().returncode, 0)
+                r = self.prune()
+                self.assertEqual(r.returncode, 0, r.stdout)
+                self.assertIn("risk_map: the entries of risk-time stay - the census does not check the class\n",
+                              r.stdout)
+                self.assertIn("0 entries dropped, 3 kept", r.stdout)
+                self.assertEqual(self.baseline_text(), listed)
+
+    def test_without_the_debt_of_the_census_at_this_head_the_list_stays(self):
+        r = self.prune()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn(f"risk_map: {BASELINE}: no such file - the owner writes it with python3 "
+                      "gauntlet/tools/risk_map.py --baseline", r.stdout)
+        listed = f"# the owner's list\nrisk-time\t{PATH}\tgone();\n"
+        kit.write(os.path.join(self.repo.dir, BASELINE), listed)
+        r = self.prune()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("risk-debt.txt: no such file - ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue "
+                      "first", r.stdout)
+        self.census_all()
+        self.repo.commit("later")
+        r = self.prune()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertRegex(r.stdout, r"risk_map: build/gauntlet/risk/risk-debt\.txt: written at \w{12}, HEAD is \w{12} - "
+                                   r"\./gradlew riskCensus riskProbes -Pgauntlet\.scope=all --continue first")
+        # a debt of riskProbes alone judges no trigger
+        probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        kit.write(probe_debt, f"# riskProbes scope=all head={self.repo.git('rev-parse', 'HEAD')} module=\n")
+        r = self.prune("--debt", probe_debt)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("risk_map: --debt: no debt of riskCensus over all the code at this HEAD - ./gradlew riskCensus "
+                      "riskProbes -Pgauntlet.scope=all --continue first", r.stdout)
+        self.assertEqual(self.baseline_text(), listed)
 
 
 class TheProbePartOfTheMap(BaselineCase):

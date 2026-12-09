@@ -257,6 +257,12 @@
   кодом 2 и ничего не пишет, если настоящий путь опции (после разрешения ссылок) лежит вне `build/` сборки; guard
   отказывает в тех же опциях любой роли, включая путь из переменной и встроенный код со скриптом. `build/` понимается
   буквально: при другом `layout.buildDirectory` сборка с гейтами риска останавливается с сообщением до первой задачи.
+- **Чистка базового списка (`gauntlet/tools/risk_map.py`, `gauntlet/hooks/guard.py`, `gauntlet/README.md`,
+  `gauntlet/REFACTOR.md`; контракт, разделы 17.3 и 19.5):** новая команда владельца `risk_map.py --baseline-prune
+  [--module <модуль>]` после прогона по всему коду при текущем HEAD удаляет из базового списка записи, которые прогон
+  закрыл тестом или отказом или не нашёл в карте, и не добавляет новых; комментарии и остальные строки файла не
+  меняются. Записи пробы, которую набор пропустил или которая не запускалась, остаются, команда печатает причину.
+  Без долга переписи при текущем HEAD — код 2, как у `--baseline`. Guard отказывает в команде всем агентам.
 
 ### Размеры затронутых файлов бандла
 
@@ -265,19 +271,19 @@
 | `.claude/agents/reviewer.md` | 17988 | 19203 |
 | `.claude/settings.json` | 4334 | 4533 |
 | `gauntlet/PROCESS.md` | 21593 | 21594 |
-| `gauntlet/README.md` | 206562 | 217989 |
-| `gauntlet/REFACTOR.md` | 5823 | 7222 |
+| `gauntlet/README.md` | 206562 | 218463 |
+| `gauntlet/REFACTOR.md` | 5823 | 7296 |
 | `gauntlet/RULES.md` | 7188 | 9055 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 26311 | 27142 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 6479 | 7789 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23885 | 23982 |
 | `gauntlet/config/gauntlet.properties` | 13578 | 14026 |
-| `gauntlet/config/risk-baseline.txt` | — | 838 |
+| `gauntlet/config/risk-baseline.txt` | — | 878 |
 | `gauntlet/config/risks.properties` | — | 2114 |
 | `gauntlet/gauntlet.gradle` | 24464 | 24807 |
 | `gauntlet/gradle/risks.gradle` | — | 25889 |
-| `gauntlet/hooks/guard.py` | 297357 | 303558 |
-| `gauntlet/hooks/selftest.py` | 298337 | 304160 |
+| `gauntlet/hooks/guard.py` | 297357 | 303652 |
+| `gauntlet/hooks/selftest.py` | 298337 | 304504 |
 | `gauntlet/hooks/stop_gate.py` | 116653 | 118472 |
 | `gauntlet/install.sh` | 35947 | 36019 |
 | `gauntlet/prompts/review.md` | 4376 | 6344 |
@@ -296,7 +302,7 @@
 | `gauntlet/templates/pr-body.md` | 1490 | 2072 |
 | `gauntlet/templates/task-card.md` | 2671 | 3888 |
 | `gauntlet/tools/prose_check.py` | 48288 | 48310 |
-| `gauntlet/tools/risk_map.py` | — | 104536 |
+| `gauntlet/tools/risk_map.py` | — | 108931 |
 
 ## Ревизия 5.0.0 — 2026-12-08
 

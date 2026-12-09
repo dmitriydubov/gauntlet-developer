@@ -565,8 +565,61 @@ class EveryClassHasAPositiveAndANegativeExample(Case):
                           ("OrderController.java", 7, "метод OrderController#get был в базе"),
                           ("schema.sql", 2, "таблица orders была в базе")])
 
+    def test_contract_of_a_deleted_controller_and_json_property_in_both_modes(self):
+        # contract 18.9 (the review of PR #35): the diff of a deleted file has no new lines, and the routes of a
+        # deleted controller did not reach risk-contract; @JsonProperty was found in the diff only (A15)
+        self.repo.java("StampController", """
+            @org.springframework.web.bind.annotation.RestController
+            class StampController {
+                @org.springframework.web.bind.annotation.GetMapping("/stamps")
+                String list() {
+                    return "[]";
+                }
+
+                @org.springframework.web.bind.annotation.PostMapping("/stamps")
+                String add(String body) {
+                    return body;
+                }
+
+                String helper() {
+                    return "";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.base = self.repo.commit("a controller")
+        os.remove(os.path.join(self.repo.dir, "src/main/java/com/example/app/web/StampController.java"))
+        self.repo.java("Dto", """
+            record Dto(@com.fasterxml.jackson.annotation.JsonProperty("customer_id") String customerId) {
+            }
+            """)
+        controller = "src/main/java/com/example/app/web/StampController.java"
+        # the path and the line of the base: the annotation of each mapped method, not the helper
+        self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in self.change("risk-contract")],
+                         [("src/main/java/com/example/app/Dto.java", 3, "@JsonProperty"),
+                          (controller, 5, "маршрут удалён: StampController#list"),
+                          (controller, 10, "маршрут удалён: StampController#add")])
+        r, data = self.repo.map("--all")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-contract")],
+                         [("src/main/java/com/example/app/Dto.java", 3, "@JsonProperty")])
+
 
 class WhatTheMapLooksAt(Case):
+
+    def test_a_path_with_a_blank_or_a_quote_in_the_diff(self):
+        # contract 18.9 (A10 of the review of PR #35): git ends the +++ line of a path with a blank with a tab and
+        # writes a path with a quote in quotes; at scope=changed the change of such a file was lost
+        for folder in ("Release 1", 'q"x', "Миграции"):
+            with self.subTest(folder=folder):
+                path = f"src/main/resources/db/{folder}/v1.sql"
+                self.repo.write(path, "CREATE TABLE a (id BIGINT);\n")
+                self.base = self.repo.commit("base")
+                self.repo.write(path, "CREATE TABLE a (id BIGINT);\nALTER TABLE a ADD COLUMN c VARCHAR(20);\n")
+                self.assertEqual([(t["path"], t["line"], t["trigger"]) for t in self.change("risk-storage")],
+                                 [(path, 2, "VARCHAR(20)")])
+                r, data = self.repo.map("--all")
+                self.assertIn((path, 2, "VARCHAR(20)"),
+                              [(t["path"], t["line"], t["trigger"]) for t in triggers(data, "risk-storage")])
 
     def test_only_the_changed_lines_of_a_changed_file(self):
         self.repo.java("Clocks", """

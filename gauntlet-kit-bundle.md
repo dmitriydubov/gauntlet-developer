@@ -170,7 +170,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (114645 байт)
+- `gauntlet/tools/risk_map.py` (117219 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -47375,6 +47375,30 @@ def merge_base(project, ref, head="HEAD"):
     return mb.strip()
 
 
+# the C escapes of a path git quotes (one with a quote, a backslash or a control character)
+GIT_ESCAPES = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v", "f": "\f", "r": "\r", '"': '"', "\\": "\\"}
+
+
+def diff_path(field):
+    """The path of a ---/+++ line of a diff as git writes it: after a path with a blank git puts a tab, and a path with
+    a quote, a backslash or a control character it writes in quotes with C escapes (octal for bytes)."""
+    field = field[:-1] if field.endswith("\t") else field
+    if not (len(field) > 1 and field.startswith('"') and field.endswith('"')):
+        return field
+    out, raw, i = bytearray(), field[1:-1], 0
+    while i < len(raw):
+        if raw[i] == "\\" and re.fullmatch(r"[0-7]{3}", raw[i + 1:i + 4]):
+            out.append(int(raw[i + 1:i + 4], 8))
+            i += 4
+        elif raw[i] == "\\" and i + 1 < len(raw):
+            out += GIT_ESCAPES.get(raw[i + 1], raw[i + 1]).encode("utf-8")
+            i += 2
+        else:
+            out += raw[i].encode("utf-8")
+            i += 1
+    return out.decode("utf-8", "replace")
+
+
 def changed_lines(project, base, head=None):
     """{build-relative path: (added lines, [(deleted old line, its place in the new file)], old path or None)}.
     Deleted lines are listed for hunks that only delete: a replaced line is an added line already."""
@@ -47395,7 +47419,7 @@ def changed_lines(project, base, head=None):
     current = None
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            path = line[4:]
+            path = diff_path(line[4:])
             current = path[2:] if path.startswith("b/") else None
             if current is not None:
                 result.setdefault(current, (set(), [], olds.get(current)))
@@ -47416,6 +47440,16 @@ def changed_lines(project, base, head=None):
                 result[path] = (set(range(1, text.count("\n") + 2)), [], None)
     return {p.rel(path): v for path, v in result.items() if (not p.module or path.startswith(p.module + "/"))
             and scanned(p.rel(path))}
+
+
+def deleted_java(project, base, head=None):
+    """The build-relative paths of the Java files the change deletes; a renamed file is not deleted."""
+    p = project
+    rng = [base, head] if head else [base]
+    out = git(p.root, "diff", "-M", "-z", "--name-only", "--diff-filter=D", "--no-ext-diff", *rng, "--",
+              p.repo_path(JAVA_ROOT.rstrip("/"))) or ""
+    return sorted(p.rel(path) for path in out.split("\0") if path and (not p.module or path.startswith(p.module + "/"))
+                  and scanned(p.rel(path)))
 
 
 # ------------------------------------------------------------------------------------------------ Java model
@@ -48141,6 +48175,9 @@ def scan_java(rel, jf, ctx):
                 continue
             kind, method = code_kind(jf, line)
             found.append(trigger(cls, rel, line, f"risks.properties: {source}", kind, method))
+    for m in re.finditer(annotation("JsonProperty"), jf.masked):
+        if not jf.is_import(jf.line(m.start())):
+            found.append(trigger("risk-contract", rel, jf.line(m.start()), "@JsonProperty", DECL))
     found += method_triggers(rel, jf)
     found += request_field_triggers(rel, jf, ctx)
     found += volume_triggers(rel, jf)
@@ -48300,17 +48337,17 @@ def scan_resource(rel, text, ctx):
 
 def contract_triggers(project, tree, base, changes, java_files, ctx):
     """risk-contract: a change to what was already in the base - a controller method, a request or response type of
-    the web package, a column of an existing table - and any @JsonProperty."""
+    the web package, a column of an existing table - and each route of a controller file the change deletes, at its
+    path and line in the base. @JsonProperty is found with the other triggers of a Java file (scan_java)."""
     found = []
     base_tree = Tree(project, base)
     web_packages = {jf.package for jf in java_files.values() if ctx["controller"].search(jf.masked)}
+    for rel in deleted_java(project, base, tree.commit):
+        found += deleted_routes(rel, base_tree.read(rel), ctx)
     for rel, (added, deleted, old) in sorted(changes.items()):
         jf = java_files.get(rel)
         if jf is None:
             continue
-        for line in sorted(added):
-            if line <= len(jf.masked_lines) and re.search(annotation("JsonProperty"), jf.masked_lines[line - 1]):
-                found.append(trigger("risk-contract", rel, line, "@JsonProperty", DECL))
         if jf.package not in web_packages:
             continue
         before = base_tree.read(project.rel(old) if old else rel)
@@ -48413,6 +48450,23 @@ def build_map(project, base=None, head=None, everything=False):
     ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
     return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
+
+
+def deleted_routes(rel, before, ctx):
+    """risk-contract of a deleted Java file: each mapped method of a controller it held in the base - the route is
+    gone for the clients that call it."""
+    if before is None:
+        return []
+    bf = JavaFile(before)
+    found = []
+    for t in bf.types:
+        if t["annotation_type"] or not ctx["controller"].search(t["header"]):
+            continue
+        for m in bf.methods:
+            if m["type"] is t and ctx["mapping"].search(m.get("header", "")):
+                found.append(trigger("risk-contract", rel, m["hline"], f"маршрут удалён: {t['simple']}#{m['name']}",
+                                     DECL))
+    return found
 
 
 def mark_overloads(found):

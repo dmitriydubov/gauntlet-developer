@@ -5705,4 +5705,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   вторая — подробности окружения (`scope`, `docker`, предупреждение о базе, `publicRepositories`), последняя — `written:`
   и `conversation:`. Тесты — `test_session_start_modes_and_status_lines` в `test_agy_hooks.py` и `AdapterModes` в
   `test_modes.py`.
+- **5.2.2. Разделение `project/GEMINI.md` (≤ 8 000 байт) и `refactor.md` (≤ 24 000 байт) (`contract.md`, п. 2 и 13.7).**
+  Корневой `GEMINI.md` грузится в каждую сессию `agy` (`always_on`, потолок 24 000 байт на файл и 20 000 токенов на все
+  правила). В `daily` 24-КБ файл с координатором, карточками и ролями расходует бюджет контекста на неиспользуемый
+  процесс и тянет модель к старым шагам. Теперь прежний текст перенесён без изменения правил в
+  `gauntlet/adapters/antigravity/refactor.md` (23 994 байт), а `project/GEMINI.md` (7 742 байт) держит только старт
+  сессии `daily`, чтение `gauntlet/RULES.md` (сам `RULES.md` не меняется по 13.7), явное старшинство раздела гейтов `agy`,
+  хуки и сбои Gemini 4, плюс одну строку перехода на `refactor.md` при `GAUNTLET_MODE=refactor`. Тесты —
+  `test_daily_gemini_md_budget_and_links_to_refactor_md` и перенос проверок полного процесса на `refactor.md` в
+  `test_agy_hooks.py` и `test_bundle.py`.
+
 

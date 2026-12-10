@@ -22,12 +22,29 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   `turbo.py`. Первая строка `.git/gauntlet-hook/agy-session-status.txt` — строго по режиму (`guard: off` при
   `GAUNTLET_GUARD=off`), вторая — подробности окружения (`scope`, `docker`, база, `publicRepositories`), последняя —
   `written: …; conversation: …`.
+- **Короткий `GEMINI.md` и `refactor.md` (`gauntlet/adapters/antigravity/project/GEMINI.md`,
+  `gauntlet/adapters/antigravity/refactor.md`, `coordinator.md`, `README.md`, роли `.agents/agents/*/agent.md`,
+  `gauntlet/README.md`; контракт, п. 2, 13.5, 13.7):** до правок корневой `GEMINI.md` весил 23 995 байт и задавал только
+  полный процесс `gauntlet/PROCESS.md`. Теперь полный текст перенесён без изменения правил в
+  `gauntlet/adapters/antigravity/refactor.md` (23 994 байт ≤ 24 000; 19 файлов адаптера, 113 в манифесте), а корневой
+  `project/GEMINI.md` сокращён до 7 742 байт (≤ 8 000): начало сессии `daily`, доказательство чтения `gauntlet/RULES.md`,
+  окружение, процесс `daily` с явным старшинством над `RULES.md` («Готово»), сжатый список сбоев `agy`/Gemini 4 и одна
+  строка перехода на `gauntlet/adapters/antigravity/refactor.md` в режиме `refactor`. Ссылки координатора, ролей
+  `specifier`/`hardener`/`reviewer`, `adapters/antigravity/README.md` и `gauntlet/README.md` переведены на `refactor.md`.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
 |---|---:|---:|
+| `gauntlet/README.md` | 220011 | 220043 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 49501 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4397 | 4429 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
+| `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 
 ## Ревизия 5.1.0 — 2026-12-08

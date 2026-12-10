@@ -691,15 +691,21 @@ class AgyHooksTests(unittest.TestCase):
                             prefixes.add(pfx)
         self.assertEqual(len(prefixes), 1, "all hooks.json loaders must share one identical prefix")
 
+        adapter_dir = os.path.dirname(project_dir)
         gemini_md = os.path.join(project_dir, "GEMINI.md")
-        self.assertLessEqual(os.path.getsize(gemini_md), 24_000)
+        refactor_md = os.path.join(adapter_dir, "refactor.md")
+        self.assertLessEqual(os.path.getsize(gemini_md), 8_000)
+        self.assertTrue(os.path.isfile(refactor_md), refactor_md)
+        self.assertLessEqual(os.path.getsize(refactor_md), 24_000)
         gemini_text = kit.read(gemini_md)
-        for phrase in ("write_file", "edit_file", "60 строк", "6 КБ", "30 строк", "3 КБ", "/tmp",
-                       "после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ"):
-            self.assertIn(phrase, gemini_text)
-        for stale in ("100 строк", "60–100 строк", "генерации вызова > 60 с", "после «Model unavailable» — до 30 строк"):
-            self.assertNotIn(stale, gemini_text)
-        coord_text = kit.read(os.path.join(os.path.dirname(project_dir), "coordinator.md"))
+        refactor_text = kit.read(refactor_md)
+        for doc_name, body in (("GEMINI.md", gemini_text), ("refactor.md", refactor_text)):
+            for phrase in ("write_file", "edit_file", "60 строк", "6 КБ", "30 строк", "3 КБ", "/tmp",
+                           "после любого обрыва («Model unavailable», `unexpected EOF`, «network issue») — до 30 строк и 3 КБ"):
+                self.assertIn(phrase, body, doc_name)
+            for stale in ("100 строк", "60–100 строк", "генерации вызова > 60 с", "после «Model unavailable» — до 30 строк"):
+                self.assertNotIn(stale, body, doc_name)
+        coord_text = kit.read(os.path.join(adapter_dir, "coordinator.md"))
         for phrase in ("4.20.3", "60 строк", "6 КБ", "/tmp", "3–5 пунктов", "send_message",
                        "2.15", "invoke_subagent", "--agent <агент карточки>",
                        "settings --repo ../step-<N>", "agy_card_check.py --reviewer",
@@ -709,12 +715,12 @@ class AgyHooksTests(unittest.TestCase):
         for stale in ("100 строк", "60–100 строк"):
             self.assertNotIn(stale, coord_text)
         self.assertNotIn('settings --repo "$PWD"', coord_text)
-        adapter_readme = kit.read(os.path.join(os.path.dirname(project_dir), "README.md"))
+        adapter_readme = kit.read(os.path.join(adapter_dir, "README.md"))
         for phrase in ("Проверка пути до модели", "attempt [0-9]+ failed|executor error",
                        "route -n get daily-cloudcode-pa.googleapis.com", "ip route get", "600 с", "60 строк", "6 КБ"):
             self.assertIn(phrase, adapter_readme)
         decisions_text = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
-        for doc_name, body in (("GEMINI.md", gemini_text), ("coordinator.md", coord_text),
+        for doc_name, body in (("GEMINI.md", gemini_text), ("refactor.md", refactor_text), ("coordinator.md", coord_text),
                                ("adapter README.md", adapter_readme), ("docs/decisions.md", decisions_text)):
             for bad_cause in ("дольше 60 с без данных", "дольше `60` с без данных", "таймер простоя потока на шлюзе"):
                 self.assertNotIn(bad_cause, body, doc_name)
@@ -727,8 +733,8 @@ class AgyHooksTests(unittest.TestCase):
         accept_row = next(ln for ln in adapter_readme.splitlines() if ln.startswith("| `accept-edits` |"))
         self.assertIn("не проверено", accept_row)
         for phrase in ("таймаут", "режим агента", "/config"):
-            self.assertIn(phrase, gemini_text)
-        card_check_src = kit.read(os.path.join(os.path.dirname(project_dir), "agy_card_check.py"))
+            self.assertIn(phrase, refactor_text)
+        card_check_src = kit.read(os.path.join(adapter_dir, "agy_card_check.py"))
         self.assertIn("--sandbox", card_check_src.split('"""', 2)[1])
         self.assertIn("--reviewer", card_check_src.split('"""', 2)[1])
 
@@ -777,8 +783,10 @@ class AgyHooksTests(unittest.TestCase):
                 else:
                     self.assertIn("gauntlet/subagents.md", text)
         flat_gemini = " ".join(gemini_text.split())
+        flat_refactor = " ".join(refactor_text.split())
         self.assertIn("--run-logged mutationGate --timeout 3300", flat_gemini)
-        self.assertIn("--run-logged gauntlet --timeout 0", flat_gemini)
+        self.assertIn("--run-logged mutationGate --timeout 3300", flat_refactor)
+        self.assertIn("--run-logged gauntlet --timeout 0", flat_refactor)
         gemini_ref = os.path.join(kit.REPO, "docs", "drafts", "round23", "adapters", "gemini.md")
         self.assertTrue(os.path.isfile(gemini_ref), gemini_ref)
         ref_flat = " ".join(kit.read(gemini_ref).split())
@@ -794,13 +802,12 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertNotIn("json-schema", kit.read(full).lower(), os.path.relpath(full, unpacked))
 
     def test_gemini_md_refers_to_the_risk_rules_and_the_coordinator_hands_the_risks_section_to_the_step(self):
-        # 5.1, contract item 9 and answer 14.3: a reference of at most 300 bytes to the section «Классы риска» of
-        # RULES.md (by its title, contract 18.10) and to risks.md, the risk gates come with gauntletFast; the
-        # coordinator puts the card's risks into the step prompt
+        # 5.1, contract item 9 and answer 14.3; 5.2.0 (contract item 2 & 13.5): the 24 KB full-process text moved to
+        # gauntlet/adapters/antigravity/refactor.md, while project/GEMINI.md is <= 8 000 bytes and also names the risk rules.
         adapter = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity")
-        gemini = kit.read(os.path.join(adapter, "project", "GEMINI.md"))
-        self.assertLessEqual(len(gemini.encode("utf-8")), 24_000)
-        ready = gemini.split("## 3. ", 1)[1].split("\n## ", 1)[0]
+        refactor = kit.read(os.path.join(adapter, "refactor.md"))
+        self.assertLessEqual(len(refactor.encode("utf-8")), 24_000)
+        ready = refactor.split("## 3. ", 1)[1].split("\n## ", 1)[0]
         reference = re.search(r"(?ms)^4\. Классы риска.*?(?=^\d+\. |\Z)", ready)
         self.assertIsNotNone(reference, ready)
         self.assertLessEqual(len(reference.group(0).encode("utf-8")), 300)
@@ -811,6 +818,10 @@ class AgyHooksTests(unittest.TestCase):
         flat_ready = " ".join(ready.split())
         self.assertIn("^(gauntlet|riskCensus|riskProbes)(:| scope:) ", flat_ready)
         self.assertIn("задачу без неё называет сам `stop_gate.py`", flat_ready)
+        gemini = " ".join(kit.read(os.path.join(adapter, "project", "GEMINI.md")).split())
+        for needle in ("`gauntlet/RULES.md`", "«Классы риска»", "`gauntlet/risks.md`", "`riskCensus`", "`riskProbes`",
+                       "`gauntletFast`"):
+            self.assertIn(needle, gemini)
         rules = kit.read(os.path.join(kit.kit(), "gauntlet", "RULES.md"))
         self.assertIn("\n## 5. Классы риска\n", rules)
         coordinator = " ".join(kit.read(os.path.join(adapter, "coordinator.md")).split())
@@ -822,6 +833,56 @@ class AgyHooksTests(unittest.TestCase):
                        "«не применимо» с причиной", "классы без следа в коде",
                        "`gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`"):
             self.assertIn(needle, prompt)
+
+    def test_daily_gemini_md_budget_and_links_to_refactor_md(self):
+        # 5.2.0, contract item 2: root project/GEMINI.md <= 8 000 bytes, refactor.md <= 24 000 bytes;
+        # adapter docs, coordinator.md, role agents and gauntlet/README.md point full-process links to refactor.md.
+        unpacked = kit.kit()
+        adapter = os.path.join(unpacked, "gauntlet", "adapters", "antigravity")
+        gemini_path = os.path.join(adapter, "project", "GEMINI.md")
+        refactor_path = os.path.join(adapter, "refactor.md")
+        self.assertLessEqual(os.path.getsize(gemini_path), 8_000)
+        self.assertLessEqual(os.path.getsize(refactor_path), 24_000)
+
+        gemini = " ".join(kit.read(gemini_path).split())
+        for needle in (
+            "agy-session-status.txt",
+            "`guard: off`",
+            "`gauntlet/RULES.md`",
+            "`wc -l gauntlet/RULES.md`",
+            "`##`",
+            "`docker info`",
+            "docker_pause_shim.py",
+            "project.java.version",
+            "ORG_GRADLE_PROJECT_publicRepositories=true",
+            "`gauntlet/adapters/antigravity/refactor.md`",
+            "Старшинство в `agy`",
+            "`WaitMsBeforeAsync`",
+            "--run-logged gauntletFast",
+            "--run-logged mutationGate --timeout 3300",
+            "`gh pr checks --watch`",
+            "`gauntlet/templates/pr-body.md`",
+            "risk_map.py --metric",
+            "`gauntlet/prompts/review.md`",
+            "Ответ Antigravity (<модель>) на комментарий <ревьюер>",
+        ):
+            self.assertIn(needle, gemini)
+
+        for rel in (
+            "gauntlet/adapters/antigravity/coordinator.md",
+            "gauntlet/adapters/antigravity/README.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md",
+            "gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md",
+            "gauntlet/README.md",
+        ):
+            text = " ".join(kit.read(os.path.join(unpacked, rel)).split())
+            self.assertIn("gauntlet/adapters/antigravity/refactor.md", text, rel)
+        for role in ("specifier", "hardener", "reviewer"):
+            role_text = " ".join(kit.read(os.path.join(adapter, "project", ".agents", "agents", role, "agent.md")).split())
+            self.assertNotIn("раздела 4 файла `GEMINI.md`", role_text, role)
+            self.assertNotIn("раздела 4 `GEMINI.md`", role_text, role)
+            self.assertNotIn("(`GEMINI.md`, раздел 2", role_text, role)
 
     def test_agy_hooks_json_strict_repo_root_and_workspace_uri_fallback(self):
         gemini_files = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")

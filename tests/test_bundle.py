@@ -36,7 +36,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 112)
+        self.assertEqual(len(self.manifest), 113)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
         # the owner's baseline of the old code (contract 16.1)
@@ -64,6 +64,7 @@ class BundleContainer(unittest.TestCase):
             "gauntlet/adapters/antigravity/agy_hooks.py",
             "gauntlet/adapters/antigravity/agy_card_check.py",
             "gauntlet/adapters/antigravity/coordinator.md",
+            "gauntlet/adapters/antigravity/refactor.md",
             "gauntlet/adapters/antigravity/settings.permissions.json",
             "gauntlet/adapters/antigravity/project/GEMINI.md",
             "gauntlet/adapters/antigravity/project/.agents/hooks.json",
@@ -216,7 +217,7 @@ class BundleContainer(unittest.TestCase):
             if "gauntlet/CLAUDE.md" in text:
                 referring.append(rel)
         self.assertEqual(referring, [])
-        self.assertIn("@gauntlet/PROCESS.md", kit.read(self.files["gauntlet/adapters/antigravity/project/GEMINI.md"]))
+        self.assertIn("@gauntlet/PROCESS.md", kit.read(self.files["gauntlet/adapters/antigravity/refactor.md"]))
         self.assertIn("Затем удали прежний `gauntlet/CLAUDE.md`", upgrade)
         self.assertIn("agy_hooks.py verify`", re.sub(r"\s+", " ", upgrade))
 

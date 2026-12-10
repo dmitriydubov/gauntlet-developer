@@ -31,6 +31,14 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   окружение, процесс `daily` с явным старшинством над `RULES.md` («Готово»), сжатый список сбоев `agy`/Gemini 4 и одна
   строка перехода на `gauntlet/adapters/antigravity/refactor.md` в режиме `refactor`. Ссылки координатора, ролей
   `specifier`/`hardener`/`reviewer`, `adapters/antigravity/README.md` и `gauntlet/README.md` переведены на `refactor.md`.
+- **Профиль `guard.py` `daily` и запрет сабагентов и внешних маршрутов в `daily` (`gauntlet/hooks/guard.py`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`; контракт, п. 3, 13.4, 13.8):** `guard.py` принимает поле события
+  `profile` (`daily` / `full`, по умолчанию `full` — поведение Claude Code и `refactor` не меняется). В профиле `daily`
+  действуют защита файлов набора, конфигов агентов и домашних конфигов, запрещённые действия git/env, таблица
+  инструментов, `move_file`/`rename_file` и проверка гейтов на переднем плане; области ролей и заморозка спецификации
+  выключены (правка существующего `.feature` разрешена даже после коммита `spec:`); создание нового `.feature`
+  отклоняется с указанием `gauntlet/RULES.md` («Тесты вместо Gherkin»); сабагенты (`invoke_subagent`,
+  `manage_subagents`, `send_message`) и внешние маршруты (`turbo.py`, `VENDOR_CLIS`) отклоняются и основному агенту.
 
 ### Размеры затронутых файлов бандла
 
@@ -38,13 +46,14 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 |---|---:|---:|
 | `gauntlet/README.md` | 220011 | 220043 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 49501 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 50994 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4397 | 4429 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
+| `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 
 ## Ревизия 5.1.0 — 2026-12-08

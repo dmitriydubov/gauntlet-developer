@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53926 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (49501 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (50994 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (27443 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (303652 байт)
+- `gauntlet/hooks/guard.py` (306908 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
@@ -5316,7 +5316,7 @@ def parse_tool_call(event):
 
 # ----------------------------------------------------------------------------- PreToolUse -> guard.py
 
-def load_guard(role, main_call=False):
+def load_guard(role, main_call=False, daily=False):
     saved = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
@@ -5325,7 +5325,7 @@ def load_guard(role, main_call=False):
         spec.loader.exec_module(guard)
     finally:
         sys.dont_write_bytecode = saved
-    if role == "shared" and not main_call:
+    if not daily and role == "shared" and not main_call:
         # Workspace hooks run for subagents too, without naming the subagent role (#922, #1527), while main calls in
         # agy >= 1.5.22 carry conversationId == rootConversationId (main_call=True -> guard keeps features_dirs and
         # refuses the main agent before freeze). For subagent calls (conversationId != rootConversationId) or older agy
@@ -5333,8 +5333,8 @@ def load_guard(role, main_call=False):
         # are closed for everyone.
         kit_init = guard.Context.__init__
 
-        def init(self, project):
-            kit_init(self, project)
+        def init(self, project, profile="full"):
+            kit_init(self, project, profile=profile)
             if not self.frozen:
                 self.features_dirs = ()
 
@@ -5526,6 +5526,8 @@ def pre_tool(event, project, role):
         return {"decision": "deny", "reason": f"[gauntlet agy] {err}"}
     if os.environ.get("GAUNTLET_GUARD", "").lower() == "off":
         return {"decision": "allow"}
+    mode, _ = agy_mode()
+    daily = mode == "daily"
     kind = TOOL_TABLE.get(name)
     if kind is None:
         return {
@@ -5539,6 +5541,14 @@ def pre_tool(event, project, role):
     if kind == "read":
         return {"decision": "allow"}
     if kind == "send_message":
+        if daily:
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[gauntlet agy] send_message отключён в режиме daily: сабагенты используются только при "
+                    "GAUNTLET_MODE=refactor"
+                ),
+            }
         conv_id = str(event.get("conversationId") or "").strip()
         root_id = str(event.get("rootConversationId") or "").strip()
         recipient = str(args.get("Recipient") or args.get("recipient") or "").strip()
@@ -5553,6 +5563,14 @@ def pre_tool(event, project, role):
             ),
         }
     if kind == "manage_subagents":
+        if daily:
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[gauntlet agy] manage_subagents отключён в режиме daily: сабагенты используются только при "
+                    "GAUNTLET_MODE=refactor"
+                ),
+            }
         action = str(args.get("Action") or args.get("action") or "").strip().lower()
         allowed_keys = {"action", "conversationids", "conversation_ids", "conversationid", "conversation_id"}
         extra_keys = sorted(k for k, v in args.items() if str(k).lower() not in allowed_keys and v is not None)
@@ -5575,6 +5593,14 @@ def pre_tool(event, project, role):
             ),
         }
     if kind == "invoke_subagent":
+        if daily:
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[gauntlet agy] сабагенты отключены в режиме daily (решение 12.5): работай напрямую в основной "
+                    "сессии; роли .agents/ используются только при GAUNTLET_MODE=refactor"
+                ),
+            }
         if role in ("specifier", "hardener", "reviewer"):
             return {"decision": "deny", "reason": f"[gauntlet agy] сабагенту роли {role} запрещено вызывать сабагентов"}
         model_vals = [args[k] for k in ("Model", "model") if k in args]
@@ -5613,23 +5639,24 @@ def pre_tool(event, project, role):
     if kind == "deny_policy":
         return {"decision": "deny", "reason": f"[gauntlet agy] tool {name!r} is disabled in gauntlet sessions"}
     session_id = event.get("conversationId") or "agy"
-    agent_fields = {"agent_type": role} if role in ("specifier", "hardener", "reviewer") else {}
+    agent_fields = {} if daily else ({"agent_type": role} if role in ("specifier", "hardener", "reviewer") else {})
+    profile_fields = {"profile": "daily"} if daily else {}
     raw_conv, raw_root = event.get("conversationId"), event.get("rootConversationId")
     conv_id = raw_conv.strip() if isinstance(raw_conv, str) else ""
     root_id = raw_root.strip() if isinstance(raw_root, str) else ""
     main_call = bool(conv_id and root_id and conv_id == root_id)
-    guard = load_guard(role, main_call=main_call)
+    guard = load_guard(role, main_call=main_call, daily=daily)
     if kind == "bash":
         cmd = args.get("CommandLine") if "CommandLine" in args else args.get("command")
         if not isinstance(cmd, str):
             return {"decision": "deny", "reason": f"[gauntlet agy] {name} has no string CommandLine"}
         cwd = plain_path(args.get("Cwd") or args.get("cwd") or event.get("cwd") or project)
         kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd},
-                       "cwd": cwd, "session_id": session_id, "vendor": "agy"}, **agent_fields)
+                       "cwd": cwd, "session_id": session_id, "vendor": "agy"}, **agent_fields, **profile_fields)
         reason = ask_guard(guard, kit_ev, project)
         if reason:
             return {"decision": "deny", "reason": reason}
-        bypass_reason = check_bypass_sandbox(args, role, event)
+        bypass_reason = check_bypass_sandbox(args, "" if daily else role, event)
         if bypass_reason:
             return {"decision": "deny", "reason": bypass_reason}
         fg_reason = check_foreground_gate(cmd, args)
@@ -5640,7 +5667,7 @@ def pre_tool(event, project, role):
     cwd = plain_path(event.get("cwd") or project)
     for path in paths:
         kit_ev = dict({"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": path},
-                       "cwd": cwd, "session_id": session_id}, **agent_fields)
+                       "cwd": cwd, "session_id": session_id}, **agent_fields, **profile_fields)
         reason = ask_guard(guard, kit_ev, project)
         if reason:
             return {"decision": "deny", "reason": reason}
@@ -5885,10 +5912,13 @@ def verify(args):
 
 def selftest(project):
     """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and table/role decisions."""
-    saved_env = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK") if k in os.environ}
+    saved_env = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")
+                 if k in os.environ}
     try:
+        os.environ["GAUNTLET_MODE"] = "refactor"
         return _run_selftest(project)
     finally:
+        os.environ.pop("GAUNTLET_MODE", None)
         os.environ.update(saved_env)
 
 
@@ -13022,7 +13052,8 @@ def main():
     agent = event.get("agent_type") or "main"
     tool = event.get("tool_name", "")
     params = event.get("tool_input") or {}
-    ctx = Context(project)
+    profile = "daily" if event.get("profile") == "daily" else "full"
+    ctx = Context(project, profile=profile)
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         path = params.get("file_path") or params.get("notebook_path") or ""
         reason = (user_config_reason(path, (project, event.get("cwd")))
@@ -13110,8 +13141,9 @@ def module_dirs_of(value):
 class Context:
     """Where the specification lives, which branch is the base, and whether the spec is frozen."""
 
-    def __init__(self, project):
+    def __init__(self, project, profile="full"):
         self.project = project
+        self.profile = "daily" if profile == "daily" else "full"
         props = read_properties(os.path.join(project, PROPERTIES))
         # module = the Gradle build directories inside a monorepo, comma-separated ("" = the repository root)
         self.modules = module_dirs_of(props.get("module"))
@@ -13199,11 +13231,15 @@ class Context:
     def role_scope(self, agent):
         """Where a role may write: () is read-only - the reviewer and the checker, the subagent that runs the
         read-only cards of the core (code maps, framework checks, the critic, refuters); None is no role."""
+        if self.profile == "daily":
+            return None
         return {"specifier": self.features_dirs, "hardener": self.test_code, "reviewer": (), "checker": ()}.get(agent)
 
     def protected(self, agent):
         paths = [p.rstrip("/") for p in HUMAN_OWNED]
         paths += [d.rstrip("/") for d in self.gauntlet_build_dirs]
+        if self.profile == "daily":
+            return paths
         if agent != "specifier" or self.frozen:
             paths += [d.rstrip("/") for d in self.features_dirs]
         if agent == "hardener":
@@ -13388,6 +13424,10 @@ def path_violation(agent, rel, ctx):
     if is_gauntlet_build(rel, ctx):
         return (f"{rel} is Gauntlet's internal build directory (caches, history, stamps, logs). "
                 f"Run ./gradlew instead of modifying it directly.")
+    if ctx.profile == "daily":
+        if is_new_feature(rel, ctx):
+            return daily_new_feature_reason(rel)
+        return None
     scope = ctx.role_scope(agent)
     if scope is not None:
         if not scope:
@@ -13409,6 +13449,46 @@ def frozen_reason(rel):
     return (f"{rel} is the approved specification: it is already committed on this branch, so it is frozen. "
             f"Make the code satisfy it. If it is wrong or impossible, stop and tell the human - only the human "
             f"changes an approved spec (on GitHub, or in a session with GAUNTLET_GUARD=off).")
+
+
+FEATURE_TOKEN = re.compile(r"[^\s'\"`;|&()<>=:,\]\[]*\.feature(?![\w-])", re.IGNORECASE)
+
+
+def daily_new_feature_reason(rel):
+    return (f"{rel} is a new .feature file: creating new Gherkin scenarios is disabled in daily mode "
+            f"(gauntlet/RULES.md, «Тесты вместо Gherkin»). Write unit or integration tests instead; "
+            f"editing an existing .feature file is allowed when the task card changes its behaviour.")
+
+
+def is_new_feature(rel, ctx):
+    if not rel or not rel.lower().endswith(".feature"):
+        return False
+    return not os.path.lexists(os.path.join(ctx.project, rel))
+
+
+def daily_new_feature_mention(text, cwd, ctx):
+    """Refuse when text mentions a .feature path inside the project that does not exist yet (or cannot be resolved)."""
+    for m in FEATURE_TOKEN.finditer(text or ""):
+        token = m.group(0)
+        if unresolvable(token) or not known(cwd):
+            return daily_new_feature_reason(token)
+        expanded = expand(token, cwd, ctx.project)
+        rels = [r for r in (ctx.relative(expanded, c) for c in candidates(cwd, ctx.project)) if r is not None]
+        if any(is_new_feature(r, ctx) for r in rels):
+            return daily_new_feature_reason(rels[0])
+    return None
+
+
+def is_removing_command(words):
+    if not words:
+        return False
+    cmd = os.path.basename(words[0])
+    if cmd in ("rm", "rmdir", "shred"):
+        return True
+    if cmd == "git":
+        idx = git_subcommand_index(words[1:])
+        return idx >= 0 and words[1 + idx] == "rm"
+    return False
 
 
 # ----------------------------------------------------------------------------- shell
@@ -13477,12 +13557,13 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         reason = risk_map_write_violation(words, segment, raw, cwd, ctx)
         if reason:
             return reason
-        if agent != "main":
+        if agent != "main" or ctx.profile == "daily":
             if turbo_started(words, segment, raw):
-                return TURBO_MAIN_ONLY.format(agent)
+                return TURBO_DAILY_DISABLED if ctx.profile == "daily" else TURBO_MAIN_ONLY.format(agent)
             cli = vendor_cli(words, segment)
             if cli:
-                return VENDOR_CLI_MAIN_ONLY.format(cli, agent)
+                return (VENDOR_CLI_DAILY_DISABLED.format(cli) if ctx.profile == "daily"
+                        else VENDOR_CLI_MAIN_ONLY.format(cli, agent))
         # The --log of a logged run is a file the run writes. The words of the run go on after a substitution, and a
         # --log among them counts; a --log whose word a substitution or a variable makes is a path the guard
         # cannot read: every role is refused - at every substitution of the simple command, not at the first one
@@ -13529,6 +13610,7 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             return reason
         if judged:
             continue                    # what it writes is the difference judged above, whatever names it holds
+        creating = not is_removing_command(words)
         in_sub = segment in substituted
         if in_sub and known(cwd):
             # `install -d -m $(...) DIR`: the substitution is the value of an option, the directories are written
@@ -13537,19 +13619,22 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             written = directories_written_out(words, substituted[segment], segment[-1:].strip() != "", later.get(segment, ()))
             for name in written_words(written) if written else ():
                 if not unresolvable(name):
-                    reason = (write_violation(agent, name, cwd, ctx, protected, read_only, scope, "this command")
+                    reason = (write_violation(agent, name, cwd, ctx, protected, read_only, scope, "this command",
+                                              creating=creating)
                               or user_config_reason(expand(name, cwd, ctx.project), candidates(cwd, ctx.project)))
                     if reason:
                         return reason
         tokens = [] if inline_code(words) else path_tokens(words, cwd, ctx.project)
         for token in tokens:
-            reason = write_violation(agent, token, cwd, ctx, protected, read_only, scope, "this command")
+            reason = write_violation(agent, token, cwd, ctx, protected, read_only, scope, "this command",
+                                     creating=creating)
             if reason:
                 add_hint = token_needs_unresolved_hint(token, words, cwd, ctx.project, in_sub)
                 return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         if known(cwd) and not inline_code(words):
             for name in new_names(words, cwd):
-                reason = write_violation(agent, os.path.join(str(cwd), name), cwd, ctx, protected, read_only, scope, "this command")
+                reason = write_violation(agent, os.path.join(str(cwd), name), cwd, ctx, protected, read_only, scope,
+                                         "this command", creating=creating)
                 if reason:
                     add_hint = token_needs_unresolved_hint(name, words, cwd, ctx.project, in_sub)
                     return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
@@ -13586,6 +13671,10 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         hit = next((p for p in protected if mentions(text, p)), None)
         if hit:
             return protected_reason(agent, hit, ctx) + hint
+        if ctx.profile == "daily" and creating:
+            reason = daily_new_feature_mention(text, cwd, ctx)
+            if reason:
+                return reason + hint
         # the user's agent configuration where the written paths are not known (code, a variable, a pipe); the ones
         # that are known were judged above - `cp ~/.env .env.local` only reads ~/.env
         reason = user_config_mention(text) if inline_code(words) or unresolvable(segment) or in_sub or not known(cwd) \
@@ -13607,7 +13696,9 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
     hidden = unresolved_redirect(neutral, ctx.project, whole)
     if hidden:
         hit = next((p for p in protected if mentions(whole, p)), None)
-        reason = protected_reason(agent, hit, ctx) if hit else user_config_mention(whole)
+        reason = (protected_reason(agent, hit, ctx) if hit
+                  else (daily_new_feature_mention(whole, cwd, ctx) if ctx.profile == "daily" else None)
+                  or user_config_mention(whole))
         if reason:
             return reason + " " + UNRESOLVED_PATH_HINT
         if scope and (hidden == "$" or hidden.startswith("`") or set_on_the_line(hidden, whole)):
@@ -14917,6 +15008,8 @@ TURBO = "turbo.py"
 TURBO_MAIN_ONLY = ("Turbo (gauntlet/tools/turbo.py) is run by the main agent only: `run` hands the code to another "
                    "vendor, with the owner's yes that is given to the main agent, and `probe` starts that vendor's CLI. "
                    "The {} reads the script and the results of a run; say what you need in your report instead.")
+TURBO_DAILY_DISABLED = ("Turbo (gauntlet/tools/turbo.py) is disabled in daily mode: there are no external routes in "
+                        "daily - cross-vendor review is run by the owner on the PR.")
 PYTHON_PROGRAM = re.compile(r"^(?:python|pypy)[\d.]*$")
 # inline code that can start the script without naming its file: an import of the module, its name as a string
 TURBO_IN_CODE = re.compile(r"""\b(?:import|from)\s+(?:[\w.]+\.)?turbo\b|['"](?:[\w.]+\.)?turbo['"]""")
@@ -14925,6 +15018,8 @@ VENDOR_CLIS = frozenset({"grok", "codex", "agy", "kimi", "qwen"})
 VENDOR_CLI_MAIN_ONLY = ("`{}` is the CLI of another vendor: the external route hands the code to that vendor, and only "
                         "the main agent takes it, by the owner's decision (gauntlet/subagents.md, section 5). The {} does "
                         "not start it; say what you need in your report instead.")
+VENDOR_CLI_DAILY_DISABLED = ("`{}` is the CLI of another vendor: external routes are disabled in daily mode - "
+                             "cross-vendor review is run by the owner on the PR.")
 
 
 def python_target(args):
@@ -15727,7 +15822,7 @@ def expand(token, cwd, project):
     return os.path.expanduser(token)
 
 
-def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what):
+def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what, creating=True):
     target, what = expand(target, cwd, ctx.project), with_backticks(what)
     reason = user_config_reason(target, candidates(cwd, ctx.project))
     if reason:
@@ -15748,6 +15843,10 @@ def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what):
         hit = next((p for p in protected if is_under(rel, (p,)) or contains(rel, (p,))), None)
         if hit:
             return protected_reason(agent, hit, ctx)
+    if ctx.profile == "daily" and creating:
+        for rel in rels:
+            if is_new_feature(rel, ctx):
+                return daily_new_feature_reason(rel)
     if scope and not any(is_under(rel, scope) or rel == "." for rel in rels):
         hint = (" " + UNRESOLVED_PATH_HINT) if unresolvable(target) else ""
         return f"The {agent} may only change files under {', '.join(scope)} ({what} touches {rels[0]}).{hint}"

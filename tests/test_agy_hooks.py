@@ -124,7 +124,7 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(r.code, 0, r)
             self.assertEqual(json.loads(r.out)["decision"], "deny", bad_ev)
 
-        # read / UI / subagent -> allow (invoke_subagent allowed for all 8 adapter agents, decision 2.12)
+        # read / UI / subagent -> allow in refactor (invoke_subagent allowed for all 8 adapter agents, decision 2.12)
         adapter_agents = (
             "specifier", "hardener", "reviewer",
             "precheck-mapper", "precheck-framework", "precheck-critic", "precheck-refuter", "review-repro",
@@ -132,8 +132,9 @@ class AgyHooksTests(unittest.TestCase):
         for ag in adapter_agents:
             with self.subTest(adapter_agent=ag):
                 self.assertEqual(p.pre_tool("shared", "invoke_subagent",
-                                            {"TypeName": ag, "Role": "R", "Prompt": "check"})["decision"], "allow")
-        # invoke_subagent.Model: allowed ONLY when omitted (decision 2.4)
+                                            {"TypeName": ag, "Role": "R", "Prompt": "check"},
+                                            GAUNTLET_MODE="refactor")["decision"], "allow")
+        # invoke_subagent.Model: allowed ONLY when omitted (decision 2.4, refactor mode)
         for empty_model_args in (
             {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": ""},
             {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": None},
@@ -141,11 +142,13 @@ class AgyHooksTests(unittest.TestCase):
             {"TypeName": "reviewer", "Role": "R", "Prompt": "p", "model": None},
         ):
             with self.subTest(empty_model=empty_model_args):
-                self.assertEqual(p.pre_tool("shared", "invoke_subagent", empty_model_args)["decision"], "allow")
+                self.assertEqual(p.pre_tool("shared", "invoke_subagent", empty_model_args,
+                                            GAUNTLET_MODE="refactor")["decision"], "allow")
         for explicit_model in ("inherit", "flash", "flash_lite", "pro", " ", {"id": "flash"}, {}, ["flash"], 0, True, False):
             with self.subTest(explicit_model=explicit_model):
                 dec = p.pre_tool("shared", "invoke_subagent",
-                                 {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": explicit_model})
+                                 {"TypeName": "hardener", "Role": "R", "Prompt": "p", "Model": explicit_model},
+                                 GAUNTLET_MODE="refactor")
                 self.assertEqual(dec["decision"], "deny", dec)
                 self.assertIn("Model", dec["reason"])
                 self.assertIn("2.4", dec["reason"])
@@ -158,7 +161,7 @@ class AgyHooksTests(unittest.TestCase):
             ("<без типа>", {"TypeName": "   ", "Role": "Spaces", "Prompt": "p"}),
         ):
             with self.subTest(bad_subagent=bad_args):
-                dec = p.pre_tool("shared", "invoke_subagent", bad_args)
+                dec = p.pre_tool("shared", "invoke_subagent", bad_args, GAUNTLET_MODE="refactor")
                 self.assertEqual(dec["decision"], "deny", dec)
                 self.assertIn(f"[gauntlet agy] сабагент {bad_type} вне агентов набора", dec["reason"])
                 self.assertIn("(#922, #1527)", dec["reason"])
@@ -169,8 +172,6 @@ class AgyHooksTests(unittest.TestCase):
             ("search_web", {"query": "junit 6"}),
             ("ask_question", {"questions": []}),
             ("update_steps", {"steps": []}),
-            ("manage_subagents", {"Action": "list"}),
-            ("manage_subagents", {"Action": "status", "ConversationIds": ["c1"]}),
             ("manage_task", {"Action": "list"}),
             ("manage_task", {"Action": "status", "TaskId": "t1"}),
             ("manage_task", {"Action": "kill", "TaskId": "t1"}),
@@ -178,6 +179,12 @@ class AgyHooksTests(unittest.TestCase):
         ):
             with self.subTest(allow=name, args=args):
                 self.assertEqual(p.pre_tool("shared", name, args)["decision"], "allow")
+        for name, args in (
+            ("manage_subagents", {"Action": "list"}),
+            ("manage_subagents", {"Action": "status", "ConversationIds": ["c1"]}),
+        ):
+            with self.subTest(allow_refactor=name, args=args):
+                self.assertEqual(p.pre_tool("shared", name, args, GAUNTLET_MODE="refactor")["decision"], "allow")
 
         # process input, manage_subagents mutations, move_file, forbidden bypasses, daemon cron, write without path -> deny
         for name, args in (
@@ -202,7 +209,7 @@ class AgyHooksTests(unittest.TestCase):
             ("run_command", {}),
         ):
             with self.subTest(deny=name, args=args):
-                dec = p.pre_tool("shared", name, args)
+                dec = p.pre_tool("shared", name, args, GAUNTLET_MODE="refactor")
                 self.assertEqual(dec["decision"], "deny", dec)
 
         # move_file / rename_file refused with git mv hint
@@ -220,9 +227,10 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("1.5.22", unk["reason"])
         self.assertIn("PR", unk["reason"])
 
-        # send_message: allowed ONLY from child subagent back to rootConversationId; refused to subagent/peer/other
+        # send_message (refactor): allowed ONLY from child subagent back to rootConversationId; refused to subagent/peer/other
         self.assertEqual(p.pre_tool("hardener", "send_message", {"Recipient": "root-1", "Message": "done"},
-                                    extra_event={"conversationId": "sub-1", "rootConversationId": "root-1"})["decision"], "allow")
+                                    extra_event={"conversationId": "sub-1", "rootConversationId": "root-1"},
+                                    GAUNTLET_MODE="refactor")["decision"], "allow")
         for bad_sm_ev, bad_sm_args in (
             ({"conversationId": "root-1", "rootConversationId": "root-1"}, {"Recipient": "sub-1", "Message": "go"}),
             ({"conversationId": "root-1", "rootConversationId": "root-1"}, {"Recipient": "root-1", "Message": "self"}),
@@ -231,15 +239,18 @@ class AgyHooksTests(unittest.TestCase):
             ({"conversationId": "sub-1", "rootConversationId": "root-1"}, {"Recipient": "root-1", "Message": "  "}),
         ):
             with self.subTest(bad_send_message=(bad_sm_ev, bad_sm_args)):
-                sm_dec = p.pre_tool("shared", "send_message", bad_sm_args, extra_event=bad_sm_ev)
+                sm_dec = p.pre_tool("shared", "send_message", bad_sm_args, extra_event=bad_sm_ev,
+                                    GAUNTLET_MODE="refactor")
                 self.assertEqual(sm_dec["decision"], "deny", sm_dec)
                 self.assertIn("send_input", sm_dec["reason"])
 
         # BypassSandbox: always refused for read-only role (`reviewer` & cards) and whenever session runs in sandbox
         self.assertEqual(p.pre_tool("reviewer", "run_command",
-                                    {"CommandLine": "git diff origin/main", "BypassSandbox": True})["decision"], "deny")
+                                    {"CommandLine": "git diff origin/main", "BypassSandbox": True},
+                                    GAUNTLET_MODE="refactor")["decision"], "deny")
         self.assertEqual(p.pre_tool("reviewer", "run_command",
-                                    {"CommandLine": "git diff origin/main", "BypassSandbox": "true"})["decision"], "deny")
+                                    {"CommandLine": "git diff origin/main", "BypassSandbox": "true"},
+                                    GAUNTLET_MODE="refactor")["decision"], "deny")
         self.assertEqual(p.pre_tool("shared", "run_command",
                                     {"CommandLine": "git status", "BypassSandbox": True},
                                     GAUNTLET_AGY_SANDBOX="1")["decision"], "deny")
@@ -362,52 +373,170 @@ class AgyHooksTests(unittest.TestCase):
         test_java = p.path("src/test/java/x/OrderTest.java")
         sub_ev = {"conversationId": "sub-1", "rootConversationId": "s"}
         legacy_evs = ({"rootConversationId": ""}, {"rootConversationId": None})
+        ref = {"GAUNTLET_MODE": "refactor"}
 
-        # Before spec commit: main conversation on shared is denied .feature (write_file, edit_file, run_command);
-        # subagent conversation and legacy missing rootConversationId on shared are allowed (left to role hooks)
+        # Before spec commit (refactor mode): main conversation on shared is denied .feature (write_file, edit_file,
+        # run_command); subagent conversation and legacy missing rootConversationId on shared are allowed (left to role hooks)
         for dec in (
-            p.pre_tool("shared", "write_file", {"Path": feat}),
-            p.pre_tool("shared", "edit_file", {"Path": feat}),
+            p.pre_tool("shared", "write_file", {"Path": feat}, **ref),
+            p.pre_tool("shared", "edit_file", {"Path": feat}, **ref),
         ):
             self.assertEqual(dec["decision"], "deny", dec)
             self.assertIn("is the specification. Only the specifier subagent writes it", dec["reason"])
-        dec_sh = p.pre_tool("shared", "run_command", {"CommandLine": feat_sh})
+        dec_sh = p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, **ref)
         self.assertEqual(dec_sh["decision"], "deny", dec_sh)
         self.assertIn("could modify src/acceptanceTest/resources/features", dec_sh["reason"])
-        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "allow")
+        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat}, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev, **ref)["decision"], "allow")
         for leg in legacy_evs:
-            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "allow")
-            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "allow")
-        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "allow")
-        self.assertEqual(p.pre_tool("main", "write_file", {"Path": feat})["decision"], "deny")
-        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": feat})["decision"], "deny")
-        self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": feat})["decision"], "deny")
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg, **ref)["decision"], "allow")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",), **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",), **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("main", "write_file", {"Path": feat}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": feat}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": feat}, **ref)["decision"], "deny")
 
-        # Role boundaries on src/main and src/test
-        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": main_java})["decision"], "deny")
-        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": test_java})["decision"], "deny")
-        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": main_java})["decision"], "deny")
-        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": test_java})["decision"], "allow")
-        self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": test_java})["decision"], "deny")
-        self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git commit -am x"})["decision"], "deny")
-        self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git diff origin/main"})["decision"], "allow")
+        # Role boundaries on src/main and src/test (refactor mode)
+        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": main_java}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": test_java}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": main_java}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("hardener", "write_file", {"Path": test_java}, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("reviewer", "write_file", {"Path": test_java}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git commit -am x"}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("reviewer", "run_command", {"CommandLine": "git diff origin/main"}, **ref)["decision"], "allow")
 
         # Commit spec -> frozen for everyone including specifier, subagent shared, and missing rootConversationId
         kit.write(feat, "# language: ru\nФункция: заказ\n")
         p.git("add", feat)
         p.git("commit", "-q", "-m", "spec: order")
-        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat})["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat})["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev)["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev)["decision"], "deny")
+        self.assertEqual(p.pre_tool("specifier", "write_file", {"Path": feat}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=sub_ev, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=sub_ev, **ref)["decision"], "deny")
         for leg in legacy_evs:
-            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg)["decision"], "deny")
-            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg)["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",))["decision"], "deny")
-        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",))["decision"], "deny")
+            self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, extra_event=leg, **ref)["decision"], "deny")
+            self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, extra_event=leg, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "write_file", {"Path": feat}, drop_keys=("rootConversationId",), **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("shared", "run_command", {"CommandLine": feat_sh}, drop_keys=("rootConversationId",), **ref)["decision"], "deny")
+
+    def test_daily_guard_profile_features_subagents_and_external_routes(self):
+        # 5.2.0, contract items 3, 13.4, 13.8: daily guard profile protects kit/agent/user files, git human-only
+        # actions, external routes (for main too), subagent tools, unknown tools, move_file, foreground gate, and
+        # refuses creating a NEW .feature (citing gauntlet/RULES.md, «Тесты вместо Gherkin» without section numbers),
+        # while allowing edits to an EXISTING .feature even after a spec commit and keeping refactor mode like 5.1.
+        p = self.proj
+        existing_rel = "src/acceptanceTest/resources/features/order.feature"
+        existing_abs = p.path(existing_rel)
+        new_rel = "src/acceptanceTest/resources/features/new_order.feature"
+        new_abs = p.path(new_rel)
+        kit.write(existing_abs, "# language: ru\nФункция: заказ\n")
+        p.git("add", existing_abs)
+        p.git("commit", "-q", "-m", "spec: order")
+
+        for mode_label, mode_env in (("unset", {}), ("daily", {"GAUNTLET_MODE": "daily"})):
+            with self.subTest(daily_mode=mode_label):
+                # Existing .feature edit is allowed even after spec commit (no freeze / no role scope in daily)
+                self.assertEqual(p.pre_tool("shared", "write_file", {"Path": existing_abs}, **mode_env)["decision"], "allow")
+                self.assertEqual(p.pre_tool("shared", "edit_file", {"Path": existing_abs}, **mode_env)["decision"], "allow")
+                self.assertEqual(p.pre_tool("shared", "run_command",
+                                            {"CommandLine": f"echo '# ok' >> {existing_rel}"}, **mode_env)["decision"], "allow")
+                self.assertEqual(p.pre_tool("hardener", "write_file",
+                                            {"Path": p.path("src/main/java/x/Order.java")}, **mode_env)["decision"], "allow")
+
+                # Creating a new .feature file is refused (Write/Edit and Bash/redirect/touch/cp/git mv/dd/inline/var)
+                for tool, args in (
+                    ("write_file", {"Path": new_abs}),
+                    ("edit_file", {"Path": new_abs}),
+                    ("write_file", {"Path": p.path("extra.feature")}),
+                    ("run_command", {"CommandLine": f"cat > {new_rel}"}),
+                    ("run_command", {"CommandLine": f"touch {new_rel}"}),
+                    ("run_command", {"CommandLine": f"cp {existing_rel} {new_rel}"}),
+                    ("run_command", {"CommandLine": "cd src/acceptanceTest/resources/features && touch bare.feature"}),
+                    ("run_command", {"CommandLine": "cd src/acceptanceTest/resources/features && git mv order.feature moved.feature"}),
+                    ("run_command", {"CommandLine": f"dd if=/dev/null of={new_rel}"}),
+                    ("run_command", {"CommandLine": f"python3 -c \"open('{new_rel}', 'w').write('x')\""}),
+                    ("run_command", {"CommandLine": f"F={new_rel}; echo x > \"$F\""}),
+                ):
+                    with self.subTest(new_feature=(mode_label, tool, args)):
+                        dec = p.pre_tool("shared", tool, args, **mode_env)
+                        self.assertEqual(dec["decision"], "deny", dec)
+                        self.assertIn("gauntlet/RULES.md", dec["reason"])
+                        self.assertIn("Тесты вместо Gherkin", dec["reason"])
+                        self.assertNotRegex(dec["reason"], r"(?i)(?:раздел|section)\s*\d")
+
+                # Removing a nonexistent .feature does not create one
+                self.assertEqual(p.pre_tool("shared", "run_command",
+                                            {"CommandLine": f"rm -f {new_rel}"}, **mode_env)["decision"], "allow")
+
+                # Protected kit, agent configs, user configs, human-only git & env switches stay refused
+                for tool, args in (
+                    ("write_file", {"Path": p.path("gauntlet/config/gauntlet.properties")}),
+                    ("write_file", {"Path": p.path("GEMINI.md")}),
+                    ("edit_file", {"Path": p.path(".agents/hooks.json")}),
+                    ("write_file", {"Path": os.path.expanduser("~/.gemini/antigravity-cli/settings.json")}),
+                    ("run_command", {"CommandLine": "git push --force origin HEAD"}),
+                    ("run_command", {"CommandLine": "gh pr merge 7"}),
+                    ("run_command", {"CommandLine": "export GAUNTLET_MODE=refactor"}),
+                    ("run_command", {"CommandLine": "./gradlew gauntletFast", "WaitMsBeforeAsync": 500}),
+                    ("move_file", {"SourcePath": p.path("src/main/java/x/Order.java"),
+                                   "TargetPath": p.path("src/main/java/x/Order2.java")}),
+                    ("mcp_unknown", {"x": 1}),
+                ):
+                    with self.subTest(protected=(mode_label, tool, args)):
+                        self.assertEqual(p.pre_tool("shared", tool, args, **mode_env)["decision"], "deny")
+
+                # Subagents are disabled in daily
+                for tool, args, extra_ev in (
+                    ("invoke_subagent", {"TypeName": "hardener", "Role": "H", "Prompt": "p"}, None),
+                    ("invoke_subagent", {"TypeName": "specifier", "Role": "S", "Prompt": "p"}, None),
+                    ("invoke_subagent", {"TypeName": "reviewer", "Role": "R", "Prompt": "p"}, None),
+                    ("invoke_subagent", {"TypeName": "self", "Role": "Self", "Prompt": "p"}, None),
+                    ("manage_subagents", {"Action": "list"}, None),
+                    ("manage_subagents", {"Action": "status", "ConversationIds": ["c1"]}, None),
+                    ("send_message", {"Recipient": "root-1", "Message": "done"},
+                     {"conversationId": "sub-1", "rootConversationId": "root-1"}),
+                    ("define_subagent", {"Name": "x", "Description": "d", "SystemPrompt": "s"}, None),
+                    ("run_workflow", {"Script": "print(1)"}, None),
+                    ("swarm", {"action": "status"}, None),
+                ):
+                    with self.subTest(subagent=(mode_label, tool, args)):
+                        dec = p.pre_tool("shared", tool, args, extra_event=extra_ev, **mode_env)
+                        self.assertEqual(dec["decision"], "deny", dec)
+
+                # External routes (turbo.py and VENDOR_CLIS) are disabled for main/shared too in daily (13.4)
+                for cmd in (
+                    "python3 gauntlet/tools/turbo.py run",
+                    "python3 -m gauntlet.tools.turbo probe",
+                    "python3 -m turbo run",
+                    "python3 -c 'import turbo'",
+                    "codex exec 'review'",
+                    "grok -p 'hi'",
+                    "agy -p 'hi'",
+                    "kimi -p 'hi'",
+                    "qwen -p 'hi'",
+                ):
+                    with self.subTest(ext_route=(mode_label, cmd)):
+                        dec = p.pre_tool("shared", "run_command", {"CommandLine": cmd}, **mode_env)
+                        self.assertEqual(dec["decision"], "deny", (cmd, dec))
+                        dec_main = p.pre_tool("main", "run_command", {"CommandLine": cmd}, **mode_env)
+                        self.assertEqual(dec_main["decision"], "deny", (cmd, dec_main))
+                self.assertEqual(p.pre_tool("shared", "run_command",
+                                            {"CommandLine": "command -v codex"}, **mode_env)["decision"], "allow")
+                self.assertEqual(p.pre_tool("shared", "run_command",
+                                            {"CommandLine": "echo codex"}, **mode_env)["decision"], "allow")
+
+        # In refactor mode (13.4): main/shared keeps 5.1 external route allowance; subagents stay refused
+        ref = {"GAUNTLET_MODE": "refactor"}
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "python3 gauntlet/tools/turbo.py probe"}, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("shared", "run_command",
+                                    {"CommandLine": "codex --version"}, **ref)["decision"], "allow")
+        self.assertEqual(p.pre_tool("reviewer", "run_command",
+                                    {"CommandLine": "codex --version"}, **ref)["decision"], "deny")
+        self.assertEqual(p.pre_tool("hardener", "run_command",
+                                    {"CommandLine": "python3 gauntlet/tools/turbo.py probe"}, **ref)["decision"], "deny")
 
     def test_stop_red_three_times_then_releases_with_note_and_green_stops_cleanly(self):
         p = self.proj

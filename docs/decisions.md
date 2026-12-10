@@ -5714,5 +5714,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   хуки и сбои Gemini 4, плюс одну строку перехода на `refactor.md` при `GAUNTLET_MODE=refactor`. Тесты —
   `test_daily_gemini_md_budget_and_links_to_refactor_md` и перенос проверок полного процесса на `refactor.md` в
   `test_agy_hooks.py` и `test_bundle.py`.
+- **5.2.3. Профиль `guard.py` `daily` для `agy`: существующие `.feature`, запрет новых `.feature`, сабагентов и
+  внешних маршрутов (`contract.md`, п. 3, 13.4, 13.8).** `guard.py` получил необязательный параметр события
+  `profile="daily"` (`"full"` по умолчанию, так что логика Claude Code и `agy` `refactor` остаётся неизменной, включая
+  сигнатуру `Context.role_scope(self, agent)` и все проверки `selftest.py`). В `daily`: `agy_hooks.py` отклоняет
+  `invoke_subagent`, `manage_subagents` и `send_message`, не подменяет `Context.__init__` и передаёт `profile="daily"`;
+  `guard.py` отключает области ролей и заморозку спецификации (правка существующего `.feature` разрешена), отказывает в
+  создании нового `.feature` через `Write`/`Edit`/редирект/команды записи/инлайн-код/переменную с отсылкой к
+  `gauntlet/RULES.md` («Тесты вместо Gherkin», без номера раздела), и отклоняет `turbo.py` и `VENDOR_CLIS` основному
+  агенту тоже (ревью другого вендора в `daily` запускает владелец на PR). Тест —
+  `test_daily_guard_profile_features_subagents_and_external_routes` в `tests/test_agy_hooks.py`.
 
 

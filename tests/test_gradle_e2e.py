@@ -456,7 +456,8 @@ class WholeGauntlet(GradleCase):
         self.assert_build(r, True)
         for line in ("Integrity check: OK", "Checkstyle: OK", "PMD: OK", "Acceptance: 3 scenario(s), none skipped - OK",
                      "Test census: OK - test classes run (ran/compiled): test 1/1, archTest 1/1",
-                     "CRAP gate: OK", "DRY gate: OK", "PIT summary: 2 mutant(s) {KILLED=2}",
+                     "CRAP gate: OK", "DRY gate: OK", "riskCensus: nothing to check (all the code)",
+                     "PIT summary: 2 mutant(s) {KILLED=2}",
                      "Gherkin mutation: 9 mutant(s) - 9 killed, 0 survived, 0 error(s); 6 control(s) - 6 passed",
                      "Gherkin mutation: OK"):
             self.assertIn(line, r.out)
@@ -3522,6 +3523,376 @@ class PitMethodImpact(GradleCase):
         r_info_all = self.gradle("gauntletInfo", "-Pgauntlet.scope=all")
         self.assert_build(r_info_all, True)
         self.assertIn("accelerators : pit.history=false (scope=all), pit.methodImpact=false (scope=all), gherkin.aot=auto", r_info_all.out)
+
+
+STAMPS = """package com.example.service.domain;
+
+import java.time.Instant;
+
+public class Stamps {
+    public long seconds(Instant at) {
+        return at.getEpochSecond();
+    }
+
+    public Instant now() {
+        return Instant.now();
+    }
+}
+"""
+STAMPS_LINE = 11      # return Instant.now(); - the trigger of risk-time
+STAMPS_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+class StampsTest {
+    @Test
+    %s
+    void secondsOfAnInstant() {
+        assertEquals(1L, new Stamps().seconds(Instant.ofEpochSecond(1)));
+    }
+}
+"""
+STAMPS_NOW_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("risk-time")
+class StampsNowTest {
+    @Test
+    void nowIsNotBeforeTheEpoch() {
+        assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
+    }
+}
+"""
+STAMP_STEPS = """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+public class StampSteps {
+    private Instant stamp;
+
+    @Когда("отметка времени берётся сейчас")
+    public void now() {
+        stamp = new Stamps().now();
+    }
+
+    @Тогда("отметка не раньше {int} года")
+    public void notBefore(int year) {
+        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
+    }
+}
+"""
+STAMPS_FEATURE = ("# language: ru\n@risk-time\nФункционал: Отметки времени\n\n  Сценарий: Отметка берётся сейчас\n"
+                  "    Когда отметка времени берётся сейчас\n    Тогда отметка не раньше 2020 года\n")
+RISK_TIME_ON = "risk.risk-time.census=on\n"
+
+
+def census_lines(out):
+    """What riskCensus judged: its own lines, the open triggers it names and the rows of its table."""
+    return [line for line in out.splitlines() if line.startswith(("riskCensus:", "  risk-", "| `risk-"))]
+
+
+class RiskCensus(GradleCase):
+    """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
+    risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt. The trigger of
+    these scenarios is of risk-time, which the census checks once the project switches it in (contract 16.2)."""
+
+    TRIGGER = f"src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE} Instant.now("
+    FAILED = r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)"
+    OK = r"riskCensus: OK - 1 triggers in 1 classes closed, (\d) by a waiver \(changed since \w{12}\)"
+
+    def census(self, ok, *tasks):
+        """The census, and once more without a change (r.again): the same verdict (contract 18.1) - the second run
+        finds the risk-* tests and their JaCoCo report UP-TO-DATE."""
+        tasks = tasks or ("riskCensus",)
+        r = self.gradle(*tasks)
+        self.assert_build(r, ok)
+        r.again = self.gradle(*tasks)
+        self.assert_build(r.again, ok)
+        self.assertEqual(census_lines(r.again.out), census_lines(r.out), r.again.out[-4000:])
+        return r
+
+    def scripts_only(self):
+        """A build without unit tests: src/test holds no class, riskTest is NO-SOURCE."""
+        self.project(example=False)
+        os.remove(os.path.join(self.lab, DOMAIN_TEST, "OrdersTest.java"))
+
+    def test_a_trigger_is_closed_by_a_tagged_test_that_executes_its_line_or_by_a_waiver(self):
+        self.project()
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
+        self.assertIn("gauntlet: :riskTest skipped by the kit - the risk map of the change is empty", r.out)
+
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
+        self.commit("stamps")
+        # the census checks seven classes: risk-time stays in the map for the card and the reviewer (contract 16.2)
+        r = self.census(True)
+        self.assertIn("riskCensus: risk-time not checked - 1 trigger(s) of the map go to the card and the reviewer "
+                      "(gauntlet/risks.md); risk.risk-time.census=on in gauntlet/config/risks.properties checks them",
+                      r.out)
+        self.assertRegex(r.out, r"riskCensus: nothing to check \(changed since \w{12}\)")
+        # the project switches it in
+        self.file("gauntlet/config/risks.properties", "risk.risk-time.census=on\n")
+        self.commit("risk-time in the census")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 1 triggers are not closed \(changed since \w{12}\)")
+        self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time; закрытие "
+                      "(gauntlet/risks.md): время только из `Clock`", r.out)
+
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
+        self.commit("a tagged test of another line")
+        r = self.census(False)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+
+        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
+        self.commit("a tagged test of the line")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
+        self.assertIn("`com.example.service.domain.StampsNowTest#nowIsNotBeforeTheEpoch`", r.out)
+        self.assertIn("| закрыт |", kit.read(os.path.join(self.lab, "build/gauntlet/risk/risk-census.md")))
+
+        os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
+        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
+                                      " # the stamp only labels a log line\n")
+        self.commit("a waiver instead")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
+        self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
+
+    def test_a_build_directory_other_than_build_stops_the_risk_gates(self):
+        # contract 17.1: risk_map.py writes under build/ of the build only, and the risk gates name another
+        # layout.buildDirectory before the map - on the run again without a change too
+        self.project(build_extra="layout.buildDirectory = layout.projectDirectory.dir('out')\n")
+        for _ in range(2):
+            r = self.gradle("riskCensus")
+            self.assert_build(r, False)
+            self.assertRegex(r.out, r"gauntlet: the risk gates write under build/ of the build, and its "
+                                    r"layout\.buildDirectory is \S+/lab/out: gauntlet/tools/risk_map\.py writes "
+                                    r'nowhere else \(gauntlet/risks\.md, "Ограничения"\)\.')
+            self.assertFalse(os.path.exists(os.path.join(self.lab, "out", "gauntlet", "risk-map.json")))
+
+    def test_a_gherkin_scenario_tagged_with_the_class_closes_it_and_the_fast_gate_runs_the_census(self):
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % "")
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("stamps with a scenario")
+        r = self.census(True, "gauntletFast", "--continue")
+        self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 0 by a waiver \(changed since")
+        self.assertRegex(r.out, r"\| `risk-time` \| `src/main/java/com/example/service/domain/Stamps\.java:11` "
+                                r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
+        self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
+
+    def test_the_execution_data_of_a_deleted_scenario_closes_nothing(self):
+        # contract 18.1: the scenario closed the trigger; once it is deleted riskAcceptanceTest is skipped by the kit,
+        # and its execution data of the earlier run stays on disk - it must not close the line, whether the tagged
+        # unit test of another line stays as it was or changes in the same commit
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("closed by the scenario")
+        self.assertRegex(self.census(True).out, self.OK)
+        os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
+        self.commit("the scenario is gone")
+        r = self.census(False)
+        self.assertIn("gauntlet: :riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        self.assertRegex(r.out, self.FAILED)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.file(DOMAIN_TEST + "StampsTest.java", (STAMPS_TEST % '@Tag("risk-time")').replace(
+            "class StampsTest {", "class StampsTest {\n    // the unit test changes after the scenario is gone"))
+        self.commit("the tagged unit test of another line changes")
+        r = self.census(False)
+        self.assertRegex(r.out, self.FAILED)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+
+    def test_the_last_unit_test_that_closed_the_line_is_deleted(self):
+        # contract 18.1: the only test class of src/test closed the line. Without it Gradle cleans the outputs of riskTest
+        # (the task shows as executed and runs no test), and the run without a change finds it NO-SOURCE: neither
+        # closes the line
+        self.scripts_only()
+        self.file(FEATURES + ".gitkeep", "")
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("closed by the only unit test")
+        self.assertRegex(self.census(True).out, self.OK)
+        os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
+        self.commit("the unit test is gone")
+        r = self.census(False)
+        self.assertIn("> Task :riskTest NO-SOURCE", r.again.out)
+        self.assertRegex(r.out, self.FAILED)
+        self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time", r.out)
+
+    def test_a_build_without_unit_tests_closes_a_trigger_by_a_scenario_or_by_a_waiver(self):
+        # contract 18.1: riskTest is NO-SOURCE - zero results of that task, and the census goes on to the scenarios and
+        # the waivers
+        self.scripts_only()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("closed by the scenario")
+        r = self.census(True)
+        self.assertIn("> Task :riskTest NO-SOURCE", r.out)
+        self.assertRegex(r.out, self.OK)
+        os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
+        self.file(FEATURES + ".gitkeep", "")
+        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
+                                      " # the stamp only labels a log line\n")
+        self.commit("a waiver instead of the scenario")
+        r = self.census(True)
+        self.assertRegex(r.out, self.OK)
+        self.assertEqual(re.search(self.OK, r.out).group(1), "1")
+        os.remove(os.path.join(self.lab, "risk-waivers.txt"))
+        self.commit("no waiver")
+        r = self.census(False)
+        self.assertRegex(r.out, self.FAILED)
+
+    def test_risk_test_reruns_when_test_inputs_or_test_env_changes(self):
+        # 5.1.0 review #4861376983: riskTest must declare test.inputs and test.env like test does
+        self.project(example=False)
+        self.file(FEATURES + ".gitkeep", "")
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        kit.set_property(self.lab, "test.inputs", "scenario.txt")
+        kit.set_property(self.lab, "test.env", "RISK_STAMP_MODE")
+        self.file("scenario.txt", "NOW\n")
+        self.file(DOMAIN_TEST + "StampsNowTest.java", """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("risk-time")
+class StampsNowTest {
+    @Test
+    void nowDependsOnDeclaredInputAndEnv() throws Exception {
+        String mode = Files.readString(Path.of("scenario.txt")).trim();
+        String env = System.getenv("RISK_STAMP_MODE");
+        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
+            assertTrue(!new Stamps().now().isBefore(Instant.EPOCH));
+        } else {
+            assertTrue(new Stamps().seconds(Instant.ofEpochSecond(1)) == 1L);
+        }
+    }
+}
+""")
+        self.commit("risk-time unit test driven by test.inputs and test.env")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        # Changing only scenario.txt without --rerun-tasks must invalidate riskTest and riskCoverage
+        self.file("scenario.txt", "SKIP\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+        # Restoring scenario.txt turns riskCensus green again; changing only test.env turns it red
+        self.file("scenario.txt", "NOW\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+    def test_risk_acceptance_test_reruns_when_acceptance_inputs_or_acceptance_env_changes(self):
+        # 5.1.0 review #4861376983: riskAcceptanceTest must declare acceptance.inputs and acceptance.env
+        self.scripts_only()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        kit.set_property(self.lab, "acceptance.inputs", "scenario.txt")
+        kit.set_property(self.lab, "acceptance.env", "RISK_STAMP_MODE")
+        self.file("scenario.txt", "NOW\n")
+        self.file(GLUE + "StampSteps.java", """package com.example.service.acceptance;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import io.cucumber.java.ru.Тогда;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+public class StampSteps {
+    private Instant stamp;
+
+    @Когда("отметка времени берётся сейчас")
+    public void now() throws Exception {
+        String mode = Files.readString(Path.of("scenario.txt")).trim();
+        String env = System.getenv("RISK_STAMP_MODE");
+        if ("NOW".equals(mode) && !"SKIP".equals(env)) {
+            stamp = new Stamps().now();
+        } else {
+            stamp = Instant.parse("2025-01-01T00:00:00Z");
+        }
+    }
+
+    @Тогда("отметка не раньше {int} года")
+    public void notBefore(int year) {
+        assertTrue(stamp.atZone(ZoneOffset.UTC).getYear() >= year);
+    }
+}
+""")
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.commit("risk-time scenario driven by acceptance.inputs and acceptance.env")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        # Changing only scenario.txt without --rerun-tasks must invalidate riskAcceptanceTest and riskCoverage
+        self.file("scenario.txt", "SKIP\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
+        # Restoring scenario.txt turns riskCensus green again; changing only acceptance.env turns it red
+        self.file("scenario.txt", "NOW\n")
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "RUN"})
+        self.assert_build(r, True)
+        self.assertRegex(r.out, self.OK)
+
+        r = self.gradle("riskCensus", env={"RISK_STAMP_MODE": "SKIP"})
+        self.assert_build(r, False)
+        self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
+        self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
+        self.assertRegex(r.out, self.FAILED)
+
 
 
 class ForksCensusMatchTest(unittest.TestCase):

@@ -7,9 +7,9 @@
 > способом установки на стек, отличный от эталонного.
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
-другие) в Claude Code, облачные и локальные сессии. Ревизия 5.0.0, 2026-12-08. Источник: эталонный набор
+другие) в Claude Code, облачные и локальные сессии. Ревизия 5.1.0, 2026-12-08. Источник: эталонный набор
 `gauntlet/` (Java 21, Gradle, Spring Boot 4), обкатанный на реальном проекте, и бандл `gauntlet-kit-bundle.md` ревизии
-5.0.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
+5.1.0. Имён, пакетов и предметной области эталонного проекта здесь нет: предметную область нового проекта `start`
 определяет по его репозиторию.
 
 Термины. «Многоагентный прогон» — несколько сабагентов, запущенных координатором параллельно (инструмент
@@ -17,7 +17,7 @@ workflow, если он есть в сессии и владелец разре�
 С CI-workflow он не связан.
 
 Документ рассчитан на двух читателей: человека (разделы 1–7) и Claude (раздел 8, протокол). Полная хронология ревизий
-1 … 5.0.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
+1 … 5.1.0 с таблицами размеров файлов вынесена в `CHANGELOG.md`, разбор инженерных решений и отвергнутых альтернатив —
 в `docs/decisions.md` (в контекст сессии протокола история ревизий не загружается).
 
 **Как запустить в новом проекте.** Нужны два файла, оба самодостаточны, доступ к чужим репозиториям
@@ -960,7 +960,7 @@ gauntlet/
                           turbo.py (Python 3, режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в CLI другого вендора, приёмка через report_check.py); kit_update.py (Python 3 и git,
                           5.0: обновление установленного набора — трёхстороннее слияние с прежним бандлом, запуск из
-                          нового бандла, INSTALL.md, «Переход с 4.x»);
+                          нового бандла, INSTALL.md, «Обновление набора»);
                           в Java-эталоне также tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory}.java (SPI
                           пометодного сужения мутаций PIT)
   archtest/               ArchUnit-тест | import-linter контракты | dependency-cruiser config
@@ -1086,14 +1086,38 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    - Файлы 5.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/task-card.md`, `prompts/review.md`,
      `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
      `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
-     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе 3 `RULES.md` — из конфигов стека.
+     `gauntlet/run.sh` и команды зависимостей стека; лимиты размера в разделе «Жёсткие правила» `RULES.md` — из
+     конфигов стека.
      `mode.sh` и проверка режима в `session_start.sh` (`--mode`) переносятся как есть; шаблон `CODEOWNERS` — по
      `HUMAN_OWNED` адаптированного `guard.py` (файлы CI платформы владельца вместо workflow GitHub).
+   - Файлы 5.1, контур рисков: `risks.md`, `config/risks.properties`, `config/risk-baseline.txt`, `tools/risk_map.py`,
+     `gradle/risks.gradle`, `risk/GauntletRiskListener.java`, `risk/probe/*.java`. Классы `risks.md` с идентификаторами,
+     закрытиями, пробами и вопросами ревьюеру переносятся как есть; триггеры каждого класса переписываются под стек
+     вместе с правилами `risk_map.py`. В `risk_map.py` под стек адаптируются правила триггеров (`CODE_RULES`,
+     `SQL_RULES`, `PROPS_RULES` и разбор методов: записи через репозитории, `@Transactional`, выборки без предела,
+     контракт эндпоинтов), корни исходников (`src/main/java/`, `src/main/resources/`) — из `paths.main`, чтение схемы и
+     монотонных столбцов (`CREATE TABLE`, `ALTER TABLE` в `.sql`) — по миграциям стека, метки тестов метрики
+     (`JUNIT_TAG`, `GHERKIN_TAG`, `src/test/`, `src/acceptanceTest/`) — по `paths.test`. Пример FastAPI и SQLAlchemy:
+     `session.begin()` вместо `@Transactional`, `.order_by(` вместо `ORDER BY` в строке запроса, `Decimal(` вместо
+     `new BigDecimal(`, миграции Alembic вместо `schema.sql`, метка `@pytest.mark.risk("risk-storage")` вместо
+     `@Tag("risk-storage")`. Перепись `--census` переносится как есть: она читает записи тестов с метками (строка на
+     тест: статус, метки через запятую, источник, имя через табуляцию; статус прошедшего — `SUCCESSFUL`) и отчёт
+     покрытия этих тестов. Записи вместо `GauntletRiskListener` пишет плагин раннера стека (`conftest.py` у pytest,
+     reporter у Vitest), а `read_coverage` и `executed` читают отчёт покрытия стека (Cobertura XML у `coverage.py`,
+     `lcov` у Vitest и Jest) вместо XML JaCoCo. Пробу `riskProbes` портировать на тестовый клиент стека (`TestClient`
+     FastAPI, `supertest`) с порядком движка эталона: маршруты приложения, которые задел дифф, корректный запрос,
+     граничные значения по типам полей тела, бюджет `risk.probe.budgetMs` с ожиданием ответа не дольше бюджета и 1 с,
+     дубль корректного запроса, ошибки БД через обработчики приложения. `riskCensus` и `riskProbes` входят в
+     `run.sh gauntletFast` после тестов и в `GATE_TASKS` `stop_gate.py`. Если пробу не удалось портировать, её отключает
+     только владелец (`risk.probes=off` с причиной), и отчёт `start` это называет. Шаблон базового списка
+     `config/risk-baseline.txt` переносится без записей; порт пробы при `scope=all` сверяет находки со списком по
+     классу, методу и пути маршрута и пишет файл долга `risk-debt.txt` в формате эталона.
 
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,
    `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`, `tools/*.java`, `tools/gherkin/*.java`,
-   `tools/pit/*.java`, `templates/acceptanceTest/java`) — только образец для порта.
+   `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `templates/acceptanceTest/java`) — только образец для
+   порта.
 2. Написать `gauntlet/run.sh` — единственную точку входа гейтов. Контракт: `run.sh <gauntletFast|mutationGate|
    gherkinMutation|gauntlet> [--continue] [--skip-acceptance]`, прочие аргументы игнорируются. Вызывается из
    каталога модуля по пути `$CLAUDE_PROJECT_DIR/gauntlet/run.sh`. Делает то, что в Java делает
@@ -1396,11 +1420,14 @@ cp -r kit-src kit-clean` и правит только `kit-clean`. Список 
 
 С ревизии 3 очистка — скрипт `clean_kit.py`, который лежит у владельца рядом с бандлом: `python3 clean_kit.py
 kit-src kit-old kit-clean`, где `kit-old` — распакованный прежний бандл. Из него берутся обобщённые
-`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md` и с ревизии 5.0
-нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали
-проектными: описание сервиса, модулей, интеграций и документов предметной области), и в них переносятся правки
-новой ревизии. Если в прежнем бандле файла ещё нет (`RULES.md` — до 5.0) или он под прежним именем (`PROCESS.md` —
-`gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 из `gauntlet-developer`. Остальные файлы (включая
+`README.md`, `INSTALL.md`, `gauntlet.properties`, `architecture.properties`, корневой `CLAUDE.md`, с ревизии 5.0
+нейтральные шаблоны `gauntlet/RULES.md` и `gauntlet/PROCESS.md` (в эталоне эти файлы после установки стали проектными:
+описание сервиса, модулей, интеграций и документов предметной области) и с ревизии 5.1 шаблоны
+`gauntlet/config/risks.properties` и `gauntlet/config/risk-baseline.txt` без ключей и записей (в эталоне в них ключи
+классов риска и долг старого кода эталонного проекта), и в них переносятся правки новой ревизии. Если в прежнем бандле
+файла ещё нет (`RULES.md` — до 5.0, `risks.properties` и `risk-baseline.txt` — до 5.1) или он под прежним именем
+(`PROCESS.md` — `gauntlet/CLAUDE.md` до 5.0), шаблон — тот же файл бандла ревизии 5.0.0 (файлов 5.1 — ревизии 5.1.0)
+из `gauntlet-developer`. Остальные файлы (включая
 `gauntlet/REFERENCE.md`, `gauntlet/SOURCES.md`, модульные `gauntlet/gradle/*.gradle`,
 `gauntlet/tools/gherkin/*.java`, `gauntlet/tools/pit/*.java` и `gauntlet/tools/docs_registry.py`)
 берутся из `kit-src` и правятся заменами. Каждая замена обязана найтись ровно один раз, иначе скрипт останавливается:

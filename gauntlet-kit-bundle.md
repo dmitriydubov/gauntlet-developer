@@ -1,16 +1,16 @@
-# Бандл эталонного набора gauntlet (ревизия 5.0.0 от 2026-12-08)
+# Бандл эталонного набора gauntlet (ревизия 5.1.0 от 2026-12-08)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py` и режим Турбо `tools/turbo.py` — Python 3), адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py` и карта рисков `tools/risk_map.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.0.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.1.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
 - Логика хуков (`gauntlet/hooks/`), `install.sh`, роли `.claude/agents/*.md`, `.claude/settings.json`,
-  структура `config/`, ядро правил в `gauntlet/CLAUDE.md` (до 22 000 байт), справочник `gauntlet/REFERENCE.md` и
+  структура `config/`, ядро правил в `gauntlet/PROCESS.md` (до 22 000 байт), справочник `gauntlet/REFERENCE.md` и
   таблица технологических источников `gauntlet/SOURCES.md` переносятся в любой стек. В эталоне они привязаны к
   Gradle (`./gradlew`, пути `src/main`, `src/test`, `src/acceptanceTest`, `build/`); при `start` раннер и
   пути выносятся в `run.sh` и `paths.*` (раздел 8.1 инструкции).
@@ -23,8 +23,15 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   `settings.permissions.json` и шаблоны корня `project/{GEMINI.md,.agents/**}`) адаптируется под стек вместе с набором
   (`run.sh` и пути стека вместо Gradle; раздел 8.1 инструкции); в корень проекта файлы `project/` копирует только
   владелец своим PR (`cp` + `agy_hooks.py verify`), `install.sh` их не ставит.
+- Контур рисков (5.1): каталог классов `gauntlet/risks.md`, файлы владельца `config/risks.properties` и
+  `config/risk-baseline.txt` (базовый список долга, шаблон без записей) и карта `tools/risk_map.py` (Python 3 и git)
+  переносятся; триггеры классов, корни исходников, чтение схемы и метки тестов в карте адаптируются под стек, перепись
+  `riskCensus` читает записи тестов с метками и отчёт покрытия стека. Слушатель записей
+  `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` — образец для порта на
+  раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
-  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `templates/acceptanceTest/java`.
+  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`,
+  `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
   корневой `CLAUDE.md` — шаблоны, их заполняют по репозиторию.
 
@@ -56,23 +63,23 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 
 - `.claude/agents/checker.md` (8835 байт)
 - `.claude/agents/hardener.md` (8284 байт)
-- `.claude/agents/reviewer.md` (17988 байт)
+- `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
-- `.claude/settings.json` (4334 байт)
+- `.claude/settings.json` (4533 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (37214 байт)
-- `gauntlet/PROCESS.md` (21593 байт)
-- `gauntlet/README.md` (206562 байт)
-- `gauntlet/REFACTOR.md` (5823 байт)
+- `gauntlet/INSTALL.md` (37854 байт)
+- `gauntlet/PROCESS.md` (21594 байт)
+- `gauntlet/README.md` (220011 байт)
+- `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (7188 байт)
+- `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (48330 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (26311 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (27313 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5634 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -80,22 +87,24 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-mapper/agent.md` (4923 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-refuter/agent.md` (4625 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/review-repro/agent.md` (4123 байт)
-- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (6479 байт)
+- `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` (7789 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` (2579 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4397 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2581 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (23885 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (23995 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
 - `gauntlet/config/crap-allowlist.txt` (924 байт)
-- `gauntlet/config/gauntlet.properties` (13578 байт)
+- `gauntlet/config/gauntlet.properties` (14069 байт)
 - `gauntlet/config/integrity-allowlist.txt` (1782 байт)
 - `gauntlet/config/pit-runerror-allowlist.txt` (1485 байт)
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
-- `gauntlet/gauntlet.gradle` (24464 байт)
+- `gauntlet/config/risk-baseline.txt` (878 байт)
+- `gauntlet/config/risks.properties` (2114 байт)
+- `gauntlet/gauntlet.gradle` (24807 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -104,24 +113,36 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
+- `gauntlet/gradle/risks.gradle` (26333 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (297357 байт)
+- `gauntlet/hooks/guard.py` (303652 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (298337 байт)
+- `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (10756 байт)
-- `gauntlet/hooks/stop_gate.py` (116653 байт)
-- `gauntlet/install.sh` (35947 байт)
-- `gauntlet/prompts/review.md` (4376 байт)
-- `gauntlet/prompts/task-card.md` (3677 байт)
+- `gauntlet/hooks/stop_gate.py` (118472 байт)
+- `gauntlet/install.sh` (36019 байт)
+- `gauntlet/prompts/review.md` (6344 байт)
+- `gauntlet/prompts/task-card.md` (4486 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
+- `gauntlet/risk/probe/Endpoints.java` (13618 байт)
+- `gauntlet/risk/probe/Fixtures.java` (4191 байт)
+- `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
+- `gauntlet/risk/probe/Json.java` (7877 байт)
+- `gauntlet/risk/probe/Prober.java` (17566 байт)
+- `gauntlet/risk/probe/Report.java` (11887 байт)
+- `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
+- `gauntlet/risk/probe/Shapes.java` (22639 байт)
+- `gauntlet/risks.md` (23542 байт)
 - `gauntlet/subagents.md` (97928 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (1490 байт)
-- `gauntlet/templates/task-card.md` (2671 байт)
+- `gauntlet/templates/pr-body.md` (2072 байт)
+- `gauntlet/templates/task-card.md` (3888 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -144,11 +165,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (19065 байт)
+- `gauntlet/tools/kit_update.py` (22391 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
-- `gauntlet/tools/prose_check.py` (48288 байт)
+- `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
+- `gauntlet/tools/risk_map.py` (165310 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -494,12 +516,23 @@ coder/reviewer loop of Robert C. Martin's swarm-forge "adversaries" branch.)
     code did not use before (a new annotation, listener, transaction, scheduler, client) or touches more than 5 files
     is misclassified - a `major` finding of type «правило»: the pre-check of the higher class was skipped
     (`gauntlet/subagents.md`, item 2.6).
+12. **Risk classes of the map** (`gauntlet/risks.md`): the map of the change is
+    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>` (`--module <module>` from
+    the root of a multi-module repository), the waivers are the lines of `risk-waivers.txt` (`risk.waivers` in
+    `gauntlet.properties`), the census is the `riskCensus` table of the gate log. A verdict on every class of the
+    map: «закрыт» when a test tagged with the class checks its edge (the observable outcome of the input or failure
+    the catalogue names, not only the execution of the line), otherwise «не закрыт» - a `major` «дефект». A verdict
+    on every waiver: «принят» when the class's edge does not apply to the trigger, otherwise «отклонён» - a `major`
+    «дефект» that needs a tagged test. The classes without a trace in the code (`gauntlet/risks.md`) get a verdict
+    each, on a line of their own.
 
 ## Output (exactly this shape)
 ```
 VERDICT: APPROVED | CHANGES REQUESTED
 1. [blocker|major|minor] [дефект|правило] path/File.java:123 «<verbatim line>» - problem - risk - expected correction
 2. ...
+Риски: <класс> <path>:<line> - закрыт <test> | не закрыт | отказ принят | отказ отклонён; … («нет» - пустая карта)
+Без следа в коде: <класс> - <verdict>; …
 Осмотрено: файлы диффа N из M — <path>, <path>, …
 Residual risks: <what — why (нет доступа: what you tried | вне карточки | исчерпан бюджет) — what it risks>
 ```
@@ -715,14 +748,17 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 gauntlet/tools/risk_map.py:*)",
       "Bash(python3 gauntlet/tools/docs_registry.py:*)",
       "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
       "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/risk_map.py:*)",
       "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
@@ -1793,7 +1829,7 @@ jobs:
 Инструкция для Claude Code: выполняется в первой сессии по запросу «выполни gauntlet/INSTALL.md».
 Цель сессии: после неё `./gradlew gauntlet` зелёный на **текущем** коде, правила ежедневной работы
 `gauntlet/RULES.md` заполнены, хуки, роли и `CODEOWNERS` подключены, PR открыт. Бизнес-код и существующие тесты не
-менять: всё, что найдено про старый код, идёт в отчёт. Проект на наборе 4.x — сначала раздел «Переход с 4.x» в конце.
+менять: всё, что найдено про старый код, идёт в отчёт. Проект с установленным набором (4.x или 5.0) — сначала раздел «Обновление набора» в конце.
 
 Порядок важен: хуки становятся активны в момент появления `.claude/settings.json` (шаг 7) в режиме `refactor`
 (`GAUNTLET_MODE=refactor`) — тогда `gauntlet/` для агентов доступен только на чтение. В ежедневном режиме хуки
@@ -1919,7 +1955,7 @@ PIT оставляет тесту прежние вердикты. Гейт от
 
 ## 5. Приёмочные тесты
 В Claude Code приёмка на Gherkin в новом проекте не ставится: каждому критерию задачи пишется модульный или
-интеграционный тест (`gauntlet/RULES.md`, раздел 4).
+интеграционный тест (`gauntlet/RULES.md`, раздел «Тесты вместо Gherkin»).
 - Создай пустой каталог фич `src/acceptanceTest/resources/features/` с файлом `.gitkeep`. Шаблоны
   `gauntlet/templates/acceptanceTest/` не копируй, glue не добавляй; зависимости Cucumber объявляет конфигурация
   `acceptanceTest` набора, как в 4.x, — свои не добавляй. На таком проекте
@@ -1983,8 +2019,8 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 приложения или его зависимостей. Такое обновление прекращает установку и уходит владельцу отдельным решением.
 
 ## 7. Правила, документы и подключение — последним
-**Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел 1 — 2–4 строки о
-сервисе, модули, документы; раздел 3, правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
+**Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
+сервисе, модули, документы; раздел «Жёсткие правила», правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
 `pmd-ruleset.xml` и `gauntlet.properties`. Остальной текст не меняй; файл не длиннее 6 000 символов
 (`python3 gauntlet/tools/prose_check.py gauntlet/RULES.md`).
 
@@ -2048,7 +2084,7 @@ Owners» (`gauntlet/README.md`, раздел 5).
 PR установки проверки `gauntlet kit unchanged` не показывает: в основной ветке ещё нет её workflow. Каждый
 следующий PR обновления набора на ней красный — так задумано: человек читает список файлов и мержит сам.
 
-## Переход с 4.x
+## Обновление набора
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
 - **Шаг 0 — владелец.** Файлы набора не заменяются распаковкой бандла поверх проекта: она затёрла бы
@@ -2071,20 +2107,23 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   3. Разреши маркеры в файлах `<tmp>/stage/files/…`, затем `python3 <tmp>/new/gauntlet/tools/kit_update.py --apply
      <tmp>/stage --project .`: перенос в проект; пока маркер остался или файл проекта изменился после `--stage` —
      отказ без изменений.
-  4. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
+  4. Если `--stage` назвал раздел шаблона новой ревизии, которого нет в существующем `gauntlet/RULES.md` (при
+     обновлении с 5.0 — «Классы риска»), перенеси в файл этот раздел и названные строки других разделов из
+     `<tmp>/new/gauntlet/RULES.md`, сохранив проектные правила.
+  5. `GAUNTLET_BUNDLE=<новый бандл> GAUNTLET_CODEOWNER=@<владелец> bash gauntlet/install.sh` (`GAUNTLET_BUNDLE` —
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  5. Закоммить и запушь.
+  6. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
-  проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области,
-  проектные правки правил — перенеси в `gauntlet/RULES.md` (разделы 1 и 3; шаг 7); прежний текст — `git show
-  <коммит до обновления>:gauntlet/CLAUDE.md`. Затем удали прежний `gauntlet/CLAUDE.md`: в 5.0 файл процесса —
-  `gauntlet/PROCESS.md` (по нему работают режим `refactor` и адаптер Antigravity; `kit_update.py` слил в него
-  проектные правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` и `.agents/` скопируй из
-  `gauntlet/adapters/antigravity/project/` заново и проверь `python3 gauntlet/adapters/antigravity/agy_hooks.py
-  verify` — ссылки в них ведут на `gauntlet/PROCESS.md`.
+  проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
+  правки правил — перенеси в `gauntlet/RULES.md` (разделы «Проект» и «Жёсткие правила»; шаг 7); прежний текст —
+  `git show <коммит до обновления>:gauntlet/CLAUDE.md`. Затем удали прежний `gauntlet/CLAUDE.md`: в 5.0 файл процесса —
+  `gauntlet/PROCESS.md` (по нему работают режим `refactor` и адаптер Antigravity; `kit_update.py` слил в него проектные
+  правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` и `.agents/` скопируй из
+  `gauntlet/adapters/antigravity/project/` заново и проверь
+  `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — ссылки в них ведут на `gauntlet/PROCESS.md`.
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
@@ -2111,7 +2150,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
 
 | Команда | Что проверяет |
 |---|---|
-| `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все скомпилированные тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли |
+| `./gradlew gauntletFast` | integrity → Checkstyle (размер, CC ≤ 3) → PMD → unit-тесты → ArchUnit → `testCensus` (все тесты запущены) → приёмка (Cucumber, 0 skipped, перепись F2) → CRAP ≤ 8 → дубли → `riskCensus` → `riskProbes` |
 | `./gradlew mutationGate` | PIT по изменённым классам (правка тестов — весь `basePackage.*`; `REFERENCE.md`, 1): strength 100 %, покрытие ≥ 80 %; `RUN_ERROR` — через `pit-runerror-allowlist.txt` |
 | `./gradlew gherkinMutation` | мутация ячеек `Examples` по одной (роняет шаг); без `Examples` → `GHERKIN VACUOUS` (`F3`), выбор готовых данных в glue → `GHERKIN LOOKUP` (allowlist `F4`); контроли — `REFERENCE.md`, 1 |
 | `./gradlew gauntlet` | всё вместе (`gauntletFast` + `mutationGate` + `gherkinMutation`) |
@@ -2308,6 +2347,7 @@ gauntlet/
   REFACTOR.md             режим refactor: включение, источник долга, порядок, границы PR (≤ 6 000 символов)
   PROCESS.md              ядро процесса и жёстких правил (< 22 КБ): режим refactor и адаптер Antigravity
   prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
+  risks.md                каталог классов риска (≤ 15 000 символов): триггер, закрытие, проба, вопрос ревьюеру
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур и диагностика гейтов
   SOURCES.md              таблица официальных источников по технологиям и правила сверки версий (поиск через rg/grep)
   README.md               этот файл
@@ -2315,8 +2355,10 @@ gauntlet/
   install.sh              механическая часть установки (запускает Claude, шаг 7 INSTALL.md)
   subagents.md            правило тщательности, приёмка отчётов сабагентов, формат отчёта, карточки, маршрут
   gauntlet.gradle         точка входа гейтов (build.gradle(.kts) подключает её последней строкой; модули — в gradle/)
-  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock)
-  config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы;
+  gradle/                 модульные скрипты гейтов (scope, jvm, checks, tests, metrics, pit-impact, pit, gherkin-env, gherkin-tasks, lock, risks)
+  config/                 пороги (gauntlet.properties), архитектура, checkstyle.xml, pmd-ruleset.xml, allowlist'ы,
+                          risks.properties (расширение каталога рисков) и risk-baseline.txt (базовый список
+                          долга старого кода), файлы владельца;
                           config/<module>/ — то, что у модуля монорепо своё
   tools/                  IntegrityCheck, TestCensus, CrapGate, DryGate, PitSummary, GherkinMutator + tools/gherkin/*
                           и tools/pit/{PitImpact,GauntletPitImpactInterceptorFactory} (Java); report_check.py (Python 3
@@ -2328,8 +2370,11 @@ gauntlet/
                           turbo.py (Python 3 — режим Турбо: карточки только для чтения и второй ревьюер параллельно
                           в Grok Build, приёмка отчётов через report_check.py; subagents.md, раздел 5),
                           kit_update.py (Python 3 и git — обновление установленного набора до новой ревизии
-                          трёхсторонним слиянием; INSTALL.md, «Переход с 4.x»)
+                          трёхсторонним слиянием; INSTALL.md, «Обновление набора»), risk_map.py (Python 3 и git — карта
+                          рисков диффа, перепись riskCensus и метрика; risks.md)
   archtest/               ArchUnit-тест, читающий config/architecture.properties
+  risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
+                          riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
                           gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
@@ -2373,6 +2418,8 @@ gauntlet/
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
+| `riskCensus` | свой (`tools/risk_map.py --census`, слушатель `risk/GauntletRiskListener.java`) по прогону `riskTest` и `riskAcceptanceTest` с JaCoCo | каждый триггер карты рисков закрыт: прошедший тест с меткой класса выполнил строку Java-триггера или его метод (у SQL `risk-order` — при монотонном последнем ключе `ORDER BY`), либо отказ с причиной | `risk-waivers.txt`, `config/risks.properties` |
+| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503 | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -2407,6 +2454,82 @@ JVM, на которой пошла бы, и падает. На JVM проект
 `test.inputs` PIT проверяет весь `basePackage.*`), поэтому набор подключается к
 работающему сервису без разбора старого кода. Ночной прогон CI (`schedule`, раз в сутки) запускает
 `-Pgauntlet.scope=all`: то, что сужение `changed` в PR пропустило, находится не позже чем через сутки.
+
+### Контур рисков (5.1)
+
+Гейты выше проверяют структуру кода и силу написанных тестов. Край, которого нет ни в ТЗ, ни в карточке, они не
+видят: сумма длиннее колонки, «первая» строка при равном времени, таймаут блокировки, ответ 500. Контур рисков
+делает такие края видимыми. Каталог `risks.md` перечисляет 12 классов (`risk-storage` … `risk-contract`): след в
+коде, закрытие, пробу и вопрос ревьюеру. Идентификатор класса — это и метка теста, и ключ карты.
+
+Что проверяется. `tools/risk_map.py` ищет триггеры классов в изменённых строках `src/main/java/**` и
+`src/main/resources/**` (схема, миграции, свойства) — в той же области, что и гейты. Карта строится по одной сборке:
+без `--module` — по каталогу запуска, если это корень одной сборки или модуль из `module=`; из корня монорепозитория
+и других каталогов она завершается кодом 2 и называет команду каждой сборки. `riskCensus` требует закрыть каждый
+триггер семи классов: `risk-storage`, `risk-input-cost`, `risk-order`, `risk-race`, `risk-atomicity`, `risk-replay`,
+`risk-infra-errors`. Остальные пять остаются в карте, в разделе «Риски» карточки и в вердикте ревьюера;
+`risk.<класс>.census=on` в `config/risks.properties` включает класс в перепись. `riskProbes` поднимает контекст проекта
+и шлёт в эндпоинты, которые задел дифф, корректный запрос и граничные значения по одному полю: экспоненты `1E+20000000`
+и `1E-20000000`, число длиннее самой широкой колонки, пустые и длинные строки, даты, коллекции из 10 000 элементов. С
+бином `RiskProbeFixtures` из тестов проекта проба доходит до записи и шлёт одно корректное тело дважды параллельно. Ещё
+она проводит транзиентные ошибки БД (`ConcurrencyFailureException` и её виды) через обработчики приложения: узкий
+обработчик (до `DataAccessException` включительно) засчитывается при ответе 409 или 503; более широкий — если на
+временный сбой БД отвечает 409 или 503, а на контрольное `RuntimeException` движка пробы — другим кодом, не 409 и не
+503 (иначе он прячет ошибки кода).
+
+Чем закрывается. Прошедший тест с меткой `@Tag("risk-<класс>")` (сценарий Gherkin — тег `@risk-<класс>`), который
+выполнил строку Java-триггера или его метод; для SQL, свойств и объявлений достаточно прошедшего теста с меткой.
+Триггер `risk-order` в SQL тест закрывает, только если последний ключ `ORDER BY` — монотонный столбец таблицы
+запроса (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность): иной ключ закрывают
+правка кода или отказ. Столбец представления, CTE или фрагмента запроса без `FROM` карта не относит к таблице схемы
+и пишет «источник столбца не установлен». Строки триггера сортировки — от `ORDER BY` до последнего ключа: правка
+ключа на следующей строке вводит триггер и при `scope=changed`. Отказ «не применимо» — строка
+`<класс> <путь>:<строка, метод или сигнатура> # <причина>` в `risk-waivers.txt`; пишет исполнитель, вердикт даёт
+ревьюер. Сигнатура — имя метода и простые имена типов параметров: `parse(char[])`, `sum(List, int...)`. Если триггеры
+класса есть в нескольких перегрузках метода, отказ по имени не закрывает ни одну из них: перепись пишет «перегруженный
+метод: укажите строку или сигнатуру». Класс для всего проекта отключает только владелец:
+`risk.<класс>.off=<причина>` в `config/risks.properties`. Находку пробы закрывает правка кода: проверка ввода до
+записи, обработчик ошибок БД.
+
+Базовый список. Старый код при `scope=all` даёт сотни открытых триггеров и находки проб. Этот долг владелец пишет в
+`config/risk-baseline.txt` (модуль монорепозитория — `config/<модуль>/risk-baseline.txt`): после `./gradlew riskCensus
+riskProbes -Pgauntlet.scope=all --continue` команда `python3 gauntlet/tools/risk_map.py --baseline` из корня репозитория
+(у модуля — с `--module <модуль>`) переписывает файл из того, что прогон того же коммита оставил открытым
+(`build/gauntlet/risk/risk-debt.txt` и `build/gauntlet/risk/probe/report/risk-debt.txt`), и сохраняет комментарии в его
+начале. Строка списка — три поля через табуляцию: класс, путь и текст строки триггера без номера, пробелы сжаты (путь
+может содержать пробел); сдвиг строк совпадения не ломает, правка строки делает триггер новым. Эндпоинт пробы — класс,
+метод и путь; обработчик — `risk-infra-errors handler <контроллер>`. Пробу, которую пропустил набор (`risk.probes=off`,
+нет контроллера в области, нет Spring MVC), при `scope=all` заменяет пустой долг этого коммита с причиной: `--baseline`
+пишет список без записей пробы и называет причину. При `scope=all` гейты красные только вне списка, в таблице переписи
+такой триггер — «долг (базовый список)»; при `scope=changed` список не читается. Команда `python3
+gauntlet/tools/risk_map.py --baseline-prune` после того же прогона только удаляет записи, которые прогон закрыл тестом
+или отказом или не нашёл в карте, и новых не добавляет; остальные строки файла не меняются, записи пробы, пропущенной
+набором, остаются. Запуск `--baseline` и `--baseline-prune` guard отклоняет всем агентам: файл принадлежит владельцу.
+
+Как читать вывод. `riskCensus: OK - N triggers in K classes closed, W by a waiver` — всё закрыто;
+`riskCensus: FAILED - M of N triggers are not closed` — за строкой идёт список незакрытых триггеров с причиной и
+закрытием из каталога, а таблица «класс, триггер, тесты или отказ, статус» лежит в `build/gauntlet/risk/risk-census.md`
+для описания PR; строка `riskCensus: <класс> not checked - …` называет класс карты вне переписи и число его триггеров.
+Каждый отказ, закрывший триггер, — строка `riskCensus: waiver <класс> <путь>:<место> # <причина> (<файл>:<строка>)`.
+С базовым списком: `riskCensus: OK - C of N triggers in K classes closed, W by a waiver, B in the baseline …`, строка
+`riskCensus: baseline … - N entries …` с размером списка и `riskProbes: OK - …; F finding(s), each in the baseline …`;
+`warning - <файл>:<строка> names no open trigger` (у пробы — `no finding of this run`) называет закрытую или
+исчезнувшую запись.
+`riskProbes: OK - …` или `riskProbes: FAILED - …` со строками «класс, эндпоинт, вход — исход»: 5xx — `risk-storage`;
+ответ дольше бюджета или без ответа за бюджет и 1 с — `risk-input-cost`; 5xx или нет ответа у дубля — `risk-replay`;
+обработчик ошибок БД — `risk-infra-errors`. Строка `the probe did not reach the write` называет эндпоинты, где
+корректный запрос получил 4xx: без `RiskProbeFixtures` поиск ресурса по случайному UUID отвечает 404 раньше записи.
+Эндпоинт с условиями сопоставления выводится как `GET /report [params v=2]`; строка `not probed` называет условие,
+которое проба выполнить не может (`consumes` без JSON).
+Отчёт для PR — `build/gauntlet/risk/probe/report/probes.md`.
+
+Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` (в монорепозитории —
+из корня с `--module <модуль>`) считает долю классов
+финальной карты, закрытых уже на первом push тестом с меткой или отказом с причиной: строка «Закрыто до ревью, по
+меткам и отказам: X из Y классов карты (Z %)» идёт в описание PR. Метрика статическая: тесты не запускаются, тест с
+меткой засчитывается по наличию; выполняет ли он строку триггера, проверяет `riskCensus` на финальной голове.
+Настройки (`gauntlet.properties`, `risks.properties` и оверлеи модуля) берутся из коммита `--head`, файл отказов — из
+`risk.waivers` на первом push: незакоммиченные правки рабочей копии метрику не меняют.
 
 ## 4. Утверждение спецификации без терминала
 
@@ -2553,8 +2676,8 @@ Auto-fix (кнопка в CI status bar сессии): на упавший CI и
 4. Прочитайте отчёт (исключения для старого кода, рёбра архитектуры против направления) — merge.
 5. Настройте то, что может только владелец (отчёт PR установки перечисляет): защиту основной ветки (раздел 5) и две
    облачные среды — основную без `GAUNTLET_MODE` и `<repo> refactor` с `GAUNTLET_MODE=refactor`; в обеих
-   `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство. Проект на наборе 4.x —
-   `gauntlet/INSTALL.md`, раздел «Переход с 4.x».
+   `ORG_GRADLE_PROJECT_publicRepositories=true`, если сборка читает это свойство. Обновление установленного набора —
+   `gauntlet/INSTALL.md`, раздел «Обновление набора».
 
 Дальше — раздел 1. Полезно завести две закладки с готовым промптом:
 `https://claude.ai/code?repositories=<owner>/<repo>&prompt=...` (параметры `prompt` и `repositories`).
@@ -2798,7 +2921,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3753 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3955 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -3540,16 +3663,25 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
    выживших «до» — `./gradlew mutationGate -Pgauntlet.scope=all` на исходном коммите (в фоне) или отчёт PIT ночного
    прогона. После правки тестов `mutationGate` (`scope=changed`) мутирует весь `basePackage`; число по пакету — из
    `build/reports/pitest/mutations.xml`, отфильтрованного по классам пакета (`mutatedClass`).
+4. Долг рисков — `python3 gauntlet/tools/risk_map.py --all` (в монорепозитории — из корня с `--module <модуль>` для
+   каждой сборки; триггеры классов `gauntlet/risks.md` во всём коде) и `riskCensus` с `riskProbes` при `scope=all` из
+   того же прогона: незакрытые триггеры и находки проб. Записи базового списка `gauntlet/config/risk-baseline.txt` —
+   тот же долг (у модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): гейты не красные на них, но печатают их.
 
-Составь список нарушений: гейт, файл, правило, число.
+Составь список нарушений: гейт или класс риска, файл, правило, число.
 
 ## 3. Порядок
 
 1. Архитектура: циклы пакетов и обратные рёбра (`architecture.properties`).
-2. Размер и сложность: Checkstyle, PMD, CRAP.
-3. Дубли: CPD (`DRY gate`).
-4. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
-5. Документация и имена: `README.md` модулей, `docs/`, правило 15.
+2. Классы риска: `risk-infra-errors`, `risk-storage`, `risk-atomicity`, `risk-race`, `risk-order`, далее остальные.
+   Триггер закрывает тест с меткой на нынешнее поведение или отказ с причиной; находка пробы и край, который не
+   закрыть без смены поведения, — владельцу по разделу 4. Закрытый триггер уходит из базового списка: гейты называют
+   его запись строкой `warning - … closed or gone`, ты перечисляешь эти записи в PR, владелец удаляет их из списка
+   (`python3 gauntlet/tools/risk_map.py --baseline-prune`, в монорепозитории — с `--module <модуль>`).
+3. Размер и сложность: Checkstyle, PMD, CRAP.
+4. Дубли: CPD (`DRY gate`).
+5. Выжившие мутанты: тесты на наблюдаемый исход, без правки `src/main` ради мутанта.
+6. Документация и имена: `README.md` модулей, `docs/`, правило 15.
 
 Следующий вид долга — после того, как предыдущий в выбранном пакете закрыт или описан владельцу.
 
@@ -3569,6 +3701,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 | Гейт | До | После |
 |---|---:|---:|
 | Архитектура (циклы, обратные рёбра) | | |
+| Классы риска (незакрытые триггеры, находки проб) | | |
 | Checkstyle | | |
 | PMD | | |
 | CRAP | | |
@@ -4128,7 +4261,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ## 2. Готово
 
 Задача готова, когда выполнено всё:
-1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу 4.
+1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты
+   рисков — по разделу «Классы риска».
 2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
    `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
    дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
@@ -4146,7 +4280,7 @@ PR не мержи: мерж — решение владельца.
    ради гейта, фильтров и исключений тестов, `enabled = false`, `-x`, ослабленных или удалённых assert, правки
    порогов и allowlist.
 3. **Фичи**: новых `.feature` не пиши. Существующие сценарии — регрессия; меняй сценарий, только если карточка меняет
-   описанное им поведение (раздел 4).
+   описанное им поведение (раздел «Тесты вместо Gherkin»).
 4. **TDD**: падающий сфокусированный тест → минимум кода → рефакторинг.
 5. **Лимиты размера** — из конфигов проекта (`gauntlet/config/checkstyle.xml`, `pmd-ruleset.xml`,
    `gauntlet.properties`): <CC ≤ 3, NPath ≤ 20, метод ≤ 25 строк, ≤ 4 параметров, файл ≤ 300 строк, ≤ 12 методов,
@@ -4179,7 +4313,22 @@ PR не мержи: мерж — решение владельца.
   попадает в проверку, а CI запускает `gherkinMutation` по изменённой фиче.
 - Удалённый или изменённый тест и сценарий — строка с причиной в описании PR.
 
-## 5. Вопросы владельцу
+## 5. Классы риска
+
+Каталог — `gauntlet/risks.md`: края, которых нет в карточке, но которые ломают сервис (сумма длиннее колонки,
+«первая» строка при равном времени, ошибка БД в ответе 500).
+1. До PR запусти `python3 gauntlet/tools/risk_map.py` (в монорепозитории — из корня с `--module <модуль>` для каждой
+   затронутой сборки): карта рисков диффа — класс, `файл:строка`, триггер.
+2. Каждый класс карты закрыт тестом с меткой `@Tag("risk-<класс>")`, который проходит и выполняет строку триггера,
+   или отказом в `risk-waivers.txt`: `<класс> <путь>:<строка, метод или сигнатура> # <причина>` (у каждой сборки
+   свой файл — `risk.waivers` в `gauntlet.properties`). Отказ — только когда край класса к триггеру не относится;
+   ревьюер даёт вердикт по каждому.
+3. `gauntletFast` включает `riskCensus` (карта против тестов с метками и отказов; семь классов каталога, остальные —
+   у ревьюера) и `riskProbes` (граничные входы эндпоинтов диффа и обработчик ошибок БД). Красный — чини код или
+   тест, а не карту.
+4. Раздел «Риски» карточки закрывается так же. Класс для всего проекта отключает только владелец.
+
+## 6. Вопросы владельцу
 
 Только бизнес-развилки, которые не решают карточка, документы и код: нумерованным списком, у каждого — варианты и
 рекомендация. Технические решения принимай сам и пиши в описание PR.
@@ -6043,6 +6192,12 @@ cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step
 - `Маршрут ревьюера (решение владельца, заново не спрашивай): <свои | CLI вендора (копия на коммите без push по subagents.md, п. 5.6) | вручную через владельца>`;
 - `Турбо: off` (при координаторе в `agy` режим Турбо в ревизии 4.17.0 не используется; `"owner_approved": true` не ставить);
 - `Модель и уровень рассуждений этой сессии: <Gemini 4 Carbon, High | Gemini 4 Neon, High/XHigh> (рекомендация координатора, решение владельца)`.
+После параметров вложи в промпт раздел «Риски» карточки шага (`gauntlet/templates/task-card.md`): классы
+`gauntlet/risks.md`, которые создаст шаг, — строки затрагиваемых файлов в выводе `python3 gauntlet/tools/risk_map.py
+--all` (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки) и триггеры, которые
+появятся с правкой; на каждый класс — критерий приёмки с тестом с меткой
+`@Tag("risk-<класс>")` или «не применимо» с причиной; отдельной строкой — классы без следа в коде. Сессия закрывает
+раздел по `gauntlet/RULES.md`, раздел «Классы риска»: тестом с меткой или строкой `risk-waivers.txt`.
 Добавь поправки среды Antigravity: запрет `/learn`, `/swarm`, `run_workflow`, `define_subagent`, `Orchestrator`,
 `--dangerously-skip-permissions`; вызов ролей через `invoke_subagent` только с `TypeName` из восьми агентов адаптера
 (`self`, `research` и др. отклоняются хуком); сверка отчёта `reviewer`
@@ -6455,6 +6610,14 @@ hooks:
 4. Формат ответа — ровно форма «Output (exactly this shape)» из `.claude/agents/reviewer.md`; в `Residual risks` —
    честный остаток с одной из трёх причин (`нет доступа`, `вне карточки`, `исчерпан бюджет`); основной агент проверяет
    твой отчёт через `gauntlet/tools/report_check.py --reviewer`.
+5. Классы риска (`gauntlet/risks.md`, п. 12 роли): карта диффа —
+   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py" --base <base>` (из корня многомодульного
+   репозитория — с `--module <module>`), отказы — строки `risk-waivers.txt` (`risk.waivers` в `gauntlet.properties`),
+   перепись — таблица `riskCensus` в логе гейта. Вердикт по каждому классу карты: «закрыт», если тест с меткой класса
+   проверяет его край (наблюдаемый исход входа или сбоя из каталога, а не только выполнение строки), иначе «не закрыт»
+   — дефект `major`. Вердикт по каждому отказу: «принят», если край класса к триггеру не относится, иначе «отклонён» —
+   дефект `major`, нужен тест с меткой. Классы без следа в коде из каталога — вердикт по каждому отдельной строкой.
+   В ответе — строки `Риски:` и `Без следа в коде:` формы роли.
 
 ===== END FILE gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md =====
 
@@ -6703,15 +6866,16 @@ hooks:
 
 1. Выполни сам на переднем плане (из каталога модуля, если задан `module`)
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntletFast`
-   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^gauntlet(:| scope:) ' <путь лога из 1-й строки>` — строка
-   `> Task …` у каждой задачи гейта (`gauntletScope`, `integrityCheck`, `checkstyleGate`, `pmdGate`, `test`, `archTest`,
-   `testCensus`, `acceptanceTest`, `acceptanceCheck`, `jacocoTestReport`, `crapGate`, `cpdReport`, `dryGate`) и итог;
+   и приложи к отчёту вывод `grep -E '^> Task |BUILD (SUCCESSFUL|FAILED)|^(gauntlet|riskCensus|riskProbes)(:| scope:) ' <путь лога из 1-й строки>` — строка
+   `> Task …` у каждой задачи гейта (задачу без неё называет сам `stop_gate.py`) и итог;
    рядом — `git rev-parse --short HEAD` и `git status --short | wc -l`. Для `hardener` то же с
    `--run-logged mutationGate --timeout 3300`, в финале (шаг 8) — с
    `--run-logged gauntlet --timeout 0` (`--timeout 0` — без лимита времени).
 2. Нет строк `> Task …` и `BUILD …` (или не дождался фоновой задачи через `manage_task` `status`) — отчёт считается
    «не проверено»; есть `FAILED` или прогон старше последней правки — гейт не пройден, «готово» писать нельзя.
 3. Окончательно решает CI (`gauntlet` и `gauntlet kit unchanged` на PR).
+4. Классы риска — карта, метки и отказы по `gauntlet/RULES.md` («Классы риска») и `gauntlet/risks.md`; `riskCensus` и
+   `riskProbes` входят в `gauntletFast`.
 
 ## 4. Правило тщательности (для тебя и для каждого сабагента; полное — gauntlet/subagents.md, раздел 1)
 
@@ -7326,6 +7490,12 @@ dry.maxDuplications=0
 # CPD --exclude (PMD 7.27.0 CLI reference, "--exclude", CPD since 7.0.0). Set per module in its overlay, with the reason.
 dry.exclude=
 
+# --- Risk classes (gauntlet/risks.md) ---------------------------------------------
+# The executor's waivers of risk triggers, relative to the build directory: one line per trigger,
+# <class> <path>:<line, method or signature> # <reason>, the signature as parse(char[]). riskCensus prints each; a
+# line without a reason fails it, a line that names no trigger of the map is a warning. The owner's switches of the classes are gauntlet/config/risks.properties.
+risk.waivers=risk-waivers.txt
+
 # --- Mutation testing (PIT) -------------------------------------------------------
 # Uncle Bob (mutate4java): every COVERED mutant must be killed, differential runs only.
 # PIT "test strength" = killed / mutants with coverage, in percent -> 100 is exactly that rule.
@@ -7628,6 +7798,60 @@ gate.java.version=21
 
 ===== END FILE gauntlet/config/pmd-ruleset.xml =====
 
+===== BEGIN FILE gauntlet/config/risk-baseline.txt =====
+# The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
+# code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
+# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is three fields separated by a tab:
+#   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
+#   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
+#   risk-infra-errors handler <controller class>             the error handler probe of a controller
+# A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline-prune drops them
+# and --baseline writes the list anew.
+
+===== END FILE gauntlet/config/risk-baseline.txt =====
+
+===== BEGIN FILE gauntlet/config/risks.properties =====
+# =============================================================================
+#  Risk classes of this project: the owner's extension of gauntlet/risks.md.
+#  HUMAN-OWNED: agents are blocked from editing gauntlet/. Every key is off here.
+# =============================================================================
+#
+# risk.<class>.trigger=<regular expression>
+#     The project's own trigger of a class (Java regular expression), searched in the changed lines of
+#     src/main/java/** and src/main/resources/** like the kit's triggers. <class> is an identifier of
+#     gauntlet/risks.md, e.g. risk.risk-order.trigger=\\bnewestFirst\\(
+#
+# risk.<class>.off=<reason>
+#     The class is off for the whole project: riskCensus prints it with the reason and checks nothing for it.
+#     A waiver of one trigger is the executor's line in risk-waivers.txt, not this key.
+#
+# risk.<class>.census=on
+#     riskCensus checks the class too: a tagged test or a waiver for each of its triggers. Without the key it checks
+#     risk-storage, risk-input-cost, risk-order, risk-race, risk-atomicity, risk-replay and risk-infra-errors; the
+#     other classes stay in the map, in the card and in the reviewer's verdict.
+#
+# risk.probes=off
+# risk.probes.reason=<reason>
+#     riskProbes is skipped with the reason; off without a reason fails the gate.
+#
+# risk.probe.budgetMs=<milliseconds>
+#     Time budget of one probe request, 2000 by default.
+#
+# risk.probe.exclude.<name>=<METHOD> <path pattern> # <reason>
+#     The endpoint is not probed, e.g. risk.probe.exclude.export=GET /api/reports/export # a yearly export, 30 s
+#
+# risk.probe.package=<package>
+#     The package of the generated probe test; by default the package of the @SpringBootApplication class, so that
+#     @SpringBootTest finds the application.
+#
+# risk.probe.base=<fully qualified class or annotation>
+#     A class of the project's tests the probe test extends, or a test annotation of the project that carries
+#     @SpringBootTest itself, which the probe test carries in place of its own: the profile, @Import and
+#     Testcontainers come along.
+
+===== END FILE gauntlet/config/risks.properties =====
+
 ===== BEGIN FILE gauntlet/gauntlet.gradle =====
 /*
  * =============================================================================================
@@ -7651,7 +7875,8 @@ gate.java.version=21
  *
  *  Tasks (group "gauntlet"):
  *      gauntletFast     integrity -> checkstyle -> PMD (anti-patterns) -> unit tests -> architecture ->
- *                       test census -> acceptance (Cucumber) -> CRAP -> DRY
+ *                       test census -> acceptance (Cucumber) -> CRAP -> DRY -> risk census -> risk probes
+ *                       (gauntlet/risks.md)
  *      mutationGate     PIT on the classes in scope, no surviving mutants (+ agent-friendly summary)
  *      gherkinMutation  mutate Examples values one at a time; every mutant must fail a scenario
  *      gauntlet         all of the above
@@ -8033,7 +8258,7 @@ def g = [
 ]
 project.ext.__gauntlet = g
 
-['scope', 'jvm', 'checks', 'tests', 'metrics', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
+['scope', 'jvm', 'checks', 'tests', 'metrics', 'risks', 'pit-impact', 'pit', 'gherkin-env', 'gherkin-tasks', 'lock'].each { String part ->
     apply from: gauntletFile("gradle/${part}.gradle")
 }
 
@@ -8047,8 +8272,8 @@ project.ext.__gauntlet = null
 // A gate's verdict is its tool's exit code. A build that sets ignoreExitValue on them (tasks.withType(Exec) { ... }
 // before the kit) let every finding pass; judged after the run, where no doFirst can change the setting any more.
 // checkstyleGate and pmdGate ignore the exit value themselves and judge their XML reports.
-['integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'pitSummary', 'gherkinMutants',
- 'gherkinMutation'].each { name ->
+['integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskCensus', 'pitSummary',
+ 'gherkinMutants', 'gherkinMutation'].each { name ->
     tasks.named(name) { task ->
         task.doLast {
             def exit = task.executionResult.getOrNull()?.exitValue
@@ -8070,9 +8295,10 @@ tasks.register('gauntletQuick') {
 
 tasks.register('gauntletFast') {
     group = 'gauntlet'
-    description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY.'
+    description = 'Integrity, checkstyle, PMD, unit, architecture and acceptance tests, the test census, CRAP, DRY, ' +
+            'the risk census and the risk probes.'
     dependsOn 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'test', 'archTest', 'testCensus',
-            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate'
+            'acceptanceTest', 'acceptanceCheck', 'crapGate', 'dryGate', 'riskCensus', 'riskProbes'
 }
 
 tasks.register('gauntlet') {
@@ -8092,7 +8318,7 @@ tasks.register('gauntlet') {
 // afterEvaluate runs after all of them), over a launcher the project pinned there.
 def gateTasks = ['checkstyleGate', 'pmdGate', 'cpdReport', 'acceptanceTest', 'archTest', 'gherkinMutantsRun',
                  'integrityCheck', 'testCensus', 'acceptanceCheck', 'crapGate', 'dryGate', 'pitSummary', 'gherkinMutants',
-                 'gherkinMutation']
+                 'gherkinMutation', 'riskTest', 'riskAcceptanceTest', 'riskProbes']
 def gateJvmOfTasks = { ->
     gateTasks.each { tasks.named(it) { gateJvmOf(it) } }
     plugins.withId('info.solidsoft.pitest') {
@@ -8121,8 +8347,9 @@ gradle.projectsEvaluated {
 // that runs any of them discards its cache entry instead of failing; the project's own builds keep the cache.
 def notCacheable = { Task task -> task.notCompatibleWithConfigurationCache('gauntlet tasks read the project at execution time') }
 ['gauntletInfo', 'gauntletScope', 'integrityCheck', 'checkstyleGate', 'pmdGate', 'archTest', 'testCensus', 'acceptanceTest',
- 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'pitSummary', 'mutationGate', 'gherkinMutants',
- 'gherkinMutantsRun', 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
+ 'acceptanceCheck', 'crapGate', 'cpdReport', 'dryGate', 'riskListener', 'riskTest', 'riskAcceptanceTest', 'riskCoverage',
+ 'riskCensus', 'riskProbeClasses', 'riskProbes', 'pitSummary', 'mutationGate', 'gherkinMutants', 'gherkinMutantsRun',
+ 'gherkinMutation', 'gauntletQuick', 'gauntletFast', 'gauntlet'].each { tasks.named(it, notCacheable) }
 plugins.withId('info.solidsoft.pitest') { tasks.named('pitest', notCacheable) }
 
 ===== END FILE gauntlet/gauntlet.gradle =====
@@ -11073,6 +11300,516 @@ g.pit = pit
 
 ===== END FILE gauntlet/gradle/pit.gradle =====
 
+===== BEGIN FILE gauntlet/gradle/risks.gradle =====
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import org.gradle.api.tasks.PathSensitivity
+
+def g = project.ext.__gauntlet
+def gauntletFile = g.gauntletFile
+def moduleName = g.moduleName
+def setting = g.setting
+def scope = g.scope
+def mergeBase = g.mergeBase
+def featuresDir = g.featuresDir
+def skippedByTheKit = g.skippedByTheKit
+def buildDirFile = g.buildDirFile
+def gateJavaBin = g.gateJavaBin
+def configureCucumber = g.configureCucumber
+def hasFeatures = g.hasFeatures
+def cucumberRun = g.cucumberRun
+def acceptanceInputs = g.acceptanceInputs
+def testInputs = g.testInputs
+def acceptanceEnvKeys = g.acceptanceEnvKeys
+def testEnvKeys = g.testEnvKeys
+def declareInputs = g.declareInputs
+def declareEnvInputs = g.declareEnvInputs
+
+// ------------------------------------------------------------------------------ risk classes (gauntlet/risks.md)
+
+// A trigger of a risk class in the change is closed by a passing test with the class's tag that executes the trigger,
+// or by a waiver (risk-waivers.txt). riskTest and riskAcceptanceTest run only the tests tagged risk-*, with JaCoCo
+// and the kit's JUnit Platform listener, which records each test with its tags and outcome; riskCoverage turns their
+// execution data into XML; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and
+// judges it against both. The tags are the classes of gauntlet/risks.md - risk_map.py names the same twelve.
+def riskTags = ['risk-storage', 'risk-input-cost', 'risk-order', 'risk-race', 'risk-atomicity', 'risk-replay',
+                'risk-infra-errors', 'risk-time', 'risk-money', 'risk-state', 'risk-volume', 'risk-contract']
+def riskMapScript = gauntletFile('tools/risk_map.py')
+def riskDir = buildDirFile('gauntlet/risk')
+def riskRecords = { String task -> new File(riskDir, "tests/${task}") }
+def riskTestTasks = ['riskTest', 'riskAcceptanceTest']
+def listenerSource = gauntletFile('risk/GauntletRiskListener.java')
+def listenerDir = new File(riskDir, 'listener')
+def listenerService = 'META-INF/services/org.junit.platform.launcher.TestExecutionListener'
+def isWindows = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
+
+// Python 3 runs the risk map: python3, or python on Windows
+def python = { ->
+    for (String py : (isWindows ? ['python3', 'python'] : ['python3'])) {
+        try {
+            def proc = new ProcessBuilder([py, '-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'])
+                    .redirectErrorStream(true).start()
+            proc.outputStream.close()
+            proc.inputStream.getText('UTF-8')
+            if (proc.waitFor() == 0) {
+                return py
+            }
+        } catch (IOException notThere) {
+        }
+    }
+    throw new GradleException('gauntlet: the risk gates run gauntlet/tools/risk_map.py, which needs Python 3.8 or ' +
+            'newer on PATH (python3).')
+}.memoize()
+// what the map looks at: the change since the merge base of baseRef (the scope of every gate), or all the code
+def mapArgs = { -> (scope == 'all' ? ['--all'] : ['--base', mergeBase()]) + (moduleName ? ['--module', moduleName] : []) }
+// risk_map.py writes under build/ of the build only, literally (gauntlet/risks.md, "Ограничения"): with another
+// layout.buildDirectory the tasks that run it stop the build before any task runs - Gradle would not show the message
+// of an exception in their onlyIf
+def riskMapTasks = ['riskTest', 'riskAcceptanceTest', 'riskCensus', 'riskProbeClasses', 'riskProbes']
+gradle.taskGraph.whenReady { graph ->
+    if (!graph.allTasks.any { it.project == project && it.name in riskMapTasks }) {
+        return
+    }
+    def dir = layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()
+    if (dir != projectDir.toPath().resolve('build').toAbsolutePath().normalize()) {
+        throw new GradleException("gauntlet: the risk gates write under build/ of the build, and its " +
+                "layout.buildDirectory is ${dir}: gauntlet/tools/risk_map.py writes nowhere else (gauntlet/risks.md, " +
+                "\"Ограничения\").")
+    }
+}
+// The map of this build, once: riskTest and riskAcceptanceTest run only when it has a trigger; riskProbes reads its
+// "probe" part - the scope, the owner's settings of gauntlet/config/risks.properties, the application
+def riskMapFile = new File(riskDir, 'risk-map.json')
+def riskMap = { ->
+    def cmd = [python(), '-I', '-B', riskMapScript.absolutePath, *mapArgs(), '--out', riskMapFile.absolutePath]
+    def proc = new ProcessBuilder(cmd).directory(projectDir).redirectErrorStream(true).start()
+    proc.outputStream.close()
+    def text = proc.inputStream.getText('UTF-8')
+    if (proc.waitFor() != 0) {
+        throw new GradleException("gauntlet: gauntlet/tools/risk_map.py failed:\n${text.trim()}")
+    }
+    return new JsonSlurper().parse(riskMapFile)
+}.memoize()
+def riskTriggers = { -> (riskMap().triggers as List).size() }
+// the tasks the kit skipped itself in this build: riskCensus accepts no other skip
+def kitSkipped = [] as Set
+def skipBecause = { Task task, String reason ->
+    kitSkipped << task.name
+    skippedByTheKit(task, reason)
+}
+// What a task left on disk is this build's only when the task ran in it, or found its outputs UP-TO-DATE or FROM-CACHE
+// on these very inputs. Skipped (by the kit, by the build) or NO-SOURCE, the records, the execution data and the report
+// on disk are an earlier run's: a deleted scenario or test class would still close its lines with them.
+def ranInThisBuild = { Task task ->
+    task.state.executed && (!task.state.skipped || task.state.skipMessage in ['UP-TO-DATE', 'FROM-CACHE'])
+}
+
+// javac of the gate JDK, with its arguments in a file: the test runtime classpath of a Spring Boot project outgrows
+// the command line of Windows
+def javac = { String what, Collection<File> classpath, File out, Collection<File> sources, List<String> options ->
+    def bin = new File(new File(gateJavaBin()).parentFile, isWindows ? 'javac.exe' : 'javac')
+    if (!bin.isFile()) {
+        throw new GradleException("gauntlet: ${what} compiles kit sources with javac, and the gate JVM has none " +
+                "(${bin}): point the gate at a JDK, not a JRE.")
+    }
+    out.deleteDir()
+    out.mkdirs()
+    def quote = { String arg -> '"' + arg.replace('\\', '/').replace('"', '\\"') + '"' }
+    def argFile = new File(out.parentFile, "${out.name}.javac-args")
+    def arguments = [*options, '-encoding', 'UTF-8', '-nowarn', '-cp', classpath*.absolutePath.join(File.pathSeparator),
+                     '-d', out.absolutePath, *sources*.absolutePath]
+    argFile.setText(arguments.collect { quote(it as String) }.join('\n') + '\n', 'UTF-8')
+    def proc = new ProcessBuilder([bin.absolutePath, "@${argFile.absolutePath}".toString()])
+            .directory(projectDir).redirectErrorStream(true).start()
+    proc.outputStream.close()
+    def text = proc.inputStream.getText('UTF-8')
+    if (proc.waitFor() != 0) {
+        throw new GradleException("gauntlet: ${what} did not compile against the project's classpath:\n${text.trim()}")
+    }
+}
+
+// The listener (gauntlet/risk/GauntletRiskListener.java) is compiled against the project's own JUnit Platform and
+// put on the classpath of riskTest and riskAcceptanceTest only; the launcher finds it through ServiceLoader.
+tasks.register('riskListener') {
+    group = 'gauntlet'
+    description = 'Compiles the JUnit Platform listener that records the risk-* tests of riskTest and riskAcceptanceTest.'
+    def testRuntime = configurations.testRuntimeClasspath
+    inputs.file(listenerSource).withPropertyName('listenerSource').withPathSensitivity(PathSensitivity.NONE)
+    inputs.files(testRuntime).withPropertyName('testRuntimeClasspath').withNormalizer(ClasspathNormalizer)
+    outputs.dir(listenerDir).withPropertyName('listener')
+    doLast {
+        def classpath = testRuntime.files
+        if (!classpath.any { it.name.startsWith('junit-platform-launcher-') }) {
+            throw new GradleException("gauntlet: riskTest records the risk-* tests with a JUnit Platform listener, " +
+                    "which needs junit-platform-launcher on the test runtime classpath: add testRuntimeOnly " +
+                    "'org.junit.platform:junit-platform-launcher' to the dependencies (Gradle 9 requires it anyway).")
+        }
+        javac("riskListener (the kit's listener)", classpath, listenerDir, [listenerSource], ['--release', '17'])
+        def service = new File(listenerDir, listenerService)
+        service.parentFile.mkdirs()
+        service.setText('gauntlet.risk.GauntletRiskListener\n', 'UTF-8')
+    }
+}
+
+// What a risk-* test run needs: the listener and where it writes, fresh records and execution data on every run, and
+// no failure when the tags select nothing (Gradle 9 fails a test task that discovers no test).
+def riskRun = { Test task ->
+    def records = riskRecords(task.name)
+    task.dependsOn 'gauntletScope', 'riskListener'
+    task.classpath = task.classpath + files(listenerDir)
+    task.systemProperty 'gauntlet.risk.results', records.absolutePath
+    task.outputs.dir(records).withPropertyName('riskRecords')
+    task.testLogging { events 'failed'; exceptionFormat = 'full' }
+    if (task.hasProperty('failOnNoDiscoveredTests')) {
+        task.failOnNoDiscoveredTests = false
+    }
+    task.doFirst {
+        records.deleteDir()
+        records.mkdirs()
+        def jacoco = task.extensions.getByType(JacocoTaskExtension)
+        jacoco.enabled = true
+        jacoco.destinationFile?.delete()
+    }
+}
+
+tasks.register('riskTest', Test) {
+    group = 'gauntlet'
+    description = 'Runs the tests tagged risk-* (gauntlet/risks.md) with JaCoCo and records their tags and outcome.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags(*riskTags) }
+    declareInputs(it, testInputs, 'testInputs')
+    declareEnvInputs(it, testEnvKeys, 'testEnv')
+    riskRun(it)
+    onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    mustRunAfter 'test', 'archTest'
+}
+
+tasks.register('riskAcceptanceTest', Test) {
+    group = 'gauntlet'
+    description = 'Runs the Gherkin scenarios tagged @risk-* with JaCoCo and records their tags and outcome.'
+    configureCucumber(it, featuresDir)
+    useJUnitPlatform { includeTags(*riskTags) }      // the engine stays cucumber: one framework, its options grow
+    inputs.dir(featuresDir).optional().withPathSensitivity(PathSensitivity.RELATIVE)
+    declareInputs(it, acceptanceInputs, 'acceptanceInputs')
+    declareEnvInputs(it, acceptanceEnvKeys, 'acceptanceEnv')
+    riskRun(it)
+    onlyIf { task -> hasFeatures(featuresDir) || skipBecause(task, 'no feature file') }
+    onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    mustRunAfter 'acceptanceTest', 'riskTest'
+    doFirst { Test task ->
+        // as acceptanceTest: every fork runs every scenario, and the steps execute
+        task.maxParallelForks = 1
+        task.jvmArgumentProviders.add({ cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } }
+                as CommandLineArgumentProvider)
+    }
+}
+
+// the execution data of the risk-* test tasks that ran in this build (ranInThisBuild), none of an earlier run's
+def riskExecutionData = { ->
+    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }
+            .collect { it.extensions.getByType(JacocoTaskExtension).destinationFile }
+}
+tasks.register('riskCoverage', JacocoReport) {
+    group = 'gauntlet'
+    description = 'JaCoCo XML of the risk-* tests alone: the lines riskCensus finds executed.'
+    dependsOn riskTestTasks
+    executionData.setFrom(files({ riskExecutionData().findAll { it != null && it.isFile() } }))
+    classDirectories.setFrom(sourceSets.main.output.classesDirs)
+    sourceDirectories.setFrom(sourceSets.main.java.srcDirs)
+    reports {
+        xml.required = true
+        html.required = false
+        csv.required = false
+        xml.outputLocation = new File(riskDir, 'coverage.xml')
+    }
+    // replaces JacocoReport's own condition, which skips without the kit's reason
+    setOnlyIf { task -> !task.executionData.files.isEmpty() || skipBecause(task, 'no risk-* test ran') }
+}
+
+tasks.register('riskCensus', Exec) {
+    group = 'gauntlet'
+    description = 'Fails when a trigger of the risk map (gauntlet/risks.md) has no passing tagged test that executes ' +
+            'it and no waiver.'
+    dependsOn 'gauntletScope', 'riskCoverage'
+    workingDir projectDir
+    doFirst {
+        executable python()
+        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(),
+                '--out', new File(riskDir, 'risk-map.json').absolutePath,
+                '--report', new File(riskDir, 'risk-census.md').absolutePath,
+                '--waivers', file(setting('risk.waivers', 'risk-waivers.txt')).absolutePath
+        // The records and the JaCoCo report on disk are this build's only when their task ran in it (ranInThisBuild);
+        // left out with -x, skipped or NO-SOURCE, they are an earlier run's. NO-SOURCE - no test class to run - is no
+        // result of that task, and the census goes on to the scenarios and the waivers.
+        riskTestTasks.each { name ->
+            def task = tasks.getByName(name)
+            if (!gradle.taskGraph.hasTask(task)) {
+                throw new GradleException("gauntlet: riskCensus judges the risk-* tests of this build, and ${task.path} " +
+                        "is not part of it (left out with -x, or by the build itself): run them together.")
+            }
+            if (ranInThisBuild(task)) {
+                args '--results', riskRecords(name).absolutePath
+            } else if (!(name in kitSkipped) && !task.state.noSource) {
+                throw new GradleException("gauntlet: ${task.path} did not run (${task.state.skipMessage}) - the build " +
+                        "skipped it (enabled = false, an onlyIf of its own), so which risk-* tests pass is unknown. " +
+                        "Remove that setting.")
+            }
+        }
+        if (ranInThisBuild(tasks.getByName('riskCoverage'))) {
+            args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------ riskProbes (gauntlet/risks.md, "Пробы")
+
+// The probe engine (gauntlet/risk/probe/*.java) and a test the kit generates into the application's package - so that
+// @SpringBootTest finds the application - are compiled against the project's test runtime classpath and run on the
+// gate JVM: boundary inputs into the endpoints of the risk map's scope through MockMvc, and the error handler probe.
+// The scope, the budget and the owner's exclusions come from the "probe" part of the risk map.
+def probeDir = new File(riskDir, 'probe')
+def probeEngine = new File(probeDir, 'engine')
+def probeTest = new File(probeDir, 'test')
+def probeSource = new File(probeDir, 'src')
+def probeReport = new File(probeDir, 'report')
+def probeTestName = 'GauntletRiskProbesTest'
+def probeEngineSources = gauntletFile('risk/probe')
+
+// why riskProbes has nothing to do in this build, or null
+def probeSkip = { ->
+    def probe = riskMap().probe
+    if (probe.off) {
+        return "risk.probes=off in gauntlet/config/risks.properties - ${probe.off}".toString()
+    }
+    if (!probe.application) {
+        return 'no @SpringBootApplication class in src/main/java'
+    }
+    if (!(probe.scope as List)) {
+        return 'the change touches no controller method and no request body type'
+    }
+    if (!configurations.testRuntimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
+        return 'no Spring MVC (spring-webmvc) on the test runtime classpath'
+    }
+    return null
+}.memoize()
+
+// Skipped by the kit, riskProbes leaves no earlier report behind: risk_map.py --baseline would read the debt of another
+// HEAD. Over all the code the debt of this HEAD is empty and carries the reason.
+def probeSkipped = { Task task, String reason ->
+    probeReport.deleteDir()
+    def map = riskMap()
+    if (map.scope == 'all') {
+        probeReport.mkdirs()
+        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} module=${map.module}\n" +
+                "# riskProbes skipped - ${reason}\n", 'UTF-8')
+    }
+    return skipBecause(task, reason)
+}
+
+// risk.probe.base is a class of the tests the probe test extends, or a test annotation it carries in place of its own
+// @SpringBootTest. Which one, the class file says - the flag ACC_ANNOTATION and the annotations the type carries
+// itself - as the JVM finds it on the test runtime classpath, in a directory or a jar: the Gradle daemon loads no
+// class of the project.
+def classFileBytes = { Collection<File> classpath, String name ->
+    def parts = name.split('\\.') as List
+    // Outer.Inner is the file Outer$Inner.class
+    def candidates = (parts.size()..1).collect { int outer ->
+        parts.subList(0, outer).join('/') + parts.subList(outer, parts.size()).collect { '$' + it }.join('') + '.class'
+    }
+    for (File entry : classpath) {
+        if (entry.isDirectory()) {
+            def file = candidates.collect { new File(entry, it) }.find { it.isFile() }
+            if (file != null) {
+                return file.bytes
+            }
+        } else if (entry.isFile() && entry.name.endsWith('.jar')) {
+            def jar = new java.util.zip.ZipFile(entry)
+            try {
+                def found = candidates.collect { jar.getEntry(it) }.find { it != null }
+                if (found != null) {
+                    return jar.getInputStream(found).bytes
+                }
+            } finally {
+                jar.close()
+            }
+        }
+    }
+    return null
+}
+// element values of an annotation in a class file (JVMS 4.7.16.1): skipped, only the types of the annotations count
+def skipElementValue
+def skipElementPairs = { DataInputStream data ->
+    data.readUnsignedShort().times {
+        data.skipBytes(2)
+        skipElementValue(data)
+    }
+}
+skipElementValue = { DataInputStream data ->
+    switch (String.valueOf((char) data.readUnsignedByte())) {
+        case 'e': data.skipBytes(4); break
+        case '@': data.skipBytes(2); skipElementPairs(data); break
+        case '[': data.readUnsignedShort().times { skipElementValue(data) }; break
+        default: data.skipBytes(2)
+    }
+}
+def skipAttributes = { DataInputStream data ->
+    data.readUnsignedShort().times {
+        data.skipBytes(2)
+        data.skipBytes(data.readInt())
+    }
+}
+// the access flags of the type and the descriptors of the annotations it carries itself (RuntimeVisibleAnnotations)
+def readClassFile = { byte[] bytes, String name ->
+    def data = new DataInputStream(new ByteArrayInputStream(bytes))
+    if (Integer.toUnsignedLong(data.readInt()) != 0xCAFEBABEL) {
+        throw new GradleException("gauntlet: ${name} on the test runtime classpath is no class file.")
+    }
+    data.skipBytes(4)
+    def utf8 = [:]
+    def count = data.readUnsignedShort()
+    for (int index = 1; index < count; index++) {
+        int tag = data.readUnsignedByte()
+        switch (tag) {
+            case 1: utf8[index] = data.readUTF(); break
+            case [7, 8, 16, 19, 20]: data.skipBytes(2); break
+            case 15: data.skipBytes(3); break
+            case [3, 4, 9, 10, 11, 12, 17, 18]: data.skipBytes(4); break
+            case [5, 6]: data.skipBytes(8); index++; break
+            default: throw new GradleException("gauntlet: ${name}: constant pool tag ${tag} of a newer class file " +
+                    "format than the kit reads.")
+        }
+    }
+    int access = data.readUnsignedShort()
+    data.skipBytes(4)
+    data.skipBytes(2 * data.readUnsignedShort())
+    2.times {
+        data.readUnsignedShort().times {
+            data.skipBytes(6)
+            skipAttributes(data)
+        }
+    }
+    def annotations = []
+    data.readUnsignedShort().times {
+        def attribute = utf8[data.readUnsignedShort()]
+        int length = data.readInt()
+        if (attribute != 'RuntimeVisibleAnnotations') {
+            data.skipBytes(length)
+            return
+        }
+        data.readUnsignedShort().times {
+            annotations << utf8[data.readUnsignedShort()]
+            skipElementPairs(data)
+        }
+    }
+    return [annotation: (access & 0x2000) != 0, annotations: annotations]
+}
+def probeBaseDeclaration = { Collection<File> classpath, String base ->
+    if (!base) {
+        return ['@org.springframework.boot.test.context.SpringBootTest', "class ${probeTestName} {"]
+    }
+    def bytes = classFileBytes(classpath, base)
+    if (bytes == null) {
+        throw new GradleException("gauntlet: risk.probe.base=${base} of gauntlet/config/risks.properties: no such " +
+                "class or annotation on the test runtime classpath.")
+    }
+    def type = readClassFile(bytes, base)
+    if (!type.annotation) {
+        return ["class ${probeTestName} extends ${base} {"]
+    }
+    // the annotation's own @SpringBootTest, with its attributes, starts the context: a second one would hide them
+    if (!('Lorg/springframework/boot/test/context/SpringBootTest;' in type.annotations)) {
+        throw new GradleException("gauntlet: risk.probe.base=${base} of gauntlet/config/risks.properties is an " +
+                "annotation without @SpringBootTest among its own annotations. The probe test carries the annotation " +
+                "in place of its own @SpringBootTest: name an annotation that carries @SpringBootTest itself, or a " +
+                "base test class (gauntlet/risks.md, \"Пробы\").")
+    }
+    return ["@${base}", "class ${probeTestName} {"]
+}
+
+def probeTestSource = { String pkg, List declaration, String fixtures ->
+    def lines = pkg ? ["package ${pkg};", ''] : []
+    lines << '/** Generated by the kit for riskProbes (gauntlet/risks.md): not a part of the project. */'
+    lines.addAll(declaration)
+    lines << '    @org.springframework.beans.factory.annotation.Autowired'
+    lines << '    private org.springframework.web.context.WebApplicationContext gauntletRiskProbeContext;'
+    lines << ''
+    lines << '    @org.junit.jupiter.api.Test'
+    lines << '    void riskProbes() throws Exception {'
+    lines << "        gauntlet.risk.probe.RiskProbes.run(gauntletRiskProbeContext, \"${fixtures}\");"
+    lines << '    }'
+    lines << '}'
+    return lines.join('\n') + '\n'
+}
+
+tasks.register('riskProbeClasses') {
+    group = 'gauntlet'
+    description = 'Generates the probe test of riskProbes and compiles it with the probe engine against the tests.'
+    dependsOn 'gauntletScope', 'testClasses'
+    onlyIf { probeSkip() == null }
+    doLast {
+        def probe = riskMap().probe
+        def classpath = sourceSets.test.runtimeClasspath.files.findAll { it.exists() }
+        def names = classpath*.name
+        if (!names.any { it.startsWith('spring-test-') } || !names.any { it.startsWith('spring-boot-test-') }) {
+            throw new GradleException("gauntlet: riskProbes runs a @SpringBootTest, which needs spring-test and " +
+                    "spring-boot-test on the test runtime classpath: add testImplementation " +
+                    "'org.springframework.boot:spring-boot-starter-test'.")
+        }
+        def fixtures = sourceSets.test.output.classesDirs.files.findAll { it.isDirectory() }.collectMany { dir ->
+            fileTree(dir).matching { include '**/RiskProbeFixtures.class' }.files.collect { found ->
+                dir.toPath().relativize(found.toPath()).toString().replace(File.separatorChar, '.' as char) - ~/\.class$/
+            }
+        }.sort()
+        if (fixtures.size() > 1) {
+            throw new GradleException("gauntlet: riskProbes takes one RiskProbeFixtures class of the tests, and there " +
+                    "are ${fixtures.size()}: ${fixtures.join(', ')}.")
+        }
+        def pkg = (probe.package ?: '') as String
+        def source = new File(probeSource, (pkg ? pkg.replace('.', '/') + '/' : '') + "${probeTestName}.java")
+        probeSource.deleteDir()
+        source.parentFile.mkdirs()
+        def declaration = probeBaseDeclaration(classpath, probe.base as String)
+        source.setText(probeTestSource(pkg, declaration, fixtures ? fixtures[0] : ''), 'UTF-8')
+        def engineSources = probeEngineSources.listFiles().findAll { it.name.endsWith('.java') }.sort()
+        javac('riskProbes (the probe engine)', classpath, probeEngine, engineSources, [])
+        javac('riskProbes (the generated probe test)', classpath + [probeEngine], probeTest, [source], [])
+    }
+}
+
+tasks.register('riskProbes', Test) {
+    group = 'gauntlet'
+    description = 'Boundary inputs into the endpoints of the change and the error handler probe (gauntlet/risks.md).'
+    dependsOn 'riskProbeClasses'
+    testClassesDirs = files(probeTest)
+    classpath = sourceSets.test.runtimeClasspath + files(probeEngine, probeTest)
+    useJUnitPlatform()
+    systemProperty 'gauntlet.risk.map', riskMapFile.absolutePath
+    systemProperty 'gauntlet.risk.probe.report', probeReport.absolutePath
+    testLogging { events 'failed'; exceptionFormat = 'full' }
+    outputs.upToDateWhen { false }
+    extensions.getByType(JacocoTaskExtension).enabled = false
+    onlyIf { task -> probeSkip() == null || probeSkipped(task, probeSkip()) }
+    mustRunAfter 'test', 'archTest', 'acceptanceTest', 'riskCensus'
+    doFirst { probeReport.deleteDir() }
+    // the probe's own lines, red or green, after its test; without them the test failed before the probe ran
+    afterSuite { TestDescriptor suite, TestResult result ->
+        if (suite.parent != null) {
+            return
+        }
+        def lines = new File(probeReport, 'probes.txt')
+        if (lines.isFile()) {
+            lines.eachLine('UTF-8') { logger.lifecycle(it) }
+        } else {
+            logger.lifecycle('riskProbes: the probe test failed before the probe - see the failure above. Tests that ' +
+                    'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
+                    'annotation in risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
+        }
+    }
+}
+
+===== END FILE gauntlet/gradle/risks.gradle =====
+
 ===== BEGIN FILE gauntlet/gradle/scope.gradle =====
 import java.nio.file.Files
 import java.util.regex.Pattern
@@ -12637,6 +13374,11 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         reason = docker_mount_violation(agent, words, raw, cwd, ctx, protected, read_only, scope, full_command=command)
         if reason:
             return reason
+        if risk_baseline_started(words, segment, raw):
+            return RISK_BASELINE_OWNER
+        reason = risk_map_write_violation(words, segment, raw, cwd, ctx)
+        if reason:
+            return reason
         if agent != "main":
             if turbo_started(words, segment, raw):
                 return TURBO_MAIN_ONLY.format(agent)
@@ -14136,6 +14878,99 @@ def turbo_started(words, segment="", raw=None):
     if kind == "module":
         return name == "turbo" or name.endswith(".turbo")
     return kind == "script" and os.path.basename(name) == TURBO
+
+
+RISK_MAP = "risk_map.py"
+RISK_BASELINE_OWNER = ("`risk_map.py --baseline` and `--baseline-prune` rewrite gauntlet/config/risk-baseline.txt, "
+                       "the owner's baseline of the old code (gauntlet/risks.md): the owner runs them, in a terminal "
+                       "or with GAUNTLET_GUARD=off. List the entries to add or drop in your report instead.")
+# inline code that can run the script without naming its file: an import of the module, its name as a string
+RISK_MAP_IN_CODE = re.compile(r"""\b(?:import|from)\s+(?:[\w.]+\.)?risk_map\b|['"](?:[\w.]+\.)?risk_map['"]""")
+
+
+def risk_baseline_started(words, segment="", raw=None):
+    """The command runs gauntlet/tools/risk_map.py with --baseline or --baseline-prune, which rewrite the owner's file -
+    every role is refused: the script as the program itself, as the script of a Python interpreter or as its module, behind any
+    wrapper, read like turbo_started. Inline code that names the script or imports the module and holds the word
+    baseline counts whole, and so does the script behind xargs. The other modes of the script only read, and write
+    under build/ (risk_map_write_violation). An option the guard does not see as written - in a variable, from a
+    file - is the known limit of this reading (gauntlet/README.md, section 9)."""
+    if not words:
+        return False
+    program = os.path.basename(words[0])
+    if program in SHELLS:
+        return False
+    kind, name = (python_target(words[1:]) if PYTHON_PROGRAM.match(program) else None) or ("", "")
+    if inline_code(words) or kind == "code":
+        text = raw if raw is not None else segment
+        return (mentions(text, RISK_MAP) or RISK_MAP_IN_CODE.search(text) is not None) and "baseline" in text
+    # behind xargs the arguments come from the pipeline: the guard does not see them, and --baseline may be one
+    owner = "--baseline" in words or "--baseline-prune" in words
+    return risk_map_runs(program, kind, name) and (owner or XARGS.search(segment) is not None)
+
+
+def risk_map_runs(program, kind, name):
+    """The words run risk_map.py: the script as the program itself, as the script of a Python interpreter or as its
+    module (-m gauntlet.tools.risk_map, -m risk_map)."""
+    return program == RISK_MAP or (kind == "module" and (name == "risk_map" or name.endswith(".risk_map"))) or \
+        (kind == "script" and os.path.basename(name) == RISK_MAP)
+
+
+RISK_MAP_WRITES = ("--out", "--report", "--declarations")
+RISK_MAP_OUTSIDE_BUILD = ("`risk_map.py {}` writes {}, outside {}/ of its build: the script writes the map, the "
+                          "census table and the probe scope under build/ of the build only (gauntlet/risks.md, "
+                          "\"Ограничения\"). Name a path under it, or leave the option out.")
+RISK_MAP_UNSEEN_WRITE = ("`risk_map.py {}` writes a path the guard does not see ({}): the script writes under build/ of "
+                         "the build only (gauntlet/risks.md, \"Ограничения\").")
+RISK_MAP_INLINE_WRITE = ("Inline code that runs risk_map.py with --out, --report or --declarations: the guard does not "
+                         "see where it writes. Run the script itself with a path under build/ of the build "
+                         "(gauntlet/risks.md, \"Ограничения\").")
+
+
+def long_option_values(words, names):
+    """(option, value) of the long options names among words, spelled `--out path` or `--out=path`."""
+    found = []
+    for i, word in enumerate(words):
+        for name in names:
+            if word == name and i + 1 < len(words):
+                found.append((name, words[i + 1]))
+            elif word.startswith(name + "="):
+                found.append((name, word[len(name) + 1:]))
+    return found
+
+
+def risk_map_write_violation(words, segment, raw, cwd, ctx):
+    """risk_map.py with --out, --report or --declarations outside build/ of its build is refused to every role, as the
+    script refuses it itself: the path as the system resolves it, links included, from the directory the command runs
+    in - each candidate after a cd the guard could not follow. The build is the --module directory under the project,
+    else that directory. A path or a module from a variable or a substitution is refused, and so is inline code that
+    runs the script with one of the options: the guard does not see where it writes."""
+    if not words:
+        return None
+    program = os.path.basename(words[0])
+    if program in SHELLS:
+        return None
+    kind, name = (python_target(words[1:]) if PYTHON_PROGRAM.match(program) else None) or ("", "")
+    if inline_code(words) or kind == "code":
+        text = raw if raw is not None else segment
+        runs = mentions(text, RISK_MAP) or RISK_MAP_IN_CODE.search(text) is not None
+        return RISK_MAP_INLINE_WRITE if runs and any(option in text for option in RISK_MAP_WRITES) else None
+    if not risk_map_runs(program, kind, name):
+        return None
+    modules = [expand(value, cwd, ctx.project) for _, value in long_option_values(words, ("--module",))]
+    for option, value in long_option_values(words, RISK_MAP_WRITES):
+        path = expand(value, cwd, ctx.project)
+        if unresolvable(path) or (modules and unresolvable(modules[-1])):
+            unseen = value if unresolvable(path) else "--module " + modules[-1]
+            return RISK_MAP_UNSEEN_WRITE.format(option, with_backticks(unseen)) + " " + UNRESOLVED_PATH_HINT
+        for where in candidates(cwd, ctx.project):
+            build = os.path.join(ctx.project, modules[-1].strip().strip("/")) if modules else where
+            top = os.path.join(os.path.realpath(build), "build")
+            if not os.path.realpath(os.path.join(where, path)).startswith(top + os.sep):
+                shown = relative(os.path.join(where, path), ctx.project) or os.path.realpath(os.path.join(where, path))
+                return RISK_MAP_OUTSIDE_BUILD.format(option, with_backticks(shown),
+                                                     relative(top, ctx.project) or top)
+    return None
 
 
 def looks_up(piece):
@@ -21098,6 +21933,78 @@ def guard_phase(repo):
     release_4_15_guard_tests(repo)
     review_round_3_guard_tests(repo)
     release_4_16_guard_tests(repo)
+    release_5_1_guard_tests(repo)
+
+
+def release_5_1_guard_tests(repo):
+    """Revision 5.1, the baseline of the old code: `risk_map.py --baseline` and `--baseline-prune` rewrite
+    gauntlet/config/risk-baseline.txt, a file of the owner, and the guard refuses them to every role, the main agent
+    included, in every form it reads turbo.py in. The other modes of the script - the map, the census, the metric -
+    only read and write under build/: allowed to every role, like the reading of the list itself. --out, --report and
+    --declarations outside build/ of the build - the owner's list, an agent's settings, a link out of build/, the
+    build/ of the root for a module - are refused to every role, as the script refuses them itself."""
+    top = '"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py"'
+    baseline = (f"python3 -B {top} --baseline", "python3 gauntlet/tools/risk_map.py --baseline",
+                "python3 -I -B gauntlet/tools/risk_map.py --baseline --module core",
+                "gauntlet/tools/risk_map.py --baseline", "./gauntlet/tools/risk_map.py --module core --baseline",
+                "timeout 60 python3 gauntlet/tools/risk_map.py --baseline", "cd core && python3 ../gauntlet/tools/risk_map.py "
+                "--baseline", "bash -lc 'python3 gauntlet/tools/risk_map.py --baseline'",
+                "python3 -m gauntlet.tools.risk_map --baseline", "PYTHONPATH=gauntlet/tools python3 -m risk_map --baseline",
+                "python3 gauntlet/tools/risk_map.py --debt /tmp/risk-debt.txt --baseline",
+                "echo --baseline | xargs python3 gauntlet/tools/risk_map.py",
+                "python3 -c 'import sys; sys.path.insert(0, \"gauntlet/tools\"); import risk_map; risk_map.main([\"--baseline\"])'",
+                "python3 -c 'from risk_map import run_baseline'", "python3 gauntlet/tools/risk_map.py --baseline-prune",
+                "python3 -I -B gauntlet/tools/risk_map.py --baseline-prune --module core",
+                "python3 -m gauntlet.tools.risk_map --module core --baseline-prune",
+                "python3 -c 'import risk_map; risk_map.main([\"--baseline-prune\"])'")
+    for agent in ("main", "checker", "reviewer", "specifier", "hardener", "Explore", "general-purpose"):
+        for command in baseline:
+            expect_reason(repo, f"[{agent}] the baseline is the owner's: {command}",
+                          ("risk_map.py --baseline", "gauntlet/config/risk-baseline.txt", "the owner runs them"),
+                          agent, "Bash", command=command)
+    link = os.path.join(repo, "build", "agent")
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(os.path.join("..", ".claude"), link)
+    try:
+        outside = ((f"python3 -B {top} --census --all --report /tmp/risk-census.md", "--report", "/tmp/risk-census.md",
+                    "build"),
+                   ("python3 gauntlet/tools/risk_map.py --all --out gauntlet/config/risk-baseline.txt", "--out",
+                    "gauntlet/config/risk-baseline.txt", "build"),
+                   ("python3 gauntlet/tools/risk_map.py --census --all --report=.claude/settings.json", "--report",
+                    ".claude/settings.json", "build"),
+                   ("python3 gauntlet/tools/risk_map.py --all --declarations build/agent/settings.json",
+                    "--declarations", ".claude/settings.json", "build"),
+                   ("timeout 60 python3 -m gauntlet.tools.risk_map --module core --all --out build/risk-map.json", "--out",
+                    "build/risk-map.json", "core/build"),
+                   ("cd core && python3 ../gauntlet/tools/risk_map.py --all --report ../build/risk-census.md", "--report",
+                    "build/risk-census.md", "core/build"))
+        for agent in ("main", "checker", "hardener"):
+            for command, option, written, build in outside:
+                expect_reason(repo, f"[{agent}] risk_map.py writes under build/ of the build only: {command}",
+                              (f"`risk_map.py {option}` writes {written}, outside {build}/ of its build",
+                               "gauntlet/risks.md"), agent, "Bash", command=command)
+            expect_reason(repo, f"[{agent}] risk_map.py writes a path the guard sees",
+                          ("`risk_map.py --out` writes a path the guard does not see", "spell the path out"),
+                          agent, "Bash", command='python3 gauntlet/tools/risk_map.py --all --out "$OUT"')
+            expect_reason(repo, f"[{agent}] inline code that runs risk_map.py with --out",
+                          ("Inline code that runs risk_map.py with --out, --report or --declarations",),
+                          agent, "Bash", command="python3 -c 'import sys; sys.path.insert(0, \"gauntlet/tools\"); "
+                                                 "import risk_map; risk_map.main([\"--all\", \"--out\", \"/tmp/m.json\"])'")
+    finally:
+        os.remove(link)
+    neighbours = (f"python3 -B {top} --all", f"python3 -B {top} --census --all --report build/gauntlet/risk/risk-census.md",
+                  "python3 gauntlet/tools/risk_map.py --module core --all --out core/build/gauntlet/risk-map.json",
+                  "cd core && python3 ../gauntlet/tools/risk_map.py --all --declarations build/gauntlet/scope.txt",
+                  "python3 gauntlet/tools/risk_map.py --base origin/main",
+                  "python3 gauntlet/tools/risk_map.py --metric --first 0f3a --base origin/main",
+                  "python3 -B gauntlet/tools/risk_map.py --module core --all",
+                  "cat gauntlet/config/risk-baseline.txt", "grep -n baseline gauntlet/tools/risk_map.py",
+                  "grep -c risk-race gauntlet/config/core/risk-baseline.txt", 'echo "risk_map.py --baseline"',
+                  "python3 gauntlet/tools/symbol_map.py --symbol run_baseline",
+                  "cat build/gauntlet/risk/risk-debt.txt build/gauntlet/risk/probe/report/risk-debt.txt")
+    for agent in ("main", "checker", "reviewer", "hardener"):
+        for command in neighbours:
+            expect_allow(repo, f"[{agent}] the risk map and its neighbours: {command}", agent, "Bash", command=command)
 
 
 def release_4_16_guard_tests(repo):
@@ -23137,14 +24044,17 @@ BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", 
                "gradle.properties"]
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
-SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck"]
+# an uncommitted spec draft waits for the human: what runs the feature files waits with it (the risk census judges the
+# tagged scenarios too, so it waits as a whole)
+SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
 # ("" = one build at the repository root). Gradle runs in each changed module; every path below is
 # relative to the repository root.
 MODULES = []
 WATCHED = list(BUILD_FILES) + ["gauntlet"]
 INPUT_KEYS = ["acceptance.inputs", "test.inputs"]   # files the tests read outside the source sets
-INPUTS = []          # those files, relative to the repository root: watched even when missing
+WAIVERS_KEY, WAIVERS_DEFAULT = "risk.waivers", "risk-waivers.txt"   # the waivers riskCensus reads (risks.gradle)
+INPUTS = []          # those files and the waivers, relative to the repository root: watched even when missing
 LOCK_WAIT_S = 1500
 REPORT_DIRS = ["build/test-results", "build/reports"]   # newer files here = the agent ran Gradle itself
 INTERESTING = re.compile(
@@ -23153,7 +24063,8 @@ INTERESTING = re.compile(
     r"\s+\S+#\S+ \w+Mutator\w*$|ACCEPTANCE (SKIPPED|F2|ERROR)|WARNING .*mutation sites|"
     r"\[ERROR\]|\[ant:checkstyle\]|> Task .*FAILED|.*\bFAILED$|Execution failed for task|"
     r".*[A-Za-z](Exception|Error)(:|\s|$)|.*expected:?\s|Caused by|Architecture Violation|Rule '|"
-    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - )")
+    r"\s+at [a-z][\w.$]*\(\w+Test\.java:\d+\)|.*tests? completed, \d+ failed|gauntlet: |gauntlet scope: empty - |"
+    r"risk(?:Census|Probes): |\s+risk-[a-z]+(?:-[a-z]+)* \S)")
 NOISE = re.compile(r"^(Picked up (JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)|"
                    r"> Task .*(UP-TO-DATE|NO-SOURCE|SKIPPED)$|\s*$)")
 CONTINUATION_MARGIN_S = 10 * 60   # added to the total run budget (modules * timeout): a slow Gradle run must not reset the counter
@@ -23167,7 +24078,8 @@ GATE_TASKS = {
     "gauntletQuick": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest",
                       "testCensus", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
     "gauntletFast": ["gauntletScope", "integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate"],
+                     "acceptanceTest", "acceptanceCheck", "jacocoTestReport", "crapGate", "cpdReport", "dryGate",
+                     "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes"],
     "mutationGate": ["gauntletScope", "pitest", "pitSummary"],
     "gherkinMutation": ["gauntletScope", "acceptanceTest", "gherkinMutants", "gherkinMutantsRun"],
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
@@ -23181,11 +24093,13 @@ KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:\S*:)?([^\s:]+) skipped by the kit - 
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
 # integrityCheck cannot name the line that skipped it.
 MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate",
-                "gherkinMutants", "gherkinMutation"}
+                "riskCensus", "gherkinMutants", "gherkinMutation"}
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
-KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "pitest", "pitSummary", "gherkinMutantsRun"}
+KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
+             "riskProbes", "pitest", "pitSummary", "gherkinMutantsRun"}
 JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
-                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "pitest", "pitSummary",
+                   "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
+                   "riskCensus", "riskProbes", "pitest", "pitSummary",
                    "gherkinMutants", "gherkinMutantsRun", "gherkinMutation"}
 INFRA_ERROR_LINE = re.compile(
     r"(?:Could not resolve all (?:files|dependencies|artifacts|task dependencies) for configuration|"
@@ -23366,8 +24280,8 @@ def gate(opts, event, state, session):
         return 0
     attempts_file = os.path.join(state, key + ".attempts")
     red_file = os.path.join(state, "last-red-" + safe(opts.task))
-    note = (" Acceptance tests were left out: the changed feature files wait for the human's approval "
-            "in the chat (commit them only after the human said yes).") if pending else ""
+    note = (" Acceptance tests were left out, and the risk census with them: the changed feature files wait for the "
+            "human's approval in the chat (commit them only after the human said yes).") if pending else ""
     if logged_green(state, opts.task, affected):
         # the agent's own green --run-logged on exactly this content: the same as a green run of the gate
         try_write(green_file, fingerprint)
@@ -24170,8 +25084,7 @@ def resolve_cli_context(module_arg=None):
 def module_watched(module):
     props = module_properties(module) if MODULES else properties()
     paths = [under(module, p) for p in BUILD_FILES] + ["gauntlet"]
-    inputs = [under(module, p) for p in test_inputs(props)]
-    return existing(paths) + inputs
+    return existing(paths) + build_inputs(module, props)
 
 
 def module_files(module):
@@ -25238,6 +26151,19 @@ def test_inputs(props):
     return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
 
 
+def build_inputs(module, props):
+    """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
+    read (INPUT_KEYS) and the waivers file of riskCensus - a waiver closes a trigger. A change to one, its creation or
+    its removal, is a code change. The waivers file is risk.waivers of the build's settings, relative to the build as
+    risks.gradle reads it (risk-waivers.txt when unset); a path outside the repository is no input here."""
+    inputs = [under(module, p) for p in test_inputs(props)]
+    waivers = os.path.normpath(os.path.join(module, props.get(WAIVERS_KEY, "").strip() or WAIVERS_DEFAULT))
+    waivers = waivers.replace(os.sep, "/")
+    if not os.path.isabs(waivers) and waivers != ".." and not waivers.startswith("../"):
+        inputs.append(waivers)
+    return list(dict.fromkeys(inputs))
+
+
 def module_dirs(value):
     """The module list as CI reads it: comma-separated, every entry stripped of blanks and slashes and read as a
     path - ./core, core/. and core/ are core, . and ./ the build at the repository root. Git names a changed
@@ -25262,9 +26188,9 @@ def configure_module():
     if MODULES:
         WATCHED = [under(m, p) for m in MODULES for p in BUILD_FILES] + ["gauntlet"]
         REPORT_DIRS = [under(m, p) for m in MODULES for p in REPORT_DIRS]
-        INPUTS = [under(m, p) for m in MODULES for p in test_inputs(module_properties(m))]
+        INPUTS = list(dict.fromkeys(p for m in MODULES for p in build_inputs(m, module_properties(m))))
     else:
-        INPUTS = test_inputs(properties())
+        INPUTS = build_inputs(".", properties())
 
 
 def watched():
@@ -25280,7 +26206,10 @@ def affected_modules(changed):
     if not MODULES:
         return ["."]
     touched, shared = set(), False
+    inputs = {m: build_inputs(m, module_properties(m)) for m in MODULES}
     for p in changed:
+        # a build input outside the module's directory (risk.waivers=../risk-waivers.txt) touches the builds that read it
+        touched.update(m for m in MODULES if p in inputs[m])
         # Longest (most specific) prefix wins: with module=core,core/adapter a change inside core/adapter
         # belongs to the nested build, not the parent core - the first match depended on module order.
         # A root build listed beside modules ('.') owns what no module owns, except the gauntlet's own files.
@@ -25456,7 +26385,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py \
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
                 gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
                 gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS; do
@@ -26112,7 +27041,7 @@ else
   printf '@gauntlet/RULES.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -26155,11 +27084,19 @@ NEXT
    - деньги и время: округление, валюта, часовой пояс, границы периодов;
    - контракт существующих эндпоинтов: коды ответов, поля, формат ошибок, обратная совместимость;
    - внешние вызовы внутри транзакции БД;
+   - порядок запроса вне диффа, на который опирается новый код (выборка «первого», порядок списка): карта рисков его
+     не видит; последний ключ `ORDER BY` — монотонный столбец (`risk-order`);
    - обход проверок: ослабленные или удалённые assert, `@Disabled`, `assume*`, подавления, исключения из проверок,
      правка конфигов и порогов. Удалённые тесты и сценарии — `git diff --diff-filter=D --name-only <база>...HEAD`;
      изменённые assert — `git diff <база>...HEAD` по тестам и фичам. Каждое удаление и ослабление должно иметь
      причину в описании PR.
-4. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
+4. Классы риска (`gauntlet/risks.md`): карта диффа — `python3 gauntlet/tools/risk_map.py --base <база>` (в
+   монорепозитории — из корня с `--module <модуль>` для каждой затронутой сборки), отказы — `risk-waivers.txt` каждой
+   затронутой сборки (`risk.waivers` в `gauntlet.properties`), перепись — таблица `riskCensus` в описании PR. По каждому
+   классу карты — вердикт: «закрыт», если тест с меткой класса проверяет его край (наблюдаемый исход на входе или сбое
+   из каталога, а не только выполнение строки), иначе «не закрыт». По каждому отказу — «принят», если край класса к
+   триггеру не относится, иначе «отклонён». Классы без следа в коде — отдельным пунктом, вердикт по каждому.
+5. Проверь, что правки не выходят за границы карточки и не трогают файлы владельца (`gauntlet/`, `.claude/`,
    `CLAUDE.md`, workflow, `CODEOWNERS`, файлы других агентов).
 
 ## Форма результата
@@ -26170,12 +27107,21 @@ NEXT
 |---|---|---|
 | AC-1 | выполнен / не выполнен / частично | `файл:строка`, тест, вывод команды |
 
+### Классы риска
+
+| Класс | Триггер или отказ | Вердикт | Доказательство |
+|---|---|---|---|
+| `risk-…` | `файл:строка` или строка отказа | закрыт / не закрыт / отказ принят / отклонён | тест, `файл:строка` |
+
+Классы без следа в коде: <класс — вердикт и доказательство>.
+
 ### Дефекты
 
 Каждый дефект — класс, место, сценарий и ожидаемое поведение:
 
 - `blocker` — неверное поведение критерия, потеря или порча данных, денег, нарушение безопасности, обход проверок;
-- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта эндпоинта, критерий без теста;
+- `major` — дефект в сбое, гонке или граничном случае, нарушение контракта эндпоинта, критерий без теста, класс
+  карты рисков не закрыт, отказ отклонён;
 - `minor` — читаемость, имена, документация, мелкие несоответствия правилам.
 
 Формат: `<класс>` `файл:строка` — сценарий: <шаги> — сейчас: <что происходит> — ожидается: <что должно быть>.
@@ -26217,10 +27163,15 @@ NEXT
    Допущение без источника не попадает в карточку.
 4. Определи класс риска: низкий, средний, высокий — по деньгам, времени, конкурентности, транзакциям, контракту
    существующих эндпоинтов и объёму правок.
-5. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
+5. Перечисли классы `gauntlet/risks.md`, которые создаст изменение: запусти `python3 gauntlet/tools/risk_map.py --all`
+   (в монорепозитории — из корня с `--module <модуль>` для каждой затрагиваемой сборки), возьми строки файлов, которые
+   задача затронет, и добавь триггеры, которые появятся с правкой. На каждый класс дай
+   критерий приёмки с тестом с меткой `@Tag("risk-<класс>")` или «не применимо» с причиной. Отдельно ответь на классы
+   без следа в коде. Это раздел «Риски» карточки.
+6. Сначала задай владельцу вопросы — только бизнес-развилки, которые не решают ТЗ, документы и код: нумерованным
    списком, у каждого варианты и рекомендация. Технические решения принимай сам и записывай в карточку. Вопросов нет —
    так и скажи и переходи к карточке.
-6. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
+7. После ответов составь карточку строго по шаблону `gauntlet/templates/task-card.md`. В итоговой карточке открытых
    вопросов нет.
 
 ## Запрещено
@@ -26238,6 +27189,2567 @@ NEXT
   «Работай по `gauntlet/RULES.md`, карточка ниже».
 
 ===== END FILE gauntlet/prompts/task-card.md =====
+
+===== BEGIN FILE gauntlet/risk/GauntletRiskListener.java =====
+package gauntlet.risk;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.platform.engine.TestExecutionResult;
+import org.junit.platform.engine.TestSource;
+import org.junit.platform.engine.TestTag;
+import org.junit.platform.engine.support.descriptor.ClassSource;
+import org.junit.platform.engine.support.descriptor.ClasspathResourceSource;
+import org.junit.platform.engine.support.descriptor.FilePosition;
+import org.junit.platform.engine.support.descriptor.FileSource;
+import org.junit.platform.engine.support.descriptor.MethodSource;
+import org.junit.platform.launcher.TestExecutionListener;
+import org.junit.platform.launcher.TestIdentifier;
+import org.junit.platform.launcher.TestPlan;
+
+/**
+ * Records every test that riskTest and riskAcceptanceTest run: its outcome, its risk-* tags (its own and those of
+ * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from.
+ * riskCensus (gauntlet/tools/risk_map.py --census) reads the records.
+ *
+ * <p>The kit puts it on the classpath of those two tasks only; the JUnit Platform launcher finds it through
+ * ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system property
+ * gauntlet.risk.results - the directory of the records - it records nothing. Each test JVM writes a file of its own,
+ * one line per test: status, tags (comma-separated), source, display name, separated by tabs. The source of a test
+ * method is class#method, of a scenario its feature file from the project directory with the line.
+ */
+public final class GauntletRiskListener implements TestExecutionListener {
+    static final String RESULTS = "gauntlet.risk.results";
+    private static final String TAG_PREFIX = "risk-";
+
+    private TestPlan plan;
+    private BufferedWriter out;
+
+    @Override
+    public synchronized void testPlanExecutionStarted(TestPlan testPlan) {
+        String dir = System.getProperty(RESULTS);
+        if (dir == null || dir.isBlank()) {
+            return;
+        }
+        plan = testPlan;
+        try {
+            Path folder = Paths.get(dir);
+            Files.createDirectories(folder);
+            out = Files.newBufferedWriter(Files.createTempFile(folder, "tests-", ".tsv"), StandardCharsets.UTF_8);
+            out.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests into " + dir, e);
+        }
+    }
+
+    @Override
+    public synchronized void executionSkipped(TestIdentifier test, String reason) {
+        if (test.isTest()) {
+            record("SKIPPED", test);
+        }
+    }
+
+    @Override
+    public synchronized void executionFinished(TestIdentifier test, TestExecutionResult result) {
+        if (test.isTest()) {
+            record(result.getStatus().name(), test);
+        }
+    }
+
+    @Override
+    public synchronized void testPlanExecutionFinished(TestPlan testPlan) {
+        if (out == null) {
+            return;
+        }
+        try {
+            out.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot finish the records of the risk-* tests", e);
+        } finally {
+            out = null;
+            plan = null;
+        }
+    }
+
+    private void record(String status, TestIdentifier test) {
+        if (out == null) {
+            return;
+        }
+        Set<String> tags = new TreeSet<>();
+        for (Optional<TestIdentifier> at = Optional.of(test); at.isPresent(); at = plan.getParent(at.get())) {
+            for (TestTag tag : at.get().getTags()) {
+                if (tag.getName().startsWith(TAG_PREFIX)) {
+                    tags.add(tag.getName());
+                }
+            }
+        }
+        String source = test.getSource().map(GauntletRiskListener::describe).orElse(test.getUniqueId());
+        try {
+            out.write(String.join("\t", status, String.join(",", tags), flat(source), flat(test.getDisplayName())));
+            out.newLine();
+            out.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests", e);
+        }
+    }
+
+    private static String describe(TestSource source) {
+        if (source instanceof MethodSource method) {
+            return method.getClassName() + "#" + method.getMethodName();
+        }
+        if (source instanceof ClassSource type) {
+            return type.getClassName();
+        }
+        if (source instanceof FileSource file) {
+            return fromProject(file.getFile().toPath()) + line(file.getPosition());
+        }
+        if (source instanceof ClasspathResourceSource resource) {
+            return resource.getClasspathResourceName() + line(resource.getPosition());
+        }
+        return source.toString();
+    }
+
+    /**
+     * A file of the project by its path from the project directory, the working directory of the Gradle test JVM: the
+     * census table goes into the PR description, where the runner's absolute path says nothing.
+     */
+    private static String fromProject(Path file) {
+        Path project = Path.of("").toAbsolutePath();
+        Path path = file.toAbsolutePath().normalize();
+        return (path.startsWith(project) ? project.relativize(path) : path).toString().replace('\\', '/');
+    }
+
+    private static String line(Optional<FilePosition> position) {
+        return position.map(p -> ":" + p.getLine()).orElse("");
+    }
+
+    private static String flat(String text) {
+        return text.replace('\t', ' ').replace('\r', ' ').replace('\n', ' ');
+    }
+}
+
+===== END FILE gauntlet/risk/GauntletRiskListener.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Endpoints.java =====
+package gauntlet.risk.probe;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.BeanFactoryUtils;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.MethodParameter;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.mvc.condition.MediaTypeExpression;
+import org.springframework.web.servlet.mvc.condition.NameValueExpression;
+import org.springframework.web.servlet.mvc.condition.RequestCondition;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
+
+/** The endpoints of the application's own controllers (RequestMappingHandlerMapping) and the scope of the probe. */
+final class Endpoints {
+    private static final List<MediaType> DEFAULT_MEDIA_TYPES = List.of(
+            MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.TEXT_HTML,
+            MediaType.APPLICATION_XML, MediaType.APPLICATION_OCTET_STREAM);
+
+    /**
+     * One HTTP method and one path pattern of a mapping of a controller method: a handler of the same route with other
+     * params, headers, consumes or produces is an endpoint of its own.
+     */
+    record Endpoint(String method, String pattern, HandlerMethod handler, RequestMappingInfo info) {
+        /** The route, as the owner's exclusions and baseline name it: the method and the path pattern. */
+        String route() {
+            return method + " " + pattern;
+        }
+
+        /** The route and the conditions of its mapping in the output: GET /report [params v=2]. */
+        String label() {
+            String conditions = conditions(this);
+            return conditions.isEmpty() ? route() : route() + " [" + conditions + "]";
+        }
+    }
+
+    private Endpoints() {
+    }
+
+    /** The RequestMappingHandlerMapping beans of the context in Spring MVC dispatch order. */
+    static List<RequestMappingHandlerMapping> requestMappings(ApplicationContext context) {
+        List<RequestMappingHandlerMapping> mappings = new ArrayList<>(
+                BeanFactoryUtils.beansOfTypeIncludingAncestors(context, RequestMappingHandlerMapping.class, true, false)
+                        .values());
+        AnnotationAwareOrderComparator.sort(mappings);
+        return mappings;
+    }
+
+    /** Every HandlerMapping of the context in DispatcherServlet dispatch order (including RouterFunctionMapping). */
+    static List<HandlerMapping> handlerMappings(ApplicationContext context) {
+        List<HandlerMapping> mappings = new ArrayList<>(
+                BeanFactoryUtils.beansOfTypeIncludingAncestors(context, HandlerMapping.class, true, false).values());
+        AnnotationAwareOrderComparator.sort(mappings);
+        return mappings;
+    }
+
+    /** Every concrete MediaType mentioned in produces expressions of the context (including negated ones). */
+    static List<MediaType> contextMediaTypes(ApplicationContext context) {
+        Set<MediaType> found = new LinkedHashSet<>();
+        for (RequestMappingHandlerMapping mapping : requestMappings(context)) {
+            for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+                for (MediaTypeExpression expression : info.getProducesCondition().getExpressions()) {
+                    MediaType type = expression.getMediaType();
+                    if (!type.isWildcardType() && !type.isWildcardSubtype()) {
+                        found.add(type);
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(found);
+    }
+
+    /** Every endpoint of the application's controllers, ordered by its label. */
+    static List<Endpoint> all(ApplicationContext context) {
+        Map<String, Endpoint> found = new TreeMap<>();
+        for (RequestMappingHandlerMapping mapping : requestMappings(context)) {
+            for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mapping.getHandlerMethods().entrySet()) {
+                HandlerMethod handler = entry.getValue();
+                if (framework(handler.getBeanType())) {
+                    continue;
+                }
+                for (String pattern : entry.getKey().getPatternValues()) {
+                    for (String method : methods(entry.getKey())) {
+                        Endpoint endpoint = new Endpoint(method, pattern, handler, entry.getKey());
+                        found.putIfAbsent(endpoint.label() + " " + handler, endpoint);
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(found.values());
+    }
+
+    /**
+     * The request parameters or headers a params or headers condition of a mapping asks for: a name with its value
+     * (v=2), or with null when it asks only for the name (v). A negated expression (!v, v!=2) asks for nothing.
+     */
+    static Map<String, String> asked(Collection<? extends NameValueExpression<String>> expressions) {
+        Map<String, String> asked = new LinkedHashMap<>();
+        for (NameValueExpression<String> expression : expressions) {
+            if (!expression.isNegated()) {
+                asked.put(expression.getName(), expression.getValue());
+            }
+        }
+        return asked;
+    }
+
+    /**
+     * Ordered concrete Accept candidates for an endpoint: its own concrete producible types, concrete expansions of
+     * its wildcard producible types, concrete types declared across the context (covering negated and vendor types),
+     * and standard defaults.
+     */
+    static List<MediaType> acceptable(Endpoint endpoint, List<MediaType> contextTypes) {
+        Set<MediaType> candidates = new LinkedHashSet<>();
+        List<MediaType> wildcards = new ArrayList<>();
+        for (MediaType mediaType : endpoint.info().getProducesCondition().getProducibleMediaTypes()) {
+            if (mediaType.isWildcardType() || mediaType.isWildcardSubtype()) {
+                wildcards.add(mediaType);
+            } else {
+                candidates.add(mediaType);
+            }
+        }
+        for (MediaType wildcard : wildcards) {
+            for (MediaType known : DEFAULT_MEDIA_TYPES) {
+                if (wildcard.includes(known)) {
+                    candidates.add(known);
+                }
+            }
+            for (MediaType known : contextTypes) {
+                if (wildcard.includes(known)) {
+                    candidates.add(known);
+                }
+            }
+        }
+        candidates.addAll(contextTypes);
+        candidates.addAll(DEFAULT_MEDIA_TYPES);
+        return new ArrayList<>(candidates);
+    }
+
+    /**
+     * Why the request cannot reach the endpoint's handler: the first of its params, headers, consumes and produces
+     * conditions the request does not meet (Spring's own matching of the mapping), or null when it meets them all.
+     */
+    static String unmet(Endpoint endpoint, MockHttpServletRequest request) {
+        Map<String, RequestCondition<?>> conditions = new LinkedHashMap<>();
+        conditions.put("params", endpoint.info().getParamsCondition());
+        conditions.put("headers", endpoint.info().getHeadersCondition());
+        conditions.put("consumes", endpoint.info().getConsumesCondition());
+        conditions.put("produces", endpoint.info().getProducesCondition());
+        for (Map.Entry<String, RequestCondition<?>> condition : conditions.entrySet()) {
+            if (condition.getValue().getMatchingCondition(request) == null) {
+                return condition.getKey() + " " + expressions(condition.getKey(), endpoint)
+                        + ("consumes".equals(condition.getKey()) ? " - the probe sends JSON" : "");
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Why the built request does not select this endpoint's handler in Spring MVC: first its own mapping conditions,
+     * then which handler DispatcherServlet's ordered HandlerMappings actually pick for the request (so a boundary
+     * value or negated condition intercepted by another controller or RouterFunction is caught before MockMvc runs).
+     */
+    static String mismatch(Endpoint endpoint, List<HandlerMapping> mappings, MockHttpServletRequest request) {
+        String unmet = unmet(endpoint, request);
+        if (unmet != null) {
+            return unmet;
+        }
+        if (!ServletRequestPathUtils.hasCachedPath(request)) {
+            ServletRequestPathUtils.parseAndCache(request);
+        }
+        for (HandlerMapping mapping : mappings) {
+            HandlerExecutionChain chain;
+            try {
+                chain = mapping.getHandler(request);
+            } catch (Exception noMatch) {
+                return "no matching handler (" + noMatch.getClass().getSimpleName() + ")";
+            }
+            if (chain == null) {
+                continue;
+            }
+            Object handler = chain.getHandler();
+            if (handler instanceof HandlerMethod selected) {
+                if (sameHandler(selected, endpoint.handler())) {
+                    return null;
+                }
+                return "routes to " + selected.getBeanType().getSimpleName() + "#" + selected.getMethod().getName();
+            }
+            String name = handler.getClass().getSimpleName();
+            return "routes to " + (name.isEmpty() ? handler.getClass().getName() : name);
+        }
+        return "no matching handler";
+    }
+
+    private static boolean sameHandler(HandlerMethod selected, HandlerMethod expected) {
+        return selected.getBeanType().equals(expected.getBeanType())
+                && selected.getMethod().equals(expected.getMethod());
+    }
+
+    /** The params, headers, consumes and produces conditions of the endpoint's mapping as the output names them. */
+    private static String conditions(Endpoint endpoint) {
+        List<String> parts = new ArrayList<>();
+        for (String name : List.of("params", "headers", "consumes", "produces")) {
+            String expressions = expressions(name, endpoint);
+            if (!expressions.isEmpty()) {
+                parts.add(name + " " + expressions);
+            }
+        }
+        return String.join("; ", parts);
+    }
+
+    private static String expressions(String condition, Endpoint endpoint) {
+        Collection<?> expressions = switch (condition) {
+            case "params" -> endpoint.info().getParamsCondition().getExpressions();
+            case "headers" -> endpoint.info().getHeadersCondition().getExpressions();
+            case "consumes" -> endpoint.info().getConsumesCondition().getExpressions();
+            default -> endpoint.info().getProducesCondition().getExpressions();
+        };
+        return expressions.stream().map(String::valueOf).sorted().collect(Collectors.joining(", "));
+    }
+
+    /**
+     * Whether the scope of the risk map takes the endpoint: "all", the endpoint's controller method, or the type of
+     * its request body (gauntlet/tools/risk_map.py writes "method <class>#<name>" and "type <class>").
+     */
+    static boolean inScope(Endpoint endpoint, Set<String> scope) {
+        if (scope.contains("all")) {
+            return true;
+        }
+        Method method = endpoint.handler().getMethod();
+        for (Class<?> owner : List.of(endpoint.handler().getBeanType(), method.getDeclaringClass())) {
+            if (scope.contains("method " + owner.getName() + "#" + method.getName())) {
+                return true;
+            }
+        }
+        for (MethodParameter parameter : endpoint.handler().getMethodParameters()) {
+            if (parameter.hasParameterAnnotation(RequestBody.class)) {
+                for (Class<?> type : Shapes.classesOf(parameter.getGenericParameterType())) {
+                    if (scope.contains("type " + type.getName())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The owner's exclusion of the endpoint's route (risk.probe.exclude.*), or null. */
+    static String excluded(Endpoint endpoint, Collection<?> exclusions) {
+        for (Object item : exclusions) {
+            if (item instanceof Map<?, ?> exclusion && endpoint.method().equalsIgnoreCase(String.valueOf(exclusion.get("method")))
+                    && endpoint.pattern().equals(String.valueOf(exclusion.get("path")))) {
+                return String.valueOf(exclusion.get("reason"));
+            }
+        }
+        return null;
+    }
+
+    private static List<String> methods(RequestMappingInfo info) {
+        Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+        if (methods.isEmpty()) {
+            return List.of("GET");
+        }
+        return methods.stream().map(Enum::name).sorted().toList();
+    }
+
+    private static boolean framework(Class<?> type) {
+        String name = type.getName();
+        return name.startsWith("org.springframework.") || name.startsWith("org.springdoc.");
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Endpoints.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Fixtures.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.context.ApplicationContext;
+
+/**
+ * The project's RiskProbeFixtures (gauntlet/risks.md, "Пробы"): a class of its tests with either method or both,
+ * <pre>
+ *   Map&lt;String, ?&gt; pathVariables(String method, String pathPattern)   existing identifiers for the path variables
+ *   Object body(String method, String pathPattern)                     a correct body: JSON text, a Map or a List
+ * </pre>
+ * null (or an empty Optional) means none for that endpoint. The probe asks for a body before every request it sends,
+ * so a body with an idempotency key can carry a new key each time; the duplicate probe sends one body twice. The probe
+ * takes the bean of that class from the test context, or creates one with its dependencies autowired.
+ */
+final class Fixtures {
+    static final Fixtures NONE = new Fixtures(null, null, null);
+
+    private final Object bean;
+    private final Method pathVariables;
+    private final Method body;
+
+    private Fixtures(Object bean, Method pathVariables, Method body) {
+        this.bean = bean;
+        this.pathVariables = pathVariables;
+        this.body = body;
+    }
+
+    static Fixtures of(ApplicationContext context, String className) throws ClassNotFoundException {
+        if (className == null || className.isBlank()) {
+            return NONE;
+        }
+        Class<?> type = Class.forName(className, true, Thread.currentThread().getContextClassLoader());
+        Object bean = context.getBeanProvider(type).orderedStream().findFirst().map(Object.class::cast)
+                .orElseGet(() -> context.getAutowireCapableBeanFactory().createBean(type));
+        Method variables = method(type, "pathVariables");
+        Method body = method(type, "body");
+        if (variables == null && body == null) {
+            throw new IllegalStateException(className + " has neither pathVariables(String method, String path) nor "
+                    + "body(String method, String path) - gauntlet/risks.md, \"Пробы\"");
+        }
+        return new Fixtures(bean, variables, body);
+    }
+
+    boolean present() {
+        return bean != null;
+    }
+
+    Map<String, String> pathVariables(Endpoint endpoint) throws ReflectiveOperationException {
+        Map<String, String> values = new LinkedHashMap<>();
+        if (unwrap(call(pathVariables, endpoint)) instanceof Map<?, ?> given) {
+            given.forEach((name, value) -> values.put(String.valueOf(name), String.valueOf(value)));
+        }
+        return values;
+    }
+
+    Optional<Object> body(Endpoint endpoint) throws ReflectiveOperationException {
+        Object given = unwrap(call(body, endpoint));
+        if (given == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(given instanceof CharSequence text ? Json.parse(text.toString()) : Json.copy(given));
+    }
+
+    private Object call(Method method, Endpoint endpoint) throws ReflectiveOperationException {
+        if (method == null) {
+            return null;
+        }
+        try {
+            return method.invoke(bean, endpoint.method(), endpoint.pattern());
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("RiskProbeFixtures." + method.getName() + " failed for " + endpoint.label(),
+                    e.getCause());
+        }
+    }
+
+    private static Object unwrap(Object value) {
+        return value instanceof Optional<?> optional ? optional.orElse(null) : value;
+    }
+
+    private static Method method(Class<?> type, String name) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Method method = c.getDeclaredMethod(name, String.class, String.class);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException absent) {
+                // a superclass may declare it
+            }
+        }
+        return null;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Fixtures.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/HandlerProbe.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import javax.sql.DataSource;
+import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.ControllerAdviceBean;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
+
+/**
+ * The error handler probe (gauntlet/risks.md, risk-infra-errors). A transient data access error - a lock timeout, a
+ * deadlock, an optimistic conflict: ConcurrencyFailureException and its kinds - goes through the application's own
+ * HandlerExceptionResolvers with a real HandlerMethod, as DispatcherServlet sends it: one endpoint of each controller in
+ * scope, since a controller's own handlers and the advice that applies to it (assignableTypes, basePackages,
+ * annotations) are the controller's. A narrow {@code @ExceptionHandler} (up to DataAccessException inclusive) passes
+ * when it answers 409 or 503. A wider handler passes when it answers 409 or 503 to transient data access errors and
+ * another status (neither 409 nor 503) to a control RuntimeException of the probe engine; answering 409 or 503 to the
+ * control exception too hides the code's errors.
+ */
+final class HandlerProbe {
+    private static final String DATA_ACCESS = "org.springframework.dao.DataAccessException";
+    private static final List<String> TRANSIENT = List.of("org.springframework.dao.ConcurrencyFailureException",
+            "org.springframework.dao.PessimisticLockingFailureException",
+            "org.springframework.dao.OptimisticLockingFailureException");
+
+    /** An ordinary RuntimeException no project handler names, used to check whether a wide handler hides code errors. */
+    private static final class ControlError extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        ControlError() {
+            super("gauntlet risk probe control error");
+        }
+    }
+
+    /** The @ExceptionHandler method that takes an exception, and the type it took it as. */
+    private record Handler(Class<?> owner, Method method, Class<?> type) {
+        String label() {
+            return owner.getSimpleName() + "#" + method.getName() + "(" + (type == null ? "?" : type.getSimpleName()) + ")";
+        }
+    }
+
+    private HandlerProbe() {
+    }
+
+    static void probe(ApplicationContext context, List<Endpoint> endpoints, Report report)
+            throws ReflectiveOperationException {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        if (context.getBeanNamesForType(DataSource.class).length == 0) {
+            report.handlerSkipped("the context has no DataSource");
+            return;
+        }
+        Class<?> dataAccess = Class.forName(DATA_ACCESS, false, loader);
+        List<HandlerExceptionResolver> resolvers = new ArrayList<>(
+                context.getBeansOfType(HandlerExceptionResolver.class).values());
+        AnnotationAwareOrderComparator.sort(resolvers);
+        for (Endpoint endpoint : oneOfEachController(endpoints)) {
+            // a HandlerMethod of the mapping holds the bean's name: the resolver calls the controller's own
+            // @ExceptionHandler on the bean, as DispatcherServlet does after the lookup
+            HandlerMethod handler = endpoint.handler().createWithResolvedBean();
+            int ordinaryStatus = answer(resolvers, endpoint, handler, new ControlError());
+            for (String name : TRANSIENT) {
+                Exception error = (Exception) Class.forName(name, true, loader).getConstructor(String.class)
+                        .newInstance("gauntlet risk probe");
+                String verdict = verdict(answer(resolvers, endpoint, handler, error), find(resolvers, handler, error),
+                        dataAccess, ordinaryStatus);
+                report.handler(handler.getBeanType().getName(), error.getClass().getSimpleName(), verdict);
+            }
+        }
+    }
+
+    /** The first endpoint of each controller, by the controller's class name (getBeanType: the class, not a proxy). */
+    private static Collection<Endpoint> oneOfEachController(List<Endpoint> endpoints) {
+        Map<String, Endpoint> first = new TreeMap<>();
+        for (Endpoint endpoint : endpoints) {
+            first.putIfAbsent(endpoint.handler().getBeanType().getName(), endpoint);
+        }
+        return first.values();
+    }
+
+    /** The status the application answers with: 500 when no resolver takes the exception. */
+    private static int answer(List<HandlerExceptionResolver> resolvers, Endpoint endpoint, HandlerMethod handler,
+            Exception error) {
+        MockHttpServletRequest request = new MockHttpServletRequest(endpoint.method(), Shapes.expand(endpoint.pattern(), Map.of()));
+        request.addHeader("Accept", "application/json");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        for (HandlerExceptionResolver resolver : resolvers) {
+            ModelAndView view;
+            try {
+                view = resolver.resolveException(request, response, handler, error);
+            } catch (RuntimeException failed) {
+                return 500;
+            }
+            if (view != null) {
+                return response.getStatus();
+            }
+        }
+        return 500;
+    }
+
+    /** null when the answer passes, otherwise why it does not. */
+    private static String verdict(int status, Handler handler, Class<?> dataAccess, int ordinaryStatus) {
+        if (handler == null) {
+            return status == 409 || status == 503 ? null : status + ": no @ExceptionHandler takes it";
+        }
+        if (status != 409 && status != 503) {
+            return status + " from " + handler.label() + ", not 409 or 503";
+        }
+        if (handler.type() == null || !dataAccess.isAssignableFrom(handler.type())) {
+            if (ordinaryStatus == 409 || ordinaryStatus == 503) {
+                return status + " from " + handler.label() + " - a handler wider than DataAccessException answers "
+                        + ordinaryStatus + " to an ordinary error too: it hides the code's errors";
+            }
+        }
+        return null;
+    }
+
+    /** The handler ExceptionHandlerExceptionResolver takes: the controller's own first, then the advice in order. */
+    private static Handler find(List<HandlerExceptionResolver> resolvers, HandlerMethod handlerMethod, Exception error) {
+        Class<?> controller = handlerMethod.getBeanType();
+        Method own = new ExceptionHandlerMethodResolver(controller).resolveMethodByThrowable(error);
+        if (own != null) {
+            return new Handler(controller, own, taken(own, error));
+        }
+        for (ExceptionHandlerExceptionResolver resolver : exceptionHandlerResolvers(resolvers)) {
+            for (Map.Entry<ControllerAdviceBean, ExceptionHandlerMethodResolver> advice
+                    : resolver.getExceptionHandlerAdviceCache().entrySet()) {
+                if (advice.getKey().isApplicableToBeanType(controller)) {
+                    Method method = advice.getValue().resolveMethodByThrowable(error);
+                    if (method != null) {
+                        return new Handler(advice.getKey().getBeanType(), method, taken(method, error));
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static List<ExceptionHandlerExceptionResolver> exceptionHandlerResolvers(List<HandlerExceptionResolver> resolvers) {
+        List<ExceptionHandlerExceptionResolver> found = new ArrayList<>();
+        for (HandlerExceptionResolver resolver : resolvers) {
+            if (resolver instanceof HandlerExceptionResolverComposite composite) {
+                found.addAll(exceptionHandlerResolvers(composite.getExceptionResolvers()));
+            } else if (resolver instanceof ExceptionHandlerExceptionResolver exceptionHandler) {
+                found.add(exceptionHandler);
+            }
+        }
+        return found;
+    }
+
+    /** The closest of the types the handler declares that the exception is an instance of. */
+    private static Class<?> taken(Method method, Throwable error) {
+        List<Class<?>> declared = new ArrayList<>();
+        ExceptionHandler annotation = AnnotatedElementUtils.findMergedAnnotation(method, ExceptionHandler.class);
+        if (annotation != null) {
+            declared.addAll(Arrays.asList(annotation.value()));
+        }
+        if (declared.isEmpty()) {
+            for (Class<?> parameter : method.getParameterTypes()) {
+                if (Throwable.class.isAssignableFrom(parameter)) {
+                    declared.add(parameter);
+                }
+            }
+        }
+        Class<?> closest = null;
+        int best = Integer.MAX_VALUE;
+        for (Class<?> type : declared) {
+            int depth = 0;
+            for (Class<?> c = error.getClass(); c != null && c != type; c = c.getSuperclass()) {
+                depth++;
+            }
+            if (type.isInstance(error) && depth < best) {
+                closest = type;
+                best = depth;
+            }
+        }
+        return closest;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/HandlerProbe.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Json.java =====
+package gauntlet.risk.probe;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A minimal JSON reader and writer for the probe. Objects keep their key order, and a number keeps its literal text
+ * ({@link Literal}): 1E+20000000 goes out exactly as written and never becomes a double.
+ */
+final class Json {
+
+    /** A number as its literal text, written without quotes. */
+    record Literal(String text) {
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
+    private Json() {
+    }
+
+    static Object parse(String text) {
+        Reader reader = new Reader(text);
+        Object value = reader.value();
+        reader.end();
+        return value;
+    }
+
+    static String write(Object value) {
+        StringBuilder out = new StringBuilder();
+        write(value, out);
+        return out.toString();
+    }
+
+    /** A deep copy of a document: its objects and arrays are fresh, its strings and literals are shared. */
+    static Object copy(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, item) -> copy.put(String.valueOf(key), copy(item)));
+            return copy;
+        }
+        if (value instanceof Collection<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(item -> copy.add(copy(item)));
+            return copy;
+        }
+        if (value instanceof Number number && !(value instanceof Literal)) {
+            return new Literal(number.toString());
+        }
+        return value;
+    }
+
+    private static void write(Object value, StringBuilder out) {
+        if (value == null) {
+            out.append("null");
+        } else if (value instanceof Literal || value instanceof Boolean || value instanceof Number) {
+            out.append(value);
+        } else if (value instanceof Map<?, ?> map) {
+            out.append('{');
+            String separator = "";
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                out.append(separator);
+                string(String.valueOf(entry.getKey()), out);
+                out.append(':');
+                write(entry.getValue(), out);
+                separator = ",";
+            }
+            out.append('}');
+        } else if (value instanceof Collection<?> list) {
+            out.append('[');
+            String separator = "";
+            for (Object item : list) {
+                out.append(separator);
+                write(item, out);
+                separator = ",";
+            }
+            out.append(']');
+        } else {
+            string(value.toString(), out);
+        }
+    }
+
+    private static void string(String text, StringBuilder out) {
+        out.append('"');
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        out.append('"');
+    }
+
+    /** A recursive descent over one document. */
+    private static final class Reader {
+        private final String text;
+        private int at;
+
+        Reader(String text) {
+            this.text = text;
+        }
+
+        Object value() {
+            skip();
+            if (at >= text.length()) {
+                throw error("a value");
+            }
+            char c = text.charAt(at);
+            if (c == '{') {
+                return object();
+            }
+            if (c == '[') {
+                return array();
+            }
+            if (c == '"') {
+                return string();
+            }
+            for (Object word : new Object[] {Boolean.TRUE, Boolean.FALSE, null}) {
+                String name = String.valueOf(word);
+                if (text.startsWith(name, at)) {
+                    at += name.length();
+                    return word;
+                }
+            }
+            return number();
+        }
+
+        void end() {
+            skip();
+            if (at < text.length()) {
+                throw error("the end of the document");
+            }
+        }
+
+        private Map<String, Object> object() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            at++;
+            skip();
+            if (next('}')) {
+                return map;
+            }
+            do {
+                skip();
+                if (at >= text.length() || text.charAt(at) != '"') {
+                    throw error("a key");
+                }
+                String key = string();
+                skip();
+                expect(':');
+                map.put(key, value());
+                skip();
+            } while (next(','));
+            expect('}');
+            return map;
+        }
+
+        private List<Object> array() {
+            List<Object> list = new ArrayList<>();
+            at++;
+            skip();
+            if (next(']')) {
+                return list;
+            }
+            do {
+                list.add(value());
+                skip();
+            } while (next(','));
+            expect(']');
+            return list;
+        }
+
+        private String string() {
+            StringBuilder out = new StringBuilder();
+            at++;
+            while (at < text.length()) {
+                char c = text.charAt(at++);
+                if (c == '"') {
+                    return out.toString();
+                }
+                if (c != '\\') {
+                    out.append(c);
+                } else if (at < text.length()) {
+                    escape(text.charAt(at++), out);
+                }
+            }
+            throw error("the end of a string");
+        }
+
+        private void escape(char c, StringBuilder out) {
+            switch (c) {
+                case 'n' -> out.append('\n');
+                case 'r' -> out.append('\r');
+                case 't' -> out.append('\t');
+                case 'b' -> out.append('\b');
+                case 'f' -> out.append('\f');
+                case 'u' -> {
+                    if (at + 4 > text.length()) {
+                        throw error("four hex digits");
+                    }
+                    out.append((char) Integer.parseInt(text.substring(at, at + 4), 16));
+                    at += 4;
+                }
+                default -> out.append(c);
+            }
+        }
+
+        private Literal number() {
+            int start = at;
+            while (at < text.length() && "+-0123456789.eE".indexOf(text.charAt(at)) >= 0) {
+                at++;
+            }
+            if (start == at) {
+                throw error("a value");
+            }
+            return new Literal(text.substring(start, at));
+        }
+
+        private void skip() {
+            while (at < text.length() && Character.isWhitespace(text.charAt(at))) {
+                at++;
+            }
+        }
+
+        private boolean next(char c) {
+            if (at < text.length() && text.charAt(at) == c) {
+                at++;
+                return true;
+            }
+            return false;
+        }
+
+        private void expect(char c) {
+            if (!next(c)) {
+                throw error("'" + c + "'");
+            }
+        }
+
+        private IllegalArgumentException error(String expected) {
+            return new IllegalArgumentException("not JSON: " + expected + " expected at offset " + at);
+        }
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Json.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Prober.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import gauntlet.risk.probe.Shapes.Part;
+import gauntlet.risk.probe.Shapes.Shape;
+import gauntlet.risk.probe.Shapes.Value;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.HandlerMapping;
+
+/**
+ * The boundary input probe of one endpoint (gauntlet/risks.md, "Пробы"). First the correct request - the project's
+ * RiskProbeFixtures, or neutral values and a random UUID for each path variable, and what the params, headers,
+ * consumes and produces conditions of the endpoint's mapping ask for; then one part at a time gets a boundary value,
+ * the cheap values of every part before the costly ones. A request that cannot reach this endpoint's handler (fails a
+ * mapping condition or routes to another handler) is not sent: for the correct request the output names the endpoint
+ * and the reason, and a boundary variant intercepted by another handler is skipped. Each request takes a correct body
+ * of its own from RiskProbeFixtures, so a body with an idempotency key reaches the write with a new key instead of
+ * replaying the key of the first request. A 5xx is a risk-storage finding; an answer slower than the budget, the
+ * correct request's too, is a risk-input-cost finding and ends the endpoint's probe. Each request runs in a daemon
+ * thread of its own with the test's security context (RequestThreads), and the probe waits for its answer no longer
+ * than the budget and 1 s: a request without an answer by then is a finding too, and it is left running while the
+ * probe goes on. The test's transaction is not theirs: a request sees only committed data.
+ */
+final class Prober {
+    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+    /** How long past the budget the probe waits for an answer before it goes on without one. */
+    private static final long GRACE_MS = 1000;
+    private static final String FURTHER = "; the endpoint is not probed further";
+
+    /** An answer: its status (500 for an exception no resolver took) and how long it took; status 0 is none. */
+    record Outcome(int status, long millis, String error) {
+        /** No answer within the wait of the given milliseconds. */
+        static Outcome none(long waited) {
+            return new Outcome(0, waited, null);
+        }
+
+        boolean answered() {
+            return status != 0;
+        }
+
+        boolean serverError() {
+            return status >= 500;
+        }
+
+        String describe() {
+            return status + (error == null ? "" : " " + error);
+        }
+
+        /** How the answer broke the budget: it came late, or none came within the wait. */
+        String late(long budget) {
+            return answered() ? millis + " ms over the budget of " + budget + " ms"
+                    : "no answer within " + millis + " ms (the budget and 1 s), the request is left running";
+        }
+    }
+
+    /** One request: the path, its parameters and its body document. */
+    private record Request(String uri, Map<String, String> parameters, Object body, String label) {
+    }
+
+    private final MockMvc mvc;
+    private final WebApplicationContext context;
+    private final List<HandlerMapping> mappings;
+    private final List<MediaType> contextMediaTypes;
+    private final Fixtures fixtures;
+    private final RequestThreads threads;
+    private final long budget;
+    private final long wait;
+    private final int digits;
+    private final Report report;
+
+    Prober(MockMvc mvc, WebApplicationContext context, Fixtures fixtures, Limits limits, Report report)
+            throws NoSuchMethodException {
+        this.mvc = mvc;
+        this.context = context;
+        this.mappings = Endpoints.handlerMappings(context);
+        this.contextMediaTypes = Endpoints.contextMediaTypes(context);
+        this.fixtures = fixtures;
+        this.threads = RequestThreads.of(Thread.currentThread().getContextClassLoader());
+        this.budget = limits.budgetMs();
+        this.wait = budget + GRACE_MS;
+        this.digits = limits.digits();
+        this.report = report;
+    }
+
+    /** The budget of one request and the integer digits of the long number (the "probe" part of the risk map). */
+    record Limits(long budgetMs, int digits) {
+    }
+
+    void probe(Endpoint endpoint) throws Exception {
+        Shape shape = Shapes.of(endpoint);
+        Map<String, String> variables = fixtures.pathVariables(endpoint);
+        Optional<Object> given = shape.body() == null ? Optional.empty() : fixtures.body(endpoint);
+        Object body = shape.body() == null ? null : given.orElseGet(() -> Shapes.neutral(shape.body()));
+        Map<String, String> parameters = new LinkedHashMap<>();
+        for (Part part : shape.parameters()) {
+            if (shape.required().contains(part.path().get(0))) {
+                parameters.put(part.path().get(0), Shapes.parameterText(Shapes.neutral(part.type())));
+            }
+        }
+        // the params condition of the mapping: v=2 fixes the value, v asks for any - the neutral one when there is one
+        Endpoints.asked(endpoint.info().getParamsCondition().getExpressions()).forEach((name, value) -> {
+            if (value == null) {
+                parameters.putIfAbsent(name, "probe");
+            } else {
+                parameters.put(name, value);
+            }
+        });
+        Request correct = new Request(Shapes.expand(endpoint.pattern(), variables), parameters, body, "the correct request");
+        MediaType accept = chooseAccept(endpoint, correct);
+        String unmet = Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, accept));
+        if (unmet != null) {
+            report.unmet(endpoint.label(), unmet);
+            return;
+        }
+        Outcome first = send(endpoint, correct, accept);
+        boolean late = !first.answered() || first.millis() > budget;
+        if (first.serverError()) {
+            report.finding("risk-storage", endpoint, correct.label(), first.describe() + (late ? "" : FURTHER));
+        }
+        if (late) {
+            report.finding("risk-input-cost", endpoint, correct.label(), first.late(budget) + FURTHER);
+        }
+        if (late || first.serverError()) {
+            return;
+        }
+        if (first.status() >= 400) {
+            report.unreached(endpoint.label(), first.status());
+        }
+        if (!boundaries(endpoint, shape, correct, given.isPresent(), accept)) {
+            return;
+        }
+        if (fixtures.present() && !READS.contains(endpoint.method()) && (given.isPresent() || !variables.isEmpty())) {
+            duplicate(endpoint, renewed(endpoint, correct, given.isPresent()), accept);
+        }
+    }
+
+    /** false when the budget ran out and the endpoint's probe ended. */
+    private boolean boundaries(Endpoint endpoint, Shape shape, Request correct, boolean given, MediaType accept)
+            throws Exception {
+        // a parameter the mapping fixes (params v=2) keeps its value: another one leads to another handler or to none
+        Map<String, String> asked = Endpoints.asked(endpoint.info().getParamsCondition().getExpressions());
+        List<Part> parts = new ArrayList<>();
+        for (Part part : shape.parameters()) {
+            if (asked.get(part.path().get(0)) == null) {
+                parts.add(part);
+            }
+        }
+        if (shape.body() != null) {
+            parts.addAll(given && Shapes.untyped(shape.body()) ? Shapes.documentParts(correct.body(), List.of())
+                    : Shapes.bodyParts(shape.body(), given ? correct.body() : null));
+        }
+        for (boolean costly : new boolean[] {false, true}) {
+            for (Part part : parts) {
+                for (Value value : Shapes.values(part, digits)) {
+                    if (value.costly() != costly) {
+                        continue;
+                    }
+                    Request request = variant(renewed(endpoint, correct, given), part, value);
+                    if (request == null
+                            || Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, request, accept)) != null) {
+                        continue;
+                    }
+                    Outcome outcome = send(endpoint, request, accept);
+                    if (outcome.serverError()) {
+                        report.finding("risk-storage", endpoint, request.label(), outcome.describe());
+                    }
+                    if (!outcome.answered() || outcome.millis() > budget) {
+                        report.finding("risk-input-cost", endpoint, request.label(), outcome.late(budget) + FURTHER);
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Picks a concrete Accept media type that routes the correct request to this endpoint (handling positive, wildcard,
+     * negated and shadowed produces conditions), unless Accept is already fixed by an explicit headers condition.
+     */
+    private MediaType chooseAccept(Endpoint endpoint, Request correct) {
+        Map<String, String> headers = Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions());
+        boolean acceptRequired = false;
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            if ("Accept".equalsIgnoreCase(header.getKey())) {
+                if (header.getValue() != null) {
+                    return null;
+                }
+                acceptRequired = true;
+            }
+        }
+        if (!acceptRequired && endpoint.info().getProducesCondition().isEmpty()
+                && Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, null)) == null) {
+            return null;
+        }
+        for (MediaType candidate : Endpoints.acceptable(endpoint, contextMediaTypes)) {
+            if (Endpoints.mismatch(endpoint, mappings, buildRequest(endpoint, correct, candidate)) == null) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private MockHttpServletRequest buildRequest(Endpoint endpoint, Request request, MediaType accept) {
+        var servletContext = context.getServletContext();
+        return builder(endpoint, request, accept)
+                .buildRequest(servletContext != null ? servletContext : new MockServletContext());
+    }
+
+    /**
+     * The correct request with a body of its own: RiskProbeFixtures gives a new correct body for every request (a new
+     * idempotency key, say), its first body when it gives none; without the project's body the neutral body stays.
+     */
+    private Request renewed(Endpoint endpoint, Request correct, boolean given) throws ReflectiveOperationException {
+        if (!given) {
+            return correct;
+        }
+        Object body = fixtures.body(endpoint).orElseGet(() -> Json.copy(correct.body()));
+        return new Request(correct.uri(), correct.parameters(), body, correct.label());
+    }
+
+    /** The correct request with one part replaced, or null when the correct request has no such part. */
+    private static Request variant(Request correct, Part part, Value value) {
+        String label = part.label() + "=" + value.label();
+        if (part.parameter()) {
+            String text = Shapes.parameterText(value.json());
+            if (text == null) {
+                return null;
+            }
+            Map<String, String> parameters = new LinkedHashMap<>(correct.parameters());
+            parameters.put(part.path().get(0), text);
+            return new Request(correct.uri(), parameters, correct.body(), label);
+        }
+        if (part.path().isEmpty()) {
+            return new Request(correct.uri(), correct.parameters(), value.json(), label);
+        }
+        Object body = Json.copy(correct.body());
+        Object at = body;
+        for (String key : part.path().subList(0, part.path().size() - 1)) {
+            at = at instanceof Map<?, ?> map ? map.get(key) : null;
+        }
+        String last = part.path().get(part.path().size() - 1);
+        if (!(at instanceof Map<?, ?> parent) || !parent.containsKey(last)) {
+            return null;
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> object = (Map<String, Object>) parent;
+        object.put(last, value.json());
+        return new Request(correct.uri(), correct.parameters(), body, label);
+    }
+
+    /**
+     * The same correct request, with a body of its own, twice at once (risk-replay): both answer within the budget and
+     * 1 s, neither 5xx.
+     */
+    private void duplicate(Endpoint endpoint, Request correct, MediaType accept) throws Exception {
+        CountDownLatch together = new CountDownLatch(1);
+        List<FutureTask<Outcome>> both = List.of(start(endpoint, correct, accept, together),
+                start(endpoint, correct, accept, together));
+        together.countDown();
+        long deadline = deadline();
+        for (FutureTask<Outcome> answer : both) {
+            Outcome outcome = RequestThreads.await(answer, deadline).orElseGet(() -> Outcome.none(wait));
+            if (!outcome.answered() || outcome.serverError()) {
+                report.finding("risk-replay", endpoint, "the correct request twice at once",
+                        outcome.answered() ? outcome.describe() : outcome.late(budget));
+                return;
+            }
+        }
+    }
+
+    /** One request: its answer, or none when it took longer than the budget and 1 s. */
+    private Outcome send(Endpoint endpoint, Request request, MediaType accept) throws Exception {
+        FutureTask<Outcome> answer = start(endpoint, request, accept, new CountDownLatch(0));
+        return RequestThreads.await(answer, deadline()).orElseGet(() -> Outcome.none(wait));
+    }
+
+    private long deadline() {
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(wait);
+    }
+
+    /** Starts one request in a thread of its own: it waits for the latch, then goes through MockMvc. */
+    private FutureTask<Outcome> start(Endpoint endpoint, Request request, MediaType accept, CountDownLatch together)
+            throws ReflectiveOperationException {
+        var builder = builder(endpoint, request, accept);
+        report.request(endpoint.label());
+        return threads.start(() -> {
+            together.await();
+            return perform(builder);
+        });
+    }
+
+    /**
+     * The request as MockMvc sends it: its parameters and JSON body, the headers the headers condition of the
+     * endpoint's mapping asks for, and the Accept header of its produces condition. A body, or a consumes condition,
+     * gives it the content type application/json.
+     */
+    private static MockHttpServletRequestBuilder builder(Endpoint endpoint, Request request, MediaType accept) {
+        var builder = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), URI.create(request.uri()));
+        request.parameters().forEach(builder::param);
+        Endpoints.asked(endpoint.info().getHeadersCondition().getExpressions()).forEach((name, value) -> {
+            if ("Accept".equalsIgnoreCase(name) && value == null) {
+                if (accept == null) {
+                    builder.accept(MediaType.ALL);
+                }
+            } else {
+                builder.header(name, value == null ? "probe" : value);
+            }
+        });
+        if (accept != null) {
+            builder.accept(accept);
+        }
+        if (request.body() != null || !endpoint.info().getConsumesCondition().isEmpty()) {
+            builder.contentType(MediaType.APPLICATION_JSON);
+        }
+        if (request.body() != null) {
+            builder.content(Json.write(request.body()));
+        }
+        return builder;
+    }
+
+    private Outcome perform(RequestBuilder builder) {
+        long start = System.nanoTime();
+        try {
+            MvcResult result = mvc.perform(builder).andReturn();
+            if (result.getRequest().isAsyncStarted()) {
+                result = mvc.perform(MockMvcRequestBuilders.asyncDispatch(result)).andReturn();
+            }
+            return new Outcome(result.getResponse().getStatus(), millis(start), null);
+        } catch (Exception unhandled) {
+            // no resolver took it: the servlet container answers 500
+            return new Outcome(500, millis(start), rootCause(unhandled));
+        }
+    }
+
+    private static long millis(long start) {
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    private static String rootCause(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return root.getClass().getSimpleName();
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Prober.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Report.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * What the probe found: findings by risk class (red), the endpoints it did not reach the write of, the owner's
+ * exclusions and the error handler's answers. The kit's Gradle task prints probes.txt; probes.md is for the PR. In a
+ * run over all the code a finding the owner's baseline names (gauntlet/config/risk-baseline.txt) is the old code's debt:
+ * listed, not red; risk-debt.txt carries every finding for risk_map.py --baseline.
+ */
+final class Report {
+    private static final String HANDLER = "error handler";
+
+    /**
+     * A red outcome: the class of gauntlet/risks.md, where, which input, what came back - and the unit of the probe the
+     * owner's baseline names: an endpoint's method and path, or "handler" and the controller's class.
+     */
+    record Finding(String riskClass, String where, String input, String outcome, String unit) {
+        /** The finding as the baseline names it: the class and the unit of the probe. */
+        String entry() {
+            return riskClass + " " + unit;
+        }
+
+        /** The finding as a line of risk-debt.txt: the fields of its entry separated by a tab. */
+        String debtLine() {
+            return riskClass + "\t" + unit.replaceFirst(" ", "\t");
+        }
+    }
+
+    private final List<Finding> findings = new ArrayList<>();
+    private final Map<String, String> baseline = new TreeMap<>();
+    private String baselineFile;
+    private String baselineCommand;
+    private final Set<String> endpoints = new TreeSet<>();
+    private final Map<String, String> unreached = new LinkedHashMap<>();
+    private final Map<String, String> unmet = new LinkedHashMap<>();
+    private final Map<String, String> excluded = new LinkedHashMap<>();
+    private final Set<String> excludedRoutes = new TreeSet<>();
+    private final Set<String> excludedHandlers = new TreeSet<>();
+    private final Set<String> handlerExceptions = new LinkedHashSet<>();
+    private final Set<String> handlerControllers = new TreeSet<>();
+    private String handlerSkipped;
+    private int requests;
+
+    void request(String endpoint) {
+        endpoints.add(endpoint);
+        requests++;
+    }
+
+    /** A finding of an endpoint: the output names it with the conditions of its mapping, the baseline by its route. */
+    void finding(String riskClass, Endpoint endpoint, String input, String outcome) {
+        findings.add(new Finding(riskClass, endpoint.label(), input, outcome, endpoint.route()));
+    }
+
+    void unreached(String endpoint, int status) {
+        unreached.put(endpoint, String.valueOf(status));
+    }
+
+    /** An endpoint the probe sends nothing to: its request cannot meet a condition of the mapping, for the reason. */
+    void unmet(String endpoint, String reason) {
+        unmet.put(endpoint, reason);
+    }
+
+    void excluded(Endpoint endpoint, String reason) {
+        excluded.put(endpoint.label(), reason);
+        excludedRoutes.add(endpoint.route());
+    }
+
+    void handlerExcluded(String controller) {
+        excludedHandlers.add("handler " + controller);
+    }
+
+    /**
+     * The answer of a controller's error handler to one exception of the handler probe: null when it passes, otherwise
+     * the finding. The baseline names the controller: one entry for the three exceptions of its probe.
+     */
+    void handler(String controller, String exception, String verdict) {
+        handlerExceptions.add(exception);
+        handlerControllers.add(controller);
+        if (verdict != null) {
+            findings.add(new Finding("risk-infra-errors", HANDLER + " " + controller, exception, verdict,
+                    "handler " + controller));
+        }
+    }
+
+    /**
+     * The riskProbes entries of the owner's baseline, {entry, line} each, and the owner's command that drops closed or
+     * gone entries; the map gives them at scope=all only.
+     */
+    void baseline(String file, String command, Collection<?> entries) {
+        baselineFile = file;
+        baselineCommand = command;
+        for (Object item : entries) {
+            Map<?, ?> entry = (Map<?, ?>) item;
+            baseline.putIfAbsent(String.valueOf(entry.get("entry")), file + ":" + entry.get("line"));
+        }
+    }
+
+    void handlerSkipped(String reason) {
+        handlerSkipped = reason;
+    }
+
+    boolean failed() {
+        return !outside().isEmpty();
+    }
+
+    private List<Finding> outside() {
+        return findings.stream().filter(f -> !baseline.containsKey(f.entry())).toList();
+    }
+
+    String headline(String where) {
+        return "riskProbes: FAILED - " + outside().size() + " finding(s) in " + endpoints.size() + " endpoint(s), "
+                + requests + " request(s)" + (baselineFile == null ? "" : ", outside the baseline " + baselineFile)
+                + " (" + where + ")";
+    }
+
+    /** The lines the build prints. */
+    List<String> lines(String where, long budget, boolean fixtures) {
+        List<String> lines = new ArrayList<>();
+        if (failed()) {
+            lines.add(headline(where) + ":");
+            for (Finding f : outside()) {
+                lines.add("  " + described(f));
+            }
+        } else if (findings.isEmpty()) {
+            lines.add("riskProbes: OK - " + endpoints.size() + " endpoint(s), " + requests + " request(s), none 5xx, each "
+                    + "within " + budget + " ms; error handler: " + handlerSummary() + " (" + where + ")");
+        } else {
+            lines.add("riskProbes: OK - " + endpoints.size() + " endpoint(s), " + requests + " request(s); "
+                    + findings.size() + " finding(s), each in the baseline " + baselineFile + " (" + where + ")");
+        }
+        if (baselineFile != null) {
+            lines.addAll(baselineLines());
+        }
+        if (!unreached.isEmpty()) {
+            lines.add("riskProbes: the probe did not reach the write (4xx on the correct request): "
+                    + join(unreached) + " - query parameters get neutral values" + (fixtures ? ""
+                    : ", RiskProbeFixtures gives path variables and a correct body (gauntlet/risks.md, \"Пробы\")"));
+        }
+        if (!unmet.isEmpty()) {
+            lines.add("riskProbes: not probed - the request cannot meet a condition of the mapping: " + join(unmet));
+        }
+        if (!excluded.isEmpty()) {
+            lines.add("riskProbes: excluded by the owner (risk.probe.exclude): " + join(excluded));
+        }
+        lines.add("riskProbes: " + (fixtures ? "RiskProbeFixtures in use" : "no RiskProbeFixtures - path variables get a "
+                + "random UUID, the body neutral values; the duplicate probe is skipped"));
+        return lines;
+    }
+
+    /** The size of the baseline, the findings it names and each entry that names no finding of this run. */
+    private List<String> baselineLines() {
+        List<String> lines = new ArrayList<>();
+        Set<String> found = new TreeSet<>();
+        for (Finding f : findings) {
+            if (baseline.containsKey(f.entry())) {
+                found.add(f.entry());
+            }
+        }
+        Set<String> unchecked = new TreeSet<>();
+        baseline.forEach((entry, place) -> {
+            if (!found.contains(entry) && isUnchecked(entry)) {
+                unchecked.add(entry);
+            }
+        });
+        int stale = baseline.size() - found.size() - unchecked.size();
+        lines.add("riskProbes: baseline " + baselineFile + " - " + baseline.size() + " entr(ies) of riskProbes: "
+                + (findings.size() - outside().size()) + " finding(s) of this run in " + found.size()
+                + (unchecked.isEmpty() ? "" : ", " + unchecked.size() + " excluded or not probed")
+                + ", " + stale + " closed or gone");
+        for (Finding f : findings) {
+            if (baseline.containsKey(f.entry())) {
+                lines.add("  in the baseline (" + baseline.get(f.entry()) + "): " + described(f));
+            }
+        }
+        baseline.forEach((entry, place) -> {
+            if (!found.contains(entry) && !unchecked.contains(entry)) {
+                lines.add("riskProbes: warning - " + place + " names no finding of this run (" + entry + "): closed or "
+                        + "gone - the owner drops closed entries with " + baselineCommand);
+            }
+        });
+        return lines;
+    }
+
+    private boolean isUnchecked(String entry) {
+        int space = entry.indexOf(' ');
+        String unit = space < 0 ? "" : entry.substring(space + 1);
+        return excludedRoutes.contains(unit) || excludedHandlers.contains(unit)
+                || (handlerSkipped != null && unit.startsWith("handler "));
+    }
+
+    private static String described(Finding f) {
+        return f.riskClass() + " " + f.where() + " " + f.input() + " - " + f.outcome();
+    }
+
+    void write(Path dir, String where, long budget, boolean fixtures) throws IOException {
+        Files.createDirectories(dir);
+        Files.write(dir.resolve("probes.txt"), lines(where, budget, fixtures), StandardCharsets.UTF_8);
+        StringBuilder md = new StringBuilder("| Класс | Где | Вход | Итог |\n|---|---|---|---|\n");
+        for (Finding f : findings) {
+            String debt = baseline.containsKey(f.entry()) ? " (долг, базовый список `" + baseline.get(f.entry()) + "`)" : "";
+            md.append("| `").append(f.riskClass()).append("` | ").append(cell(f.where())).append(" | ")
+                    .append(cell(f.input())).append(" | ").append(cell(f.outcome() + debt)).append(" |\n");
+        }
+        if (findings.isEmpty()) {
+            md.append("| — | ").append(endpoints.size()).append(" эндпоинт(ов), ").append(requests)
+                    .append(" запрос(ов) | — | без 5xx, в бюджете ").append(budget).append(" мс |\n");
+        }
+        Files.writeString(dir.resolve("probes.md"), md, StandardCharsets.UTF_8);
+    }
+
+    /** risk-debt.txt of a run over all the code: every finding as the baseline names it, for risk_map.py --baseline. */
+    void writeDebt(Path dir, String header) throws IOException {
+        Set<String> entries = new TreeSet<>();
+        findings.forEach(f -> entries.add(f.debtLine()));
+        Set<String> skippedUnits = new TreeSet<>(excludedRoutes);
+        skippedUnits.addAll(excludedHandlers);
+        List<String> lines = new ArrayList<>();
+        lines.add(header);
+        for (String unit : skippedUnits) {
+            lines.add("# excluded=" + unit);
+        }
+        if (handlerSkipped != null) {
+            lines.add("# handlerProbe=skipped");
+        }
+        lines.addAll(entries);
+        Files.createDirectories(dir);
+        Files.write(dir.resolve("risk-debt.txt"), lines, StandardCharsets.UTF_8);
+    }
+
+    private String handlerSummary() {
+        if (handlerSkipped != null) {
+            return "not probed - " + handlerSkipped;
+        }
+        if (handlerControllers.isEmpty()) {
+            return "not probed - no endpoint in scope";
+        }
+        return "409 or 503 for " + String.join(", ", handlerExceptions) + " in " + handlerControllers.size()
+                + " controller(s)";
+    }
+
+    private static String join(Map<String, String> items) {
+        List<String> parts = new ArrayList<>();
+        items.forEach((key, value) -> parts.add(key + " (" + value + ")"));
+        return String.join("; ", parts);
+    }
+
+    private static String cell(String text) {
+        return text.replace("|", "/").replace("\n", " ");
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Report.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/RequestThreads.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Prober.Outcome;
+import java.lang.reflect.Method;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * The threads of the probe's requests (gauntlet/risks.md, "Пробы"). Each request runs in a daemon thread of its own,
+ * so the probe waits for an answer only until its deadline and goes on: a request without an answer by then keeps
+ * running until it ends or the gate's JVM does. The thread takes the Spring Security context of the thread that
+ * starts it, so the user of {@code @WithMockUser} on the test reaches {@code @PreAuthorize} as in the test's own
+ * thread; without Spring Security on the test classpath there is no context to take.
+ */
+final class RequestThreads {
+    private static final String HOLDER = "org.springframework.security.core.context.SecurityContextHolder";
+
+    private final Method getContext;
+    private final Method setContext;
+
+    private RequestThreads(Method getContext, Method setContext) {
+        this.getContext = getContext;
+        this.setContext = setContext;
+    }
+
+    static RequestThreads of(ClassLoader loader) throws NoSuchMethodException {
+        Class<?> holder;
+        try {
+            holder = Class.forName(HOLDER, true, loader);
+        } catch (ClassNotFoundException absent) {
+            return new RequestThreads(null, null);
+        }
+        Method get = holder.getMethod("getContext");
+        return new RequestThreads(get, holder.getMethod("setContext", get.getReturnType()));
+    }
+
+    /** Starts the request in a daemon thread with the security context of the calling thread. */
+    FutureTask<Outcome> start(Callable<Outcome> request) throws ReflectiveOperationException {
+        Object context = getContext == null ? null : getContext.invoke(null);
+        FutureTask<Outcome> answer = new FutureTask<>(() -> {
+            if (context != null) {
+                setContext.invoke(null, context);
+            }
+            return request.call();
+        });
+        Thread thread = new Thread(answer, "gauntlet-risk-probe-request");
+        thread.setDaemon(true);
+        thread.start();
+        return answer;
+    }
+
+    /** The answer by the deadline of System.nanoTime(), or none: then the request is left running in its thread. */
+    static Optional<Outcome> await(FutureTask<Outcome> answer, long deadline) throws InterruptedException {
+        try {
+            return Optional.of(answer.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS));
+        } catch (TimeoutException late) {
+            return Optional.empty();
+        } catch (ExecutionException failed) {
+            // a request turns the application's exceptions into a 500: what comes here is a failure of the probe
+            throw new IllegalStateException("a request of the probe failed", failed.getCause());
+        }
+    }
+}
+
+===== END FILE gauntlet/risk/probe/RequestThreads.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/RiskProbes.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * riskProbes (gauntlet/risks.md, "Пробы"): the boundary input probe of the endpoints in the scope of the risk map and
+ * the error handler probe, inside the project's own Spring Boot test context. The test the kit generates into the
+ * application's package (gauntlet/gradle/risks.gradle) calls {@link #run}; the risk map (gauntlet/tools/risk_map.py,
+ * its "probe" part) gives the scope, the budget and the owner's exclusions. MockMvc is built on the context alone,
+ * without the servlet filters: a probe goes to the controller, not to the login.
+ */
+public final class RiskProbes {
+    static final String MAP = "gauntlet.risk.map";
+    static final String REPORT = "gauntlet.risk.probe.report";
+
+    private RiskProbes() {
+    }
+
+    public static void run(WebApplicationContext context, String fixturesClass) throws Exception {
+        Map<?, ?> map = (Map<?, ?>) Json.parse(Files.readString(Path.of(property(MAP)), StandardCharsets.UTF_8));
+        Map<?, ?> probe = (Map<?, ?>) map.get("probe");
+        String where = String.valueOf(map.get("where"));
+        long budget = Long.parseLong(String.valueOf(probe.get("budgetMs")));
+        int digits = Integer.parseInt(String.valueOf(probe.get("digits")));
+        Set<String> scope = new HashSet<>();
+        ((Collection<?>) probe.get("scope")).forEach(item -> scope.add(String.valueOf(item)));
+        Report report = new Report();
+        if (probe.get("baselineFile") != null && probe.get("baseline") instanceof Collection<?> entries) {
+            report.baseline(String.valueOf(probe.get("baselineFile")), String.valueOf(probe.get("baselineCommand")),
+                    entries);
+        }
+        Fixtures fixtures = Fixtures.of(context, fixturesClass);
+        List<Endpoint> endpoints = new ArrayList<>();
+        Set<String> controllersInScope = new HashSet<>();
+        Set<String> probedControllers = new HashSet<>();
+        for (Endpoint endpoint : Endpoints.all(context)) {
+            if (!Endpoints.inScope(endpoint, scope)) {
+                continue;
+            }
+            String controller = endpoint.handler().getBeanType().getName();
+            controllersInScope.add(controller);
+            String reason = Endpoints.excluded(endpoint, (Collection<?>) probe.get("exclude"));
+            if (reason != null) {
+                report.excluded(endpoint, reason);
+            } else {
+                endpoints.add(endpoint);
+                probedControllers.add(controller);
+            }
+        }
+        for (String controller : controllersInScope) {
+            if (!probedControllers.contains(controller)) {
+                report.handlerExcluded(controller);
+            }
+        }
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        Prober prober = new Prober(mvc, context, fixtures, new Prober.Limits(budget, digits), report);
+        for (Endpoint endpoint : endpoints) {
+            prober.probe(endpoint);
+        }
+        if (!endpoints.isEmpty()) {
+            HandlerProbe.probe(context, endpoints, report);
+        }
+        report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
+        if ("all".equals(map.get("scope"))) {
+            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head") + " module="
+                    + map.get("module"));
+        }
+        if (report.failed()) {
+            throw new AssertionError(report.headline(where) + " - " + Path.of(property(REPORT)).resolve("probes.txt"));
+        }
+    }
+
+    private static String property(String name) {
+        String value = System.getProperty(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("no system property " + name + ": riskProbes of the kit sets it");
+        }
+        return value;
+    }
+}
+
+===== END FILE gauntlet/risk/probe/RiskProbes.java =====
+
+===== BEGIN FILE gauntlet/risk/probe/Shapes.java =====
+package gauntlet.risk.probe;
+
+import gauntlet.risk.probe.Endpoints.Endpoint;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.YearMonth;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.core.MethodParameter;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ValueConstants;
+import org.springframework.web.util.UriUtils;
+
+/** What a request of an endpoint is made of, its neutral values and the boundary values of gauntlet/risks.md. */
+final class Shapes {
+    static final int MANY = 10_000;
+    private static final int DEPTH = 3;
+
+    enum Kind { DECIMAL, BIG_INTEGER, INTEGER, TEXT, DATE, DATE_TIME, INSTANT, TIME, YEAR_MONTH, ID, BOOLEAN, ENUM,
+        COLLECTION, MAP, OBJECT, OTHER }
+
+    /** A boundary value with its label in the report; a costly one is sent after the cheap ones of every field. */
+    record Value(Object json, String label, boolean costly) {
+    }
+
+    /** A field of the body (the path of its JSON keys; empty: the body itself) or a request parameter. */
+    record Part(List<String> path, Type type, boolean parameter, Object sample) {
+        Part(List<String> path, Type type, boolean parameter) {
+            this(path, type, parameter, null);
+        }
+
+        String label() {
+            return path.isEmpty() ? "body" : String.join(".", path);
+        }
+    }
+
+    /** The parts of an endpoint's request: the body type (or null), the request parameters, the path variables. */
+    record Shape(Type body, List<Part> parameters, List<String> required, List<String> pathVariables) {
+    }
+
+    private Shapes() {
+    }
+
+    static Shape of(Endpoint endpoint) {
+        Type body = null;
+        List<Part> parameters = new ArrayList<>();
+        List<String> required = new ArrayList<>();
+        for (MethodParameter parameter : endpoint.handler().getMethodParameters()) {
+            if (parameter.hasParameterAnnotation(RequestBody.class)) {
+                body = parameter.getGenericParameterType();
+            }
+            RequestParam param = parameter.getParameterAnnotation(RequestParam.class);
+            String name = param == null ? null : name(param.name(), param.value(), parameter);
+            if (name != null && kind(raw(parameter.getGenericParameterType())) != Kind.OBJECT) {
+                parameters.add(new Part(List.of(name), parameter.getGenericParameterType(), true));
+                if (param.required() && ValueConstants.DEFAULT_NONE.equals(param.defaultValue())) {
+                    required.add(name);
+                }
+            }
+        }
+        return new Shape(body, parameters, required, pathVariables(endpoint.pattern()));
+    }
+
+    /** The fields of a body type; the body itself when it is not an object (a list, a string). */
+    static List<Part> bodyParts(Type type) {
+        List<Part> parts = new ArrayList<>();
+        if (kind(raw(type)) == Kind.OBJECT) {
+            collect(type, new ArrayList<>(), parts, new ArrayDeque<>());
+        } else {
+            parts.add(new Part(List.of(), type, false));
+        }
+        return parts;
+    }
+
+    /** The fields of a body type, enriching collection parts with a non-null element sample from the fixture body. */
+    static List<Part> bodyParts(Type type, Object document) {
+        List<Part> rawParts = bodyParts(type);
+        if (document == null) {
+            return rawParts;
+        }
+        List<Part> enriched = new ArrayList<>(rawParts.size());
+        for (Part part : rawParts) {
+            Object sample = kind(raw(part.type())) == Kind.COLLECTION ? sampleAt(document, part.path()) : part.sample();
+            enriched.add(sample == part.sample() ? part : new Part(part.path(), part.type(), part.parameter(), sample));
+        }
+        return enriched;
+    }
+
+    private static Object sampleAt(Object document, List<String> path) {
+        Object at = document;
+        for (String key : path) {
+            at = at instanceof Map<?, ?> map ? map.get(key) : null;
+        }
+        return at instanceof List<?> list && !list.isEmpty() && list.get(0) != null ? list.get(0) : null;
+    }
+
+    /**
+     * A body type that tells nothing of its fields - Object, a Map, a JsonNode: the probe takes its parts from the
+     * correct body the project gave (documentParts). A typed collection or a scalar keeps the body itself as its part.
+     */
+    static boolean untyped(Type type) {
+        Class<?> raw = raw(type);
+        if (raw == Object.class || Map.class.isAssignableFrom(raw)) {
+            return true;
+        }
+        for (Class<?> c = raw; c != null; c = c.getSuperclass()) {
+            // Jackson 2 (com.fasterxml.jackson.databind) and Jackson 3 (tools.jackson.databind)
+            if (c.getName().endsWith(".databind.JsonNode")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The parts of a correct body the project gave, when its Java type tells nothing (untyped). */
+    static List<Part> documentParts(Object document, List<String> path) {
+        List<Part> parts = new ArrayList<>();
+        if (document instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                List<String> at = new ArrayList<>(path);
+                at.add(String.valueOf(entry.getKey()));
+                parts.addAll(documentParts(entry.getValue(), at));
+            }
+        } else if (document != null) {
+            Class<?> type = document instanceof Json.Literal || document instanceof Number ? BigDecimal.class
+                    : document instanceof List<?> ? List.class : document instanceof String ? String.class : Boolean.class;
+            Object sample = document instanceof List<?> list && !list.isEmpty() ? list.get(0) : null;
+            parts.add(new Part(path, type, false, sample));
+        }
+        return parts;
+    }
+
+    static Object neutral(Type type) {
+        return neutral(type, 0);
+    }
+
+    /** Boundary values for a part, repeating a non-null element sample for untyped lists from fixtures. */
+    static List<Value> values(Part part, int digits) {
+        if (kind(raw(part.type())) == Kind.COLLECTION) {
+            Object item = part.sample() != null ? Json.copy(part.sample()) : neutralOrText(element(part.type()), 1);
+            return List.of(costly(Collections.nCopies(MANY, item), MANY + " elements"));
+        }
+        return values(part.type(), digits);
+    }
+
+    /**
+     * The boundary values of a type (gauntlet/risks.md, risk-storage and risk-input-cost). {@code digits}: the integer
+     * digits of the long number, more than any NUMERIC column of the project takes (gauntlet/tools/risk_map.py).
+     */
+    static List<Value> values(Type type, int digits) {
+        Class<?> raw = raw(type);
+        String integer = "9".repeat(digits);
+        String label = "a number of " + digits + " integer digits";
+        return switch (kind(raw)) {
+            case DECIMAL -> List.of(literal("-0.00"), literal(integer + ".99", label),
+                    costly(new Json.Literal("1E+20000000"), "1E+20000000"),
+                    costly(new Json.Literal("1E-20000000"), "1E-20000000"));
+            case BIG_INTEGER -> List.of(literal(integer, label), costly(new Json.Literal("1E+20000000"), "1E+20000000"));
+            case INTEGER -> integers(raw);
+            case TEXT -> texts(integer + ".99", label);
+            case DATE -> dates("not-a-date", "0001-01-01", "9999-12-31");
+            case DATE_TIME -> dates("not-a-date-time", "0001-01-01T00:00:00", "9999-12-31T23:59:59");
+            case INSTANT -> dates("not-an-instant", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z");
+            case TIME -> dates("25:61");
+            case YEAR_MONTH -> dates("not-a-month", "0001-01", "9999-12");
+            case ID -> dates("not-a-uuid");
+            case COLLECTION -> List.of(costly(Collections.nCopies(MANY, neutralOrText(element(type), 1)), MANY + " elements"));
+            default -> List.of();
+        };
+    }
+
+    /** The same boundary values for a request parameter: its text; a boolean is "true" or "false". */
+    static String parameterText(Object json) {
+        return json instanceof Json.Literal || json instanceof String || json instanceof Boolean ? json.toString() : null;
+    }
+
+    static List<String> pathVariables(String pattern) {
+        List<String> names = new ArrayList<>();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '{' && depth++ == 0) {
+                start = i + 1;
+            } else if (c == '}' && depth > 0 && --depth == 0) {
+                names.add(variable(pattern.substring(start, i)));
+            }
+        }
+        return names;
+    }
+
+    /** The path of a pattern with its variables filled in; a variable without a value gets {@link #anyValue}. */
+    static String expand(String pattern, Map<String, String> values) {
+        StringBuilder out = new StringBuilder();
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '{') {
+                start = depth++ == 0 ? i + 1 : start;
+            } else if (c == '}' && depth > 0) {
+                if (--depth == 0) {
+                    String declaration = pattern.substring(start, i);
+                    String value = values.get(variable(declaration));
+                    out.append(UriUtils.encodePathSegment(value == null ? anyValue(declaration) : value,
+                            StandardCharsets.UTF_8));
+                }
+            } else if (depth == 0) {
+                out.append(c);
+            }
+        }
+        return out.toString().replace("**", "probe").replace("*", "probe");
+    }
+
+    /** The raw class of a type and of its type arguments: List<CreditRequest> gives List and CreditRequest. */
+    static List<Class<?>> classesOf(Type type) {
+        List<Class<?>> classes = new ArrayList<>();
+        classes.add(raw(type));
+        if (type instanceof ParameterizedType parameterized) {
+            for (Type argument : parameterized.getActualTypeArguments()) {
+                classes.addAll(classesOf(argument));
+            }
+        } else if (type instanceof GenericArrayType array) {
+            classes.addAll(classesOf(array.getGenericComponentType()));
+        }
+        return classes;
+    }
+
+    static Kind kind(Class<?> type) {
+        if (type == BigDecimal.class || type == double.class || type == Double.class || type == float.class
+                || type == Float.class) {
+            return Kind.DECIMAL;
+        }
+        if (type == BigInteger.class) {
+            return Kind.BIG_INTEGER;
+        }
+        if (List.of(int.class, Integer.class, long.class, Long.class, short.class, Short.class, byte.class, Byte.class)
+                .contains(type)) {
+            return Kind.INTEGER;
+        }
+        if (CharSequence.class.isAssignableFrom(type) || type == char.class || type == Character.class) {
+            return Kind.TEXT;
+        }
+        return timeOrOther(type);
+    }
+
+    static Class<?> raw(Type type) {
+        if (type instanceof Class<?> c) {
+            return c;
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            return raw(parameterized.getRawType());
+        }
+        if (type instanceof GenericArrayType array) {
+            return java.lang.reflect.Array.newInstance(raw(array.getGenericComponentType()), 0).getClass();
+        }
+        if (type instanceof WildcardType wildcard && wildcard.getUpperBounds().length > 0) {
+            return raw(wildcard.getUpperBounds()[0]);
+        }
+        return Object.class;
+    }
+
+    static Type element(Type type) {
+        if (type instanceof ParameterizedType parameterized && parameterized.getActualTypeArguments().length > 0) {
+            return parameterized.getActualTypeArguments()[0];
+        }
+        if (type instanceof GenericArrayType array) {
+            return array.getGenericComponentType();
+        }
+        Class<?> raw = raw(type);
+        return raw.isArray() ? raw.getComponentType() : Object.class;
+    }
+
+    private static Kind timeOrOther(Class<?> type) {
+        if (type == LocalDate.class) {
+            return Kind.DATE;
+        }
+        if (type == LocalDateTime.class) {
+            return Kind.DATE_TIME;
+        }
+        if (type == Instant.class || type == OffsetDateTime.class || type == ZonedDateTime.class || type == Date.class) {
+            return Kind.INSTANT;
+        }
+        if (type == LocalTime.class || type == OffsetTime.class) {
+            return Kind.TIME;
+        }
+        if (type == YearMonth.class) {
+            return Kind.YEAR_MONTH;
+        }
+        if (type == UUID.class) {
+            return Kind.ID;
+        }
+        return otherKind(type);
+    }
+
+    private static Kind otherKind(Class<?> type) {
+        if (type == boolean.class || type == Boolean.class) {
+            return Kind.BOOLEAN;
+        }
+        if (type.isEnum()) {
+            return Kind.ENUM;
+        }
+        if (type.isArray() && type != byte[].class || Collection.class.isAssignableFrom(type)) {
+            return Kind.COLLECTION;
+        }
+        if (Map.class.isAssignableFrom(type)) {
+            return Kind.MAP;
+        }
+        boolean plain = !type.isPrimitive() && !type.isInterface() && !type.isArray()
+                && !Modifier.isAbstract(type.getModifiers()) && !type.getName().startsWith("java.");
+        return plain ? Kind.OBJECT : Kind.OTHER;
+    }
+
+    private static Object neutral(Type type, int depth) {
+        Class<?> raw = raw(type);
+        return switch (kind(raw)) {
+            case DECIMAL -> new Json.Literal("1.00");
+            case BIG_INTEGER, INTEGER -> new Json.Literal("1");
+            case TEXT -> "probe";
+            case DATE -> LocalDate.now().toString();
+            case DATE_TIME -> LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            case INSTANT -> Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+            case TIME -> "12:00:00";
+            case YEAR_MONTH -> YearMonth.now().toString();
+            case ID -> UUID.randomUUID().toString();
+            case BOOLEAN -> Boolean.FALSE;
+            case ENUM -> raw.getEnumConstants().length == 0 ? null : ((Enum<?>) raw.getEnumConstants()[0]).name();
+            case COLLECTION -> depth >= DEPTH ? new ArrayList<>() : new ArrayList<>(List.of(neutralOrText(element(type), depth)));
+            case MAP -> new LinkedHashMap<>();
+            case OBJECT -> depth >= DEPTH ? null : object(raw, depth);
+            case OTHER -> null;
+        };
+    }
+
+    private static Object neutralOrText(Type type, int depth) {
+        Object value = neutral(type, depth + 1);
+        return value == null ? "probe" : value;
+    }
+
+    private static Map<String, Object> object(Class<?> type, int depth) {
+        Map<String, Object> object = new LinkedHashMap<>();
+        for (Property property : properties(type)) {
+            object.put(property.name(), neutral(property.type(), depth + 1));
+        }
+        return object;
+    }
+
+    private static void collect(Type type, List<String> path, List<Part> out, Deque<Class<?>> open) {
+        Class<?> raw = raw(type);
+        if (open.contains(raw)) {
+            return;
+        }
+        open.push(raw);
+        for (Property property : properties(raw)) {
+            List<String> at = new ArrayList<>(path);
+            at.add(property.name());
+            if (kind(raw(property.type())) == Kind.OBJECT && at.size() < DEPTH) {
+                collect(property.type(), at, out, open);
+            } else {
+                out.add(new Part(at, property.type(), false));
+            }
+        }
+        open.pop();
+    }
+
+    /** A JSON property of a request type: a record component or a field, named as Jackson names it by default. */
+    private record Property(String name, Type type) {
+    }
+
+    private static List<Property> properties(Class<?> type) {
+        List<Property> found = new ArrayList<>();
+        if (type.isRecord()) {
+            for (RecordComponent component : type.getRecordComponents()) {
+                AnnotatedElement[] places = {component, component.getAccessor(), field(type, component.getName())};
+                property(component.getName(), component.getGenericType(), places, found);
+            }
+            return found;
+        }
+        Deque<Class<?>> chain = new ArrayDeque<>();
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            chain.push(c);
+        }
+        for (Class<?> c : chain) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && !Modifier.isTransient(field.getModifiers())
+                        && !field.isSynthetic()) {
+                    property(field.getName(), field.getGenericType(), new AnnotatedElement[] {field}, found);
+                }
+            }
+        }
+        return found;
+    }
+
+    private static void property(String name, Type type, AnnotatedElement[] places, List<Property> found) {
+        String json = name;
+        for (AnnotatedElement place : places) {
+            if (place == null) {
+                continue;
+            }
+            for (Annotation annotation : place.getAnnotations()) {
+                String kind = annotation.annotationType().getSimpleName();
+                if ("JsonIgnore".equals(kind) && Boolean.TRUE.equals(attribute(annotation, "value"))) {
+                    return;
+                }
+                Object value = "JsonProperty".equals(kind) ? attribute(annotation, "value") : null;
+                if (value instanceof String text && !text.isEmpty()) {
+                    json = text;
+                }
+            }
+        }
+        found.add(new Property(json, type));
+    }
+
+    private static Object attribute(Annotation annotation, String name) {
+        try {
+            Method method = annotation.annotationType().getMethod(name);
+            return method.invoke(annotation);
+        } catch (ReflectiveOperationException absent) {
+            return null;
+        }
+    }
+
+    private static Field field(Class<?> type, String name) {
+        try {
+            return type.getDeclaredField(name);
+        } catch (NoSuchFieldException absent) {
+            return null;
+        }
+    }
+
+    private static String name(String name, String value, MethodParameter parameter) {
+        if (!name.isEmpty()) {
+            return name;
+        }
+        if (!value.isEmpty()) {
+            return value;
+        }
+        parameter.initParameterNameDiscovery(new org.springframework.core.DefaultParameterNameDiscoverer());
+        return parameter.getParameterName();
+    }
+
+    /** A path variable the project gave no value for: the first word of {action:suspend|activate}, else a UUID. */
+    private static String anyValue(String declaration) {
+        int colon = declaration.indexOf(':');
+        String regex = colon < 0 ? "" : declaration.substring(colon + 1).trim();
+        if (regex.matches("[\\w-]+(\\|[\\w-]+)*")) {
+            return regex.split("\\|", 2)[0];
+        }
+        return UUID.randomUUID().toString();
+    }
+
+    private static String variable(String declaration) {
+        int colon = declaration.indexOf(':');
+        return (colon < 0 ? declaration : declaration.substring(0, colon)).replace("*", "").trim();
+    }
+
+    private static List<Value> integers(Class<?> type) {
+        String min;
+        String max;
+        if (type == long.class || type == Long.class) {
+            min = String.valueOf(Long.MIN_VALUE);
+            max = String.valueOf(Long.MAX_VALUE);
+        } else if (type == short.class || type == Short.class) {
+            min = String.valueOf(Short.MIN_VALUE);
+            max = String.valueOf(Short.MAX_VALUE);
+        } else if (type == byte.class || type == Byte.class) {
+            min = String.valueOf(Byte.MIN_VALUE);
+            max = String.valueOf(Byte.MAX_VALUE);
+        } else {
+            min = String.valueOf(Integer.MIN_VALUE);
+            max = String.valueOf(Integer.MAX_VALUE);
+        }
+        return List.of(literal(min), literal(max));
+    }
+
+    /** Strings: empty and long, and the numbers and dates of contract answer 14.1 as text. */
+    private static List<Value> texts(String longNumber, String longNumberLabel) {
+        List<Value> values = new ArrayList<>();
+        values.add(new Value("", "\"\"", false));
+        values.add(new Value("x".repeat(MANY), MANY + " characters", false));
+        values.add(new Value(longNumber, "\"" + longNumberLabel + "\"", false));
+        values.add(new Value("-0.00", "\"-0.00\"", false));
+        for (String date : List.of("2026-02-30", "0001-01-01", "9999-12-31")) {
+            values.add(new Value(date, "\"" + date + "\"", false));
+        }
+        values.add(new Value("1E+20000000", "\"1E+20000000\"", true));
+        values.add(new Value("1E-20000000", "\"1E-20000000\"", true));
+        return values;
+    }
+
+    private static List<Value> dates(String... texts) {
+        List<Value> values = new ArrayList<>();
+        for (String text : texts) {
+            values.add(new Value(text, "\"" + text + "\"", false));
+        }
+        return values;
+    }
+
+    private static Value literal(String text) {
+        return literal(text, text);
+    }
+
+    private static Value literal(String text, String label) {
+        return new Value(new Json.Literal(text), label, false);
+    }
+
+    private static Value costly(Object json, String label) {
+        return new Value(json, label, true);
+    }
+}
+
+===== END FILE gauntlet/risk/probe/Shapes.java =====
+
+===== BEGIN FILE gauntlet/risks.md =====
+# Каталог классов риска
+
+Класс риска — край, которого нет ни в ТЗ, ни в карточке, но который ломает сервис в эксплуатации: сумма длиннее
+колонки, «первая» строка при равном времени, таймаут блокировки, ответ 500. Гейты структуры и мутаций такой край не
+видят: они проверяют силу написанных тестов. Идентификатор класса — это и метка теста (`@Tag("risk-storage")`), и
+ключ карты рисков.
+
+## Как закрыть класс
+
+- Карта. `python3 gauntlet/tools/risk_map.py` ищет триггеры классов в строках диффа к `baseRef`, включая
+  незакоммиченные (`--all` — во всём коде, `--module <каталог>` — сборка монорепозитория). Смотрит
+  `src/main/java/**` и `src/main/resources/**` (схема, миграции, свойства), тесты не смотрит. Пишет
+  `build/gauntlet/risk-map.json` и таблицу: класс, `файл:строка`, триггер.
+- Тест с меткой. `@Tag("risk-<класс>")` JUnit 5 на тестовом классе или методе в `src/test` либо тег `@risk-<класс>`
+  сценария Gherkin. Хотя бы один такой тест проходит. Строку Java-триггера выполняет прогон тестов с метками `risk-*`.
+  Строка без инструкций (аннотация, заголовок метода) засчитывается, если выполнен её метод. Для триггера в SQL, в
+  свойствах, в объявлении поля или типа и в SQL-тексте константы достаточно прошедшего теста с меткой.
+- Отказ «не применимо». Строка `<класс> <путь>:<строка, метод или сигнатура> # <причина>` в `risk-waivers.txt`
+  (путь — `risk.waivers` в `gauntlet/config/gauntlet.properties`). Отказ пишет исполнитель; без причины или с классом
+  не из каталога гейт красный. Отказ закрывает только свой триггер текущей карты; у перегрузок с триггерами класса —
+  строка или сигнатура `parse(char[])`. Отказ без триггера — предупреждение. Ревьюер даёт вердикт по каждому отказу.
+- Класс для всего проекта отключает только владелец: `risk.<класс>.off=<причина>` в
+  `gauntlet/config/risks.properties`. Карта и перепись называют такой класс с причиной и его триггеры не проверяют.
+- Перепись. `riskCensus` требует тест с меткой или отказ для классов `risk-storage`, `risk-input-cost`, `risk-order`,
+  `risk-race`, `risk-atomicity`, `risk-replay` и `risk-infra-errors`. Классы `risk-time`, `risk-money`, `risk-state`,
+  `risk-volume` и `risk-contract` — в карте, в разделе «Риски» карточки и в вердикте ревьюера; `risk.<класс>.census=on`
+  в `gauntlet/config/risks.properties` включает класс в перепись.
+- Гейты в `gauntletFast` — `riskCensus` и `riskProbes` (раздел «Пробы»). При `scope=changed` они смотрят дифф,
+  изменённая строка — новый триггер; при `scope=all` — весь код и красные только вне базового списка
+  `gauntlet/config/risk-baseline.txt` (файл владельца). Строка списка — класс, путь и текст строки триггера без
+  номера; у пробы — класс, метод и путь или `risk-infra-errors handler <контроллер>`. Список пишет владелец:
+  `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
+  исчезнувшие записи гейты называют.
+- Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
+  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. При пустой карте оба
+  пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
+  для описания PR.
+- Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
+  финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
+  файла триггера. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ, отклонённый ревьюером,
+  исключает `--rejected "<класс> <путь>:<строка>"`.
+
+## risk-storage — пределы хранения
+
+- Триггер: колонка с точностью или длиной (`NUMERIC(p,s)`, `DECIMAL(p,s)`, `VARCHAR(n)`, `CHAR(n)`); `@Column` с
+  `length` или `precision`; SQL `INSERT` или `UPDATE` в Java или с параметром (`?`, `:имя`) в `.sql`, который пишет
+  такую колонку (колонки — по схеме проекта).
+- Закрытие: предел проверяется до записи, ответ 4xx; тест «предел + 1 → 4xx».
+- Проба: граничные входы — число длиннее любой колонки, строка 10 000 символов; ответ 5xx — провал.
+- Ревьюеру: какие колонки пишет изменение и где проверяется их предел до записи?
+
+## risk-input-cost — цена разбора ввода
+
+- Триггер: `new BigDecimal(` не от строкового литерала, `BigInteger`, `Instant.parse`, `LocalDate.parse`,
+  `Pattern.compile`; поля запросов типа `BigDecimal` и коллекций.
+- Закрытие: длина, порядок величины и размер ограничены до разбора; проба укладывается в бюджет.
+- Проба: `1E+20000000`, `1E-20000000`, коллекция из 10 000 элементов; ответ дольше `risk.probe.budgetMs` — провал.
+- Ревьюеру: сколько стоит разбор самого большого входа, который пропускает проверка, и что его ограничивает?
+
+## risk-order — детерминизм
+
+- Триггер: `ORDER BY`, `LIMIT 1`, `FETCH FIRST`, `findFirst()`, `sorted(`, `Comparator`, `min(` и `max(` с
+  компаратором, `Pageable`.
+- Закрытие: тест с меткой на совпавший первый ключ сортировки. В SQL последний ключ `ORDER BY` — монотонный столбец
+  таблицы запроса (`IDENTITY`, `AUTO_INCREMENT`, `SERIAL`, `GENERATED … AS IDENTITY`, последовательность); иной ключ
+  (UUID, время, текст, столбец представления или фрагмента), выражение и `LIMIT 1` без `ORDER BY` тест не закрывает —
+  монотонный ключ последним или отказ с причиной. Ключ по схеме находит `risk_map.py`.
+- Проба: нет, класс закрывает тест.
+- Ревьюеру: что вернёт выборка, если у двух строк совпал ключ сортировки? Опирается ли новый код на порядок
+  неизменённого запроса? Карта диффа его не видит.
+
+## risk-race — гонки
+
+- Триггер: `UPDATE … SET x = x ±`, `FOR UPDATE`, `@Version`, сравнение версии; метод, который читает и пишет одну
+  сущность через один репозиторий.
+- Закрытие: блокировка, условное обновление или версия; параллельный тест с проверкой инварианта.
+- Проба: нет; проба дубля ловит только 5xx и запрос без ответа.
+- Ревьюеру: что будет, если два запроса прочитают одно состояние до записи?
+
+## risk-atomicity — несколько записей в одной операции
+
+- Триггер: метод с двумя и более записями; `@Transactional` на методе с записью.
+- Закрытие: одна транзакция без внешних вызовов внутри; тест отката со сбоем на последнем шаге.
+- Проба: нет.
+- Ревьюеру: какое состояние останется, если упадёт последняя запись?
+
+## risk-replay — повтор
+
+- Триггер: поле, параметр, метод, колонка или SQL с `idempotency` (имя типа или конструктора — не триггер),
+  `@RabbitListener`, `@KafkaListener`, `UNIQUE` в DDL.
+- Закрытие: повтор возвращает сохранённый результат при любом текущем состоянии ресурса; тест гонки двух одинаковых
+  запросов.
+- Проба: проба дубля при бине `RiskProbeFixtures` — одно корректное тело уходит дважды параллельно, без 5xx и
+  с ответом за бюджет и 1 с.
+- Ревьюеру: что вернёт повтор после смены состояния ресурса?
+
+## risk-infra-errors — ошибки инфраструктуры
+
+- Триггер: `@ExceptionHandler`, `@RestControllerAdvice`, `@ControllerAdvice`; новые `UNIQUE`, `CHECK`, `FOREIGN KEY`,
+  `FOR UPDATE`; HTTP-клиенты (`RestClient`, `WebClient`, `RestTemplate`); свойства `spring.datasource`.
+- Закрытие: ошибки БД и соседей переведены в 4xx, 409 или 503; таймауты заданы; проба обработчика проходит.
+- Проба: обработчик отвечает 409 или 503 на `ConcurrencyFailureException` (таймаут блокировки, дедлок, оптимистический
+  конфликт) — прямо или через предка до `DataAccessException` включительно. Более широкий обработчик засчитывается,
+  если на контрольное `RuntimeException` отвечает не 409 и не 503 (иначе он прячет ошибки кода). Нарушение ограничения
+  БД — пропущенная проверка ввода, его ловит проба граничных входов как 5xx. Без `DataSource` — пропуск с причиной.
+- Ревьюеру: какой ответ получит клиент при таймауте блокировки, дедлоке, недоступности соседа?
+
+## risk-time — время
+
+- Триггер: `Instant.now(`, `LocalDate.now(`, `LocalDateTime.now(`, `Clock`, `ZoneId`, `Duration`, `Period`.
+- Закрытие: время только из `Clock`, периоды — полуинтервалы; тесты границ.
+- Проба: дата неверного формата, далёкое прошлое и будущее в каждое поле даты; ответ 5xx — провал.
+- Ревьюеру: что происходит ровно на границе периода и в другом часовом поясе?
+
+## risk-money — деньги и точность
+
+- Триггер: `BigDecimal`, `RoundingMode`, `setScale(`.
+- Закрытие: десятичный тип, явный режим округления, раздельное округление строк; тест на полкопейки.
+- Проба: `-0.00` и число длиннее колонки в каждое поле суммы; ответ 5xx — провал.
+- Ревьюеру: где округляется сумма и сходится ли итог с суммой строк?
+
+## risk-state — состояния и переходы
+
+- Триггер: перечисления `*Status` и `*State`, присваивание и сравнение статуса.
+- Закрытие: запрещённые переходы и конечные состояния отвергаются; тест повтора после смены состояния.
+- Проба: нет.
+- Ревьюеру: какие переходы запрещены и что вернёт операция над конечным состоянием?
+
+## risk-volume — объём
+
+- Триггер: выборка списка без `LIMIT` или `Pageable`, вызов репозитория в цикле.
+- Закрытие: предел или страницы; тест на предел или отказ с обоснованием роста данных.
+- Проба: коллекция из 10 000 элементов в каждое поле-список; ответ 5xx или дольше бюджета — провал.
+- Ревьюеру: сколько строк вернёт выборка через год работы?
+
+## risk-contract — контракт существующих эндпоинтов, сообщений, схемы
+
+- Триггер: правка запроса, ответа или метода контроллера, которые уже были в базе диффа; колонка существующей
+  таблицы; `@JsonProperty`.
+- Закрытие: прежние поля и умолчания сохранены; тест старого контракта.
+- Проба: нет.
+- Ревьюеру: какие клиенты читают изменённое поле и что они получат после выката?
+
+## Классы без следа в коде
+
+Гейты их не проверяют: закрывают карточка задачи (раздел «Риски») и ревьюер отдельным пунктом.
+
+- Злоупотребление последовательностью операций: бесплатная ценность из порядка вызовов (выдать бонус, отменить, выдать
+  снова; применить скидку дважды).
+- Доступ к чужому ресурсу: идентификатор из запроса не проверен на принадлежность вызывающему.
+- ПДн в логах: персональные данные и секреты в логах, текстах ошибок и метриках.
+
+## Пробы `riskProbes`
+
+- Набор создаёт тест `GauntletRiskProbesTest` с `@SpringBootTest` в пакете класса `@SpringBootApplication`, собирает
+  его с движком `gauntlet/risk/probe` по classpath тестов и запускает на JVM гейта. Если тесты проекта поднимают
+  контекст с профилем, базой или Testcontainers, `risk.probe.base` задаёт класс, который тест пробы наследует, или
+  аннотацию с `@SpringBootTest`, которую он несёт вместо своей. База — не `@Transactional`: каждый запрос идёт в своём
+  потоке и данных транзакции теста не видит. `MockMvc` — без фильтров сервлета: пользователя для `@PreAuthorize`
+  даёт база (`@WithMockUser`), поток запроса получает контекст безопасности теста.
+- Эндпоинт — сопоставление `RequestMappingHandlerMapping`: запрос выполняет его `params`, `headers` и `consumes`,
+  невыполнимое условие вывод называет. При `scope=changed` пробуются эндпоинты, у которых дифф задел строки объявления
+  метода контроллера или типа тела запроса; соседний тип в файле эндпоинт не вводит. При `scope=all` — все эндпоинты.
+- Граничные входы: в запросе по одному полю заменяется граничным значением, остальные — корректные. Числа:
+  `1E+20000000`, `1E-20000000`, число длиннее любой колонки (на цифру шире самой широкой `NUMERIC` схемы и
+  `@Column(precision)`, от 66 цифр, в пределе Jackson 1000 символов), `-0.00`; целые: минимум и максимум; строки:
+  пустая и 10 000 символов, числа и даты (в JSON часто строкой); даты: неверный формат, далёкое прошлое и будущее;
+  идентификаторы: неверный формат; коллекции: 10 000 элементов. Сначала идут дешёвые значения всех полей, затем дорогие
+  (экспоненты, коллекции). Проходит, если каждый ответ не 5xx и уложился в бюджет; первое превышение бюджета завершает
+  пробу эндпоинта. Ответ проба ждёт не дольше бюджета и 1 с: запрос без ответа — превышение, его поток (daemon) не
+  прерывается, проба идёт дальше.
+- `RiskProbeFixtures` — класс `src/test` с `pathVariables(String method, String path)` (`Map` переменных пути) и
+  `body(String method, String path)` (JSON, `Map`, `List` или `null`); берётся из контекста или создаётся с DI. С ним
+  проба меняет по одному полю в корректном теле и доходит до записи. `body` вызывается перед каждым запросом: тело с
+  ключом идемпотентности получает новый ключ. Без бина переменные пути — случайный UUID (у `{action:pause|resume}` —
+  первое слово), поля — нейтральные: эндпоинт с путём пробуется до поиска ресурса. Вывод называет эндпоинты, до записи
+  которых проба не дошла (4xx на корректном запросе).
+- Проба обработчика (`risk-infra-errors`): временные ошибки БД и контрольное `RuntimeException` проходят через
+  `HandlerExceptionResolver` с `HandlerMethod` одного эндпоинта каждого контроллера области. Широкий обработчик
+  засчитывается при 409 или 503 на сбой БД и ответе не 409 и не 503 на контрольное; находка называет контроллер.
+- Провал относится к классу: 5xx на числах и строках — `risk-storage`, превышение бюджета — `risk-input-cost`,
+  дубль — `risk-replay`, обработчик — `risk-infra-errors`. Итог — `riskProbes:` в выводе и
+  `build/gauntlet/risk/probe/report/probes.md`.
+
+## Расширение проекта: `gauntlet/config/risks.properties`
+
+Файл владельца, агенты его не правят. Ключи:
+
+- `risk.<класс>.trigger=<регулярное выражение>` — свой триггер класса; ищется в строках Java, SQL и свойств.
+- `risk.<класс>.off=<причина>` — класс отключён для всего проекта.
+- `risk.<класс>.census=on` — класс проверяет перепись.
+- `risk.probes=off` и `risk.probes.reason=<причина>` — пробы отключены.
+- `risk.probe.budgetMs=<мс>` — бюджет одного запроса пробы, по умолчанию 2000.
+- `risk.probe.exclude.<имя>=<МЕТОД> <путь> # <причина>` — эндпоинт не пробуется.
+- `risk.probe.package=<пакет>` — пакет теста пробы.
+- `risk.probe.base=<класс или аннотация>` — база теста пробы из тестов проекта: профиль, `@Import`, Testcontainers.
+
+## Ограничения
+
+- Карта ищет триггеры по тексту. Ложное срабатывание закрывается отказом с причиной, пропущенный риск — тестом с
+  меткой и ревьюером. Повторяющееся ложное срабатывание — повод для владельца поправить триггер в `risks.properties`.
+- Пробы не трогают листенеры RabbitMQ и Kafka: `risk-replay` и `risk-race` для них закрывают тесты.
+- Метрика статическая: тест с меткой засчитывается без запуска, тест базы тоже. Выполняет ли он строку триггера,
+  проверяет только `riskCensus` на финальной голове.
+- Поток запроса без ответа работает до конца JVM гейта и замедляет следующие запросы пробы.
+- `risk_map.py` пишет только в `build/` сборки, ссылки разрешаются; другой `layout.buildDirectory` гейты риска
+  отклоняют.
+- `riskTest` — отдельная задача, как `acceptanceTest`: настройки задачи `test` (свойства и аргументы JVM, переменные
+  окружения) она не наследует. Слушатель компилируется против `junit-platform-launcher` проекта: без него в
+  `testRuntimeClasspath` гейт красный с подсказкой; JVM гейта — JDK с `javac`. Карту строит Python 3.8+.
+
+===== END FILE gauntlet/risks.md =====
 
 ===== BEGIN FILE gauntlet/subagents.md =====
 # Сабагенты: правило тщательности, приёмка, карточки и маршрут
@@ -26986,6 +30498,16 @@ public class CucumberSpringConfiguration {
 - Локально: `./gradlew gauntletFast` — <зелёный / красный>, <время>, коммит `<sha>`.
 - CI `gauntlet`: <ссылка на прогон> — <результат>.
 
+## Риски
+
+Таблица `riskCensus` из `build/gauntlet/risk/risk-census.md` (класс, триггер, тест или отказ, статус):
+
+<таблица>
+
+- `riskProbes`: <итоговая строка; находки — `build/gauntlet/risk/probe/report/probes.md`>.
+- Отказы, отклонённые ревьюером: <класс `путь:строка` — почему> или «нет».
+- Закрыто до ревью, по меткам и отказам: <строка `python3 gauntlet/tools/risk_map.py --metric [--module <модуль>]`>.
+
 ## Удалённые и изменённые тесты и сценарии
 
 | Файл | Что изменено | Причина |
@@ -27062,6 +30584,21 @@ public class CucumberSpringConfiguration {
 | AC | Требование | Как проверить | Тест |
 |---|---|---|---|
 | AC-n | <требование к коду> | <сценарий проверки> | <модульный или интеграционный> |
+
+## Риски
+
+Классы `gauntlet/risks.md`, которые создаст изменение: строки затрагиваемых файлов в выводе
+`python3 gauntlet/tools/risk_map.py --all` (в монорепозитории — из корня с `--module <модуль>` для каждой
+затрагиваемой сборки) и триггеры, которые появятся с правкой. Каждому классу — критерий приёмки с тестом с меткой
+класса или «не применимо» с причиной (строка `risk-waivers.txt` сборки триггера, `risk.waivers` в
+`gauntlet.properties`).
+
+| Класс | Где | Критерий приёмки | Тест или отказ |
+|---|---|---|---|
+| `risk-<класс>` | `<путь:строка>` | AC-n: <вход или сбой> → <исход> | `@Tag("risk-<класс>")` / не применимо: <причина> |
+
+Классы без следа в коде: последовательность операций — <критерий или почему не возникает>; чужой ресурс — <…>;
+ПДн в логах — <…>.
 
 ## Проверки готовности
 
@@ -37792,7 +41329,9 @@ new bundle:
   ways (base: the old bundle, ours: the project, theirs: the new bundle). Before the merge the files a revision
   renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
 - a conflict is staged with git's conflict markers and listed: resolve the markers in the stage directory;
-- project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md.
+- project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md. A section of the
+  new rules template the project's rules file lacks (5.0 has no «Классы риска») is named by --stage with the lines
+  of the template to copy by hand: the section and the items of other sections that name it.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
 project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
@@ -37810,7 +41349,10 @@ import tempfile
 
 # a file of the new revision -> the name the same file had in the old one (5.0: the process file of 4.x)
 RENAMED = {"gauntlet/PROCESS.md": "gauntlet/CLAUDE.md"}
-NEVER_WRITTEN = ("gauntlet/RULES.md",)
+RULES = "gauntlet/RULES.md"
+NEVER_WRITTEN = (RULES,)
+# a section heading of the rules file: its number is dropped, sections are matched by name
+SECTION = re.compile(r"^## +(?:\d+\. +)?(.+?)\s*$")
 # files install.sh puts outside gauntlet/ and refreshes only when it knows the installed version (its manifest)
 MANAGED = (".claude/agents/", ".github/workflows/")
 MANIFEST = ".claude/.gauntlet-manifest.json"
@@ -37864,6 +41406,69 @@ def through_link(project, rel):
         if os.path.islink(path):
             return True
     return False
+
+
+def heading(line):
+    """The name of the section a heading line of the rules file opens, or None."""
+    m = SECTION.match(line)
+    return m.group(1) if m else None
+
+
+def item_of(lines, n):
+    """(first, last) line of the list item or paragraph that holds line n: its continuation lines are indented."""
+    first, last = n, n
+    while first > 1 and lines[first - 1].startswith(" ") and lines[first - 2].strip():
+        first -= 1
+    while last < len(lines) and lines[last].startswith(" ") and lines[last].strip():
+        last += 1
+    return first, last
+
+
+def missing_sections(ours, template):
+    """The sections of the rules template the project's rules file lacks, by name: [(name, first line, last line,
+    [(first, last, section) of each item of another section that names it])], lines of the template."""
+    have = {heading(line) for line in ours.splitlines()}
+    lines = template.splitlines()
+    heads = [(n, heading(line)) for n, line in enumerate(lines, 1) if heading(line)]
+    found = []
+    for k, (start, name) in enumerate(heads):
+        if name in have:
+            continue
+        end = heads[k + 1][0] - 1 if k + 1 < len(heads) else len(lines)
+        while end > start and not lines[end - 1].strip():
+            end -= 1
+        refs = []
+        for n, line in enumerate(lines, 1):
+            if f"«{name}»" in line and not start <= n <= end:
+                first, last = item_of(lines, n)
+                ref = (first, last, next((h for at, h in reversed(heads) if at < first), None))
+                if ref not in refs:
+                    refs.append(ref)
+        found.append((name, start, end, refs))
+    return found
+
+
+def lines_of(first, last):
+    return f"line {first}" if first == last else f"lines {first}-{last}"
+
+
+def rules_notes(project, new):
+    """What to copy by hand from the rules template of the new revision into the project's rules file, which the
+    update never writes: one block per section the project's file lacks."""
+    ours, template = read(project, RULES), read(new, RULES)
+    if ours is None or template is None:
+        return []
+    notes = []
+    for name, first, last, refs in missing_sections(ours.decode("utf-8", "replace"),
+                                                    template.decode("utf-8", "replace")):
+        notes.append(f"{RULES} has no section «{name}» of the new revision. kit_update.py does not write the "
+                     f"project's rules: copy from the template of the new revision, {os.path.join(new, RULES)}, "
+                     f"keeping the project's own rules:")
+        notes.append(f"  the section «{name}», {lines_of(first, last)}")
+        for a, b, section in refs:
+            where = f" of the section «{section}»" if section else ""
+            notes.append(f"  {lines_of(a, b)}{where}, which name it")
+    return notes
 
 
 def renamed_text(data):
@@ -38023,6 +41628,7 @@ def stage(args):
         for line in refused:
             print("  " + line, file=sys.stderr)
         return 1
+    notes = rules_notes(project, new)
     renamed_from = set(RENAMED.values())
     plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
                     and os.path.lexists(os.path.join(project, rel))]
@@ -38036,6 +41642,8 @@ def stage(args):
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
         for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
+    for line in notes:
+        print(line)
     apply_cmd = (f"python3 {os.path.abspath(__file__)} --apply {stage_dir} --project {project}")
     if conflicts:
         print(f"Staged in {stage_dir} with {len(conflicts)} conflict(s); the project was not changed. Resolve the "
@@ -40111,7 +43719,7 @@ TRACE_RULES = (
         "упоминание gauntlet или имени гейта вне рабочего контура (правило 15)",
         re.compile(
             r"\b(?:gauntlet|gauntletFast|mutationGate|gherkinMutation|gherkinMutants|gherkinMutantsRun|"
-            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|"
+            r"integrityCheck|checkstyleGate|pmdGate|crapGate|dryGate|testCensus|acceptanceCheck|riskCensus|riskProbes|"
             r"pitSummary|gauntletScope|gauntletInfo)\b",
             re.I,
         ),
@@ -43797,6 +47405,3313 @@ if __name__ == "__main__":
     sys.exit(main())
 
 ===== END FILE gauntlet/tools/report_check.py =====
+
+===== BEGIN FILE gauntlet/tools/risk_map.py =====
+#!/usr/bin/env python3
+"""Risk map of a change: the triggers of the risk classes of gauntlet/risks.md in the changed lines.
+
+Read-only and deterministic; needs Python 3 and git, like symbol_map.py. It looks at src/main/java/** and
+src/main/resources/** (schema, migrations, properties) of the build, never at tests.
+
+  python3 gauntlet/tools/risk_map.py                    the lines changed since baseRef (gauntlet.properties), with the
+                                                        uncommitted ones, like the gates' scope
+  python3 gauntlet/tools/risk_map.py --base origin/main the lines changed since that ref
+  python3 gauntlet/tools/risk_map.py --all              all the code
+  python3 gauntlet/tools/risk_map.py --module core      a build of a monorepo (a directory under the repository root)
+
+Without --module the build is the directory the map runs in: the repository root of a single build or a module of
+module= in gauntlet/config/gauntlet.properties. From any other directory - the root of a monorepo, gauntlet/, src/ -
+every mode exits 2 and names the command of each build.
+
+Writes build/gauntlet/risk-map.json of the build and prints the map as a Markdown table: class, file:line, trigger.
+--out, --report and --declarations write under build/ of the build only, the path as the system resolves it, links
+included: any other path exits 2 and nothing is written. --declarations FILE also writes what riskProbes probes: the controller methods and request body types whose
+declaration lines the diff touched ("all" with --all). The JSON carries the same scope under "probe", with the
+settings of riskProbes from gauntlet/config/risks.properties and the @SpringBootApplication class the probe test
+starts from. A class the owner switched off (risk.<class>.off in gauntlet/config/risks.properties) is left out of the
+map and named with its reason.
+
+--census (riskCensus) judges the map against the risk-* tests that ran and the waivers of risk-waivers.txt: a waiver
+line needs a class of gauntlet/risks.md and a reason, and one that names no trigger of the map is a warning. A waiver
+names its trigger by line, by method or by signature - parse(char[]), the simple names of the parameter types; a
+method name waives nothing when overloads of the name carry triggers of the class. It checks
+the seven classes of CENSUS_CLASSES and those risk.<class>.census=on switches in; the other classes of the map are
+named with the number of their triggers, for the card and the reviewer. An SQL
+trigger of risk-order carries the last sort key of its query, found in the schema among the tables of the query: a key
+that is not a monotonic column (IDENTITY, AUTO_INCREMENT, SERIAL, GENERATED ... AS IDENTITY, a sequence), or whose
+table the schema does not show, is closed by a waiver only, since a test that runs the query does not prove the order
+of rows with equal first keys. In a diff an ORDER BY trigger is new when a line from ORDER BY to its last key changed.
+
+  python3 gauntlet/tools/risk_map.py --baseline [--module core]
+
+--baseline writes the owner's baseline of the old code, gauntlet/config/risk-baseline.txt (of a module:
+gauntlet/config/<module>/risk-baseline.txt), from what riskCensus and riskProbes left open in a run over all the code
+at the current HEAD (build/gauntlet/risk/risk-debt.txt and build/gauntlet/risk/probe/report/risk-debt.txt, or --debt
+FILE): a trigger is "<class> <path> <its line, blanks collapsed>", without the line number, so that a shift of lines
+keeps the match; an endpoint "<class> <METHOD> <path>"; the error handler of a controller "risk-infra-errors handler
+<controller class>". At scope=all the census and the probe are red only outside the list, and each names the entries
+that are closed or gone; at scope=changed the list is not read. The comments at the top of the file are kept.
+
+  python3 gauntlet/tools/risk_map.py --baseline-prune [--module core]
+
+--baseline-prune drops from the owner's list the entries that the same run over all the code at the current HEAD
+closed - by a tagged test or a waiver - or no longer has in the map, and adds none: every other line of the file stays.
+A trigger entry is judged when the census checks its class, an entry of riskProbes when the probe ran over all the
+code at this HEAD; a probe the kit skipped keeps its entries, and the reason is printed.
+
+  python3 gauntlet/tools/risk_map.py --metric --first <sha> [--head <sha>] [--base <ref>]
+
+--metric is the share of the classes of the final map (the change from the merge base to --head) that the first push
+of the branch (--first, the head of the branch then) already closed, statically: a test of src/test tagged
+@Tag("<class>") or a scenario of src/acceptanceTest tagged @<class>, or a waiver line of the class that names a file
+of its triggers. No test runs: riskCensus judges the final head. --rejected "<class> <path>:<line, method or
+signature>" drops the waivers the reviewer rejected (matched by class and path). The settings (gauntlet.properties,
+risks.properties and the module's overlays) are those committed at --head, the waivers file is the one risk.waivers
+named at --first: the working copy does not change the metric. The last line goes to the PR description.
+"""
+import argparse
+import bisect
+import collections
+import copy
+import json
+import os
+import posixpath
+import re
+import shlex
+import subprocess
+import sys
+
+CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
+           "risk-infra-errors", "risk-time", "risk-money", "risk-state", "risk-volume", "risk-contract")
+CLASS_ORDER = {name: i for i, name in enumerate(CLASSES)}
+# the classes riskCensus requires a tagged test or a waiver for; the others stay in the map, in the card and in the
+# reviewer's verdict, and risk.<class>.census=on in gauntlet/config/risks.properties switches one in
+CENSUS_CLASSES = ("risk-storage", "risk-input-cost", "risk-order", "risk-race", "risk-atomicity", "risk-replay",
+                  "risk-infra-errors")
+BASELINE = "risk-baseline.txt"   # the owner's baseline of the old code, in gauntlet/config (a module's: its directory)
+DEBT = "risk-debt.txt"           # what a run over all the code left open; riskCensus and riskProbes write it
+HTTP_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE")
+RUN_ALL = "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue"
+JAVA_ROOT = "src/main/java/"
+RESOURCES_ROOT = "src/main/resources/"
+RESOURCE_EXTS = (".sql", ".properties", ".yml", ".yaml")
+
+# kind of a trigger: how riskCensus closes it
+JAVA = "java"          # an executable line: a test tagged risk-* executes it (or its method, for a line without code)
+METHOD = "method"      # a method as a whole (annotation, header, read-and-write): a risk-* test executes the method
+DECL = "decl"          # a declaration outside methods (field, type, constant): a passing tagged test is enough
+SQL = "sql"            # SQL text in a resource or a constant: a passing tagged test is enough
+PROPS = "props"        # a property: a passing tagged test is enough
+# whatever its kind, an SQL trigger of risk-order with a last sort key that is not monotonic is closed by a waiver only
+
+
+class UsageError(Exception):
+    pass
+
+
+class NoBuild(UsageError):
+    """The map runs without --module in a directory that is no build: the builds it could mean, "." for the
+    repository root."""
+
+    def __init__(self, builds):
+        super().__init__(builds)
+        self.builds = builds
+
+    def explain(self, argv):
+        if self.builds == ["."]:
+            return ("the build is the repository root (module= of gauntlet/config/gauntlet.properties is empty): "
+                    "run from it\n  " + self._command(argv, "."))
+        return (f"module={','.join(self.builds)} in gauntlet/config/gauntlet.properties: the map of a monorepo is the "
+                "map of one build - run from the repository root\n"
+                + "\n".join(f"  {self._command(argv, b)} --module {shlex.quote(b)}" for b in self.builds))
+
+    @staticmethod
+    def _command(argv, build):
+        """The invocation rewritten for a build run from the repository root: --out, --report and --declarations
+        point under <build>/build/ (or build/ for the root build) so the suggested command passes rule 17.1."""
+        options = {f"--{name}" for name in WRITTEN}
+        rewritten, i = ["python3 gauntlet/tools/risk_map.py"], 0
+        while i < len(argv):
+            arg = argv[i]
+            if arg in options and i + 1 < len(argv):
+                rewritten += [arg, shlex.quote(NoBuild._under_build(argv[i + 1], build))]
+                i += 2
+            elif "=" in arg and arg.split("=", 1)[0] in options:
+                opt, val = arg.split("=", 1)
+                rewritten.append(f"{opt}={shlex.quote(NoBuild._under_build(val, build))}")
+                i += 1
+            else:
+                rewritten.append(shlex.quote(arg))
+                i += 1
+        return " ".join(rewritten)
+
+    @staticmethod
+    def _under_build(path, build):
+        """Rewrite a written path so it lands inside build/ of the given build from the repository root."""
+        prefix = "build" if build == "." else f"{build}/build"
+        norm = os.path.normpath(path.replace("\\", "/")).replace(os.sep, "/")
+        if norm.startswith("build/"):
+            tail = norm[len("build/"):]
+        elif "/build/" in norm:
+            tail = norm.split("/build/", 1)[1]
+        else:
+            name = os.path.basename(norm.rstrip("/"))
+            tail = name if name and name not in (".", "..", "build") else "risk-map.json"
+        return f"{prefix}/{tail}"
+
+
+# ------------------------------------------------------------------------------------------------ git and config
+
+def git(root, *args, check=True):
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if check and r.returncode != 0:
+        raise UsageError(f"git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace').strip()}")
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+
+def read_properties(path):
+    """java.util.Properties of a file for the keys the kit uses; no file - no keys."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return parse_properties(f.read())
+
+
+def parse_properties(text):
+    """java.util.Properties for the keys the kit uses: comments, key=value, key:value, key value, continuations."""
+    props = {}
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].lstrip()
+        i += 1
+        if not line or line[0] in "#!":
+            continue
+        while line.endswith("\\") and not line.endswith("\\\\") and i < len(lines):
+            line = line[:-1] + lines[i].lstrip()
+            i += 1
+        m = re.match(r"((?:\\.|[^=:\s\\])+)\s*[=:\s]\s*(.*)$", line)
+        key, value = (m.group(1), m.group(2)) if m else (line, "")
+        unescape = lambda s: re.sub(r"\\(.)", lambda e: {"t": "\t", "n": "\n"}.get(e.group(1), e.group(1)), s)
+        props[unescape(key)] = unescape(value).strip()
+    return props
+
+
+def module_dirs(value):
+    """The builds of module= in gauntlet.properties as CI reads them: comma-separated paths - ./core and core/ are
+    core, . is the build at the repository root; an empty list is a single build at the root."""
+    dirs = []
+    for entry in value.split(","):
+        raw = entry.strip().replace("\\", "/")
+        d = os.path.normpath(raw).replace(os.sep, "/").strip("/") if raw else ""
+        if d and d not in dirs:
+            dirs.append(d)
+    return [] if dirs == ["."] else dirs
+
+
+def normalize_module(raw):
+    """Normalize an explicit --module value the way module_dirs normalizes module= entries, rejecting absolute paths
+    and parent-directory escapes before reading files or writing debt."""
+    text = raw.strip()
+    slashed = text.replace("\\", "/")
+    if os.path.isabs(text) or os.path.isabs(slashed) or re.match(r"^[A-Za-z]:", text):
+        raise UsageError(f"--module {raw}: a directory inside the repository")
+    if not slashed:
+        return ""
+    norm = os.path.normpath(slashed).replace(os.sep, "/").strip("/")
+    if norm == ".":
+        return ""
+    if norm == ".." or norm.startswith("../"):
+        raise UsageError(f"--module {raw}: a directory inside the repository")
+    return norm
+
+
+class Project:
+    """The repository, the build (module) inside it and the kit's configuration for that build."""
+
+    def __init__(self, module=None, cwd=None, commit=None):
+        cwd = os.path.abspath(cwd or os.getcwd())
+        top = git(cwd, "rev-parse", "--show-toplevel", check=False)
+        if top is None:
+            raise UsageError("not inside a git repository")
+        self.root = os.path.realpath(top.strip())
+        if commit is not None:
+            self.settings = parse_properties(
+                git(self.root, "show", f"{commit}:gauntlet/config/gauntlet.properties", check=False) or ""
+            )
+            if module is None:
+                module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"),
+                                       check_fs=False)
+            module = normalize_module(module)
+            self.module = module
+            self.dir = os.path.join(self.root, module) if module else self.root
+            if module:
+                trees = git(self.root, "ls-tree", "-d", "-z", "--name-only", commit, "--", module, check=False) or ""
+                if module not in trees.split("\0"):
+                    raise UsageError(f"--module {module}: no such directory at {commit[:12]}")
+            self.settings = self.committed(commit, "gauntlet.properties")
+            self.risks = self.committed(commit, "risks.properties")
+            return
+        config = os.path.join(self.root, "gauntlet", "config")
+        self.settings = read_properties(os.path.join(config, "gauntlet.properties"))
+        if module is None:
+            module = self.build_at(os.path.relpath(os.path.realpath(cwd), self.root).replace(os.sep, "/"),
+                                   check_fs=True)
+        module = normalize_module(module)
+        candidate = os.path.join(self.root, module) if module else self.root
+        real_dir = os.path.realpath(candidate)
+        if real_dir != self.root and not real_dir.startswith(self.root + os.sep):
+            raise UsageError(f"--module {module}: a directory inside the repository")
+        if not os.path.isdir(real_dir):
+            raise UsageError(f"--module {module}: no such directory")
+        self.dir = real_dir
+        self.module = "" if real_dir == self.root else os.path.relpath(real_dir, self.root).replace(os.sep, "/")
+        if self.module:
+            self.settings.update(read_properties(os.path.join(config, self.module, "gauntlet.properties")))
+        self.risks = read_properties(os.path.join(config, "risks.properties"))
+        if self.module:
+            self.risks.update(read_properties(os.path.join(config, self.module, "risks.properties")))
+
+    def at(self, commit):
+        """The project with its settings as committed at the commit - gauntlet.properties, risks.properties and the
+        module's overlays of both: what the map of a commit is built with, whatever the working copy holds."""
+        view = copy.copy(self)
+        view.settings = self.committed(commit, "gauntlet.properties")
+        view.risks = self.committed(commit, "risks.properties")
+        return view
+
+    def committed(self, commit, name):
+        props = {}
+        for path in [f"gauntlet/config/{name}"] + ([f"gauntlet/config/{self.module}/{name}"] if self.module else []):
+            props.update(parse_properties(git(self.root, "show", f"{commit}:{path}", check=False) or ""))
+        return props
+
+    def build_at(self, rel, check_fs=True):
+        """The build of the directory the map runs in without --module: the repository root of a single build or a
+        module of the list. Any other directory names no build - in a monorepo the root would map nothing."""
+        builds = module_dirs(self.settings.get("module", "")) or ["."]
+        if rel in builds:
+            return "" if rel == "." else rel
+        if check_fs:
+            for b in builds:
+                if b == ".":
+                    continue
+                real_b = os.path.realpath(os.path.join(self.root, b))
+                if (real_b == self.root or real_b.startswith(self.root + os.sep)) and os.path.isdir(real_b):
+                    canon = "." if real_b == self.root else os.path.relpath(real_b, self.root).replace(os.sep, "/")
+                    if rel == canon:
+                        return "" if canon == "." else canon
+        raise NoBuild(builds)
+
+    def baseline_path(self):
+        """The owner's baseline of the old code: gauntlet/config/risk-baseline.txt, of a module in its directory."""
+        return os.path.join(self.root, "gauntlet", "config", *([self.module] if self.module else []), BASELINE)
+
+    def baseline_name(self):
+        return os.path.relpath(self.baseline_path(), self.root).replace(os.sep, "/")
+
+    def baseline_command(self):
+        """The owner's command that writes the baseline of this build, run from the repository root."""
+        return "python3 gauntlet/tools/risk_map.py --baseline" + (
+            f" --module {shlex.quote(self.module)}" if self.module else ""
+        )
+
+    def prune_command(self):
+        """The owner's command that drops closed or gone entries of this build's baseline, run from the repository root."""
+        return "python3 gauntlet/tools/risk_map.py --baseline-prune" + (
+            f" --module {shlex.quote(self.module)}" if self.module else ""
+        )
+
+    def rel(self, path):
+        """A path of the repository relative to the build."""
+        return path[len(self.module) + 1:] if self.module else path
+
+    def repo_path(self, rel):
+        return f"{self.module}/{rel}" if self.module else rel
+
+    def off_classes(self):
+        """{class: reason} of risk.<class>.off in risks.properties: the owner switched the class off for the project."""
+        found = {}
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.off", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            if not self.risks[key].strip():
+                raise UsageError(f"risks.properties: {key}: the value is the reason, {key}=<reason>")
+            found[m.group(1)] = self.risks[key].strip()
+        return found
+
+    def census_classes(self):
+        """The classes riskCensus checks: the kit's CENSUS_CLASSES and those risk.<class>.census=on switches in."""
+        found = set(CENSUS_CLASSES)
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.census", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            value = self.risks[key].strip()
+            if value not in ("", "on"):
+                raise UsageError(f"risks.properties: {key}={value}: on or nothing")
+            if value == "on":
+                found.add(m.group(1))
+        return found
+
+    def custom_triggers(self):
+        found = []
+        for key in sorted(self.risks):
+            m = re.fullmatch(r"risk\.(risk-[a-z-]+)\.trigger", key)
+            if not m:
+                continue
+            if m.group(1) not in CLASS_ORDER:
+                raise UsageError(f"risks.properties: {key}: no such class in gauntlet/risks.md")
+            try:
+                found.append((m.group(1), re.compile(self.risks[key]), self.risks[key]))
+            except re.error as e:
+                raise UsageError(f"risks.properties: {key}: not a regular expression ({e})")
+        return found
+
+
+def scanned(rel):
+    return (rel.startswith(JAVA_ROOT) and rel.endswith(".java")) or \
+        (rel.startswith(RESOURCES_ROOT) and rel.endswith(RESOURCE_EXTS))
+
+
+class Tree:
+    """Where the files come from: the working tree, or a commit."""
+
+    def __init__(self, project, commit=None):
+        self.project, self.commit = project, commit
+
+    def files(self):
+        p = self.project
+        roots = [p.repo_path(JAVA_ROOT.rstrip("/")), p.repo_path(RESOURCES_ROOT.rstrip("/"))]
+        if self.commit:
+            out = git(p.root, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", *roots) or ""
+        else:
+            out = (git(p.root, "ls-files", "-z", "--", *roots) or "") + \
+                  (git(p.root, "ls-files", "-z", "--others", "--exclude-standard", "--", *roots) or "")
+        rels = {p.rel(path) for path in out.split("\0") if path}
+        if not self.commit:
+            rels = {r for r in rels if os.path.isfile(os.path.join(p.dir, r))}
+        return sorted(r for r in rels if scanned(r))
+
+    def read(self, rel):
+        p = self.project
+        if self.commit:
+            out = subprocess.run(["git", "-C", p.root, "show", f"{self.commit}:{p.repo_path(rel)}"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
+        try:
+            with open(os.path.join(p.dir, rel), encoding="utf-8", errors="replace", newline="") as f:
+                return f.read().replace("\r\n", "\n")
+        except OSError:
+            return None
+
+
+def merge_base(project, ref, head="HEAD"):
+    if git(project.root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False) is None:
+        raise UsageError(f"base {ref}: no such commit (fetch it, or pass --base)")
+    mb = git(project.root, "merge-base", head, ref, check=False)
+    if not mb:
+        raise UsageError(f"base {ref}: no merge base with {head}")
+    return mb.strip()
+
+
+# the C escapes of a path git quotes (one with a quote, a backslash or a control character)
+GIT_ESCAPES = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v", "f": "\f", "r": "\r", '"': '"', "\\": "\\"}
+
+
+def diff_path(field):
+    """The path of a ---/+++ line of a diff as git writes it: after a path with a blank git puts a tab, and a path with
+    a quote, a backslash or a control character it writes in quotes with C escapes (octal for bytes)."""
+    field = field[:-1] if field.endswith("\t") else field
+    if not (len(field) > 1 and field.startswith('"') and field.endswith('"')):
+        return field
+    out, raw, i = bytearray(), field[1:-1], 0
+    while i < len(raw):
+        if raw[i] == "\\" and re.fullmatch(r"[0-7]{3}", raw[i + 1:i + 4]):
+            out.append(int(raw[i + 1:i + 4], 8))
+            i += 4
+        elif raw[i] == "\\" and i + 1 < len(raw):
+            out += GIT_ESCAPES.get(raw[i + 1], raw[i + 1]).encode("utf-8")
+            i += 2
+        else:
+            out += raw[i].encode("utf-8")
+            i += 1
+    return out.decode("utf-8", "replace")
+
+
+def changed_lines(project, base, head=None):
+    """{build-relative path: (added lines, [(deleted old line, its place in the new file)], old path or None)}.
+    Deleted lines are listed for deletion clusters not paired with added lines: a replaced line is an added line already."""
+    p = project
+    roots = [p.repo_path(JAVA_ROOT.rstrip("/")), p.repo_path(RESOURCES_ROOT.rstrip("/"))]
+    rng = [base, head] if head else [base]
+    status = git(p.root, "diff", "-M", "-z", "--name-status", "--no-ext-diff", *rng, "--", *roots) or ""
+    parts, olds, result = status.split("\0"), {}, {}
+    i = 0
+    while i < len(parts) - 1:
+        code = parts[i]
+        if code.startswith(("R", "C")):
+            olds[parts[i + 2]] = parts[i + 1]
+            i += 3
+        else:
+            i += 2
+    diff = git(p.root, "diff", "-M", "-U0", "--inter-hunk-context=0", "--no-color", "--no-ext-diff",
+               "--src-prefix=a/", "--dst-prefix=b/", *rng, "--", *roots) or ""
+    current = None
+    in_hunk = False
+    old_rem = new_rem = old_line = new_line = hunk_count = 0
+    del_cluster, saw_plus = [], False
+
+    def flush_deletions():
+        nonlocal del_cluster, saw_plus
+        if del_cluster and not saw_plus and current is not None:
+            at = max(new_line if hunk_count == 0 else new_line - 1, 1)
+            result[current][1].extend((old, at) for old in del_cluster)
+        del_cluster, saw_plus = [], False
+
+    for line in diff.splitlines():
+        if in_hunk:
+            if line.startswith("\\"):
+                continue
+            if line.startswith("+") and new_rem > 0:
+                result[current][0].add(new_line)
+                new_line += 1
+                new_rem -= 1
+                saw_plus = True
+            elif line.startswith("-") and old_rem > 0:
+                if saw_plus:
+                    del_cluster, saw_plus = [], False
+                del_cluster.append(old_line)
+                old_line += 1
+                old_rem -= 1
+            elif (line.startswith(" ") or line == "") and old_rem > 0 and new_rem > 0:
+                flush_deletions()
+                old_line += 1
+                new_line += 1
+                old_rem -= 1
+                new_rem -= 1
+            else:
+                flush_deletions()
+                in_hunk = False
+            if in_hunk:
+                if old_rem == 0 and new_rem == 0:
+                    flush_deletions()
+                    in_hunk = False
+                continue
+        if line.startswith("+++ "):
+            path = diff_path(line[4:])
+            current = path[2:] if path.startswith("b/") else None
+            if current is not None:
+                result.setdefault(current, (set(), [], olds.get(current)))
+        elif line.startswith("@@") and current is not None:
+            m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            if m:
+                old_line = int(m.group(1))
+                old_rem = int(m.group(2)) if m.group(2) is not None else 1
+                new_line = int(m.group(3))
+                hunk_count = new_rem = int(m.group(4)) if m.group(4) is not None else 1
+                del_cluster, saw_plus = [], False
+                in_hunk = old_rem > 0 or new_rem > 0
+    flush_deletions()
+    if not head:
+        untracked = git(p.root, "ls-files", "-z", "--others", "--exclude-standard", "--", *roots) or ""
+        for path in untracked.split("\0"):
+            if path:
+                text = Tree(p).read(p.rel(path)) or ""
+                result[path] = (set(range(1, text.count("\n") + 2)), [], None)
+    return {p.rel(path): v for path, v in result.items() if (not p.module or path.startswith(p.module + "/"))
+            and scanned(p.rel(path))}
+
+
+# ------------------------------------------------------------------------------------------------ Java model
+
+def line_starts(text):
+    return [0] + [m.end() for m in re.finditer("\n", text)]
+
+
+def mask_java(raw):
+    """Comments and literals become spaces (offsets and newlines kept); the string literals are returned apart."""
+    out, literals, i, n = list(raw), [], 0, len(raw)
+
+    def blank(a, b):
+        for k in range(a, b):
+            if raw[k] != "\n":
+                out[k] = " "
+    while i < n:
+        c = raw[i]
+        if raw.startswith("//", i):
+            j = raw.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif raw.startswith("/*", i):
+            j = raw.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+        elif raw.startswith('"""', i):
+            j = i + 3
+            while j < n and not raw.startswith('"""', j):
+                j += 2 if raw[j] == "\\" else 1
+            end = min(n, j + 3)
+            literals.append((i + 3, min(j, n)))
+            blank(i, end)
+            i = end
+        elif c in "\"'":
+            j = i + 1
+            while j < n and raw[j] != c and raw[j] != "\n":
+                j += 2 if raw[j] == "\\" else 1
+            end = min(n, j + 1)
+            if c == '"':
+                literals.append((i + 1, min(j, n)))
+            blank(i, end)
+            i = end
+        else:
+            i += 1
+    return "".join(out), literals
+
+
+TYPE_RE = re.compile(r"(?<![\w$.])(@\s*interface|class|interface|enum|record)\s+([A-Za-z_$][\w$]*)")
+METHOD_RE = re.compile(r"([A-Za-z_$][\w$]*)\s*\((?:[^()]|\([^()]*\))*\)\s*(?:throws\s+[\w$.,\s<>?]+)?$")
+NOT_METHODS = frozenset({"if", "for", "while", "switch", "catch", "synchronized", "try", "do", "else", "return",
+                         "new", "throw", "case", "default", "yield", "assert"})
+
+
+def without_parens(text):
+    prev = None
+    while prev != text:
+        prev, text = text, re.sub(r"\([^()]*\)", "()", text)
+    return text
+
+
+PARAMETER_ANNOTATION = re.compile(r"@[\w$.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?")
+METHOD_PARAMETER = re.compile(r"\s*([\w$.]+)\s*((?:\[\s*\]\s*)*)(\.\.\.)?\s*[\w$]+\s*((?:\[\s*\]\s*)*)")
+
+
+def without_type_arguments(text):
+    prev = None
+    while prev != text:
+        prev, text = text, re.sub(r"<[^<>]*>", "", text)
+    return text
+
+
+def split_type(text):
+    """(base_type, suffix) of a parameter type with blanks dropped: 'java.sql.Date []...' -> ('java.sql.Date', '[]...')."""
+    t = "".join(text.split())
+    varargs = t.endswith("...")
+    t = t[:-3] if varargs else t
+    dims = ""
+    while t.endswith("[]"):
+        t, dims = t[:-2], dims + "[]"
+    return t, dims + ("..." if varargs else "")
+
+
+def simple_type(text):
+    """A parameter type as a signature names it: the simple name, with its array brackets and varargs."""
+    base, suffix = split_type(text)
+    return base.rsplit(".", 1)[-1] + suffix
+
+
+def resolved_type(text, imports=None):
+    """A parameter type keeping explicit qualifiers and resolving explicit single-type imports of the file."""
+    base, suffix = split_type(text)
+    if imports:
+        head, dot, tail = base.partition(".")
+        if head in imports:
+            base = imports[head] + (dot + tail if dot else "")
+    return base + suffix
+
+
+def method_signatures(name, rest, imports=None):
+    """(short, qualified) signatures of a method header whose parameter list starts rest: short uses simple parameter
+    type names, qualified preserves package/outer qualifiers and resolves explicit single-type imports."""
+    m = re.match(r"\s*\(((?:[^()]|\([^()]*\))*)\)", rest)
+    params = without_type_arguments(PARAMETER_ANNOTATION.sub(" ", m.group(1) if m else ""))
+    short_types, qual_types = [], []
+    for p in params.split(","):
+        pm = METHOD_PARAMETER.fullmatch(re.sub(r"\bfinal\b", " ", p))
+        raw = pm.group(1) + pm.group(2) + pm.group(4) + (pm.group(3) or "") if pm else p.strip()
+        if raw:
+            short_types.append(simple_type(raw))
+            qual_types.append(resolved_type(raw, imports))
+    return f"{name}({','.join(short_types)})", f"{name}({','.join(qual_types)})"
+
+
+def signature(name, rest):
+    """name(T1,T2) of a method header whose parameter list starts rest: the simple names of the parameter types."""
+    return method_signatures(name, rest)[0]
+
+
+def parse_waiver_signature(at):
+    """(short_sig, qualified_sig, [(simple, raw_type), ...]) of a signature in a waiver line."""
+    name, _, rest = at.partition("(")
+    name = name.strip()
+    items = [t for t in without_type_arguments(rest.rstrip(")")).split(",") if t.strip()]
+    params = [(simple_type(t), resolved_type(t)) for t in items]
+    return f"{name}({','.join(s for s, _ in params)})", f"{name}({','.join(q for _, q in params)})", params
+
+
+def waiver_signature(at):
+    """The signature a waiver names, written as the map writes it: parse( char [] ) is parse(char[])."""
+    return parse_waiver_signature(at)[0]
+
+
+def signature_params(sig):
+    """The comma-separated parameter types inside name(T1,T2)."""
+    _, _, rest = sig.partition("(")
+    inner = rest.rstrip(")")
+    return [t for t in inner.split(",") if t]
+
+
+JAVA_PRIMITIVES = frozenset({"boolean", "byte", "short", "int", "long", "char", "float", "double"})
+
+
+class JavaFile:
+    """Types, methods and type-level statements of one Java source, by brace structure (no type resolution)."""
+
+    def __init__(self, raw):
+        self.raw = raw
+        self.masked, self.literals = mask_java(raw)
+        self.starts = line_starts(raw)
+        self.lines = raw.split("\n")
+        self.masked_lines = self.masked.split("\n")
+        pkg = re.search(r"(?m)^\s*package\s+([\w.]+)\s*;", self.masked)
+        self.package = pkg.group(1) if pkg else ""
+        self.imports = {}
+        for im in re.finditer(r"(?m)^\s*import\s+(?!static\b)([\w.]+)\.([A-Za-z_$][\w$]*)\s*;", self.masked):
+            self.imports[im.group(2)] = f"{im.group(1)}.{im.group(2)}"
+        self.wildcard_imports = tuple(dict.fromkeys(
+            im.group(1) for im in re.finditer(r"(?m)^\s*import\s+(?!static\b)([\w.]+)\.\*\s*;", self.masked)))
+        self.types, self.methods, self.statements = [], [], []
+        self._chains = None
+        self._parse()
+
+    def line(self, offset):
+        return bisect.bisect_right(self.starts, offset)
+
+    def _first_code(self, a, b):
+        m = re.search(r"\S", self.masked[a:b])
+        return a + m.start() if m else b
+
+    def _classify(self, header, parent, start):
+        hstart = self._first_code(start, start + len(header))
+        m = TYPE_RE.search(header)
+        if m and not re.search(r"\bnew\s", header[:m.start()]):
+            keyword = "interface" if m.group(1).startswith("@") else m.group(1)
+            return {"kind": "type", "keyword": keyword, "name": m.group(2), "hstart": hstart,
+                    "header": header, "outer": parent, "annotation_type": m.group(1).startswith("@")}
+        if parent is None or parent["kind"] != "type":
+            return {"kind": "block"}
+        flat = without_parens(header).strip()
+        if "->" in flat:
+            return {"kind": "method", "name": "<lambda>", "hstart": hstart, "type": parent}
+        if "=" in flat:
+            return {"kind": "block"}
+        h = header.strip()
+        mm = METHOD_RE.search(h)
+        if mm and mm.group(1) not in NOT_METHODS and not re.search(r"\bnew\s+[\w$.<>?,\s]*$", h[:mm.start(1)]):
+            short_sig, qual_sig = method_signatures(mm.group(1), h[mm.end(1):], self.imports)
+            return {"kind": "method", "name": mm.group(1), "hstart": hstart, "type": parent, "header": header,
+                    "signature": short_sig, "qualified_signature": qual_sig,
+                    "package": self.package, "wildcard_packages": self.wildcard_imports}
+        words = re.sub(r"@[\w$.]+(?:\s*\(\))?", " ", flat).split()
+        if parent.get("keyword") == "record" and words and words[-1] == parent["name"]:
+            return {"kind": "method", "name": "<init>", "hstart": hstart, "type": parent, "header": header}
+        if words in ([], ["static"]):
+            return {"kind": "method", "name": "<clinit>" if words else "<init>", "hstart": hstart, "type": parent,
+                    "header": header}
+        return {"kind": "block"}
+
+    def _parse(self):
+        stack, boundary, paren = [], 0, 0
+        for i, ch in enumerate(self.masked):
+            if ch == "(":
+                paren += 1
+            elif ch == ")":
+                paren = max(0, paren - 1)
+            elif ch == "{":
+                parent = stack[-1] if stack else None
+                if paren > 0 or (parent is not None and parent["kind"] != "type"):
+                    node = {"kind": "block"}
+                else:
+                    node = self._classify(self.masked[boundary:i], parent, boundary)
+                node["open"] = i
+                stack.append(node)
+                if paren == 0:
+                    boundary = i + 1
+            elif ch == "}":
+                if stack:
+                    node = stack.pop()
+                    node["close"] = i
+                    if node["kind"] == "type":
+                        self.types.append(node)
+                    elif node["kind"] == "method":
+                        self.methods.append(node)
+                if paren == 0:
+                    boundary = i + 1
+            elif ch == ";" and paren == 0:
+                parent = stack[-1] if stack else None
+                if parent is not None and parent["kind"] == "type":
+                    self.statements.append({"start": self._first_code(boundary, i), "end": i, "type": parent})
+                boundary = i + 1
+        for node in self.types + self.methods:
+            node["hline"] = self.line(node["hstart"])
+            node["oline"] = self.line(node["open"])
+            node["cline"] = self.line(node["close"])
+        for node in self.types:
+            chain, outer = [node["name"]], node["outer"]
+            while outer is not None:
+                chain.insert(0, outer["name"])
+                outer = outer["outer"]
+            node["binary"] = (self.package + "." if self.package else "") + "$".join(chain)
+            node["simple"] = node["name"]
+        for st in self.statements:
+            st["line"] = self.line(st["start"])
+        self.types.sort(key=lambda t: t["open"])
+        self.methods.sort(key=lambda m: m["open"])
+
+    def method_at(self, line):
+        """The innermost method whose header or body holds the line."""
+        found = None
+        for m in self.methods:
+            if m["hline"] <= line <= m["cline"]:
+                if found is None or m["hline"] >= found["hline"]:
+                    found = m
+        return found
+
+    def type_at(self, line):
+        found = None
+        for t in self.types:
+            if t["hline"] <= line <= t["cline"]:
+                if found is None or t["hline"] >= found["hline"]:
+                    found = t
+        return found
+
+    def is_import(self, line):
+        return re.match(r"\s*(?:import|package)\s", self.masked_lines[line - 1]) is not None
+
+    def in_comment(self, offset):
+        """A project's trigger may match a string literal (SQL), never a comment."""
+        return self.masked[offset] != self.raw[offset] and not any(a <= offset < b for a, b in self.literals)
+
+    def field_types(self, type_node):
+        """{field name: declared simple type} of a type's own fields (and a record's components)."""
+        fields = {}
+        for st in self.statements:
+            if st["type"] is type_node:
+                text = without_parens(self.masked[st["start"]:st["end"]])
+                m = re.search(r"([\w$.]+)\s*(?:<[^=;]*>)?\s+([a-z_$][\w$]*)\s*(?:=|$)", text.strip())
+                if m and "(" not in text.split("=")[0]:
+                    fields[m.group(2)] = m.group(1).split(".")[-1]
+        if type_node.get("keyword") == "record":
+            for ctype, name, _ in self.record_components(type_node):
+                fields[name] = ctype.split(".")[-1]
+        return fields
+
+    def record_components(self, type_node):
+        """[(type, name, line)] of a record header."""
+        header_start = type_node["hstart"]
+        text = self.masked[header_start:type_node["open"]]
+        m = re.search(r"\brecord\s+[\w$]+\s*(?:<[^>]*>)?\s*\(", text)
+        if not m:
+            return []
+        start = header_start + m.end()
+        depth, end = 1, start
+        while end < len(self.masked) and depth:
+            depth += {"(": 1, ")": -1}.get(self.masked[end], 0)
+            end += 1
+        comps, pos, depth, angle = [], start, 0, 0
+        for k in range(start, end):
+            ch = self.masked[k]
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            angle += {"<": 1, ">": -1}.get(ch, 0)
+            if (ch == "," and depth == 0 and angle == 0) or k == end - 1:
+                part = re.sub(r"@[\w$.]+(?:\s*\([^)]*\))?", " ", self.masked[pos:k]).strip()
+                mm = re.match(r"(.+?)\s+([\w$]+)$", part)
+                if mm:
+                    comps.append((mm.group(1).strip(), mm.group(2), self.line(pos + len(self.masked[pos:k]) -
+                                                                              len(self.masked[pos:k].lstrip()))))
+                pos = k + 1
+        return comps
+
+    def sql_texts(self):
+        """[(sql text, raw offset of each character)] of string literals joined by +."""
+        groups, current = [], None
+        for a, b in self.literals:
+            if current is not None and re.fullmatch(r"\s*\+\s*", self.masked[current[2]:a - 1]):
+                current[0].append(self.raw[a:b])
+                current[1].extend(range(a, b))
+                current[2] = b + 1
+            else:
+                current = [[self.raw[a:b]], list(range(a, b)), b + 1]
+                groups.append(current)
+        return [("".join(parts), offsets) for parts, offsets, _ in groups]
+
+    def concatenation(self, offset):
+        """(text, where, pos_to_raw) of the + chain around the string literal at offset: its literals and the String
+        constants of this file it names, joined as Java joins them; another operand (a call, a variable) is {its code}.
+        where maps the raw offset of each character of the chain's literals/constants to the text; pos_to_raw maps each
+        character position in the joined text back to its raw offset in this file."""
+        spans, shape, _ = self._chain_model()
+        start = end = offset
+        while start > 0 and shape[start - 1] == '"':
+            start -= 1
+        while end < len(shape) and shape[end] == '"':
+            end += 1
+        if (start, end) not in spans:
+            return "", {}, {}
+        return self._joined(*self._expression(start, end), frozenset())
+
+    def _chain_model(self):
+        """The string literals ({(start, end) with the quotes: (start, end) of the text}), the masked source with every
+        literal as quote marks, and {NAME: (start, end) of its initializer} of the upper-case names; built once."""
+        if self._chains is None:
+            spans = {}
+            for a, b in self.literals:
+                quotes = 3 if self.raw[max(a - 3, 0):a] == '"""' else 1
+                spans[(a - quotes, b + quotes)] = (a, b)
+            shape = list(self.masked)
+            for a, b in spans:
+                shape[a:b] = '"' * (b - a)
+            constants = {}
+            for m in re.finditer(r"\b([A-Z][A-Z0-9_]*)\s*=(?!=)", self.masked):
+                end = self.masked.find(";", m.end())
+                if end >= 0:
+                    constants.setdefault(m.group(1), (m.end(), end))
+            self._chains = (spans, "".join(shape), constants)
+        return self._chains
+
+    def _expression(self, start, end):
+        """The expression around [start, end): up to =, a comma, a bracket, a semicolon, a brace, ?, : or -> outside
+        brackets."""
+        depth, k = 0, start - 1
+        while k >= 0:
+            c = self.masked[k]
+            if c in ")]":
+                depth += 1
+            elif c in "([":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and (c in "=,;{}?:" or (c == ">" and self.masked[k - 1:k] == "-")):
+                break
+            k -= 1
+        first, depth, k = k + 1, 0, end
+        while k < len(self.masked):
+            c = self.masked[k]
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and c in "=,;{}?:":
+                break
+            k += 1
+        return first, k
+
+    def _operands(self, start, end):
+        """The ranges of the + operands of [start, end) - a literal with its quotes, a name, a call - without a leading
+        else, return, yield or throw."""
+        shape = self._chain_model()[1]
+        cuts, depth = [start - 1], 0
+        for k in range(start, end):
+            c = shape[k]
+            if c in "([":
+                depth += 1
+            elif c in ")]":
+                depth -= 1
+            elif c == "+" and depth == 0 and shape[k - 1:k] != "+" and shape[k + 1:k + 2] not in "+=":
+                cuts.append(k)
+        cuts.append(end)
+        operands = []
+        for a, b in zip(cuts, cuts[1:]):
+            text = shape[a + 1:b]
+            lead = re.match(r"\s*(?:(?:else|return|yield|throw)\b\s*)*", text).end()
+            if text[lead:].strip():
+                operands.append((a + 1 + lead, a + 1 + len(text.rstrip())))
+        return operands
+
+    def _joined(self, start, end, seen):
+        spans, _, constants = self._chain_model()
+        text, where, pos_to_raw, size = [], {}, {}, 0
+        for a, b in self._operands(start, end):
+            name = self.masked[a:b]
+            if (a, b) in spans:
+                first, last = spans[(a, b)]
+                for k in range(first, last):
+                    pos = size + k - first
+                    where[k] = pos
+                    pos_to_raw[pos] = k
+                piece = self.raw[first:last]
+            elif name in constants and name not in seen:
+                piece, inner_where, inner_pos = self._joined(*constants[name], seen | {name})
+                for raw_k, pos in inner_where.items():
+                    where.setdefault(raw_k, size + pos)
+                for pos, raw_k in inner_pos.items():
+                    pos_to_raw[size + pos] = raw_k
+            else:
+                piece = "{" + re.sub(r"\s+", " ", name) + "}"
+            text.append(piece)
+            size += len(piece)
+        return "".join(text), where, pos_to_raw
+
+
+# ------------------------------------------------------------------------------------------------ triggers
+
+def mask_sql(text):
+    out = list(text)
+    for m in re.finditer(r"--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'", text, re.S):
+        for k in range(m.start(), m.end()):
+            if out[k] != "\n":
+                out[k] = " "
+    return "".join(out)
+
+
+QUALIFIER = r"(?:[A-Za-z_$][\w$]*\s*\.\s*)*"  # a package or an outer type before a simple name
+
+
+def annotation(names):
+    """An annotation by its simple names, imported or written with its package: @Tx and @org.example.Tx."""
+    return rf"@\s*{QUALIFIER}(?:{names})\b"
+
+
+def plain(text):
+    """The label of a match: one line, without package qualifiers (@org.example.Tx -> @Tx)."""
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"(?<![\w$.])(?:[a-z_$][\w$]*\s?\.\s?)+(?=[A-Z])", "", text)
+
+
+LIMITED_TYPE = (r"(?:NUMERIC|DECIMAL|NUMBER)\s*\(\s*\d+\s*(?:,\s*\d+\s*)?\)|"
+                r"(?:N?VARCHAR2?|CHARACTER\s+VARYING|N?CHAR)\s*\(\s*\d+\s*\)")
+SQL_RULES = (
+    ("risk-storage", re.compile(LIMITED_TYPE, re.I), None),
+    ("risk-order", re.compile(r"\bORDER\s+BY\b|\bLIMIT\s+1\b|\bFETCH\s+FIRST\b", re.I), None),
+    ("risk-race", re.compile(r"\bSET\s+(\w+)\s*=\s*\1\s*[-+]|\bFOR\s+UPDATE\b|\bversion\s*=\s*[?:]", re.I), None),
+    ("risk-replay", re.compile(r"\bUNIQUE\b|\bidempoten\w*", re.I), None),
+    ("risk-infra-errors", re.compile(r"\bUNIQUE\b|\bCHECK\s*\(|\bFOREIGN\s+KEY\b|\bREFERENCES\b|\bFOR\s+UPDATE\b",
+                                     re.I), None),
+)
+CODE_RULES = (
+    ("risk-storage", re.compile(annotation("Column") + r"\s*\((?:[^()]|\([^()]*\))*\b(?:length|precision)\s*=")),
+    # new BigDecimal("0.10"): the mask blanks a literal, and a blank first argument is a constant of the code
+    ("risk-input-cost", re.compile(rf"\bnew\s+{QUALIFIER}BigDecimal\s*\((?!\s*[),])|\bBigInteger\b|"
+                                   r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|"
+                                   r"YearMonth|Duration|Period)\.parse\s*\(|"
+                                   r"\bPattern\.compile\s*\(")),
+    ("risk-order", re.compile(r"\.findFirst\s*\(\s*\)|\.sorted\s*\(|\bComparator\b|\bPageable\b|"
+                              r"\bCollections\.(?:min|max)\s*\(|"
+                              r"\.(?:min|max)\s*\(\s*(?:Comparator\b|[\w$.]+::|\([^()]*\)\s*->|[a-z][\w$]*\s*->)")),
+    ("risk-race", re.compile(annotation("Version") + r"|\bversion\w*\s*\(\s*\)\s*[!=]=|"
+                                                  r"[!=]=\s*[\w$.]*version\w*\s*\(\s*\)")),
+    # a field, a parameter or a call with the key; the name of a type or a constructor (IdempotentResponse) is not one
+    ("risk-replay", re.compile(r"\b(?![A-Z])\w*[Ii]dempoten\w*|" + annotation("RabbitListener|KafkaListener"))),
+    ("risk-infra-errors", re.compile(annotation("ExceptionHandler|RestControllerAdvice|ControllerAdvice") + r"|"
+                                     r"\b(?:RestClient|WebClient|RestTemplate|HttpClient)\b")),
+    ("risk-time", re.compile(r"\b(?:Instant|LocalDate|LocalDateTime|OffsetDateTime|ZonedDateTime|LocalTime|Year|"
+                             r"YearMonth)\.now\s*\(|\bClock\b|\bZoneId\b|\bDuration\b|\bPeriod\b|"
+                             r"\bSystem\.currentTimeMillis\s*\(")),
+    ("risk-money", re.compile(r"\bBigDecimal\b|\bRoundingMode\b|\.setScale\s*\(")),
+    ("risk-state", re.compile(r"\benum\s+\w*(?:Status|State)\b|\b(?:set|with)(?:Status|State)\s*\(|"
+                              r"\b(?!Http)(?!Response)[A-Z]\w*(?:Status|State)\.[A-Z][A-Z0-9_]*\b")),
+)
+PROPS_RULES = (
+    ("risk-infra-errors", re.compile(r"^\s*spring\.datasource\.|^\s*datasource\s*:")),
+)
+REPO_TYPE = re.compile(r"(?:Repository|Repo|Dao|DAO|JdbcTemplate|JdbcOperations|JdbcClient|EntityManager|Store)$")
+WRITE_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*(save|saveAll|saveAndFlush|insert\w*|update\w*|delete\w*|"
+                        r"persist|merge|batchUpdate|upsert\w*|store\w*)\s*\(")
+READ_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*(find\w*|get\w*|load\w*|read\w*|select\w*|fetch\w*|lock\w*|"
+                       r"query\w*|exists\w*)\s*\(")
+ANY_CALL = re.compile(r"\b(?:this\.)?([a-z_$][\w$]*)\s*\.\s*([a-z][\w$]*)\s*\(")
+LIST_QUERY = re.compile(r"\.\s*(?:query|queryForList|queryForStream)\s*\(|\.\s*list\s*\(\s*\)|\.\s*findAll\s*\(\s*\)")
+BOUNDED_SQL = re.compile(r"\bLIMIT\b|\bFETCH\s+(?:FIRST|NEXT)\b|\bOFFSET\b|\bCOUNT\s*\(", re.I)
+MAPPING = ("GetMapping", "PostMapping", "PutMapping", "PatchMapping", "DeleteMapping", "RequestMapping")
+CONTROLLER = ("RestController", "Controller")
+UPDATE_HEAD = r"\bUPDATE\s+(?:ONLY\s+)?([\w.\"]+)(?:\s+(?:AS\s+)?(?!SET\b)\"?\w+\"?)?\s+SET\b"
+UPDATE_HEAD_RE = re.compile(UPDATE_HEAD, re.I)
+# SQL in a Java string: a keyword in upper case, or a statement in any case - a lower-case word alone (from, values,
+# where) is as likely a word of a message
+SQL_LIKE = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|MERGE|FROM|WHERE|ORDER\s+BY|JOIN|VALUES|"
+                      r"LIMIT|RETURNING)\b|(?i:\b(?:select\s+[\w*]|insert\s+into|delete\s+from|order\s+by|"
+                      r"merge\s+into|(?:create|alter)\s+table)\b|" + UPDATE_HEAD
+                      + r"\s+(?:\"?\w+\"?\s*\.\s*)?\"?\w+\"?\s*=)")
+# a parameter of a query: JDBC ? or a named :name (::type is a cast); a statement without one writes no input
+PARAMETER = re.compile(r"\?|(?<![:\w]):[A-Za-z_]\w*")
+
+
+class Trigger(dict):
+    pass
+
+
+def trigger(cls, rel, line, label, kind, method=None):
+    t = Trigger(**{"class": cls, "path": rel, "line": line, "trigger": label, "kind": kind})
+    if method is not None:
+        t["method"] = method["name"]
+        if method.get("signature"):
+            t["signature"] = method["signature"]
+        if method.get("qualified_signature"):
+            t["qualified_signature"] = method["qualified_signature"]
+            qparams = signature_params(method["qualified_signature"])
+            if any("." not in split_type(p)[0] and split_type(p)[0] not in JAVA_PRIMITIVES for p in qparams):
+                if method.get("package"):
+                    t["package"] = method["package"]
+                if method.get("wildcard_packages"):
+                    t["wildcard_packages"] = list(method["wildcard_packages"])
+        t["range"] = [method["oline"], method["cline"]]
+        t["decl"] = [method["hline"], method["cline"]]
+    return t
+
+
+def code_kind(jf, line):
+    """The kind of a trigger in Java code at the line, with its method."""
+    m = jf.method_at(line)
+    if m is None:
+        return DECL, None
+    if line < m["oline"] or (line == m["oline"] and m["oline"] != m["cline"] and
+                             not jf.masked_lines[line - 1][jf.masked_lines[line - 1].find("{") + 1:].strip()):
+        return METHOD, m
+    return JAVA, m
+
+
+def schema_columns(texts):
+    """{table: {column: type}} of the columns with a precision or a length, from CREATE TABLE and ALTER TABLE."""
+    tables = {}
+    for text in texts:
+        sql = mask_sql(text)
+        for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w.\"]+)\s*\(", sql, re.I):
+            depth, k = 1, m.end()
+            while k < len(sql) and depth:
+                depth += {"(": 1, ")": -1}.get(sql[k], 0)
+                k += 1
+            body = sql[m.end():k - 1]
+            table = m.group(1).strip('"').split(".")[-1].lower()
+            for col in re.finditer(r"(?:^|,)\s*\"?(\w+)\"?\s+(" + LIMITED_TYPE + ")", body, re.I | re.M):
+                tables.setdefault(table, {})[col.group(1).lower()] = re.sub(r"\s+", "", col.group(2)).upper()
+        for m in re.finditer(r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w.\"]+)\s+ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+"
+                             r"EXISTS\s+)?\"?(\w+)\"?\s+(" + LIMITED_TYPE + ")", sql, re.I):
+            table = m.group(1).strip('"').split(".")[-1].lower()
+            tables.setdefault(table, {})[m.group(2).lower()] = re.sub(r"\s+", "", m.group(3)).upper()
+    return tables
+
+
+# ------------------------------------------------------------------------------------------------ risk-order keys
+
+MONOTONIC = re.compile(r"\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)(?:\s+ON\s+NULL)?\s+AS\s+IDENTITY\b|\bIDENTITY\b|"
+                       r"\bAUTO_?INCREMENT\b|\b(?:SMALL|BIG)?SERIAL[248]?\b|\bNEXTVAL\b|\bNEXT\s+VALUE\s+FOR\b", re.I)
+TABLE_CONSTRAINT = re.compile(r"\s*(?:CONSTRAINT|PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK|EXCLUDE)\b", re.I)
+ORDER_BY = re.compile(r"\bORDER\s+BY\b", re.I)
+SORT_END = re.compile(r"\b(?:LIMIT|OFFSET|FETCH|FOR|WINDOW|UNION|INTERSECT|EXCEPT|RETURNING)\b", re.I)
+SQL_WORDS = frozenset("where join on left right inner outer full cross natural straight_join order group having limit "
+                      "offset fetch for union intersect except using set values window returning select lateral with".split())
+_NO_SQL_WORD = "(?!(?:" + "|".join(sorted(SQL_WORDS)) + r")\b)"
+TABLE_REF = re.compile(
+    r"\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:ONLY\s+)?(?!LATERAL\b)([\w.\"]+)(?!\s*\()"
+    r"(?:\s+(?:AS\s+\"?(\w+)\"?|" + _NO_SQL_WORD + r"\"?(\w+)\"?))?",
+    re.I,
+)
+DERIVED_REF = re.compile(
+    r"\b(?:FROM|JOIN)\s+(?:LATERAL\s+)?\([^()]*\)(?:\s+WITH\s+ORDINALITY)?"
+    r"(?:\s+(?:AS\s+\"?(\w+)\"?|" + _NO_SQL_WORD + r"\"?(\w+)\"?))?",
+    re.I,
+)
+FUNC_REF = re.compile(
+    r"\b(?:FROM|JOIN)\s+(?:LATERAL\s+)?[\w.\"]+\s*\([^()]*\)(?:\s+WITH\s+ORDINALITY)?"
+    r"(?:\s+(?:AS\s+\"?(\w+)\"?|" + _NO_SQL_WORD + r"\"?(\w+)\"?))?",
+    re.I,
+)
+SUBQUERY_BEFORE = frozenset("in exists any some all from join lateral as with union intersect except select where "
+                            "having on when then else case and or not distinct values returning".split())
+COLUMN_REF = re.compile(r"(?:\"?(\w+)\"?\s*\.\s*)?\"?(\w+)\"?")
+SET_OP = re.compile(r"\b(?:UNION|INTERSECT|EXCEPT)(?:\s+(?:ALL|DISTINCT))?\b", re.I)
+PROJ_END = re.compile(r"\b(?:FROM|WHERE|GROUP|HAVING|WINDOW|ORDER|LIMIT|OFFSET|FETCH|FOR)\b", re.I)
+UPDATE_END = re.compile(r"\b(?:WHERE|FROM|RETURNING)\b", re.I)
+ALIAS_STOP_WORDS = SQL_WORDS | frozenset("end null true false asc desc and or not is in then else when case".split())
+EXPR_PREFIX_WORDS = frozenset("distinct all not and or is in like ilike similar to between case when then else as "
+                              "from over filter nulls escape at time zone".split())
+
+
+def table_of(name):
+    return name.replace('"', "").split(".")[-1].lower()
+
+
+def list_items(text, start=0):
+    """The comma-separated items from start up to the bracket that closes their list, or up to the end of text."""
+    items, depth, begin = [], 0, start
+    for k in range(start, len(text) + 1):
+        c = text[k] if k < len(text) else ")"
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if depth < 0 or (c == "," and depth == 0):
+            items.append(text[begin:k])
+            begin = k + 1
+        if depth < 0:
+            break
+    return items
+
+
+def list_item_spans(text, start=0):
+    """([(start, end), ...], close_pos) of comma-separated items from start up to the closing ')' or end."""
+    spans, depth, begin, k = [], 0, start, start
+    while k < len(text):
+        c = text[k]
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            if depth == 0:
+                spans.append((begin, k))
+                return spans, k
+            depth -= 1
+        elif c == "," and depth == 0:
+            spans.append((begin, k))
+            begin = k + 1
+        k += 1
+    spans.append((begin, len(text)))
+    return spans, len(text)
+
+
+def blank_parens(sql):
+    """Same-length text with characters inside (...) replaced by spaces (newlines and outer parens kept)."""
+    out, depth = list(sql), 0
+    for i, c in enumerate(sql):
+        if c == "(":
+            if depth > 0:
+                out[i] = " "
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+            if depth > 0:
+                out[i] = " "
+        elif depth > 0 and c != "\n":
+            out[i] = " "
+    return "".join(out)
+
+
+def _is_query_parens(sql, open_pos, close_pos):
+    inner = sql[open_pos + 1:close_pos]
+    inner_top = blank_parens(inner)
+    if re.match(r"\s*(?:SELECT|WITH|VALUES)\b", inner_top, re.I):
+        return True
+    if re.match(r"\s*\(", inner_top):
+        before = re.search(r"([A-Za-z_]\w*)\s*$", sql[:open_pos])
+        if before and before.group(1).lower() not in SUBQUERY_BEFORE:
+            return False
+        return bool(SET_OP.search(inner_top) or ORDER_BY.search(inner_top) or re.search(r"\bSELECT\b", inner, re.I))
+    return False
+
+
+def query_scope(sql, at):
+    """(scope_start, slice, offset_in_slice, in_expr_parens) of the SQL query enclosing offset at, climbing out of
+    non-query parentheses such as OVER (ORDER BY ...), WITHIN GROUP (...) and aggregate calls."""
+    cur_left, cur_right, in_expr_parens = at, at, False
+    while True:
+        depth, open_pos, semi_start = 0, None, 0
+        for k in range(cur_left - 1, -1, -1):
+            c = sql[k]
+            if c == ")":
+                depth += 1
+            elif c == "(":
+                if depth == 0:
+                    open_pos = k
+                    break
+                depth -= 1
+            elif depth == 0 and c == ";":
+                semi_start = k + 1
+                break
+        depth, close_pos, semi_end = 0, None, len(sql)
+        for k in range(cur_right, len(sql)):
+            c = sql[k]
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                if depth == 0:
+                    close_pos = k
+                    break
+                depth -= 1
+            elif depth == 0 and c == ";":
+                semi_end = k
+                break
+        if open_pos is None or close_pos is None:
+            start = open_pos + 1 if open_pos is not None else semi_start
+            end = close_pos if close_pos is not None else semi_end
+            return start, sql[start:end], at - start, in_expr_parens
+        if _is_query_parens(sql, open_pos, close_pos):
+            return open_pos + 1, sql[open_pos + 1:close_pos], at - (open_pos + 1), in_expr_parens
+        in_expr_parens = True
+        cur_left, cur_right = open_pos, close_pos + 1
+
+
+def schema_keys(texts):
+    """{table: {column: monotonic}} of the columns of CREATE TABLE and ALTER TABLE: a monotonic column is IDENTITY,
+    AUTO_INCREMENT, SERIAL or GENERATED ... AS IDENTITY, or takes its default from a sequence."""
+    tables = {}
+    for text in texts:
+        sql = mask_sql(text)
+        for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w.\"]+)\s*\(", sql, re.I):
+            columns = tables.setdefault(table_of(m.group(1)), {})
+            for item in list_items(sql, m.end()):
+                name = re.match(r"\s*\"?(\w+)\"?", item)
+                if name and not TABLE_CONSTRAINT.match(item):
+                    columns[name.group(1).lower()] = bool(MONOTONIC.search(item, name.end()))
+        for m in re.finditer(r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([\w.\"]+)", sql, re.I):
+            columns = tables.setdefault(table_of(m.group(1)), {})
+            end = sql.find(";", m.end())
+            for clause in list_items(sql[m.end():end if end >= 0 else len(sql)]):
+                c = re.match(r"\s*(ADD|ALTER)\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"
+                             r"(?!(?:CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK)\b)\"?(\w+)\"?", clause, re.I)
+                if c is None:
+                    continue
+                dropped = re.search(r"\bDROP\s+(?:IDENTITY|DEFAULT)\b", clause, re.I)
+                monotonic = bool(MONOTONIC.search(clause, c.end())) and not dropped
+                if c.group(1).upper() == "ADD" or monotonic or dropped:
+                    columns[c.group(2).lower()] = monotonic
+    return tables
+
+
+def order_by_before(sql, at):
+    """The offset of the ORDER BY whose list LIMIT 1 or FETCH FIRST at the offset at ends: on its level of brackets."""
+    depth = 0
+    for k in range(at - 1, -1, -1):
+        c = sql[k]
+        if c == ")":
+            depth += 1
+        elif c == "(":
+            if depth == 0:
+                return None
+            depth -= 1
+        elif depth == 0 and c == ";":
+            return None
+        elif depth == 0 and ORDER_BY.match(sql, k):
+            return k
+    return None
+
+
+def sort_items(sql, start):
+    """The items of the ORDER BY list that starts at start, each with the offset after its last character: up to LIMIT,
+    FETCH, a closing bracket or the end."""
+    spans, depth, begin, k = [], 0, start, start
+    while k < len(sql) and not (depth == 0 and (sql[k] in ");" or SORT_END.match(sql, k))):
+        depth += {"(": 1, ")": -1}.get(sql[k], 0)
+        if sql[k] == "," and depth == 0:
+            spans.append((begin, k))
+            begin = k + 1
+        k += 1
+    spans.append((begin, k))
+    return [(sql[a:b].strip(), a + len(sql[a:b].rstrip())) for a, b in spans if sql[a:b].strip()]
+
+
+def bare_key(item):
+    item = re.sub(r"\s+NULLS\s+(?:FIRST|LAST)\s*$", "", item, flags=re.I)
+    item = re.sub(r"\s+(?:ASC|DESC)\s*$", "", item, flags=re.I)
+    item = re.sub(r"\s+COLLATE\s+\"?[\w.-]+\"?\s*$", "", item, flags=re.I)
+    return re.sub(r"\s+", " ", item).strip()
+
+
+def statement_tables(sql, cte_names=()):
+    """({name or alias: physical table or None}, has_derived) of FROM, JOIN, UPDATE and INTO of a statement.
+    An explicit table alias hides the physical table name in SQL; derived tables, table functions and CTEs map to None."""
+    tables, has_derived = {}, False
+    for m in TABLE_REF.finditer(sql):
+        raw = m.group(1)
+        table = table_of(raw)
+        alias = m.group(2) or m.group(3)
+        key = alias.lower() if alias and alias.lower() not in SQL_WORDS else table
+        if "." not in raw and table in cte_names:
+            tables[key] = None
+            has_derived = True
+        else:
+            tables[key] = table
+    for rule in (DERIVED_REF, FUNC_REF):
+        for m in rule.finditer(sql):
+            has_derived = True
+            alias = m.group(1) or m.group(2)
+            if alias and alias.lower() not in SQL_WORDS:
+                tables[alias.lower()] = None
+    return tables, has_derived
+
+
+def projection_alias(item):
+    """(expr, alias_lower or None) of one SELECT projection item."""
+    text = item.strip()
+    top = blank_parens(text)
+    m = re.search(r"\s+AS\s+\"?([A-Za-z_]\w*)\"?\s*$", top, re.I)
+    if m:
+        return text[:m.start()].strip(), m.group(1).lower()
+    m = re.search(r"\s+\"?([A-Za-z_]\w*)\"?\s*$", top)
+    if not m:
+        return text, None
+    alias = m.group(1).lower()
+    if alias in ALIAS_STOP_WORDS:
+        return text, None
+    prefix = top[:m.start()].rstrip()
+    if not prefix or prefix[-1] in "+-*/%|&^<>=!~,.:":
+        return text, None
+    last_word = re.search(r"([A-Za-z_]\w*)$", prefix)
+    if last_word and last_word.group(1).lower() in EXPR_PREFIX_WORDS:
+        return text, None
+    return text[:m.start()].strip(), alias
+
+
+def extract_ctes(top):
+    """(cte_names, body_start) from a leading WITH [RECURSIVE] ... clause at top level."""
+    m = re.match(r"\s*WITH(?:\s+RECURSIVE)?\b", top, re.I)
+    if not m:
+        return frozenset(), 0
+    names, pos = set(), m.end()
+    while True:
+        cm = re.match(
+            r"\s*\"?([A-Za-z_]\w*)\"?(?:\s*\([^()]*\))?\s+AS\s+(?:(?:NOT\s+)?MATERIALIZED\s+)?\([^()]*\)",
+            top[pos:],
+            re.I,
+        )
+        if not cm:
+            break
+        names.add(cm.group(1).lower())
+        pos += cm.end()
+        comma = re.match(r"\s*,", top[pos:])
+        if not comma:
+            break
+        pos += comma.end()
+    return frozenset(names), pos
+
+
+def _unwrap_parens(sql, start, end):
+    while True:
+        s = sql[start:end]
+        a = start + len(s) - len(s.lstrip())
+        b = end - (len(s) - len(s.rstrip()))
+        if a < b and sql[a] == "(" and sql[b - 1] == ")":
+            depth, closes_at_end = 0, True
+            for k in range(a, b - 1):
+                if sql[k] == "(":
+                    depth += 1
+                elif sql[k] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        closes_at_end = False
+                        break
+            if closes_at_end and depth == 1:
+                start, end = a + 1, b - 1
+                continue
+        return start, end
+
+
+def select_branches(scope_sql):
+    """[{start, end, items, tables, has_derived}] of top-level SELECT branches of scope_sql (before any trailing
+    top-level ORDER BY), unwrapping parenthesized set-op branches and keeping projection item spans."""
+    top = blank_parens(scope_sql)
+    cte_names, body_start = extract_ctes(top)
+    ob = ORDER_BY.search(top, body_start)
+    body_end = ob.start() if ob else len(scope_sql)
+    cuts = ([body_start]
+            + [body_start + pos for m in SET_OP.finditer(top[body_start:body_end]) for pos in (m.start(), m.end())]
+            + [body_end])
+    branches = []
+    for i in range(0, len(cuts), 2):
+        b_start, b_end = cuts[i], cuts[i + 1]
+        u_start, u_end = _unwrap_parens(scope_sql, b_start, b_end)
+        u_sql = scope_sql[u_start:u_end]
+        u_top = blank_parens(u_sql)
+        b_ctes, sub_start = extract_ctes(u_top)
+        sm = re.search(r"\bSELECT\b", u_top[sub_start:], re.I)
+        if sm is None:
+            continue
+        pos = sub_start + sm.end()
+        dm = re.match(r"\s+(?:ALL\b|DISTINCT\b(?:\s+ON\s*\([^)]*\))?)", u_top[pos:], re.I)
+        if dm:
+            pos += dm.end()
+        pm = PROJ_END.search(u_top, pos)
+        proj_end = pm.start() if pm else len(u_sql)
+        raw_spans, _ = list_item_spans(u_sql[pos:proj_end])
+        items = []
+        for a, b in raw_spans:
+            raw_item = u_sql[pos + a:pos + b]
+            if not raw_item.strip():
+                continue
+            lead = len(raw_item) - len(raw_item.lstrip())
+            item_start = u_start + pos + a + lead
+            item_end = u_start + pos + a + len(raw_item.rstrip())
+            expr, alias = projection_alias(raw_item)
+            is_star = re.fullmatch(r"(?:\"?\w+\"?\s*\.\s*)?\*", expr) is not None
+            output = alias
+            if output is None and not is_star:
+                cm = COLUMN_REF.fullmatch(expr)
+                if cm and not cm.group(2).isdigit():
+                    output = cm.group(2).lower()
+            items.append({"expr": expr, "alias": alias, "output": output, "star": is_star,
+                          "span": (item_start, item_end)})
+        tables, has_derived = statement_tables(u_top, cte_names | b_ctes)
+        branches.append({"start": b_start, "end": b_end, "items": items, "tables": tables, "has_derived": has_derived})
+    return branches, cte_names
+
+
+def normalize_spans(pairs):
+    """Deduplicates and merges overlapping [start, end] line intervals while keeping disjoint spans separate."""
+    cleaned = sorted((a, b) for a, b in pairs if a <= b)
+    merged = []
+    for a, b in cleaned:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return merged
+
+
+def lines_to_spans(lines):
+    """Groups sorted line numbers into contiguous [start, end] intervals without bridging gaps."""
+    spans = []
+    for n in sorted(set(lines)):
+        if spans and n == spans[-1][1] + 1:
+            spans[-1][1] = n
+        else:
+            spans.append([n, n])
+    return spans
+
+
+def check_column_ref(key, ref, tables, has_derived, schema):
+    column = ref.group(2).lower()
+    if ref.group(1):
+        target = tables.get(ref.group(1).lower())
+        if target is None:
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: источник столбца не установлен"}
+        named = [target]
+    else:
+        if has_derived or any(t is None for t in tables.values()):
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: источник столбца не установлен"}
+        named = sorted(set(tables.values()))
+    if not named or any(t not in schema for t in named):
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key}: источник столбца не установлен"}
+    having = [t for t in named if column in schema[t]]
+    if not having:
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key}: столбца нет в схеме"}
+    other = [f"{t}.{column}" for t in having if not schema[t][column]]
+    if other:
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key} ({', '.join(other)}) не монотонный"}
+    return {"last_key": key, "monotonic": True}
+
+
+def _check_projection_item(key, item, branch, schema):
+    b_expr = item["expr"]
+    b_ref = COLUMN_REF.fullmatch(b_expr)
+    if b_ref is None or b_ref.group(2).isdigit():
+        return {"last_key": key, "monotonic": False,
+                "note": f"последний ключ сортировки {key} (алиас {b_expr}) не столбец схемы"}
+    return check_column_ref(key, b_ref, branch["tables"], branch["has_derived"], schema)
+
+
+def order_key(sql, at, label, schema):
+    """({last_key, monotonic[, note]}, end, dep_spans) of the risk-order trigger at offset at of a statement's masked
+    SQL: the last key of its ORDER BY, whether it is a monotonic column of a table of the statement, the offset after
+    the last key (None without ORDER BY), and any SELECT projection item offset spans the key depends on."""
+    begin = at if ORDER_BY.match(sql, at) else order_by_before(sql, at)
+    if begin is None:
+        return {"last_key": None, "monotonic": False, "note": f"{label} без ORDER BY"}, None, []
+    items = sort_items(sql, ORDER_BY.match(sql, begin).end())
+    key, end = (bare_key(items[-1][0]), items[-1][1]) if items else ("?", ORDER_BY.match(sql, begin).end())
+    ref = COLUMN_REF.fullmatch(key)
+    if ref is None:
+        return {"last_key": key, "monotonic": False, "note": f"последний ключ сортировки {key} не столбец схемы"}, end, []
+    scope_start, scope_sql, rel_begin, in_expr_parens = query_scope(sql, begin)
+    branches, cte_names = select_branches(scope_sql)
+    if in_expr_parens:
+        branch = next((b for b in branches if b["start"] <= rel_begin <= b["end"]), None)
+        if branch is not None:
+            return check_column_ref(key, ref, branch["tables"], branch["has_derived"], schema), end, []
+        tables, has_derived = statement_tables(blank_parens(scope_sql), cte_names)
+        return check_column_ref(key, ref, tables, has_derived, schema), end, []
+    column = ref.group(2).lower()
+    if len(branches) > 1:
+        if ref.group(1) is not None:
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end, []
+        first_items = branches[0]["items"]
+        matched = [idx for idx, it in enumerate(first_items) if it["output"] == column]
+        if len(matched) > 1:
+            dep_spans = [(scope_start + first_items[idx]["span"][0], scope_start + first_items[idx]["span"][1])
+                         for idx in matched]
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: неоднозначный алиас SELECT"}, end, dep_spans
+        if len(matched) != 1:
+            return {"last_key": key, "monotonic": False,
+                    "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end, []
+        idx = matched[0]
+        for b in branches:
+            if idx >= len(b["items"]) or any(it["star"] for it in b["items"][:idx + 1]):
+                return {"last_key": key, "monotonic": False,
+                        "note": f"последний ключ сортировки {key}: источник столбца не установлен"}, end, []
+        dep_spans = [(scope_start + b["items"][idx]["span"][0], scope_start + b["items"][idx]["span"][1])
+                     for b in branches]
+        for b in branches:
+            verdict = _check_projection_item(key, b["items"][idx], b, schema)
+            if not verdict["monotonic"]:
+                return verdict, end, dep_spans
+        return {"last_key": key, "monotonic": True}, end, dep_spans
+    if len(branches) == 1:
+        b = branches[0]
+        if ref.group(1) is None:
+            explicit = [it for it in b["items"] if it["alias"] == column]
+            if len(explicit) > 1:
+                dep_spans = [(scope_start + it["span"][0], scope_start + it["span"][1]) for it in explicit]
+                return {"last_key": key, "monotonic": False,
+                        "note": f"последний ключ сортировки {key}: неоднозначный алиас SELECT"}, end, dep_spans
+            if len(explicit) == 1:
+                it = explicit[0]
+                dep_spans = [(scope_start + it["span"][0], scope_start + it["span"][1])]
+                return _check_projection_item(key, it, b, schema), end, dep_spans
+            has_star = any(it["star"] for it in b["items"])
+            implicit = [it for it in b["items"] if it["alias"] is None and it["output"] == column]
+            if not has_star and len(implicit) > 1:
+                dep_spans = [(scope_start + it["span"][0], scope_start + it["span"][1]) for it in implicit]
+                return {"last_key": key, "monotonic": False,
+                        "note": f"последний ключ сортировки {key}: неоднозначный алиас SELECT"}, end, dep_spans
+            if not has_star and len(implicit) == 1:
+                it = implicit[0]
+                dep_spans = [(scope_start + it["span"][0], scope_start + it["span"][1])]
+                return _check_projection_item(key, it, b, schema), end, dep_spans
+        return check_column_ref(key, ref, b["tables"], b["has_derived"], schema), end, []
+    tables, has_derived = statement_tables(blank_parens(scope_sql[:rel_begin]), cte_names)
+    return check_column_ref(key, ref, tables, has_derived, schema), end, []
+
+
+def written_columns(sql):
+    """[(start_offset, continuous_end_or_None, disjoint_spans, table, column)] of INSERT INTO t (cols) [VALUES (...)]
+    and UPDATE t SET col = ..."""
+    found = []
+    for m in re.finditer(r"\bINSERT\s+INTO\s+([\w.\"]+)\s*\(", sql, re.I):
+        table = table_of(m.group(1))
+        col_spans, close_pos = list_item_spans(sql, m.end())
+        cols = []
+        for a, b in col_spans:
+            cm = re.match(r"\s*\"?(\w+)\"?\s*$", sql[a:b])
+            cols.append((a + cm.start(1), a + cm.end(1), cm.group(1).lower()) if cm else None)
+        item_spans = [[(c[0], c[1])] if c else [] for c in cols]
+        vm = re.match(r"\s*(?:OVERRIDING\s+(?:SYSTEM|USER)\s+VALUE\s+)?VALUES\s*\(", sql[close_pos + 1:], re.I)
+        if vm and cols and all(cols):
+            pos = close_pos + 1 + vm.end()
+            while True:
+                v_spans, v_close = list_item_spans(sql, pos)
+                if len(v_spans) == len(cols):
+                    for idx, (va, vb) in enumerate(v_spans):
+                        seg = sql[va:vb]
+                        if seg.strip():
+                            vs = va + len(seg) - len(seg.lstrip())
+                            ve = va + len(seg.rstrip())
+                            item_spans[idx].append((vs, ve))
+                nxt = re.match(r"\s*,\s*\(", sql[v_close + 1:])
+                if not nxt:
+                    break
+                pos = v_close + 1 + nxt.end()
+        for idx, item in enumerate(cols):
+            if item:
+                found.append((item[0], None, item_spans[idx], table, item[2]))
+    for m in UPDATE_HEAD_RE.finditer(sql):
+        table = table_of(m.group(1))
+        k, depth, begin, spans = m.end(), 0, m.end(), []
+        while k < len(sql):
+            c = sql[k]
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and (c == ";" or UPDATE_END.match(sql, k)):
+                break
+            elif depth == 0 and c == ",":
+                spans.append((begin, k))
+                begin = k + 1
+            k += 1
+        spans.append((begin, k))
+        for a, b in spans:
+            cm = re.match(r"\s*(?:\"?\w+\"?\s*\.\s*)?\"?(\w+)\"?\s*=", sql[a:b])
+            if cm:
+                col_start = a + cm.start(1)
+                assign_end = a + len(sql[a:b].rstrip())
+                found.append((col_start, max(assign_end, a + cm.end(1)), [], table, cm.group(1).lower()))
+    return found
+
+
+def composed(java_files, names):
+    """An annotation of names or of an annotation type the build declares that carries one of them - directly or
+    through another such type: @PartnerApi with @RestController on it marks a controller, @JsonPost with
+    @RequestMapping on it a mapping."""
+    declared = [(t["simple"], t["header"]) for jf in java_files for t in jf.types if t["annotation_type"]]
+    names = set(names)
+    while True:
+        rule = re.compile(annotation("|".join(sorted(names))))
+        carriers = {name for name, header in declared if name not in names and rule.search(header)}
+        if not carriers:
+            return rule
+        names |= carriers
+
+
+def request_body_types(java_files):
+    """Simple names of the types controllers take as @RequestBody."""
+    names = set()
+    for jf in java_files:
+        for m in re.finditer(annotation("RequestBody") + r"(?:\s*\(\s*\))?\s+(?:@[\w$.]+(?:\s*\((?:[^()]|\([^()]*\))*\))?\s+)*"
+                             r"(?:final\s+)?([\w$.]+)", jf.masked):
+            names.add(m.group(1).split(".")[-1])
+    return names
+
+
+def scan_java(rel, jf, ctx):
+    found = []
+    for cls, rule in CODE_RULES:
+        for m in rule.finditer(jf.masked):
+            line = jf.line(m.start())
+            if jf.is_import(line):
+                continue
+            kind, method = code_kind(jf, line)
+            found.append(trigger(cls, rel, line, plain(m.group(0)), kind, method))
+    for text, offsets in jf.sql_texts():
+        if not SQL_LIKE.search(text):
+            continue
+        masked = mask_sql(text)
+        hits = [(cls, m.start(), None, [], re.sub(r"\s+", " ", m.group(0)).strip()) for cls, rule, _ in SQL_RULES
+                for m in rule.finditer(masked)]
+        for off, end_off, item_spans, table, col in written_columns(masked):
+            if col in ctx["columns"].get(table, {}):
+                hits.append(("risk-storage", off, end_off, item_spans, f"{table}.{col} {ctx['columns'][table][col]}"))
+        chain = None
+        for cls, off, end_off, item_spans, label in hits:
+            line = jf.line(offsets[min(off, len(offsets) - 1)])
+            kind, method = code_kind(jf, line)
+            t = trigger(cls, rel, line, label, SQL if kind == DECL else kind, method)
+            if end_off is not None:
+                end_line = jf.line(offsets[min(max(end_off - 1, off), len(offsets) - 1)])
+                if end_line > line:
+                    t["lines"] = [line, end_line]
+            if item_spans:
+                span_pairs = [(jf.line(offsets[min(sa, len(offsets) - 1)]),
+                               jf.line(offsets[min(max(sb - 1, sa), len(offsets) - 1)])) for sa, sb in item_spans]
+                spans = normalize_spans(span_pairs)
+                if spans and any(a != line or b != line for a, b in spans):
+                    t["spans"] = spans
+            if cls == "risk-order":
+                chain = chain or jf.concatenation(offsets[0])
+                at = chain[1].get(offsets[min(off, len(offsets) - 1)])
+                sql, at = (chain[0], at) if at is not None else (text, off)
+                masked_sql = mask_sql(sql)
+                key, end, dep_spans = order_key(masked_sql, at, label, ctx["keys"])
+                t.update(key)
+                raw_map = chain[2] if sql is chain[0] else dict(enumerate(offsets))
+                # the lines from ORDER BY to the last key: where the last key's text is in this file's own literals
+                raw = raw_map.get(end - 1) if end is not None and ORDER_BY.match(masked_sql, at) else None
+                if raw is not None and jf.line(raw) > line:
+                    t["lines"] = [line, jf.line(raw)]
+                if dep_spans:
+                    dep_pairs = []
+                    for da, db in dep_spans:
+                        dep_pairs.extend(lines_to_spans(jf.line(raw_map[p]) for p in range(da, db) if p in raw_map))
+                    spans = normalize_spans(dep_pairs)
+                    if spans and any(a != line or b != line for a, b in spans):
+                        t["spans"] = spans
+            found.append(t)
+    for cls, rule, source in ctx["custom"]:
+        for m in rule.finditer(jf.raw):
+            line = jf.line(m.start())
+            if jf.is_import(line) or jf.in_comment(m.start()):
+                continue
+            kind, method = code_kind(jf, line)
+            found.append(trigger(cls, rel, line, f"risks.properties: {source}", kind, method))
+    for m in re.finditer(annotation("JsonProperty"), jf.masked):
+        if not jf.is_import(jf.line(m.start())):
+            found.append(trigger("risk-contract", rel, jf.line(m.start()), "@JsonProperty", DECL))
+    found += method_triggers(rel, jf)
+    found += request_field_triggers(rel, jf, ctx)
+    found += volume_triggers(rel, jf)
+    return found
+
+
+def method_triggers(rel, jf):
+    """risk-atomicity and risk-race: what a method body does with the repositories of its type."""
+    found = []
+    for m in jf.methods:
+        if m["name"] == "<lambda>":
+            continue
+        repos = {name for name, t in jf.field_types(m["type"]).items() if REPO_TYPE.search(t)}
+        body = jf.masked[m["open"]:m["close"]]
+        writes = [w for w in WRITE_CALL.finditer(body) if w.group(1) in repos]
+        header = jf.masked[m["hstart"]:m["open"]]
+        name_line = jf.line(m["hstart"] + header.rfind(m["name"])) if m["name"] in header else m["hline"]
+        if len(writes) >= 2:
+            found.append(trigger("risk-atomicity", rel, name_line, f"{m['name']}: {len(writes)} записи", METHOD, m))
+        tx = re.search(annotation("Transactional"), header)
+        if tx and writes:
+            found.append(trigger("risk-atomicity", rel, jf.line(m["hstart"] + tx.start()),
+                                 "@Transactional с записью", METHOD, m))
+        read_by = {r.group(1) for r in READ_CALL.finditer(body) if r.group(1) in repos}
+        both = sorted({w.group(1) for w in writes} & read_by)
+        if both:
+            found.append(trigger("risk-race", rel, name_line, f"{m['name']}: чтение и запись {both[0]}", METHOD, m))
+    return found
+
+
+def request_field_triggers(rel, jf, ctx):
+    found = []
+    for t in jf.types:
+        if t["simple"] not in ctx["request_types"] and not t["simple"].endswith("Request"):
+            continue
+        fields = jf.record_components(t) if t["keyword"] == "record" else []
+        for st in jf.statements:
+            if st["type"] is t:
+                text = without_parens(jf.masked[st["start"]:st["end"]]).strip()
+                mm = re.match(r"(?:(?:private|public|protected|final)\s+)*(.+?)\s+([\w$]+)$", text)
+                if mm:
+                    fields.append((mm.group(1), mm.group(2), st["line"]))
+        for ftype, name, line in fields:
+            if re.search(r"\b(?:BigDecimal|BigInteger|List|Set|Collection|Map)\b|\[\]", ftype):
+                found.append(trigger("risk-input-cost", rel, line, f"поле запроса {t['simple']}.{name}: {ftype}", DECL))
+    return found
+
+
+def volume_triggers(rel, jf):
+    found = []
+    for t in jf.types:
+        if t["keyword"] != "interface":
+            continue
+        for st in jf.statements:
+            if st["type"] is t:
+                text = jf.masked[st["start"]:st["end"]]
+                m = re.search(r"\b(?:List|Collection|Set|Stream|Iterable)\s*<.*>\s+([\w$]+)\s*\((.*)\)\s*$", text, re.S)
+                if m and not re.search(r"\b(?:Pageable|Limit|ScrollPosition)\b", m.group(2)):
+                    found.append(trigger("risk-volume", rel, st["line"], f"{m.group(1)}: список без предела", DECL))
+    constants = {m.group(1): m.group(2) for m in re.finditer(r"\b([A-Z][A-Z0-9_]*)\s*=\s*([^;]+);", jf.raw)}
+    for m in jf.methods:
+        repos = {name for name, t in jf.field_types(m["type"]).items() if REPO_TYPE.search(t)}
+        body_start = m["open"]
+        body = jf.masked[body_start:m["close"]]
+        for q in LIST_QUERY.finditer(body):
+            stmt_end = body.find(";", q.end())
+            stmt_start = max(body.rfind(";", 0, q.start()), body.rfind("{", 0, q.start())) + 1
+            raw_stmt = jf.raw[body_start + stmt_start:body_start + (stmt_end if stmt_end >= 0 else len(body))]
+            sql = raw_stmt + " " + " ".join(constants.get(name, "") for name in re.findall(r"\b[A-Z][A-Z0-9_]+\b",
+                                                                                          raw_stmt))
+            if BOUNDED_SQL.search(sql) or re.search(r"\.\s*(?:findFirst|optional|single)\s*\(", raw_stmt):
+                continue
+            line = jf.line(body_start + q.start())
+            found.append(trigger("risk-volume", rel, line, "выборка списка без предела", JAVA, m))
+        for loop in re.finditer(r"\b(?:for|while)\s*\(|\.forEach\s*\(", body):
+            end = loop_end(body, loop.end())
+            for call in ANY_CALL.finditer(body, loop.end(), end):
+                if call.group(1) in repos:
+                    line = jf.line(body_start + call.start())
+                    found.append(trigger("risk-volume", rel, line, f"{call.group(1)}.{call.group(2)} в цикле", JAVA, m))
+    return found
+
+
+def loop_end(body, pos):
+    """The end of the loop whose header was opened at pos: its block, or its statement."""
+    depth, k = 1, pos
+    while k < len(body) and depth:
+        depth += {"(": 1, ")": -1}.get(body[k], 0)
+        k += 1
+    rest = re.match(r"\s*\{", body[k:])
+    if rest:
+        k += rest.end()
+        depth = 1
+        while k < len(body) and depth:
+            depth += {"{": 1, "}": -1}.get(body[k], 0)
+            k += 1
+        return k
+    end = body.find(";", k)
+    return len(body) if end < 0 else end
+
+
+def resource_writes(rel, sql, starts, ctx):
+    """risk-storage of an SQL resource: a statement with parameters (?, :name) that writes a column with a precision or
+    a length - a query of the application. A migration or seed data writes literals, no input."""
+    found, begin = [], 0
+    for end in [k for k, c in enumerate(sql) if c == ";"] + [len(sql)]:
+        statement = sql[begin:end]
+        if PARAMETER.search(statement):
+            for off, end_off, item_spans, table, col in written_columns(statement):
+                if col in ctx["columns"].get(table, {}):
+                    start_line = bisect.bisect_right(starts, begin + off)
+                    t = trigger("risk-storage", rel, start_line, f"{table}.{col} {ctx['columns'][table][col]}", SQL)
+                    if end_off is not None:
+                        end_line = bisect.bisect_right(starts, begin + max(end_off - 1, off))
+                        if end_line > start_line:
+                            t["lines"] = [start_line, end_line]
+                    if item_spans:
+                        span_pairs = [(bisect.bisect_right(starts, begin + sa),
+                                       bisect.bisect_right(starts, begin + max(sb - 1, sa))) for sa, sb in item_spans]
+                        spans = normalize_spans(span_pairs)
+                        if spans and any(a != start_line or b != start_line for a, b in spans):
+                            t["spans"] = spans
+                    found.append(t)
+        begin = end + 1
+    return found
+
+
+def scan_resource(rel, text, ctx):
+    found = []
+    if rel.endswith(".sql"):
+        sql = mask_sql(text)
+        starts = line_starts(text)
+        for cls, rule, _ in SQL_RULES:
+            for m in rule.finditer(sql):
+                label = re.sub(r"\s+", " ", m.group(0)).strip()
+                t = trigger(cls, rel, bisect.bisect_right(starts, m.start()), label, SQL)
+                if cls == "risk-order":
+                    begin, end = sql.rfind(";", 0, m.start()) + 1, sql.find(";", m.start())
+                    key, last, dep_spans = order_key(sql[begin:end if end >= 0 else len(sql)], m.start() - begin,
+                                                     label, ctx["keys"])
+                    t.update(key)
+                    last_line = bisect.bisect_right(starts, begin + last - 1) if last and ORDER_BY.match(sql, m.start()) \
+                        else t["line"]
+                    if last_line > t["line"]:
+                        t["lines"] = [t["line"], last_line]
+                    if dep_spans:
+                        span_pairs = [(bisect.bisect_right(starts, begin + da),
+                                       bisect.bisect_right(starts, begin + max(db - 1, da))) for da, db in dep_spans]
+                        spans = normalize_spans(span_pairs)
+                        if spans and any(a != t["line"] or b != t["line"] for a, b in spans):
+                            t["spans"] = spans
+                found.append(t)
+        found += resource_writes(rel, sql, starts, ctx)
+        for cls, rule, source in ctx["custom"]:
+            for m in rule.finditer(text):
+                found.append(trigger(cls, rel, bisect.bisect_right(starts, m.start()),
+                                     f"risks.properties: {source}", SQL))
+        return found
+    for n, line in enumerate(text.split("\n"), 1):
+        if re.match(r"\s*[#!]", line):
+            continue
+        for cls, rule in PROPS_RULES:
+            m = rule.search(line)
+            if m:
+                found.append(trigger(cls, rel, n, line.split("=")[0].split(":")[0].strip(), PROPS))
+        for cls, rule, source in ctx["custom"]:
+            if rule.search(line):
+                found.append(trigger(cls, rel, n, f"risks.properties: {source}", PROPS))
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ the contract
+
+def match_methods(base_list, head_list):
+    """Pairs base and head non-lambda methods of one type: exact qualified signature, then unambiguous short signature,
+    then unique in-place signature change under the same method name."""
+    base_to_head, head_to_base = {}, {}
+    rem_base = list(base_list)
+    rem_head = list(head_list)
+    h_by_q = {}
+    for m in rem_head:
+        h_by_q.setdefault(m.get("qualified_signature") or m.get("signature") or m["name"], []).append(m)
+    next_base = []
+    for bm in rem_base:
+        q = bm.get("qualified_signature") or bm.get("signature") or bm["name"]
+        bucket = h_by_q.get(q)
+        if bucket:
+            hm = bucket.pop(0)
+            base_to_head[id(bm)] = hm
+            head_to_base[id(hm)] = bm
+        else:
+            next_base.append(bm)
+    rem_base = next_base
+    rem_head = [m for m in rem_head if id(m) not in head_to_base]
+    b_by_s, h_by_s = {}, {}
+    for m in rem_base:
+        b_by_s.setdefault(m.get("signature") or m["name"], []).append(m)
+    for m in rem_head:
+        h_by_s.setdefault(m.get("signature") or m["name"], []).append(m)
+    for sig, bs in b_by_s.items():
+        hs = h_by_s.get(sig, [])
+        if len(bs) == 1 and len(hs) == 1:
+            base_to_head[id(bs[0])] = hs[0]
+            head_to_base[id(hs[0])] = bs[0]
+    rem_base = [m for m in rem_base if id(m) not in base_to_head]
+    rem_head = [m for m in rem_head if id(m) not in head_to_base]
+    b_by_n, h_by_n = {}, {}
+    for m in rem_base:
+        b_by_n.setdefault(m["name"], []).append(m)
+    for m in rem_head:
+        h_by_n.setdefault(m["name"], []).append(m)
+    for name, bs in b_by_n.items():
+        hs = h_by_n.get(name, [])
+        if len(bs) == 1 and len(hs) == 1:
+            base_to_head[id(bs[0])] = hs[0]
+            head_to_base[id(hs[0])] = bs[0]
+    return base_to_head, head_to_base
+
+
+def contract_triggers(project, tree, base, changes, java_files, ctx):
+    """risk-contract: a change to what was already in the base - a controller method, a request or response type of
+    the web package, a column of an existing table - and each mapped route whose controller or mapping disappeared
+    between the base and the current tree (including untracked files). @JsonProperty is found in scan_java."""
+    found = []
+    base_tree = Tree(project, base)
+    changed_or_old = set(changes) | {project.rel(old) for _, _, old in changes.values() if old}
+    base_java = {}
+    for rel in base_tree.files():
+        if not rel.endswith(".java"):
+            continue
+        if rel in java_files and rel not in changed_or_old:
+            base_java[rel] = java_files[rel]
+        else:
+            before = base_tree.read(rel)
+            if before is not None:
+                base_java[rel] = JavaFile(before)
+    base_ctx = {"controller": composed(base_java.values(), CONTROLLER),
+                "mapping": composed(base_java.values(), MAPPING)}
+    web_packages = ({jf.package for jf in java_files.values()
+                     if any(not t["annotation_type"] and ctx["controller"].search(t["header"]) for t in jf.types)}
+                    | {jf.package for jf in base_java.values()
+                       if any(not t["annotation_type"] and base_ctx["controller"].search(t["header"]) for t in jf.types)})
+    head_controllers, head_routes = set(), {}
+    for jf in java_files.values():
+        for t in jf.types:
+            if not t["annotation_type"] and ctx["controller"].search(t["header"]):
+                head_controllers.add(t["binary"])
+                mapped = [m for m in jf.methods if m["type"] is t and ctx["mapping"].search(m.get("header", ""))]
+                head_routes.setdefault(t["binary"], []).extend(mapped)
+    removed_controller_types, removed_routes = set(), set()
+    for base_rel, bf in sorted(base_java.items()):
+        for t in bf.types:
+            if t["annotation_type"] or not base_ctx["controller"].search(t["header"]):
+                continue
+            base_mapped = [m for m in bf.methods if m["type"] is t and base_ctx["mapping"].search(m.get("header", ""))]
+            if not base_mapped:
+                continue
+            if t["binary"] not in head_controllers:
+                removed_controller_types.add((base_rel, t["binary"]))
+                for m in base_mapped:
+                    found.append(trigger("risk-contract", base_rel, m["hline"],
+                                         f"маршрут удалён: {t['simple']}#{m['name']}", DECL))
+            else:
+                b2h, _ = match_methods(base_mapped, head_routes.get(t["binary"], ()))
+                for m in base_mapped:
+                    if id(m) not in b2h:
+                        removed_routes.add((base_rel, t["binary"], (m["hline"], m["cline"])))
+                        found.append(trigger("risk-contract", base_rel, m["hline"],
+                                             f"маршрут удалён: {t['simple']}#{m['name']}", DECL))
+    for rel, (added, deleted, old) in sorted(changes.items()):
+        jf = java_files.get(rel)
+        if jf is None:
+            continue
+        if jf.package not in web_packages:
+            continue
+        base_rel = project.rel(old) if old else rel
+        bf = base_java.get(base_rel)
+        if bf is None:
+            continue
+        old_types = {t["binary"] for t in bf.types}
+        new_types = {t["binary"]: t for t in jf.types}
+        bf_by_type, jf_by_type = {}, {}
+        for bm in bf.methods:
+            if bm["name"] != "<lambda>":
+                bf_by_type.setdefault(bm["type"]["binary"], []).append(bm)
+        for jm in jf.methods:
+            if jm["name"] != "<lambda>":
+                jf_by_type.setdefault(jm["type"]["binary"], []).append(jm)
+        base_to_head, head_to_base = {}, {}
+        for binary, b_list in bf_by_type.items():
+            h_list = jf_by_type.get(binary)
+            if h_list:
+                b2h, h2b = match_methods(b_list, h_list)
+                base_to_head.update(b2h)
+                head_to_base.update(h2b)
+        places = [(line, jf.method_at(line), jf.type_at(line)) for line in sorted(added)
+                  if line <= len(jf.masked_lines) and jf.masked_lines[line - 1].strip()]
+        for old_line, at_line in deleted:
+            if old_line <= len(bf.masked_lines) and bf.masked_lines[old_line - 1].strip():
+                om, ot = bf.method_at(old_line), bf.type_at(old_line)
+                if ot is not None and (base_rel, ot["binary"]) in removed_controller_types:
+                    continue
+                if om is not None and (base_rel, om["type"]["binary"], (om["hline"], om["cline"])) in removed_routes:
+                    continue
+                places.append((at_line, base_to_head.get(id(om)) if om is not None else None,
+                               new_types.get(ot["binary"]) if ot is not None else None))
+        seen = set()
+        for line, m, t in sorted(places, key=lambda p: p[0]):
+            if m is not None and m["name"] != "<lambda>":
+                if id(m) not in head_to_base:
+                    continue
+                key = ("m", m["type"]["binary"], (m["hline"], m["cline"]))
+                label = f"метод {m['type']['simple']}#{m['name']} был в базе"
+                kind, at = METHOD, m
+            else:
+                if t is None or t["binary"] not in old_types:
+                    continue
+                key = ("t", t["binary"])
+                label = f"{t['keyword']} {t['simple']} был в базе"
+                kind, at = DECL, None
+            if key not in seen:
+                seen.add(key)
+                found.append(trigger("risk-contract", rel, line, label, kind, at))
+    old_sql = [base_tree.read(r) or "" for r in base_tree.files() if r.endswith(".sql")]
+    old_tables = set(schema_columns(old_sql)) | {m.group(1).strip('"').split(".")[-1].lower() for text in old_sql
+                                                  for m in re.finditer(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
+                                                                       r"([\w.\"]+)", mask_sql(text), re.I)}
+    for rel, (added, deleted, _) in sorted(changes.items()):
+        if not rel.endswith(".sql"):
+            continue
+        text = tree.read(rel) or ""
+        sql = mask_sql(text)
+        starts = line_starts(text)
+        spans = []
+        for m in re.finditer(r"\b(?:CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?|ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?)"
+                             r"([\w.\"]+)", sql, re.I):
+            end = sql.find(";", m.end())
+            spans.append((bisect.bisect_right(starts, m.start()),
+                          bisect.bisect_right(starts, end if end >= 0 else len(sql)),
+                          m.group(1).strip('"').split(".")[-1].lower()))
+        seen = set()
+        for line in sorted(added | {at for _, at in deleted}):
+            for first, last, table in spans:
+                if first <= line <= last and table in old_tables and table not in seen:
+                    seen.add(table)
+                    found.append(trigger("risk-contract", rel, line, f"таблица {table} была в базе", SQL))
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ the map
+
+def build_map(project, base=None, head=None, everything=False):
+    """The triggers (sorted, deduplicated) and the probe scope of the build: everything, or the change since base."""
+    tree = Tree(project, head)
+    files = tree.files()
+    texts = {rel: tree.read(rel) for rel in files}
+    texts = {rel: text for rel, text in texts.items() if text is not None}
+    java_files = {rel: JavaFile(text) for rel, text in texts.items() if rel.endswith(".java")}
+    schema = [t for r, t in texts.items() if r.endswith(".sql")]
+    ctx = {"columns": schema_columns(schema), "keys": schema_keys(schema), "custom": project.custom_triggers(),
+           "request_types": request_body_types(java_files.values()),
+           "controller": composed(java_files.values(), CONTROLLER), "mapping": composed(java_files.values(), MAPPING)}
+    changes = None if everything else changed_lines(project, base, head)
+    triggers = []
+    for rel in files:
+        if rel not in texts or (changes is not None and rel not in changes):
+            continue
+        found = scan_java(rel, java_files[rel], ctx) if rel in java_files else scan_resource(rel, texts[rel], ctx)
+        mark_overloads(found)
+        if changes is not None:
+            touched = changes[rel][0] | {at for _, at in changes[rel][1]}
+            found = [t for t in found if t["line"] in changes[rel][0] or
+                     (t["kind"] == METHOD and any(t["decl"][0] <= n <= t["decl"][1] for n in touched)) or
+                     ("lines" in t and any(t["lines"][0] <= n <= t["lines"][1] for n in touched)) or
+                     ("spans" in t and any(a <= n <= b for a, b in t["spans"] for n in touched))]
+        triggers += found
+    if changes is not None:
+        triggers += contract_triggers(project, tree, base, changes, java_files, ctx)
+    mark_overloads(triggers)
+    for t in triggers:
+        t["text"] = line_text(texts.get(t["path"]), t["line"])
+    unique = {}
+    for t in triggers:
+        key = (t["class"], t["path"], t["line"], t["trigger"])
+        if key not in unique or (t.get("monotonic") is False and unique[key].get("monotonic")):
+            unique[key] = t
+    ordered = sorted(unique.values(), key=lambda t: (CLASS_ORDER[t["class"]], t["path"], t["line"], t["trigger"]))
+    off = project.off_classes()
+    switched_off = [{"class": cls, "reason": off[cls], "triggers": sum(1 for t in ordered if t["class"] == cls)}
+                    for cls in sorted(off, key=CLASS_ORDER.get)]
+    ordered = [t for t in ordered if t["class"] not in off]
+    scope = probe_scope(java_files, ctx, changes)
+    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
+
+
+def mark_overloads(found):
+    """Marks the triggers of each file whose method name, short signature or qualified signature other methods of the
+    same file share, each with a trigger of the same class: an ambiguous waiver closes none of them."""
+    by_method, by_short, by_qual, short_quals = {}, {}, {}, {}
+    for t in found:
+        if not t.get("signature") or "decl" not in t:
+            continue
+        decl = tuple(t["decl"])
+        cls, path = t["class"], t["path"]
+        by_method.setdefault((cls, path, t["method"]), set()).add(decl)
+        by_short.setdefault((cls, path, t["signature"]), set()).add(decl)
+        qsig = t.get("qualified_signature") or t["signature"]
+        by_qual.setdefault((cls, path, qsig), set()).add(decl)
+        short_quals.setdefault((cls, path, t["signature"]), set()).add(qsig)
+    ambiguous_idx = {}
+    for key, qsigs in short_quals.items():
+        if len(by_short[key]) <= 1:
+            continue
+        param_lists = [signature_params(q) for q in qsigs]
+        if param_lists:
+            cols = len(param_lists[0])
+            diff = [i for i in range(cols) if len({pl[i] for pl in param_lists if i < len(pl)}) > 1]
+            if diff:
+                ambiguous_idx[key] = diff
+    for t in found:
+        if not t.get("signature") or "decl" not in t:
+            continue
+        cls, path = t["class"], t["path"]
+        if len(by_method.get((cls, path, t["method"]), ())) > 1:
+            t["overloaded"] = True
+        short_key = (cls, path, t["signature"])
+        if len(by_short.get(short_key, ())) > 1:
+            t["ambiguous_short"] = True
+            if short_key in ambiguous_idx:
+                t["ambiguous_params"] = sorted(set(t.get("ambiguous_params", [])) | set(ambiguous_idx[short_key]))
+        qsig = t.get("qualified_signature") or t["signature"]
+        if len(by_qual.get((cls, path, qsig), ())) > 1:
+            t["ambiguous_qualified"] = True
+    return found
+
+
+def line_text(text, line):
+    """The line of a file with its blanks collapsed: what the baseline names a trigger by."""
+    lines = (text or "").split("\n")
+    return " ".join(lines[line - 1].split()) if 0 < line <= len(lines) else ""
+
+
+def probe_scope(java_files, ctx, changes):
+    """What riskProbes probes: controller methods and request body types whose declaration lines the diff touched."""
+    if changes is None:
+        return ["all"]
+    scope = set()
+    for rel, jf in java_files.items():
+        if rel not in changes:
+            continue
+        touched = changes[rel][0] | {at for _, at in changes[rel][1]}
+        hit = lambda a, b: any(a <= n <= b for n in touched)
+        for t in jf.types:
+            if t["simple"] in ctx["request_types"] and hit(t["hline"], t["cline"]):
+                scope.add(f"type {t['binary']}")
+            if t["annotation_type"] or not ctx["controller"].search(t["header"]):
+                continue
+            header_touched = hit(t["hline"], t["oline"])
+            for m in jf.methods:
+                if m["type"] is t and ctx["mapping"].search(m.get("header", "")) and (header_touched or
+                                                                                     hit(m["hline"], m["cline"])):
+                    scope.add(f"method {t['binary']}#{m['name']}")
+    return sorted(scope)
+
+
+APPLICATION = re.compile(annotation("SpringBootApplication"))
+DEFAULT_BUDGET_MS = 2000
+# the long number of the probe: more integer digits than MySQL's DECIMAL takes (65) and than any NUMERIC column of the
+# project, within Jackson's default limit of a number's length (StreamReadConstraints.DEFAULT_MAX_NUM_LEN, 1000)
+LONG_NUMBER_DIGITS = (66, 996)
+
+
+def long_number_digits(columns, java_files):
+    """Integer digits of the probe's long number: one more than the widest NUMERIC or DECIMAL column of the SQL files
+    and of @Column(precision = ...), at least 66."""
+    widest = [int(m.group(1)) for table in columns.values() for kind in table.values()
+              for m in [re.match(r"(?:NUMERIC|DECIMAL|NUMBER)\((\d+)", kind)] if m]
+    widest += [int(m.group(1)) for jf in java_files.values() for m in re.finditer(r"\bprecision\s*=\s*(\d+)", jf.masked)]
+    low, high = LONG_NUMBER_DIGITS
+    return min(max([low] + [w + 1 for w in widest]), high)
+
+
+def probe_settings(project, java_files, columns, scope):
+    """What riskProbes needs (gauntlet/risks.md, "Пробы"): the owner's switches and exclusions of
+    gauntlet/config/risks.properties, checked here once for every risk gate, and the application to start."""
+    risks = project.risks
+    switch, reason = risks.get("risk.probes", "").strip(), risks.get("risk.probes.reason", "").strip()
+    if switch not in ("", "on", "off"):
+        raise UsageError(f"risks.properties: risk.probes={switch}: off (with risk.probes.reason) or nothing")
+    if switch == "off" and not reason:
+        raise UsageError("risks.properties: risk.probes=off needs risk.probes.reason=<reason>")
+    budget = risks.get("risk.probe.budgetMs", str(DEFAULT_BUDGET_MS)).strip()
+    if not budget.isdigit() or int(budget) <= 0:
+        raise UsageError(f"risks.properties: risk.probe.budgetMs={budget}: a positive number of milliseconds")
+    excluded = []
+    for key in sorted(risks):
+        name = re.fullmatch(r"risk\.probe\.exclude\.(.+)", key)
+        if not name:
+            continue
+        m = re.fullmatch(r"([A-Za-z]+)\s+(\S+)\s*#\s*(\S.*)", risks[key].strip())
+        if not m:
+            raise UsageError(f"risks.properties: {key}: <METHOD> <path pattern> # <reason>")
+        excluded.append({"name": name.group(1), "method": m.group(1).upper(), "path": m.group(2),
+                         "reason": m.group(3).strip()})
+    applications = sorted(t["binary"] for jf in java_files.values() for t in jf.types if APPLICATION.search(t["header"]))
+    application = applications[0] if applications else None
+    package = risks.get("risk.probe.package", "").strip()
+    if not package and application:
+        package = application.rsplit(".", 1)[0] if "." in application else ""
+    return {"off": reason if switch == "off" else None, "budgetMs": int(budget), "exclude": excluded,
+            "application": application, "applications": applications, "package": package,
+            "base": risks.get("risk.probe.base", "").strip() or None, "scope": scope,
+            "digits": long_number_digits(columns, java_files)}
+
+
+def described(t):
+    return t["trigger"] + (f" — {t['note']}" if t.get("monotonic") is False else "")
+
+
+def markdown(triggers):
+    rows = ["| Класс | Место | Триггер |", "|---|---|---|"]
+    rows += [f"| `{t['class']}` | `{t['path']}:{t['line']}` | {described(t).replace('|', '/')} |" for t in triggers]
+    return "\n".join(rows)
+
+
+def write_json(path, payload):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------------------------------------ the census
+
+PASSED = "SUCCESSFUL"
+# where a waiver points in its file: a path (which may hold spaces, never : or #) and a line, a method, or a signature
+WAIVER_PATH = r"[^:#\s](?:[^:#]*[^:#\s])?"
+WAIVER_AT = r"[^\s#(]+(?:\([^()#]*\))?"
+WAIVER_LINE = re.compile(r"^(\S+)\s+(" + WAIVER_PATH + r"):(" + WAIVER_AT + r")\s*(?:#\s*(.*?))?\s*$")
+OVERLOADED = "перегруженный метод: укажите строку или сигнатуру"
+AMBIGUOUS_SIGNATURE = "одноимённые методы с одинаковой сигнатурой: укажите строку"
+UNCONFIRMED_QUALIFIER = "квалификатор типа в исходнике не установлен: укажите строку"
+
+
+def read_records(dirs):
+    """The tests riskTest and riskAcceptanceTest ran (gauntlet/risk/GauntletRiskListener.java): one dict per test."""
+    tests = []
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            if not name.endswith(".tsv"):
+                continue
+            with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+                for line in f.read().splitlines():
+                    parts = line.split("\t")
+                    if len(parts) >= 4:
+                        tests.append({"status": parts[0], "tags": set(t for t in parts[1].split(",") if t),
+                                      "source": parts[2], "name": parts[3]})
+    return tests
+
+
+def read_coverage(path):
+    """{source file under its package (com/example/Foo.java): {line: covered instructions}} of a JaCoCo XML report."""
+    import xml.etree.ElementTree as ElementTree
+    lines = {}
+    if not path or not os.path.isfile(path):
+        return lines
+    for _, package in ElementTree.iterparse(path):
+        if package.tag != "package":
+            continue
+        for source in package.iter("sourcefile"):
+            key = f"{package.get('name')}/{source.get('name')}".lstrip("/")
+            lines[key] = {int(ln.get("nr")): int(ln.get("ci") or 0) for ln in source.iter("line")}
+        package.clear()
+    return lines
+
+
+def read_waivers(path, project):
+    """The waiver lines of risk-waivers.txt: [{class, path, at, reason, line, file}]; a # line is a comment. A line
+    without a reason or with a class gauntlet/risks.md does not have is a usage error: the gate is red."""
+    if not path or not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return parse_waivers(f.read(), waivers_name(path, project), project)
+
+
+def parse_waivers(text, shown, project, strict=True):
+    """The waivers of the text of a waivers file; without strict a line that is not a valid waiver is skipped."""
+    waivers = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = WAIVER_LINE.match(line.strip())
+        problem = None
+        if not m:
+            problem = f"{shown}:{n}: not a waiver - <class> <path>:<line, method or signature> # <reason>"
+        elif not (m.group(4) or "").strip():
+            problem = (f"{shown}:{n}: a waiver needs its reason - <class> <path>:<line, method or signature> "
+                       f"# <reason>")
+        elif m.group(1) not in CLASS_ORDER:
+            problem = f"{shown}:{n}: {m.group(1)}: no such class in gauntlet/risks.md"
+        if problem:
+            if strict:
+                raise UsageError(problem)
+            continue
+        if "(" in m.group(3):
+            at, qual_at, sig_params = parse_waiver_signature(m.group(3))
+        else:
+            at, qual_at, sig_params = m.group(3), None, ()
+        waivers.append({"class": m.group(1), "path": build_relative(m.group(2), project), "at": at,
+                        "qualified_at": qual_at, "sig_params": sig_params,
+                        "reason": m.group(4).strip(), "line": n, "file": shown})
+    return waivers
+
+
+def build_relative(path, project):
+    """A path of a waiver or baseline entry relative to the build: ./ dropped, and the build directory of a monorepo
+    dropped only when it is a repository prefix (keeping src/main/... intact for module=src or module=src/main)."""
+    where = path[2:] if path.startswith("./") else path
+    if project.module and where.startswith(project.module + "/"):
+        rest = where[len(project.module) + 1:]
+        if not where.startswith((JAVA_ROOT, RESOURCES_ROOT)) or rest.startswith((JAVA_ROOT, RESOURCES_ROOT)):
+            where = rest
+    return where
+
+
+def waivers_name(path, project):
+    """The waivers file as the messages name it: relative to the build when it is inside."""
+    rel = os.path.relpath(os.path.abspath(path), project.dir)
+    return path if rel.startswith("..") else rel.replace(os.sep, "/")
+
+
+def signature_match_state(w, t):
+    """(matched, reason) for a signature waiver w against trigger t: reason is None, 'overload', 'line', or 'qualifier'
+    when the waiver names the trigger's method ambiguously or with a qualifier source cannot confirm."""
+    if w["at"] != t.get("signature"):
+        return False, None
+    w_params = w.get("sig_params", ())
+    t_params = signature_params(t.get("qualified_signature") or t.get("signature", ""))
+    if len(w_params) != len(t_params):
+        return False, None
+    ambiguous_pos = set(t.get("ambiguous_params", ()))
+    unqualified_at_ambiguous = False
+    unconfirmed_qualifier = False
+    for idx, ((_, w_raw), t_raw) in enumerate(zip(w_params, t_params)):
+        w_base, _ = split_type(w_raw)
+        t_base, _ = split_type(t_raw)
+        if "." in w_base:
+            if "." in t_base:
+                if w_raw != t_raw:
+                    return False, None
+            else:
+                w_pkg = w_base.rsplit(".", 1)[0]
+                possible = set(t.get("wildcard_packages", ())) | {"java.lang"}
+                if t.get("package"):
+                    possible.add(t["package"])
+                if t_base not in JAVA_PRIMITIVES and w_pkg in possible:
+                    unconfirmed_qualifier = True
+                else:
+                    return False, None
+        elif idx in ambiguous_pos:
+            unqualified_at_ambiguous = True
+    if t.get("ambiguous_qualified"):
+        return False, "line"
+    if unconfirmed_qualifier:
+        return False, "qualifier"
+    if unqualified_at_ambiguous:
+        return False, "overload"
+    return True, None
+
+
+def signature_matches(w, t):
+    """(matches_strictly, matches_ambiguously) for a signature waiver w against trigger t."""
+    matched, reason = signature_match_state(w, t)
+    return matched, reason is not None
+
+
+def covers(w, t):
+    """Whether the waiver names the trigger: its class, its path, and its line, the signature of its method, or the
+    name of its method when no other method of the name carries a trigger of the class."""
+    if w["class"] != t["class"] or w["path"] != t["path"]:
+        return False
+    if w["at"].isdigit():
+        return w["at"] == str(t["line"])
+    if "(" in w["at"]:
+        return signature_match_state(w, t)[0]
+    return w["at"] == t.get("method") and not t.get("overloaded")
+
+
+def names_an_overload(w, t):
+    """Whether the waiver names the trigger's method ambiguously or with an unconfirmed qualifier."""
+    if w["class"] != t["class"] or w["path"] != t["path"]:
+        return False
+    if "(" in w["at"]:
+        return signature_match_state(w, t)[1] is not None
+    return not w["at"].isdigit() and w["at"] == t.get("method") and bool(t.get("overloaded"))
+
+
+def signature_hint(t):
+    """The unambiguous target the census suggests for an overloaded trigger: line number or signature."""
+    if t.get("ambiguous_qualified"):
+        return str(t["line"])
+    if t.get("ambiguous_short"):
+        qsig = t.get("qualified_signature") or t["signature"]
+        params = signature_params(qsig)
+        if any("." not in split_type(params[i])[0] for i in t.get("ambiguous_params", ()) if i < len(params)):
+            return str(t["line"])
+        return qsig
+    return t["signature"]
+
+
+def qualifier_hint(t):
+    """The target the census suggests when a waiver qualifier cannot be confirmed from source."""
+    if t.get("ambiguous_short") or t.get("ambiguous_qualified"):
+        return str(t["line"])
+    return f"{t['line']} или {t['signature']}"
+
+
+def overload_note(t, waivers):
+    """The hint of an open trigger whose method a waiver names ambiguously or with an unconfirmed qualifier."""
+    w = next((w for w in waivers if names_an_overload(w, t)), None)
+    if w is None:
+        return ""
+    shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") else w["at"]
+    if "(" in w["at"] and signature_match_state(w, t)[1] == "qualifier":
+        return f"; отказ {shown_at} ({w['file']}:{w['line']}) не действует - {UNCONFIRMED_QUALIFIER} {qualifier_hint(t)}"
+    hint = signature_hint(t)
+    if hint.isdigit():
+        return f"; отказ {shown_at} ({w['file']}:{w['line']}) не действует - {AMBIGUOUS_SIGNATURE} {hint}"
+    if "(" in w["at"]:
+        return f"; отказ по сигнатуре {shown_at} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {hint}"
+    return f"; отказ по имени {w['at']} ({w['file']}:{w['line']}) не действует - {OVERLOADED} {hint}"
+
+
+def waived(t, waivers):
+    return next((w for w in waivers if covers(w, t)), None)
+
+
+def closures():
+    """{class: the closure of gauntlet/risks.md} - the hint of an open trigger."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "risks.md")
+    found = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return found
+    for cls, body in re.findall(r"(?ms)^## (risk-[a-z-]+) — [^\n]*\n(.*?)(?=^## |\Z)", text):
+        m = re.search(r"(?ms)^- Закрытие: (.*?)(?=^- |\Z)", body)
+        if m:
+            found[cls] = re.sub(r"\s+", " ", m.group(1)).strip()
+    return found
+
+
+def executed(t, coverage):
+    """Whether the risk-* run executed a Java trigger: its line, or - for a line without code of its own (a part of a
+    statement, an annotation, a header) and for a method trigger - any line of its method's body."""
+    lines = coverage.get(t["path"][len(JAVA_ROOT):], {})
+    if t["kind"] == JAVA and t["line"] in lines:
+        return lines[t["line"]] > 0
+    first, last = t.get("range", (t["line"], t["line"]))
+    return any(lines.get(n, 0) > 0 for n in range(first, last + 1))
+
+
+def judge(triggers, tests, coverage, waivers):
+    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason."""
+    passed = {}
+    for test in tests:
+        if test["status"] == PASSED:
+            for tag in sorted(test["tags"]):
+                passed.setdefault(tag, []).append(test["source"])
+    rows = []
+    for t in triggers:
+        w = waived(t, waivers)
+        by = sorted(set(passed.get(t["class"], [])))
+        if w is not None:
+            rows.append((t, "waiver", w["reason"]))
+            continue
+        if t.get("monotonic") is False:
+            reason = f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"
+        elif not by:
+            reason = f"нет прошедшего теста с меткой {t['class']}"
+        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):
+            reason = f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один тест с меткой risk-*"
+        else:
+            rows.append((t, "tests", ", ".join(f"`{s}`" for s in by[:3]) + (f" и ещё {len(by) - 3}" if len(by) > 3 else "")))
+            continue
+        rows.append((t, "open", reason + overload_note(t, waivers)))
+    return rows
+
+
+def census_table(rows):
+    out = ["| Класс | Триггер | Тесты или отказ | Статус |", "|---|---|---|---|"]
+    status = {"tests": "закрыт", "waiver": "отказ", "open": "не закрыт", "baseline": "долг (базовый список)"}
+    for t, verdict, detail in rows:
+        place = f"`{t['path']}:{t['line']}` {t['trigger'].replace('|', '/')}"
+        closed_by = {"open": "—", "baseline": f"`{detail}`"}.get(verdict, detail.replace("|", "/"))
+        mark = status[verdict] + (f": {detail}" if verdict == "open" else "")
+        out.append(f"| `{t['class']}` | {place} | {('отказ: ' if verdict == 'waiver' else '') + closed_by} | {mark} |")
+    return "\n".join(out)
+
+
+def print_off(tool, off):
+    for o in off:
+        print(f"{tool}: {o['class']} is off for the project (risk.{o['class']}.off in gauntlet/config/risks.properties) - "
+              f"{o['reason']}; {o['triggers']} trigger(s) not checked")
+
+
+def print_waivers(waivers, triggers):
+    """Each waiver the census used, then each one that waives no trigger of the map (a warning, not a failure)."""
+    for w in waivers:
+        matched = [t for t in triggers if covers(w, t)]
+        if matched:
+            shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") and any(
+                t.get("ambiguous_short") for t in matched) else w["at"]
+            print(f"riskCensus: waiver {w['class']} {w['path']}:{shown_at} # {w['reason']} ({w['file']}:{w['line']})")
+    for w in waivers:
+        if any(covers(w, t) for t in triggers):
+            continue
+        overloads, unconfirmed = [], []
+        for t in sorted(triggers, key=lambda t: t["line"]):
+            if names_an_overload(w, t):
+                if "(" in w["at"] and signature_match_state(w, t)[1] == "qualifier":
+                    h = qualifier_hint(t)
+                    if h not in unconfirmed:
+                        unconfirmed.append(h)
+                else:
+                    h = signature_hint(t)
+                    if h not in overloads:
+                        overloads.append(h)
+        shown_at = w["qualified_at"] if "(" in w["at"] and w.get("qualified_at") and w["qualified_at"] != w["at"] \
+            else w["at"]
+        if unconfirmed and not overloads:
+            hint = f"{UNCONFIRMED_QUALIFIER} - {', '.join(unconfirmed)}"
+        elif overloads and all(h.isdigit() for h in overloads):
+            hint = f"{AMBIGUOUS_SIGNATURE} - {', '.join(overloads)}"
+        elif overloads:
+            hint = f"{OVERLOADED} - {', '.join(overloads)}"
+        else:
+            hint = "remove the line or name the trigger's line, method or signature"
+        print(f"riskCensus: warning - {w['file']}:{w['line']} waives no trigger of the map ({w['class']} "
+              f"{w['path']}:{shown_at}): {hint}")
+
+
+def print_unchecked(triggers, census):
+    """{class: triggers} of the classes of the map the census does not check, each printed with its number."""
+    counts = {}
+    for t in triggers:
+        if t["class"] not in census:
+            counts[t["class"]] = counts.get(t["class"], 0) + 1
+    for cls in sorted(counts, key=CLASS_ORDER.get):
+        print(f"riskCensus: {cls} not checked - {counts[cls]} trigger(s) of the map go to the card and the reviewer "
+              f"(gauntlet/risks.md); risk.{cls}.census=on in gauntlet/config/risks.properties checks them")
+    return counts
+
+
+def outside_the_census(counts):
+    """The line of the census report that names the classes of the map the census does not check."""
+    if not counts:
+        return ""
+    items = ", ".join(f"`{cls}` — {counts[cls]}" for cls in sorted(counts, key=CLASS_ORDER.get))
+    return f"\nВне переписи (раздел «Риски» карточки и вердикт ревьюера): {items}.\n"
+
+
+def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, baseline=None):
+    """The census of the map; baseline - the owner's list of the old code's debt, read at scope=all only."""
+    waivers = read_waivers(args.waivers, project)
+    print_off("riskCensus", off)
+    unchecked = print_unchecked(triggers, census)
+    checked = [t for t in triggers if t["class"] in census]
+    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers) if checked else []
+    shown = project.baseline_name()
+    rows, stale = apply_baseline(rows, baseline or [], shown)
+    if args.all:
+        checked_classes = sorted(set(census) - {o["class"] for o in off}, key=CLASS_ORDER.get)
+        write_debt(debt_path(args, project), project, rows, checked_classes)
+    debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
+    note = "" if baseline is None else (f"\nБазовый список `{shown}`: записей — {len(baseline)}, открытых триггеров карты "
+                                        f"в нём — {debt}, закрыто или нет в коде — {len(stale)}.\n")
+    if not checked:
+        print_waivers(waivers, triggers)
+        if baseline is not None:
+            print_baseline(shown, project.prune_command(), baseline, rows, stale)
+        print(f"riskCensus: nothing to check ({where})")
+        empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
+        write_report(args.report, empty + outside_the_census(unchecked) + note)
+        return 0
+    table = census_table(rows)
+    print(table)
+    write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
+    print_waivers(waivers, triggers)
+    if baseline is not None:
+        print_baseline(shown, project.prune_command(), baseline, rows, stale)
+    triggers = checked
+    open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
+    if not open_rows:
+        closed = f"{len(triggers)} triggers" if baseline is None else f"{len(triggers) - debt} of {len(triggers)} triggers"
+        print(f"riskCensus: OK - {closed} in {len(classes)} classes closed, {by_waiver} by a waiver" +
+              (f", {debt} in the baseline {shown}" if baseline is not None else "") + f" ({where})")
+        return 0
+    hints = closures()
+    outside = "" if baseline is None else f", outside the baseline {shown}"
+    print(f"riskCensus: FAILED - {len(open_rows)} of {len(triggers)} triggers are not closed{outside} ({where}). Close "
+          f"each with a passing test tagged @Tag(\"<class>\") (a Gherkin scenario: @<class>) that executes the trigger, "
+          f"or with a waiver line <class> <path>:<line, method or signature> # <reason> in "
+          f"{args.waivers or 'risk-waivers.txt'}:")
+    for t, detail in open_rows:
+        hint = hints.get(t["class"])
+        print(f"  {t['class']} {t['path']}:{t['line']} {t['trigger']} - {detail}" +
+              (f"; закрытие (gauntlet/risks.md): {hint}" if hint else ""))
+    if args.all:
+        if not baseline:
+            print(f"riskCensus: the debt of the old code goes into the owner's baseline {shown}: "
+                  f"{project.baseline_command()} after {RUN_ALL} (gauntlet/risks.md)")
+        else:
+            print(f"riskCensus: triggers outside {shown} are new debt: close each with a tagged test or a waiver with a "
+                  f"reason; adding a trigger to the baseline is the owner's decision (gauntlet/risks.md)")
+    return 1
+
+
+def write_report(path, text):
+    if not path:
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+# ------------------------------------------------------------------------------------------------ the baseline
+
+BASELINE_SHAPES = ("three fields separated by a tab: <class> <path> <line text>, <class> <METHOD> <path pattern> or "
+                   "risk-infra-errors handler <controller class>")
+BASELINE_HEADER = """\
+# The baseline of the old code (gauntlet/risks.md): what riskCensus and riskProbes leave open in a run over all the
+# code. At scope=all both gates are red only outside it; at scope=changed it is not read: a changed line is a new
+# trigger. The owner writes it: python3 gauntlet/tools/risk_map.py --baseline after
+# ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue. An entry is three fields separated by a tab:
+#   <class> <path> <the trigger's line, blanks collapsed>   a trigger of riskCensus, without its line number
+#   <class> <METHOD> <path pattern>                          an endpoint of riskProbes
+#   risk-infra-errors handler <controller class>             the error handler probe of a controller
+# A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline-prune drops them
+# and --baseline writes the list anew.
+"""
+DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(.*)")
+# the second line of the debt riskCensus leaves: the classes checked in that run over all the code
+DEBT_CLASSES = re.compile(r"# classes=(.*)")
+# comment lines of riskProbes debt naming excluded routes / handlers or a skipped HandlerProbe
+DEBT_EXCLUDED = re.compile(r"# excluded=(.+)")
+DEBT_HANDLER_SKIPPED = re.compile(r"# handlerProbe=skipped(?:\s*-.*)?")
+# the second line of the debt riskProbes leaves when the kit skips the probe over all the code (risks.gradle)
+DEBT_SKIPPED = re.compile(r"# riskProbes skipped - (.+)")
+
+
+def baseline_entry(line, shown, project, build_rel=False):
+    """An entry of the baseline or of a debt file, three fields separated by a tab - a path may hold a blank:
+    ("trigger", (class, path, line text)) of riskCensus, or ("probe", "<class> <METHOD> <pattern>") and ("probe",
+    "<class> handler <controller class>") of riskProbes, the key the probe matches its findings by."""
+    parts = [part.strip() for part in line.split("\t")]
+    if len(parts) != 3 or not all(parts):
+        raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
+    cls, where, rest = parts
+    if cls not in CLASS_ORDER:
+        raise UsageError(f"{shown}: {cls}: no such class in gauntlet/risks.md")
+    if where in HTTP_METHODS or where == "handler":
+        if len(rest.split()) != 1:
+            raise UsageError(f"{shown}: not an entry - {BASELINE_SHAPES}")
+        return "probe", f"{cls} {where} {rest}"
+    path = where if build_rel else build_relative(where, project)
+    if not scanned(path):
+        raise UsageError(f"{shown}: {where}: not a file risk_map.py scans (src/main/java/**/*.java, "
+                         f"src/main/resources/**) - {BASELINE_SHAPES}")
+    return "trigger", (cls, path, " ".join(rest.split()))
+
+
+def entry_text(kind, key):
+    """An entry as the output shows it, its fields separated by a blank."""
+    return " ".join(key) if kind == "trigger" else key
+
+
+def entry_line(kind, key):
+    """An entry as a line of the baseline or of a debt file: its fields separated by a tab."""
+    return "\t".join(key if kind == "trigger" else key.split(" ", 2))
+
+
+def read_entries(path, shown, project, build_rel=False):
+    """The entries of a baseline file in its order: [{kind, key, line}]; a # line and a blank one are comments."""
+    entries = []
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f.read().splitlines(), 1):
+            if line.strip() and not line.lstrip().startswith("#"):
+                kind, key = baseline_entry(line, f"{shown}:{n}", project, build_rel=build_rel)
+                entries.append({"kind": kind, "key": key, "line": n})
+    return entries
+
+
+def read_baseline(project):
+    """The owner's baseline of the build, or None without the file."""
+    path = project.baseline_path()
+    return read_entries(path, project.baseline_name(), project) if os.path.isfile(path) else None
+
+
+def apply_baseline(rows, entries, shown):
+    """The open rows of the census whose trigger the baseline names (class, path and line text; an entry names one
+    trigger) become debt of the old code; the trigger entries left name a trigger that is closed or gone."""
+    left = {}
+    for e in entries:
+        if e["kind"] == "trigger":
+            left.setdefault(e["key"], []).append(e)
+    judged = []
+    for t, verdict, detail in rows:
+        names = left.get((t["class"], t["path"], t["text"])) if verdict == "open" else None
+        if names:
+            judged.append((t, "baseline", f"{shown}:{names.pop(0)['line']}"))
+        else:
+            judged.append((t, verdict, detail))
+    return judged, sorted((e for found in left.values() for e in found), key=lambda e: e["line"])
+
+
+def print_baseline(shown, command, entries, rows, stale):
+    """The size of the baseline and each trigger entry that names no open trigger of the map; command - the owner's
+    command that drops closed or gone entries."""
+    probes = sum(1 for e in entries if e["kind"] == "probe")
+    debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
+    print(f"riskCensus: baseline {shown} - {len(entries)} entries ({len(entries) - probes} triggers, {probes} of "
+          f"riskProbes): {debt} open triggers of the map in it, {len(stale)} closed or gone")
+    for e in stale:
+        print(f"riskCensus: warning - {shown}:{e['line']} names no open trigger of the map ({entry_text(e['kind'], e['key'])})"
+              f": closed or gone - the owner drops closed entries with {command}")
+
+
+def head_of(project):
+    sha = git(project.root, "rev-parse", "--verify", "--quiet", "HEAD", check=False)
+    return sha.strip() if sha else "none"
+
+
+def debt_path(args, project):
+    """Where riskCensus over all the code leaves its open triggers: next to its report, else build/gauntlet/risk."""
+    if args.report:
+        return os.path.join(os.path.dirname(os.path.abspath(args.report)), DEBT)
+    return os.path.join(project.dir, "build", "gauntlet", "risk", DEBT)
+
+
+def write_debt(path, project, rows, classes=None):
+    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune."""
+    lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
+    if classes is not None:
+        lines.append(f"# classes={','.join(sorted(classes, key=CLASS_ORDER.get))}")
+    lines += [entry_line("trigger", (t["class"], t["path"], t["text"])) for t, verdict, _ in rows
+              if verdict in ("open", "baseline")]
+    write_report(path, "".join(line + "\n" for line in lines))
+
+
+def read_debt(path, project, head):
+    """The entries of a debt file of a run over all the code at this HEAD of this build."""
+    shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
+    with open(path, encoding="utf-8") as f:
+        first = (f.readline() or "").rstrip("\r\n")
+    m = DEBT_HEADER.fullmatch(first)
+    if not m or m.group(2) != "all" or m.group(4) != project.module:
+        raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
+    if m.group(3) != head:
+        raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
+    return read_entries(path, shown, project, build_rel=True)
+
+
+def debt_gate(path):
+    """The gate that wrote a debt file, riskCensus or riskProbes: its first line, which read_debt checked."""
+    with open(path, encoding="utf-8") as f:
+        return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(1)
+
+
+def debt_classes(path, shown):
+    """The set of classes checked by the riskCensus run that left this debt, or None if the header has none."""
+    with open(path, encoding="utf-8") as f:
+        f.readline()
+        second = (f.readline() or "").rstrip("\r\n")
+    m = DEBT_CLASSES.fullmatch(second)
+    if not m:
+        return None
+    names = [c.strip() for c in m.group(1).split(",") if c.strip()]
+    unknown = [c for c in names if c not in CLASS_ORDER]
+    if unknown:
+        raise UsageError(f"{shown}: unknown class in # classes=: {', '.join(unknown)}")
+    return set(names)
+
+
+def debt_skipped(path):
+    """Why the kit skipped riskProbes in the run over all the code that left this debt, or None: its second line."""
+    with open(path, encoding="utf-8") as f:
+        f.readline()
+        m = DEBT_SKIPPED.fullmatch((f.readline() or "").strip())
+    return m.group(1) if m else None
+
+
+def probe_unchecked(path):
+    """(excluded_units, handler_skipped) read from comment metadata of a riskProbes debt file."""
+    units, handler_skipped = set(), False
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines()[1:]:
+            stripped = line.rstrip("\r\n")
+            if not stripped.startswith("#"):
+                continue
+            m = DEBT_EXCLUDED.fullmatch(stripped)
+            if m:
+                units.add(m.group(1).strip())
+            elif DEBT_HANDLER_SKIPPED.fullmatch(stripped):
+                handler_skipped = True
+    return units, handler_skipped
+
+
+def current_probe_exclusions(project):
+    """The route units ('METHOD /path') currently excluded in project.risks (risk.probe.exclude.*)."""
+    units = set()
+    for key in sorted(project.risks):
+        if not re.fullmatch(r"risk\.probe\.exclude\.(.+)", key):
+            continue
+        m = re.fullmatch(r"([A-Za-z]+)\s+(\S+)\s*#\s*(\S.*)", project.risks[key].strip())
+        if m:
+            units.add(f"{m.group(1).upper()} {m.group(2)}")
+    return units
+
+
+def leading_comments(path, project):
+    """The comment lines at the top of the owner's file, kept when --baseline writes it anew; a new file gets the
+    header, whose command names the module of a monorepo build."""
+    header = BASELINE_HEADER.replace("python3 gauntlet/tools/risk_map.py --baseline", project.baseline_command(), 1)
+    if not os.path.isfile(path):
+        return header
+    kept = []
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            if line.strip() and not line.lstrip().startswith("#"):
+                break
+            kept.append(line)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "".join(line + "\n" for line in kept) if kept else header
+
+
+def owner_debt(args, project, head, effect):
+    """The entries of the debt files of a run over all the code at this HEAD - build/gauntlet/risk/risk-debt.txt of
+    riskCensus, which must be there, and build/gauntlet/risk/probe/report/risk-debt.txt of riskProbes, or --debt FILE -
+    with the gates whose findings they hold, the classes checked by riskCensus, and excluded/unchecked riskProbes units."""
+    risk = os.path.join(project.dir, "build", "gauntlet", "risk")
+    files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
+    entries, gates, saved_classes, missing_classes = [], set(), None, None
+    excluded_units, handler_skipped = set(), False
+    for i, path in enumerate(files):
+        if os.path.isfile(path):
+            shown = os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/")
+            entries += read_debt(path, project, head)
+            skipped = debt_skipped(path)
+            if skipped:
+                print(f"risk_map: riskProbes skipped over all the code at this HEAD - {skipped}: {effect}")
+            else:
+                gate = debt_gate(path)
+                gates.add(gate)
+                if gate == "riskCensus":
+                    cls = debt_classes(path, shown)
+                    if cls is None:
+                        missing_classes = missing_classes or shown
+                    else:
+                        saved_classes = cls if saved_classes is None else (saved_classes | cls)
+                elif gate == "riskProbes":
+                    units, h_skip = probe_unchecked(path)
+                    excluded_units |= units
+                    handler_skipped = handler_skipped or h_skip
+        elif args.debt or i == 0:
+            raise UsageError(f"{path}: no such file - {RUN_ALL} first")
+        else:
+            print(f"risk_map: warning - no {os.path.relpath(path, project.dir)}: riskProbes did not run over all the "
+                  f"code at this HEAD (left out of the run or failed before the probe) - {effect}")
+    return entries, gates, (None if missing_classes else saved_classes), missing_classes, excluded_units, handler_skipped
+
+
+def run_baseline(args, project):
+    """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
+    head = head_of(project)
+    entries, _, _, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
+    lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
+                   key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
+    target = project.baseline_path()
+    text = leading_comments(target, project) + "".join(line + "\n" for line in lines)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(target + ".tmp", target)
+    probes = sum(1 for e in entries if e["kind"] == "probe")
+    print(f"risk_map: baseline {project.baseline_name()} - {len(lines)} entries: {len(lines) - probes} triggers of "
+          f"riskCensus, {probes} of riskProbes (head {head[:12]})")
+    return 0
+
+
+def run_baseline_prune(args, project):
+    """--baseline-prune: the owner's list without the entries that a run over all the code at the current HEAD closed
+    - by a tagged test or a waiver - or no longer has in the map. It adds no entry and keeps every other line of the
+    file. A trigger entry is judged when the saved census run checked its class, an entry of riskProbes when the probe
+    ran over all the code at this HEAD and did not exclude or skip it: the others stay."""
+    target, shown = project.baseline_path(), project.baseline_name()
+    if not os.path.isfile(target):
+        raise UsageError(f"{shown}: no such file - the owner writes it with {project.baseline_command()}")
+    head = head_of(project)
+    debt, gates, saved_classes, missing_classes, excluded_units, handler_skipped = owner_debt(
+        args, project, head, "the entries of riskProbes stay"
+    )
+    if "riskCensus" not in gates:
+        raise UsageError(f"--debt: no debt of riskCensus over all the code at this HEAD - {RUN_ALL} first")
+    if saved_classes is None:
+        raise UsageError(f"{missing_classes}: missing checked classes (# classes=...) - {RUN_ALL} first")
+    census = saved_classes & (project.census_classes() - set(project.off_classes()))
+    excluded_units = excluded_units | current_probe_exclusions(project)
+    still_open = collections.Counter((e["kind"], e["key"]) for e in debt)
+    entries = read_entries(target, shown, project)
+    dropped, unchecked, kept_probes = [], set(), set()
+    for e in entries:
+        key = (e["kind"], e["key"])
+        if e["kind"] == "trigger" and e["key"][0] not in census:
+            unchecked.add(e["key"][0])
+        elif e["kind"] == "probe" and "riskProbes" not in gates:
+            continue
+        elif e["kind"] == "probe" and (
+            e["key"].split(" ", 1)[1] in excluded_units
+            or (handler_skipped and e["key"].split(" ", 1)[1].startswith("handler "))
+        ):
+            kept_probes.add(e["key"].split(" ", 1)[1])
+        elif still_open[key]:
+            still_open[key] -= 1
+        else:
+            dropped.append(e)
+    for e in dropped:
+        print(f"risk_map: drops {shown}:{e['line']} ({entry_text(e['kind'], e['key'])}) - closed or gone")
+    if unchecked:
+        print(f"risk_map: the entries of {', '.join(sorted(unchecked, key=CLASS_ORDER.get))} stay - the census does "
+              f"not check the class")
+    if kept_probes:
+        print(f"risk_map: the entries of {', '.join(sorted(kept_probes))} stay - excluded or not probed in riskProbes")
+    if dropped:
+        lines = {e["line"] for e in dropped}
+        with open(target, encoding="utf-8", newline="") as f:
+            kept = [line for n, line in enumerate(f.read().splitlines(keepends=True), 1) if n not in lines]
+        with open(target + ".tmp", "w", encoding="utf-8", newline="") as f:
+            f.write("".join(kept))
+        os.replace(target + ".tmp", target)
+    print(f"risk_map: baseline {shown} - {len(dropped)} entries dropped, {len(entries) - len(dropped)} kept "
+          f"(head {head[:12]})")
+    return 0
+
+
+# ------------------------------------------------------------------------------------------------ the metric
+
+JUNIT_TAG = re.compile(r'@Tag\s*\(\s*(?:value\s*=\s*)?"(risk-[a-z-]+)"\s*\)')
+GHERKIN_TAG = re.compile(r"(?<!\S)@(risk-[a-z-]+)(?!\S)")
+TESTS_ROOT = "src/test/"
+FEATURES_ROOT = "src/acceptanceTest/"
+METRIC_LABEL = "Закрыто до ревью, по меткам и отказам"
+
+
+def commit_of_root(root, rev, option):
+    sha = git(root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}", check=False)
+    if not sha:
+        raise UsageError(f"{option} {rev}: no such commit")
+    return sha.strip()
+
+
+def commit_of(project, rev, option):
+    return commit_of_root(project.root, rev, option)
+
+
+def is_ancestor(project, older, newer):
+    return subprocess.run(["git", "-C", project.root, "merge-base", "--is-ancestor", older, newer],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def tags_at(project, commit):
+    """{class: [test files]} at the commit: @Tag("risk-…") outside comments in the Java of src/test and the @risk-…
+    tag lines of the features of src/acceptanceTest - what riskTest and riskAcceptanceTest select."""
+    roots = [project.repo_path(TESTS_ROOT.rstrip("/")), project.repo_path(FEATURES_ROOT.rstrip("/"))]
+    out = git(project.root, "ls-tree", "-r", "-z", "--name-only", commit, "--", *roots) or ""
+    tree, found = Tree(project, commit), {}
+    for rel in sorted(project.rel(path) for path in out.split("\0") if path):
+        text = tree.read(rel) or ""
+        if rel.startswith(TESTS_ROOT) and rel.endswith(".java"):
+            code, _ = mask_java(text)
+            tags = {m.group(1) for m in JUNIT_TAG.finditer(text) if code[m.start()] == "@"}
+        elif rel.startswith(FEATURES_ROOT) and rel.endswith(".feature"):
+            tags = {tag for line in text.splitlines() if line.lstrip().startswith("@")
+                    for tag in GHERKIN_TAG.findall(line)}
+        else:
+            continue
+        for tag in sorted(tags & set(CLASS_ORDER)):
+            found.setdefault(tag, []).append(rel)
+    return found
+
+
+REJECTED_LINE = re.compile(r"^(\S+)\s+(" + WAIVER_PATH + r"):(" + WAIVER_AT + r")$")
+
+
+def rejected_waivers(values, project):
+    """--rejected "<class> <path>:<line, method or signature>": [(class, path)] of the waivers the reviewer
+    rejected."""
+    rejected = []
+    for value in values or []:
+        m = REJECTED_LINE.match(value.strip())
+        if not m or m.group(1) not in CLASS_ORDER:
+            raise UsageError(f"--rejected {value!r}: <class> <path>:<line, method or signature>, a class of "
+                             f"gauntlet/risks.md")
+        rejected.append((m.group(1), build_relative(m.group(2), project)))
+    return rejected
+
+
+def lexical_repo_path(path, root):
+    """Map path to a POSIX path relative to git root without following symlinks inside root (ancestors above root
+    may be symlinks, e.g. /tmp -> /private/tmp). Returns None if path lies outside root."""
+    abspath = os.path.abspath(path)
+    drive, rest = os.path.splitdrive(abspath)
+    parts = [p for p in rest.replace("\\", "/").split("/") if p]
+    prefix = drive + os.sep
+    if os.path.realpath(prefix) == root:
+        rel_parts = parts
+    else:
+        rel_parts = None
+        cur = prefix
+        for idx, part in enumerate(parts):
+            cur = os.path.join(cur, part)
+            if os.path.realpath(cur) == root:
+                rel_parts = parts[idx + 1:]
+                break
+    if not rel_parts:
+        return None
+    norm = posixpath.normpath("/".join(rel_parts))
+    if norm in (".", "..") or norm.startswith("../") or norm.startswith("/"):
+        return None
+    return norm
+
+
+def read_git_file_following_links(root, commit, repo_rel, max_links=40):
+    """Read a regular file from a git commit, following tracked symlinks (mode 120000) strictly inside the repository."""
+    path = posixpath.normpath(repo_rel)
+    if not path or path in (".", "..") or path.startswith("../") or path.startswith("/"):
+        return None
+    links = 0
+    while True:
+        segments = path.split("/")
+        restarted = False
+        for i in range(len(segments)):
+            prefix = "/".join(segments[:i + 1])
+            out = git(root, "ls-tree", "-z", commit, "--", prefix, check=False)
+            if not out:
+                return None
+            entry = None
+            for record in out.split("\0"):
+                if not record or "\t" not in record:
+                    continue
+                meta, name = record.split("\t", 1)
+                if name == prefix:
+                    entry = meta.split()
+                    break
+            if not entry or len(entry) != 3:
+                return None
+            mode, obj_type, oid = entry
+            if mode == "120000":
+                links += 1
+                if links > max_links:
+                    return None
+                target = git(root, "cat-file", "blob", oid, check=False)
+                if not target:
+                    return None
+                target_slashed = target.replace("\\", "/")
+                if os.path.isabs(target) or os.path.isabs(target_slashed) or re.match(r"^[A-Za-z]:", target):
+                    return None
+                parent = "/".join(segments[:i])
+                rest = segments[i + 1:]
+                joined = posixpath.join(parent, target_slashed, *rest) if parent else posixpath.join(target_slashed,
+                                                                                                     *rest)
+                path = posixpath.normpath(joined)
+                if not path or path in (".", "..") or path.startswith("../") or path.startswith("/"):
+                    return None
+                restarted = True
+                break
+            if i < len(segments) - 1:
+                if obj_type != "tree":
+                    return None
+            else:
+                if obj_type != "blob":
+                    return None
+                raw = git(root, "cat-file", "blob", oid, check=False)
+                return None if raw is None else raw.replace("\r\n", "\n")
+        if not restarted:
+            return None
+
+
+def resolve_metric_waivers(args, project, waivers_setting):
+    """(repo_rel or None, shown) of the waivers file to read from --first: resolved lexically inside the repository."""
+    if args.waivers:
+        rel = lexical_repo_path(args.waivers, project.root)
+        if not rel:
+            return None, args.waivers
+        shown = project.rel(rel) if (not project.module or rel.startswith(project.module + "/")) else rel
+        return rel, shown
+    setting = (waivers_setting or "risk-waivers.txt").strip()
+    slashed = setting.replace("\\", "/")
+    if not slashed or os.path.isabs(setting) or os.path.isabs(slashed) or re.match(r"^[A-Za-z]:", setting):
+        return None, setting or "risk-waivers.txt"
+    norm = posixpath.normpath(posixpath.join(project.module or ".", slashed))
+    if norm in (".", "..") or norm.startswith("../") or norm.startswith("/"):
+        return None, setting
+    shown = project.rel(norm) if (not project.module or norm.startswith(project.module + "/")) else norm
+    return norm, shown
+
+
+def run_metric(args):
+    cwd = os.path.abspath(os.getcwd())
+    top = git(cwd, "rev-parse", "--show-toplevel", check=False)
+    if top is None:
+        raise UsageError("not inside a git repository")
+    root = os.path.realpath(top.strip())
+    head = commit_of_root(root, args.head or "HEAD", "--head")
+    project = writes_under_build(args, Project(args.module, cwd=cwd, commit=head))
+    if not args.first:
+        raise UsageError("--metric needs --first <the head of the branch at its first push>")
+    rejected = rejected_waivers(args.rejected, project)
+    first = commit_of(project, args.first, "--first")
+    waivers_setting = project.at(first).settings.get("risk.waivers")
+    ref = args.base or project.settings.get("baseRef") or "origin/main"
+    base = merge_base(project, ref, head)
+    if not is_ancestor(project, first, head):
+        raise UsageError(f"--first {args.first}: not an ancestor of --head {args.head or 'HEAD'}")
+    if not is_ancestor(project, base, first):
+        raise UsageError(f"--first {args.first}: the merge base {base[:12]} with {ref} is not its ancestor")
+    triggers, _, _, off = build_map(project, base=base, head=head)
+    print_off("risk_map", off)
+    print(f"risk_map: metric - the map of {base[:12]}..{head[:12]} against the first push {first[:12]}")
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    if not classes:
+        print(f"{METRIC_LABEL}: карта рисков пуста.")
+        return 0
+    tags = tags_at(project, first)
+    repo_rel, shown = resolve_metric_waivers(args, project, waivers_setting)
+    text = read_git_file_following_links(project.root, first, repo_rel) if repo_rel else None
+    at_first = parse_waivers(text or "", shown, project, strict=False)
+    closed = 0
+    for cls in classes:
+        paths = {t["path"] for t in triggers if t["class"] == cls}
+        waivers = [w for w in at_first if w["class"] == cls and w["path"] in paths]
+        kept = [w for w in waivers if (w["class"], w["path"]) not in rejected]
+        if tags.get(cls):
+            closed += 1
+            print(f"  {cls} closed - tagged tests: {', '.join(tags[cls][:3])}" +
+                  (f" and {len(tags[cls]) - 3} more" if len(tags[cls]) > 3 else ""))
+        elif kept:
+            closed += 1
+            w = kept[0]
+            print(f"  {cls} closed - a waiver: {cls} {w['path']}:{w['at']} # {w['reason']} ({shown}:{w['line']})")
+        elif waivers:
+            print(f"  {cls} open - the reviewer rejected its waiver ({cls} {waivers[0]['path']}:{waivers[0]['at']})")
+        else:
+            print(f"  {cls} open - no test tagged {cls} and no waiver of its triggers at the first push")
+    share = (closed * 100 + len(classes) // 2) // len(classes)
+    print(f"{METRIC_LABEL}: {closed} из {len(classes)} классов карты ({share} %).")
+    return 0
+
+
+def run_map(args, project):
+    census = project.census_classes()
+    baseline = read_baseline(project) if args.all else None
+    base = None
+    if not args.all:
+        ref = args.base or project.settings.get("baseRef") or "origin/main"
+        base = merge_base(project, ref)
+    triggers, scope, probe, off = build_map(project, base=base, everything=args.all)
+    where = "all the code" if args.all else f"changed since {base[:12]}"
+    probe["baseline"] = [{"entry": e["key"], "line": e["line"]} for e in baseline or [] if e["kind"] == "probe"]
+    probe["baselineFile"] = project.baseline_name() if baseline is not None else None
+    probe["baselineCommand"] = project.prune_command() if baseline is not None else None
+    out = args.out or os.path.join(project.dir, "build", "gauntlet", "risk-map.json")
+    write_json(out, {"base": base, "scope": "all" if args.all else "changed", "where": where, "module": project.module,
+                     "head": head_of(project), "triggers": triggers, "probe": probe, "off": off})
+    if args.declarations:
+        os.makedirs(os.path.dirname(os.path.abspath(args.declarations)), exist_ok=True)
+        with open(args.declarations, "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(line + "\n" for line in scope))
+    if args.census:
+        return run_census(args, project, triggers, where, off, census, baseline)
+    print_off("risk_map", off)
+    if not triggers:
+        print(f"risk_map: nothing to check ({where})")
+        return 0
+    print(markdown(triggers))
+    classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
+    print(f"risk_map: {len(triggers)} triggers in {len(classes)} classes ({where}): {', '.join(classes)}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False)
+    ap.add_argument("--base", help="the ref the change is measured from (default: baseRef of gauntlet.properties)")
+    ap.add_argument("--all", action="store_true", help="all the code instead of the change")
+    ap.add_argument("--module", help="the build directory under the repository root (default: the current one)")
+    ap.add_argument("--out", help="where the JSON map goes (default: build/gauntlet/risk-map.json of the build)")
+    ap.add_argument("--declarations", help="where the probe scope goes (riskProbes)")
+    ap.add_argument("--census", action="store_true", help="riskCensus: judge the map against the risk-* tests run")
+    ap.add_argument("--results", action="append", help="--census: a directory of the risk-* test records (repeatable)")
+    ap.add_argument("--coverage", help="--census: the JaCoCo XML report of the risk-* tests run")
+    ap.add_argument("--waivers", help="--census: the waivers file (risk.waivers of gauntlet.properties)")
+    ap.add_argument("--report", help="--census: where the census table goes (Markdown, for the PR description)")
+    ap.add_argument("--metric", action="store_true", help="the share of the classes of the final map closed at the "
+                    "first push, by tags and waivers")
+    ap.add_argument("--first", help="--metric: the head of the branch at its first push")
+    ap.add_argument("--head", help="--metric: the final head (default: HEAD)")
+    ap.add_argument("--rejected", action="append", help="--metric: a waiver the reviewer rejected, "
+                    "\"<class> <path>:<line, method or signature>\" (repeatable)")
+    ap.add_argument("--baseline", action="store_true", help="the owner writes gauntlet/config/risk-baseline.txt from "
+                    "the debt of a run over all the code at HEAD")
+    ap.add_argument("--baseline-prune", action="store_true", help="the owner drops the entries of the baseline that "
+                    "the run over all the code at HEAD closed or no longer has; it adds none")
+    ap.add_argument("--debt", action="append", help="--baseline, --baseline-prune: a debt file of riskCensus or "
+                    "riskProbes (repeatable; default: both of build/gauntlet/risk)")
+    args = ap.parse_args(argv)
+    try:
+        return run(args)
+    except NoBuild as e:
+        print(f"risk_map: {e.explain(sys.argv[1:] if argv is None else argv)}", file=sys.stderr)
+        return 2
+    except UsageError as e:
+        print(f"risk_map: {e}", file=sys.stderr)
+        return 2
+
+
+def run(args):
+    """The mode the options name."""
+    if args.all and args.base:
+        raise UsageError("--all and --base exclude each other")
+    if args.baseline and (args.all or args.base or args.census or args.metric):
+        raise UsageError("--baseline writes the list from the debt files of a run over all the code: without --all, "
+                         "--base, --census and --metric")
+    if args.baseline_prune and (args.baseline or args.all or args.base or args.census or args.metric):
+        raise UsageError("--baseline-prune judges the list by the debt files of a run over all the code: without "
+                         "--baseline, --all, --base, --census and --metric")
+    if args.debt and not (args.baseline or args.baseline_prune):
+        raise UsageError("--debt goes with --baseline or --baseline-prune")
+    if args.baseline:
+        return run_baseline(args, writes_under_build(args, Project(args.module)))
+    if args.baseline_prune:
+        return run_baseline_prune(args, writes_under_build(args, Project(args.module)))
+    if args.metric and (args.all or args.census):
+        raise UsageError("--metric judges the change of a branch: without --all and --census")
+    if not args.metric and (args.first or args.head or args.rejected):
+        raise UsageError("--first, --head and --rejected go with --metric")
+    if args.metric:
+        return run_metric(args)
+    return run_map(args, writes_under_build(args, Project(args.module)))
+
+
+WRITTEN = ("out", "report", "declarations")
+
+
+def writes_under_build(args, project):
+    """The project, once --out, --report and --declarations lie under build/ of the build: the path as the system
+    resolves it, links included, so that no option of the script rewrites a file of the kit, of the owner or of an
+    agent (gauntlet/config/, .claude/). build/ is meant literally - the risk gates refuse a build whose Gradle
+    buildDirectory is another one."""
+    build = os.path.join(os.path.realpath(project.dir), "build")
+    shown = os.path.relpath(build, project.root).replace(os.sep, "/")
+    for option in WRITTEN:
+        path = getattr(args, option)
+        if not path:
+            continue
+        real = os.path.realpath(path)
+        if not real.startswith(build + os.sep):
+            link = "" if real == os.path.abspath(path) else f", which leads to {real}"
+            raise UsageError(f"--{option} {path}{link}: outside {shown}/ of the build - the script writes under build/ "
+                             f"only (gauntlet/risks.md, \"Ограничения\")")
+    return project
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/risk_map.py =====
 
 ===== BEGIN FILE gauntlet/tools/symbol_map.py =====
 #!/usr/bin/env python3

@@ -198,7 +198,7 @@ class GreenExitWithoutTheGates(HookCase):
                 r = p.stop(first=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(f"gauntlet: Gradle finished gauntletFast without running {task} - no", r.stderr)
-                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 14)
+                self.assertEqual(len(gate.gate_tasks("gauntletFast")), 19)
 
     def test_the_acceptance_tests_the_hook_leaves_out_for_a_pending_spec(self):
         p = self.project()
@@ -206,7 +206,9 @@ class GreenExitWithoutTheGates(HookCase):
         r = p.stop(first=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("-x acceptanceTest -x acceptanceCheck", kit.read(p.path("gradle-calls")))
-        self.assertIn("Acceptance tests were left out", json.loads(r.stdout)["systemMessage"])
+        # the risk census judges the tagged scenarios too, and those of a pending spec have no glue yet (5.1.0)
+        self.assertIn("-x riskAcceptanceTest -x riskCoverage -x riskCensus", kit.read(p.path("gradle-calls")))
+        self.assertIn("Acceptance tests were left out, and the risk census with them", json.loads(r.stdout)["systemMessage"])
 
     def test_a_committed_spec_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
         # Step 3 -> Step 4: while the spec is an uncommitted draft, Stop exits 0 without running Gradle; once the human
@@ -1203,6 +1205,73 @@ class LoggedGreenStamp(StampCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("-Pgauntlet.lockWaitSeconds=1500", self.calls(p)[-1])
 
+
+
+class RiskWaiversAreAnInput(StampCase):
+    """5.1.0, contract 18.2: a waiver closes a trigger of riskCensus, so the Stop hook watches the waivers file of each
+    guarded build like a test input - risk.waivers of the build, risk-waivers.txt of the build directory by default,
+    and when it is missing too. Creating, editing or deleting it changes the fingerprint: the green run of the tree
+    before is not taken, and the Stop hook runs the gate again."""
+
+    WAIVER = "risk-time src/main/java/x/Order.java:1 # the stamp only labels a log line\n"
+
+    def verify(self, p, module):
+        log = os.path.join(self.tmp.name, f"gauntletFast-{module or 'root'}.log")      # the log of self.logged
+        args = ["--verify-green", "gauntletFast", "--log", log]
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean["PYTHONDONTWRITEBYTECODE"] = "1"
+        return subprocess.run([sys.executable, "-B", os.path.join(p.root, "gauntlet", "hooks", "stop_gate.py"), *args],
+                              cwd=p.path(""), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=clean)
+
+    def assert_the_gate_ran(self, p, before):
+        self.assertIn("gauntletFast", [call.split()[0] for call in self.calls(p)[before:]], self.calls(p))
+
+    def assert_each_change_of_the_waivers_runs_the_gate(self, p, waivers, module=None):
+        for change, edit in (("created", lambda: kit.write(waivers, self.WAIVER)),
+                             ("edited", lambda: kit.write(waivers, self.WAIVER.replace("log line", "trace line"))),
+                             ("deleted", lambda: os.remove(waivers))):
+            with self.subTest(waivers=change):
+                self.assertEqual(self.logged(p, "gauntletFast", module=module).returncode, 0)
+                r = self.verify(p, module)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                edit()
+                r = self.verify(p, module)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)        # the green run before is not taken
+                before = len(self.calls(p))
+                r = p.stop(first=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assert_the_gate_ran(p, before)                             # the Stop hook runs it again
+
+    def test_the_waivers_of_the_build_at_the_root(self):
+        p = self.project()
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"))
+
+    def test_the_waivers_of_a_module_and_its_own_risk_waivers(self):
+        p = self.project(module="core")
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("risk-waivers.txt"), module="core")
+        # risk.waivers of the module's settings names another file: that one is the input, the default is not
+        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"), "risk.waivers=config/waivers.txt\n")
+        self.assert_each_change_of_the_waivers_runs_the_gate(p, p.path("config/waivers.txt"), module="core")
+        self.assertEqual(self.logged(p, "gauntletFast", module="core").returncode, 0)
+        kit.write(p.path("risk-waivers.txt"), self.WAIVER)
+        r = self.verify(p, "core")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_waivers_file_outside_the_module_directory_is_the_input_of_that_module(self):
+        p = Project(self.tmp.name, module="core")
+        p.gradlew(green_gradlew(":"))
+        kit.write(os.path.join(p.root, "gauntlet/config/core/gauntlet.properties"),
+                  "risk.waivers=../shared-waivers.txt\n")
+        p.git("add", "-A")
+        p.git("-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "shared waivers")
+        p.hook({"session_id": "s2", "hook_event_name": "SessionStart"}, "--record-start")
+        # the only change of the session: the shared file the module reads
+        kit.write(os.path.join(p.root, "shared-waivers.txt"), self.WAIVER)
+        before = len(self.calls(p))
+        r = p.hook({"session_id": "s2", "hook_event_name": "Stop", "stop_hook_active": False},
+                   "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "60")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assert_the_gate_ran(p, before)
 
 
 def project_gradlew():
@@ -2206,6 +2275,22 @@ class DefaultLogAndWriteFailure(StampCase):
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 1)
         self.assertEqual(self.cli_logged(p, "--run-logged", "gauntletFast", XDG_RUNTIME_DIR=xdg).returncode, 0)
         self.assertEqual(self.cli_logged(p, "--verify-green", "gauntletFast", "--log", missing_log, XDG_RUNTIME_DIR=xdg).returncode, 0)
+
+    def test_the_findings_of_the_risk_gates_reach_the_digest(self):
+        # 5.1.0: riskCensus and riskProbes print their verdict and one indented line per open trigger or finding; the
+        # Gradle failure report after them pushed both out of the last lines the digest kept
+        gate = kit.stop_gate()
+        lines = ["riskCensus: FAILED - 1 of 2 triggers are not closed (changed since abcdef123456). Close each ...",
+                 "  risk-time src/main/java/com/example/Stamps.java:11 Instant.now() - нет прошедшего теста с меткой risk-time",
+                 "riskProbes: FAILED - 1 finding(s) in 1 endpoint(s), 14 request(s) (changed since abcdef123456):",
+                 "  risk-storage POST /api/plans price=a number of 66 integer digits - 500 JdbcSQLDataException",
+                 "riskProbes: RiskProbeFixtures in use"]
+        filler = "\n".join(f"  report line {i}" for i in range(40))
+        raw = "> Task :riskCensus FAILED\n" + "\n".join(lines) + f"\n{filler}\nBUILD FAILED in 9s\n"
+        digest = gate.summarize(raw).split("--- end of the Gradle output ---")[0]
+        for line in lines:
+            self.assertIn(line, digest)
+        self.assertNotIn("report line 0", digest)
 
     def test_empty_scope_line_appears_in_brief_summaries_alongside_skipped_by_the_kit(self):
         gate = kit.stop_gate()

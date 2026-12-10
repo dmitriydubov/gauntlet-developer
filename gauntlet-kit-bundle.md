@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (307485 байт)
+- `gauntlet/hooks/guard.py` (307524 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
@@ -13731,7 +13731,7 @@ def frozen_reason(rel):
             f"changes an approved spec (on GitHub, or in a session with GAUNTLET_GUARD=off).")
 
 
-FEATURE_TOKEN = re.compile(r"[^\s'\"`;|&()<>=:,\]\[]*\.feature(?![\w-])", re.IGNORECASE)
+FEATURE_TOKEN = re.compile(r"[^\s'\"`;|&()<>=:,\]\[]+")
 
 
 def daily_new_feature_reason(rel):
@@ -13759,6 +13759,8 @@ def daily_new_feature_mention(text, cwd, ctx):
     """Refuse when text mentions a .feature path inside the project that does not exist yet (or cannot be resolved)."""
     for m in FEATURE_TOKEN.finditer(text or ""):
         token = m.group(0)
+        if not token.lower().endswith(".feature"):
+            continue
         if unresolvable(token) or not known(cwd):
             return daily_new_feature_reason(token)
         expanded = expand(token, cwd, ctx.project)

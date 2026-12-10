@@ -1605,6 +1605,32 @@ class AgyHooksTests(unittest.TestCase):
             finally:
                 p.git("worktree", "remove", "--force", wt)
 
+    def test_daily_double_extension_feature_md_allowed_while_real_feature_denied(self):
+        # 5.2.0, contract 16.4: daily new-.feature check compares the extension of the full filename so
+        # release.feature.md is allowed while x.feature (and unresolved ${DIR}/x.feature) is denied.
+        p = self.proj
+        for cmd in (
+            "touch release.feature.md",
+            "touch docs/release.feature.md",
+            "python3 -c \"open('release.feature.md', 'w').write('ok')\"",
+        ):
+            with self.subTest(allowed_cmd=cmd):
+                r = p.pre_tool("shared", "run_command", {"CommandLine": cmd, "Cwd": p.root})
+                self.assertEqual(r["decision"], "allow", f"double-extension file wrongly denied: {cmd} -> {r}")
+        r_wf = p.pre_tool("shared", "write_file", {"Path": p.path("release.feature.md")})
+        self.assertEqual(r_wf["decision"], "allow", r_wf)
+
+        for cmd in (
+            "touch x.feature",
+            'touch "${DIR}/x.feature"',
+            "python3 -c \"open('x.feature', 'w').write('Feature: x')\"",
+        ):
+            with self.subTest(denied_cmd=cmd):
+                r = p.pre_tool("shared", "run_command", {"CommandLine": cmd, "Cwd": p.root})
+                self.assertEqual(r["decision"], "deny", f"real new .feature should be denied: {cmd} -> {r}")
+                self.assertIn("gauntlet/RULES.md", r.get("reason", ""))
+                self.assertIn("Тесты вместо Gherkin", r.get("reason", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

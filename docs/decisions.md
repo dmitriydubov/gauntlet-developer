@@ -5811,6 +5811,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `actual_destination(path, cwd, project)` и параметр `actual` в `is_new_feature()` и `path_violation()`, передаваемый из
   `main()`, `write_violation()` и `daily_new_feature_mention()`. Тест —
   `test_daily_new_feature_checks_actual_destination_in_sibling_worktree` в `tests/test_agy_hooks.py`.
+- **5.2.13. Проверка полного расширения `.feature` в `guard.py` (ревью PR #36, п. 16.4).** Регулярное выражение
+  `FEATURE_TOKEN` завершало совпадение перед второй точкой (`(?![\w-])`), из-за чего `touch release.feature.md` и
+  инлайн-код с `release.feature.md` отклонялись как создание `release.feature`. Теперь `FEATURE_TOKEN` выделяет полное
+  слово без разделителей, а `daily_new_feature_mention()` проверяет `token.lower().endswith(".feature")`. Тест —
+  `test_daily_double_extension_feature_md_allowed_while_real_feature_denied` в `tests/test_agy_hooks.py`.
+
 
 
 

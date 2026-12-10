@@ -101,6 +101,9 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   (`is_new_feature()`) проверяет фактический путь назначения (`actual_destination()`), а не только `ctx.project`: правка
   существующего сценария в соседнем `git worktree` разрешена, а создание нового там отклоняется даже при наличии
   одноимённого файла в исходной копии.
+- **Ревью PR #36, п. 16.4 (`gauntlet/hooks/guard.py`):** `FEATURE_TOKEN` и `daily_new_feature_mention()` сравнивают
+  расширение полного имени файла (`token.lower().endswith(".feature")`), поэтому файлы с двойным расширением вроде
+  `release.feature.md` разрешены, а создание нового `x.feature` по-прежнему отклоняется.
 
 ### Размеры затронутых файлов бандла
 
@@ -121,7 +124,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
-| `gauntlet/hooks/guard.py` | 303652 | 307485 |
+| `gauntlet/hooks/guard.py` | 303652 | 307524 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
 | `gauntlet/install.sh` | 36019 | 36604 |

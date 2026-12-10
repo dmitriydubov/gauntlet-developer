@@ -365,6 +365,31 @@ class BundleContainer(unittest.TestCase):
         self.assertLessEqual(len(body.splitlines()), 50)
         self.assertNotIn("pr-body", kit.read(self.files["gauntlet/tools/report_check.py"]))
 
+    def test_daily_card_pr_body_and_readme_cover_agy(self):
+        # 5.2.0, contract item 6: task-card prompt/template name both Claude Code and agy; pr-body mentions
+        # mutationGate for agy within the 50-line cap; gauntlet/README.md section 1 covers daily work in agy.
+        prompt = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/prompts/task-card.md"]))
+        card = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/templates/task-card.md"]))
+        for name, text in (("prompts/task-card.md", prompt), ("templates/task-card.md", card)):
+            self.assertIn("Claude Code", text, name)
+            self.assertIn("`agy`", text, name)
+        body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        self.assertLessEqual(len(body.splitlines()), 50)
+        self.assertIn("`mutationGate`", body)
+        self.assertIn("`agy`", body)
+        guide = kit.read(self.files["gauntlet/README.md"])
+        section1 = re.sub(r"\s+", " ", guide.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in (
+            "Claude Code",
+            "`agy`",
+            "`--settings",
+            "из корня",
+            "модель и уровень — решение владельца",
+            "`mutationGate`",
+            "`gauntlet/adapters/antigravity/refactor.md`",
+        ):
+            self.assertIn(needle, section1)
+
     def test_readme_names_the_protection_on_github(self):
         # 5.0, contract item 7: in daily the guard is off, GitHub guards the owner's paths
         section = kit.read(self.files["gauntlet/README.md"]).split("## 5. ", 1)[1].split("\n## 6. ", 1)[0]

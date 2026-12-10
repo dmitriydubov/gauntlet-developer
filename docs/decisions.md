@@ -5742,5 +5742,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   чтобы карта рисков и `--metric` выполнялись в `daily` без лишних запросов подтверждения. Тесты —
   `test_settings_permissions_allows_risk_map_like_symbol_map` и
   `test_daily_process_six_steps_and_precedence_over_rules_md` в `tests/test_agy_hooks.py`.
+- **5.2.6. Карточка задачи, описание PR и раздел «Ежедневная работа» для `agy` (`contract.md`, п. 6).**
+  `gauntlet/prompts/task-card.md` и `gauntlet/templates/task-card.md` называют обоих исполнителей (Claude Code и `agy`),
+  сохраняя состав разделов шаблона. В `gauntlet/templates/pr-body.md` в строку локального гейта добавлено упоминание
+  `mutationGate` для `agy` без превышения потолка 50 строк. В разделе 1 `gauntlet/README.md` «Ежедневная работа»
+  описывает оба вендора (для `agy` — карточка старшей модели, запуск из корня копии с `--settings`, модель и уровень —
+  решение владельца, облегчённый guard, Stop, `mutationGate`, ожидание CI), а полный процесс перенесён в блок
+  `GAUNTLET_MODE=refactor` (`refactor.md`). Тест — `test_daily_card_pr_body_and_readme_cover_agy` в `tests/test_bundle.py`.
 
 

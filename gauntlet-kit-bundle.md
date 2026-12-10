@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (37854 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (220043 байт)
+- `gauntlet/README.md` (220880 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
@@ -126,7 +126,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/stop_gate.py` (118555 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
-- `gauntlet/prompts/task-card.md` (4486 байт)
+- `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
@@ -142,8 +142,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2072 байт)
-- `gauntlet/templates/task-card.md` (3888 байт)
+- `gauntlet/templates/pr-body.md` (2109 байт)
+- `gauntlet/templates/task-card.md` (4008 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
@@ -2314,14 +2314,19 @@ Claude Code (claude.ai/code). Вы — владелец требований, а
 
 ## 1. Как это выглядит для вас
 
-**Ежедневная работа** (облачная среда без `GAUNTLET_MODE`, режим `daily`):
+**Ежедневная работа** (режим `daily`, переменная `GAUNTLET_MODE` не задана — Claude Code и Google Antigravity `agy`):
 1. Пишете ТЗ старшей модели в облачной сессии с промптом `gauntlet/prompts/task-card.md`. Она читает репозиторий и
    документацию версий из сборки, задаёт нумерованные бизнес-вопросы, после ответов присылает карточку по
    `gauntlet/templates/task-card.md`: карта кода, класс риска, границы правок, критерии приёмки `AC-n` с видом
    теста. **Это ваше чтение: карточка, а не код.**
 2. Утверждённую карточку отправляете исполнителю в новой сессии первым сообщением: «Работай по `gauntlet/RULES.md`,
-   карточка ниже». Исполнитель пишет тест на каждый критерий и код по TDD, добивается зелёного
-   `./gradlew gauntletFast`, пушит ветку и открывает PR по `gauntlet/templates/pr-body.md`.
+   карточка ниже».
+   - **Claude Code:** облачная среда без `GAUNTLET_MODE`; исполнитель пишет тест на каждый критерий и код по TDD,
+     добивается зелёного `./gradlew gauntletFast`, пушит ветку и открывает PR по `gauntlet/templates/pr-body.md`.
+   - **Antigravity (`agy`):** сессия `agy` запускается из корня рабочей копии с `--settings <файл>` от
+     `agy_hooks.py settings --repo <копия>`; модель и уровень — решение владельца (`gauntlet/adapters/antigravity/README.md`).
+     В `daily` работают облегчённый guard, Stop на `gauntletFast`, `mutationGate` перед PR и ожидание CI
+     (`gh pr checks --watch`) с правкой красного в той же сессии.
 3. CI `gauntlet` повторяет гейты вне сессии, `gauntlet kit unchanged` краснеет, если PR меняет файлы набора и агентов,
    `CODEOWNERS` требует вашего ревью таких путей.
 4. Независимое ревью: модель другого вендора по `gauntlet/prompts/review.md` с PR и карточкой — таблица критериев,
@@ -2329,12 +2334,13 @@ Claude Code (claude.ai/code). Вы — владелец требований, а
    или `major`.
 5. Зелёный CI и «ПРИНЯТЬ» — нажимаете merge. **Это утверждение результата.**
 
-**Рефакторинг** (среда `<repo> refactor` с `GAUNTLET_MODE=refactor`): первое сообщение «выполни
-gauntlet/REFACTOR.md». Хуки, роли `hardener` и `reviewer` и процесс `gauntlet/PROCESS.md` работают как в 4.22; агент
-снимает долг по отчётам полного прогона пакет за пакетом, без смены поведения.
-
-**Antigravity** (`gauntlet/adapters/antigravity/`) работает по процессу 4.22: Gherkin-спецификация от `specifier`,
-ваше «да» сценариям в чате, заморозка хуком, `hardener`, `reviewer`, PR с отчётом.
+**Рефакторинг и полный процесс** (`GAUNTLET_MODE=refactor`):
+- **Claude Code** (среда `<repo> refactor` с `GAUNTLET_MODE=refactor`): первое сообщение «выполни
+  `gauntlet/REFACTOR.md`». Хуки, роли `hardener` и `reviewer` и процесс `gauntlet/PROCESS.md` работают как в 4.22; агент
+  снимает долг по отчётам полного прогона пакет за пакетом, без смены поведения.
+- **Antigravity** (`GAUNTLET_MODE=refactor agy`, `gauntlet/adapters/antigravity/refactor.md`): полный процесс по
+  процессу 4.22 — координатор, Gherkin-спецификация от `specifier`, ваше «да» сценариям в чате, заморозка хуком,
+  `hardener`, `reviewer`, PR с отчётом.
 
 Одна задача — одна сессия и одна ветка; следующую задачу начинайте новой сессией от основной ветки. Merge делаете
 только вы: агент пушит только в собственную ветку (так устроен GitHub-прокси облачных сессий), `gh pr merge`
@@ -27387,11 +27393,11 @@ NEXT
 # Карточка задачи: промпт старшей модели
 
 Промпт для старшей модели любого вендора в облачной сессии с доступом к репозиторию. Владелец вставляет его вместе с ТЗ.
-Результат — карточка задачи; она становится первым сообщением исполнителю и разделом описания PR.
+Результат — карточка задачи; она становится первым сообщением исполнителю (Claude Code или `agy`) и разделом описания PR.
 
 ---
 
-Ты готовишь карточку задачи для исполнителя. Код ты не пишешь.
+Ты готовишь карточку задачи для исполнителя (Claude Code или `agy`). Код ты не пишешь.
 
 ## Вход
 
@@ -30741,7 +30747,7 @@ public class CucumberSpringConfiguration {
 
 ## Гейты
 
-- Локально: `./gradlew gauntletFast` — <зелёный / красный>, <время>, коммит `<sha>`.
+- Локально: `./gradlew gauntletFast` (в `agy` также `mutationGate`) — <зелёный / красный>, <время>, коммит `<sha>`.
 - CI `gauntlet`: <ссылка на прогон> — <результат>.
 
 ## Риски
@@ -30784,6 +30790,8 @@ public class CucumberSpringConfiguration {
 
 ===== BEGIN FILE gauntlet/templates/task-card.md =====
 # Карточка задачи: <название>
+
+Первое сообщение сессии исполнителя — Claude Code или `agy` (режим `daily`).
 
 ## Задача
 

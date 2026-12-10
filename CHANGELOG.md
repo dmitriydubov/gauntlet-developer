@@ -52,12 +52,17 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   `10000`, `mutationGate` перед PR, `gh pr checks --watch` и правка красного в той же сессии, PR с метрикой
   `risk_map.py --metric`, ревью другим вендором). В `permissions.allow` шаблона `settings.permissions.json` добавлен
   `risk_map.py` в тех же трёх формах, что `symbol_map.py`.
+- **Карточка, описание PR и раздел «Ежедневная работа» для `agy` (`gauntlet/prompts/task-card.md`,
+  `gauntlet/templates/task-card.md`, `gauntlet/templates/pr-body.md`, `gauntlet/README.md`; контракт, п. 6):** промпт и
+  шаблон карточки называют обоих исполнителей (Claude Code и `agy`), шаблон `pr-body.md` упоминает `mutationGate` для
+  `agy` в пределах 50 строк, раздел 1 `gauntlet/README.md` описывает `daily` в `agy` (карточка старшей модели, запуск
+  `agy` из корня копии с `--settings`, модель и уровень — решение владельца) и `refactor` (`refactor.md`).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
 |---|---:|---:|
-| `gauntlet/README.md` | 220011 | 220043 |
+| `gauntlet/README.md` | 220011 | 220880 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 51142 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
@@ -70,6 +75,9 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 118555 |
+| `gauntlet/prompts/task-card.md` | 4486 | 4540 |
+| `gauntlet/templates/pr-body.md` | 2072 | 2109 |
+| `gauntlet/templates/task-card.md` | 3888 | 4008 |
 
 ## Ревизия 5.1.0 — 2026-12-08
 

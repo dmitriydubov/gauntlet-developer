@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12339 байт)
-- `gauntlet/hooks/stop_gate.py` (118555 байт)
+- `gauntlet/hooks/stop_gate.py` (119199 байт)
 - `gauntlet/install.sh` (36604 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -26668,16 +26668,29 @@ def test_inputs(props):
     return list(dict.fromkeys(p for p in entries if not p.startswith("/") and ".." not in p.split("/")))
 
 
+def module_features_dir(module, props):
+    """Configured acceptance.features directory of one build relative to the repository root (outside-repo ignored)."""
+    value = props.get("acceptance.features", "").strip() or DEFAULT_FEATURES
+    path = os.path.normpath(os.path.join(module, value)).replace(os.sep, "/").strip("/")
+    if not path or path == "." or os.path.isabs(path) or path == ".." or path.startswith("../"):
+        return None
+    return path
+
+
 def build_inputs(module, props):
     """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
-    read (INPUT_KEYS) and the waivers file of riskCensus - a waiver closes a trigger. A change to one, its creation or
-    its removal, is a code change. The waivers file is risk.waivers of the build's settings, relative to the build as
-    risks.gradle reads it (risk-waivers.txt when unset); a path outside the repository is no input here."""
+    read (INPUT_KEYS), the waivers file of riskCensus, and the configured acceptance.features directory (which may live
+    outside src/). A change to one, its creation or its removal, is a code change. The waivers file is risk.waivers of
+    the build's settings, relative to the build as risks.gradle reads it (risk-waivers.txt when unset); a path outside
+    the repository is no input here."""
     inputs = [under(module, p) for p in test_inputs(props)]
     waivers = os.path.normpath(os.path.join(module, props.get(WAIVERS_KEY, "").strip() or WAIVERS_DEFAULT))
     waivers = waivers.replace(os.sep, "/")
     if not os.path.isabs(waivers) and waivers != ".." and not waivers.startswith("../"):
         inputs.append(waivers)
+    fdir = module_features_dir(module, props)
+    if fdir:
+        inputs.append(fdir)
     return list(dict.fromkeys(inputs))
 
 
@@ -26725,8 +26738,9 @@ def affected_modules(changed):
     touched, shared = set(), False
     inputs = {m: build_inputs(m, module_properties(m)) for m in MODULES}
     for p in changed:
-        # a build input outside the module's directory (risk.waivers=../risk-waivers.txt) touches the builds that read it
-        touched.update(m for m in MODULES if p in inputs[m])
+        # a build input outside the module's directory (risk.waivers=../risk-waivers.txt or acceptance.features=../specs)
+        # touches the builds that read it
+        touched.update(m for m in MODULES if any(p == inp or p.startswith(inp + "/") for inp in inputs[m]))
         # Longest (most specific) prefix wins: with module=core,core/adapter a change inside core/adapter
         # belongs to the nested build, not the parent core - the first match depended on module order.
         # A root build listed beside modules ('.') owns what no module owns, except the gauntlet's own files.
@@ -26747,9 +26761,9 @@ def affected_modules(changed):
 
 def features_dirs():
     # as gauntlet.gradle reads it: an empty value is the default, "./src/.../features/" is "src/.../features"
-    value = properties().get("acceptance.features", "").strip() or DEFAULT_FEATURES
-    rel = os.path.normpath(value).replace(os.sep, "/").strip("/")
-    return [under(m, rel) for m in MODULES] if MODULES else [rel]
+    builds = MODULES if MODULES else ["."]
+    dirs = [module_features_dir(m, module_properties(m)) for m in builds]
+    return list(dict.fromkeys(d for d in dirs if d))
 
 
 def specs_pending_approval(features):

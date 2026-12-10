@@ -93,6 +93,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   запуска `selftest()` при любом `DIFF` или `MISSING`; исполняемые пробы `_check_pretool_wrapper()` в `verify` и
   `selftest` читают команды только из шаблонов `project/` и выполняют их в отдельном временном каталоге с доверенной
   копией адаптера и хуков, никогда не исполняя установленные файлы целевого репозитория.
+- **Ревью PR #36, п. 16.2 (`gauntlet/hooks/stop_gate.py`; P1):** настроенные каталоги `acceptance.features` каждой
+  охраняемой сборки (`module_features_dir()`) включены в `build_inputs()` (тем самым в снимок дерева `tree_fingerprint`,
+  список изменённых путей `changed_paths`, определение затронутых сборок `affected_modules` и ключ штампа зелёного
+  прогона `module_tree_fingerprint`) в обоих профилях без изменения поведения ожидания утверждения фич в `refactor`.
 
 ### Размеры затронутых файлов бандла
 
@@ -115,7 +119,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
 | `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
-| `gauntlet/hooks/stop_gate.py` | 118472 | 118555 |
+| `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
 | `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |
 | `gauntlet/templates/pr-body.md` | 2072 | 2109 |

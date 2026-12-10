@@ -5796,6 +5796,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `_check_pretool_wrapper()` читает команды только из доверенных шаблонов `project/` адаптера и выполняет краш- и живую
   пробы в отдельном временном каталоге с копией доверенных `hooks/`, `config/` и `adapters/antigravity/`. Тест —
   `test_verify_and_selftest_never_execute_installed_root_hooks` в `tests/test_agy_hooks.py`.
+- **5.2.11. Учёт настроенных каталогов `acceptance.features` вне `src/` в `stop_gate.py` (ревью PR #36, п. 16.2, P1).**
+  `WATCHED` охватывал `src`, файлы сборки и `gauntlet/`, но не каталог `acceptance.features` за пределами `src/` (например,
+  `acceptance.features=specs`), из-за чего правка `specs/order.feature` в `daily` не меняла отпечаток дерева и давала `{}`
+  вместо `continue`, а также не инвалидировала зелёный штамп `--run-logged`. Добавлена `module_features_dir(module, props)`,
+  подключённая в `build_inputs()` (следовательно, в `tree_fingerprint`, `changed_paths`, `uncommitted_paths`,
+  `module_tree_fingerprint` и `affected_modules` с проверкой префикса каталога) и `features_dirs()` для обеих раскладок и
+  обоих профилей (`daily` и `refactor`; ветка `specs_pending_approval` в `refactor` сохранена). Тест —
+  `test_stop_watches_custom_acceptance_features_dir_in_both_profiles_and_stamp_key` в `tests/test_agy_hooks.py`.
+
 
 
 

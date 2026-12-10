@@ -1492,6 +1492,85 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(r_iso.code, 0, r_iso)
             self.assertFalse(os.path.exists(marker_agy), "verify executed target repo's untrusted agy_hooks.py")
 
+    def test_stop_watches_custom_acceptance_features_dir_in_both_profiles_and_stamp_key(self):
+        # 5.2.0, contract 16.2 (P1): acceptance.features outside src/ (e.g. specs) must be part of the tree snapshot,
+        # changed_paths, affected_modules, and the green --run-logged stamp key in both daily and refactor profiles.
+        with tempfile.TemporaryDirectory() as tmp:
+            p = AgyProject(tmp)
+            kit.set_property(p.root, "acceptance.features", "specs")
+            spec_path = p.path("specs/order.feature")
+            kit.write(spec_path, "Feature: Order\n  Scenario: base\n    Given a cart\n")
+            red_flag = os.path.join(tmp, "make-red")
+            kit.write(red_flag, "1\n")
+            toggle_gradlew = (
+                "#!/usr/bin/env bash\n"
+                f'if [ -f {shlex.quote(red_flag)} ]; then echo "CRAP FAIL com.example.X#y"; exit 1; fi\n'
+                + green_gradlew().split("\n", 1)[1]
+            )
+            p.gradlew(toggle_gradlew)
+            p.git("add", "gauntlet/config/gauntlet.properties", "specs/order.feature", "gradlew")
+            p.git("commit", "-q", "-m", "add custom specs dir")
+
+            # 1. daily: SessionStart records snapshot, then ONLY specs/order.feature is edited -> Stop must continue
+            r_ss = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-daily-specs",
+                                              "cwd": p.root, "workspacePaths": [p.root]}, GAUNTLET_DOCKER="off")
+            self.assertEqual(r_ss.code, 0, r_ss)
+            kit.write(spec_path, "Feature: Order\n  Scenario: base\n    Given an updated cart\n")
+            r_stop = p.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3"],
+                            {"hookEventName": "Stop", "conversationId": "c-daily-specs",
+                             "cwd": p.root, "workspacePaths": [p.root], "executionNum": 0})
+            self.assertEqual(r_stop.code, 0, r_stop)
+            self.assertEqual(json.loads(r_stop.out).get("decision"), "continue",
+                             f"daily Stop skipped red gradle on specs/order.feature edit: {r_stop.out!r}")
+
+            # 2. refactor: SessionStart on clean tree, then uncommitted specs/order.feature waits for approval ({});
+            #    once committed (spec:), Stop must continue on red Gradle
+            p.git("checkout", "--", "specs/order.feature")
+            r_ss_ref = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-ref-specs",
+                                                  "cwd": p.root, "workspacePaths": [p.root]},
+                              GAUNTLET_MODE="refactor", GAUNTLET_DOCKER="off")
+            self.assertEqual(r_ss_ref.code, 0, r_ss_ref)
+            kit.write(spec_path, "Feature: Order\n  Scenario: base\n    Given a refactor draft cart\n")
+            r_pending = p.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3"],
+                               {"hookEventName": "Stop", "conversationId": "c-ref-specs",
+                                "cwd": p.root, "workspacePaths": [p.root], "executionNum": 0},
+                               GAUNTLET_MODE="refactor")
+            self.assertEqual(r_pending.code, 0, r_pending)
+            self.assertEqual(json.loads(r_pending.out), {},
+                             f"refactor pending spec draft should still wait for approval: {r_pending.out!r}")
+            p.git("add", "specs/order.feature")
+            p.git("commit", "-q", "-m", "spec: approve custom specs")
+            r_committed = p.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3"],
+                                 {"hookEventName": "Stop", "conversationId": "c-ref-specs",
+                                  "cwd": p.root, "workspacePaths": [p.root], "executionNum": 0},
+                                 GAUNTLET_MODE="refactor")
+            self.assertEqual(r_committed.code, 0, r_committed)
+            self.assertEqual(json.loads(r_committed.out).get("decision"), "continue",
+                             f"refactor Stop skipped red gradle after committing specs/order.feature: {r_committed.out!r}")
+
+            # 3. Green --run-logged stamp key includes specs/: reuse works unchanged, editing specs/ invalidates stamp
+            os.remove(red_flag)
+            r_ss_stamp = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-stamp",
+                                                    "cwd": p.root, "workspacePaths": [p.root]}, GAUNTLET_DOCKER="off")
+            self.assertEqual(r_ss_stamp.code, 0, r_ss_stamp)
+            kit.write(spec_path, "Feature: Order\n  Scenario: base\n    Given stamped cart\n")
+            r_log = kit.run([sys.executable, p.path("gauntlet/hooks/stop_gate.py"),
+                             "--run-logged", "gauntletFast"], cwd=p.root)
+            self.assertEqual(r_log.code, 0, r_log)
+            # Make gradlew fail via external flag (gradlew bytes untouched) -> green stamp still releases Stop ({})
+            kit.write(red_flag, "1\n")
+            r_reuse = p.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3"],
+                             {"hookEventName": "Stop", "conversationId": "c-stamp",
+                              "cwd": p.root, "workspacePaths": [p.root], "executionNum": 0})
+            self.assertEqual(json.loads(r_reuse.out), {}, f"green stamp should release Stop: {r_reuse.out!r}")
+            # Now edit ONLY specs/order.feature -> stamp MUST be invalidated and red Gradle MUST block Stop!
+            kit.write(spec_path, "Feature: Order\n  Scenario: base\n    Given invalidated cart\n")
+            r_inval = p.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3"],
+                             {"hookEventName": "Stop", "conversationId": "c-stamp",
+                              "cwd": p.root, "workspacePaths": [p.root], "executionNum": 0})
+            self.assertEqual(json.loads(r_inval.out).get("decision"), "continue",
+                             f"editing specs/order.feature failed to invalidate green stamp: {r_inval.out!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

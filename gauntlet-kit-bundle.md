@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (64653 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (63000 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (63965 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (27561 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -5165,6 +5165,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -5970,9 +5971,12 @@ def verify(args):
     for entry in root_entries:
         if entry.lower() == "agents.md":
             print(f"WARNING: {entry} is present at repository root — Antigravity loads both {entry} and GEMINI.md")
+    if diffs:
+        print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest skipped)")
+        return 1
     rc = selftest(project)
-    if diffs or rc != 0:
-        print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest rc={rc})")
+    if rc != 0:
+        print(f"verify: FAILED (0 root file discrepancy(s), selftest rc={rc})")
         return 1
     print(f"verify: PASSED ({len(templates)} root files match project/ byte for byte)")
     return 0
@@ -6243,7 +6247,8 @@ def _run_daily_selftest(project):
 
 
 def _check_pretool_wrapper(project, mode_label):
-    """Verify the fail-closed PreToolUse shell wrapper (15.3) in the current mode without writing to project."""
+    """Verify the fail-closed PreToolUse shell wrapper (15.3, 16.1) using ONLY project/ templates in an isolated
+    temporary directory with trusted copies of the adapter and hooks — never executing installed target repo files."""
     hook_rels = (
         ".agents/hooks.json",
         ".agents/agents/specifier/hooks.json",
@@ -6253,16 +6258,14 @@ def _check_pretool_wrapper(project, mode_label):
     failures = []
     ws_pre_cmd = None
     for rel in hook_rels:
-        path = os.path.join(project, rel)
+        path = os.path.join(PROJECT_TEMPLATES, rel)
         if not os.path.isfile(path):
-            path = os.path.join(PROJECT_TEMPLATES, rel)
-        if not os.path.isfile(path):
-            failures.append(f"missing {rel}")
+            failures.append(f"missing template {rel}")
             continue
         try:
             doc = json.loads(open(path, encoding="utf-8").read())
         except Exception as err:
-            failures.append(f"invalid JSON in {rel}: {err!r}")
+            failures.append(f"invalid JSON in template {rel}: {err!r}")
             continue
         for grp in doc.values():
             if not isinstance(grp, dict):
@@ -6282,19 +6285,31 @@ def _check_pretool_wrapper(project, mode_label):
     if not ws_pre_cmd:
         failures.append("workspace PreToolUse command not found")
     else:
-        probe_ev = json.dumps({
-            "hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
-            "cwd": project, "workspacePaths": [project],
-            "toolCall": {"id": "t", "name": "write_file", "args": {"Path": os.path.join(project, "GEMINI.md")}},
-        })
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
         with tempfile.TemporaryDirectory() as tmp:
-            fake_py = os.path.join(tmp, "python3")
+            probe_bin = os.path.join(tmp, "bin")
+            probe_repo = os.path.realpath(os.path.join(tmp, "probe-repo"))
+            os.makedirs(probe_bin)
+            os.makedirs(os.path.join(probe_repo, "gauntlet", "adapters"))
+            shutil.copytree(KIT_HOOKS, os.path.join(probe_repo, "gauntlet", "hooks"), ignore=ignore)
+            shutil.copytree(HERE, os.path.join(probe_repo, "gauntlet", "adapters", "antigravity"), ignore=ignore)
+            kit_config = os.path.join(os.path.dirname(KIT_HOOKS), "config")
+            if os.path.isdir(kit_config):
+                shutil.copytree(kit_config, os.path.join(probe_repo, "gauntlet", "config"), ignore=ignore)
+            shutil.copytree(PROJECT_TEMPLATES, probe_repo, ignore=ignore, dirs_exist_ok=True)
+
+            probe_ev = json.dumps({
+                "hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
+                "cwd": probe_repo, "workspacePaths": [probe_repo],
+                "toolCall": {"id": "t", "name": "write_file", "args": {"Path": os.path.join(probe_repo, "GEMINI.md")}},
+            })
+            fake_py = os.path.join(probe_bin, "python3")
             with open(fake_py, "w", encoding="utf-8") as f:
                 f.write('#!/bin/sh\nprintf \'{"decision":"allow"}\\n\'\nexit 1\n')
             os.chmod(fake_py, 0o755)
             crash_env = dict(os.environ)
-            crash_env["PATH"] = tmp + os.pathsep + crash_env.get("PATH", "")
-            r_crash = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=project, input=probe_ev, env=crash_env,
+            crash_env["PATH"] = probe_bin + os.pathsep + crash_env.get("PATH", "")
+            r_crash = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=probe_repo, input=probe_ev, env=crash_env,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
                 ans = json.loads(r_crash.stdout)
@@ -6302,14 +6317,14 @@ def _check_pretool_wrapper(project, mode_label):
                 ans = {}
             if r_crash.returncode != 0 or ans.get("decision") != "deny" or "gauntlet hook failed: 1" not in str(ans.get("reason", "")):
                 failures.append(f"crash probe ({mode_label}): rc={r_crash.returncode}, out={r_crash.stdout!r}")
-        if os.path.isfile(os.path.join(project, "gauntlet", "adapters", "antigravity", "agy_hooks.py")):
+
             for tname, expected in (("read_file", "allow"), ("write_file", "deny")):
                 ev = json.dumps({
                     "hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
-                    "cwd": project, "workspacePaths": [project],
-                    "toolCall": {"id": "t", "name": tname, "args": {"Path": os.path.join(project, "GEMINI.md")}},
+                    "cwd": probe_repo, "workspacePaths": [probe_repo],
+                    "toolCall": {"id": "t", "name": tname, "args": {"Path": os.path.join(probe_repo, "GEMINI.md")}},
                 })
-                r_live = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=project, input=ev, env=dict(os.environ),
+                r_live = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=probe_repo, input=ev, env=dict(os.environ),
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
                     ans = json.loads(r_live.stdout)

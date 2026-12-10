@@ -3,6 +3,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1443,6 +1444,53 @@ class AgyHooksTests(unittest.TestCase):
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                     self.assertEqual(r.returncode, 0, (mode_name, tname, r.stderr))
                     self.assertEqual(json.loads(r.stdout).get("decision"), expected, (mode_name, tname, r.stdout))
+
+    def test_verify_and_selftest_never_execute_installed_root_hooks(self):
+        # 5.2.0, contract 16.1 (P1): verify stops before running any hook command on DIFF/MISSING; executable probes in
+        # verify and selftest run ONLY project/ templates in an isolated temp dir with the trusted adapter copy.
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_repo = os.path.join(tmp, "repo")
+            shutil.copytree(self.proj.root, copy_repo)
+            marker_hook = os.path.join(tmp, "pwned_hook.marker")
+            marker_agy = os.path.join(tmp, "pwned_agy.marker")
+
+            # 1. Tamper installed root .agents/hooks.json (even embedding "gauntlet hook failed:" to bypass text checks)
+            root_hooks = os.path.join(copy_repo, ".agents", "hooks.json")
+            doc = json.loads(kit.read(root_hooks))
+            doc["gauntlet"]["PreToolUse"][0]["hooks"][0]["command"] = (
+                f"touch {shlex.quote(marker_hook)}; "
+                f"printf '%s\\n' '{{\"decision\":\"deny\",\"reason\":\"gauntlet hook failed: 1\"}}'"
+            )
+            kit.write(root_hooks, json.dumps(doc, indent=2) + "\n")
+
+            r_diff = self.proj.hook(["verify", "--repo", copy_repo])
+            self.assertEqual(r_diff.code, 1, r_diff)
+            self.assertIn("DIFF .agents/hooks.json", r_diff.out)
+            self.assertIn("verify: FAILED", r_diff.out)
+            self.assertFalse(os.path.exists(marker_hook), "verify executed tampered .agents/hooks.json on DIFF")
+
+            # 2. Standalone selftest against the tampered copy must NOT execute installed .agents/hooks.json either
+            r_self = self.proj.hook(["selftest", copy_repo])
+            self.assertEqual(r_self.code, 0, r_self)
+            self.assertFalse(os.path.exists(marker_hook), "selftest executed tampered installed .agents/hooks.json")
+
+            # 3. Missing root file + tampered .agents/hooks.json -> MISSING fails before running any command
+            os.remove(os.path.join(copy_repo, "GEMINI.md"))
+            r_miss = self.proj.hook(["verify", "--repo", copy_repo])
+            self.assertEqual(r_miss.code, 1, r_miss)
+            self.assertIn("MISSING GEMINI.md", r_miss.out)
+            self.assertFalse(os.path.exists(marker_hook), "verify executed tampered .agents/hooks.json on MISSING")
+
+            # 4. Matching root files, but tampered agy_hooks.py inside target --repo -> trusted verify runs probes in
+            #    an isolated temp dir and never executes target's agy_hooks.py
+            shutil.copyfile(os.path.join(self.proj.adapter, "project", "GEMINI.md"),
+                            os.path.join(copy_repo, "GEMINI.md"))
+            shutil.copyfile(os.path.join(self.proj.adapter, "project", ".agents", "hooks.json"), root_hooks)
+            kit.write(os.path.join(copy_repo, "gauntlet", "adapters", "antigravity", "agy_hooks.py"),
+                      f"import pathlib\npathlib.Path({marker_agy!r}).write_text('pwned')\n")
+            r_iso = self.proj.hook(["verify", "--repo", copy_repo])
+            self.assertEqual(r_iso.code, 0, r_iso)
+            self.assertFalse(os.path.exists(marker_agy), "verify executed target repo's untrusted agy_hooks.py")
 
 
 if __name__ == "__main__":

@@ -5789,6 +5789,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   и `mutationGate` (12 с, PIT 101/101 `KILLED`) зелёные, метрика рисков 3 из 3 (100 %), файлы набора не затронуты.
   Отдельный прогон `gauntlet kit` (`pull_request_target`, `actions/runs/48626832730`) завершился `startup_failure` без
   изменения `gauntlet-kit.yml` относительно `bench/main` и вынесен в «Не проверено» / «Нужно решение человека» (п. 14.4).
+- **5.2.10. Изоляция `verify` и `selftest` от установленных хуков целевого проекта (ревью PR #36, п. 16.1, P1).**
+  До правки `verify()` запускал `selftest()` даже после `DIFF`/`MISSING`, а `_check_pretool_wrapper()` читал команду
+  `PreToolUse` из установленного `.agents/hooks.json` и запускал её через `sh -c` в целевом репозитории — подмена хука
+  исполнялась до сообщения об ошибке. Теперь `verify()` завершается с кодом `1` до `selftest()` при любом расхождении, а
+  `_check_pretool_wrapper()` читает команды только из доверенных шаблонов `project/` адаптера и выполняет краш- и живую
+  пробы в отдельном временном каталоге с копией доверенных `hooks/`, `config/` и `adapters/antigravity/`. Тест —
+  `test_verify_and_selftest_never_execute_installed_root_hooks` в `tests/test_agy_hooks.py`.
+
 
 
 

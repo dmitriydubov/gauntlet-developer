@@ -89,6 +89,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   решений 5.2.0; в `coordinator.md` и `adapters/antigravity/README.md` команды координатора и `agy -p --agent` запускаются
   с `GAUNTLET_MODE=refactor`; обновлены шапка бандла, корневой `README.md`, `gauntlet/README.md`,
   `gauntlet-method-universal.md`, `tests/README.md` и `docs/decisions.md` (5.2.1–5.2.9).
+- **Ревью PR #36, п. 16.1 (`gauntlet/adapters/antigravity/agy_hooks.py`; P1):** `verify()` завершается отказом до
+  запуска `selftest()` при любом `DIFF` или `MISSING`; исполняемые пробы `_check_pretool_wrapper()` в `verify` и
+  `selftest` читают команды только из шаблонов `project/` и выполняют их в отдельном временном каталоге с доверенной
+  копией адаптера и хуков, никогда не исполняя установленные файлы целевого репозитория.
 
 ### Размеры затронутых файлов бандла
 
@@ -97,7 +101,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221585 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 64653 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63000 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63965 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27561 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |

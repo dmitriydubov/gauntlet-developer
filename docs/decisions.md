@@ -5724,5 +5724,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `gauntlet/RULES.md` («Тесты вместо Gherkin», без номера раздела), и отклоняет `turbo.py` и `VENDOR_CLIS` основному
   агенту тоже (ревью другого вендора в `daily` запускает владелец на PR). Тест —
   `test_daily_guard_profile_features_subagents_and_external_routes` в `tests/test_agy_hooks.py`.
+- **5.2.4. Stop-хук `agy` в `daily`: отказ от ролевых Stop-хуков и отключение `specs_pending_approval` (`contract.md`,
+  п. 4; одобрено владельцем).** В `daily` ролей нет, поэтому `agy_hooks.py stop --agent <роль>` сразу возвращает `{}`
+  без вызова `stop_gate.py` и Gradle. Для Stop рабочей копии в `daily` передаётся `profile="daily"`: в `stop_gate.py`
+  отключается ветка `specs_pending_approval` и `code_tree` считается по полному дереву (`tree`), а не без `features/`.
+  Причина: в `daily` нет этапа черновика и утверждения Gherkin в чате — незакоммиченная правка существующего `.feature`
+  является обычной правкой кода/регрессии и должна проверяться полным `gauntletFast` (включая `acceptanceTest` и
+  `riskCensus`), а не пропускаться как «ожидание утверждения спецификации». В `refactor` и Claude Code (`profile` не
+  `daily`) логика `stop_gate.py` не меняется. Тест — `test_daily_stop_gate_and_no_role_stop_hooks` в
+  `tests/test_agy_hooks.py`.
 
 

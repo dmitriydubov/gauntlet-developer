@@ -39,6 +39,12 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   выключены (правка существующего `.feature` разрешена даже после коммита `spec:`); создание нового `.feature`
   отклоняется с указанием `gauntlet/RULES.md` («Тесты вместо Gherkin»); сабагенты (`invoke_subagent`,
   `manage_subagents`, `send_message`) и внешние маршруты (`turbo.py`, `VENDOR_CLIS`) отклоняются и основному агенту.
+- **Stop-хук в `daily` и отключение `specs_pending_approval` в `daily` (`gauntlet/adapters/antigravity/agy_hooks.py`,
+  `gauntlet/hooks/stop_gate.py`; контракт, п. 4 и решение 5.2.4):** в `daily` Stop-хуки ролей (`--agent hardener`)
+  возвращают `{}` без запуска Gradle, а Stop рабочей копии передаёт `profile="daily"` в `stop_gate.py`: три попытки на
+  красном `gauntletFast`, на 4-й выпуск с `agy-last-stop.txt`, зачёт зелёного штампа `--run-logged`, без пропуска
+  `acceptanceTest`/`riskCensus` при правке существующего незакоммиченного `.feature` (в `daily` нет этапа утверждения
+  черновика Gherkin в чате). В `refactor` и Claude Code поведение `stop_gate.py` не меняется.
 
 ### Размеры затронутых файлов бандла
 
@@ -46,7 +52,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 |---|---:|---:|
 | `gauntlet/README.md` | 220011 | 220043 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 50994 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 51142 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
@@ -55,6 +61,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
+| `gauntlet/hooks/stop_gate.py` | 118472 | 118555 |
 
 ## Ревизия 5.1.0 — 2026-12-08
 

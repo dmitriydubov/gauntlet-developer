@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53926 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (50994 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (51142 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (27443 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12339 байт)
-- `gauntlet/hooks/stop_gate.py` (118472 байт)
+- `gauntlet/hooks/stop_gate.py` (118555 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4486 байт)
@@ -5681,6 +5681,10 @@ def stop(event, project, args):
     if "--agent" in args:
         at = args.index("--agent")
         args = args[:at] + args[at + 2:]
+    mode, _ = agy_mode()
+    daily = mode == "daily"
+    if daily and agent:
+        return {}
     exec_num = event.get("executionNum")
     cont = bool(
         event.get("continuationActive")
@@ -5689,6 +5693,8 @@ def stop(event, project, args):
     )
     kit_event = {"hook_event_name": "Stop", "session_id": event.get("conversationId") or "agy", "cwd": project,
                  "stop_hook_active": cont, "vendor": "agy"}
+    if daily:
+        kit_event["profile"] = "daily"
     if agent:
         # A role's own Stop hook (the hardener's mutationGate) is the kit's SubagentStop, with its own agent_id so
         # it never shares stop_gate.py's attempt counter or last-stop mark with the workspace Stop hook.
@@ -24471,8 +24477,9 @@ def gate(opts, event, state, session):
     changed = {p for p in changed if baseline.get(p) != file_hash(p)}
     if not changed:
         return 0
+    daily = event.get("profile") == "daily"
     features = features_dirs()
-    pending = specs_pending_approval(features)
+    pending = False if daily else specs_pending_approval(features)
     if pending and all(any(("/" + p).startswith("/" + f + "/") for f in features) for p in changed):
         return 0  # only an uncommitted spec draft changed: it waits for the human's approval, not for the gauntlet
     affected = affected_modules(changed)
@@ -24497,7 +24504,7 @@ def gate(opts, event, state, session):
     # (not pending), any unverified tree - including a spec committed in a single turn - must run the gate;
     # the last stop released a RED result - remind the agent, and re-run when it ran Gradle itself since
     # (newer test reports) unless a spec draft is waiting for the human, whose question goes first.
-    code_tree = tree_fingerprint(exclude=features)
+    code_tree = tree if daily else tree_fingerprint(exclude=features)
     state_tag = "pending" if pending else "approved"
     stop_mark = os.path.join(state, key + ".last-stop")
     last = read(stop_mark).split("|")

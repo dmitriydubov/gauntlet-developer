@@ -607,27 +607,118 @@ class AgyHooksTests(unittest.TestCase):
         kit.write(p.path("src/test/java/x/OrderTest.java"), "package x; class OrderTest {}\n")
         ws_args = ["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1700"]
         hd_args = ["stop", "--agent", "hardener", "--task", "mutationGate", "--max-attempts", "2", "--timeout", "3300"]
+        ref = {"GAUNTLET_MODE": "refactor"}
 
-        # Workspace Stop fails (attempt 1/3 for main)
+        # Workspace Stop fails (attempt 1/3 for main, refactor mode)
         r_ws = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
-                                "workspacePaths": [p.root], "continuationActive": False})
+                                "workspacePaths": [p.root], "continuationActive": False}, **ref)
         self.assertIn("attempt 1/3", json.loads(r_ws.out)["reason"])
 
         # Hardener Stop on the same conversationId starts at attempt 1/2 (not 2/2)
         r_h1 = p.hook(hd_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
-                                "workspacePaths": [p.root], "continuationActive": True})
+                                "workspacePaths": [p.root], "continuationActive": True}, **ref)
         self.assertIn("attempt 1/2", json.loads(r_h1.out)["reason"])
         r_h2 = p.hook(hd_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
-                                "workspacePaths": [p.root], "continuationActive": True})
+                                "workspacePaths": [p.root], "continuationActive": True}, **ref)
         self.assertIn("attempt 2/2", json.loads(r_h2.out)["reason"])
         r_h3 = p.hook(hd_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
-                                "workspacePaths": [p.root], "continuationActive": True})
+                                "workspacePaths": [p.root], "continuationActive": True}, **ref)
         self.assertEqual(json.loads(r_h3.out), {})
 
         # Workspace Stop is still at attempt 2/3, unaffected by hardener's exhausted counter
         r_ws2 = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
-                                 "workspacePaths": [p.root], "continuationActive": True})
+                                 "workspacePaths": [p.root], "continuationActive": True}, **ref)
         self.assertIn("attempt 2/3", json.loads(r_ws2.out)["reason"])
+
+    def test_daily_stop_gate_and_no_role_stop_hooks(self):
+        # 5.2.0, contract item 4 & decision 5.2.4:
+        #   - daily workspace Stop holds 3 attempts on red gauntletFast, releases on 4th with agy-last-stop.txt;
+        #   - green --run-logged stamp satisfies daily Stop without re-running Gradle;
+        #   - editing only an existing uncommitted .feature in daily runs full gauntletFast (no specs_pending_approval);
+        #   - role Stop hooks (--agent hardener) return {} without running Gradle in daily.
+        p = self.proj
+        ws_args = ["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "1700"]
+        hd_args = ["stop", "--agent", "hardener", "--task", "mutationGate", "--max-attempts", "2", "--timeout", "3300"]
+        release_note = p.path(".git/gauntlet-hook/agy-last-stop.txt")
+        calls_file = p.path("gradle-calls")
+
+        # 1. Role Stop hook (--agent hardener) does nothing in daily (both unset and explicit daily)
+        kit.write(p.path("src/test/java/x/OrderTest.java"), "package x; class OrderTest {}\n")
+        for label, extra_env in (("unset", {}), ("daily", {"GAUNTLET_MODE": "daily"})):
+            with self.subTest(role_stop_disabled=label):
+                if os.path.exists(calls_file):
+                    os.remove(calls_file)
+                r_hd = p.hook(hd_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                        "workspacePaths": [p.root], "continuationActive": False}, **extra_env)
+                self.assertEqual(r_hd.code, 0, r_hd)
+                self.assertEqual(json.loads(r_hd.out), {})
+                self.assertFalse(os.path.exists(calls_file), "hardener Stop must not run Gradle in daily")
+
+        # 2. Red gauntletFast in daily: 3 continuations -> 4th releases + writes agy-last-stop.txt
+        for attempt in (1, 2, 3):
+            r = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                 "workspacePaths": [p.root], "continuationActive": attempt > 1},
+                       GAUNTLET_MODE="daily")
+            self.assertEqual(r.code, 0, r)
+            doc = json.loads(r.out)
+            self.assertEqual(doc.get("decision"), "continue", doc)
+            self.assertIn(f"attempt {attempt}/3", doc.get("reason", ""))
+        r4 = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                              "workspacePaths": [p.root], "continuationActive": True},
+                    GAUNTLET_MODE="daily")
+        self.assertEqual(r4.code, 0, r4)
+        self.assertEqual(json.loads(r4.out), {})
+        self.assertTrue(os.path.isfile(release_note))
+        self.assertIn("RED after 3 attempts", kit.read(release_note))
+
+        # 3. Green --run-logged stamp satisfies daily Stop without re-running Gradle
+        p.gradlew(green_gradlew())
+        kit.write(p.path("src/main/java/x/Order.java"), "package x; class Order { int v = 9; }\n")
+        if os.path.exists(calls_file):
+            os.remove(calls_file)
+        stop_py = p.path("gauntlet/hooks/stop_gate.py")
+        log_path = os.path.join(self.tmp.name, "daily-gf.log")
+        run_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+        run_env["CLAUDE_PROJECT_DIR"] = p.root
+        rr = subprocess.run([sys.executable, "-I", "-B", stop_py, "--run-logged", "gauntletFast", "--log", log_path],
+                            cwd=p.root, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(rr.returncode, 0, rr.stdout + rr.stderr)
+        before_calls = len(kit.read(calls_file).splitlines())
+        self.assertGreaterEqual(before_calls, 1)
+        r_stamp = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s", "cwd": p.root,
+                                   "workspacePaths": [p.root], "continuationActive": False})
+        self.assertEqual(r_stamp.code, 0, r_stamp)
+        self.assertEqual(json.loads(r_stamp.out), {})
+        self.assertEqual(len(kit.read(calls_file).splitlines()), before_calls,
+                         "daily Stop should reuse green --run-logged stamp")
+
+        # 4. Editing ONLY an existing uncommitted .feature in daily runs full gauntletFast (not skipped as draft spec)
+        feat = p.path("src/acceptanceTest/resources/features/order.feature")
+        kit.write(feat, "# language: ru\nФункция: заказ\n")
+        p.git("add", "-A")
+        p.git("commit", "-q", "-m", "feat: commit baseline with existing feature")
+        p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "s-feat",
+                                   "cwd": p.root, "workspacePaths": [p.root]}, GAUNTLET_DOCKER="off")
+        kit.write(feat, "# language: ru\nФункция: заказ обновлён\n")
+        if os.path.exists(calls_file):
+            os.remove(calls_file)
+        # In refactor mode, uncommitted feature-only edit is skipped (pending approval)
+        r_ref = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s-feat", "cwd": p.root,
+                                 "workspacePaths": [p.root], "continuationActive": False},
+                       GAUNTLET_MODE="refactor")
+        self.assertEqual(r_ref.code, 0, r_ref)
+        self.assertEqual(json.loads(r_ref.out), {})
+        self.assertFalse(os.path.exists(calls_file), "refactor must still skip uncommitted feature-only edit")
+        # In daily mode, uncommitted existing .feature edit runs FULL gauntletFast (no -x acceptanceTest / riskCensus)
+        r_day = p.hook(ws_args, {"hookEventName": "Stop", "conversationId": "s-feat", "cwd": p.root,
+                                 "workspacePaths": [p.root], "continuationActive": False})
+        self.assertEqual(r_day.code, 0, r_day)
+        self.assertEqual(json.loads(r_day.out), {})
+        self.assertTrue(os.path.isfile(calls_file), "daily must run gauntletFast on existing .feature edit")
+        call_line = kit.read(calls_file).strip()
+        self.assertIn("gauntletFast", call_line)
+        self.assertNotIn("-x acceptanceTest", call_line)
+        self.assertNotIn("-x riskCensus", call_line)
 
 
     def test_session_start_writes_status_file(self):

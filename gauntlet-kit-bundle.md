@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (306908 байт)
+- `gauntlet/hooks/guard.py` (307485 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
@@ -13337,7 +13337,7 @@ def main():
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         path = params.get("file_path") or params.get("notebook_path") or ""
         reason = (user_config_reason(path, (project, event.get("cwd")))
-                  or path_violation(agent, ctx.relative(path), ctx))
+                  or path_violation(agent, ctx.relative(path), ctx, actual=actual_destination(path, None, project)))
     elif tool == "Bash":
         agy = bool(event.get("agy") or event.get("vendor") == "agy")
         reason = bash_violation(agent, params.get("command", ""), ctx, event.get("cwd") or project, agy=agy)
@@ -13695,7 +13695,7 @@ def is_gauntlet_build(rel, ctx):
     return is_under(rel, ctx.gauntlet_build_dirs)
 
 
-def path_violation(agent, rel, ctx):
+def path_violation(agent, rel, ctx, actual=None):
     if rel is None:
         return None
     if is_under(rel, HUMAN_OWNED):
@@ -13705,7 +13705,7 @@ def path_violation(agent, rel, ctx):
         return (f"{rel} is Gauntlet's internal build directory (caches, history, stamps, logs). "
                 f"Run ./gradlew instead of modifying it directly.")
     if ctx.profile == "daily":
-        if is_new_feature(rel, ctx):
+        if is_new_feature(rel, ctx, actual=actual):
             return daily_new_feature_reason(rel)
         return None
     scope = ctx.role_scope(agent)
@@ -13740,10 +13740,19 @@ def daily_new_feature_reason(rel):
             f"editing an existing .feature file is allowed when the task card changes its behaviour.")
 
 
-def is_new_feature(rel, ctx):
+def actual_destination(path, cwd, project):
+    """Resolve the actual target path on disk without collapsing sibling worktrees onto ctx.project."""
+    if not path:
+        return None
+    base = cwd or project
+    return os.path.abspath(path if os.path.isabs(path) else os.path.join(base, path))
+
+
+def is_new_feature(rel, ctx, actual=None):
     if not rel or not rel.lower().endswith(".feature"):
         return False
-    return not os.path.lexists(os.path.join(ctx.project, rel))
+    target = actual if actual is not None else os.path.join(ctx.project, rel)
+    return not os.path.lexists(target)
 
 
 def daily_new_feature_mention(text, cwd, ctx):
@@ -13753,9 +13762,10 @@ def daily_new_feature_mention(text, cwd, ctx):
         if unresolvable(token) or not known(cwd):
             return daily_new_feature_reason(token)
         expanded = expand(token, cwd, ctx.project)
-        rels = [r for r in (ctx.relative(expanded, c) for c in candidates(cwd, ctx.project)) if r is not None]
-        if any(is_new_feature(r, ctx) for r in rels):
-            return daily_new_feature_reason(rels[0])
+        for c in candidates(cwd, ctx.project):
+            rel = ctx.relative(expanded, c)
+            if rel is not None and is_new_feature(rel, ctx, actual=actual_destination(expanded, c, ctx.project)):
+                return daily_new_feature_reason(rel)
     return None
 
 
@@ -16108,7 +16118,8 @@ def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what, 
     if reason:
         return reason
     # one directory when the hook followed the command there, every candidate after a cd it could not follow
-    rels = [r for r in (ctx.relative(target, c) for c in candidates(cwd, ctx.project)) if r is not None]
+    pairs = [(c, r) for c in candidates(cwd, ctx.project) for r in (ctx.relative(target, c),) if r is not None]
+    rels = [r for _, r in pairs]
     if not rels:
         return None
     if read_only:
@@ -16124,8 +16135,8 @@ def write_violation(agent, target, cwd, ctx, protected, read_only, scope, what, 
         if hit:
             return protected_reason(agent, hit, ctx)
     if ctx.profile == "daily" and creating:
-        for rel in rels:
-            if is_new_feature(rel, ctx):
+        for c, rel in pairs:
+            if is_new_feature(rel, ctx, actual=actual_destination(target, c, ctx.project)):
                 return daily_new_feature_reason(rel)
     if scope and not any(is_under(rel, scope) or rel == "." for rel in rels):
         hint = (" " + UNRESOLVED_PATH_HINT) if unresolvable(target) else ""

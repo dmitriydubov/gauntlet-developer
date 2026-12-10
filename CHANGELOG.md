@@ -97,6 +97,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   охраняемой сборки (`module_features_dir()`) включены в `build_inputs()` (тем самым в снимок дерева `tree_fingerprint`,
   список изменённых путей `changed_paths`, определение затронутых сборок `affected_modules` и ключ штампа зелёного
   прогона `module_tree_fingerprint`) в обоих профилях без изменения поведения ожидания утверждения фич в `refactor`.
+- **Ревью PR #36, п. 16.3 (`gauntlet/hooks/guard.py`):** в профиле `daily` проверка существования `.feature`
+  (`is_new_feature()`) проверяет фактический путь назначения (`actual_destination()`), а не только `ctx.project`: правка
+  существующего сценария в соседнем `git worktree` разрешена, а создание нового там отклоняется даже при наличии
+  одноимённого файла в исходной копии.
 
 ### Размеры затронутых файлов бандла
 
@@ -117,7 +121,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
-| `gauntlet/hooks/guard.py` | 303652 | 306908 |
+| `gauntlet/hooks/guard.py` | 303652 | 307485 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
 | `gauntlet/install.sh` | 36019 | 36604 |

@@ -5804,6 +5804,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `module_tree_fingerprint` и `affected_modules` с проверкой префикса каталога) и `features_dirs()` для обеих раскладок и
   обоих профилей (`daily` и `refactor`; ветка `specs_pending_approval` в `refactor` сохранена). Тест —
   `test_stop_watches_custom_acceptance_features_dir_in_both_profiles_and_stamp_key` в `tests/test_agy_hooks.py`.
+- **5.2.12. Проверка существования `.feature` в `daily` по фактическому пути назначения (ревью PR #36, п. 16.3).**
+  `Context.relative()` для соседнего `git worktree` отбрасывает его корень, возвращая относительный путь, а
+  `is_new_feature()` проверяла `os.path.join(ctx.project, rel)`. В результате правка существующего `.feature` в соседнем
+  worktree отклонялась как создание (а создание нового — пропускалось при одноимённом файле в `ctx.project`). Добавлена
+  `actual_destination(path, cwd, project)` и параметр `actual` в `is_new_feature()` и `path_violation()`, передаваемый из
+  `main()`, `write_violation()` и `daily_new_feature_mention()`. Тест —
+  `test_daily_new_feature_checks_actual_destination_in_sibling_worktree` в `tests/test_agy_hooks.py`.
+
 
 
 

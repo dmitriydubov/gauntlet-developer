@@ -1571,6 +1571,40 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(json.loads(r_inval.out).get("decision"), "continue",
                              f"editing specs/order.feature failed to invalidate green stamp: {r_inval.out!r}")
 
+    def test_daily_new_feature_checks_actual_destination_in_sibling_worktree(self):
+        # 5.2.0, contract 16.3: is_new_feature must check existence at the actual destination path (e.g. a sibling
+        # git worktree), not always relative to ctx.project.
+        with tempfile.TemporaryDirectory() as tmp:
+            p = AgyProject(tmp)
+            wt = os.path.join(tmp, "sibling-wt")
+            p.git("worktree", "add", "-q", "-b", "feat/wt-16-3", wt)
+            try:
+                wt_only = os.path.join(wt, "src/acceptanceTest/resources/features/only-in-wt.feature")
+                kit.write(wt_only, "Feature: Sibling\n")
+                main_only = p.path("src/acceptanceTest/resources/features/only-in-main.feature")
+                kit.write(main_only, "Feature: MainOnly\n")
+                wt_missing = os.path.join(wt, "src/acceptanceTest/resources/features/only-in-main.feature")
+
+                # Editing existing .feature in sibling worktree (absent in p.root) -> allowed in daily
+                r_w = p.pre_tool("shared", "write_file", {"Path": wt_only})
+                self.assertEqual(r_w["decision"], "allow", f"write_file to existing sibling worktree feature: {r_w}")
+                r_b = p.pre_tool("shared", "run_command", {"CommandLine": f"echo '# ok' >> {shlex.quote(wt_only)}", "Cwd": p.root})
+                self.assertEqual(r_b["decision"], "allow", f"redirect to existing sibling worktree feature: {r_b}")
+                r_cd = p.pre_tool("shared", "run_command",
+                                  {"CommandLine": f"cd {shlex.quote(wt)} && echo '# ok' >> src/acceptanceTest/resources/features/only-in-wt.feature",
+                                   "Cwd": p.root})
+                self.assertEqual(r_cd["decision"], "allow", f"cd + redirect to existing sibling worktree feature: {r_cd}")
+
+                # Creating new .feature in sibling worktree (even though same relpath exists in p.root) -> denied in daily
+                r_new_w = p.pre_tool("shared", "write_file", {"Path": wt_missing})
+                self.assertEqual(r_new_w["decision"], "deny", f"new feature in sibling worktree should be denied: {r_new_w}")
+                self.assertIn("Тесты вместо Gherkin", r_new_w.get("reason", ""))
+                r_new_b = p.pre_tool("shared", "run_command",
+                                     {"CommandLine": f"echo 'Feature: x' > {shlex.quote(wt_missing)}", "Cwd": p.root})
+                self.assertEqual(r_new_b["decision"], "deny", f"redirect creating feature in sibling worktree: {r_new_b}")
+            finally:
+                p.git("worktree", "remove", "--force", wt)
+
 
 if __name__ == "__main__":
     unittest.main()

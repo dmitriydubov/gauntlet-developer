@@ -1239,6 +1239,66 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(json.loads(r_broken.stdout).get("decision"), "deny", r_broken.stdout)
             self.assertIn("[gauntlet agy]", r_broken.stderr)
 
+    def test_settings_permissions_allows_risk_map_like_symbol_map(self):
+        # 5.2.0, contract 13.3: risk_map.py must appear in settings.permissions.json permissions.allow
+        # in the exact same 3 forms as symbol_map.py, and render cleanly via `agy_hooks.py settings`.
+        p = self.proj
+        tpl = json.loads(kit.read(os.path.join(p.adapter, "settings.permissions.json")))
+        allow = tpl["permissions"]["allow"]
+        symbol = [rule for rule in allow if "gauntlet/tools/symbol_map.py" in rule]
+        self.assertEqual(len(symbol), 3, symbol)
+        expected_risk = [rule.replace("symbol_map.py", "risk_map.py") for rule in symbol]
+        self.assertEqual([rule for rule in allow if "gauntlet/tools/risk_map.py" in rule], expected_risk)
+        r = p.hook(["settings", "--repo", p.root])
+        self.assertEqual(r.code, 0, r)
+        rendered_allow = json.loads(r.out)["permissions"]["allow"]
+        for rule in expected_risk:
+            self.assertIn(rule, rendered_allow)
+
+    def test_daily_process_six_steps_and_precedence_over_rules_md(self):
+        # 5.2.0, contract item 5 & 13.7: project/GEMINI.md defines the 6-step daily session process with explicit
+        # precedence over gauntlet/RULES.md («Готово»), while RULES.md itself stays vendor-neutral and unchanged.
+        p = self.proj
+        gemini_path = os.path.join(p.adapter, "project", "GEMINI.md")
+        with open(gemini_path, "rb") as f:
+            raw = f.read()
+        self.assertLessEqual(len(raw), 8000)
+        text = raw.decode("utf-8")
+        sec1 = re.sub(r"\s+", " ", text.split("## 1. Процесс сессии `daily`\n", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in (
+            "Старшинство в `agy`:",
+            "`gauntlet/RULES.md` («Готово»)",
+            "1. **Карточка задачи**",
+            "2. **TDD и риски**",
+            "python3 gauntlet/tools/risk_map.py",
+            "--module <модуль>",
+            "3. **Гейты на переднем плане**",
+            "stop_gate.py\" --run-logged gauntletFast",
+            "WaitMsBeforeAsync",
+            "10000",
+            "manage_task",
+            "4. **Перед PR и CI:**",
+            "stop_gate.py\" --run-logged mutationGate --timeout 3300",
+            "gh pr checks --watch",
+            "5. **PR:**",
+            "gh pr create",
+            "gauntlet/templates/pr-body.md",
+            "python3 gauntlet/tools/risk_map.py --metric --first <sha>",
+            "6. **Ревью:**",
+            "gauntlet/prompts/review.md",
+            "Ответ Antigravity (<модель>) на комментарий <ревьюер>",
+            "Не больше двух раундов",
+        ):
+            self.assertIn(needle, sec1)
+        steps = [sec1.index(f"{i}. **") for i in range(1, 7)]
+        self.assertEqual(steps, sorted(steps))
+        # 13.7: RULES.md stays shared/unchanged without agy-specific overrides
+        rules = kit.read(p.path("gauntlet/RULES.md"))
+        self.assertLessEqual(len(rules), 6000)
+        self.assertNotIn("WaitMsBeforeAsync", rules)
+        self.assertNotIn("mutationGate", rules)
+        self.assertNotIn("agy", rules)
+
 
 if __name__ == "__main__":
     unittest.main()

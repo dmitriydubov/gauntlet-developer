@@ -5733,5 +5733,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `riskCensus`), а не пропускаться как «ожидание утверждения спецификации». В `refactor` и Claude Code (`profile` не
   `daily`) логика `stop_gate.py` не меняется. Тест — `test_daily_stop_gate_and_no_role_stop_hooks` в
   `tests/test_agy_hooks.py`.
+- **5.2.5. Неизменность `gauntlet/RULES.md`, старшинство `GEMINI.md` и разрешение `risk_map.py` в
+  `settings.permissions.json` (`contract.md`, п. 5, 13.3, 13.7).** `gauntlet/RULES.md` оставлен без изменений (общий с
+  Claude Code, запас до лимита 6 000 символов — 213 символов). Особенности `agy` — гейты на переднем плане с
+  `WaitMsBeforeAsync` ≥ `10000`, `mutationGate` перед PR и `gh pr checks --watch` с правкой красного в той же сессии —
+  закреплены в `project/GEMINI.md` с явным старшинством над разделом «Готово» `RULES.md`. В `permissions.allow`
+  `settings.permissions.json` добавлены три формы запуска `gauntlet/tools/risk_map.py`, зеркальные `symbol_map.py`,
+  чтобы карта рисков и `--metric` выполнялись в `daily` без лишних запросов подтверждения. Тесты —
+  `test_settings_permissions_allows_risk_map_like_symbol_map` и
+  `test_daily_process_six_steps_and_precedence_over_rules_md` в `tests/test_agy_hooks.py`.
 
 

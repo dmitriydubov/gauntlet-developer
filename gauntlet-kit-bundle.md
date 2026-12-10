@@ -94,7 +94,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7502 байт)
 - `gauntlet/adapters/antigravity/project/GEMINI.md` (7742 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
-- `gauntlet/adapters/antigravity/settings.permissions.json` (3913 байт)
+- `gauntlet/adapters/antigravity/settings.permissions.json` (4115 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
@@ -7074,16 +7074,19 @@ hooks:
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 gauntlet/tools/prose_check.py)",
       "command(python3 gauntlet/tools/symbol_map.py)",
+      "command(python3 gauntlet/tools/risk_map.py)",
       "command(python3 gauntlet/tools/docs_registry.py)",
       "command(python3 gauntlet/tools/report_check.py)",
       "command(python3 -B gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 -B gauntlet/tools/prose_check.py)",
       "command(python3 -B gauntlet/tools/symbol_map.py)",
+      "command(python3 -B gauntlet/tools/risk_map.py)",
       "command(python3 -B gauntlet/tools/docs_registry.py)",
       "command(python3 -B gauntlet/tools/report_check.py)"
     ],

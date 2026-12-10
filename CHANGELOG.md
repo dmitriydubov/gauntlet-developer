@@ -45,6 +45,13 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   красном `gauntletFast`, на 4-й выпуск с `agy-last-stop.txt`, зачёт зелёного штампа `--run-logged`, без пропуска
   `acceptanceTest`/`riskCensus` при правке существующего незакоммиченного `.feature` (в `daily` нет этапа утверждения
   черновика Gherkin в чате). В `refactor` и Claude Code поведение `stop_gate.py` не меняется.
+- **Процесс сессии `daily` и разрешения `risk_map.py` (`gauntlet/adapters/antigravity/project/GEMINI.md`,
+  `gauntlet/adapters/antigravity/settings.permissions.json`; контракт, п. 5, 13.3, 13.7):** `gauntlet/RULES.md` не
+  меняется (общий с Claude Code, побайтно равен 5.1.0); порядок шести шагов `daily` и явное старшинство раздела гейтов
+  `agy` над `RULES.md` («Готово») закреплены в `project/GEMINI.md` (гейты на переднем плане с `WaitMsBeforeAsync` ≥
+  `10000`, `mutationGate` перед PR, `gh pr checks --watch` и правка красного в той же сессии, PR с метрикой
+  `risk_map.py --metric`, ревью другим вендором). В `permissions.allow` шаблона `settings.permissions.json` добавлен
+  `risk_map.py` в тех же трёх формах, что `symbol_map.py`.
 
 ### Размеры затронутых файлов бандла
 
@@ -59,6 +66,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4397 | 4429 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
 | `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 118555 |

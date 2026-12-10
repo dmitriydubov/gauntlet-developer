@@ -124,6 +124,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   отказ `verify` (`DIFF` и `selftest skipped`) до копирования `project/`, переключение всех четырёх корневых `hooks.json`
   на fail-closed обёртку `PreToolUse` 5.2 (без обёртки на `Stop`/`SessionStart`) и `verify` с кодом `0` после
   копирования.
+- **Ревью PR #36, п. 16.9 (`gauntlet/adapters/antigravity/README.md`):** в разделы «Известные сбои» и «Не подтверждено»
+  внесён остаточный риск превышения `timeout` хука `PreToolUse` (`40` с) на `agy 1.5.28`: процесс хука снимает сама
+  платформа и обёртка в этом случае не отвечает (прикрывают `permissions.deny` из `--settings` и CI
+  `gauntlet kit unchanged`).
 
 ### Размеры затронутых файлов бандла
 
@@ -131,7 +135,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 |---|---:|---:|
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221585 |
-| `gauntlet/adapters/antigravity/README.md` | 53662 | 65456 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 65991 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64063 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |

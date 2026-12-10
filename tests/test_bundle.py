@@ -878,6 +878,9 @@ class RevisionMarks(unittest.TestCase):
                        "gauntlet hook failed: <код>", "read_url_content` не подключается в `agy -p",
                        "Облегчённый режим `daily` и fail-closed обёртка `PreToolUse`"):
             self.assertIn(needle, adapter_flat)
+        unconfirmed = re.sub(r"\s+", " ", adapter_readme.split("## 6. Не подтверждено", 1)[1].split("\n## 7.", 1)[0])
+        for needle in ("`timeout` хука `PreToolUse`", "40", "снимает сама платформа", "обёртка в этом случае не отвечает"):
+            self.assertIn(needle, unconfirmed)
         coord = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "coordinator.md")))
         self.assertGreaterEqual(coord.count("GAUNTLET_MODE=refactor"), 4)
         guide = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "README.md")))
@@ -894,11 +897,11 @@ class RevisionMarks(unittest.TestCase):
         for needle in ("редакция 5", "`GAUNTLET_MODE`", "`refactor.md`", "fail-closed `sh`-обёртка", "101/101"):
             self.assertIn(needle, revision)
         sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.2.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
-        for needle in ("редакция 5", "п. 15.3", "контракт, п. 9"):
+        for needle in ("редакция 5", "п. 15.3", "контракт, п. 9", "п. 16.9"):
             self.assertIn(needle, sec_cl)
         decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
         sec_dec = re.sub(r"\s+", " ", decisions.split("## Ревизия 5.2.0:", 1)[1])
-        for num in range(1, 10):
+        for num in range(1, 19):
             self.assertIn(f"**5.2.{num}.", sec_dec)
 
 

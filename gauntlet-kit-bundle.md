@@ -76,7 +76,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (65456 байт)
+- `gauntlet/adapters/antigravity/README.md` (65991 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (64063 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
@@ -4668,7 +4668,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 
 | Сбой | Источник | Мера адаптера |
 |---|---|---|
-| Ненулевой код выхода команды `PreToolUse` без JSON (`exit 1`, сбой/отсутствие `python3`) на `agy 1.5.28` стал fail-open и пропускает вызов (на `1.5.22` платформа держала fail-closed) | живая проверка `L10` на `agy 1.5.28` (`run-20261210-193108`, решение 5.2.8 / п. 15.3) | fail-closed `sh`-обёртка в `PreToolUse` всех четырёх `hooks.json`: вывод `agy_hooks.py` печатается наружу только при коде `0` и непустом выводе, иначе stdout отбрасывается, печатается `{"decision":"deny","reason":"[gauntlet agy] gauntlet hook failed: <код>"}` и обёртка выходит с `0` (подтверждено `L10` на `1.5.28`, `run-20261210-204843`); `Stop` и `SessionStart` без обёртки; `verify` проверяет обёртку в обоих режимах; дополнительные слои — `permissions.deny` (`--settings`) и CI `gauntlet kit unchanged` |
+| Ненулевой код выхода команды `PreToolUse` без JSON (`exit 1`, сбой/отсутствие `python3`) на `agy 1.5.28` стал fail-open и пропускает вызов (на `1.5.22` платформа держала fail-closed) | живая проверка `L10` на `agy 1.5.28` (`run-20261210-193108`, решение 5.2.8 / п. 15.3) | fail-closed `sh`-обёртка в `PreToolUse` всех четырёх `hooks.json`: вывод `agy_hooks.py` печатается наружу только при коде `0` и непустом выводе, иначе stdout отбрасывается, печатается `{"decision":"deny","reason":"[gauntlet agy] gauntlet hook failed: <код>"}` и обёртка выходит с `0` (подтверждено `L10` на `1.5.28`, `run-20261210-204843`); `Stop` и `SessionStart` без обёртки; `verify` проверяет обёртку в обоих режимах; остаточный риск — превышение `timeout` 40 с снимает сама платформа (раздел 6, п. 8); дополнительные слои — `permissions.deny` (`--settings`) и CI `gauntlet kit unchanged` |
 | Относительный путь в `permissions.deny` (`write_file(gauntlet/)`) ломает старт песочницы терминала: `sandbox configuration error: deny gauntlet/: non-absolute file path` | живая проверка `agy 1.5.22` (2026-12-02) | в `settings.permissions.json` только `<REPO>/…` и `<HOME>/…`; генерация через `agy_hooks.py settings --repo` |
 | Сообщение о действии («отправлено», «проверено», «тесты прошли») без вызова инструмента | antigravity-cli #1613, #1193, форум | `GEMINI.md` / `refactor.md`; `agy_card_check.py` сверяет `- команда:` с вызовами `run_command` потока; `report_check.py --run` повторяет команды |
 | Снижение глубины рассуждений на `Low`/`Medium` и подмена модели проверяющих сабагентов в `Orchestrator` | форум, `agy 1.5.13` | только Carbon (`High`) и Neon (`High`/`XHigh`); запрет `Orchestrator`; приёмка судит доказательства |
@@ -4716,6 +4716,9 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
 7. Прямое чтение URL инструментом `read_url_content` в неинтерактивном CLI `agy -p` (`L9b`, карточка 4.2 в `refactor`):
    `read_url_content` не подключается в `agy -p` (наблюдалось до 5.2 и на `1.5.28`, п. 15.2); локальная сверка `javap` по
    jar в `L9b` проходит.
+8. Поведение `agy 1.5.28` при превышении `timeout` хука `PreToolUse` (40 с) не проверено: процесс хука снимает сама
+   платформа, обёртка в этом случае не отвечает (остаточный риск прикрывают `permissions.deny` из `--settings` и CI
+   `gauntlet kit unchanged`, п. 16.9).
 
 ## 7. Сводка решений владельца (ревизии 4.17.0–5.2.0)
 

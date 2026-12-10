@@ -5847,6 +5847,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   копирования — смену всех четырёх корневых `hooks.json` на fail-closed обёртку `PreToolUse` 5.2 (без обёртки у `Stop`
   и `SessionStart`), короткий `GEMINI.md` и `verify` с кодом `0`. Тест —
   `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` в `tests/test_install.py`.
+- **5.2.18. Остаточный риск превышения `timeout` хука `PreToolUse` в `agy 1.5.28` (ревью PR #36, п. 16.9).** Обёртка
+  `PreToolUse` (решение 5.2.8) закрывает любой ненулевой код выхода и сбой запуска `python3`/`agy_hooks.py`, но если
+  процесс хука зависнет дольше `timeout` (`40` с), его снимает сама платформа `agy` и обёртка не успевает вывести JSON
+  отказа. Поведение `agy 1.5.28` в этом случае не проверялось и зафиксировано как остаточный риск в «Известных сбоях» и
+  «Не подтверждено» `gauntlet/adapters/antigravity/README.md` (а также в «Не проверено» и «Остаточных рисках» PR #36);
+  дополнительные слои защиты — `permissions.deny` (`--settings`) и CI `gauntlet kit unchanged`. Тест —
+  `test_5_2_0_documents_describe_antigravity_modes_and_wrapper` в `tests/test_bundle.py`.
 
 
 

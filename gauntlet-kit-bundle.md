@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (65456 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (63965 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (64063 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -122,7 +122,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
-- `gauntlet/hooks/session_start.sh` (12339 байт)
+- `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119199 байт)
 - `gauntlet/install.sh` (36604 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
@@ -5821,8 +5821,9 @@ def agy_mode():
 
 def agy_status_line(mode, warning=None):
     if mode == "daily":
-        guard_word = "off" if os.environ.get("GAUNTLET_GUARD", "").strip().lower() == "off" else "daily"
-        return f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: {guard_word}; stop: gauntletFast"
+        guard_word = "off" if os.environ.get("GAUNTLET_GUARD", "").lower() == "off" else "daily"
+        stop_word = "off" if os.environ.get("GAUNTLET_STOP_HOOK", "").lower() == "off" else "gauntletFast"
+        return f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: {guard_word}; stop: {stop_word}"
     line = "[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/adapters/antigravity/refactor.md; hooks: full"
     return f"{line}; {warning}" if warning else line
 
@@ -24471,12 +24472,17 @@ if [ "$mode" = daily ]; then
 fi
 
 if [ "$mode" = agy_daily ]; then
-  if [ "$(normal "${GAUNTLET_GUARD:-}")" = "off" ]; then
+  if [ "$(printf '%s' "${GAUNTLET_GUARD:-}" | tr '[:upper:]' '[:lower:]')" = "off" ]; then
     guard_word=off
   else
     guard_word=daily
   fi
-  echo "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: $guard_word; stop: gauntletFast"
+  if [ "$(printf '%s' "${GAUNTLET_STOP_HOOK:-}" | tr '[:upper:]' '[:lower:]')" = "off" ]; then
+    stop_word=off
+  else
+    stop_word=gauntletFast
+  fi
+  echo "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: $guard_word; stop: $stop_word"
   if reachable; then
     echo "scope: changed vs $base; docker: $docker_status$public_part"
   else

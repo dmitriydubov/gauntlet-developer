@@ -1700,6 +1700,45 @@ class AgyHooksTests(unittest.TestCase):
         self.assertIn("GAUNTLET_MODE=refactor agy", root_step3)
         self.assertIn("--settings", root_step3)
 
+    def test_daily_status_line_reflects_stop_hook_off_in_session_start_and_python_fallback(self):
+        # 5.2.0, contract 16.6: when GAUNTLET_STOP_HOOK=off, daily status line reports `stop: off` both from
+        # session_start.sh --agy and from agy_hooks.py's fallback agy_status_line().
+        p = self.proj
+        status_path = p.path(".git/gauntlet-hook/agy-session-status.txt")
+        for extra_env, expected_first in (
+            ({"GAUNTLET_STOP_HOOK": "off"},
+             "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: off"),
+            ({"GAUNTLET_MODE": "daily", "GAUNTLET_STOP_HOOK": "OFF", "GAUNTLET_GUARD": "off"},
+             "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: off; stop: off"),
+        ):
+            with self.subTest(source="session_start.sh", env=extra_env):
+                r = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-stop-off",
+                                               "cwd": p.root, "workspacePaths": [p.root]},
+                           GAUNTLET_DOCKER="off", **extra_env)
+                self.assertEqual(r.code, 0, r)
+                lines = kit.read(status_path).splitlines()
+                self.assertEqual(lines[0], expected_first)
+
+        # Fallback path when session_start.sh produces no output (Python agy_status_line())
+        with tempfile.TemporaryDirectory() as tmp:
+            q = AgyProject(tmp)
+            kit.write(q.path("gauntlet/hooks/session_start.sh"), "#!/usr/bin/env bash\nexit 0\n")
+            os.chmod(q.path("gauntlet/hooks/session_start.sh"), 0o755)
+            q_status = q.path(".git/gauntlet-hook/agy-session-status.txt")
+            for extra_env, expected_first in (
+                ({"GAUNTLET_STOP_HOOK": "off"},
+                 "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: off"),
+                ({"GAUNTLET_STOP_HOOK": "off", "GAUNTLET_GUARD": "off"},
+                 "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: off; stop: off"),
+                ({},
+                 "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast"),
+            ):
+                with self.subTest(source="python-fallback", env=extra_env):
+                    r = q.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-fb",
+                                                   "cwd": q.root, "workspacePaths": [q.root]}, **extra_env)
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(kit.read(q_status).splitlines()[0], expected_first)
+
 
 if __name__ == "__main__":
     unittest.main()

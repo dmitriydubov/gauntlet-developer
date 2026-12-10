@@ -5824,6 +5824,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `README.md` явно указаны оба обязательных элемента: `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии.
   Тест — `test_coordinator_external_card_command_passes_claude_guard_and_manual_docs_name_mode_and_settings` в
   `tests/test_agy_hooks.py`.
+- **5.2.15. Отображение `stop: off` при `GAUNTLET_STOP_HOOK=off` в строке статуса `daily` (ревью PR #36, п. 16.6).**
+  `stop_gate.py` отключается при `GAUNTLET_STOP_HOOK.lower() == "off"`, но строка статуса `daily` в `session_start.sh` и
+  резервной `agy_status_line()` всегда печатала `stop: gauntletFast`. Теперь оба пути сверяют `GAUNTLET_STOP_HOOK` без
+  учёта регистра и печатают `stop: off`, когда Stop выключен. Тест —
+  `test_daily_status_line_reflects_stop_hook_off_in_session_start_and_python_fallback` в `tests/test_agy_hooks.py`.
+
 
 
 

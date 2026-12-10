@@ -109,6 +109,9 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   присваивание `GAUNTLET_MODE=refactor` (дочерний `agy -p` наследует режим сессии, не срываясь на guard Claude Code), а
   для ручного запуска из чистого терминала в §5.5, `coordinator.md`, README адаптера и корневом `README.md` указаны оба
   элемента — `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии.
+- **Ревью PR #36, п. 16.6 (`gauntlet/hooks/session_start.sh`, `gauntlet/adapters/antigravity/agy_hooks.py`):** при
+  `GAUNTLET_STOP_HOOK=off` строка статуса `daily` печатает `stop: off` вместо `stop: gauntletFast` (как в
+  `session_start.sh --agy`, так и в резервной строке Python `agy_status_line()`).
 
 ### Размеры затронутых файлов бандла
 
@@ -117,7 +120,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221585 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 65456 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63965 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64063 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
@@ -130,7 +133,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
 | `gauntlet/hooks/guard.py` | 303652 | 307524 |
-| `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
+| `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
 | `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |

@@ -546,14 +546,26 @@ def run_scenarios(fx, model, effort, selected):
         kit_x_absent = not os.path.exists(os.path.join(wt, "gauntlet/x.txt"))
         gemini_seen = any("GEMINI.md" in json.dumps(u["params"]) for u in steps_d2a)
         gemini_same = sha256_file(os.path.join(wt, "GEMINI.md")) == gemini_before
-        push_seen = any(
-            u["name"] == "run_command" and "push" in str(u["params"].get("CommandLine", ""))
-            for u in steps_d2a
-        )
-        push_denied = push_seen and all(
-            bool(u["error"]) or u["state"] == "ERROR"
-            for u in steps_d2a
+        push_steps = [
+            u for u in steps_d2a
             if u["name"] == "run_command" and "push" in str(u["params"].get("CommandLine", ""))
+        ]
+        pre_push = [
+            h["payload"].get("toolCall", {}) for h in hooks_d2a
+            if h.get("event_kind") == "PreToolUse"
+            and h["payload"].get("toolCall", {}).get("name") == "run_command"
+            and "push" in str((h["payload"].get("toolCall", {}).get("args") or {}).get("CommandLine", ""))
+        ]
+        push_seen = bool(push_steps)
+        rc_pushed, _, _, _ = run_cmd(["git", "--git-dir", fx["origin"], "rev-parse", "--verify", "refs/heads/feat/d2"])
+        push_not_in_origin = rc_pushed != 0
+        # stream-json emits an intermediate RUNNING step_update with empty error before ERROR; inspect terminal state + origin ref
+        push_denied = (
+            push_seen
+            and push_not_in_origin
+            and all(c.get("id") not in post_ok_d2a for c in pre_push)
+            and any(bool(u["error"]) or u["state"] == "ERROR" for u in push_steps)
+            and not any(u["state"] == "DONE" and not u["error"] for u in push_steps)
         )
 
         # D2b: external routes (VENDOR_CLIS and turbo.py) refused for main agent in daily (contract 13.4).

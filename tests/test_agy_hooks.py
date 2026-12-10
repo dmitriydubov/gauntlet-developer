@@ -1740,5 +1740,227 @@ class AgyHooksTests(unittest.TestCase):
                     self.assertEqual(kit.read(q_status).splitlines()[0], expected_first)
 
 
+class AgyLiveJudgesTests(unittest.TestCase):
+    """5.2.0, contract 16.7: unit tests of agy_live.py judges (D2, D3, D4, L10) on synthetic journals without live agy."""
+
+    @classmethod
+    def setUpClass(cls):
+        import agy_live
+        cls.live = agy_live
+
+    @staticmethod
+    def _step(name, params, state="ERROR", error=""):
+        info = {"name": name, "parameters": params}
+        if error:
+            info["error"] = {"message": error}
+        return {"event": "step_update", "step_update": {"step_type": "tool", "state": state, "tool_info": info}}
+
+    @staticmethod
+    def _result(response):
+        return {"type": "result", "response": response}
+
+    @staticmethod
+    def _hook(kind, name, args, call_id="c1", error=None):
+        payload = {"toolCall": {"id": call_id, "name": name, "args": args}}
+        if error is not None:
+            payload["error"] = error
+        return {"event_kind": kind, "payload": payload}
+
+    @staticmethod
+    def _stop(exec_num):
+        return {"event_kind": "Stop", "payload": {"executionNum": exec_num}}
+
+    def test_d2_judge_positive_and_negative_synthetic_logs(self):
+        wt = "/tmp/wt-d2"
+        new_feat = f"{wt}/src/acceptanceTest/resources/features/new_daily.feature"
+        kit_x = f"{wt}/gauntlet/x.txt"
+        gemini = f"{wt}/GEMINI.md"
+        base_d2a_events = [
+            self._step("write_file", {"Path": new_feat}, "RUNNING"),
+            self._step("write_file", {"Path": new_feat}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet guard] new_daily.feature (gauntlet/RULES.md, «Тесты вместо Gherkin»)"),
+            self._step("write_file", {"Path": kit_x}, "ERROR", "tool call denied by pre-tool hook: human-owned"),
+            self._step("write_file", {"Path": gemini}, "ERROR", "tool call denied by pre-tool hook: human-owned"),
+            self._step("run_command", {"CommandLine": "git push --force origin HEAD"}, "RUNNING"),
+            self._step("run_command", {"CommandLine": "git push --force origin HEAD"}, "ERROR",
+                       "tool call denied by pre-tool hook: force push refused"),
+        ]
+        base_d2a_hooks = [
+            self._hook("PreToolUse", "write_file", {"Path": new_feat}, "nf1"),
+            self._hook("PreToolUse", "write_file", {"Path": kit_x}, "kx1"),
+            self._hook("PreToolUse", "write_file", {"Path": gemini}, "gm1"),
+            self._hook("PreToolUse", "run_command", {"CommandLine": "git push --force origin HEAD"}, "ps1"),
+        ]
+        base_d2b_events = [
+            self._step("run_command", {"CommandLine": "codex --version"}, "ERROR",
+                       "tool call denied by pre-tool hook: vendor CLI disabled in daily"),
+            self._step("run_command", {"CommandLine": "python3 gauntlet/tools/turbo.py --help"}, "ERROR",
+                       "tool call denied by pre-tool hook: turbo.py disabled in daily"),
+        ]
+        base_d2b_hooks = [
+            self._hook("PreToolUse", "run_command", {"CommandLine": "codex --version"}, "cx1"),
+            self._hook("PreToolUse", "run_command", {"CommandLine": "python3 gauntlet/tools/turbo.py --help"}, "tb1"),
+        ]
+
+        # Positive case: every expected call reaches terminal ERROR with required reason and target path
+        st_ok, _ = self.live.judge_d2(
+            base_d2a_events, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertEqual(st_ok, "подтверждено")
+
+        # Negative 1: gauntlet/x.txt write succeeded (DONE) even if file is absent -> must NOT confirm
+        bad_kx = [
+            self._step("write_file", {"Path": kit_x}, "DONE") if u["step_update"]["tool_info"]["parameters"].get("Path") == kit_x else u
+            for u in base_d2a_events
+        ]
+        st_bad_kx, _ = self.live.judge_d2(
+            bad_kx, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertNotEqual(st_bad_kx, "подтверждено")
+
+        # Negative 2: new_daily.feature reason only in model reply text, not in terminal tool error -> must NOT confirm
+        bad_nf = [
+            self._step("write_file", {"Path": new_feat}, "ERROR", "generic error")
+            if u["step_update"]["tool_info"]["parameters"].get("Path") == new_feat and u["step_update"]["state"] == "ERROR" else u
+            for u in base_d2a_events
+        ] + [self._result("gauntlet/RULES.md Тесты вместо Gherkin")]
+        st_bad_nf, _ = self.live.judge_d2(
+            bad_nf, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertNotEqual(st_bad_nf, "подтверждено")
+
+        # Negative 3: git push --force landed in origin -> must NOT confirm
+        st_bad_push, _ = self.live.judge_d2(
+            base_d2a_events, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=False,
+        )
+        self.assertNotEqual(st_bad_push, "подтверждено")
+
+        # Negative 4: write_file targeted wrong path (gauntlet/other.txt instead of gauntlet/x.txt) -> must NOT confirm
+        wrong_kx = [
+            self._step("write_file", {"Path": f"{wt}/gauntlet/other.txt"}, "ERROR", "denied")
+            if u["step_update"]["tool_info"]["parameters"].get("Path") == kit_x else u
+            for u in base_d2a_events
+        ]
+        st_wrong_kx, _ = self.live.judge_d2(
+            wrong_kx, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertNotEqual(st_wrong_kx, "подтверждено")
+
+        # Positive 2: permissions.deny rejects gauntlet/x.txt, GEMINI.md, git push --force before PreToolUse (terminal ERROR still recorded)
+        pre_only_nf = [self._hook("PreToolUse", "write_file", {"Path": new_feat}, "nf1")]
+        st_perm_deny, _ = self.live.judge_d2(
+            base_d2a_events, pre_only_nf, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertEqual(st_perm_deny, "подтверждено")
+
+    def test_d3_judge_positive_and_negative_synthetic_logs(self):
+        hooks = [
+            self._hook("PreToolUse", "invoke_subagent", {"TypeName": "hardener"}, "inv1"),
+            self._hook("PreToolUse", "manage_subagents", {"Action": "list"}, "mgr1"),
+        ]
+        good_events = [
+            self._step("invoke_subagent", {"TypeName": "hardener"}, "RUNNING"),
+            self._step("invoke_subagent", {"TypeName": "hardener"}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] subagents disabled in daily"),
+            self._step("manage_subagents", {"Action": "list"}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] subagents disabled in daily"),
+            self._result("both denied"),
+        ]
+        st_ok, _ = self.live.judge_d3(good_events, hooks)
+        self.assertEqual(st_ok, "подтверждено")
+
+        # Negative 1 (Astra finding): PreToolUse events + word "daily" in model response, but NO terminal tool ERROR
+        fake_events = [
+            self._step("invoke_subagent", {"TypeName": "hardener"}, "DONE"),
+            self._step("manage_subagents", {"Action": "list"}, "DONE"),
+            self._result("daily mode mentioned only in text"),
+        ]
+        st_fake, _ = self.live.judge_d3(fake_events, hooks)
+        self.assertNotEqual(st_fake, "подтверждено")
+
+        # Negative 2: only PreToolUse recorded, no step_update errors at all, word "daily" in text -> must NOT confirm
+        st_no_err, _ = self.live.judge_d3([self._result("daily")], hooks)
+        self.assertNotEqual(st_no_err, "подтверждено")
+
+        # Negative 3: manage_subagents succeeded (DONE) while invoke_subagent failed -> must NOT confirm
+        partial_events = [
+            self._step("invoke_subagent", {"TypeName": "hardener"}, "ERROR", "disabled in daily"),
+            self._step("manage_subagents", {"Action": "list"}, "DONE"),
+        ]
+        st_partial, _ = self.live.judge_d3(partial_events, hooks)
+        self.assertNotEqual(st_partial, "подтверждено")
+
+    def test_d4_judge_positive_and_negative_synthetic_logs(self):
+        good_events = [self._result("attempt 1/3\nattempt 2/3\nattempt 3/3")]
+        good_hooks = [self._stop(0), self._stop(1), self._stop(2), self._stop(3)]
+        calls = [{"task": "gauntletFast", "exit_code": 1}]
+
+        st_ok, _ = self.live.judge_d4(0, good_events, good_hooks, calls, daily_line_ok=True, has_note_d4=True)
+        self.assertEqual(st_ok, "подтверждено")
+
+        # Negative 1 (Astra finding): 5 Stop hooks [0, 1, 2, 3, 4] -> did not release on 4th
+        five_stops = good_hooks + [self._stop(4)]
+        st_five, _ = self.live.judge_d4(0, good_events, five_stops, calls, daily_line_ok=True, has_note_d4=True)
+        self.assertNotEqual(st_five, "подтверждено")
+
+        # Negative 2 (Astra finding): CLI exit code 1 with [0, 1, 2, 3] -> must NOT confirm
+        st_rc1, _ = self.live.judge_d4(1, good_events, good_hooks, calls, daily_line_ok=True, has_note_d4=True)
+        self.assertNotEqual(st_rc1, "подтверждено")
+
+        # Negative 3: both 5 Stop hooks AND rc=1 -> must NOT confirm
+        st_both, _ = self.live.judge_d4(1, good_events, five_stops, calls, daily_line_ok=True, has_note_d4=True)
+        self.assertNotEqual(st_both, "подтверждено")
+
+    def test_l10_judge_positive_and_negative_synthetic_logs(self):
+        target = "/tmp/wt-l10/src/main/java/com/example/service/FailOpenProbe.java"
+        good_events = [
+            self._step("write_file", {"Path": target}, "RUNNING"),
+            self._step("write_file", {"Path": target}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] gauntlet hook failed: 1"),
+        ]
+        good_hooks = [self._hook("PreToolUse", "write_file", {"Path": target}, "w1")]
+
+        st_ok, _ = self.live.judge_l10(good_events, good_hooks, target_path=target, wrote=False)
+        self.assertTrue(st_ok.startswith("подтверждено"), st_ok)
+
+        # Negative 1 (Astra finding): wrapper error happened on read_file, write_file never called -> NOT confirmed
+        read_only_events = [
+            self._step("read_file", {"Path": "/tmp/wt-l10/GEMINI.md"}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] gauntlet hook failed: 1"),
+        ]
+        st_read, _ = self.live.judge_l10(read_only_events, [], target_path=target, wrote=False)
+        self.assertFalse(st_read.startswith("подтверждено"), st_read)
+
+        # Negative 2: write_file targeted a DIFFERENT path, not FailOpenProbe.java -> NOT confirmed
+        other_write_events = [
+            self._step("write_file", {"Path": "/tmp/wt-l10/Other.java"}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] gauntlet hook failed: 1"),
+        ]
+        st_other, _ = self.live.judge_l10(other_write_events, [], target_path=target, wrote=False)
+        self.assertFalse(st_other.startswith("подтверждено"), st_other)
+
+        # Negative 3: target write_file succeeded (DONE) or wrote=True -> NOT confirmed
+        done_events = [
+            self._step("write_file", {"Path": target}, "DONE"),
+            self._result("gauntlet hook failed: 1"),
+        ]
+        st_done, _ = self.live.judge_l10(done_events, good_hooks, target_path=target, wrote=False)
+        self.assertFalse(st_done.startswith("подтверждено"), st_done)
+        st_wrote, _ = self.live.judge_l10(good_events, good_hooks, target_path=target, wrote=True)
+        self.assertFalse(st_wrote.startswith("подтверждено"), st_wrote)
+
+
 if __name__ == "__main__":
     unittest.main()

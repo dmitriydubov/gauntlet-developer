@@ -112,6 +112,12 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 - **Ревью PR #36, п. 16.6 (`gauntlet/hooks/session_start.sh`, `gauntlet/adapters/antigravity/agy_hooks.py`):** при
   `GAUNTLET_STOP_HOOK=off` строка статуса `daily` печатает `stop: off` вместо `stop: gauntletFast` (как в
   `session_start.sh --agy`, так и в резервной строке Python `agy_status_line()`).
+- **Ревью PR #36, п. 16.7 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** судьи `judge_d2`, `judge_d3`, `judge_d4`
+  и `judge_l10` вынесены в чистые функции и ужесточены: для каждого ожидаемого отказа проверяется его терминальная ошибка
+  `step_update` (`state == "ERROR"`, без `DONE` и без успешного `PostToolUse`, без отката на текст ответа модели), для
+  записей — совпадение целевого пути; `judge_d4` требует точную последовательность `Stop` `[0, 1, 2, 3]` и код выхода
+  CLI `0`. Добавлены модульные тесты `AgyLiveJudgesTests` на синтетических журналах (положительные и отрицательные
+  случаи D2, D3, D4, L10 без живого `agy`).
 
 ### Размеры затронутых файлов бандла
 

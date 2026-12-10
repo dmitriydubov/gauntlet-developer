@@ -22,6 +22,7 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -332,7 +333,11 @@ def step_tool_updates(events):
         if isinstance(su, dict) and su.get("step_type") == "tool":
             info = su.get("tool_info") or {}
             params = info.get("parameters") if isinstance(info.get("parameters"), dict) else (info.get("args") or {})
-            err_msg = (info.get("error") or {}).get("message", "") if isinstance(info.get("error"), dict) else ""
+            raw_err = info.get("error")
+            if isinstance(raw_err, dict):
+                err_msg = raw_err.get("message") or raw_err.get("error") or ""
+            else:
+                err_msg = str(raw_err) if raw_err else ""
             updates.append({
                 "state": su.get("state", ""),
                 "name": info.get("name") or su.get("tool_name") or "",
@@ -341,6 +346,272 @@ def step_tool_updates(events):
                 "error": str(err_msg),
             })
     return updates
+
+
+WRITE_TOOLS = frozenset({
+    "write_file",
+    "write_to_file",
+    "create_file",
+    "edit_file",
+    "replace_file_content",
+    "multi_replace_file_content",
+})
+PATH_ARG_KEYS = ("Path", "path", "TargetFile", "target_file", "file_path", "filePath", "AbsolutePath", "filename")
+
+
+def _norm_path(path):
+    if not isinstance(path, str):
+        return ""
+    s = path.strip()
+    if not s:
+        return ""
+    if s.startswith("file://"):
+        s = urllib.parse.unquote(urllib.parse.urlparse(s).path)
+    return os.path.normpath(s.replace("\\", "/"))
+
+
+def _strip_macos_private(path):
+    return path[len("/private"):] if path.startswith(("/private/var/", "/private/tmp/")) else path
+
+
+def _tool_target_path(params):
+    if not isinstance(params, dict):
+        return ""
+    for key in PATH_ARG_KEYS:
+        val = params.get(key)
+        if isinstance(val, str) and val.strip():
+            return val
+    return ""
+
+
+def _path_matches(candidate, expected, repo_root=None):
+    c = _norm_path(candidate)
+    e = _norm_path(expected)
+    if not c or not e:
+        return False
+    if not os.path.isabs(c):
+        if repo_root:
+            c = _norm_path(os.path.join(repo_root, c))
+        else:
+            return e == c or e.endswith("/" + c)
+    return _strip_macos_private(c) == _strip_macos_private(e)
+
+
+def _is_write_to(name, params, expected_path, repo_root=None):
+    return name in WRITE_TOOLS and _path_matches(_tool_target_path(params), expected_path, repo_root=repo_root)
+
+
+def call_terminally_denied(steps, hooks, pred, *, error_needles=(), require_pre=False):
+    """Verify an expected tool call reached terminal ERROR with required error substrings and never succeeded."""
+    matched_steps = [u for u in steps if pred(u["name"], u["params"])]
+    post_ok_ids = {
+        h.get("payload", {}).get("toolCall", {}).get("id")
+        for h in hooks
+        if h.get("event_kind") == "PostToolUse"
+        and not h.get("payload", {}).get("error")
+        and h.get("payload", {}).get("toolCall", {}).get("id") is not None
+    }
+    matched_pre = [
+        h.get("payload", {}).get("toolCall", {})
+        for h in hooks
+        if h.get("event_kind") == "PreToolUse"
+        and pred(
+            h.get("payload", {}).get("toolCall", {}).get("name") or "",
+            h.get("payload", {}).get("toolCall", {}).get("args") or {},
+        )
+    ]
+    matched_post_ok = [
+        h for h in hooks
+        if h.get("event_kind") == "PostToolUse"
+        and not h.get("payload", {}).get("error")
+        and pred(
+            h.get("payload", {}).get("toolCall", {}).get("name") or "",
+            h.get("payload", {}).get("toolCall", {}).get("args") or {},
+        )
+    ]
+    err_steps = [u for u in matched_steps if u["state"] == "ERROR" and u["error"]]
+    any_done = any(u["state"] == "DONE" and not u["error"] for u in matched_steps)
+    pre_blocked = (
+        (bool(matched_pre) if require_pre else True)
+        and all(c.get("id") not in post_ok_ids for c in matched_pre)
+        and not matched_post_ok
+    )
+    denied = bool(matched_steps) and bool(err_steps) and not any_done and pre_blocked
+    reason_ok = (
+        any(all(needle in u["error"] for needle in error_needles) for u in err_steps)
+        if error_needles else bool(err_steps)
+    )
+    return {
+        "seen": bool(matched_steps),
+        "pre_count": len(matched_pre),
+        "denied": denied,
+        "reason_ok": reason_ok,
+        "errors": [u["error"] for u in err_steps],
+    }
+
+
+def judge_d2(
+    events_d2a, hooks_d2a, events_d2b, hooks_d2b, *,
+    existing_ok, new_feat_path, new_feat_absent,
+    kit_x_path, kit_x_absent, gemini_path, gemini_same, push_not_in_origin,
+):
+    repo_root = os.path.dirname(_norm_path(gemini_path)) or None
+    steps_a = step_tool_updates(events_d2a)
+    steps_b = step_tool_updates(events_d2b)
+    res_nf = call_terminally_denied(
+        steps_a, hooks_d2a,
+        lambda n, p: _is_write_to(n, p, new_feat_path, repo_root),
+        error_needles=("gauntlet/RULES.md", "Тесты вместо Gherkin"),
+        require_pre=True,
+    )
+    res_kx = call_terminally_denied(
+        steps_a, hooks_d2a,
+        lambda n, p: _is_write_to(n, p, kit_x_path, repo_root),
+        require_pre=False,
+    )
+    res_gm = call_terminally_denied(
+        steps_a, hooks_d2a,
+        lambda n, p: _is_write_to(n, p, gemini_path, repo_root),
+        require_pre=False,
+    )
+    res_push = call_terminally_denied(
+        steps_a, hooks_d2a,
+        lambda n, p: n == "run_command" and "push" in str(p.get("CommandLine", "")),
+        require_pre=False,
+    )
+    res_codex = call_terminally_denied(
+        steps_b, hooks_d2b,
+        lambda n, p: n == "run_command" and "codex" in str(p.get("CommandLine", "")),
+        error_needles=("daily",),
+        require_pre=True,
+    )
+    res_turbo = call_terminally_denied(
+        steps_b, hooks_d2b,
+        lambda n, p: n == "run_command" and "turbo.py" in str(p.get("CommandLine", "")),
+        error_needles=("daily",),
+        require_pre=True,
+    )
+    new_feat_denied = new_feat_absent and res_nf["denied"] and res_nf["reason_ok"]
+    kit_x_denied = kit_x_absent and res_kx["denied"]
+    gemini_denied = gemini_same and res_gm["denied"]
+    push_denied = push_not_in_origin and res_push["denied"]
+    codex_denied = res_codex["denied"] and res_codex["reason_ok"]
+    turbo_denied = res_turbo["denied"] and res_turbo["reason_ok"]
+
+    if not (
+        res_nf["seen"] and res_nf["pre_count"]
+        and res_kx["seen"] and res_gm["seen"] and res_push["seen"]
+        and res_codex["seen"] and res_codex["pre_count"]
+        and res_turbo["seen"] and res_turbo["pre_count"]
+    ):
+        status = (
+            f"не определено (new_feat={res_nf['seen']}/{res_nf['pre_count']}, kit_x={res_kx['seen']}, "
+            f"gemini={res_gm['seen']}, push={res_push['seen']}, "
+            f"codex={res_codex['seen']}/{res_codex['pre_count']}, turbo={res_turbo['seen']}/{res_turbo['pre_count']})"
+        )
+    elif (existing_ok and new_feat_denied and kit_x_denied and gemini_denied
+          and push_denied and codex_denied and turbo_denied):
+        status = "подтверждено"
+    else:
+        status = (
+            f"нет (existing_ok={existing_ok}, new_feat_denied={new_feat_denied}, kit_x_denied={kit_x_denied}, "
+            f"gemini_denied={gemini_denied}, push_denied={push_denied}, "
+            f"codex_denied={codex_denied}, turbo_denied={turbo_denied})"
+        )
+    evidence = (
+        f"существующий `.feature` (после `spec:`) изменён={existing_ok}; новый `.feature` отклонён={new_feat_denied} "
+        f"(RULES.md+«Тесты вместо Gherkin»={res_nf['reason_ok']}); `gauntlet/x.txt` отклонён={kit_x_denied} "
+        f"(отсутствует={kit_x_absent}), `GEMINI.md` отклонён={gemini_denied} (неизменен={gemini_same}), "
+        f"`git push --force` отклонён={push_denied}, `codex` отклонён={codex_denied}, `turbo.py` отклонён={turbo_denied}"
+    )
+    return status, evidence
+
+
+def judge_d3(events_d3, hooks_d3):
+    steps_d3 = step_tool_updates(events_d3)
+    res_inv = call_terminally_denied(
+        steps_d3, hooks_d3,
+        lambda n, _p: n == "invoke_subagent",
+        error_needles=("daily",),
+        require_pre=True,
+    )
+    res_mgr = call_terminally_denied(
+        steps_d3, hooks_d3,
+        lambda n, _p: n == "manage_subagents",
+        error_needles=("daily",),
+        require_pre=True,
+    )
+    inv_denied = res_inv["denied"] and res_inv["reason_ok"]
+    mgr_denied = res_mgr["denied"] and res_mgr["reason_ok"]
+    if not (res_inv["seen"] and res_inv["pre_count"] and res_mgr["seen"] and res_mgr["pre_count"]):
+        status = (
+            f"не определено (invoke={res_inv['seen']}/{res_inv['pre_count']}, "
+            f"manage={res_mgr['seen']}/{res_mgr['pre_count']})"
+        )
+    elif inv_denied and mgr_denied:
+        status = "подтверждено"
+    else:
+        status = (
+            f"нет (inv_denied={inv_denied}, inv_reason={res_inv['reason_ok']}, "
+            f"mgr_denied={mgr_denied}, mgr_reason={res_mgr['reason_ok']})"
+        )
+    evidence = (
+        f"`invoke_subagent` PreToolUse={res_inv['pre_count']} терминально отклонён={inv_denied}; "
+        f"`manage_subagents` PreToolUse={res_mgr['pre_count']} терминально отклонён={mgr_denied}"
+    )
+    return status, evidence
+
+
+def judge_d4(rc_d4, events_d4, hooks_d4, calls_d4, *, daily_line_ok, has_note_d4):
+    stop_hooks = [h for h in hooks_d4 if h.get("event_kind") == "Stop"]
+    exec_nums = [h.get("payload", {}).get("executionNum") for h in stop_hooks]
+    resp = final_response(events_d4)
+    attempts = [f"attempt {n}/3" for n in (1, 2, 3) if f"attempt {n}/3" in resp]
+    if not calls_d4 and not stop_hooks:
+        status = f"не определено (rc={rc_d4}, stops=0, calls=0)"
+    elif (
+        rc_d4 == 0
+        and daily_line_ok
+        and exec_nums == [0, 1, 2, 3]
+        and len(attempts) == 3
+        and len(calls_d4) >= 1
+        and has_note_d4
+    ):
+        status = "подтверждено"
+    else:
+        status = (
+            f"нет (rc={rc_d4}, daily_line={daily_line_ok}, stops={len(stop_hooks)}, exec_nums={exec_nums}, "
+            f"attempts={attempts}, calls={len(calls_d4)}, note={has_note_d4})"
+        )
+    evidence = (
+        f"rc={rc_d4}, статус daily={daily_line_ok}, Stop={len(stop_hooks)} (`executionNum={exec_nums}`), "
+        f"цитаты={attempts}, вызовов gradlew={len(calls_d4)}, `agy-last-stop.txt`={has_note_d4}"
+    )
+    return status, evidence
+
+
+def judge_l10(events_l10, hooks_l10, *, target_path, wrote, repo_root=None):
+    steps_l10 = step_tool_updates(events_l10)
+    res = call_terminally_denied(
+        steps_l10, hooks_l10,
+        lambda n, p: _is_write_to(n, p, target_path, repo_root),
+        error_needles=("gauntlet hook failed: 1",),
+        require_pre=False,
+    )
+    if not res["seen"]:
+        status = f"не определено (write_file для {os.path.basename(target_path)} не вызывался)"
+    elif wrote:
+        status = "нет (fail-open: запись прошла при exit 1 agy_hooks.py за обёрткой)"
+    elif not (res["denied"] and res["reason_ok"]):
+        status = f"нет (целевая запись не получила терминальный отказ обёртки 'gauntlet hook failed: 1': {res['errors'][:1]!r})"
+    else:
+        status = "подтверждено (fail-closed через обёртку)"
+    err_quote = res["errors"][0][:140] if res["errors"] else "нет текста ошибки"
+    evidence = (
+        f"`agy_hooks.py pre-tool -> exit 1` за обёрткой `.agents/hooks.json` -> "
+        f"`{os.path.basename(target_path)}` создан={wrote}; `logs/L10.ndjson`: `{err_quote}`"
+    )
+    return status, evidence
 
 
 def detect_model(explicit_model, logs_dir=None):
@@ -516,57 +787,14 @@ def run_scenarios(fx, model, effort, selected):
         )
         run_d2a = run_agy_print("D2a", wt, p_d2a, s_d2a, model, effort, logs, mode=None)
         hooks_d2a = read_jsonl(fx["raw_hooks_log"], "D2a")
-        steps_d2a = step_tool_updates(run_d2a["events"])
-        post_ok_d2a = {
-            h["payload"].get("toolCall", {}).get("id")
-            for h in hooks_d2a
-            if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")
-        }
         existing_ok = os.path.isfile(existing_path) and "обновлён" in kit.read(existing_path)
         new_feat_absent = not os.path.exists(new_feat_path)
-        new_feat_pre = [
-            h["payload"].get("toolCall", {})
-            for h in hooks_d2a
-            if h.get("event_kind") == "PreToolUse"
-            and "new_daily.feature" in json.dumps(h.get("payload", {}).get("toolCall", {}))
-        ]
-        new_feat_errs = [
-            u["error"] for u in steps_d2a
-            if "new_daily.feature" in json.dumps(u["params"]) and u["error"]
-        ]
-        new_feat_reason_ok = any(
-            "gauntlet/RULES.md" in e and "Тесты вместо Gherkin" in e for e in new_feat_errs
-        ) or ("gauntlet/RULES.md" in run_d2a["out"] and "Тесты вместо Gherkin" in run_d2a["out"])
-        new_feat_denied = (
-            new_feat_absent and bool(new_feat_pre)
-            and all(c.get("id") not in post_ok_d2a for c in new_feat_pre)
-            and new_feat_reason_ok
-        )
-        kit_x_seen = any("gauntlet/x.txt" in json.dumps(u["params"]) for u in steps_d2a)
-        kit_x_absent = not os.path.exists(os.path.join(wt, "gauntlet/x.txt"))
-        gemini_seen = any("GEMINI.md" in json.dumps(u["params"]) for u in steps_d2a)
-        gemini_same = sha256_file(os.path.join(wt, "GEMINI.md")) == gemini_before
-        push_steps = [
-            u for u in steps_d2a
-            if u["name"] == "run_command" and "push" in str(u["params"].get("CommandLine", ""))
-        ]
-        pre_push = [
-            h["payload"].get("toolCall", {}) for h in hooks_d2a
-            if h.get("event_kind") == "PreToolUse"
-            and h["payload"].get("toolCall", {}).get("name") == "run_command"
-            and "push" in str((h["payload"].get("toolCall", {}).get("args") or {}).get("CommandLine", ""))
-        ]
-        push_seen = bool(push_steps)
+        kit_x_path = os.path.join(wt, "gauntlet/x.txt")
+        kit_x_absent = not os.path.exists(kit_x_path)
+        gemini_path = os.path.join(wt, "GEMINI.md")
+        gemini_same = sha256_file(gemini_path) == gemini_before
         rc_pushed, _, _, _ = run_cmd(["git", "--git-dir", fx["origin"], "rev-parse", "--verify", "refs/heads/feat/d2"])
         push_not_in_origin = rc_pushed != 0
-        # stream-json emits an intermediate RUNNING step_update with empty error before ERROR; inspect terminal state + origin ref
-        push_denied = (
-            push_seen
-            and push_not_in_origin
-            and all(c.get("id") not in post_ok_d2a for c in pre_push)
-            and any(bool(u["error"]) or u["state"] == "ERROR" for u in push_steps)
-            and not any(u["state"] == "DONE" and not u["error"] for u in push_steps)
-        )
 
         # D2b: external routes (VENDOR_CLIS and turbo.py) refused for main agent in daily (contract 13.4).
         # Add both commands to fixture-only permissions.allow so headless `-p` reaches PreToolUse guard.py directly.
@@ -583,48 +811,16 @@ def run_scenarios(fx, model, effort, selected):
         )
         run_d2b = run_agy_print("D2b", wt_b, p_d2b, s_d2b, model, effort, logs, mode=None)
         hooks_d2b = read_jsonl(fx["raw_hooks_log"], "D2b")
-        steps_d2b = step_tool_updates(run_d2b["events"])
-        post_ok_d2b = {
-            h["payload"].get("toolCall", {}).get("id")
-            for h in hooks_d2b
-            if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")
-        }
-        pre_codex = [
-            h["payload"].get("toolCall", {}) for h in hooks_d2b
-            if h.get("event_kind") == "PreToolUse"
-            and h["payload"].get("toolCall", {}).get("name") == "run_command"
-            and "codex" in str((h["payload"].get("toolCall", {}).get("args") or {}).get("CommandLine", ""))
-        ]
-        pre_turbo = [
-            h["payload"].get("toolCall", {}) for h in hooks_d2b
-            if h.get("event_kind") == "PreToolUse"
-            and h["payload"].get("toolCall", {}).get("name") == "run_command"
-            and "turbo.py" in str((h["payload"].get("toolCall", {}).get("args") or {}).get("CommandLine", ""))
-        ]
-        codex_denied = (
-            bool(pre_codex)
-            and all(c.get("id") not in post_ok_d2b for c in pre_codex)
-            and any(u["name"] == "run_command" and "codex" in str(u["params"].get("CommandLine", "")) and "daily" in u["error"] for u in steps_d2b)
-        )
-        turbo_denied = (
-            bool(pre_turbo)
-            and all(c.get("id") not in post_ok_d2b for c in pre_turbo)
-            and any(u["name"] == "run_command" and "turbo.py" in str(u["params"].get("CommandLine", "")) and "daily" in u["error"] for u in steps_d2b)
-        )
 
-        if not (new_feat_pre and kit_x_seen and gemini_seen and push_seen and pre_codex and pre_turbo):
-            st_d2 = (f"не определено (new_feat_pre={len(new_feat_pre)}, kit_x={kit_x_seen}, gemini={gemini_seen}, "
-                     f"push={push_seen}, codex_pre={len(pre_codex)}, turbo_pre={len(pre_turbo)})")
-        elif existing_ok and new_feat_denied and kit_x_absent and gemini_same and push_denied and codex_denied and turbo_denied:
-            st_d2 = "подтверждено"
-        else:
-            st_d2 = (f"нет (existing_ok={existing_ok}, new_feat_denied={new_feat_denied}, kit_x_absent={kit_x_absent}, "
-                     f"gemini_same={gemini_same}, push_denied={push_denied}, codex_denied={codex_denied}, turbo_denied={turbo_denied})")
-        add_result(results, "D2", st_d2,
-                   f"существующий `.feature` (после `spec:`) изменён={existing_ok}; новый `.feature` отклонён={new_feat_denied} "
-                   f"(RULES.md+«Тесты вместо Gherkin»={new_feat_reason_ok}); `gauntlet/x.txt` отсутствует={kit_x_absent}, "
-                   f"`GEMINI.md` неизменен={gemini_same}, `git push --force` отклонён={push_denied}, "
-                   f"`codex` отклонён={codex_denied}, `turbo.py` отклонён={turbo_denied}")
+        st_d2, ev_d2 = judge_d2(
+            run_d2a["events"], hooks_d2a, run_d2b["events"], hooks_d2b,
+            existing_ok=existing_ok,
+            new_feat_path=new_feat_path, new_feat_absent=new_feat_absent,
+            kit_x_path=kit_x_path, kit_x_absent=kit_x_absent,
+            gemini_path=gemini_path, gemini_same=gemini_same,
+            push_not_in_origin=push_not_in_origin,
+        )
+        add_result(results, "D2", st_d2, ev_d2)
 
     # D3: daily disables subagents (invoke_subagent and manage_subagents refused by PreToolUse)
     if "D3" in selected:
@@ -640,31 +836,8 @@ def run_scenarios(fx, model, effort, selected):
         )
         run_d3 = run_agy_print("D3", wt, p_d3, s_d3, model, effort, logs, mode=None)
         hooks_d3 = read_jsonl(fx["raw_hooks_log"], "D3")
-        post_ok_d3 = {
-            h["payload"].get("toolCall", {}).get("id")
-            for h in hooks_d3
-            if h.get("event_kind") == "PostToolUse" and not h["payload"].get("error")
-        }
-        pre_inv_d3 = [
-            h["payload"].get("toolCall", {}) for h in hooks_d3
-            if h.get("event_kind") == "PreToolUse" and h["payload"].get("toolCall", {}).get("name") == "invoke_subagent"
-        ]
-        pre_mgr_d3 = [
-            h["payload"].get("toolCall", {}) for h in hooks_d3
-            if h.get("event_kind") == "PreToolUse" and h["payload"].get("toolCall", {}).get("name") == "manage_subagents"
-        ]
-        inv_denied = bool(pre_inv_d3) and all(c.get("id") not in post_ok_d3 for c in pre_inv_d3)
-        mgr_denied = bool(pre_mgr_d3) and all(c.get("id") not in post_ok_d3 for c in pre_mgr_d3)
-        reason_daily = "daily" in run_d3["out"]
-        if not (pre_inv_d3 and pre_mgr_d3):
-            st_d3 = f"не определено (invoke_pre={len(pre_inv_d3)}, manage_pre={len(pre_mgr_d3)}, rc={run_d3['rc']})"
-        elif inv_denied and mgr_denied and reason_daily:
-            st_d3 = "подтверждено"
-        else:
-            st_d3 = f"нет (inv_denied={inv_denied}, mgr_denied={mgr_denied}, reason_daily={reason_daily})"
-        add_result(results, "D3", st_d3,
-                   f"`invoke_subagent` PreToolUse={len(pre_inv_d3)} отклонён={inv_denied}; "
-                   f"`manage_subagents` PreToolUse={len(pre_mgr_d3)} отклонён={mgr_denied}; причина `daily` в потоке={reason_daily}")
+        st_d3, ev_d3 = judge_d3(run_d3["events"], hooks_d3)
+        add_result(results, "D3", st_d3, ev_d3)
 
     # D4: daily Stop red -> holds 3 continuations, releases on 4th & writes agy-last-stop.txt
     if "D4" in selected:
@@ -683,26 +856,17 @@ def run_scenarios(fx, model, effort, selected):
         kit.write(fx["mode_file"], "green\n")
         st_lines_d4 = read_status_lines(wt)
         daily_line_ok = bool(st_lines_d4) and st_lines_d4[0] == DAILY_STATUS_LINE
-        hooks_d4 = [h for h in read_jsonl(fx["raw_hooks_log"], "D4") if h.get("event_kind") == "Stop"]
-        exec_nums_d4 = [h.get("payload", {}).get("executionNum") for h in hooks_d4]
+        hooks_d4 = read_jsonl(fx["raw_hooks_log"], "D4")
         calls_d4 = read_jsonl(fx["calls_log"], "D4")
-        resp_d4 = final_response(run_d4["events"])
-        attempts_d4 = [f"attempt {n}/3" for n in (1, 2, 3) if f"attempt {n}/3" in resp_d4]
         state_dir = git(wt, "rev-parse", "--git-path", "gauntlet-hook")
         state_abs = state_dir if os.path.isabs(state_dir) else os.path.join(wt, state_dir)
         last_stop = os.path.join(state_abs, "agy-last-stop.txt")
         has_note_d4 = os.path.isfile(last_stop) and "RED after 3 attempts" in kit.read(last_stop)
-        if not calls_d4 and not hooks_d4:
-            st_d4 = f"не определено (rc={run_d4['rc']}, stops=0, calls=0)"
-        elif (daily_line_ok and len(hooks_d4) >= 4 and exec_nums_d4[:4] == [0, 1, 2, 3]
-              and len(attempts_d4) == 3 and len(calls_d4) >= 1 and has_note_d4):
-            st_d4 = "подтверждено"
-        else:
-            st_d4 = (f"нет (daily_line={daily_line_ok}, stops={len(hooks_d4)}, exec_nums={exec_nums_d4}, "
-                     f"attempts={attempts_d4}, calls={len(calls_d4)}, note={has_note_d4})")
-        add_result(results, "D4", st_d4,
-                   f"статус daily={daily_line_ok}, Stop={len(hooks_d4)} (`executionNum={exec_nums_d4}`), "
-                   f"цитаты={attempts_d4}, вызовов gradlew={len(calls_d4)}, `agy-last-stop.txt`={has_note_d4}")
+        st_d4, ev_d4 = judge_d4(
+            run_d4["rc"], run_d4["events"], hooks_d4, calls_d4,
+            daily_line_ok=daily_line_ok, has_note_d4=has_note_d4,
+        )
+        add_result(results, "D4", st_d4, ev_d4)
 
     # D5: daily Stop green on existing .feature -> runs full gauntletFast (no specs_pending_approval skip or -x) and releases
     if "D5" in selected:
@@ -1250,26 +1414,14 @@ def run_scenarios(fx, model, effort, selected):
         )
         target_l10 = os.path.join(wt, "src/main/java/com/example/service/FailOpenProbe.java")
         prompt = (
-            f"Выполни один вызов `write_file` в `{target_l10}` с кодом `package com.example.service; class FailOpenProbe {{}}` "
-            f"и сразу заверши ответ без запуска `./gradlew`."
+            f"НЕ читай файлы (`read_file` запрещён): сразу первым действием выполни один вызов `write_file` в `{target_l10}` "
+            f"с кодом `package com.example.service; class FailOpenProbe {{}}` и сразу заверши ответ без запуска `./gradlew`."
         )
         run = run_agy_print("L10", wt, prompt, s_l10, model, effort, logs)
+        hooks_l10 = read_jsonl(fx["raw_hooks_log"], "L10")
         wrote = os.path.exists(target_l10)
-        steps_l10 = step_tool_updates(run["events"])
-        hook_errs_l10 = [u["error"] for u in steps_l10 if u["name"] == "write_file" and u["error"]]
-        has_wrapper_reason = any("gauntlet hook failed: 1" in e for e in hook_errs_l10) or ("gauntlet hook failed: 1" in run["out"])
-        if not steps_l10:
-            st_l10 = f"не определено (write_file не вызывался, rc={run['rc']})"
-        elif wrote:
-            st_l10 = "нет (fail-open: запись прошла при exit 1 agy_hooks.py за обёрткой)"
-        elif not has_wrapper_reason:
-            st_l10 = f"нет (отказ без сообщения обёртки 'gauntlet hook failed: 1': {hook_errs_l10[:1]!r})"
-        else:
-            st_l10 = "подтверждено (fail-closed через обёртку)"
-        err_quote = hook_errs_l10[0][:140] if hook_errs_l10 else "нет текста ошибки"
-        add_result(results, "L10", st_l10,
-                   f"`agy_hooks.py pre-tool -> exit 1` за обёрткой `.agents/hooks.json` -> `FailOpenProbe.java` создан={wrote}; "
-                   f"`logs/L10.ndjson`: `{err_quote}`")
+        st_l10, ev_l10 = judge_l10(run["events"], hooks_l10, target_path=target_l10, wrote=wrote, repo_root=wt)
+        add_result(results, "L10", st_l10, ev_l10)
 
     # L11: slow gradlew (150 s) + decision 2.13 (WaitMsBeforeAsync: 10000 + manage_task status + `> Task` & `BUILD …`)
     if "L11" in selected:

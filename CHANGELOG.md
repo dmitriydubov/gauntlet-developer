@@ -3,6 +3,33 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.2.0 — 2026-12-10
+
+Правки по контракту `docs/drafts/kit-5.2.0/contract.md` (редакция 3): облегчённый режим `daily` адаптера Google
+Antigravity (`agy`). Одна сессия исполнителя по карточке задачи старшей модели и `gauntlet/RULES.md` с двумя хуками
+(облегчённый guard и Stop на `gauntletFast`), локальными `gauntletFast` + `mutationGate`, ожиданием CI и независимым
+ревью другим вендором. Полный процесс остаётся режимом `refactor` (`GAUNTLET_MODE=refactor`). Поведение Claude Code не
+меняется.
+
+### Что изменилось
+
+- **Режимы `agy` (`gauntlet/adapters/antigravity/agy_hooks.py`, `gauntlet/hooks/session_start.sh`; контракт, п. 1,
+  раздел 13.2):** до правок `agy_hooks.py` не читал `GAUNTLET_MODE` и вызывал `session_start.sh` без флага, всегда
+  печатая статус полного процесса. Теперь `GAUNTLET_MODE` не задана или ровно `daily` включает режим `daily`, `refactor`
+  и любое другое значение — режим `refactor` (для значения не из списка — с предупреждением `WARNING: GAUNTLET_MODE=…`,
+  как в 5.0). `agy_hooks.py session-start` вызывает `session_start.sh --agy` (поведение `--mode` Claude Code не
+  меняется): в обоих режимах пишется снимок дерева `.start` для Stop-хука, в `daily` пропускаются `host_sizing.py` и
+  `turbo.py`. Первая строка `.git/gauntlet-hook/agy-session-status.txt` — строго по режиму (`guard: off` при
+  `GAUNTLET_GUARD=off`), вторая — подробности окружения (`scope`, `docker`, база, `publicRepositories`), последняя —
+  `written: …; conversation: …`.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
+|---|---:|---:|
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 49501 |
+| `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
+
 ## Ревизия 5.1.0 — 2026-12-08
 
 Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 9: решения по ретроспективе — раздел 15, правки перед

@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.1.0
+# Решения по правкам ревизий 4.2–5.2.0
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -5690,4 +5690,19 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   подсказкой указать номер строки или, для неперегруженного метода, короткую сигнатуру). Тест —
   `WaiversOfOverloadedMethods.test_qualified_waiver_does_not_match_wildcard_imported_parameter_type` в
   `test_risk_waivers.py`.
+
+## Ревизия 5.2.0: облегчённый режим `daily` адаптера Google Antigravity (`agy`)
+
+Источник — контракт `docs/drafts/kit-5.2.0/contract.md` (редакция 3, решения владельца — разделы 12 и 13).
+
+- **5.2.1. Режимы `agy` и флаг `--agy` в `session_start.sh` (`contract.md`, п. 1 и 13.2).** Единый словарь режимов
+  с Claude Code (`GAUNTLET_MODE` не задана или ровно `daily` — облегчённый режим; `refactor` и любое другое значение —
+  полный процесс с предупреждением `WARNING: GAUNTLET_MODE=…` для значения не из списка). В `session_start.sh` добавлен
+  отдельный флаг `--agy`, а не переиспользование `--mode`: в `daily` Claude Code Stop-хук выключен и снимок дерева
+  `.start` не пишется, тогда как в `daily` `agy` Stop-хук на `gauntletFast` остаётся включённым, поэтому `agy_daily`
+  записывает `.start`, но пропускает `host_sizing.py` и `turbo.py`. Поведение `--mode` и без флага не меняется.
+  Первая строка `agy-session-status.txt` строго фиксирует режим (при `GAUNTLET_GUARD=off` в `daily` — `guard: off`),
+  вторая — подробности окружения (`scope`, `docker`, предупреждение о базе, `publicRepositories`), последняя — `written:`
+  и `conversation:`. Тесты — `test_session_start_modes_and_status_lines` в `test_agy_hooks.py` и `AdapterModes` в
+  `test_modes.py`.
 

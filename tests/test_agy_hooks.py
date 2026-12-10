@@ -72,7 +72,7 @@ class AgyProject:
         os.chmod(kit.write(self.path("gradlew"), text), 0o755)
 
     def hook(self, args, event=None, **extra_env):
-        env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
         env.update(PYTHONDONTWRITEBYTECODE="1", **extra_env)
         payload = json.dumps(event, ensure_ascii=False) if event is not None else None
         r = subprocess.run([sys.executable, "-I", "-B", self.hooks_py, *args], cwd=self.root, env=env,
@@ -507,14 +507,88 @@ class AgyHooksTests(unittest.TestCase):
         if os.path.exists(status_path):
             os.remove(status_path)
         r = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-42",
-                                       "cwd": p.root, "workspacePaths": [p.root]}, GAUNTLET_DOCKER="off")
+                                       "cwd": p.root, "workspacePaths": [p.root]},
+                   GAUNTLET_DOCKER="off", GAUNTLET_MODE="refactor")
         self.assertEqual(r.code, 0, r)
         self.assertEqual(json.loads(r.out), {})
         self.assertTrue(os.path.isfile(status_path))
-        text = kit.read(status_path)
-        self.assertIn("[gauntlet] active", text)
-        self.assertIn("conversation: conv-42", text)
-        self.assertIn("written:", text)
+        lines = kit.read(status_path).splitlines()
+        self.assertEqual(lines[0],
+                         "[gauntlet] refactor - process: gauntlet/PROCESS.md and "
+                         "gauntlet/adapters/antigravity/refactor.md; hooks: full")
+        self.assertIn("[gauntlet] active", lines[1])
+        self.assertIn("written:", lines[-1])
+        self.assertIn("conversation: conv-42", lines[-1])
+
+    def test_session_start_modes_and_status_lines(self):
+        # 5.2.0, contract item 1 & 13.2: GAUNTLET_MODE unset or `daily` -> daily; `refactor` or any other value ->
+        # refactor (with WARNING for unknown values); GAUNTLET_GUARD=off -> guard: off; env details on line 2,
+        # written: on the last line; .start snapshot recorded in both modes for the Stop hook.
+        p = self.proj
+        status_path = p.path(".git/gauntlet-hook/agy-session-status.txt")
+        daily_line = "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast"
+        refactor_line = ("[gauntlet] refactor - process: gauntlet/PROCESS.md and "
+                         "gauntlet/adapters/antigravity/refactor.md; hooks: full")
+
+        for label, extra_env in (("unset", {}), ("daily", {"GAUNTLET_MODE": "daily"})):
+            with self.subTest(mode=label):
+                start_file = p.path(f".git/gauntlet-hook/conv-{label}.start")
+                for path in (status_path, start_file):
+                    if os.path.exists(path):
+                        os.remove(path)
+                r = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": f"conv-{label}",
+                                               "cwd": p.root, "workspacePaths": [p.root]},
+                           GAUNTLET_DOCKER="off", **extra_env)
+                self.assertEqual(r.code, 0, r)
+                self.assertEqual(json.loads(r.out), {})
+                lines = kit.read(status_path).splitlines()
+                self.assertEqual(len(lines), 3, lines)
+                self.assertEqual(lines[0], daily_line)
+                self.assertIn("scope: changed vs origin/main", lines[1])
+                self.assertIn("docker: ", lines[1])
+                self.assertNotIn("sizing:", lines[1])
+                self.assertNotIn("turbo:", lines[1])
+                self.assertTrue(lines[2].startswith("written: "), lines[2])
+                self.assertIn(f"conversation: conv-{label}", lines[2])
+                self.assertTrue(os.path.isfile(start_file), "daily must record .start for the agy Stop hook")
+
+        # GAUNTLET_GUARD=off in daily -> guard: off on line 1 (13.2)
+        r_off = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-off",
+                                           "cwd": p.root, "workspacePaths": [p.root]},
+                       GAUNTLET_DOCKER="off", GAUNTLET_GUARD="off")
+        self.assertEqual(r_off.code, 0, r_off)
+        off_lines = kit.read(status_path).splitlines()
+        self.assertEqual(off_lines[0],
+                         "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: off; stop: gauntletFast")
+        self.assertTrue(off_lines[-1].startswith("written: "))
+
+        # Invalid GAUNTLET_MODE values -> refactor + WARNING on line 1 (13.2)
+        for bad in ("", "Daily", "DAILY", " daily", "daily ", "refactor ", "off", "0"):
+            with self.subTest(bad_mode=bad):
+                r_bad = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-bad",
+                                                   "cwd": p.root, "workspacePaths": [p.root]},
+                               GAUNTLET_DOCKER="off", GAUNTLET_MODE=bad)
+                self.assertEqual(r_bad.code, 0, r_bad)
+                bad_lines = kit.read(status_path).splitlines()
+                self.assertEqual(bad_lines[0],
+                                 f"{refactor_line}; WARNING: GAUNTLET_MODE='{bad}' is neither daily nor refactor, "
+                                 f"the checks stay on")
+                self.assertIn("[gauntlet] active", bad_lines[1])
+                self.assertTrue(bad_lines[-1].startswith("written: "))
+
+        # Unreachable baseRef in daily: line 1 stays daily, line 2 carries the WARNING
+        kit.set_property(p.root, "baseRef", "origin/no-such-base")
+        try:
+            r_warn = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-warn",
+                                                "cwd": p.root, "workspacePaths": [p.root]},
+                            GAUNTLET_DOCKER="off")
+            self.assertEqual(r_warn.code, 0, r_warn)
+            warn_lines = kit.read(status_path).splitlines()
+            self.assertEqual(warn_lines[0], daily_line)
+            self.assertIn("WARNING: cannot find the merge base of HEAD and origin/no-such-base", warn_lines[1])
+            self.assertTrue(warn_lines[-1].startswith("written: "))
+        finally:
+            kit.set_property(p.root, "baseRef", "origin/main")
 
     def test_verify_exact_equality_single_byte_diff_and_agents_md_warning(self):
         p = self.proj

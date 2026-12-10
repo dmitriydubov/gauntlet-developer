@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.1.0 от 2026-12-08)
+# Бандл эталонного набора gauntlet (ревизия 5.2.0 от 2026-12-10)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py` и карта рисков `tools/risk_map.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.1.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.2.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53662 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (48330 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (49501 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (27313 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5634 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -121,7 +121,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
-- `gauntlet/hooks/session_start.sh` (10756 байт)
+- `gauntlet/hooks/session_start.sh` (12339 байт)
 - `gauntlet/hooks/stop_gate.py` (118472 байт)
 - `gauntlet/install.sh` (36019 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
@@ -5700,13 +5700,38 @@ def keep(project, name, text):
 
 # ----------------------------------------------------------------------------- SessionStart -> session_start.sh
 
+def agy_mode():
+    """Return ('daily', None) when GAUNTLET_MODE is unset or exactly 'daily'; ('refactor', None) for 'refactor';
+    ('refactor', warning) for any other value (5.2.0, contract items 1 and 13.2)."""
+    if "GAUNTLET_MODE" not in os.environ:
+        return "daily", None
+    raw = os.environ["GAUNTLET_MODE"]
+    if raw == "daily":
+        return "daily", None
+    if raw == "refactor":
+        return "refactor", None
+    shown = re.sub(r"[\x00-\x1f]", "", raw)
+    return "refactor", f"WARNING: GAUNTLET_MODE='{shown}' is neither daily nor refactor, the checks stay on"
+
+
+def agy_status_line(mode, warning=None):
+    if mode == "daily":
+        guard_word = "off" if os.environ.get("GAUNTLET_GUARD", "").strip().lower() == "off" else "daily"
+        return f"[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: {guard_word}; stop: gauntletFast"
+    line = "[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/adapters/antigravity/refactor.md; hooks: full"
+    return f"{line}; {warning}" if warning else line
+
+
 def session_start(event, project):
     kit_event = {"hook_event_name": "SessionStart", "session_id": event.get("conversationId") or "agy",
                  "cwd": project, "source": "startup"}
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
-    proc = subprocess.run(["bash", os.path.join(KIT_HOOKS, "session_start.sh")], input=json.dumps(kit_event),
+    proc = subprocess.run(["bash", os.path.join(KIT_HOOKS, "session_start.sh"), "--agy"], input=json.dumps(kit_event),
                           capture_output=True, text=True, env=env, cwd=project, timeout=170)
-    status = (proc.stdout or "").strip() or "[gauntlet] SessionStart printed nothing"
+    status = (proc.stdout or "").strip()
+    if not status:
+        mode, warning = agy_mode()
+        status = f"{agy_status_line(mode, warning)}\n[gauntlet] SessionStart printed nothing"
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     keep(project, STATUS_FILE, f"{status}\nwritten: {stamp}; conversation: {kit_event['session_id']}")
     return {}
@@ -23808,25 +23833,39 @@ if __name__ == "__main__":
 #  4. Ask gauntlet/tools/turbo.py whether Turbo mode may be offered here (subagents.md, section 5): its one line goes
 #     into the status. With subagents.turbo=off or subagents.route=own it answers from gauntlet.properties alone.
 #  5. Print a one-line status that lands in the agent's context.
-# The mode, with --mode only (the command of .claude/settings.json; the Antigravity adapter calls this script without
-# it and gets the 4.22 behaviour, it does not read the mode). As in gauntlet/hooks/mode.sh: GAUNTLET_MODE unset or
-# exactly `daily` - daily work, where only what the build needs is done (1, the session id, 3 and Docker; no record of
-# the tree, no sizing, no Turbo) and the status names the rules; any other value - refactor, everything as in 4.22, with
-# the mode at the end of the status and a WARNING for a value that is neither daily nor refactor.
+# The mode, with --mode (Claude Code, .claude/settings.json) or --agy (Antigravity, agy_hooks.py); without either
+# flag the 4.22 behaviour stays. As in gauntlet/hooks/mode.sh: GAUNTLET_MODE unset or exactly `daily` - daily work
+# (in Claude Code: 1, the session id, 3 and Docker, no tree record, no sizing, no Turbo; in agy: also records the tree
+# for the active Stop hook and prints the agy daily status on line 1, environment details on line 2); any other value
+# - refactor, everything as in 4.22, with a WARNING for a value that is neither daily nor refactor.
 input=$(cat)
-if [ "${1-}" != --mode ]; then
+if [ "${1-}" = --mode ]; then
+  if [ "${GAUNTLET_MODE-daily}" = daily ]; then
+    mode=daily
+    mode_part=""
+  else
+    mode=refactor
+    mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"
+    if [ "$GAUNTLET_MODE" != refactor ]; then
+      shown=$(printf '%s' "$GAUNTLET_MODE" | tr -d '\000-\037')
+      mode_part="$mode_part; WARNING: GAUNTLET_MODE='$shown' is neither daily nor refactor, the checks stay on"
+    fi
+  fi
+elif [ "${1-}" = --agy ]; then
+  if [ "${GAUNTLET_MODE-daily}" = daily ]; then
+    mode=agy_daily
+    mode_part=""
+  else
+    mode=agy_refactor
+    mode_part=""
+    if [ "$GAUNTLET_MODE" != refactor ]; then
+      shown=$(printf '%s' "$GAUNTLET_MODE" | tr -d '\000-\037')
+      mode_part="; WARNING: GAUNTLET_MODE='$shown' is neither daily nor refactor, the checks stay on"
+    fi
+  fi
+else
   mode=kit
   mode_part=""
-elif [ "${GAUNTLET_MODE-daily}" = daily ]; then
-  mode=daily
-  mode_part=""
-else
-  mode=refactor
-  mode_part="; mode: refactor; process: gauntlet/REFACTOR.md"
-  if [ "$GAUNTLET_MODE" != refactor ]; then
-    shown=$(printf '%s' "$GAUNTLET_MODE" | tr -d '\000-\037')
-    mode_part="$mode_part; WARNING: GAUNTLET_MODE='$shown' is neither daily nor refactor, the checks stay on"
-  fi
 fi
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 # baseRef through the Stop hook's own reader of gauntlet.properties (`=`, `:` or blanks end the key, as for
@@ -23958,6 +23997,21 @@ if [ "$mode" = daily ]; then
   exit 0
 fi
 
+if [ "$mode" = agy_daily ]; then
+  if [ "$(normal "${GAUNTLET_GUARD:-}")" = "off" ]; then
+    guard_word=off
+  else
+    guard_word=daily
+  fi
+  echo "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: $guard_word; stop: gauntletFast"
+  if reachable; then
+    echo "scope: changed vs $base; docker: $docker_status$public_part"
+  else
+    echo "WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all.; docker: $docker_status$public_part"
+  fi
+  exit 0
+fi
+
 sizing_status=$(python3 -I -B gauntlet/hooks/host_sizing.py --project-dir . --status-field 2>/dev/null)
 sizing_part=""
 [ -n "$sizing_status" ] && sizing_part="; sizing: $sizing_status"
@@ -23967,6 +24021,16 @@ sizing_part=""
 turbo_status=$(python3 -I -B gauntlet/tools/turbo.py probe 2>/dev/null | head -n 1)
 turbo_part=""
 case "$turbo_status" in "turbo: "*) turbo_part="; $turbo_status" ;; esac
+
+if [ "$mode" = agy_refactor ]; then
+  echo "[gauntlet] refactor - process: gauntlet/PROCESS.md and gauntlet/adapters/antigravity/refactor.md; hooks: full$mode_part"
+  if reachable; then
+    echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part$turbo_part. Process: gauntlet/PROCESS.md"
+  else
+    echo "[gauntlet] WARNING: cannot find the merge base of HEAD and $base, so the scoped checks will fail. $hint or use -Pgauntlet.scope=all.${public_part:+ ${public_part#; }.}${turbo_part:+ ${turbo_part#; }.}"
+  fi
+  exit 0
+fi
 
 if reachable; then
   echo "[gauntlet] active - scope: changed vs $base; guard: ${GAUNTLET_GUARD:-on}; stop hook: ${GAUNTLET_STOP_HOOK:-on}; docker: $docker_status$sizing_part$public_part$turbo_part. Process: gauntlet/PROCESS.md$mode_part"

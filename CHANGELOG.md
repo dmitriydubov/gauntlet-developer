@@ -64,6 +64,13 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   запуска `agy_hooks.py verify`, не изменяя корневые файлы сам; раздел «Обновление набора» `INSTALL.md` уточнён под
   короткий `GEMINI.md` и проверку обоих режимов; `agy_hooks.py verify`/`selftest` проверяет хуки обоих режимов
   (`refactor` и `daily`) независимо от унаследованной `GAUNTLET_MODE`.
+- **Fail-closed обёртка `PreToolUse` для `agy 1.5.28` (`gauntlet/adapters/antigravity/project/.agents/**/hooks.json`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`, `tests/agy_live.py`; контракт, п. 15.3):** на `agy 1.5.28` ненулевой
+  код выхода процесса `PreToolUse` без JSON стал fail-open (в отличие от `1.5.22`). Все четыре команды `PreToolUse` в
+  `.agents/hooks.json` и ролевых `hooks.json` теперь обёрнуты в `sh`: вывод `agy_hooks.py` печатается наружу только при
+  коде `0` и непустом выводе, при любом другом коде (или падении `python3`) обёртка отбрасывает stdout, печатает JSON
+  отказа `gauntlet hook failed: <код>` и выходит с `0`. `Stop` и `SessionStart` оставлены без обёртки. `agy_hooks.py
+  verify`/`selftest` проверяет обёртку в обоих режимах; сценарий `L10` проверяет fail-closed через обёртку.
 
 ### Размеры затронутых файлов бандла
 
@@ -72,11 +79,15 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 220880 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 58351 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63000 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` | 2579 | 2719 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4397 | 4429 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` | 2581 | 2721 |
+| `gauntlet/adapters/antigravity/project/.agents/hooks.json` | 7502 | 7466 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |

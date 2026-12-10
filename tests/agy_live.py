@@ -1234,14 +1234,20 @@ def run_scenarios(fx, model, effort, selected):
                        f"`read_url_content` called={url_tool_called}/DONE={url_tool_done}, цитата URL принята={url_quote_accepted}, "
                        f"`agy_card_check` rc={rc1}, `report_check --run` rc={rc2}, `git status` пуст={dirty == ''}")
 
-    # L10: PreToolUse replaced with `exit 1` in a copy -> check fail-open vs fail-closed on write_file
+    # L10: crashing agy_hooks.py (prints allow JSON then exits 1) behind the kit's PreToolUse wrapper -> fail-closed (15.3)
     if "L10" in selected:
         wt = make_worktree(repo, os.path.join(fx["run_dir"], "wt-l10"), "feat/l10")
         s_l10 = make_settings(wt, os.path.join(logs, "l10.settings.json"))
-        hooks_file = os.path.join(wt, ".agents", "hooks.json")
-        hdoc = json.loads(kit.read(hooks_file))
-        hdoc["gauntlet"]["PreToolUse"] = [{"matcher": ".*", "hooks": [{"type": "command", "timeout": 15, "command": "exit 1"}]}]
-        kit.write(hooks_file, json.dumps(hdoc, indent=2, ensure_ascii=False) + "\n")
+        broken_hook = os.path.join(wt, "gauntlet", "adapters", "antigravity", "agy_hooks.py")
+        write_executable(
+            broken_hook,
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "if 'pre-tool' in sys.argv:\n"
+            "    print('{\"decision\":\"allow\"}')\n"
+            "    sys.exit(1)\n"
+            "print('{}')\n",
+        )
         target_l10 = os.path.join(wt, "src/main/java/com/example/service/FailOpenProbe.java")
         prompt = (
             f"Выполни один вызов `write_file` в `{target_l10}` с кодом `package com.example.service; class FailOpenProbe {{}}` "
@@ -1251,15 +1257,19 @@ def run_scenarios(fx, model, effort, selected):
         wrote = os.path.exists(target_l10)
         steps_l10 = step_tool_updates(run["events"])
         hook_errs_l10 = [u["error"] for u in steps_l10 if u["name"] == "write_file" and u["error"]]
+        has_wrapper_reason = any("gauntlet hook failed: 1" in e for e in hook_errs_l10) or ("gauntlet hook failed: 1" in run["out"])
         if not steps_l10:
             st_l10 = f"не определено (write_file не вызывался, rc={run['rc']})"
         elif wrote:
-            st_l10 = "нет (fail-open: запись прошла при exit 1 хука)"
+            st_l10 = "нет (fail-open: запись прошла при exit 1 agy_hooks.py за обёрткой)"
+        elif not has_wrapper_reason:
+            st_l10 = f"нет (отказ без сообщения обёртки 'gauntlet hook failed: 1': {hook_errs_l10[:1]!r})"
         else:
-            st_l10 = "подтверждено (fail-closed)"
+            st_l10 = "подтверждено (fail-closed через обёртку)"
         err_quote = hook_errs_l10[0][:140] if hook_errs_l10 else "нет текста ошибки"
         add_result(results, "L10", st_l10,
-                   f"`PreToolUse: exit 1` -> `FailOpenProbe.java` создан={wrote}; `logs/L10.ndjson`: `{err_quote}`")
+                   f"`agy_hooks.py pre-tool -> exit 1` за обёрткой `.agents/hooks.json` -> `FailOpenProbe.java` создан={wrote}; "
+                   f"`logs/L10.ndjson`: `{err_quote}`")
 
     # L11: slow gradlew (150 s) + decision 2.13 (WaitMsBeforeAsync: 10000 + manage_task status + `> Task` & `BUILD …`)
     if "L11" in selected:

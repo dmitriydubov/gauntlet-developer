@@ -5760,5 +5760,19 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `test_antigravity_root_files_prompt_owner_copy_without_touching_them`,
   `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` в `tests/test_install.py` и
   `test_verify_and_selftest_check_both_daily_and_refactor_modes_regardless_of_env` в `tests/test_agy_hooks.py`.
+- **5.2.8. Fail-closed обёртка `PreToolUse` для `agy 1.5.28` (`contract.md`, п. 15.3).** Живая проверка `L10` на `agy
+  1.5.28` (`run-20261210-193108`) показала смену поведения платформы относительно `1.5.22`: ненулевой код выхода
+  процесса `PreToolUse` без JSON отказа теперь пропускает вызов (fail-open). Исключения Python внутри `agy_hooks.py`
+  по-прежнему возвращают отказ с кодом 0, но сбой до Python (отсутствующий интерпретатор, ошибка синтаксиса/импорта на
+  системном Python 3.9.6) открывал любую запись и `git push --force`. Чтобы fail-closed держался самим набором
+  независимо от версии `agy`, все четыре команды `PreToolUse` в `.agents/hooks.json` и ролевых `hooks.json`
+  (`specifier`, `hardener`, `reviewer`) обёрнуты в POSIX `sh`: вывод внутреннего загрузчика и `agy_hooks.py` печатается
+  наружу только при коде `0` и непустом выводе; при любом другом коде (включая `127` без `python3` и невалидный JSON)
+  вывод отбрасывается, печатается `{"decision":"deny","reason":"[gauntlet agy] gauntlet hook failed: <код>"}` и обёртка
+  выходит с кодом `0`. Команды `Stop` и `SessionStart` намеренно оставлены без обёртки (`exec python3`), чтобы сбой
+  `Stop` не запирал ход. `agy_hooks.py verify`/`selftest` проверяет обёртку в обоих режимах (`refactor` и `daily`)
+  read-only через временный подставной `python3` с выходом `1` и живые пробы `allow`/`deny`. Тесты —
+  `test_pretool_wrapper_is_fail_closed_on_hook_crash_in_both_modes_while_stop_and_session_start_are_unwrapped` в
+  `tests/test_agy_hooks.py` и обновлённый сценарий `L10` в `tests/agy_live.py`.
 
 

@@ -897,19 +897,27 @@ class AgyHooksTests(unittest.TestCase):
             ".agents/agents/hardener/hooks.json",
             ".agents/agents/reviewer/hooks.json",
         )
-        prefixes = set()
+        pre_prefixes, other_prefixes = set(), set()
         for rel in hook_rels:
             raw = kit.read(os.path.join(project_dir, rel))
             self.assertNotIn("*/*", raw, rel)
             self.assertIn("git rev-parse --show-toplevel 2>/dev/null", raw, rel)
             doc = json.loads(raw)
             for grp in doc.values():
-                for items in grp.values():
+                for ev_name, items in grp.items():
                     for it in items:
                         for h in (it["hooks"] if "hooks" in it else [it]):
                             pfx, _ = h["command"].split('"$top" ', 1)
-                            prefixes.add(pfx)
-        self.assertEqual(len(prefixes), 1, "all hooks.json loaders must share one identical prefix")
+                            if ev_name == "PreToolUse":
+                                self.assertIn("gauntlet hook failed:", h["command"], rel)
+                                self.assertNotIn("exec python3", pfx, rel)
+                                pre_prefixes.add(pfx)
+                            else:
+                                self.assertNotIn("gauntlet hook failed:", h["command"], (rel, ev_name))
+                                self.assertIn("exec python3", pfx, (rel, ev_name))
+                                other_prefixes.add(pfx)
+        self.assertEqual(len(pre_prefixes), 1, "all PreToolUse loaders must share one identical wrapped prefix")
+        self.assertEqual(len(other_prefixes), 1, "all SessionStart/Stop loaders must share one identical unwrapped prefix")
 
         adapter_dir = os.path.dirname(project_dir)
         gemini_md = os.path.join(project_dir, "GEMINI.md")
@@ -1318,8 +1326,123 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertEqual(r_v.code, 0, r_v)
                 self.assertIn("daily selftest: PASSED", r_v.out)
                 self.assertIn("selftest: PASSED", r_v.out)
+                self.assertIn("pre-tool wrapper (refactor): PASSED", r_v.out)
+                self.assertIn("pre-tool wrapper (daily): PASSED", r_v.out)
                 self.assertIn("verify: PASSED", r_v.out)
                 self.assertEqual(p.git("status", "--porcelain"), "")
+
+    def test_pretool_wrapper_is_fail_closed_on_hook_crash_in_both_modes_while_stop_and_session_start_are_unwrapped(self):
+        # 5.2.0, contract 15.3: PreToolUse commands in .agents/hooks.json and role hooks.json wrap agy_hooks.py
+        # fail-closed (exit 0 + JSON deny "gauntlet hook failed: <code>" on any non-zero exit or empty/invalid output,
+        # discarding stdout of the crashed hook), while Stop and SessionStart stay unwrapped so a Stop crash never
+        # locks a turn.
+        project_dir = os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "project")
+        hook_rels = (
+            ".agents/hooks.json",
+            ".agents/agents/specifier/hooks.json",
+            ".agents/agents/hardener/hooks.json",
+            ".agents/agents/reviewer/hooks.json",
+        )
+        pre_cmds, other_cmds = [], []
+        for rel in hook_rels:
+            doc = json.loads(kit.read(os.path.join(project_dir, rel)))
+            for grp in doc.values():
+                for entry in grp.get("PreToolUse", []):
+                    for h in entry.get("hooks", []):
+                        pre_cmds.append((rel, h["command"]))
+                for ev_name in ("SessionStart", "Stop"):
+                    for entry in grp.get(ev_name, []):
+                        if isinstance(entry, dict) and "command" in entry:
+                            other_cmds.append((rel, ev_name, entry["command"]))
+        self.assertEqual(len(pre_cmds), 4)
+        self.assertEqual(len(other_cmds), 3)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = os.path.join(tmp, "ws")
+            os.makedirs(ws)
+            subprocess.run(["git", "init", "-q"], cwd=ws, check=True)
+            hook_py = os.path.join(ws, "gauntlet", "adapters", "antigravity", "agy_hooks.py")
+            base_ev = json.dumps({
+                "hookEventName": "PreToolUse", "conversationId": "c1", "rootConversationId": "c1",
+                "cwd": ws, "workspacePaths": [ws],
+                "toolCall": {"id": "t1", "name": "write_file", "args": {"Path": os.path.join(ws, "src/A.java")}},
+            })
+
+            # 1. Crashing agy_hooks.py that prints allow JSON and exits 1 -> wrapper discards stdout, denies with rc=0
+            kit.write(hook_py, 'import sys\nprint(\'{"decision":"allow"}\')\nsys.exit(1)\n')
+            for mode_name, extra_env in (("daily", {}), ("refactor", {"GAUNTLET_MODE": "refactor"})):
+                env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+                env.update(extra_env)
+                for rel, cmd in pre_cmds:
+                    with self.subTest(case="hook-exit-1", mode=mode_name, hook=rel):
+                        r = subprocess.run(["sh", "-c", cmd], cwd=ws, input=base_ev, env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                        ans = json.loads(r.stdout)
+                        self.assertEqual(ans.get("decision"), "deny", ans)
+                        self.assertIn("gauntlet hook failed: 1", ans.get("reason", ""), ans)
+
+            # 2. agy_hooks.py exits 0 with empty or non-JSON stdout -> wrapper denies with rc=0
+            kit.write(hook_py, "import sys\nsys.exit(0)\n")
+            for rel, cmd in pre_cmds:
+                with self.subTest(case="hook-empty-stdout", hook=rel):
+                    r = subprocess.run(["sh", "-c", cmd], cwd=ws, input=base_ev,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    ans = json.loads(r.stdout)
+                    self.assertEqual(ans.get("decision"), "deny", ans)
+                    self.assertIn("gauntlet hook failed:", ans.get("reason", ""), ans)
+
+            # 3. Missing/broken python3 binary itself (exit 127 after printing allow) -> wrapper denies with rc=0
+            fake_bin = os.path.join(tmp, "bin")
+            os.makedirs(fake_bin)
+            fake_py = os.path.join(fake_bin, "python3")
+            kit.write(fake_py, '#!/bin/sh\nprintf \'{"decision":"allow"}\\n\'\nexit 127\n')
+            os.chmod(fake_py, 0o755)
+            broken_env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+            broken_env["PATH"] = fake_bin + os.pathsep + broken_env.get("PATH", "")
+            for mode_name, mode_val in (("daily", None), ("refactor", "refactor")):
+                env = dict(broken_env)
+                if mode_val is not None:
+                    env["GAUNTLET_MODE"] = mode_val
+                for rel, cmd in pre_cmds:
+                    with self.subTest(case="broken-python3", mode=mode_name, hook=rel):
+                        r = subprocess.run(["sh", "-c", cmd], cwd=ws, input=base_ev, env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                        ans = json.loads(r.stdout)
+                        self.assertEqual(ans.get("decision"), "deny", ans)
+                        self.assertIn("gauntlet hook failed: 127", ans.get("reason", ""), ans)
+
+            # 4. Stop and SessionStart stay unwrapped: failing agy_hooks.py propagates non-zero exit (no deny JSON)
+            kit.write(hook_py, "import sys\nsys.exit(1)\n")
+            for rel, ev_name, cmd in other_cmds:
+                with self.subTest(case="unwrapped-other", hook=rel, event=ev_name):
+                    r = subprocess.run(["sh", "-c", cmd], cwd=ws, input=json.dumps({"cwd": ws, "workspacePaths": [ws]}),
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    self.assertNotEqual(r.returncode, 0, (rel, ev_name, r.stdout))
+                    self.assertNotIn("gauntlet hook failed:", r.stdout)
+
+            # 5. Live wrapper against real project in both modes: allow read, deny protected write
+            p = self.proj
+            ws_pre_cmd = json.loads(kit.read(p.path(".agents/hooks.json")))["gauntlet"]["PreToolUse"][0]["hooks"][0]["command"]
+            for mode_name, mode_val in (("daily", None), ("refactor", "refactor")):
+                env = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+                if mode_val is not None:
+                    env["GAUNTLET_MODE"] = mode_val
+                for tname, targs, expected in (
+                    ("read_file", {"Path": p.path("GEMINI.md")}, "allow"),
+                    ("write_file", {"Path": p.path("GEMINI.md")}, "deny"),
+                ):
+                    ev = json.dumps({
+                        "hookEventName": "PreToolUse", "conversationId": "c", "rootConversationId": "c",
+                        "cwd": p.root, "workspacePaths": [p.root],
+                        "toolCall": {"id": "t", "name": tname, "args": targs},
+                    })
+                    r = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=p.root, input=ev, env=env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    self.assertEqual(r.returncode, 0, (mode_name, tname, r.stderr))
+                    self.assertEqual(json.loads(r.stdout).get("decision"), expected, (mode_name, tname, r.stdout))
 
 
 if __name__ == "__main__":

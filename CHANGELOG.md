@@ -104,6 +104,11 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 - **Ревью PR #36, п. 16.4 (`gauntlet/hooks/guard.py`):** `FEATURE_TOKEN` и `daily_new_feature_mention()` сравнивают
   расширение полного имени файла (`token.lower().endswith(".feature")`), поэтому файлы с двойным расширением вроде
   `release.feature.md` разрешены, а создание нового `x.feature` по-прежнему отклоняется.
+- **Ревью PR #36, п. 16.5 (`gauntlet/adapters/antigravity/coordinator.md`, `gauntlet/subagents.md`,
+  `gauntlet/adapters/antigravity/README.md`, `README.md`):** из внешней команды координатора убрано встроенное
+  присваивание `GAUNTLET_MODE=refactor` (дочерний `agy -p` наследует режим сессии, не срываясь на guard Claude Code), а
+  для ручного запуска из чистого терминала в §5.5, `coordinator.md`, README адаптера и корневом `README.md` указаны оба
+  элемента — `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии.
 
 ### Размеры затронутых файлов бандла
 
@@ -111,9 +116,9 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 |---|---:|---:|
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221585 |
-| `gauntlet/adapters/antigravity/README.md` | 53662 | 64653 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 65456 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63965 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27561 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
@@ -129,6 +134,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
 | `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |
+| `gauntlet/subagents.md` | 97928 | 98425 |
 | `gauntlet/templates/pr-body.md` | 2072 | 2109 |
 | `gauntlet/templates/task-card.md` | 3888 | 4008 |
 

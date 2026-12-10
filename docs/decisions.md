@@ -5816,6 +5816,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   инлайн-код с `release.feature.md` отклонялись как создание `release.feature`. Теперь `FEATURE_TOKEN` выделяет полное
   слово без разделителей, а `daily_new_feature_mention()` проверяет `token.lower().endswith(".feature")`. Тест —
   `test_daily_double_extension_feature_md_allowed_while_real_feature_denied` в `tests/test_agy_hooks.py`.
+- **5.2.14. Наследование `GAUNTLET_MODE` командами координатора и ручной запуск `refactor` (ревью PR #36, п. 16.5).**
+  Присваивание `GAUNTLET_MODE=refactor` внутри Bash-команды координатора Claude Code отклоняется его же `guard.py` даже
+  в активном `refactor`, потому что менять `GAUNTLET_MODE` имеет право только человек. В `coordinator.md` (§2) внешняя
+  команда `agy -p` больше не присваивает `GAUNTLET_MODE` (наследует его от сессии координатора), а для ручного запуска
+  из чистого терминала в `gauntlet/subagents.md` (§5.5), `coordinator.md`, `adapters/antigravity/README.md` и корневом
+  `README.md` явно указаны оба обязательных элемента: `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии.
+  Тест — `test_coordinator_external_card_command_passes_claude_guard_and_manual_docs_name_mode_and_settings` в
+  `tests/test_agy_hooks.py`.
+
 
 
 

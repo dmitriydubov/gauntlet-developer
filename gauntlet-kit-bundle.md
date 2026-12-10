@@ -76,10 +76,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (64653 байт)
+- `gauntlet/adapters/antigravity/README.md` (65456 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (63965 байт)
-- `gauntlet/adapters/antigravity/coordinator.md` (27561 байт)
+- `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/precheck-critic/agent.md` (4379 байт)
@@ -138,7 +138,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23542 байт)
-- `gauntlet/subagents.md` (97928 байт)
+- `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
@@ -4543,8 +4543,11 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
    вендора запускает владелец на PR). Внешний маршрут `agy` из Claude Code (режим `refactor`) открыт только при
    одновременном выполнении двух условий: (1) `env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py
    verify` завершается с кодом `0`; (2) рабочая копия карточки находится в доверенной папке и `agy -p "/hooks"` в ней
-   показывает группу `gauntlet` (иначе — отказ маршрута, `gauntlet/subagents.md`, п. 5.4); сами вызовы `agy -p --agent …`
-   запускаются с `GAUNTLET_MODE=refactor`. Когда сам координатор работает внутри `agy` (`GAUNTLET_MODE=refactor`),
+   показывает группу `gauntlet` (иначе — отказ маршрута, `gauntlet/subagents.md`, п. 5.4). В сессии координатора
+   вызовы `agy -p --agent … --settings <файл>` наследуют `GAUNTLET_MODE=refactor` среды сессии без присваивания в
+   команде (иначе смену `GAUNTLET_MODE` отклоняет guard); при ручном запуске владельцем из чистого терминала задаются
+   оба элемента — `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии. Когда сам координатор работает внутри
+   `agy` (`GAUNTLET_MODE=refactor`),
    вложенный `agy -p` из `run_command` падает в песочнице терминала (`open ~/.gemini/antigravity-cli/installation_id:
    operation not permitted`, код `1`): стартовые `/hooks` и `/permissions --settings <файл>` владелец выполняет в
    отдельном терминале до запуска координатора, а карточки координатор вызывает через `invoke_subagent` (`precheck-*` и
@@ -4650,7 +4653,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 13 | `refactor` | Создание сессии задачи координатором | — | нет | владелец открывает `GAUNTLET_MODE=refactor agy` в новой копии с `--settings` и промптом |
 | 14 | `оба` | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` (в `refactor` с `GAUNTLET_MODE=refactor`) | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
 | 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` до итога CI (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
-| 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `GAUNTLET_MODE=refactor agy -p --sandbox --agent <карточка>` в чистых `git worktree` (без запуска Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
+| 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка> --settings <файл>` в чистых `git worktree` (в сессии координатора наследует `GAUNTLET_MODE=refactor`, в чистом терминале — с `GAUNTLET_MODE=refactor` и `--settings`; без Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
 | 17 | `refactor` | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`, проба 2.15) | проверка формы в `report_check.py --run` и до двух возвратов |
 | 18 | `refactor` | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15); ревьюер на копии — подтверждено тестами, вживую не проверялось | в `daily` ревью внешнее (другой вендор по `gauntlet/prompts/review.md`); в `refactor` — перепроверка «ничего не найдено» и `precheck-refuter` |
 | 19 | `оба` | Модели и уровни | Carbon (`High`) и Neon (`High`/`XHigh`), `--model` + `--effort`, `model: inherit` | подтверждено (`L12`, `gauntlet-bench#3` Neon `XHigh`; уровень сабагента задаёт родитель, #1237) | запрет `Orchestrator`, `Low` и `Medium` |
@@ -4768,7 +4771,9 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
     и проверяет его через `report_check.py --run` (подтверждено живой пробой интерактивного координатора из корня
     `~/gauntlet-agy-live/probe-2-15/wt-coord` без `--add-dir`: координатор `004b28c3-0bf3-4fb0-a113-80a08f4bd1d0`, сабагент
     `precheck-mapper` `a2845bf5-170c-4b0f-a5b8-84198792c4db`, `verify: PASSED`, `git status` пуст, `report_check.py --run`
-    — код `0`; маршрут `agy` для координатора Claude Code запускает `agy -p` с `GAUNTLET_MODE=refactor`).
+    — код `0`; маршрут `agy` для координатора Claude Code запускает `agy -p` с `--settings <файл>`, наследуя
+    `GAUNTLET_MODE=refactor` сессии координатора, а при ручном запуске из чистого терминала задаются
+    `GAUNTLET_MODE=refactor` и `--settings <файл>`).
 12. **Облегчённый режим `daily` и fail-closed обёртка `PreToolUse` (ревизия 5.2.0, разделы 12, 13 и 15 контракта):**
     единый словарь режимов с Claude Code (`GAUNTLET_MODE` не задана или `daily` — ежедневная работа, `refactor` и любое
     иное значение — полный процесс с предупреждением для значения не из списка). Корневой `project/GEMINI.md` сокращён до
@@ -6472,11 +6477,14 @@ SETTINGS=<каталог плана>/precheck/step-<N>/<имя>.settings.json
 env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 python3 -I gauntlet/adapters/antigravity/agy_hooks.py settings --repo ../pc-<N>-<имя> > "$SETTINGS"
 cd ../pc-<N>-<имя> && agy -p "/hooks" --settings "$SETTINGS"       # обязательна группа gauntlet
-cd ../pc-<N>-<имя> && GAUNTLET_MODE=refactor agy -p "$(cat <каталог плана>/precheck/step-<N>/<имя>.task.md)" --sandbox \
+cd ../pc-<N>-<имя> && agy -p "$(cat <каталог плана>/precheck/step-<N>/<имя>.task.md)" --sandbox \
     --agent <агент карточки> --mode accept-edits --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
     --output-format stream-json --print-timeout 60m --settings "$SETTINGS" \
     > <каталог плана>/precheck/step-<N>/<имя>.ndjson 2> <каталог плана>/precheck/step-<N>/<имя>.err
 ```
+В сессии координатора Claude Code (режим `refactor`) команда выше наследует `GAUNTLET_MODE=refactor` из окружения
+сессии — присваивать `GAUNTLET_MODE` внутри команды нельзя (guard отклоняет смену режима). При ручном запуске
+владельцем из чистого терминала добавляйте `GAUNTLET_MODE=refactor` вместе с `--settings "$SETTINGS"` рабочей копии.
 
 ## 3. Приёмка отчёта карточки и ревьюера (`gauntlet/subagents.md`, пп. 2.1–2.9, 5.5–5.6)
 
@@ -30799,6 +30807,9 @@ cd <копия> && agy -p "$(cat <карточка.md>)" --sandbox --agent <аг
   --model "<Gemini 4 Carbon (High), имя как в /model>" --effort high \
   --output-format stream-json --print-timeout 60m --settings "$SETTINGS" > <события.ndjson> 2> <ошибки.txt>
 ```
+В сессии координатора в режиме `refactor` команда выше наследует `GAUNTLET_MODE=refactor` из окружения сессии
+(присваивать `GAUNTLET_MODE` внутри команды запрещено guard'ом); при ручном запуске владельцем из чистого терминала
+указывайте оба элемента — `GAUNTLET_MODE=refactor` и `--settings "$SETTINGS"` рабочей копии.
 Только чтение держат песочница `--sandbox`, агент карточки из установленного владельцем адаптера
 (`.agents/agents/{precheck-mapper,precheck-framework,precheck-critic,precheck-refuter}/agent.md`, у ревьюера на копии —
 `reviewer`: закрытый список `tools` без записи и `PreToolUse`-хук через `agy_hooks.py`; карточки с правками или прогонами,

@@ -1631,6 +1631,75 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertIn("gauntlet/RULES.md", r.get("reason", ""))
                 self.assertIn("Тесты вместо Gherkin", r.get("reason", ""))
 
+    def test_coordinator_external_card_command_passes_claude_guard_and_manual_docs_name_mode_and_settings(self):
+        # 5.2.0, contract 16.5: coordinator's external agy -p commands must inherit GAUNTLET_MODE=refactor without
+        # inline assignment (otherwise Claude Code's guard denies them even in refactor), while manual launch
+        # instructions (subagents.md §5.5, adapter README, root README) must specify both GAUNTLET_MODE=refactor and --settings.
+        p = self.proj
+        coord = kit.read(os.path.join(p.adapter, "coordinator.md"))
+        subagents = kit.read(p.path("gauntlet/subagents.md"))
+        adapter_readme = kit.read(os.path.join(p.adapter, "README.md"))
+        root_readme = kit.read(os.path.join(kit.REPO, "README.md"))
+
+        # Extract the fenced external agy -p command blocks from coordinator.md (§2) and subagents.md (§5.5)
+        coord_ext = coord.split("**Внешний запуск `agy -p`", 1)[1].split("## 3.", 1)[0]
+        coord_block = re.search(r"```bash\n(.*?)\n```", coord_ext, re.S)
+        self.assertIsNotNone(coord_block, "missing external bash block in coordinator.md")
+        coord_cmd_lines = [ln for ln in coord_block.group(1).splitlines() if "agy -p" in ln and "/hooks" not in ln]
+        self.assertTrue(coord_cmd_lines, coord_block.group(1))
+        self.assertNotIn("GAUNTLET_MODE=", coord_block.group(1),
+                         "coordinator.md external bash block assigns GAUNTLET_MODE inline")
+
+        sub_55 = subagents.split("**Antigravity CLI** (`agy`", 1)[1].split("\n**", 1)[0]
+        sub_block = re.search(r"```\n(.*?)\n```", sub_55, re.S)
+        self.assertIsNotNone(sub_block, "missing agy block in subagents.md §5.5")
+        self.assertNotIn("GAUNTLET_MODE=", sub_block.group(1),
+                         "subagents.md §5.5 coordinator bash block assigns GAUNTLET_MODE inline")
+
+        # Run the actual extracted agy -p command from both docs through Claude Code's guard.py in refactor mode
+        guard_py = p.path("gauntlet/hooks/guard.py")
+        for label, block in (("coordinator.md", coord_block.group(1)), ("subagents.md", sub_block.group(1))):
+            joined = re.sub(r"\\\n\s*", " ", block)
+            agy_lines = [ln.strip() for ln in joined.splitlines() if "agy -p" in ln and "/hooks" not in ln]
+            self.assertEqual(len(agy_lines), 1, (label, agy_lines))
+            concrete = (agy_lines[0]
+                        .replace("../pc-<N>-<имя>", "/tmp/pc-1-map")
+                        .replace("<копия>", "/tmp/pc-1-map")
+                        .replace("<каталог плана>/precheck/step-<N>/<имя>.task.md", "/tmp/card.task.md")
+                        .replace("<карточка.md>", "/tmp/card.task.md")
+                        .replace("<агент карточки>", "precheck-mapper")
+                        .replace("<Gemini 4 Carbon (High), имя как в /model>", "gemini-4-carbon")
+                        .replace('"$SETTINGS"', "/tmp/card.settings.json")
+                        .replace("<каталог плана>/precheck/step-<N>/<имя>.ndjson", "/tmp/card.ndjson")
+                        .replace("<каталог плана>/precheck/step-<N>/<имя>.err", "/tmp/card.err")
+                        .replace("<события.ndjson>", "/tmp/card.ndjson")
+                        .replace("<ошибки.txt>", "/tmp/card.err"))
+            ev = json.dumps({"tool_name": "Bash", "agent_type": "main", "cwd": p.root,
+                             "tool_input": {"command": concrete}})
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=p.root, GAUNTLET_MODE="refactor")
+            env.pop("GAUNTLET_GUARD", None)
+            r = subprocess.run([sys.executable, "-I", "-B", guard_py], cwd=p.root, env=env,
+                               input=ev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), "", f"{label} coordinator command denied by Claude guard: {r.stdout}")
+
+        # Manual clean-terminal instructions must specify BOTH GAUNTLET_MODE=refactor and --settings
+        sub_55_flat = re.sub(r"\s+", " ", sub_55)
+        self.assertIn("GAUNTLET_MODE=refactor", sub_55_flat)
+        self.assertIn('--settings "$SETTINGS"', sub_55_flat)
+
+        coord_ext_flat = re.sub(r"\s+", " ", coord_ext)
+        self.assertIn("GAUNTLET_MODE=refactor", coord_ext_flat)
+        self.assertIn('--settings "$SETTINGS"', coord_ext_flat)
+
+        adapter_item7 = re.sub(r"\s+", " ", adapter_readme.split("7. **Маршрут `agy`", 1)[1].split("### Режим агента", 1)[0])
+        self.assertIn("GAUNTLET_MODE=refactor", adapter_item7)
+        self.assertIn("--settings", adapter_item7)
+
+        root_step3 = re.sub(r"\s+", " ", root_readme.split("3. **Полный процесс (`refactor`)**", 1)[1].split("\n\nПодробности", 1)[0])
+        self.assertIn("GAUNTLET_MODE=refactor agy", root_step3)
+        self.assertIn("--settings", root_step3)
+
 
 if __name__ == "__main__":
     unittest.main()

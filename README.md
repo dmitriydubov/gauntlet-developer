@@ -159,9 +159,9 @@
    `mutationGate`), PR по `gauntlet/templates/pr-body.md` и зелёный CI → независимое ревью другим вендором по
    `gauntlet/prompts/review.md` → ваш мерж.
 3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
-   «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy` по
-   `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`, `coordinate` (`coordinator.md`) и
-   `contract <ревизия прода>` инструкции.
+   «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy --settings <файл>` (файл разрешений
+   печатает `agy_hooks.py settings --repo <копия>`) по `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`,
+   `coordinate` (`coordinator.md`) и `contract <ревизия прода>` инструкции.
 
 Подробности — в [`gauntlet-method-universal.md`](gauntlet-method-universal.md), разделы 1.1, 8.1–8.5, и в
 `gauntlet/README.md` бандла.

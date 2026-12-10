@@ -3,7 +3,9 @@
 > Область действия. Для Claude Code с ревизии 5.0 метод не применяется: ежедневная работа идёт по
 > `gauntlet/RULES.md` с карточкой задачи от старшей модели (`gauntlet/prompts/task-card.md`), рефакторинг — по
 > `gauntlet/REFACTOR.md`, установка — по `gauntlet/INSTALL.md` из бандла (`gauntlet/README.md` бандла, разделы 1 и 6).
-> Для Antigravity (`gauntlet/adapters/antigravity/`) метод действует до ревизии адаптера. Протокол `start` остаётся
+> Для Antigravity (`gauntlet/adapters/antigravity/`) с ревизии 5.2 ежедневная работа идёт в `daily` по
+> `gauntlet/RULES.md` и короткому `GEMINI.md` с облегчённым guard и Stop-хуком, а полный процесс метода действует в
+> режиме `refactor` (`GAUNTLET_MODE=refactor`, `gauntlet/adapters/antigravity/refactor.md`). Протокол `start` остаётся
 > способом установки на стек, отличный от эталонного.
 
 Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS-фронтенд и Node,
@@ -926,10 +928,10 @@ fail-closed и сверяются каждую ночь в `gauntlet parity`, а
 
 ```
 gauntlet/
-  RULES.md                правила ежедневной работы Claude Code (5.0, ≤ 6 000 символов), импортируется корневым CLAUDE.md
-  REFACTOR.md             режим refactor (5.0): включение, источник долга, порядок, границы PR
+  RULES.md                правила ежедневной работы Claude Code и Antigravity (5.0 / 5.2, ≤ 6 000 символов), импортируется корневым CLAUDE.md и читается в daily agy
+  REFACTOR.md             режим refactor Claude Code (5.0): включение, источник долга, порядок, границы PR
   PROCESS.md              ядро процесса и жёстких правил для агентов (< 22 КБ: с разделами проекта — без обрезки в любом CLI);
-                          режим refactor и Antigravity
+                          режим refactor (Claude Code и Antigravity)
   prompts/                task-card.md (карточка задачи от старшей модели), review.md (независимое ревью PR)
   templates/              task-card.md, pr-body.md, CODEOWNERS
   REFERENCE.md            справочник по требованию: самонастройка среды, рабочий контур, документация модуля и диагностики гейтов
@@ -968,7 +970,7 @@ gauntlet/
                           зашиты ./gradlew, пути src/main, src/test, src/acceptanceTest, build/ и BUILD_FILES
                           Gradle; при start их выносят в gauntlet.properties (раздел 8.1, шаг 2, п. 1)
   templates/              конфигурация приёмки стека, пример фичи
-  adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, agy_card_check.py, coordinator.md,
+  adapters/antigravity/   адаптер Google Antigravity (agy_hooks.py, agy_card_check.py, refactor.md, coordinator.md,
                           settings.permissions.json и шаблоны корня project/{GEMINI.md,.agents/**})
   claude/, ci/            только до установки: settings.json, agents/*.md (specifier, hardener, reviewer, checker),
                           workflow
@@ -1078,11 +1080,11 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
      `.gradle/gauntlet-build.lock`) — на команды стека и `run.sh`; `tools/report_check.py`, `tools/prose_check.py`,
      `tools/symbol_map.py` и `tools/docs_registry.py` (Python 3 и git; в `prose_check.py` исключение приёмки `src/acceptanceTest` подстраивается
      под `paths.acceptance`) переносятся как есть.
-   - `adapters/antigravity/`: команды и пути Gradle в `project/GEMINI.md`, `coordinator.md`, `settings.permissions.json`
-     и `project/.agents/agents/*/agent.md` адаптируются под стек вместе с набором (`run.sh` вместо `./gradlew`, пути
-     стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при `start` и в `install.sh`
-     корневые файлы адаптера в корень проекта не ставятся — их копирует сам владелец из `project/` своим PR (`cp` +
-     `agy_hooks.py verify`).
+   - `adapters/antigravity/`: команды и пути Gradle в `project/GEMINI.md`, `refactor.md`, `coordinator.md`,
+     `settings.permissions.json` и `project/.agents/agents/*/agent.md` адаптируются под стек вместе с набором (`run.sh`
+     вместо `./gradlew`, пути стека вместо `src/main`/`src/test`/`~/.gradle`, задачи гейта стека в `agy_hooks.py`); при
+     `start` и в `install.sh` корневые файлы адаптера в корень проекта не ставятся — их копирует сам владелец из
+     `project/` своим PR (`cp` + `agy_hooks.py verify`).
    - Файлы 5.0: `RULES.md`, `REFACTOR.md`, `hooks/mode.sh`, `prompts/task-card.md`, `prompts/review.md`,
      `templates/CODEOWNERS`, `templates/task-card.md`, `templates/pr-body.md` переносятся с адаптацией команд под стек:
      `./gradlew gauntletFast`, `./gradlew mutationGate`, `./gradlew dependencies` и `-Pgauntlet.scope=all` — на
@@ -1215,7 +1217,8 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
 один PR с отчётом о генерации и установке: что сгенерировано, умолчания, что не удалось проверить в этой
 среде, результат первого прогона. Отдельной сессии установки нет. После мержа пользователь Claude Code
 переходит к работе по карточке задачи (`daily`: карточку готовит старшая модель по `gauntlet/prompts/task-card.md`,
-сессия работает по `gauntlet/RULES.md`), пользователь Antigravity — в `scan`. `INSTALL.md` остаётся для подключения
+сессия работает по `gauntlet/RULES.md`), пользователь Antigravity — в `daily` (карточка старшей модели, `gauntlet/RULES.md`
+и короткий `GEMINI.md`; в `scan` и полный процесс — с `GAUNTLET_MODE=refactor`). `INSTALL.md` остаётся для подключения
 новых модулей.
 
 ### 8.2. `scan` — контекст и инструкция по настройке
@@ -1273,8 +1276,11 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    типовых запусков (новая задача от основной ветки, разбор инцидента, продолжение шага плана).
 5. **Проверка установки**: новая сессия от основной ветки печатает в Claude Code строку `daily` — `[gauntlet]
    daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off (GAUNTLET_MODE=refactor
-   turns them on)` (с `GAUNTLET_MODE=refactor` — `guard: on; stop hook: on`), в Antigravity — `guard: on; stop hook:
-   on`; гейты `gauntletFast` зелёные на текущем коде.
+   turns them on)` (с `GAUNTLET_MODE=refactor` — `guard: on; stop hook: on`), в Antigravity пишет в
+   `.git/gauntlet-hook/agy-session-status.txt` строку `daily` — `[gauntlet] daily - rules: gauntlet/RULES.md; gate:
+   gauntletFast; guard: daily; stop: gauntletFast` (с `GAUNTLET_MODE=refactor` — `[gauntlet] refactor - process:
+   gauntlet/PROCESS.md and gauntlet/adapters/antigravity/refactor.md; hooks: full`); гейты `gauntletFast` зелёные на
+   текущем коде.
 6. **Известные ловушки контура** (из скана и из опыта): окончания строк (CRLF в репозитории против LF у
    инструментов записи), rate limit реестров (повторы с паузой), single-branch/shallow клоны и
    merge-base, вложенные классы и глобы исключений, мутанты на логирующих методах, тесты с ожиданиями без

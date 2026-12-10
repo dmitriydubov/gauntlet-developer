@@ -549,18 +549,24 @@ class BundleContainer(unittest.TestCase):
         self.assertLess(upgrade.index("Если `--stage` назвал раздел"), upgrade.index("bash gauntlet/install.sh`"))
 
     def test_start_ends_in_daily_for_claude_code_and_in_scan_for_antigravity(self):
-        # contract 15.4: the session line of daily is the installed state of Claude Code
+        # contract 15.4 (5.0) + 5.2.0 items 1, 9, 13.5: the session line of daily is the installed state of Claude Code
+        # (unchanged) and Antigravity (daily by default, scan/full process under GAUNTLET_MODE=refactor)
         method = kit.read(kit.METHOD)
         step3 = re.sub(r"\s+", " ", method.split("**Шаг 3. Установка в той же ветке.**", 1)[1].split("### 8.2.", 1)[0])
         self.assertIn("После мержа пользователь Claude Code переходит к работе по карточке задачи (`daily`", step3)
-        self.assertIn("пользователь Antigravity — в `scan`", step3)
+        self.assertIn("пользователь Antigravity — в `daily`", step3)
+        self.assertIn("`GAUNTLET_MODE=refactor`", step3)
         scan = re.sub(r"\s+", " ", method.split("### 8.2.", 1)[1].split("### 8.3.", 1)[0])
         check = scan.split("**Проверка установки**", 1)[1].split(" 6. ", 1)[0]
         line = ("[gauntlet] daily - rules: gauntlet/RULES.md; gate: ./gradlew gauntletFast; guard and stop hook: off "
                 "(GAUNTLET_MODE=refactor turns them on)")
         self.assertIn(line, check)
         self.assertIn(line, kit.read(self.files["gauntlet/hooks/session_start.sh"]))
-        self.assertIn("в Antigravity — `guard: on; stop hook: on`", check)
+        agy_daily = "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast"
+        agy_refactor = ("[gauntlet] refactor - process: gauntlet/PROCESS.md and "
+                        "gauntlet/adapters/antigravity/refactor.md; hooks: full")
+        self.assertIn(agy_daily, check)
+        self.assertIn(agy_refactor, check)
 
     def test_the_rebuild_restores_the_neutral_rules_and_process(self):
         # contract 15.8: the reference repository fills RULES.md and PROCESS.md at its install; a rebuild takes both
@@ -707,7 +713,8 @@ class RevisionMarks(unittest.TestCase):
         self.assertIn("Метод Gauntlet", self.method.split("\n", 1)[0])
         lead = re.sub(r"\s+", " ", self.method.split("\n## ", 1)[0])
         self.assertIn("Для Claude Code с ревизии 5.0 метод не применяется", lead)
-        self.assertIn("Для Antigravity (`gauntlet/adapters/antigravity/`) метод действует до ревизии адаптера", lead)
+        self.assertIn("Для Antigravity (`gauntlet/adapters/antigravity/`) с ревизии 5.2 ежедневная работа идёт в `daily`", lead)
+        self.assertIn("`GAUNTLET_MODE=refactor`, `gauntlet/adapters/antigravity/refactor.md`", lead)
         self.assertEqual(re.findall(r"(?m)^## (.+)$", self.readme.split("\n## Ревизии", 1)[0]),
                          ["Состав репозитория", "Как это работает", "Как запустить в новом проекте", "Статусы вендоров"])
         head = re.sub(r"\s+", " ", self.readme.split("\n## Ревизии", 1)[0])
@@ -859,6 +866,40 @@ class RevisionMarks(unittest.TestCase):
                        "запись `F4` без `:<строка>` не принимается", "read_logged_green_stamp",
                        "после любого обрыва", "No Thread.sleep", "если ТЗ не задаёт другую единицу"):
             self.assertIn(needle, sec_dec)
+
+    def test_5_2_0_documents_describe_antigravity_modes_and_wrapper(self):
+        # 5.2.0, contract items 9, 13.4 and 15.3: mechanism table by mode, GAUNTLET_MODE=refactor for coordinator and
+        # external agy -p, 1.5.22 vs 1.5.28 fail-closed wrapper, refactor.md in header/method, README/CHANGELOG/decisions
+        adapter_readme = kit.read(os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "README.md"))
+        adapter_flat = re.sub(r"\s+", " ", adapter_readme)
+        for needle in ("| # | Режим | Механизм Gauntlet | Механизм Antigravity | Статус | Запасной путь |",
+                       "GAUNTLET_MODE=refactor", "D1–D5",
+                       "`1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора",
+                       "gauntlet hook failed: <код>", "read_url_content` не подключается в `agy -p",
+                       "Облегчённый режим `daily` и fail-closed обёртка `PreToolUse`"):
+            self.assertIn(needle, adapter_flat)
+        coord = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "coordinator.md")))
+        self.assertGreaterEqual(coord.count("GAUNTLET_MODE=refactor"), 4)
+        guide = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "README.md")))
+        for needle in ("refactor.md (полный процесс)", "fail-closed обёрткой PreToolUse",
+                       "Утвердить карточку задачи (Claude Code и Antigravity, `daily`)",
+                       "guard: daily; stop: gauntletFast"):
+            self.assertIn(needle, guide)
+        header = re.sub(r"\s+", " ", self.bundle.split("\n## Как распаковать", 1)[0])
+        self.assertIn("`agy_hooks.py`, `agy_card_check.py`, `refactor.md`, `coordinator.md`", header)
+        step1 = re.sub(r"\s+", " ", self.method.split("### 8.1. ", 1)[1].split("\n2. Написать `gauntlet/run.sh`", 1)[0])
+        self.assertIn("`project/GEMINI.md`, `refactor.md`, `coordinator.md`", step1)
+        self.assertIn("`gauntlet/adapters/antigravity/`, 19 файлов", self.readme)
+        revision = re.sub(r"\s+", " ", self.readme.split("- **5.2.0 (2026-12-10)**", 1)[1].split("\n- **", 1)[0])
+        for needle in ("редакция 5", "`GAUNTLET_MODE`", "`refactor.md`", "fail-closed `sh`-обёртка", "101/101"):
+            self.assertIn(needle, revision)
+        sec_cl = re.sub(r"\s+", " ", self.changelog.split("## Ревизия 5.2.0 ", 1)[1].split("\n## Ревизия ", 1)[0])
+        for needle in ("редакция 5", "п. 15.3", "контракт, п. 9"):
+            self.assertIn(needle, sec_cl)
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        sec_dec = re.sub(r"\s+", " ", decisions.split("## Ревизия 5.2.0:", 1)[1])
+        for num in range(1, 10):
+            self.assertIn(f"**5.2.{num}.", sec_dec)
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@
 
 ## Ревизия 5.2.0 — 2026-12-10
 
-Правки по контракту `docs/drafts/kit-5.2.0/contract.md` (редакция 3): облегчённый режим `daily` адаптера Google
+Правки по контракту `docs/drafts/kit-5.2.0/contract.md` (редакция 5): облегчённый режим `daily` адаптера Google
 Antigravity (`agy`). Одна сессия исполнителя по карточке задачи старшей модели и `gauntlet/RULES.md` с двумя хуками
-(облегчённый guard и Stop на `gauntletFast`), локальными `gauntletFast` + `mutationGate`, ожиданием CI и независимым
-ревью другим вендором. Полный процесс остаётся режимом `refactor` (`GAUNTLET_MODE=refactor`). Поведение Claude Code не
-меняется.
+(облегчённый guard за fail-closed `sh`-обёрткой и Stop на `gauntletFast`), локальными `gauntletFast` + `mutationGate`,
+ожиданием CI и независимым ревью другим вендором. Полный процесс остаётся режимом `refactor` (`GAUNTLET_MODE=refactor`).
+Поведение Claude Code не меняется.
 
 ### Что изменилось
 
@@ -71,16 +71,34 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   коде `0` и непустом выводе, при любом другом коде (или падении `python3`) обёртка отбрасывает stdout, печатает JSON
   отказа `gauntlet hook failed: <код>` и выходит с `0`. `Stop` и `SessionStart` оставлены без обёртки. `agy_hooks.py
   verify`/`selftest` проверяет обёртку в обоих режимах; сценарий `L10` проверяет fail-closed через обёртку.
+- **Сценарии `agy_live.py` и живая проверка на `agy 1.5.28` (`tests/agy_live.py`; контракт, п. 8, разделы 14 и 15):**
+  добавлены сценарии `daily` `D1–D5` (статус `daily`, профиль guard с правкой существующего `.feature`, отказом новому
+  `.feature`, `gauntlet/`, `GEMINI.md`, `git push --force`, `codex` и `turbo.py`, отказ сабагентам, `Stop` на красном и
+  зелёном `gauntletFast`), сценарии полного процесса переведены на `GAUNTLET_MODE=refactor` (`L3–L7`, `L9`, `L9b`, `L12`,
+  `L13`), `L10` переведён на fail-closed через обёртку. Прогон `agy_live.py` на `agy 1.5.28` (`gemini-4-carbon`, `High`):
+  `D1–D5`, `L0–L9`, `L10–L13` и таблица инструментов (0 ложных «неизвестный инструмент») подтверждены; в `L9b` `javap`
+  подтверждён, `read_url_content` в `agy -p` по-прежнему недоступен (п. 15.2). Живая сессия `daily` на стенде
+  `dmitriydubov/gauntlet-bench` (`agy 1.5.28`, Gemini 4 Neon `XHigh`, задача `maxTotal`, черновой PR #3 в
+  `live/kit-5.2.0`): ~22–23 мин от первого сообщения до зелёного CI `gauntlet` (против 1 ч 40 мин в `exp4`), без
+  подсказок владельца, `gauntletFast` (с `RiskProbeFixtures`) и `mutationGate` (101/101) зелёные, метрика рисков 3 из 3
+  (100 %), файлы набора не затронуты.
+- **Документы и ревизия 5.2.0 (`gauntlet/adapters/antigravity/README.md`, `gauntlet/adapters/antigravity/coordinator.md`,
+  `gauntlet/README.md`, `README.md`, `gauntlet-method-universal.md`, `tests/README.md`, `CHANGELOG.md`,
+  `docs/decisions.md`; контракт, п. 9 и 13.4):** таблица механизмов адаптера в `adapters/antigravity/README.md`
+  перестроена по режимам (`daily` / `refactor`), отражены `agy 1.5.28`, fail-closed обёртка `PreToolUse`, `L9b` и сводка
+  решений 5.2.0; в `coordinator.md` и `adapters/antigravity/README.md` команды координатора и `agy -p --agent` запускаются
+  с `GAUNTLET_MODE=refactor`; обновлены шапка бандла, корневой `README.md`, `gauntlet/README.md`,
+  `gauntlet-method-universal.md`, `tests/README.md` и `docs/decisions.md` (5.2.1–5.2.9).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
 |---|---:|---:|
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
-| `gauntlet/README.md` | 220011 | 220880 |
-| `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
+| `gauntlet/README.md` | 220011 | 221585 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 64653 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 63000 |
-| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27561 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |

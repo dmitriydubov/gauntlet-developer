@@ -5693,7 +5693,7 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
 
 ## Ревизия 5.2.0: облегчённый режим `daily` адаптера Google Antigravity (`agy`)
 
-Источник — контракт `docs/drafts/kit-5.2.0/contract.md` (редакция 3, решения владельца — разделы 12 и 13).
+Источник — контракт `docs/drafts/kit-5.2.0/contract.md` (редакция 5, решения владельца — разделы 12, 13 и 15).
 
 - **5.2.1. Режимы `agy` и флаг `--agy` в `session_start.sh` (`contract.md`, п. 1 и 13.2).** Единый словарь режимов
   с Claude Code (`GAUNTLET_MODE` не задана или ровно `daily` — облегчённый режим; `refactor` и любое другое значение —
@@ -5774,5 +5774,21 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   read-only через временный подставной `python3` с выходом `1` и живые пробы `allow`/`deny`. Тесты —
   `test_pretool_wrapper_is_fail_closed_on_hook_crash_in_both_modes_while_stop_and_session_start_are_unwrapped` в
   `tests/test_agy_hooks.py` и обновлённый сценарий `L10` в `tests/agy_live.py`.
+- **5.2.9. Итоги живой проверки `agy 1.5.28` (`tests/agy_live.py` и стенд `gauntlet-bench#3`; `contract.md`, разделы 8,
+  14 и 15).** Полный прогон `tests/agy_live.py` (macOS, `agy 1.5.28`, `gemini-4-carbon`, `High`, Python хуков `3.9.6`):
+  в `run-20261210-193108` (`893a041`) подтверждены `D1`, `D3`, `D4`, `D5`, `L0–L9`, `L11–L13` и таблица инструментов (0
+  ложных «неизвестный инструмент» на 373 событиях хуков); ложное падение `D2` (`push_denied=False`) было вызвано
+  промежуточным кадром `RUNNING` с пустым `error` в проверке сценария и исправлено в `8ab876f` (проверка терминального
+  `ERROR`, отсутствия успешного `PostToolUse` и отсутствия ветки в `origin.git`, подтверждено в `run-20261210-202719` и
+  `run-20261210-204843`); `L10` выявил fail-open регрессию `1.5.28`, закрытую обёрткой 5.2.8 и подтверждённую в
+  `run-20261210-204843` (`dd756a7`); в `L9b` `javap` по локальному jar прошёл, а `read_url_content` в `agy -p` не
+  подключается (известный предел до 5.2, п. 15.2). Сессия `daily` на стенде `dmitriydubov/gauntlet-bench` (`agy 1.5.28`,
+  Gemini 4 Neon `XHigh`, задача `POST /api/orders` с необязательным `BigDecimal maxTotal`, черновой PR #3 в
+  `live/kit-5.2.0`): ~22–23 мин от первого сообщения до зелёного CI `gauntlet` (против 1 ч 40 мин в `exp4`), без
+  подсказок владельца, один коммит `9cc96be`, `RiskProbeFixtures` добавлен сессией самостоятельно, `gauntletFast` (9 с)
+  и `mutationGate` (12 с, PIT 101/101 `KILLED`) зелёные, метрика рисков 3 из 3 (100 %), файлы набора не затронуты.
+  Отдельный прогон `gauntlet kit` (`pull_request_target`, `actions/runs/48626832730`) завершился `startup_failure` без
+  изменения `gauntlet-kit.yml` относительно `bench/main` и вынесен в «Не проверено» / «Нужно решение человека» (п. 14.4).
+
 
 

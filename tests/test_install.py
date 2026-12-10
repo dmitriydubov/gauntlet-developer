@@ -672,15 +672,26 @@ class KitRevision(InstallCase):
                          "project line\nkit line\n\nsecond, now third\n")
 
     def test_upgrade_from_5_1_to_5_2_with_antigravity_adapter(self):
-        # 5.2.0, contract item 7 & 13.3: upgrade a 5.1 project with root Antigravity files via kit_update +
-        # install.sh + owner copy of project/ -> root GEMINI.md is <= 8 000 bytes, refactor.md exists, verify exits 0.
+        # 5.2.0, contract item 7, 13.3 & 16.8: upgrade a project initialized with the real 5.1.0 Antigravity adapter
+        # files (from bundle 67e8b48 under tests/fixtures/kit-5.1.0/) via kit_update + install.sh + owner copy of
+        # project/: before copy root hooks still hold unwrapped 5.1 commands and verify fails with DIFF; after copy
+        # root GEMINI.md <= 8 000 B, all 4 root hooks.json switch to the 5.2 PreToolUse wrapper, and verify exits 0.
+        fixture_51 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.1.0")
+        fixture_agy = os.path.join(fixture_51, "gauntlet/adapters/antigravity")
+        self.assertTrue(os.path.isdir(fixture_agy), f"missing 5.1.0 adapter fixture: {fixture_agy}")
+        hook_rels = (
+            ".agents/hooks.json",
+            ".agents/agents/specifier/hooks.json",
+            ".agents/agents/hardener/hooks.json",
+            ".agents/agents/reviewer/hooks.json",
+        )
+
         new = kit.kit()
         old_51 = os.path.join(self.tmp.name, "kit-51")
         shutil.copytree(new, old_51, ignore=shutil.ignore_patterns("__pycache__"))
-        ref_path = os.path.join(old_51, "gauntlet/adapters/antigravity/refactor.md")
-        old_gemini_tpl = os.path.join(old_51, "gauntlet/adapters/antigravity/project/GEMINI.md")
-        shutil.copyfile(ref_path, old_gemini_tpl)
-        os.remove(ref_path)
+        shutil.rmtree(os.path.join(old_51, "gauntlet/adapters/antigravity"))
+        shutil.copytree(fixture_agy, os.path.join(old_51, "gauntlet/adapters/antigravity"))
+        self.assertFalse(os.path.exists(os.path.join(old_51, "gauntlet/adapters/antigravity/refactor.md")))
 
         proj = os.path.join(self.tmp.name, "agy-project")
         for top in ("gauntlet", ".claude", ".github"):
@@ -688,11 +699,15 @@ class KitRevision(InstallCase):
         kit.write(os.path.join(proj, "build.gradle"), 'apply from: "gauntlet/gauntlet.gradle"\n')
         kit.write(os.path.join(proj, "CLAUDE.md"), "@gauntlet/RULES.md\n")
         kit.set_property(proj, "module", "")
-        # Owner-installed 5.1 root Antigravity files (24 KB GEMINI.md + .agents/)
-        shutil.copyfile(old_gemini_tpl, os.path.join(proj, "GEMINI.md"))
-        shutil.copytree(os.path.join(old_51, "gauntlet/adapters/antigravity/project/.agents"),
-                        os.path.join(proj, ".agents"))
+        # Owner-installed 5.1 root Antigravity files (24 KB GEMINI.md + unwrapped 5.1 .agents/**/hooks.json)
+        old_proj_tpl = os.path.join(old_51, "gauntlet/adapters/antigravity/project")
+        shutil.copyfile(os.path.join(old_proj_tpl, "GEMINI.md"), os.path.join(proj, "GEMINI.md"))
+        shutil.copytree(os.path.join(old_proj_tpl, ".agents"), os.path.join(proj, ".agents"))
         self.assertGreater(os.path.getsize(os.path.join(proj, "GEMINI.md")), 20000)
+        for rel in hook_rels:
+            raw_51 = kit.read(os.path.join(proj, rel))
+            self.assertNotIn("gauntlet hook failed:", raw_51, f"5.1 fixture {rel} must not have 5.2 wrapper")
+            self.assertIn("exec python3", raw_51, rel)
 
         for cmd in (["git", "init", "-q", "-b", "main"],
                     ["git", "add", "-A"],
@@ -712,23 +727,47 @@ class KitRevision(InstallCase):
         self.assertEqual(r_inst.code, 0, r_inst)
         self.assertIn("gauntlet/adapters/antigravity/project/", r_inst.out)
         self.assertIn("agy_hooks.py verify", r_inst.out)
-        # install.sh did not copy root GEMINI.md itself
+        # install.sh did not touch root GEMINI.md or root .agents/**/hooks.json; verify must fail with DIFF
         self.assertGreater(os.path.getsize(os.path.join(proj, "GEMINI.md")), 20000)
+        for rel in hook_rels:
+            self.assertEqual(kit.read(os.path.join(proj, rel)), kit.read(os.path.join(old_proj_tpl, rel)), rel)
+        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
+        agy_hooks = os.path.join(proj, "gauntlet/adapters/antigravity/agy_hooks.py")
+        r_before = kit.run([sys.executable, "-I", "-B", agy_hooks, "verify", proj], cwd=proj, env=clean)
+        self.assertEqual(r_before.code, 1, r_before)
+        self.assertIn("DIFF GEMINI.md", r_before.out)
+        self.assertIn("selftest skipped", r_before.out)
+        for rel in hook_rels:
+            self.assertIn(f"DIFF {rel}", r_before.out)
 
-        # Owner copies project/ into root and runs agy_hooks.py verify
+        # Owner copies project/ into root: GEMINI.md shrinks and all 4 root hooks.json switch to 5.2 PreToolUse wrapper
         proj_tpl = os.path.join(proj, "gauntlet/adapters/antigravity/project")
         shutil.copyfile(os.path.join(proj_tpl, "GEMINI.md"), os.path.join(proj, "GEMINI.md"))
         shutil.copytree(os.path.join(proj_tpl, ".agents"), os.path.join(proj, ".agents"), dirs_exist_ok=True)
         self.assertLessEqual(os.path.getsize(os.path.join(proj, "GEMINI.md")), 8000)
+        self.assertEqual(kit.read(os.path.join(proj, "GEMINI.md")), kit.read(os.path.join(proj_tpl, "GEMINI.md")))
         self.assertTrue(os.path.isfile(os.path.join(proj, "gauntlet/adapters/antigravity/refactor.md")))
+        for rel in hook_rels:
+            raw_52 = kit.read(os.path.join(proj, rel))
+            self.assertEqual(raw_52, kit.read(os.path.join(proj_tpl, rel)), rel)
+            self.assertNotEqual(raw_52, kit.read(os.path.join(old_proj_tpl, rel)), rel)
+            doc = json.loads(raw_52)
+            pre_cmds = [h["command"] for grp in doc.values() for m in grp.get("PreToolUse", []) for h in m.get("hooks", [])]
+            self.assertTrue(pre_cmds, rel)
+            for cmd in pre_cmds:
+                self.assertIn("gauntlet hook failed:", cmd, rel)
+            for ev_name in ("Stop", "SessionStart"):
+                for grp in doc.values():
+                    for h in grp.get(ev_name, []):
+                        self.assertNotIn("gauntlet hook failed:", h["command"], (rel, ev_name))
 
-        clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")}
-        r_ver = kit.run([sys.executable, "-I", "-B",
-                         os.path.join(proj, "gauntlet/adapters/antigravity/agy_hooks.py"), "verify", proj],
-                        cwd=proj, env=clean)
+        r_ver = kit.run([sys.executable, "-I", "-B", agy_hooks, "verify", proj], cwd=proj, env=clean)
         self.assertEqual(r_ver.code, 0, r_ver)
         self.assertIn("verify: PASSED", r_ver.out)
+        self.assertIn("selftest: PASSED", r_ver.out)
         self.assertIn("daily selftest: PASSED", r_ver.out)
+        self.assertIn("pre-tool wrapper (refactor): PASSED", r_ver.out)
+        self.assertIn("pre-tool wrapper (daily): PASSED", r_ver.out)
 
 
 class UpgradeFrom4(InstallCase):

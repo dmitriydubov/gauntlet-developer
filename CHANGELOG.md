@@ -118,6 +118,12 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   записей — совпадение целевого пути; `judge_d4` требует точную последовательность `Stop` `[0, 1, 2, 3]` и код выхода
   CLI `0`. Добавлены модульные тесты `AgyLiveJudgesTests` на синтетических журналах (положительные и отрицательные
   случаи D2, D3, D4, L10 без живого `agy`).
+- **Ревью PR #36, п. 16.8 (`tests/fixtures/kit-5.1.0/`, `tests/test_install.py`):** тест обновления
+  `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` переведён с подмены двух Markdown-файлов на настоящие файлы
+  адаптера ревизии 5.1.0 из бандла `67e8b48` (`tests/fixtures/kit-5.1.0/gauntlet/adapters/antigravity/`): проверяется
+  отказ `verify` (`DIFF` и `selftest skipped`) до копирования `project/`, переключение всех четырёх корневых `hooks.json`
+  на fail-closed обёртку `PreToolUse` 5.2 (без обёртки на `Stop`/`SessionStart`) и `verify` с кодом `0` после
+  копирования.
 
 ### Размеры затронутых файлов бандла
 

@@ -5839,6 +5839,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `PostToolUse`, без поиска маркеров в ответе модели), для записей сверяется точный нормализованный целевой путь, а
   `judge_d4` требует код CLI `0` и ровно `[0, 1, 2, 3]`. Тесты — `AgyLiveJudgesTests` в `tests/test_agy_hooks.py`
   (положительные и отрицательные синтетические журналы для D2, D3, D4, L10 без запуска `agy`).
+- **5.2.17. Тест обновления 5.1 → 5.2 на настоящих файлах адаптера из `67e8b48` (ревью PR #36, п. 16.8).** Прежний
+  `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` копировал текущее дерево 5.2 и подменял только `GEMINI.md` и
+  `refactor.md`, поэтому поломка переноса `hooks.json` 5.1 оставалась незамеченной. В `tests/fixtures/kit-5.1.0/`
+  добавлены все 18 файлов `gauntlet/adapters/antigravity/` из выпущенного бандла 5.1.0 (`67e8b48`); тест проверяет
+  нетронутые старые `hooks.json` и отказ `verify` (`DIFF`, `selftest skipped`) до копирования `project/`, а после
+  копирования — смену всех четырёх корневых `hooks.json` на fail-closed обёртку `PreToolUse` 5.2 (без обёртки у `Stop`
+  и `SessionStart`), короткий `GEMINI.md` и `verify` с кодом `0`. Тест —
+  `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` в `tests/test_install.py`.
 
 
 

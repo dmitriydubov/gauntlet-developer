@@ -5749,5 +5749,16 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   описывает оба вендора (для `agy` — карточка старшей модели, запуск из корня копии с `--settings`, модель и уровень —
   решение владельца, облегчённый guard, Stop, `mutationGate`, ожидание CI), а полный процесс перенесён в блок
   `GAUNTLET_MODE=refactor` (`refactor.md`). Тест — `test_daily_card_pr_body_and_readme_cover_agy` в `tests/test_bundle.py`.
+- **5.2.7. Установка, обновление и двухрежимный `agy_hooks.py verify` (`contract.md`, п. 7, 13.3).**
+  `gauntlet/adapters/antigravity/refactor.md` включён в `required` `gauntlet/install.sh`: неполная распаковка
+  отклоняется до любых правок. При наличии корневого `GEMINI.md` или `.agents/` `install.sh` печатает шаг владельца
+  (скопировать `project/` в корень и выполнить `agy_hooks.py verify`), не трогая корневые файлы адаптера сам. В
+  `agy_hooks.py` добавлен `_run_daily_selftest(project)` (отдельной функцией после `_run_selftest`, без изменения
+  якорных строк `KitUpdate`), поэтому `verify` и `selftest` всегда проверяют хуки обоих режимов (`refactor` и `daily`)
+  независимо от унаследованной `GAUNTLET_MODE` и ничего не пишут в репозиторий. Тесты —
+  `test_a_missing_file_of_5_2_is_refused_before_any_change`,
+  `test_antigravity_root_files_prompt_owner_copy_without_touching_them`,
+  `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` в `tests/test_install.py` и
+  `test_verify_and_selftest_check_both_daily_and_refactor_modes_regardless_of_env` в `tests/test_agy_hooks.py`.
 
 

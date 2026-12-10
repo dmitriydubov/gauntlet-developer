@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (37854 байт)
+- `gauntlet/INSTALL.md` (38161 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (220880 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (53926 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (51142 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (58351 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (27443 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5081 байт)
@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12339 байт)
 - `gauntlet/hooks/stop_gate.py` (118555 байт)
-- `gauntlet/install.sh` (36019 байт)
+- `gauntlet/install.sh` (36604 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
@@ -2122,9 +2122,11 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   правки правил — перенеси в `gauntlet/RULES.md` (разделы «Проект» и «Жёсткие правила»; шаг 7); прежний текст —
   `git show <коммит до обновления>:gauntlet/CLAUDE.md`. Затем удали прежний `gauntlet/CLAUDE.md`: в 5.0 файл процесса —
   `gauntlet/PROCESS.md` (по нему работают режим `refactor` и адаптер Antigravity; `kit_update.py` слил в него проектные
-  правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` и `.agents/` скопируй из
-  `gauntlet/adapters/antigravity/project/` заново и проверь
-  `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — ссылки в них ведут на `gauntlet/PROCESS.md`.
+  правки прежнего файла). С адаптером Antigravity корневые `GEMINI.md` (короткий для `daily`, ≤ 8 000 байт) и
+  `.agents/` скопируй из `gauntlet/adapters/antigravity/project/` заново (шаг печатает и `install.sh`, сам он их не
+  копирует) и проверь `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — проверяет шаблоны и хуки обоих
+  режимов (`daily` и `refactor`; ссылки на полный процесс ведут на `gauntlet/adapters/antigravity/refactor.md` и
+  `gauntlet/PROCESS.md`).
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
@@ -5923,12 +5925,15 @@ def verify(args):
 # ----------------------------------------------------------------------------- selftest
 
 def selftest(project):
-    """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and table/role decisions."""
+    """Run in a checkout with the kit installed: what this wrapper relies on in guard.py, and daily/refactor hooks."""
     saved_env = {k: os.environ.pop(k) for k in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE")
                  if k in os.environ}
     try:
         os.environ["GAUNTLET_MODE"] = "refactor"
-        return _run_selftest(project)
+        rc_refactor = _run_selftest(project)
+        os.environ.pop("GAUNTLET_MODE", None)
+        rc_daily = _run_daily_selftest(project)
+        return 0 if (rc_refactor == 0 and rc_daily == 0) else 1
     finally:
         os.environ.pop("GAUNTLET_MODE", None)
         os.environ.update(saved_env)
@@ -6068,6 +6073,114 @@ def _run_selftest(project):
         print(f"{mark} {role:9} {name:22} {json.dumps(args, ensure_ascii=False)[:90]} -> {got}")
     print(f"spec frozen: {frozen}")
     print("selftest: " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
+    return 0 if not failures else 1
+
+
+def _run_daily_selftest(project):
+    """Verify daily mode (GAUNTLET_MODE unset / 'daily'): mode/status helpers, daily guard profile,
+    refusal of subagents, external routes, and new .feature files, and no-op role Stop hooks (read-only)."""
+    project = os.path.realpath(project)
+    failures = []
+
+    # 1. Mode & status line checks (unset, daily, refactor, unknown)
+    os.environ.pop("GAUNTLET_MODE", None)
+    if agy_mode() != ("daily", None):
+        failures.append(f"daily agy_mode() unset: {agy_mode()!r}")
+    if "guard: daily; stop: gauntletFast" not in agy_status_line("daily"):
+        failures.append(f"daily status line mismatch: {agy_status_line('daily')!r}")
+    os.environ["GAUNTLET_MODE"] = "daily"
+    if agy_mode() != ("daily", None):
+        failures.append(f"daily agy_mode() daily: {agy_mode()!r}")
+    os.environ["GAUNTLET_MODE"] = "refactor"
+    if agy_mode() != ("refactor", None):
+        failures.append(f"daily agy_mode() refactor: {agy_mode()!r}")
+    os.environ["GAUNTLET_MODE"] = "invalid-mode"
+    bad_mode, bad_warn = agy_mode()
+    if bad_mode != "refactor" or not bad_warn or "WARNING:" not in agy_status_line(bad_mode, bad_warn):
+        failures.append(f"daily agy_mode() invalid: {(bad_mode, bad_warn)!r}")
+    os.environ.pop("GAUNTLET_MODE", None)
+
+    # 2. Daily guard Context contract (no role scopes, features_dirs not in protected)
+    guard_mod = load_guard("shared", daily=True)
+    dctx = guard_mod.Context(project, profile="daily")
+    if dctx.role_scope("hardener") is not None or dctx.role_scope("reviewer") is not None:
+        failures.append("daily Context.role_scope was not None")
+    if any(f.rstrip("/") in dctx.protected("shared") for f in dctx.features_dirs):
+        failures.append("daily Context.protected still includes features_dirs")
+
+    def decide_daily(role, name, args, extra_event=None):
+        event = {"hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
+                 "cwd": project, "workspacePaths": [project], "toolCall": {"name": name, "args": args, "id": "t"}}
+        if extra_event:
+            event.update(extra_event)
+        return pre_tool(event, project, role)
+
+    feat_dir = (dctx.features_dirs or ("features/",))[0]
+    new_feat = os.path.join(project, feat_dir, "__agy_selftest_nonexistent__.feature")
+    home_gemini = os.path.expanduser("~/.gemini")
+    daily_cases = [
+        ("shared", "write_file", {"Path": os.path.join(project, "gauntlet/config/gauntlet.properties")}, "deny"),
+        ("shared", "edit_file", {"Path": os.path.join(project, "GEMINI.md")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, ".agents/hooks.json")}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(home_gemini, "antigravity-cli/settings.json")}, "deny"),
+        ("shared", "run_command", {"CommandLine": "git push --force origin HEAD", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "gh pr merge 7", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "export GAUNTLET_MODE=refactor", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "./gradlew gauntletFast", "WaitMsBeforeAsync": 500, "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "./gradlew gauntletFast", "WaitMsBeforeAsync": 10000, "Cwd": project}, "allow"),
+        ("shared", "invoke_subagent", {"TypeName": "hardener", "Role": "H", "Prompt": "p"}, "deny"),
+        ("shared", "invoke_subagent", {"TypeName": "specifier", "Role": "S", "Prompt": "p"}, "deny"),
+        ("shared", "manage_subagents", {"Action": "list"}, "deny"),
+        ("shared", "send_message", {"Recipient": "root-1", "Message": "done"}, "deny"),
+        ("shared", "run_command", {"CommandLine": "python3 gauntlet/tools/turbo.py run", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
+        ("main", "run_command", {"CommandLine": "codex --version", "Cwd": project}, "deny"),
+        ("shared", "run_command", {"CommandLine": "command -v codex", "Cwd": project}, "allow"),
+        ("shared", "move_file", {"SourcePath": os.path.join(project, "src/main/java/A.java"),
+                                 "TargetPath": os.path.join(project, "src/main/java/B.java")}, "deny"),
+        ("shared", "mcp_unknown_tool", {"x": 1}, "deny"),
+        ("shared", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "allow"),
+        ("hardener", "write_file", {"Path": os.path.join(project, "src/main/java/A.java")}, "allow"),
+    ]
+    for role, name, args, expected in daily_cases:
+        extra = {"conversationId": "sub-1", "rootConversationId": "root-1"} if name == "send_message" else None
+        got = decide_daily(role, name, args, extra)["decision"]
+        mark = "ok  " if got == expected else "FAIL"
+        if got != expected:
+            failures.append(f"daily {role} {name} {args}: {got}, expected {expected}")
+        print(f"{mark} daily/{role:8} {name:20} {json.dumps(args, ensure_ascii=False)[:85]} -> {got}")
+
+    # 3. Creating a new .feature is denied citing gauntlet/RULES.md («Тесты вместо Gherkin»); existing .feature allowed
+    for tname, targs in (
+        ("write_file", {"Path": new_feat}),
+        ("run_command", {"CommandLine": f"cat > {new_feat}", "Cwd": project}),
+    ):
+        dec = decide_daily("shared", tname, targs)
+        ok_nf = (dec["decision"] == "deny" and "gauntlet/RULES.md" in dec.get("reason", "")
+                 and "Тесты вместо Gherkin" in dec.get("reason", ""))
+        if not ok_nf:
+            failures.append(f"daily new .feature {tname}: {dec!r}")
+        print(f"{'ok  ' if ok_nf else 'FAIL'} daily/shared   {tname:20} new .feature -> {dec['decision']}")
+
+    for fdir in dctx.features_dirs:
+        abs_fdir = os.path.join(project, fdir)
+        if not os.path.isdir(abs_fdir):
+            continue
+        existing = sorted(os.path.join(d, fn) for d, _, fns in os.walk(abs_fdir) for fn in fns if fn.endswith(".feature"))
+        if existing:
+            dec_ex = decide_daily("shared", "write_file", {"Path": existing[0]})
+            if dec_ex["decision"] != "allow":
+                failures.append(f"daily existing .feature {existing[0]}: {dec_ex!r}")
+            print(f"{'ok  ' if dec_ex['decision'] == 'allow' else 'FAIL'} daily/shared   write_file           existing .feature -> {dec_ex['decision']}")
+            break
+
+    # 4. Role Stop hooks (--agent hardener) are no-op in daily without running Gradle
+    hd_stop = stop({"hookEventName": "Stop", "conversationId": "selftest", "cwd": project,
+                    "workspacePaths": [project]}, project, ["--agent", "hardener", "--task", "mutationGate"])
+    if hd_stop != {}:
+        failures.append(f"daily hardener stop returned {hd_stop!r}, expected {{}}")
+
+    print("daily selftest: " + ("PASSED" if not failures else f"{len(failures)} FAILED\n" + "\n".join(failures)))
     return 0 if not failures else 1
 
 
@@ -26640,7 +26753,8 @@ for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.m
                 gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
                 gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
-                gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS; do
+                gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS \
+                gauntlet/adapters/antigravity/refactor.md; do
   [ -f "$required" ] || { echo "$required is missing - incomplete kit unpack? Nothing was changed." >&2; exit 1; }
 done
 command -v python3 >/dev/null || { echo "python3 is required (hooks and the settings merge)" >&2; exit 1; }
@@ -27307,6 +27421,16 @@ Remaining steps (gauntlet/INSTALL.md): `git add -A`, commit, push, open the PR. 
 the checks `gauntlet` and `gauntlet kit unchanged` required for the base branch on GitHub, with GitHub Actions as
 their source, and turns on "Require review from Code Owners" (gauntlet/README.md, section 5).
 NEXT
+if [ -e GEMINI.md ] || [ -L GEMINI.md ] || [ -e .agents ] || [ -L .agents ]; then
+  cat <<'AGY'
+
+Antigravity adapter detected (root GEMINI.md or .agents/ present; install.sh does not overwrite them):
+copy gauntlet/adapters/antigravity/project/ into the repository root and run verify:
+  cp gauntlet/adapters/antigravity/project/GEMINI.md GEMINI.md
+  mkdir -p .agents && cp -R gauntlet/adapters/antigravity/project/.agents/. .agents/
+  env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
+AGY
+fi
 
 ===== END FILE gauntlet/install.sh =====
 

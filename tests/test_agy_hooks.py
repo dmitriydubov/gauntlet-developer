@@ -1299,6 +1299,28 @@ class AgyHooksTests(unittest.TestCase):
         self.assertNotIn("mutationGate", rules)
         self.assertNotIn("agy", rules)
 
+    def test_verify_and_selftest_check_both_daily_and_refactor_modes_regardless_of_env(self):
+        # 5.2.0, contract item 7: agy_hooks.py verify / selftest verifies both daily and refactor mode hooks
+        # regardless of inherited GAUNTLET_MODE, without writing anything to the repository.
+        p = self.proj
+        feat = p.path("src/acceptanceTest/resources/features/existing.feature")
+        kit.write(feat, "# language: ru\nФункция: заказ\n")
+        p.git("add", feat)
+        p.git("commit", "-q", "-m", "spec: existing")
+        for label, extra_env in (
+            ("unset", {}),
+            ("daily", {"GAUNTLET_MODE": "daily"}),
+            ("refactor", {"GAUNTLET_MODE": "refactor"}),
+            ("bogus", {"GAUNTLET_MODE": "bogus"}),
+        ):
+            with self.subTest(mode_env=label):
+                r_v = p.hook(["verify", p.root], **extra_env)
+                self.assertEqual(r_v.code, 0, r_v)
+                self.assertIn("daily selftest: PASSED", r_v.out)
+                self.assertIn("selftest: PASSED", r_v.out)
+                self.assertIn("verify: PASSED", r_v.out)
+                self.assertEqual(p.git("status", "--porcelain"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,14 +57,22 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   шаблон карточки называют обоих исполнителей (Claude Code и `agy`), шаблон `pr-body.md` упоминает `mutationGate` для
   `agy` в пределах 50 строк, раздел 1 `gauntlet/README.md` описывает `daily` в `agy` (карточка старшей модели, запуск
   `agy` из корня копии с `--settings`, модель и уровень — решение владельца) и `refactor` (`refactor.md`).
+- **Установка и обновление (`gauntlet/install.sh`, `gauntlet/INSTALL.md`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`; контракт, п. 7, 13.3):** `gauntlet/adapters/antigravity/refactor.md`
+  добавлен в список обязательных файлов `install.sh` (при отсутствии — отказ до изменений); при наличии корневого
+  `GEMINI.md` или `.agents/` `install.sh` печатает шаг копирования `gauntlet/adapters/antigravity/project/` в корень и
+  запуска `agy_hooks.py verify`, не изменяя корневые файлы сам; раздел «Обновление набора» `INSTALL.md` уточнён под
+  короткий `GEMINI.md` и проверку обоих режимов; `agy_hooks.py verify`/`selftest` проверяет хуки обоих режимов
+  (`refactor` и `daily`) независимо от унаследованной `GAUNTLET_MODE`.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
 |---|---:|---:|
+| `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 220880 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 53926 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 51142 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 58351 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 27443 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
@@ -75,6 +83,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/hooks/guard.py` | 303652 | 306908 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12339 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 118555 |
+| `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |
 | `gauntlet/templates/pr-body.md` | 2072 | 2109 |
 | `gauntlet/templates/task-card.md` | 3888 | 4008 |

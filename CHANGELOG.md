@@ -143,14 +143,18 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   аргумента без разбиения по запятой (разрешает `touch release.feature,notes.md`, `cp`, `dd of=release.feature,notes.md`),
   а текстовый запасной разбор `daily_new_feature_mention()` запускается только для встроенного кода, неразрешимых
   выражений, раскрытия скобок `{...,...}`, неизвестного `cwd` или `xargs`.
+- **Ревью PR #36, п. 17.4 (`gauntlet/README.md`, `gauntlet/adapters/antigravity/README.md`):** в устанавливаемый
+  `gauntlet/README.md` (строка 40) добавлен `--settings "$SETTINGS"` в пример ручного запуска
+  `GAUNTLET_MODE=refactor agy --settings "$SETTINGS"`, и `--settings <файл>` перенесён внутрь команды в строке 13
+  таблицы `gauntlet/adapters/antigravity/README.md`; тест проверяет оба элемента во всех примерах ручного запуска.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
 |---|---:|---:|
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
-| `gauntlet/README.md` | 220011 | 221585 |
-| `gauntlet/adapters/antigravity/README.md` | 53662 | 65991 |
+| `gauntlet/README.md` | 220011 | 221608 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 65997 |
 | `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64947 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |

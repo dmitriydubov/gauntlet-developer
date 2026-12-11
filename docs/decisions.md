@@ -5880,6 +5880,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `user_config_reason()`), а текстовый разбор `daily_new_feature_mention()` вызывается только для встроенного кода,
   переменных/подстановок, раскрытия скобок `{...,...}`, неизвестного `cwd` или `xargs`. Тест —
   `test_daily_comma_in_filename_not_split_into_new_feature` в `tests/test_agy_hooks.py`.
+- **5.2.22. `--settings "$SETTINGS"` в примере ручного запуска `refactor` в `gauntlet/README.md` (второй раунд ревью
+  PR #36, п. 17.4).** В устанавливаемом `gauntlet/README.md` (раздел 1, строка 40) пример запуска `GAUNTLET_MODE=refactor
+  agy` оставался без `--settings "$SETTINGS"`, и при буквальном копировании файл разрешений рабочей копии не
+  подключался. В строку 40 добавлен `--settings "$SETTINGS"`, а в таблице `gauntlet/adapters/antigravity/README.md`
+  (строка 13) `--settings <файл>` внесён непосредственно внутрь команды. Тест —
+  `test_all_manual_refactor_agy_launch_examples_include_mode_and_settings` в `tests/test_agy_hooks.py` (сканирует все
+  примеры ручного запуска в корневом `README.md` и во всех `.md` устанавливаемого набора).
 
 
 

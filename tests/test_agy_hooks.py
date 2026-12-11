@@ -1944,6 +1944,40 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertEqual(ans["decision"], "deny", (cmd, r.out))
                 self.assertIn("gauntlet/RULES.md", ans["reason"])
 
+    def test_all_manual_refactor_agy_launch_examples_include_mode_and_settings(self):
+        # 5.2.0, contract 17.4: every manual `GAUNTLET_MODE=refactor agy` launch example in repo README.md and the
+        # installed kit docs (including gauntlet/README.md line 40) must include both GAUNTLET_MODE=refactor and
+        # --settings so running the command verbatim always loads the worktree permissions file.
+        p = self.proj
+        kit_readme = kit.read(p.path("gauntlet/README.md"))
+        refactor_sec = re.sub(r"\s+", " ", kit_readme.split("**Рефакторинг и полный процесс**", 1)[1].split("## 2.", 1)[0])
+        self.assertIn('GAUNTLET_MODE=refactor agy --settings "$SETTINGS"', refactor_sec,
+                      f"gauntlet/README.md §1 must include --settings \"$SETTINGS\": {refactor_sec}")
+
+        md_files = [("README.md", os.path.join(kit.REPO, "README.md"))]
+        for base, dirs, names in os.walk(p.path("gauntlet")):
+            dirs.sort()
+            for name in sorted(names):
+                if name.endswith(".md"):
+                    full = os.path.join(base, name)
+                    md_files.append((os.path.relpath(full, p.root).replace(os.sep, "/"), full))
+
+        found = []
+        for rel, full in md_files:
+            txt = kit.read(full)
+            for m in re.finditer(r"`([^`]*GAUNTLET_MODE=refactor[^`]*\bagy\b[^`]*)`", txt):
+                span = re.sub(r"\s+", " ", m.group(1)).strip()
+                found.append((rel, span))
+                with self.subTest(doc=rel, command=span):
+                    self.assertIn("GAUNTLET_MODE=refactor", span)
+                    self.assertIn("--settings", span, f"manual launch example in {rel} misses --settings: {span!r}")
+
+        docs_seen = {rel for rel, _ in found}
+        for required in ("README.md", "gauntlet/README.md",
+                         "gauntlet/adapters/antigravity/README.md",
+                         "gauntlet/adapters/antigravity/coordinator.md"):
+            self.assertIn(required, docs_seen, f"expected manual launch example in {required}, found {docs_seen}")
+
 
 class AgyLiveJudgesTests(unittest.TestCase):
     """5.2.0, contract 16.7: unit tests of agy_live.py judges (D2, D3, D4, L10) on synthetic journals without live agy."""

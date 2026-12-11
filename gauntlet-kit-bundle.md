@@ -71,12 +71,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (38161 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (221585 байт)
+- `gauntlet/README.md` (221608 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (81415 байт)
 - `gauntlet/RULES.md` (9172 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (65991 байт)
+- `gauntlet/adapters/antigravity/README.md` (65997 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (64947 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
@@ -2340,7 +2340,7 @@ Claude Code (claude.ai/code). Вы — владелец требований, а
 - **Claude Code** (среда `<repo> refactor` с `GAUNTLET_MODE=refactor`): первое сообщение «выполни
   `gauntlet/REFACTOR.md`». Хуки, роли `hardener` и `reviewer` и процесс `gauntlet/PROCESS.md` работают как в 4.22; агент
   снимает долг по отчётам полного прогона пакет за пакетом, без смены поведения.
-- **Antigravity** (`GAUNTLET_MODE=refactor agy`, `gauntlet/adapters/antigravity/refactor.md`): полный процесс по
+- **Antigravity** (`GAUNTLET_MODE=refactor agy --settings "$SETTINGS"`, `gauntlet/adapters/antigravity/refactor.md`): полный процесс по
   процессу 4.22 — координатор, Gherkin-спецификация от `specifier`, ваше «да» сценариям в чате, заморозка хуком,
   `hardener`, `reviewer`, PR с отчётом.
 
@@ -4650,7 +4650,7 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
 | 10 | `refactor` | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
 | 11 | `оба` | Режимы `GAUNTLET_MODE` и админ-окружение `GAUNTLET_GUARD=off` | те же переменные окружения процесса `agy` (в `daily` при `GAUNTLET_GUARD=off` строка статуса показывает `guard: off`; смена из команды запрещена guard'ом) | полностью (`D1`, `L7`, модульные тесты) | — |
 | 12 | `оба` | CI `gauntlet` и `gauntlet kit unchanged` | без изменений (покрывает `gauntlet/`, `GEMINI.md`, `.agents/`, `.gemini/`, `AGENTS.md`) | полностью (`gauntlet` подтверждён на `gauntlet-bench#3`) | вложенные `<модуль>/GEMINI.md` и `<модуль>/AGENTS.md` видит diff PR |
-| 13 | `refactor` | Создание сессии задачи координатором | — | нет | владелец открывает `GAUNTLET_MODE=refactor agy` в новой копии с `--settings` и промптом |
+| 13 | `refactor` | Создание сессии задачи координатором | — | нет | владелец открывает `GAUNTLET_MODE=refactor agy --settings <файл>` в новой копии с промптом |
 | 14 | `оба` | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` (в `refactor` с `GAUNTLET_MODE=refactor`) | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
 | 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` до итога CI (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
 | 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка> --settings <файл>` в чистых `git worktree` (в сессии координатора наследует `GAUNTLET_MODE=refactor`, в чистом терминале — с `GAUNTLET_MODE=refactor` и `--settings`; без Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |

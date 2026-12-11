@@ -45,7 +45,7 @@
 | 1 | Состояние «CI не запустился» отдельно от красного CI | `gauntlet/tools/ci_status.py`, `RULES.md`, `GEMINI.md`, `templates/pr-body.md` |
 | 2 | Экономия минут Actions | `gauntlet.yml`, `gauntlet-kit.yml` |
 | 3 | Выпуск без минут Actions: правило прежнее | `REFERENCE.md`, раздел 2 |
-| 4 | Старт `gauntlet kit` в публичных репозиториях | `gauntlet-kit.yml` (после текста ошибки) |
+| 4 | Старт `gauntlet kit` в публичных репозиториях: шаг политики Actions | `INSTALL.md`, `install.sh`, `kit_update.py`, `ci_status.py`, `REFERENCE.md` |
 | 5 | Базовый список старого долга при установке и обновлении | `INSTALL.md`, `kit_update.py`, `gauntletInfo` |
 | 6 | `agy` 1.5.29 в таблице адаптера | `adapters/antigravity/README.md` |
 

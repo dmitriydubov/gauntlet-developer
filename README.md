@@ -189,18 +189,25 @@
 ## Ревизии
 
 - **5.2.1 (2026-12-11)** — CI в бесплатных лимитах GitHub Actions и правки по замеру `exp4b` (контракт
-  `docs/drafts/kit-5.2.1/contract.md`, редакция 6, решения владельца 11.1–11.5 и 13.6; 114 файлов в манифесте):
-  добавлен `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`, UTF-8 вывод при `LC_ALL=C`), который
-  различает `passed` (0), `failed` (1), `not-started` (3 — инфраструктурные сообщения Actions о биллинге/минутах у
-  заданий без шагов и `startup_failure` с точной проверкой пути `.github/workflows/gauntlet-kit.yml`) и `pending` (4 —
-  включая незавершённые workflow и изменение состояния между двумя чтениями `actions/runs`), пробрасывает `ApiError` с
-  кодом `2` и соблюдает старшинство `failed` → `pending` → `not-started` → `passed`; обновлены `gauntlet/RULES.md`
+  `docs/drafts/kit-5.2.1/contract.md`, редакция 7, решения владельца 11.1–11.5 и 13.6; 114 файлов в манифесте):
+  добавлен `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`, UTF-8 с `surrogateescape` при
+  `LC_ALL=C`), который различает `passed` (0 — только при наличии обеих обязательных проверок от `github-actions`:
+  `gauntlet` и `gauntlet kit unchanged[ (<base>)]` со статусом `success` и без `failed`), `failed` (1 — включая
+  конфликт с базовой веткой `mergeable == false` и завершённый workflow без обязательной проверки), `not-started` (3 —
+  инфраструктурные сообщения Actions о биллинге/минутах у заданий без шагов и `startup_failure` с точной проверкой пути
+  `.github/workflows/gauntlet-kit.yml`) и `pending` (4 — включая незавершённые workflow, отсутствующую обязательную
+  проверку, изменение снимка между двумя чтениями `actions/runs` и смену `head.sha` при повторном чтении `pulls/{n}` в
+  конце), отсеивает задания вытесненных прогонов по `/actions/runs/<id>` в `details_url` до чтения аннотаций при
+  сохранении API-проверки `gauntlet kit unchanged`, пробрасывает `ApiError` с кодом `2` и соблюдает старшинство
+  `failed` → `pending` → `not-started` → `passed`; обновлены `gauntlet/RULES.md`
   (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md` (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк),
   `REFERENCE.md` (локальная замена CI с `--timeout 0` и `--module <каталог>` в монорепо), `install.sh` и
   `permissions.allow` обоих шаблонов; в `.github/workflows/gauntlet.yml` по решению владельца 13.6 каждый PR всегда
   строит полную матрицу охраняемых сборок (как в 5.2.0, без пустой матрицы), а `plan` вычисляет эффективный `scope`
-  (`gauntlet.scope`, `systemProp.org.gradle.project.gauntlet.scope`, `-D`/`-P`, `gauntlet/config`) для таймаута `build`
-  (`120`/`360` мин через `fromJSON(needs.plan.outputs.build_timeout)`), добавлены пропуск ночного `schedule` до checkout
+  для таймаута `build` (`120`/`360` мин через `fromJSON(needs.plan.outputs.build_timeout)`: любое упоминание
+  `gauntlet.scope` в любой переменной окружения или любом ключе/значении `gradle.properties`, включая
+  `org.gradle.jvmargs`, `JDK_JAVA_OPTIONS`, `systemProp.…`, `-D`/`-P` и `gauntlet/config`, не разобранное однозначно
+  как `changed`, даёт fail-closed `360`), добавлены пропуск ночного `schedule` до checkout
   при зелёном `gauntlet (scope=all)` от `github-actions` на `github.sha` (`permissions: checks: read`) и перенос
   `gauntlet parity` на воскресный `cron` (`17 1 * * 0` против `17 1 * * 1-6`, с согласованием критерия сходимости в
   инструкции и `gauntlet/README.md`); в `gauntlet-kit.yml` добавлено условие
@@ -208,8 +215,8 @@
   конкурентности `noop-<run_id>`; в `REFERENCE.md` (раздел 2) зафиксировано неизменное правило выпуска
   (`gauntlet (scope=all)` от Actions, ожидание следующего месяца при нехватке минут, команда
   `gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`); в `INSTALL.md`, `install.sh`,
-  `kit_update.py --apply` (с UTF-8 чтением и выводом при `LC_ALL=C` и подсказками по изменившимся разделам `RULES.md`) и
-  `REFERENCE.md` (раздел 1) добавлены шаг политики Actions для публичных репозиториев (`Settings → Actions → Policies` и
+  `kit_update.py` (с UTF-8 с `surrogateescape`, `shlex.quote` в подсказке `--apply` и подсказками по изменившимся
+  разделам `RULES.md`) и `REFERENCE.md` (раздел 1) добавлены шаг политики Actions для публичных репозиториев (`Settings → Actions → Policies` и
   REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10` и
   `restrict_action_events`) и шаг базового списка долга рисков (с выводом числа записей в `gauntletInfo`); в
   `adapters/antigravity/README.md` зафиксирована проверка хуков `daily` на `agy 1.5.29` (замер `exp4b`). Живая проверка

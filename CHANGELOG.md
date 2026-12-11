@@ -5,36 +5,42 @@
 
 ## Ревизия 5.2.1 — 2026-12-11
 
-Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 6, включая раунды 1–2 ревью PR #38 и решение
+Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 7, включая раунды 1–3 ревью PR #38 и решение
 владельца 13.6): работа CI в бесплатных лимитах GitHub Actions и правки по замеру `exp4b`.
 
 ### Что изменилось
 
 - **Состояние «CI не запустился» (`gauntlet/tools/ci_status.py`, `gauntlet/RULES.md`, `gauntlet/adapters/antigravity/project/GEMINI.md`,
   `gauntlet/templates/pr-body.md`, `gauntlet/REFERENCE.md`, `.claude/settings.json`,
-  `gauntlet/adapters/antigravity/settings.permissions.json`, `gauntlet/install.sh`; контракт, п. 1, раздел 3):** до
+  `gauntlet/adapters/antigravity/settings.permissions.json`, `gauntlet/install.sh`; контракт, п. 1, разделы 3, 12.2,
+  13.3, 13.4, 14.1):** до
   правок незапущенные задания из-за биллинга/минут или `startup_failure` выглядели как красный CI, и `daily` не мог
   завершить задачу. Добавлен инструмент `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который
   читает проверки, их аннотации и workflow-прогоны головы PR (с группировкой проверок по `(app, check_suite.id, name)`,
-  сохранением всех активных прогонов и раздельным учётом событий, повторным чтением `actions/runs` до и после проверок
-  с `pending` при изменении снимка, проверкой `actions/jobs/{id}` на `steps == []` для инфраструктурных сообщений
+  отсевом заданий вытесненных прогонов по `/actions/runs/<id>` в `details_url`/`html_url` до чтения аннотаций при
+  сохранении создаваемой через API проверки `gauntlet kit unchanged`, сохранением всех активных прогонов и раздельным
+  учётом событий, повторным чтением `actions/runs` до и после проверок и `pulls/{n}` в конце с `pending` при смене
+  `head.sha` или снимка, обязательностью обеих проверок набора от `github-actions` — `gauntlet` и
+  `gauntlet kit unchanged[ (<base>)]` — для `passed`, отказом `failed` при конфликте с базовой веткой `mergeable == false`,
+  проверкой `actions/jobs/{id}` на `steps == []` для инфраструктурных сообщений
   `The job was not started because …`, пробросом `ApiError` с кодом `2`, учётом упавших/отменённых workflow без
   скрытия успешными проверками, строгим совпадением пути `.github/workflows/gauntlet-kit.yml` для подсказки о политике
-  и UTF-8 выводом при `LC_ALL=C`) и различает `passed` (0), `failed` (1), `not-started` (3) и `pending` (4; ошибка
+  и UTF-8 выводом с `surrogateescape` при `LC_ALL=C`) и различает `passed` (0), `failed` (1), `not-started` (3) и `pending` (4; ошибка
   вызова/API — 2), со старшинством смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md`
   (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1 — локальная замена CI с
   `--timeout 0` и `--module <каталог>` для каждой изменённой сборки монорепозитория), `install.sh` (`required` и
   `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
 - **Экономия минут Actions (`.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`,
-  `gauntlet-method-universal.md`, `gauntlet/README.md`; контракт, п. 2, разделы 4, 12.3, 12.4, 13.2, 13.6, решения
+  `gauntlet-method-universal.md`, `gauntlet/README.md`; контракт, п. 2, разделы 4, 12.3, 12.4, 13.2, 13.6, 14.2, решения
   11.2, 11.4 и 13.6):** по решению владельца 13.6 (вариант A) каждый PR всегда запускает полную матрицу охраняемых
   сборок (как в 5.2.0, без пустой матрицы и пропуска сборки); шаг `plan` (`permissions: contents: read, checks: read`)
   разбирает свойства логическими строками Java Properties, нормализует имена модулей (`./service`, `service/.`) и
   вычисляет эффективный `scope` для таймаута `build` (`120` мин при `scope=changed`, `360` мин при `scope=all` или
-  неопределённости через `fromJSON(needs.plan.outputs.build_timeout)`), проверяя `ORG_GRADLE_PROJECT_gauntlet.scope`,
-  `-Dorg.gradle.project.gauntlet.scope` и `-Pgauntlet.scope` в переменных окружения (`GRADLE_OPTS`, `JAVA_*`,
-  `GAUNTLET_GRADLE_ARGS`, `ORG_GRADLE_ARGS`), `gauntlet.scope` и `systemProp.org.gradle.project.gauntlet.scope` в
-  `gradle.properties` (`GRADLE_USER_HOME`, корня и модулей) и `gauntlet/config`. Ночной `schedule` проверяет наличие
+  неопределённости через `fromJSON(needs.plan.outputs.build_timeout)`), переводя таймаут в `360` при любом упоминании
+  подстроки `gauntlet.scope` в любой переменной окружения шага (включая `ORG_GRADLE_PROJECT_gauntlet.scope`,
+  `JDK_JAVA_OPTIONS`, `GRADLE_OPTS`, `JAVA_*`, `GAUNTLET_GRADLE_ARGS`) или в любом ключе/значении `gradle.properties`
+  (`GRADLE_USER_HOME`, корня и модулей, включая `systemProp.org.gradle.project.gauntlet.scope` и `org.gradle.jvmargs`),
+  если значение не разобрано однозначно как `changed`, а также по `scope=` в `gauntlet/config`. Ночной `schedule` проверяет наличие
   успешного `gauntlet (scope=all)` от приложения `github-actions` на `github.sha` и при совпадении пропускает `build`,
   `gauntlet`, `release-verdict`, `parity-run` и `parity` (работает только `plan`); парная сверка ускорителей перенесена
   на воскресный прогон (`17 1 * * 0` против `17 1 * * 1-6` по `github.event.schedule`), пропуск без изменений `main`
@@ -55,7 +61,8 @@
   Policies и командой REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10`
   и правилом `restrict_action_events`). `install.sh` и `kit_update.py --apply` проверяют `gh api repos/{owner}/{repo}`
   (читая вывод байтами с явным UTF-8 для работы при `LC_ALL=C`) и печатают шаг для публичного репозитория (без `gh` —
-  как условие; на приватных и внутренних опускают); `kit_update.py --stage` также печатает адресную подсказку при
+  как условие; на приватных и внутренних опускают); `kit_update.py --stage` выводит UTF-8 с `surrogateescape`,
+  экранирует аргументы команды `--apply` через `shlex.quote` и печатает адресную подсказку при
   изменении разделов шаблона `RULES.md` между ревизиями (например, «Готово», п. 4 при переходе 5.2.0 → 5.2.1). В
   `REFERENCE.md` (раздел 1) добавлена диагностика `startup_failure` на `gauntlet kit`.
 - **Базовый список старого долга рисков (`gauntlet/INSTALL.md`, `gauntlet/tools/kit_update.py`,

@@ -158,6 +158,12 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   шаблоны оболочки (`GLOB_CHARS` через `glob.glob`) перед проверкой существования `.feature`: массовая правка
   существующих сценариев (`sed -i … *.feature`) разрешена, а шаблон без совпадений остаётся буквальным именем и
   отклоняется как новый `.feature` (`touch *.feature` в пустом каталоге).
+- **Ревью PR #36, п. 18.2 (`gauntlet/gauntlet.gradle`, `gauntlet/adapters/antigravity/agy_hooks.py`,
+  `gauntlet/hooks/stop_gate.py`; P2):** каталог фич в корне сборки (`.`, `./`, корень модуля или выход за пределы
+  сборки) признан ошибкой настройки (иначе Cucumber сканирует `gauntlet/templates/...` и `build/`, а `:(glob)` ломается
+  на имени модуля с `[`): `gauntlet.gradle` останавливает сборку на этапе конфигурации, `agy_hooks.py verify` печатает
+  ту же ошибку настройки (`selftest skipped`), особый случай `.` с `feature_pathspec()` / `:(glob)` из п. 17.2 убран из
+  `stop_gate.py` (поддержка обычного подкаталога вне `src/` из п. 16.2 сохранена без изменений).
 
 ### Размеры затронутых файлов бандла
 
@@ -166,7 +172,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221608 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 65997 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64947 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 66644 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
@@ -178,9 +184,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
+| `gauntlet/gauntlet.gradle` | 24807 | 25243 |
 | `gauntlet/hooks/guard.py` | 303652 | 310200 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
-| `gauntlet/hooks/stop_gate.py` | 118472 | 120407 |
+| `gauntlet/hooks/stop_gate.py` | 118472 | 119356 |
 | `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |
 | `gauntlet/subagents.md` | 97928 | 98425 |

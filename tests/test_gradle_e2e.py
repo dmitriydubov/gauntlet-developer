@@ -1044,6 +1044,18 @@ class GherkinScope(GradleCase):
     def test_a_leading_dot_in_the_features_setting(self):
         self.changed_feature_under("./src/acceptanceTest/resources/features")
 
+    def test_acceptance_features_at_build_root_is_rejected_at_configuration(self):
+        # 5.2.0, contract 18.2: acceptance.features=. (or ./) would let Cucumber scan the entire project including
+        # gauntlet/templates/... and build/; gauntlet.gradle must fail at configuration time naming the setting.
+        self.project()
+        for bad in (".", "./"):
+            with self.subTest(features=bad):
+                kit.set_property(self.lab, "acceptance.features", bad)
+                r = self.gradle("help")
+                self.assert_build(r, False)
+                self.assertIn("acceptance.features", r.out)
+                self.assertIn("subdirectory of the build", r.out)
+
     def test_added_step_in_shared_glue_mutates_only_impacted_feature_and_skips_repeat_mutant_run(self):
         self.project()
         self.git("checkout", "-q", "main")

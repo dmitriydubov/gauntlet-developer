@@ -5906,6 +5906,19 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   кандидата `cwd` (как `path_tokens()`): совпавшие существующие `.feature` разрешаются, а шаблон без совпадений
   остаётся буквальным именем и отклоняется (`touch *.feature` в пустом каталоге). Тест —
   `test_daily_glob_editing_existing_features_allowed_while_unmatched_glob_denied` в `tests/test_agy_hooks.py`.
+- **5.2.25. `acceptance.features` в корне сборки — ошибка настройки (третий раунд ревью PR #36, п. 18.2, P2).**
+  Попытка поддержать `acceptance.features=.` в `stop_gate.py` (решение 5.2.20) оказалась неполной на уровне самих
+  гейтов: `tests.gradle` отдаёт `acceptance.features` в `cucumber.features`, из-за чего Cucumber при `.` сканирует весь
+  проект вместе с шаблоном `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` и копиями в
+  `build/`; `guard.py` в `refactor` сравнивает путь с префиксом `./`, `verify` в `daily` берёт для самопроверки
+  защищённый шаблон из `gauntlet/`, а `:(glob)<модуль>/**/*.feature` в Git трактует `[` в имени модуля (`api[v2]`) как
+  класс символов. Вместо частичной поддержки введено единое правило настройки: `gauntlet.gradle` останавливает сборку
+  на конфигурации с `GradleException`, если `acceptance.features` совпадает с корнем сборки или выходит за его пределы;
+  `agy_hooks.py verify` проверяет те же свойства (включая модульные оверлеи) и возвращает код `1` с той же ошибкой до
+  `selftest`; особый случай `.` (`feature_pathspec()`, `exclude_pathspec()`, `matches_input()` с `:(glob)`) убран из
+  `stop_gate.py`, при этом поддержка подкаталога вне `src/` (решение 5.2.11, `specs`) сохранена без изменений. Тесты —
+  `test_acceptance_features_at_build_root_is_rejected_at_configuration` в `tests/test_gradle_e2e.py` и
+  `test_verify_rejects_acceptance_features_at_build_root` в `tests/test_agy_hooks.py`.
 
 
 

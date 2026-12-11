@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (65997 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (64947 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (66644 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (24807 байт)
+- `gauntlet/gauntlet.gradle` (25243 байт)
 - `gauntlet/gradle/checks.gradle` (16448 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (120407 байт)
+- `gauntlet/hooks/stop_gate.py` (119356 байт)
 - `gauntlet/install.sh` (36604 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -5939,6 +5939,36 @@ def emit_settings(args):
     return 0
 
 
+def _validate_features_config(project):
+    """Reject acceptance.features resolving to a build root (., ./, module root) or outside the build (18.2)."""
+    guard = load_guard("shared")
+    root_props = guard.read_properties(os.path.join(project, "gauntlet/config/gauntlet.properties"))
+    modules = guard.module_dirs_of(root_props.get("module")) or ["."]
+    errors = []
+    for mod in modules:
+        props = dict(root_props)
+        if mod != ".":
+            mod_props_path = os.path.join(project, "gauntlet/config", mod, "gauntlet.properties")
+            if os.path.isfile(mod_props_path):
+                props.update(guard.read_properties(mod_props_path))
+        raw = props.get("acceptance.features", "").strip()
+        if not raw:
+            continue
+        build_dir = os.path.realpath(project if mod == "." else os.path.join(project, mod))
+        target = os.path.normpath(raw if os.path.isabs(raw) else os.path.join(build_dir, raw))
+        try:
+            rel = os.path.relpath(target, build_dir)
+        except ValueError:
+            rel = ".."
+        if rel == "." or rel == ".." or rel.startswith(".." + os.sep):
+            where = "gauntlet/config/gauntlet.properties" if mod == "." else f"module '{mod}'"
+            errors.append(
+                f"gauntlet: acceptance.features '{raw}' ({where}) must be a subdirectory of the build "
+                f"(not '.' or outside the build)"
+            )
+    return errors
+
+
 def verify(args):
     project, err = resolve_repo_arg(args, allow_cwd_fallback=True)
     if err:
@@ -5982,6 +6012,12 @@ def verify(args):
             print(f"WARNING: {entry} is present at repository root — Antigravity loads both {entry} and GEMINI.md")
     if diffs:
         print(f"verify: FAILED ({len(diffs)} root file discrepancy(s), selftest skipped)")
+        return 1
+    cfg_errors = _validate_features_config(project)
+    if cfg_errors:
+        for msg in cfg_errors:
+            print(f"CONFIG ERROR {msg}")
+        print(f"verify: FAILED ({len(cfg_errors)} config error(s), selftest skipped)")
         return 1
     rc = selftest(project)
     if rc != 0:
@@ -8505,6 +8541,12 @@ def scope = (findProperty('gauntlet.scope') ?: setting('scope', 'changed')).toSt
 def baseRef = (findProperty('gauntlet.baseRef') ?: setting('baseRef', 'origin/main')).toString()
 def featuresPath = setting('acceptance.features', 'src/acceptanceTest/resources/features')
 def featuresDir = file(featuresPath)
+def featuresNorm = featuresDir.toPath().toAbsolutePath().normalize()
+def projectNorm = projectDir.toPath().toAbsolutePath().normalize()
+if (featuresNorm == projectNorm || !featuresNorm.startsWith(projectNorm)) {
+    throw new GradleException("gauntlet: acceptance.features '${featuresPath}' must be a subdirectory of the build " +
+            "(e.g. 'src/acceptanceTest/resources/features' or 'specs', not '.' or outside the build)")
+}
 def glue = setting('acceptance.glue', '')
 // files outside the source sets that tests read (acceptance.inputs, test.inputs): the Stop hook and CI look for them
 // under the module, so an entry must stay inside it
@@ -24851,7 +24893,7 @@ def gate(opts, event, state, session):
     daily = event.get("profile") == "daily"
     features = features_dirs()
     pending = False if daily else specs_pending_approval(features)
-    if pending and all(any(matches_input(p, f) for f in features) for p in changed):
+    if pending and all(any(("/" + p).startswith("/" + f + "/") for f in features) for p in changed):
         return 0  # only an uncommitted spec draft changed: it waits for the human's approval, not for the gauntlet
     affected = affected_modules(changed)
     if not affected:
@@ -26701,16 +26743,10 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
     return 0
 
 
-def exclude_pathspec(spec):
-    if spec.startswith(":(glob)"):
-        return ":(exclude,glob)" + spec[len(":(glob)"):]
-    return f":(exclude){spec}"
-
-
 def tree_fingerprint(exclude=()):
     """Content of every tracked or untracked (not ignored) file under the watched paths - not HEAD."""
     h = hashlib.sha256()
-    pathspec = watched() + [exclude_pathspec(e) for e in exclude]
+    pathspec = watched() + [f":(exclude){e}" for e in exclude]
     files = git_bytes("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspec)
     for path in sorted(set(p for p in files.decode("utf-8", "replace").split("\0") if p)):
         h.update(path.encode() + b"\0")
@@ -26772,41 +26808,21 @@ def test_inputs(props):
 
 
 def module_features_dir(module, props):
-    """Configured acceptance.features directory of one build relative to the repository root ('.' for repo root;
-    outside-repo ignored)."""
+    """Configured acceptance.features directory of one build relative to the repository root (build root '.' and
+    outside-repo ignored; gauntlet.gradle rejects them as configuration errors)."""
     value = props.get("acceptance.features", "").strip() or DEFAULT_FEATURES
     path = os.path.normpath(os.path.join(module, value)).replace(os.sep, "/").strip("/")
-    if not path or os.path.isabs(path) or path == ".." or path.startswith("../"):
+    if not path or path == "." or path == module or os.path.isabs(path) or path == ".." or path.startswith("../"):
         return None
     return path
-
-
-def feature_pathspec(fdir, module="."):
-    """Git pathspec for a configured acceptance.features directory: when it equals the repository or build root
-    (e.g. acceptance.features=.), match only *.feature files under it so unrelated files like README.md stay out."""
-    if fdir == "." or fdir == module:
-        return ":(glob)**/*.feature" if fdir == "." else f":(glob){fdir}/**/*.feature"
-    return fdir
-
-
-def matches_input(path, inp):
-    if inp.startswith(":(glob)"):
-        pat = inp[len(":(glob)"):]
-        if pat == "**/*.feature":
-            return path.endswith(".feature")
-        if pat.endswith("/**/*.feature"):
-            prefix = pat[:-len("/**/*.feature")]
-            return path.endswith(".feature") and path.startswith(prefix + "/")
-        return False
-    return path == inp or path.startswith(inp + "/")
 
 
 def build_inputs(module, props):
     """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
     read (INPUT_KEYS), the waivers file of riskCensus, and the configured acceptance.features directory (which may live
-    outside src/, or at the build root '.' via *.feature glob). A change to one, its creation or its removal, is a code
-    change. The waivers file is risk.waivers of the build's settings, relative to the build as risks.gradle reads it
-    (risk-waivers.txt when unset); a path outside the repository is no input here."""
+    outside src/). A change to one, its creation or its removal, is a code change. The waivers file is risk.waivers of
+    the build's settings, relative to the build as risks.gradle reads it (risk-waivers.txt when unset); a path outside
+    the repository is no input here."""
     inputs = [under(module, p) for p in test_inputs(props)]
     waivers = os.path.normpath(os.path.join(module, props.get(WAIVERS_KEY, "").strip() or WAIVERS_DEFAULT))
     waivers = waivers.replace(os.sep, "/")
@@ -26814,7 +26830,7 @@ def build_inputs(module, props):
         inputs.append(waivers)
     fdir = module_features_dir(module, props)
     if fdir:
-        inputs.append(feature_pathspec(fdir, module))
+        inputs.append(fdir)
     return list(dict.fromkeys(inputs))
 
 
@@ -26864,7 +26880,7 @@ def affected_modules(changed):
     for p in changed:
         # a build input outside the module's directory (risk.waivers=../risk-waivers.txt or acceptance.features=../specs)
         # touches the builds that read it
-        touched.update(m for m in MODULES if any(matches_input(p, inp) for inp in inputs[m]))
+        touched.update(m for m in MODULES if any(p == inp or p.startswith(inp + "/") for inp in inputs[m]))
         # Longest (most specific) prefix wins: with module=core,core/adapter a change inside core/adapter
         # belongs to the nested build, not the parent core - the first match depended on module order.
         # A root build listed beside modules ('.') owns what no module owns, except the gauntlet's own files.
@@ -26884,21 +26900,20 @@ def affected_modules(changed):
 
 
 def features_dirs():
-    # as gauntlet.gradle reads it: an empty value is the default, "./src/.../features/" is "src/.../features",
-    # "." watches *.feature files under the build directory
+    # as gauntlet.gradle reads it: an empty value is the default, and "./src/.../features/" is "src/.../features"
     builds = MODULES if MODULES else ["."]
     specs = []
     for m in builds:
         fdir = module_features_dir(m, module_properties(m))
         if fdir:
-            specs.append(feature_pathspec(fdir, m))
+            specs.append(fdir)
     return list(dict.fromkeys(specs))
 
 
 def specs_pending_approval(features):
     """Feature files that are changed but not committed wait for the human's 'yes' in the chat.
     Once committed on the branch they are the approved specification (and the guard freezes them)."""
-    specs = [f for f in features if f.startswith(":(glob)") or os.path.isdir(f)]
+    specs = [f for f in features if os.path.isdir(f)]
     if not specs:
         return False
     status = git_bytes("status", "--porcelain", "--untracked-files=all", "--", *specs)

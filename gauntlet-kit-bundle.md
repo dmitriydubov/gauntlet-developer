@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (307524 байт)
+- `gauntlet/hooks/guard.py` (309802 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
@@ -13757,6 +13757,8 @@ def frozen_reason(rel):
 
 
 FEATURE_TOKEN = re.compile(r"[^\s'\"`;|&()<>=:,\]\[]+")
+BRACE_LIST = re.compile(r"\{[^{}\s]*,")
+QUOTED_SPAN = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
 
 
 def daily_new_feature_reason(rel):
@@ -13778,6 +13780,42 @@ def is_new_feature(rel, ctx, actual=None):
         return False
     target = actual if actual is not None else os.path.join(ctx.project, rel)
     return not os.path.lexists(target)
+
+
+def daily_new_feature_word(word, cwd, ctx):
+    """Refuse when a known command argument names a new .feature file inside the project without comma splitting."""
+    if not word:
+        return None
+    if unresolvable(word) or not known(cwd):
+        return daily_new_feature_reason(word) if word.lower().endswith(".feature") else None
+    expanded = expand(word, cwd, ctx.project)
+    if not expanded.lower().endswith(".feature"):
+        return None
+    for c in candidates(cwd, ctx.project):
+        rel = ctx.relative(expanded, c)
+        if rel is not None and is_new_feature(rel, ctx, actual=actual_destination(expanded, c, ctx.project)):
+            return daily_new_feature_reason(rel)
+    return None
+
+
+def daily_written_targets(words):
+    """Full target path arguments of a writing command for the daily new-.feature check (without comma splitting)."""
+    if not words:
+        return []
+    cmd, args = os.path.basename(words[0]), words[1:]
+    targets = list(written_files(words))
+    if cmd == "git" and "-C" in args and args.index("-C") + 1 < len(args):
+        base = args[args.index("-C") + 1]
+        targets = [t if os.path.isabs(t) else os.path.join(base, t) for t in targets]
+    if cmd == "find":
+        for k, a in enumerate(args):
+            if a in ("-fprint", "-fprint0", "-fls", "-fprintf") and k + 1 < len(args):
+                targets.append(args[k + 1])
+    for a in args:
+        for prefix in ("--output=", "--output-document=", "-o="):
+            if a.startswith(prefix) and len(a) > len(prefix):
+                targets.append(a[len(prefix):])
+    return targets
 
 
 def daily_new_feature_mention(text, cwd, ctx):
@@ -13962,6 +14000,12 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
             if reason:
                 add_hint = token_needs_unresolved_hint(word, words, cwd, ctx.project, in_sub)
                 return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
+        if ctx.profile == "daily" and creating and not inline_code(words):
+            for word in daily_written_targets(words):
+                reason = daily_new_feature_word(word, cwd, ctx)
+                if reason:
+                    add_hint = token_needs_unresolved_hint(word, words, cwd, ctx.project, in_sub)
+                    return reason + (" " + UNRESOLVED_PATH_HINT if add_hint and UNRESOLVED_PATH_HINT not in reason else "")
         # What the tokens cannot tell is matched as text. Inline code (`python -c ...`): the whole command. A
         # write whose path comes from a variable, whose words go on into a substitution (the segment ends where
         # `$(`, a backtick, `<(` or `>(` starts, so what follows is not among its words) or that runs after a cd
@@ -13988,14 +14032,15 @@ def command_violation(agent, command, ctx, cwd=None, agy=False, whole=None, line
         hit = next((p for p in protected if mentions(text, p)), None)
         if hit:
             return protected_reason(agent, hit, ctx) + hint
-        if ctx.profile == "daily" and creating:
+        text_fallback = (inline_code(words) or unresolvable(segment) or in_sub or not known(cwd)
+                         or bool(XARGS.search(segment)))
+        if ctx.profile == "daily" and creating and (text_fallback or bool(BRACE_LIST.search(QUOTED_SPAN.sub("", segment)))):
             reason = daily_new_feature_mention(text, cwd, ctx)
             if reason:
                 return reason + hint
         # the user's agent configuration where the written paths are not known (code, a variable, a pipe); the ones
         # that are known were judged above - `cp ~/.env .env.local` only reads ~/.env
-        reason = user_config_mention(text) if inline_code(words) or unresolvable(segment) or in_sub or not known(cwd) \
-            or XARGS.search(segment) else None
+        reason = user_config_mention(text) if text_fallback else None
         if reason:
             return reason + hint
         if in_sub and scope:

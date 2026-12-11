@@ -1905,6 +1905,45 @@ class AgyHooksTests(unittest.TestCase):
             self.assertEqual(json.loads(r_approved.out).get("decision"), "continue",
                              f"refactor committed root order.feature should trigger red continue: {r_approved.out!r}")
 
+    def test_daily_comma_in_filename_not_split_into_new_feature(self):
+        # 5.2.0, contract 17.3: for commands with known path operands, check the full argument's extension so
+        # `touch release.feature,notes.md` (and cp/dd with comma before .md) is allowed, while creating a real
+        # `.feature` (including `release,new.feature`, `dd of=x.feature`, and inline code `open('x.feature','w')`)
+        # is still denied in daily mode.
+        p = self.proj
+        for cmd in (
+            "touch release.feature,notes.md",
+            "cp /dev/null release.feature,notes.md",
+            "dd if=/dev/null of=release.feature,notes.md",
+            "touch 'release.{feature,md}'",
+        ):
+            with self.subTest(allowed=cmd):
+                r = p.hook(["pre-tool", "--role", "shared"],
+                           {"hookEventName": "PreToolUse", "conversationId": "c-comma", "rootConversationId": "c-comma",
+                            "cwd": p.root, "workspacePaths": [p.root],
+                            "toolCall": {"id": "1", "name": "run_command",
+                                         "args": {"CommandLine": cmd, "WaitMsBeforeAsync": 5000}}})
+                self.assertEqual(r.code, 0, r)
+                self.assertEqual(json.loads(r.out)["decision"], "allow", (cmd, r.out))
+
+        for cmd in (
+            "touch release,new.feature",
+            "touch release.feature,notes.md real.feature",
+            "touch {brace.feature,notes.md}",
+            "dd if=/dev/null of=new_dd.feature",
+            "python3 -c \"open('inline_comma.feature','w').write('x')\"",
+        ):
+            with self.subTest(denied=cmd):
+                r = p.hook(["pre-tool", "--role", "shared"],
+                           {"hookEventName": "PreToolUse", "conversationId": "c-comma", "rootConversationId": "c-comma",
+                            "cwd": p.root, "workspacePaths": [p.root],
+                            "toolCall": {"id": "2", "name": "run_command",
+                                         "args": {"CommandLine": cmd, "WaitMsBeforeAsync": 5000}}})
+                self.assertEqual(r.code, 0, r)
+                ans = json.loads(r.out)
+                self.assertEqual(ans["decision"], "deny", (cmd, r.out))
+                self.assertIn("gauntlet/RULES.md", ans["reason"])
+
 
 class AgyLiveJudgesTests(unittest.TestCase):
     """5.2.0, contract 16.7: unit tests of agy_live.py judges (D2, D3, D4, L10) on synthetic journals without live agy."""

@@ -138,6 +138,11 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   совпадающем с корнем сборки) `feature_pathspec()` добавляет `:(glob)**/*.feature` (или `:(glob)<модуль>/**/*.feature`)
   в снимок дерева, список изменённых путей, `affected_modules`, `specs_pending_approval` и ключ штампа зелёного прогона,
   не захватывая посторонние файлы корня вроде `README.md`.
+- **Ревью PR #36, п. 17.3 (`gauntlet/hooks/guard.py`):** в профиле `daily` проверка создания нового `.feature` для команд
+  с известными операндами пути (`daily_written_targets()` / `daily_new_feature_word()`) проверяет расширение полного
+  аргумента без разбиения по запятой (разрешает `touch release.feature,notes.md`, `cp`, `dd of=release.feature,notes.md`),
+  а текстовый запасной разбор `daily_new_feature_mention()` запускается только для встроенного кода, неразрешимых
+  выражений, раскрытия скобок `{...,...}`, неизвестного `cwd` или `xargs`.
 
 ### Размеры затронутых файлов бандла
 
@@ -158,7 +163,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
-| `gauntlet/hooks/guard.py` | 303652 | 307524 |
+| `gauntlet/hooks/guard.py` | 303652 | 309802 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 120407 |
 | `gauntlet/install.sh` | 36019 | 36604 |

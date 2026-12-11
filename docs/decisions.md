@@ -5872,6 +5872,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   проверкой в `matches_input()` / `specs_pending_approval()`: файлы `*.feature` отслеживаются в обоих профилях, а
   посторонние файлы корня (`README.md`) не попадают под наблюдение. Тест —
   `test_stop_watches_root_feature_files_when_acceptance_features_is_dot` в `tests/test_agy_hooks.py`.
+- **5.2.21. Проверка расширения полного аргумента для команд с известным путём в `guard.py` (второй раунд ревью
+  PR #36, п. 17.3).** Команда `touch release.feature,notes.md` (а также `cp` и `dd of=...` с запятой в имени) при
+  отсутствующем файле попадала в текстовый разбор `daily_new_feature_mention()`, где `FEATURE_TOKEN` режет текст по
+  запятой и видит несуществующий `release.feature`. Теперь в `command_violation()` для известных команд сначала
+  проверяются полные операнды записи через `daily_written_targets()` и `daily_new_feature_word()` (по аналогии с
+  `user_config_reason()`), а текстовый разбор `daily_new_feature_mention()` вызывается только для встроенного кода,
+  переменных/подстановок, раскрытия скобок `{...,...}`, неизвестного `cwd` или `xargs`. Тест —
+  `test_daily_comma_in_filename_not_split_into_new_feature` в `tests/test_agy_hooks.py`.
 
 
 

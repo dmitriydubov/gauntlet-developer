@@ -5952,6 +5952,22 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `install.sh`. Тесты — `tests/test_ci_status.py`, `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в
   `tests/test_bundle.py`, `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в
   `tests/test_agy_hooks.py`.
+- **5.2.1.2. Экономия минут Actions в `gauntlet.yml` и `gauntlet-kit.yml` (`contract.md`, п. 2, раздел 4, решения 11.2
+  и 11.4).** На `pull_request` со `scope=changed` задание `plan` отдаёт пустую матрицу (`run_builds=false`) только если
+  дифф к merge-base не затронул ни одного файла охраняемых сборок (`src/**`, файлы Gradle, `buildSrc/**`, `test.inputs`,
+  `acceptance.inputs`, `acceptance.features`, `risk.waivers`, `shared.files`), литеральных `includeBuild(...)` из
+  `settings.gradle(.kts)` и общих файлов (`gauntlet/`, корневые файлы Gradle, `.github/workflows/**`); нелитеральный
+  `includeBuild`, нечитаемый `settings.gradle(.kts)` или сбой `git` откатываются к полной матрице (fail-closed).
+  Пустая матрица в GitHub Actions не передаётся в `strategy.matrix` — задание `build` пропускается условием
+  `if: needs.plan.outputs.run_builds == 'true'`, а обязательная проверка `gauntlet` завершается зелёной со строкой
+  `no guarded build changed`. Ночной `schedule` разбит на два `cron` (`17 1 * * 1-6` и воскресный `17 1 * * 0` через
+  `github.event.schedule`): шаг до checkout проверяет через `gh api` (с `permissions: checks: read`), есть ли на
+  `github.sha` свежий зелёный `gauntlet (scope=all)`, и при совпадении пропускает все последующие задания (`build`,
+  `gauntlet`, `release-verdict`, `parity-run`, `parity`; при ошибке API — fail-closed). Таймаут `build` задаётся через
+  `fromJSON(needs.plan.outputs.build_timeout)` (`120` при `scope=changed`, `360` при `scope=all`; контекст `needs`
+  доступен в `jobs.<job_id>.timeout-minutes` по документации Actions). В `gauntlet-kit.yml` добавлено
+  `if: github.event.action != 'edited' || github.event.changes.base != null`: пропущенное задание минут не тратит.
+  Тесты — `tests/test_ci_workflow.py` и `tests/test_kit_workflow.py`.
 
 
 

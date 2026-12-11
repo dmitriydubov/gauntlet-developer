@@ -20,12 +20,29 @@
   смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 767 ≤ 5 787 символов),
   `project/GEMINI.md` (7 871 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1), `install.sh`
   (`required` и `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
+- **Экономия минут Actions (`.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`; контракт, п. 2,
+  раздел 4, решения 11.2 и 11.4):** в `gauntlet.yml` задание `plan` (`permissions: contents: read, checks: read`) при
+  `pull_request` и `scope=changed` отдаёт пустую матрицу (`run_builds=false`, `skip_reason=no-guarded-build-changed`),
+  только когда PR не меняет файлы сборок (`src/**`, файлы Gradle, `buildSrc/**`, `test.inputs`, `acceptance.inputs`,
+  `acceptance.features`, `risk.waivers`, `shared.files`, а также `src/**` и файлы Gradle путей литеральных
+  `includeBuild(...)` из `settings.gradle(.kts)`) и общие файлы (`gauntlet/`, корневые файлы Gradle, workflow); при
+  любом нелитеральном `includeBuild`, ошибке разбора или ошибке `git` — fail-closed (все сборки); агрегатор `gauntlet`
+  остаётся обязательным и зелёным со строкой `no guarded build changed`. Ночной `schedule` проверяет наличие успешного
+  `gauntlet (scope=all)` на `github.sha` и при совпадении пропускает `build`, `gauntlet`, `release-verdict`,
+  `parity-run` и `parity` (работает только `plan`); парная сверка ускорителей перенесена на воскресный прогон
+  (`17 1 * * 0` против `17 1 * * 1-6` по `github.event.schedule`), пропуск без изменений `main` действует и на неё.
+  Таймаут `build` вычисляется выражением `fromJSON(needs.plan.outputs.build_timeout)`: `120` мин при `scope=changed` и
+  `360` мин при `scope=all`. В `gauntlet-kit.yml` на задание `kit` добавлено условие
+  `if: github.event.action != 'edited' || github.event.changes.base != null` — правка заголовка/описания PR минут не
+  тратит.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.0), байт | Стало (5.2.1), байт |
 |---|---:|---:|
 | `.claude/settings.json` | 4533 | 4735 |
+| `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
+| `.github/workflows/gauntlet.yml` | 43609 | 55700 |
 | `gauntlet/REFERENCE.md` | 81415 | 83066 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |

@@ -940,6 +940,26 @@ class RevisionMarks(unittest.TestCase):
                        "воскрес", "пропускается"):
             self.assertIn(needle, release)
 
+    def test_5_2_1_public_repo_actions_policy_in_install_and_reference(self):
+        # 5.2.1, contract section 6 (rev 3) & decision 11.5: INSTALL.md (install + upgrade) names UI + REST command
+        # with X-GitHub-Api-Version: 2026-03-10 and restrict_action_events body; REFERENCE.md sec 1 diagnoses startup_failure.
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        step8 = re.sub(r"\s+", " ", install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        for needle in ("публичном репозитории", "pull_request_target", "2026-12-02",
+                       "Settings → Actions → Policies", ".github/workflows/gauntlet-kit.yml",
+                       "X-GitHub-Api-Version: 2026-03-10", "actions/policies",
+                       "\"workflow_path\"", "\"include\"", "\"exclude\"",
+                       "\"restrict_action_events\"", "\"allowed_events\"",
+                       "gauntlet kit unchanged"):
+            self.assertIn(needle, step8)
+        upgrade = re.sub(r"\s+", " ", install.split("\n## Обновление набора", 1)[1])
+        for needle in ("публичного репозитория", ".github/workflows/gauntlet-kit.yml", "pull_request_target", "startup_failure"):
+            self.assertIn(needle, upgrade)
+        ref = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        sec1 = re.sub(r"\s+", " ", ref.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("startup_failure", "pull_request_target", ".github/workflows/gauntlet-kit.yml", "Settings → Actions → Policies"):
+            self.assertIn(needle, sec1)
+
 
 if __name__ == "__main__":
     unittest.main()

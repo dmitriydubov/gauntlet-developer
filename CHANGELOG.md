@@ -41,6 +41,14 @@
   исчерпании минут выпуск ждёт минут следующего месяца, и приведена команда ручного прогона перед выпуском
   (`gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all` с проверкой SHA), а также отражены пропуск
   неизменившихся ночных прогонов и воскресная сверка `gauntlet parity`.
+- **Старт `gauntlet kit` в публичных репозиториях (`gauntlet/INSTALL.md`, `gauntlet/install.sh`,
+  `gauntlet/tools/kit_update.py`, `gauntlet/tools/ci_status.py`, `gauntlet/REFERENCE.md`; контракт, п. 4, раздел 6,
+  решение 11.5):** в `INSTALL.md` (шаг 8 и «Обновление набора») добавлен шаг создания политики Actions для
+  `.github/workflows/gauntlet-kit.yml` с разрешением события `pull_request_target` (в интерфейсе Settings → Actions →
+  Policies и командой REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10`
+  и правилом `restrict_action_events`). `install.sh` и `kit_update.py --apply` проверяют `gh api repos/{owner}/{repo}`
+  и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних опускают). В
+  `REFERENCE.md` (раздел 1) добавлена диагностика `startup_failure` на `gauntlet kit`.
 
 ### Размеры затронутых файлов бандла
 
@@ -49,13 +57,15 @@
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
 | `.github/workflows/gauntlet.yml` | 43609 | 55700 |
-| `gauntlet/REFERENCE.md` | 81415 | 84377 |
+| `gauntlet/INSTALL.md` | 38161 | 40412 |
+| `gauntlet/REFERENCE.md` | 81415 | 85270 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
-| `gauntlet/install.sh` | 36604 | 36660 |
+| `gauntlet/install.sh` | 36604 | 38494 |
 | `gauntlet/templates/pr-body.md` | 2109 | 2245 |
 | `gauntlet/tools/ci_status.py` | — | 12598 |
+| `gauntlet/tools/kit_update.py` | 22391 | 24566 |
 
 ## Ревизия 5.2.0 — 2026-12-10
 

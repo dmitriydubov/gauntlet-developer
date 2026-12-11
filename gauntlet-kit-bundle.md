@@ -69,11 +69,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10769 байт)
 - `.github/workflows/gauntlet.yml` (55700 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (38161 байт)
+- `gauntlet/INSTALL.md` (40412 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (221608 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (84377 байт)
+- `gauntlet/REFERENCE.md` (85270 байт)
 - `gauntlet/RULES.md` (9082 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (65997 байт)
@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119356 байт)
-- `gauntlet/install.sh` (36660 байт)
+- `gauntlet/install.sh` (38494 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
@@ -167,7 +167,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (22391 байт)
+- `gauntlet/tools/kit_update.py` (24566 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -2324,6 +2324,43 @@ Owners» (`gauntlet/README.md`, раздел 5).
 PR установки проверки `gauntlet kit unchanged` не показывает: в основной ветке ещё нет её workflow. Каждый
 следующий PR обновления набора на ней красный — так задумано: человек читает список файлов и мержит сам.
 
+**Политика Actions для публичного репозитория.** В публичном репозитории GitHub по умолчанию блокирует запуск workflow
+по событию `pull_request_target` (принудительно с 2026-12-02): без своей политики прогон `gauntlet kit` падает со
+`startup_failure`, и обязательная проверка `gauntlet kit unchanged` не появляется на PR. В приватных и внутренних
+репозиториях эта политика не действует. Переводить `.github/workflows/gauntlet-kit.yml` на `pull_request` нельзя: PR
+смог бы отключить проверку правкой файла; сам `gauntlet-kit.yml` код PR не запускает. Владелец разрешает запуск одним
+из двух способов:
+- в интерфейсе GitHub: **Settings → Actions → Policies** → активная политика с областью
+  `.github/workflows/gauntlet-kit.yml` и правилом событий (`restrict_action_events`), разрешающим
+  `pull_request_target`;
+- или командой REST:
+  ```bash
+  gh api --method POST \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2026-03-10" \
+    repos/<owner>/<repo>/actions/policies \
+    --input - <<'JSON'
+  {
+    "name": "gauntlet kit pull_request_target",
+    "enforcement": "active",
+    "conditions": {
+      "workflow_path": {
+        "include": [".github/workflows/gauntlet-kit.yml"],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": {
+          "allowed_events": ["pull_request_target"]
+        }
+      }
+    ]
+  }
+  JSON
+  ```
+
 ## Обновление набора
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
@@ -2369,6 +2406,9 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
+- Для публичного репозитория проверь политику Actions из шага 8 для `.github/workflows/gauntlet-kit.yml`
+  (разрешение `pull_request_target` в Settings → Actions → Policies или REST): без неё `gauntlet kit` завершается со
+  `startup_failure` и проверка `gauntlet kit unchanged` не появляется на PR.
 - PR обновления меняет файлы набора и красный на `gauntlet kit unchanged` — так задумано: мержит владелец, при защите
   ветки — обходом администратора.
 
@@ -4219,6 +4259,12 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet`), вписывает строки
   его вывода и строку `ci_status.py` в раздел «Гейты» описания PR и заканчивает работу. Хуки `Stop` не меняются и
   продолжают держать `gauntletFast`.
+- **`startup_failure` на `gauntlet kit` в публичном репозитории**: с 2026-12-02 GitHub по умолчанию блокирует запуск
+  workflow по `pull_request_target` в публичных репозиториях без собственной политики Actions (приватные и внутренние
+  репозитории не затронуты), поэтому `gauntlet kit unchanged` не появляется на PR, а `ci_status.py` печатает
+  `not-started`. Владелец создаёт активную политику в Settings → Actions → Policies (или REST, `gauntlet/INSTALL.md`,
+  шаг 8) для `.github/workflows/gauntlet-kit.yml` с правилом `restrict_action_events`, разрешающим
+  `pull_request_target`. Переводить `gauntlet-kit.yml` на `pull_request` нельзя.
 - **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
   инструмента записи уже самим символом: вместо шести знаков `\u00A0` в файл попадает U+00A0. В таком тексте
   невидимый или спорный символ называй кодом (`U+00A0`). Если в файле нужен сам символ или его escape-запись —
@@ -28004,6 +28050,49 @@ copy gauntlet/adapters/antigravity/project/ into the repository root and run ver
   env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 AGY
 fi
+python3 - <<'PY' || true
+import json, shutil, subprocess
+
+def repo_visibility():
+    if shutil.which("gh") is None:
+        return "unknown"
+    try:
+        r = subprocess.run(
+            ["gh", "api", "repos/{owner}/{repo}"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    if r.returncode != 0:
+        return "unknown"
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return "unknown"
+    if not isinstance(data, dict):
+        return "unknown"
+    vis = data.get("visibility")
+    priv = data.get("private")
+    if vis in ("private", "internal") or priv is True:
+        return "private"
+    if vis == "public" or priv is False:
+        return "public"
+    return "unknown"
+
+vis = repo_visibility()
+if vis == "public":
+    print("\nPublic repository detected: configure a GitHub Actions policy for .github/workflows/gauntlet-kit.yml "
+          "allowing\npull_request_target (Settings -> Actions -> Policies, or REST POST "
+          "/repos/{owner}/{repo}/actions/policies with\nX-GitHub-Api-Version: 2026-03-10 - see gauntlet/INSTALL.md, "
+          "step 8); without it, `gauntlet kit unchanged` will not\nstart on PRs.")
+elif vis == "unknown":
+    print("\nIf this repository is public on GitHub: configure a GitHub Actions policy for "
+          ".github/workflows/gauntlet-kit.yml\nallowing pull_request_target (Settings -> Actions -> Policies, or REST "
+          "POST /repos/{owner}/{repo}/actions/policies\nwith X-GitHub-Api-Version: 2026-03-10 - see "
+          "gauntlet/INSTALL.md, step 8); without it, `gauntlet kit unchanged` will\nnot start on PRs. Private and "
+          "internal repositories do not need this.")
+PY
 
 ===== END FILE gauntlet/install.sh =====
 
@@ -42938,7 +43027,53 @@ def apply(args):
         print("Not in the new kit, left in place: " + ", ".join(plan["gone"]))
     print("Next: GAUNTLET_CODEOWNER=@<owner> bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and "
           "GAUNTLET_STOP_HOOK=off).")
+    print_public_repo_policy_notice(project)
     return 0
+
+
+def repo_visibility(project):
+    """Returns 'public', 'private', or 'unknown' via `gh api repos/{owner}/{repo}` without failing on offline/no gh."""
+    if shutil.which("gh") is None:
+        return "unknown"
+    try:
+        r = subprocess.run(
+            ["gh", "api", "repos/{owner}/{repo}"],
+            cwd=project, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    if r.returncode != 0:
+        return "unknown"
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return "unknown"
+    if not isinstance(data, dict):
+        return "unknown"
+    vis = data.get("visibility")
+    priv = data.get("private")
+    if vis in ("private", "internal") or priv is True:
+        return "private"
+    if vis == "public" or priv is False:
+        return "public"
+    return "unknown"
+
+
+def print_public_repo_policy_notice(project):
+    """Prints the GitHub Actions policy step for gauntlet-kit.yml on public repositories (or conditionally without gh)."""
+    vis = repo_visibility(project)
+    if vis == "public":
+        print("Public repository detected: configure a GitHub Actions policy for .github/workflows/gauntlet-kit.yml "
+              "allowing pull_request_target (Settings -> Actions -> Policies, or REST POST "
+              "/repos/{owner}/{repo}/actions/policies with X-GitHub-Api-Version: 2026-03-10 - see gauntlet/INSTALL.md, "
+              "step 8); without it, `gauntlet kit unchanged` will not start on PRs.")
+    elif vis == "unknown":
+        print("If this repository is public on GitHub: configure a GitHub Actions policy for "
+              ".github/workflows/gauntlet-kit.yml allowing pull_request_target (Settings -> Actions -> Policies, or "
+              "REST POST /repos/{owner}/{repo}/actions/policies with X-GitHub-Api-Version: 2026-03-10 - see "
+              "gauntlet/INSTALL.md, step 8); without it, `gauntlet kit unchanged` will not start on PRs. Private and "
+              "internal repositories do not need this.")
 
 
 def record_known(project, known):

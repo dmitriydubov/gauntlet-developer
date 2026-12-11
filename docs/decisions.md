@@ -5975,6 +5975,17 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   (`gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`) с проверкой check run на целевом SHA и отражены
   пропуск повторных ночных прогонов и воскресная сверка `gauntlet parity`. Тест —
   `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
+- **5.2.1.4. Политика GitHub Actions для `gauntlet-kit.yml` в публичных репозиториях (`contract.md`, п. 4, раздел 6,
+  решение 11.5).** С 2026-12-02 GitHub по умолчанию блокирует `pull_request_target` в публичных репозиториях без
+  собственной политики Actions, поэтому `gauntlet kit` падает со `startup_failure` и проверка `gauntlet kit unchanged`
+  не создаётся на PR. Переводить `gauntlet-kit.yml` на `pull_request` нельзя: PR смог бы выключить проверку правкой
+  файла. В `INSTALL.md` (шаг 8 и «Обновление набора») добавлены UI-шаг и REST-команда `POST
+  /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10` и обязательными полями
+  `conditions.workflow_path.{include,exclude}` и `rules[].type=restrict_action_events`; в `REFERENCE.md` (раздел 1) —
+  диагностика `startup_failure`; `install.sh` и `kit_update.py --apply` опрашивают `gh api repos/{owner}/{repo}` с
+  таймаутом 10 с и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних не
+  шумят). Тесты — `test_5_2_1_public_repo_actions_policy_in_install_and_reference` в `tests/test_bundle.py` и
+  `PublicRepoPolicyNoticeTests` в `tests/test_install.py`.
 
 
 

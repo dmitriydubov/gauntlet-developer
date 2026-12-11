@@ -1736,5 +1736,93 @@ class ReadmeInstallSteps(unittest.TestCase):
         self.assertEqual(after, before)
         self.assertEqual(kit.read(os.path.join(self.root, "gauntlet", "RULES.md")), "# ours\n")
 
+
+class PublicRepoPolicyNoticeTests(InstallCase):
+    """5.2.1, contract section 6: install.sh and kit_update.py --apply print the public-repo Actions policy step
+    when `gh api repos/{owner}/{repo}` reports a public repo, omit it on private/internal repos, and print it
+    conditionally when `gh` is unavailable."""
+
+    def _no_gh_bin(self):
+        bdir = os.path.join(self.tmp.name, "no-gh-bin")
+        os.makedirs(bdir, exist_ok=True)
+        for cmd in ("bash", "sh", "git", "sed", "grep", "tr", "chmod", "rm", "cp", "mkdir",
+                    "cat", "cmp", "mktemp", "dirname", "basename", "readlink", "tail", "env"):
+            src = shutil.which(cmd)
+            if src and not os.path.exists(os.path.join(bdir, cmd)):
+                os.symlink(src, os.path.join(bdir, cmd))
+        py = os.path.join(bdir, "python3")
+        if not os.path.exists(py):
+            os.symlink(sys.executable, py)
+        return bdir
+
+    def _stub_gh_bin(self, name, payload, code=0):
+        bdir = os.path.join(self.tmp.name, f"gh-{name}")
+        os.makedirs(bdir, exist_ok=True)
+        script = os.path.join(bdir, "gh")
+        kit.write(script, f"#!/usr/bin/env bash\n[ \"$1\" = api ] && [ \"$2\" = 'repos/{{owner}}/{{repo}}' ] || exit 9\n"
+                          f"printf '%s\\n' {shlex.quote(payload)}\nexit {code}\n")
+        os.chmod(script, 0o755)
+        return bdir
+
+    def test_install_sh_prints_actions_policy_step_by_repo_visibility(self):
+        no_gh = self._no_gh_bin()
+        for label, extra_bin, expect_mode in (
+            ("public", self._stub_gh_bin("pub", '{"private": false, "visibility": "public"}'), "public"),
+            ("private", self._stub_gh_bin("priv", '{"private": true, "visibility": "private"}'), "private"),
+            ("internal", self._stub_gh_bin("int", '{"private": true, "visibility": "internal"}'), "private"),
+            ("no gh", None, "conditional"),
+        ):
+            with self.subTest(visibility=label):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                env = dict(os.environ, PATH=(f"{extra_bin}:{no_gh}" if extra_bin else no_gh))
+                r = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=env)
+                self.assertEqual(r.code, 0, r)
+                if expect_mode == "private":
+                    self.assertNotIn("pull_request_target", r.out)
+                    self.assertNotIn("Settings -> Actions -> Policies", r.out)
+                else:
+                    self.assertIn(".github/workflows/gauntlet-kit.yml", r.out)
+                    self.assertIn("pull_request_target", r.out)
+                    self.assertIn("Settings -> Actions -> Policies", r.out)
+                    self.assertIn("gauntlet/INSTALL.md", r.out)
+                    if expect_mode == "public":
+                        self.assertIn("Public repository detected", r.out)
+                        self.assertNotIn("If this repository is public", r.out)
+                    else:
+                        self.assertIn("If this repository is public", r.out)
+
+    def test_kit_update_apply_prints_actions_policy_step_by_repo_visibility(self):
+        no_gh = self._no_gh_bin()
+        for label, extra_bin, expect_mode in (
+            ("public", self._stub_gh_bin("ku-pub", '{"private": false}'), "public"),
+            ("private", self._stub_gh_bin("ku-priv", '{"private": true}'), "private"),
+            ("no gh", None, "conditional"),
+        ):
+            with self.subTest(visibility=label):
+                sub = tempfile.mkdtemp(dir=self.tmp.name)
+                old_dir = kit.copy_kit(os.path.join(sub, "old"))
+                new_dir = kit.copy_kit(os.path.join(sub, "new"))
+                proj = Project(sub)
+                self.assertEqual(proj.install().code, 0)
+                stage_dir = os.path.join(sub, "stage")
+                tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+                rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+                self.assertEqual(rs.code, 0, rs)
+                env = dict(os.environ, PATH=(f"{extra_bin}:{no_gh}" if extra_bin else no_gh))
+                ra = kit.run(tool + ["--apply", stage_dir, "--project", proj.root], env=env)
+                self.assertEqual(ra.code, 0, ra)
+                if expect_mode == "private":
+                    self.assertNotIn("pull_request_target", ra.out)
+                else:
+                    self.assertIn(".github/workflows/gauntlet-kit.yml", ra.out)
+                    self.assertIn("pull_request_target", ra.out)
+                    self.assertIn("Settings -> Actions -> Policies", ra.out)
+                    if expect_mode == "public":
+                        self.assertIn("Public repository detected", ra.out)
+                        self.assertNotIn("If this repository is public", ra.out)
+                    else:
+                        self.assertIn("If this repository is public", ra.out)
+
+
 if __name__ == "__main__":
     unittest.main()

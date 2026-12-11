@@ -67,7 +67,7 @@
 | Файл | Было (5.2.0), байт | Стало (5.2.1), байт |
 |---|---:|---:|
 | `.claude/settings.json` | 4533 | 4735 |
-| `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
+| `.github/workflows/gauntlet-kit.yml` | 10692 | 11102 |
 | `.github/workflows/gauntlet.yml` | 43609 | 57033 |
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/REFERENCE.md` | 81415 | 85270 |

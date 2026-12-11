@@ -6028,6 +6028,19 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `actions/jobs/{id}`), поэтому `AssertionError: … spending limit exceeded` из теста и любое задание с выполненными
   шагами дают `failed`. (5) Подсказка политики `gauntlet-kit.yml` выдаётся строго при точном совпадении
   `path == ".github/workflows/gauntlet-kit.yml"`. Тесты — `tests/test_ci_status.py` (12 тестов).
+- **5.2.1.9. Изоляция игнорируемых событий `edited` в группе конкурентности `gauntlet-kit.yml` (ревью PR #38 раунда 1,
+  п. 12.3: Astra 6).** До правки workflow-уровень `concurrency` делил одну группу `gauntlet-kit-${{ github.event.pull_request.number }}`
+  с `cancel-in-progress: true` для всех типов события, поэтому редактирование заголовка/описания PR (`edited` с
+  `changes.base == null`) отменяло идущий прогон `synchronize`/`opened` до того, как `if` задания `kit` пропускало новый
+  прогон. Документация GitHub Actions (`workflow-syntax#concurrency`, `workflow-syntax#jobsjob_idconcurrency`,
+  `control-workflow-concurrency`) не гарантирует, что пропущенное по `jobs.<id>.if` задание не входит в job-уровневую
+  группу конкурентности, зато явно разрешает `github.run_id` в `concurrency.group` на уровне workflow для изоляции
+  уникальных прогонов. Группа переписана на
+  `gauntlet-kit-${{ (github.event.action == 'edited' && github.event.changes.base == null) && format('noop-{0}', github.run_id) || github.event.pull_request.number }}`:
+  игнорируемое `edited` получает уникальную группу `noop-<run_id>`, не отменяет рабочий прогон PR и пропускается на
+  `jobs.kit.if`; рабочие события (`opened`, `synchronize`, `reopened`, `edited` со сменой `base`) по-прежнему делят
+  `gauntlet-kit-<pr>` с `cancel-in-progress: true`. Тест — `test_ignored_edited_does_not_share_concurrency_group_with_active_pr_run`
+  в `tests/test_kit_workflow.py`.
 
 
 

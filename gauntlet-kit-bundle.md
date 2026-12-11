@@ -66,7 +66,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
-- `.github/workflows/gauntlet-kit.yml` (10769 байт)
+- `.github/workflows/gauntlet-kit.yml` (11102 байт)
 - `.github/workflows/gauntlet.yml` (57033 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (42197 байт)
@@ -832,8 +832,10 @@ permissions:
   contents: read
   checks: write                         # the verdict as a check run on the pull request's head commit
 
+# Ignored PR title/body edits (edited without a base branch change) take a run-unique group so cancel-in-progress
+# never cancels an in-flight opened/synchronize/reopened/base-change check before jobs.kit's if skips them.
 concurrency:
-  group: gauntlet-kit-${{ github.event.pull_request.number }}
+  group: gauntlet-kit-${{ (github.event.action == 'edited' && github.event.changes.base == null) && format('noop-{0}', github.run_id) || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:

@@ -68,8 +68,9 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 11102 |
-| `.github/workflows/gauntlet.yml` | 43609 | 57033 |
+| `.github/workflows/gauntlet.yml` | 43609 | 57152 |
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
+| `gauntlet/README.md` | 221608 | 221946 |
 | `gauntlet/REFERENCE.md` | 81415 | 85270 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
 | `gauntlet/adapters/antigravity/README.md` | 65997 | 66710 |

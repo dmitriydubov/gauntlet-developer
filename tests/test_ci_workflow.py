@@ -870,12 +870,39 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                            "cat \"$GH_RESP\"\n"), 0o755)
         stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
         nightly_cases = (
-            ("already green", {"check_runs": [{"id": 10, "name": "gauntlet (scope=all)", "status": "completed", "conclusion": "success"}]}, "0", "true"),
+            ("already green from github-actions", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "true"),
             ("latest failed after older success", {"check_runs": [
-                {"id": 10, "name": "gauntlet (scope=all)", "status": "completed", "conclusion": "success"},
-                {"id": 12, "name": "gauntlet (scope=all)", "status": "completed", "conclusion": "failure"},
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+                {"id": 12, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "failure"},
             ]}, "0", "false"),
-            ("only regular gauntlet present", {"check_runs": [{"id": 11, "name": "gauntlet", "status": "completed", "conclusion": "success"}]}, "0", "false"),
+            ("third-party app green does not skip", {"check_runs": [
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("third-party app green after failed actions does not skip", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "failure"},
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("missing app slug fails closed", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("third-party failure does not hide actions success", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "failure"},
+            ]}, "0", "true"),
+            ("only regular gauntlet present", {"check_runs": [
+                {"id": 11, "name": "gauntlet", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
             ("api error fails closed", {"check_runs": []}, "1", "false"),
         )
         for label, payload, gh_fail, want_skip in nightly_cases:

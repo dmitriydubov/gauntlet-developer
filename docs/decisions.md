@@ -6041,6 +6041,16 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `jobs.kit.if`; рабочие события (`opened`, `synchronize`, `reopened`, `edited` со сменой `base`) по-прежнему делят
   `gauntlet-kit-<pr>` с `cancel-in-progress: true`. Тест — `test_ignored_edited_does_not_share_concurrency_group_with_active_pr_run`
   в `tests/test_kit_workflow.py`.
+- **5.2.1.10. Отбор ночной отметки `gauntlet (scope=all)` по приложению `github-actions` и согласование критерия
+  сходимости (ревью PR #38 раунда 1, п. 12.4: Astra доп. 4).** В шаге `Check whether main already passed scope=all`
+  workflow `gauntlet.yml` выбор последнего check run теперь предварительно фильтрует записи по
+  `(cr.get("app") or {}).get("slug") == "github-actions"`, чтобы сторонняя CI-система или запись без приложения не
+  могла подавить ночной полный прогон или скрыть успешный прогон GitHub Actions. В `gauntlet-method-universal.md`
+  (п. 29) и `gauntlet/README.md` (раздел 7) критерий сходимости согласован с воскресной сверкой `parity` (`17 1 * * 0`,
+  пропуск без изменений `main`, не менее двух последовательных зачётных воскресных или ручных прогонов без расхождений
+  в 30-дневном окне артефактов при сохранении обратной совместимости имени JSON-поля `counts_for_14_nights`). Тесты —
+  `test_5_2_1_nightly_skip_weekly_sunday_parity_timeouts_and_empty_matrix_aggregator` в `tests/test_ci_workflow.py` и
+  `test_5_2_1_r1_convergence_reconciled_with_weekly_sunday_parity` в `tests/test_bundle.py`.
 
 
 

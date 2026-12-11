@@ -67,11 +67,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11102 байт)
-- `.github/workflows/gauntlet.yml` (57033 байт)
+- `.github/workflows/gauntlet.yml` (57152 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (42197 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (221608 байт)
+- `gauntlet/README.md` (221946 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (85270 байт)
 - `gauntlet/RULES.md` (9082 байт)
@@ -1065,7 +1065,7 @@ jobs:
                   runs.extend(doc["check_runs"])
           latest = None
           for idx, cr in enumerate(runs):
-              if cr.get("name") == "gauntlet (scope=all)":
+              if cr.get("name") == "gauntlet (scope=all)" and (cr.get("app") or {}).get("slug") == "github-actions":
                   rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
                   if latest is None or rank > latest[0]:
                       latest = (rank, cr)
@@ -1962,10 +1962,11 @@ jobs:
           path: ${{ runner.temp }}/gauntlet-parity/*.json
           if-no-files-found: ignore
 
-  # Nightly / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1 verdicts (`scope=all`,
-  # `gherkinShards=1`) with the isolated `parity-run` verdicts on the exact same commit SHA, rejects infrastructure
-  # errors and unexercised `changed` comparisons, records actual executed shard counts and exercised comparisons, and
-  # retains `parity-summary.json` (30 days) with `counts_for_14_nights` for the 14-night convergence criterion.
+  # Weekly Sunday (`17 1 * * 0`) / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1
+  # verdicts (`scope=all`, `gherkinShards=1`) with the isolated `parity-run` verdicts on the exact same commit SHA,
+  # rejects infrastructure errors and unexercised `changed` comparisons, records actual executed shard counts and
+  # exercised comparisons, and retains `parity-summary.json` (30 days) with the backward-compatible boolean
+  # `counts_for_14_nights` marking each clean counted convergence run.
   parity:
     name: gauntlet parity
     needs: [plan, build, parity-run]
@@ -3081,11 +3082,13 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
    корректными (без открытых дефектов P1).
 2. **Ускорители** — сужение `scope=changed`, байткод-анализ `GlueImpact`, локальный кэш верифицированных мутантов (в CI
    выключен) и параллельные шарды `gherkin.shards`. Обязаны давать тот же вердикт, что полный нешардированный прогон, а при
-   сомнении — проверять всю область (fail-closed); каждую ночь отдельное параллельное задание `parity-run` (со своим бюджетом
+   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`, с пропуском при неизменной
+   основной ветке) или по ручному запуску (`parity=true`) отдельное параллельное задание `parity-run` (со своим бюджетом
    времени и чистыми `git worktree` на каждый режим, без трогания эталонного `build/`) и агрегатор `gauntlet parity` сверяют
    ускоренные режимы на том же SHA, отличают инфраструктурные ошибки (`infra_error`) от вердиктов гейтов (`pass`/`fail`),
    фиксируют фактическое число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`,
-   `counts_for_14_nights`) в артефакте `gauntlet-parity-summary` (30 дней) для критерия 14 ночей подряд.
+   историческое имя признака зачётного прогона `counts_for_14_nights`) в артефакте `gauntlet-parity-summary` (30 дней) для
+   критерия последовательных воскресных сверок без расхождений.
 3. **Ранние сигналы (best-effort)** — `guard.py`, `stop_gate.py` в сессии и текстовые правила `IntegrityCheck` (`B1`/`B2`,
    `M1–M3`, `T1–T5`). Возвращают ошибку агенту сразу в ходе работы; их принципиальная статическая неполнота закрыта в CI
    проверками по результату первого слоя (`gauntlet kit unchanged`, `testCensus`, мутационное тестирование), поэтому

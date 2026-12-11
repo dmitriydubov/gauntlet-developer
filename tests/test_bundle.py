@@ -986,6 +986,19 @@ class RevisionMarks(unittest.TestCase):
                        "ci_status.py"):
             self.assertIn(needle, sec4)
 
+    def test_5_2_1_r1_convergence_reconciled_with_weekly_sunday_parity(self):
+        # 5.2.1 R1 (12.4): method doc item 29 and gauntlet/README.md reconcile the convergence criterion with
+        # weekly Sunday parity (17 1 * * 0) and skipped unchanged nightly runs, preserving counts_for_14_nights.
+        item29 = re.sub(r"\s+", " ", self.method.split("\n29. ", 1)[1].split("\n30. ", 1)[0])
+        self.assertNotIn("«14 ночей подряд без расхождений»", item29)
+        for needle in ("воскрес", "17 1 * * 0", "counts_for_14_nights", "GitHub Actions"):
+            self.assertIn(needle, item29)
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        sec7 = re.sub(r"\s+", " ", guide.split("## 7. ", 1)[1].split("\n## 8. ", 1)[0])
+        self.assertNotIn("каждую ночь отдельное параллельное задание `parity-run`", sec7)
+        for needle in ("воскрес", "counts_for_14_nights"):
+            self.assertIn(needle, sec7)
+
 
 if __name__ == "__main__":
     unittest.main()

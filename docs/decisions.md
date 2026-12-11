@@ -5968,6 +5968,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   доступен в `jobs.<job_id>.timeout-minutes` по документации Actions). В `gauntlet-kit.yml` добавлено
   `if: github.event.action != 'edited' || github.event.changes.base != null`: пропущенное задание минут не тратит.
   Тесты — `tests/test_ci_workflow.py` и `tests/test_kit_workflow.py`.
+- **5.2.1.3. Правило выката при исчерпании минут Actions не ослабляется (`contract.md`, п. 3, раздел 5, решение
+  11.1).** Подменять check run `gauntlet (scope=all)` от GitHub Actions локальным прогоном нельзя: локальный прогон не
+  даёт воспроизводимой серверной отметки на SHA основной ветки. В `gauntlet/REFERENCE.md` (раздел 2) прямо указано, что
+  при исчерпании минут выпуск ждёт минут следующего месяца, дана команда ручного `workflow_dispatch`
+  (`gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`) с проверкой check run на целевом SHA и отражены
+  пропуск повторных ночных прогонов и воскресная сверка `gauntlet parity`. Тест —
+  `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
 
 
 

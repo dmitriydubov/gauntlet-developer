@@ -929,6 +929,17 @@ class RevisionMarks(unittest.TestCase):
         for num in range(1, 19):
             self.assertIn(f"**5.2.{num}.", sec_dec)
 
+    def test_5_2_1_release_rule_without_actions_minutes_in_reference(self):
+        # 5.2.1, contract section 5 & decision 11.1: release rule unchanged, wait for next month's minutes when out,
+        # manual workflow_dispatch scope=all command on the main branch, plus nightly skip / weekly Sunday parity.
+        ref = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        sec2 = ref.split("## 2. ", 1)[1].split("\n## 3. ", 1)[0]
+        release = re.sub(r"\s+", " ", sec2.split("### Закрытый рабочий контур и выкат в прод", 1)[1])
+        for needle in ("`gauntlet (scope=all)`", "GitHub Actions", "ждёт минут следующего месяца",
+                       "gh workflow run gauntlet.yml --ref ", "-f scope=all", "SHA",
+                       "воскрес", "пропускается"):
+            self.assertIn(needle, release)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -35,6 +35,12 @@
   `360` мин при `scope=all`. В `gauntlet-kit.yml` на задание `kit` добавлено условие
   `if: github.event.action != 'edited' || github.event.changes.base != null` — правка заголовка/описания PR минут не
   тратит.
+- **Выпуск без минут Actions: правило прежнее (`gauntlet/REFERENCE.md`, раздел 2; контракт, п. 3, раздел 5, решение
+  11.1):** в разделе «Закрытый рабочий контур и выкат в прод» прямо зафиксировано, что в прод идёт только коммит
+  основной ветки с зелёным check run `gauntlet (scope=all)` от GitHub Actions (локальный прогон его не заменяет), при
+  исчерпании минут выпуск ждёт минут следующего месяца, и приведена команда ручного прогона перед выпуском
+  (`gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all` с проверкой SHA), а также отражены пропуск
+  неизменившихся ночных прогонов и воскресная сверка `gauntlet parity`.
 
 ### Размеры затронутых файлов бандла
 
@@ -43,7 +49,7 @@
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
 | `.github/workflows/gauntlet.yml` | 43609 | 55700 |
-| `gauntlet/REFERENCE.md` | 81415 | 83066 |
+| `gauntlet/REFERENCE.md` | 81415 | 84377 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |

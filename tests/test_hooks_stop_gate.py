@@ -3467,6 +3467,7 @@ class LiveLoggedRun(StampCase):
             snap[m] = (kit.read(mp), os.stat(mp).st_mtime_ns)
         agy_script = p.path("gauntlet/adapters/antigravity/agy_hooks.py")
         clean = {k: v for k, v in os.environ.items() if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK")}
+        clean["GAUNTLET_MODE"] = "refactor"
         def agy_hd(cont):
             return subprocess.run(
                 [sys.executable, "-I", "-B", agy_script, "stop", "--agent", "hardener",

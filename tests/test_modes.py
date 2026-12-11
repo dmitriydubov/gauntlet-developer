@@ -3,8 +3,8 @@ kit's process in the session; `refactor`, or any value that is not exactly `dail
 rest as in 4.22.
 
 Every kit hook of .claude/settings.json but SessionStart starts with gauntlet/hooks/mode.sh, which ends the hook in
-daily work before any interpreter runs; session_start.sh does there only what the build needs. The Antigravity adapter
-does not read the mode: agy_hooks.py calls the guard, the Stop hook and session_start.sh directly.
+daily work before any interpreter runs; session_start.sh does there only what the build needs. Since 5.2.0 the
+Antigravity adapter reads GAUNTLET_MODE too: agy_hooks.py runs session_start.sh --agy and applies daily/refactor hooks.
 """
 import json
 import os
@@ -133,7 +133,9 @@ class KitHooksByMode(unittest.TestCase):
                 self.assertIn("gauntletFast", kit.read(self.project.path("gradle-calls")))
 
 
-class AdapterIgnoresTheMode(unittest.TestCase):
+class AdapterModes(unittest.TestCase):
+    """5.2.0 (contract item 1 & 13.5): agy now reads GAUNTLET_MODE too, keeping kit files read-only and recording
+    the working tree for the Stop hook in both daily and refactor."""
 
     def test_agy_hooks_keeps_the_kit_read_only_in_daily_work(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -150,18 +152,29 @@ class AdapterIgnoresTheMode(unittest.TestCase):
                                            "WaitMsBeforeAsync": 10000}, **extra)
                     self.assertEqual(decision["decision"], "deny", decision)
 
-    def test_agy_session_start_keeps_the_4_22_status_and_the_record_of_the_tree(self):
+    def test_agy_session_start_writes_mode_status_and_keeps_the_record_of_the_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = AgyProject(tmp)
             r = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-7",
                                            "cwd": p.root, "workspacePaths": [p.root]},
                        GAUNTLET_DOCKER="off", GAUNTLET_MODE="daily")
             self.assertEqual(r.code, 0, r)
-            status = kit.read(p.path(".git/gauntlet-hook/agy-session-status.txt"))
-            self.assertIn("[gauntlet] active", status)
-            self.assertNotIn("daily", status.split("\n", 1)[0])
-            self.assertNotIn("mode: refactor", status)
+            lines = kit.read(p.path(".git/gauntlet-hook/agy-session-status.txt")).splitlines()
+            self.assertEqual(lines[0],
+                             "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast")
+            self.assertNotIn("mode: refactor", lines[0])
             self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/conv-7.start")))
+
+            r_ref = p.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "conv-8",
+                                               "cwd": p.root, "workspacePaths": [p.root]},
+                           GAUNTLET_DOCKER="off", GAUNTLET_MODE="refactor")
+            self.assertEqual(r_ref.code, 0, r_ref)
+            ref_lines = kit.read(p.path(".git/gauntlet-hook/agy-session-status.txt")).splitlines()
+            self.assertEqual(ref_lines[0],
+                             "[gauntlet] refactor - process: gauntlet/PROCESS.md and "
+                             "gauntlet/adapters/antigravity/refactor.md; hooks: full")
+            self.assertIn("[gauntlet] active", ref_lines[1])
+            self.assertTrue(os.path.isfile(p.path(".git/gauntlet-hook/conv-8.start")))
 
 
 class SessionStartByMode(unittest.TestCase):

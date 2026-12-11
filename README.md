@@ -16,45 +16,53 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.1.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.2.0: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **5.1.0 (2026-12-08)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **5.2.0 (2026-12-10)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
 
-С ревизии 5.0 у Claude Code два режима; адаптер Antigravity работает по процессу 4.22 (`gauntlet/PROCESS.md`, до 5.0 — `gauntlet/CLAUDE.md`).
+С ревизии 5.0 у Claude Code два режима (`daily` и `refactor`); с ревизии 5.2 те же режимы по `GAUNTLET_MODE` действуют
+и в адаптере Antigravity (`agy`).
 
 - **Исполняемая спецификация.** Старшая модель по ТЗ владельца готовит карточку задачи
   (`gauntlet/prompts/task-card.md`): карта кода, класс риска, границы правок, критерии приёмки `AC-n` с видом теста,
   источники по версии сборки. Человек утверждает карточку. На каждый критерий исполнитель пишет тест: модульный на
   правило и границу, интеграционный через настоящий HTTP и БД на чёрный ящик. Gherkin с мутацией значений
-  спецификации и детектором пустых step-определений остаётся у адаптера Antigravity и в проектах, где сценарии уже
-  есть: там они — регрессия.
+  спецификации и детектором пустых step-определений остаётся в режиме `refactor` и в проектах, где сценарии уже
+  есть: там они — регрессия (в `daily` Antigravity правка существующего `.feature` разрешена, создание нового
+  отклоняется).
 - **TDD и версия сборки.** Исполнитель идёт малыми шагами и сверяет каждый API с официальной документацией версии
   из сборки, а не с памятью модели (`gauntlet/RULES.md`, правило 12).
 - **Детерминированные гейты.** Мутационное тестирование PIT (ни одного выжившего покрытого мутанта), архитектурные
   тесты слоёв и зависимостей, CRAP (покрытие и цикломатическая сложность), Checkstyle и PMD с лимитами размера
   функций, CPD, `integrityCheck` (нет отключённых тестов, подавлений и ослабленных проверок). Локально —
-  `./gradlew gauntletFast`, в PR — CI `gauntlet`, ночью — полный прогон `scope=all`.
-- **Защита от обхода проверок.** Ежедневно — на стороне GitHub: проверка `gauntlet kit unchanged` краснеет на PR,
-  который меняет файлы набора и агентов, `CODEOWNERS` требует ревью владельца. В режиме `refactor` и у адаптера
-  Antigravity — ещё охрана в сессии: хуки `PreToolUse` и `Stop`, роли `specifier`, `hardener`, `reviewer` и карточки
-  только для чтения `checker`, сверка цитат и диффа отчётов (`report_check.py`).
+  `./gradlew gauntletFast` (в `daily` Antigravity перед PR также `mutationGate`), в PR — CI `gauntlet`, ночью — полный
+  прогон `scope=all`.
+- **Защита от обхода проверок.** На стороне GitHub: проверка `gauntlet kit unchanged` краснеет на PR, который меняет
+  файлы набора и агентов, `CODEOWNERS` требует ревью владельца. В `daily` Antigravity дополнительно работают два хука в
+  сессии — облегчённый guard (`PreToolUse` за fail-closed `sh`-обёрткой) и `Stop` на `gauntletFast`. В режиме
+  `refactor` (Claude Code и Antigravity) действует полная охрана в сессии: хуки `PreToolUse` и `Stop`, роли `specifier`,
+  `hardener`, `reviewer` и карточки только для чтения (`checker` / `precheck-*`), сверка цитат и диффа отчётов
+  (`report_check.py`).
 - **Независимое ревью.** Модель другого вендора проверяет PR по карточке (`gauntlet/prompts/review.md`): вывод с
-  доказательством по каждому критерию, сбои и гонки, деньги и время, контракт эндпоинтов, удалённые тесты; один раунд.
+  доказательством по каждому критерию, сбои и гонки, деньги и время, контракт эндпоинтов, удалённые тесты; один раунд
+  (в `daily` Antigravity — не больше двух раундов, с подписью ответа).
 
-Режимы Claude Code задаёт переменная `GAUNTLET_MODE` облачной среды или CLI. `daily` (по умолчанию) — ежедневная
-работа по `gauntlet/RULES.md`: хуки выключены, готовность — зелёный `gauntletFast`, PR по шаблону и зелёный CI.
-`refactor` — рефакторинг написанного кода под правила по `gauntlet/REFACTOR.md` с хуками и ролями процесса 4.22.
+Режимы задаёт переменная `GAUNTLET_MODE` облачной среды или процесса CLI. `daily` (по умолчанию) — ежедневная работа по
+`gauntlet/RULES.md` (у Claude Code хуки выключены, готовность — зелёный `gauntletFast`, PR и зелёный CI; у Antigravity
+короткий `GEMINI.md` ≤ 8 000 байт, облегчённый guard без сабагентов и внешних маршрутов, `Stop` на `gauntletFast`,
+`mutationGate` перед PR и `gh pr checks --watch`). `refactor` — полный процесс 4.22 со всеми хуками и ролями
+(`gauntlet/REFACTOR.md` в Claude Code, `gauntlet/adapters/antigravity/refactor.md` в Antigravity).
 
-Координатора серии в Claude Code с 5.0 нет: карточку задачи готовит старшая модель по промпту, на карточке её роль
-заканчивается. У адаптера Antigravity координатор остаётся до ревизии адаптера. Одна задача — одна сессия, одна
-ветка, один PR.
+В `daily` координатора серии нет ни в Claude Code, ни в Antigravity: карточку задачи готовит старшая модель по промпту,
+на карточке её роль заканчивается; координатор (`coordinator.md`) остаётся только в `refactor` Antigravity. Одна
+задача — одна сессия, одна ветка, один PR.
 
 ### Контур рисков
 
@@ -144,13 +152,16 @@
    гейтов зелёный на текущем коде, `gauntlet/RULES.md` заполнен, `CODEOWNERS` создан, PR открыт. Другой стек —
    протокол **`start`** инструкции: новая сессия, режим Accept edits, оба файла и слово `start`; агент адаптирует
    набор под стек и откроет PR установки.
-2. **Claude Code, ежедневная работа** — после мержа: облачная среда без `GAUNTLET_MODE`. ТЗ → старшая модель по
-   `gauntlet/prompts/task-card.md` → карточка, утверждённая вами → исполнитель («Работай по `gauntlet/RULES.md`,
-   карточка ниже») → PR по `gauntlet/templates/pr-body.md` и зелёный CI → ревью по `gauntlet/prompts/review.md` →
-   ваш мерж. Рефакторинг — среда `<repo> refactor` с `GAUNTLET_MODE=refactor`, первое сообщение «выполни
-   gauntlet/REFACTOR.md».
-3. **Antigravity** — протоколы `scan`, `coordinate` и `contract <ревизия прода>` инструкции, как в 4.22: сбор
-   контекста и серия задач, серия под координатором, сверка контракта с продом перед выкатом.
+2. **Ежедневная работа (`daily` — Claude Code и Antigravity)** — после мержа, без `GAUNTLET_MODE`: ТЗ → старшая модель
+   по `gauntlet/prompts/task-card.md` → карточка, утверждённая вами → сессия исполнителя (в Claude Code: «Работай по
+   `gauntlet/RULES.md`, карточка ниже»; в Antigravity: запуск `agy` из корня копии с `--settings` после копирования
+   `project/` и `agy_hooks.py verify`, карточка первым сообщением) → локальные гейты (`gauntletFast`, в Antigravity ещё
+   `mutationGate`), PR по `gauntlet/templates/pr-body.md` и зелёный CI → независимое ревью другим вендором по
+   `gauntlet/prompts/review.md` → ваш мерж.
+3. **Полный процесс (`refactor`)** — `GAUNTLET_MODE=refactor`: в Claude Code среда `<repo> refactor` и сообщение
+   «выполни `gauntlet/REFACTOR.md`»; в Antigravity — `GAUNTLET_MODE=refactor agy --settings <файл>` (файл разрешений
+   печатает `agy_hooks.py settings --repo <копия>`) по `gauntlet/adapters/antigravity/refactor.md` и протоколы `scan`,
+   `coordinate` (`coordinator.md`) и `contract <ревизия прода>` инструкции.
 
 Подробности — в [`gauntlet-method-universal.md`](gauntlet-method-universal.md), разделы 1.1, 8.1–8.5, и в
 `gauntlet/README.md` бандла.
@@ -162,7 +173,7 @@
 | Вендор | Статус | Что есть в наборе | Как разморозить |
 |---|---|---|---|
 | **Claude Code** | **База** | Полный набор (`gauntlet/`, `.claude/`, `CLAUDE.md`, `install.sh`); с 5.0 — режимы `daily` (`gauntlet/RULES.md`, карточка задачи, ревью другой моделью, `CODEOWNERS`) и `refactor` (`gauntlet/REFACTOR.md`, все роли и хуки, вызов режима Турбо) | Не заморожен |
-| **Google Antigravity (`agy`)** | **Резерв** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 18 файлов): сессии задач, координатор и внешний маршрут карточек/ревьюера `subagents.route=agy` (`agy_hooks.py`, `agy_card_check.py`) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
+| **Google Antigravity (`agy`)** | **Резерв** | Адаптер в наборе с 4.17.0 (`gauntlet/adapters/antigravity/`, 19 файлов); с 5.2 — режимы `daily` по умолчанию (короткий `GEMINI.md` ≤ 8 КБ, `gauntlet/RULES.md`, облегчённый guard с fail-closed `sh`-обёрткой `PreToolUse`, `Stop` на `gauntletFast`, `mutationGate` перед PR, внешнее ревью) и `refactor` (`refactor.md`, роли, `coordinator.md`, внешний маршрут карточек/ревьюера `subagents.route=agy` с `agy_hooks.py` и `agy_card_check.py`) | Не заморожен (режим Турбо при координаторе в `agy` — отдельная ревизия по issue #26) |
 | **Grok Build (`grok`)** | **Турбо и маршрут карточек (черновик сессий активен)** | Режим Турбо (`gauntlet/tools/turbo.py`) и внешний маршрут `subagents.route=grok` в наборе; черновой адаптер сессий [`docs/drafts/round23/adapters/grok`](docs/drafts/round23/adapters/grok.md) остаётся в черновиках и не замораживается (`tests/test_grok_draft.py`, `tests/test_reviewer_verdict_parity.py`) | Не заморожен |
 | **OpenAI Codex CLI (`codex`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`AGENTS.md`, `AGENTS.override.md`, `.codex/`, `~/.codex`, `/etc/codex`, `CODEX_HOME`, отказ `codex` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=codex` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/codex.md`](docs/drafts/round23/adapters/codex.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=codex`) и живой проверкой |
 | **Qwen Code (`qwen`)** | **Заморожен с 4.18.0** | Охрана путей и CLI (`QWEN.md`, `.qwen/`, `.qwenignore`, `~/.qwen`, `/etc/qwen-code`, `QWEN_HOME`, отказ `qwen` сабагенту в `VENDOR_CLIS`, `prose_check.py`, `gauntlet-kit.yml`, правила `deny` адаптера Antigravity); явный `subagents.route=qwen` даёт отказ маршрута по п. 5.4 `subagents.md`, команда запуска перенесена дословно в [`docs/drafts/round23/adapters/qwen.md`](docs/drafts/round23/adapters/qwen.md) | Решением владельца отдельной ревизией со сверкой черновика с набором, включением тестов (`GAUNTLET_VENDORS=qwen`) и живой проверкой |
@@ -177,6 +188,21 @@
 
 ## Ревизии
 
+- **5.2.0 (2026-12-10)** — облегчённый режим `daily` адаптера Google Antigravity (`agy`) по контракту ревизии
+  (`docs/drafts/kit-5.2.0/contract.md`, редакция 5): `GAUNTLET_MODE` не задана или `daily` — одна сессия исполнителя по
+  карточке задачи старшей модели, `gauntlet/RULES.md` (не меняется, общий с Claude Code) и короткому корневому
+  `GEMINI.md` (≤ 8 000 байт, с явным старшинством раздела гейтов `agy`), без сабагентов и внешних маршрутов, с
+  облегчённым профилем `guard.py` `daily` (правка существующего `.feature` разрешена, создание нового отклоняется с
+  указанием `RULES.md` и «Тесты вместо Gherkin», запрещены `invoke_subagent`/`manage_subagents`/`send_message`,
+  `VENDOR_CLIS` и `turbo.py`) и `Stop` на `gauntletFast` (без ролевых Stop-хуков и с отключённой веткой
+  `specs_pending_approval`, решение 5.2.4), локальным `mutationGate` перед PR, `gh pr checks --watch` и внешним ревью
+  другим вендором; полный процесс перенесён в `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт) под
+  `GAUNTLET_MODE=refactor` (19 файлов адаптера, 113 в манифесте); `risk_map.py` добавлен в `settings.permissions.json`,
+  `refactor.md` — в `required` `install.sh`, `agy_hooks.py verify` проверяет оба режима; fail-closed `sh`-обёртка на
+  всех четырёх командах `PreToolUse` для смены поведения `agy 1.5.28` на fail-open (п. 15.3); живая проверка
+  `tests/agy_live.py` (`D1–D5`, `L0–L13`) на `agy 1.5.28` и сессия `daily` на стенде `gauntlet-bench` (PR #3, ~22–23
+  мин, `gauntletFast` и `mutationGate` 101/101, CI `gauntlet` зелёный). Поведение Claude Code и тесты его режимов не
+  менялись.
 - **5.1.0 (2026-12-08)** — контур инженерных рисков по контракту ревизии (`docs/drafts/kit-5.1.0/contract.md`,
   редакция 9): каталог 12 классов риска `gauntlet/risks.md` с идентификаторами-метками тестов; карта триггеров диффа
   `gauntlet/tools/risk_map.py`; в `gauntletFast` — гейт `riskCensus` (каждый триггер семи классов закрыт прошедшим

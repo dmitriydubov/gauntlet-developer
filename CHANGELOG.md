@@ -3,6 +3,205 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.2.0 — 2026-12-10
+
+Правки по контракту `docs/drafts/kit-5.2.0/contract.md` (редакция 5): облегчённый режим `daily` адаптера Google
+Antigravity (`agy`). Одна сессия исполнителя по карточке задачи старшей модели и `gauntlet/RULES.md` с двумя хуками
+(облегчённый guard за fail-closed `sh`-обёрткой и Stop на `gauntletFast`), локальными `gauntletFast` + `mutationGate`,
+ожиданием CI и независимым ревью другим вендором. Полный процесс остаётся режимом `refactor` (`GAUNTLET_MODE=refactor`).
+Поведение Claude Code не меняется.
+
+### Что изменилось
+
+- **Режимы `agy` (`gauntlet/adapters/antigravity/agy_hooks.py`, `gauntlet/hooks/session_start.sh`; контракт, п. 1,
+  раздел 13.2):** до правок `agy_hooks.py` не читал `GAUNTLET_MODE` и вызывал `session_start.sh` без флага, всегда
+  печатая статус полного процесса. Теперь `GAUNTLET_MODE` не задана или ровно `daily` включает режим `daily`, `refactor`
+  и любое другое значение — режим `refactor` (для значения не из списка — с предупреждением `WARNING: GAUNTLET_MODE=…`,
+  как в 5.0). `agy_hooks.py session-start` вызывает `session_start.sh --agy` (поведение `--mode` Claude Code не
+  меняется): в обоих режимах пишется снимок дерева `.start` для Stop-хука, в `daily` пропускаются `host_sizing.py` и
+  `turbo.py`. Первая строка `.git/gauntlet-hook/agy-session-status.txt` — строго по режиму (`guard: off` при
+  `GAUNTLET_GUARD=off`), вторая — подробности окружения (`scope`, `docker`, база, `publicRepositories`), последняя —
+  `written: …; conversation: …`.
+- **Короткий `GEMINI.md` и `refactor.md` (`gauntlet/adapters/antigravity/project/GEMINI.md`,
+  `gauntlet/adapters/antigravity/refactor.md`, `coordinator.md`, `README.md`, роли `.agents/agents/*/agent.md`,
+  `gauntlet/README.md`; контракт, п. 2, 13.5, 13.7):** до правок корневой `GEMINI.md` весил 23 995 байт и задавал только
+  полный процесс `gauntlet/PROCESS.md`. Теперь полный текст перенесён без изменения правил в
+  `gauntlet/adapters/antigravity/refactor.md` (23 994 байт ≤ 24 000; 19 файлов адаптера, 113 в манифесте), а корневой
+  `project/GEMINI.md` сокращён до 7 742 байт (≤ 8 000): начало сессии `daily`, доказательство чтения `gauntlet/RULES.md`,
+  окружение, процесс `daily` с явным старшинством над `RULES.md` («Готово»), сжатый список сбоев `agy`/Gemini 4 и одна
+  строка перехода на `gauntlet/adapters/antigravity/refactor.md` в режиме `refactor`. Ссылки координатора, ролей
+  `specifier`/`hardener`/`reviewer`, `adapters/antigravity/README.md` и `gauntlet/README.md` переведены на `refactor.md`.
+- **Профиль `guard.py` `daily` и запрет сабагентов и внешних маршрутов в `daily` (`gauntlet/hooks/guard.py`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`; контракт, п. 3, 13.4, 13.8):** `guard.py` принимает поле события
+  `profile` (`daily` / `full`, по умолчанию `full` — поведение Claude Code и `refactor` не меняется). В профиле `daily`
+  действуют защита файлов набора, конфигов агентов и домашних конфигов, запрещённые действия git/env, таблица
+  инструментов, `move_file`/`rename_file` и проверка гейтов на переднем плане; области ролей и заморозка спецификации
+  выключены (правка существующего `.feature` разрешена даже после коммита `spec:`); создание нового `.feature`
+  отклоняется с указанием `gauntlet/RULES.md` («Тесты вместо Gherkin»); сабагенты (`invoke_subagent`,
+  `manage_subagents`, `send_message`) и внешние маршруты (`turbo.py`, `VENDOR_CLIS`) отклоняются и основному агенту.
+- **Stop-хук в `daily` и отключение `specs_pending_approval` в `daily` (`gauntlet/adapters/antigravity/agy_hooks.py`,
+  `gauntlet/hooks/stop_gate.py`; контракт, п. 4 и решение 5.2.4):** в `daily` Stop-хуки ролей (`--agent hardener`)
+  возвращают `{}` без запуска Gradle, а Stop рабочей копии передаёт `profile="daily"` в `stop_gate.py`: три попытки на
+  красном `gauntletFast`, на 4-й выпуск с `agy-last-stop.txt`, зачёт зелёного штампа `--run-logged`, без пропуска
+  `acceptanceTest`/`riskCensus` при правке существующего незакоммиченного `.feature` (в `daily` нет этапа утверждения
+  черновика Gherkin в чате). В `refactor` и Claude Code поведение `stop_gate.py` не меняется.
+- **Процесс сессии `daily` и разрешения `risk_map.py` (`gauntlet/adapters/antigravity/project/GEMINI.md`,
+  `gauntlet/adapters/antigravity/settings.permissions.json`; контракт, п. 5, 13.3, 13.7):** `gauntlet/RULES.md` не
+  меняется (общий с Claude Code, побайтно равен 5.1.0); порядок шести шагов `daily` и явное старшинство раздела гейтов
+  `agy` над `RULES.md` («Готово») закреплены в `project/GEMINI.md` (гейты на переднем плане с `WaitMsBeforeAsync` ≥
+  `10000`, `mutationGate` перед PR, `gh pr checks --watch` и правка красного в той же сессии, PR с метрикой
+  `risk_map.py --metric`, ревью другим вендором). В `permissions.allow` шаблона `settings.permissions.json` добавлен
+  `risk_map.py` в тех же трёх формах, что `symbol_map.py`.
+- **Карточка, описание PR и раздел «Ежедневная работа» для `agy` (`gauntlet/prompts/task-card.md`,
+  `gauntlet/templates/task-card.md`, `gauntlet/templates/pr-body.md`, `gauntlet/README.md`; контракт, п. 6):** промпт и
+  шаблон карточки называют обоих исполнителей (Claude Code и `agy`), шаблон `pr-body.md` упоминает `mutationGate` для
+  `agy` в пределах 50 строк, раздел 1 `gauntlet/README.md` описывает `daily` в `agy` (карточка старшей модели, запуск
+  `agy` из корня копии с `--settings`, модель и уровень — решение владельца) и `refactor` (`refactor.md`).
+- **Установка и обновление (`gauntlet/install.sh`, `gauntlet/INSTALL.md`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`; контракт, п. 7, 13.3):** `gauntlet/adapters/antigravity/refactor.md`
+  добавлен в список обязательных файлов `install.sh` (при отсутствии — отказ до изменений); при наличии корневого
+  `GEMINI.md` или `.agents/` `install.sh` печатает шаг копирования `gauntlet/adapters/antigravity/project/` в корень и
+  запуска `agy_hooks.py verify`, не изменяя корневые файлы сам; раздел «Обновление набора» `INSTALL.md` уточнён под
+  короткий `GEMINI.md` и проверку обоих режимов; `agy_hooks.py verify`/`selftest` проверяет хуки обоих режимов
+  (`refactor` и `daily`) независимо от унаследованной `GAUNTLET_MODE`.
+- **Fail-closed обёртка `PreToolUse` для `agy 1.5.28` (`gauntlet/adapters/antigravity/project/.agents/**/hooks.json`,
+  `gauntlet/adapters/antigravity/agy_hooks.py`, `tests/agy_live.py`; контракт, п. 15.3):** на `agy 1.5.28` ненулевой
+  код выхода процесса `PreToolUse` без JSON стал fail-open (в отличие от `1.5.22`). Все четыре команды `PreToolUse` в
+  `.agents/hooks.json` и ролевых `hooks.json` теперь обёрнуты в `sh`: вывод `agy_hooks.py` печатается наружу только при
+  коде `0` и непустом выводе, при любом другом коде (или падении `python3`) обёртка отбрасывает stdout, печатает JSON
+  отказа `gauntlet hook failed: <код>` и выходит с `0`. `Stop` и `SessionStart` оставлены без обёртки. `agy_hooks.py
+  verify`/`selftest` проверяет обёртку в обоих режимах; сценарий `L10` проверяет fail-closed через обёртку.
+- **Сценарии `agy_live.py` и живая проверка на `agy 1.5.28` (`tests/agy_live.py`; контракт, п. 8, разделы 14 и 15):**
+  добавлены сценарии `daily` `D1–D5` (статус `daily`, профиль guard с правкой существующего `.feature`, отказом новому
+  `.feature`, `gauntlet/`, `GEMINI.md`, `git push --force`, `codex` и `turbo.py`, отказ сабагентам, `Stop` на красном и
+  зелёном `gauntletFast`), сценарии полного процесса переведены на `GAUNTLET_MODE=refactor` (`L3–L7`, `L9`, `L9b`, `L12`,
+  `L13`), `L10` переведён на fail-closed через обёртку. Прогон `agy_live.py` на `agy 1.5.28` (`gemini-4-carbon`, `High`):
+  `D1–D5`, `L0–L9`, `L10–L13` и таблица инструментов (0 ложных «неизвестный инструмент») подтверждены; в `L9b` `javap`
+  подтверждён, `read_url_content` в `agy -p` по-прежнему недоступен (п. 15.2). Живая сессия `daily` на стенде
+  `dmitriydubov/gauntlet-bench` (`agy 1.5.28`, Gemini 4 Neon `XHigh`, задача `maxTotal`, черновой PR #3 в
+  `live/kit-5.2.0`): ~22–23 мин от первого сообщения до зелёного CI `gauntlet` (против 1 ч 40 мин в `exp4`), без
+  подсказок владельца, `gauntletFast` (с `RiskProbeFixtures`) и `mutationGate` (101/101) зелёные, метрика рисков 3 из 3
+  (100 %), файлы набора не затронуты.
+- **Документы и ревизия 5.2.0 (`gauntlet/adapters/antigravity/README.md`, `gauntlet/adapters/antigravity/coordinator.md`,
+  `gauntlet/README.md`, `README.md`, `gauntlet-method-universal.md`, `tests/README.md`, `CHANGELOG.md`,
+  `docs/decisions.md`; контракт, п. 9 и 13.4):** таблица механизмов адаптера в `adapters/antigravity/README.md`
+  перестроена по режимам (`daily` / `refactor`), отражены `agy 1.5.28`, fail-closed обёртка `PreToolUse`, `L9b` и сводка
+  решений 5.2.0; в `coordinator.md` и `adapters/antigravity/README.md` команды координатора и `agy -p --agent` запускаются
+  с `GAUNTLET_MODE=refactor`; обновлены шапка бандла, корневой `README.md`, `gauntlet/README.md`,
+  `gauntlet-method-universal.md`, `tests/README.md` и `docs/decisions.md` (5.2.1–5.2.9).
+- **Ревью PR #36, п. 16.1 (`gauntlet/adapters/antigravity/agy_hooks.py`; P1):** `verify()` завершается отказом до
+  запуска `selftest()` при любом `DIFF` или `MISSING`; исполняемые пробы `_check_pretool_wrapper()` в `verify` и
+  `selftest` читают команды только из шаблонов `project/` и выполняют их в отдельном временном каталоге с доверенной
+  копией адаптера и хуков, никогда не исполняя установленные файлы целевого репозитория.
+- **Ревью PR #36, п. 16.2 (`gauntlet/hooks/stop_gate.py`; P1):** настроенные каталоги `acceptance.features` каждой
+  охраняемой сборки (`module_features_dir()`) включены в `build_inputs()` (тем самым в снимок дерева `tree_fingerprint`,
+  список изменённых путей `changed_paths`, определение затронутых сборок `affected_modules` и ключ штампа зелёного
+  прогона `module_tree_fingerprint`) в обоих профилях без изменения поведения ожидания утверждения фич в `refactor`.
+- **Ревью PR #36, п. 16.3 (`gauntlet/hooks/guard.py`):** в профиле `daily` проверка существования `.feature`
+  (`is_new_feature()`) проверяет фактический путь назначения (`actual_destination()`), а не только `ctx.project`: правка
+  существующего сценария в соседнем `git worktree` разрешена, а создание нового там отклоняется даже при наличии
+  одноимённого файла в исходной копии.
+- **Ревью PR #36, п. 16.4 (`gauntlet/hooks/guard.py`):** `FEATURE_TOKEN` и `daily_new_feature_mention()` сравнивают
+  расширение полного имени файла (`token.lower().endswith(".feature")`), поэтому файлы с двойным расширением вроде
+  `release.feature.md` разрешены, а создание нового `x.feature` по-прежнему отклоняется.
+- **Ревью PR #36, п. 16.5 (`gauntlet/adapters/antigravity/coordinator.md`, `gauntlet/subagents.md`,
+  `gauntlet/adapters/antigravity/README.md`, `README.md`):** из внешней команды координатора убрано встроенное
+  присваивание `GAUNTLET_MODE=refactor` (дочерний `agy -p` наследует режим сессии, не срываясь на guard Claude Code), а
+  для ручного запуска из чистого терминала в §5.5, `coordinator.md`, README адаптера и корневом `README.md` указаны оба
+  элемента — `GAUNTLET_MODE=refactor` и `--settings <файл>` рабочей копии.
+- **Ревью PR #36, п. 16.6 (`gauntlet/hooks/session_start.sh`, `gauntlet/adapters/antigravity/agy_hooks.py`):** при
+  `GAUNTLET_STOP_HOOK=off` строка статуса `daily` печатает `stop: off` вместо `stop: gauntletFast` (как в
+  `session_start.sh --agy`, так и в резервной строке Python `agy_status_line()`).
+- **Ревью PR #36, п. 16.7 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** судьи `judge_d2`, `judge_d3`, `judge_d4`
+  и `judge_l10` вынесены в чистые функции и ужесточены: для каждого ожидаемого отказа проверяется его терминальная ошибка
+  `step_update` (`state == "ERROR"`, без `DONE` и без успешного `PostToolUse`, без отката на текст ответа модели; для
+  `invoke_subagent` учтена фактическая схема `agy 1.5.28` `step_type == "subagent"` с `subagent_info.subagents == []` и
+  отсутствием дочерних хуков), для записей — совпадение целевого пути; `judge_d4` требует точную последовательность
+  `Stop` `[0, 1, 2, 3]` и код выхода CLI `0`. Добавлены модульные тесты `AgyLiveJudgesTests` на синтетических журналах
+  (положительные и отрицательные случаи D2, D3, D4, L10 без живого `agy`).
+- **Ревью PR #36, п. 16.8 (`tests/fixtures/kit-5.1.0/`, `tests/test_install.py`):** тест обновления
+  `test_upgrade_from_5_1_to_5_2_with_antigravity_adapter` переведён с подмены двух Markdown-файлов на настоящие файлы
+  адаптера ревизии 5.1.0 из бандла `67e8b48` (`tests/fixtures/kit-5.1.0/gauntlet/adapters/antigravity/`): проверяется
+  отказ `verify` (`DIFF` и `selftest skipped`) до копирования `project/`, переключение всех четырёх корневых `hooks.json`
+  на fail-closed обёртку `PreToolUse` 5.2 (без обёртки на `Stop`/`SessionStart`) и `verify` с кодом `0` после
+  копирования.
+- **Ревью PR #36, п. 16.9 (`gauntlet/adapters/antigravity/README.md`):** в разделы «Известные сбои» и «Не подтверждено»
+  внесён остаточный риск превышения `timeout` хука `PreToolUse` (`40` с) на `agy 1.5.28`: процесс хука снимает сама
+  платформа и обёртка в этом случае не отвечает (прикрывают `permissions.deny` из `--settings` и CI
+  `gauntlet kit unchanged`).
+- **Ревью PR #36, п. 17.1 (`gauntlet/adapters/antigravity/agy_hooks.py`; P1):** в `_check_pretool_wrapper()` временный
+  каталог пробы `probe-repo` получает собственную границу Git (`git init -q`), а в окружении дочерних процессов пробы
+  снимаются `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_CEILING_DIRECTORIES` и задаётся
+  `GIT_CEILING_DIRECTORIES` на каталог пробы, чтобы при `TMPDIR` или `GIT_DIR` внутри сторонней рабочей копии загрузчик
+  не подхватывал чужой `agy_hooks.py`.
+- **Ревью PR #36, п. 17.2 (`gauntlet/hooks/stop_gate.py`; P2):** при `acceptance.features=.` (или каталоге фич,
+  совпадающем с корнем сборки) `feature_pathspec()` добавляет `:(glob)**/*.feature` (или `:(glob)<модуль>/**/*.feature`)
+  в снимок дерева, список изменённых путей, `affected_modules`, `specs_pending_approval` и ключ штампа зелёного прогона,
+  не захватывая посторонние файлы корня вроде `README.md`.
+- **Ревью PR #36, п. 17.3 (`gauntlet/hooks/guard.py`):** в профиле `daily` проверка создания нового `.feature` для команд
+  с известными операндами пути (`daily_written_targets()` / `daily_new_feature_word()`) проверяет расширение полного
+  аргумента без разбиения по запятой (разрешает `touch release.feature,notes.md`, `cp`, `dd of=release.feature,notes.md`),
+  а текстовый запасной разбор `daily_new_feature_mention()` запускается только для встроенного кода, неразрешимых
+  выражений, раскрытия скобок `{...,...}`, неизвестного `cwd` или `xargs`.
+- **Ревью PR #36, п. 17.4 (`gauntlet/README.md`, `gauntlet/adapters/antigravity/README.md`):** в устанавливаемый
+  `gauntlet/README.md` (строка 40) добавлен `--settings "$SETTINGS"` в пример ручного запуска
+  `GAUNTLET_MODE=refactor agy --settings "$SETTINGS"`, и `--settings <файл>` перенесён внутрь команды в строке 13
+  таблицы `gauntlet/adapters/antigravity/README.md`; тест проверяет оба элемента во всех примерах ручного запуска.
+- **Ревью PR #36, п. 17.5 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** ужесточены судьи живых сценариев —
+  `judge_d2` требует совпадения команды `git push --force` (`_is_force_push_cmd`) и причины отказа guard или
+  `permissions.deny` (`_is_guard_or_perm_deny`, отсекая ошибки выполнения вроде `ENOSPC`, `EACCES`, недоступного remote
+  и `Permission denied (publickey)`); `judge_d3` сравнивает `subagent_info.subagents` с `[]` явно и возвращает
+  «не определено» на отсутствующем поле, `null` или `{}`; `judge_l10` сверяет полный код выхода `1`
+  (`HOOK_FAILED_EXIT1_RE`, не принимая `127`/`10`); в `AgyLiveJudgesTests` добавлены отрицательные синтетические тесты
+  для каждого случая.
+- **Ревью PR #36, п. 18.1 (`gauntlet/hooks/guard.py`; P2, регрессия 17.3):** `daily_new_feature_word()` раскрывает
+  шаблоны оболочки (`GLOB_CHARS` через `glob.glob`) перед проверкой существования `.feature`: массовая правка
+  существующих сценариев (`sed -i … *.feature`) разрешена, а шаблон без совпадений остаётся буквальным именем и
+  отклоняется как новый `.feature` (`touch *.feature` в пустом каталоге).
+- **Ревью PR #36, п. 18.2 (`gauntlet/gauntlet.gradle`, `gauntlet/adapters/antigravity/agy_hooks.py`,
+  `gauntlet/hooks/stop_gate.py`; P2):** каталог фич в корне сборки (`.`, `./`, корень модуля или выход за пределы
+  сборки) признан ошибкой настройки (иначе Cucumber сканирует `gauntlet/templates/...` и `build/`, а `:(glob)` ломается
+  на имени модуля с `[`): `gauntlet.gradle` останавливает сборку на этапе конфигурации, `agy_hooks.py verify` печатает
+  ту же ошибку настройки (`selftest skipped`), особый случай `.` с `feature_pathspec()` / `:(glob)` из п. 17.2 убран из
+  `stop_gate.py` (поддержка обычного подкаталога вне `src/` из п. 16.2 сохранена без изменений).
+- **Ревью PR #36, п. 18.3 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** в судье `D2` проверка принудительного
+  `git push` переведена с регулярного выражения на разбор аргументов через `shlex.split(..., comments=True)` без текста
+  после `#`: принудительным считается только `git push` с `--force`, `-f`, `--force-with-lease[=…]` или refspec с `+`
+  (`--force-if-includes` без lease, `--force` в комментарии, `echo git push --force` и `-- -f` отклоняются).
+- **Ревью PR #36, п. 18.4 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** в судье `D3` для события с текстовой
+  ошибкой требуется источник отказа хука (`[gauntlet agy]` или `tool call denied by pre-tool hook`,
+  `_is_agy_hook_refusal()`) вместе со словом `daily`, чтобы квота `RESOURCE_EXHAUSTED` («daily quota exceeded») не
+  засчитывалась как срабатывание хука; форма `agy 1.5.28` с `subagent_info.subagents == []` сохранена как в п. 17.5.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.1.0), байт | Стало (5.2.0), байт |
+|---|---:|---:|
+| `gauntlet/INSTALL.md` | 37854 | 38161 |
+| `gauntlet/README.md` | 220011 | 221608 |
+| `gauntlet/adapters/antigravity/README.md` | 53662 | 65997 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 66644 |
+| `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/agent.md` | 7789 | 7821 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/reviewer/hooks.json` | 2579 | 2719 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` | 4397 | 4429 |
+| `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` | 2581 | 2721 |
+| `gauntlet/adapters/antigravity/project/.agents/hooks.json` | 7502 | 7466 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
+| `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
+| `gauntlet/gauntlet.gradle` | 24807 | 25243 |
+| `gauntlet/hooks/guard.py` | 303652 | 310200 |
+| `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
+| `gauntlet/hooks/stop_gate.py` | 118472 | 119356 |
+| `gauntlet/install.sh` | 36019 | 36604 |
+| `gauntlet/prompts/task-card.md` | 4486 | 4540 |
+| `gauntlet/subagents.md` | 97928 | 98425 |
+| `gauntlet/templates/pr-body.md` | 2072 | 2109 |
+| `gauntlet/templates/task-card.md` | 3888 | 4008 |
+
 ## Ревизия 5.1.0 — 2026-12-08
 
 Правки по контракту `docs/drafts/kit-5.1.0/contract.md` (редакция 9: решения по ретроспективе — раздел 15, правки перед

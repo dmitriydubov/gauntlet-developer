@@ -73,8 +73,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (221946 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (85270 байт)
-- `gauntlet/RULES.md` (9082 байт)
+- `gauntlet/REFERENCE.md` (85958 байт)
+- `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -92,7 +92,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7871 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7968 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
 - `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
@@ -142,7 +142,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2245 байт)
+- `gauntlet/templates/pr-body.md` (2313 байт)
 - `gauntlet/templates/task-card.md` (4008 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
@@ -4329,10 +4329,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
   (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
   `pending` → `not-started` → `passed`. В `daily` (Claude Code и `agy`) при `failed` исполнитель чинит причину в той же
-  ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально
-  (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet`), вписывает строки
-  его вывода и строку `ci_status.py` в раздел «Гейты» описания PR и заканчивает работу. Хуки `Stop` не меняются и
-  продолжают держать `gauntletFast`.
+  ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
+  ограничение времени `stop_gate.py` по умолчанию — 1500 с из CLI / 1700 с в `run_logged`): для корневой сборки
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`;
+  в монорепозитории (`module=` из нескольких сборок) — отдельно с `--module <каталог>` для каждой изменённой сборки
+  (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --module <каталог> --timeout 0`),
+  проверяя код выхода и итог каждого прогона. Строки вывода каждого локального прогона и строку `ci_status.py` вписывает
+  в раздел «Гейты» описания PR и заканчивает работу. Хуки `Stop` не меняются и продолжают держать `gauntletFast`.
 - **`startup_failure` на `gauntlet kit` в публичном репозитории**: с 2026-12-02 GitHub по умолчанию блокирует запуск
   workflow по `pull_request_target` в публичных репозиториях без собственной политики Actions (приватные и внутренние
   репозитории не затронуты), поэтому `gauntlet kit unchanged` не появляется на PR, а `ci_status.py` печатает
@@ -4659,8 +4662,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в `gauntlet.properties`) —
    из каталога каждой изменённой сборки. Долгий прогон — в фоне, жди уведомления; без `sleep` и `tail -F`.
 3. Ветка запушена, PR по `gauntlet/templates/pr-body.md`.
-4. CI `gauntlet` на PR (`ci_status.py`): `passed`; `failed` — чини в ветке; `not-started` — локальный `gauntlet`
-   (`REFERENCE.md`, «CI не запустился»).
+4. CI `gauntlet` (`ci_status.py`): `passed`; `failed` — чини; `not-started` — локальный `gauntlet --timeout 0`
+   (монорепо: `--module`; `REFERENCE.md`, «CI не запустился»).
 
 PR не мержи — решает владелец.
 
@@ -7566,7 +7569,8 @@ hooks:
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
    После открытия PR дождись CI (`gh pr checks --watch`) и проверь `python3 gauntlet/tools/ci_status.py --pr <n>`:
    `failed` — чини в ветке (`gauntletFast`, `mutationGate`, push); `not-started` — локальный
-   `stop_gate.py --run-logged gauntlet`, его строки и `ci_status.py` в «Гейты» PR и завершай (`REFERENCE.md`).
+   `stop_gate.py --run-logged gauntlet --timeout 0` (в монорепо — с `--module <каталог>` для каждой изменённой сборки),
+   итоги и `ci_status.py` в «Гейты» PR (`REFERENCE.md`).
 5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`, со строкой метрики
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
@@ -31621,7 +31625,7 @@ public class CucumberSpringConfiguration {
 ## Гейты
 
 - Локально: `./gradlew gauntletFast` (в `agy` также `mutationGate`) — <зелёный / красный>, <время>, коммит `<sha>`.
-- CI `gauntlet`: <ссылка на прогон> — <результат> (при `not-started` — вывод `ci_status.py --pr <n>` и строки локального `stop_gate.py --run-logged gauntlet`).
+- CI `gauntlet`: <ссылка на прогон> — <результат> (при `not-started` — вывод `ci_status.py --pr <n>` и строки локального `stop_gate.py --run-logged gauntlet --timeout 0`, в монорепо — с `--module <каталог>`).
 
 ## Риски
 

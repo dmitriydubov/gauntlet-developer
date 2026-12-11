@@ -614,16 +614,18 @@ class BundleContainer(unittest.TestCase):
         # exp4b filled RULES.md adds 167 chars over the 5787-char template -> must fit 6000
         self.assertLessEqual(len(rules) + 167, 6000)
         done = re.sub(r"\s+", " ", rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0])
-        for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "REFERENCE.md"):
+        for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "--timeout 0", "--module", "REFERENCE.md"):
             self.assertIn(needle, done)
         body = kit.read(self.files["gauntlet/templates/pr-body.md"])
         self.assertLessEqual(len(body.splitlines()), 50)
         gates = body.split("## Гейты\n", 1)[1].split("\n## ", 1)[0]
-        for needle in ("not-started", "ci_status.py", "stop_gate.py --run-logged gauntlet"):
+        for needle in ("not-started", "ci_status.py", "stop_gate.py --run-logged gauntlet --timeout 0", "--module <каталог>"):
             self.assertIn(needle, gates)
         sec1 = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
         for needle in ("ci_status.py --pr", "passed", "failed", "not-started", "pending",
-                       'stop_gate.py" --run-logged gauntlet'):
+                       'stop_gate.py" --run-logged gauntlet --timeout 0',
+                       'stop_gate.py" --run-logged gauntlet --module <каталог> --timeout 0',
+                       "каждой изменённой сборки", "код выхода", "1700"):
             self.assertIn(needle, sec1)
 
     def test_the_gates_table_of_the_process_names_the_risk_gates(self):

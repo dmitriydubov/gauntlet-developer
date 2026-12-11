@@ -6060,6 +6060,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   диапазон строк и текст изменённых пунктов, а после переноса в проектный файл подсказка пропадает. Тест —
   `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py` (на реальном шаблоне 5.2.0
   в `tests/fixtures/kit-5.2.0/gauntlet/RULES.md`).
+- **5.2.1.12. Уточнение локальной замены CI в монорепозитории и `--timeout 0` (ревью PR #38 раунда 1, п. 12.6:
+  Astra доп. 3).** В `gauntlet/REFERENCE.md` (раздел 1, «CI не запустился»), `gauntlet/RULES.md` (раздел «Готово», п. 4;
+  5 787 ≤ 5 787 символов), `gauntlet/adapters/antigravity/project/GEMINI.md` (7 968 ≤ 8 000 байт) и
+  `gauntlet/templates/pr-body.md` (50 строк) команда локального `gauntlet` при `not-started` дополнена флагом
+  `--timeout 0` (с указанием умолчания `stop_gate.py` 1500 с из CLI / 1700 с в `run_logged`) и раздельным запуском с
+  `--module <каталог>` для каждой изменённой сборки монорепозитория с проверкой кода выхода и итога каждого прогона.
+  Тесты — `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в `tests/test_bundle.py`,
+  `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в `tests/test_agy_hooks.py` и
+  `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py`.
 
 
 

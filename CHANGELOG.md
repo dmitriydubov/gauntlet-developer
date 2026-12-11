@@ -17,8 +17,8 @@
   завершить задачу. Добавлен инструмент `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который
   читает проверки, их аннотации и workflow-прогоны головы PR и различает `passed` (0), `failed` (1), `not-started` (3,
   дословная причина биллинга/лимита/минут или `startup_failure`) и `pending` (4; ошибка вызова/API — 2), со старшинством
-  смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 767 ≤ 5 787 символов),
-  `project/GEMINI.md` (7 871 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1), `install.sh`
+  смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов),
+  `project/GEMINI.md` (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1), `install.sh`
   (`required` и `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
 - **Экономия минут Actions (`.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`; контракт, п. 2,
   раздел 4, решения 11.2 и 11.4):** в `gauntlet.yml` задание `plan` (`permissions: contents: read, checks: read`) при
@@ -71,14 +71,14 @@
 | `.github/workflows/gauntlet.yml` | 43609 | 57152 |
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/README.md` | 221608 | 221946 |
-| `gauntlet/REFERENCE.md` | 81415 | 85270 |
-| `gauntlet/RULES.md` | 9172 | 9082 |
+| `gauntlet/REFERENCE.md` | 81415 | 85958 |
+| `gauntlet/RULES.md` | 9172 | 9102 |
 | `gauntlet/adapters/antigravity/README.md` | 65997 | 66710 |
-| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7968 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
 | `gauntlet/gradle/checks.gradle` | 16448 | 17145 |
 | `gauntlet/install.sh` | 36604 | 38494 |
-| `gauntlet/templates/pr-body.md` | 2109 | 2245 |
+| `gauntlet/templates/pr-body.md` | 2109 | 2313 |
 | `gauntlet/tools/ci_status.py` | — | 13868 |
 | `gauntlet/tools/kit_update.py` | 22391 | 33452 |
 

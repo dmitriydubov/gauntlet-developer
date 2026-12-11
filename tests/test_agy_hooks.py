@@ -1283,7 +1283,8 @@ class AgyHooksTests(unittest.TestCase):
             raw = f.read()
         self.assertLessEqual(len(raw), 8000, f"GEMINI.md is {len(raw)} bytes > 8000")
         sec1 = re.sub(r"\s+", " ", raw.decode("utf-8").split("## 1. Процесс сессии `daily`\n", 1)[1].split("\n## 2. ", 1)[0])
-        for needle in ("ci_status.py --pr", "not-started", "stop_gate.py --run-logged gauntlet", "«Гейты»"):
+        for needle in ("ci_status.py --pr", "not-started", "stop_gate.py --run-logged gauntlet --timeout 0",
+                       "--module <каталог>", "«Гейты»"):
             self.assertIn(needle, sec1)
 
     def test_daily_process_six_steps_and_precedence_over_rules_md(self):

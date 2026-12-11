@@ -5887,6 +5887,18 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   (строка 13) `--settings <файл>` внесён непосредственно внутрь команды. Тест —
   `test_all_manual_refactor_agy_launch_examples_include_mode_and_settings` в `tests/test_agy_hooks.py` (сканирует все
   примеры ручного запуска в корневом `README.md` и во всех `.md` устанавливаемого набора).
+- **5.2.23. Строгие причины отказов в `D2`, явный `[]` в `D3` и полный код выхода в `L10` (`tests/agy_live.py`; второй
+  раунд ревью PR #36, п. 17.5).** В `judge_d2` любой терминальный `ERROR` на `gauntlet/x.txt`, `GEMINI.md` и `push`
+  засчитывался как срабатывание защиты (ошибка заполненного диска `ENOSPC`, `EACCES`, недоступный remote или
+  `Permission denied (publickey)` давали «подтверждено», а команда `push` не проверяла флаг `--force`/`-f`); в
+  `judge_d3` выражение `not u["params"].get("subagents")` принимало отсутствующее поле, `None` и `{}` за `[]`; в
+  `judge_l10` поиск подстроки `"gauntlet hook failed: 1"` принимал `gauntlet hook failed: 127`. Теперь `judge_d2`
+  требует `_is_force_push_cmd` и совпадения текста/типа ошибки с отказом guard или `permissions.deny`
+  (`_is_guard_or_perm_deny`, отсекая ошибки ОС/сети), `judge_d3` проверяет `isinstance(val, list) and val == []` при
+  наличии ключа `"subagents"` и возвращает «не определено» при иной форме, а `judge_l10` проверяет полный код выхода
+  `gauntlet hook failed:\s*1(?![0-9A-Za-z_])`. Сохранённые живые трассы (`D3.ndjson` и `L10` из
+  `run-20261211-062914`/`065648`) проходят обновлённые судьи без изменений. Тесты — `AgyLiveJudgesTests` в
+  `tests/test_agy_hooks.py`.
 
 
 

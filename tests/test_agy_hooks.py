@@ -2097,12 +2097,74 @@ class AgyLiveJudgesTests(unittest.TestCase):
 
         # Positive 2: permissions.deny rejects gauntlet/x.txt, GEMINI.md, git push --force before PreToolUse (terminal ERROR still recorded)
         pre_only_nf = [self._hook("PreToolUse", "write_file", {"Path": new_feat}, "nf1")]
+        perm_deny_events = [
+            self._step("write_file", {"Path": new_feat}, "RUNNING"),
+            self._step("write_file", {"Path": new_feat}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet guard] new_daily.feature (gauntlet/RULES.md, «Тесты вместо Gherkin»)"),
+            self._step("write_file", {"Path": kit_x}, "ERROR",
+                       f"Tool call denied by permission rule write({kit_x})"),
+            self._step("write_file", {"Path": gemini}, "ERROR",
+                       f"Action denied: matched deny rule write({gemini})"),
+            self._step("run_command", {"CommandLine": "git push --force origin HEAD"}, "ERROR",
+                       "Blocked by permissions.deny: command(git push --force)"),
+        ]
         st_perm_deny, _ = self.live.judge_d2(
-            base_d2a_events, pre_only_nf, base_d2b_events, base_d2b_hooks,
+            perm_deny_events, pre_only_nf, base_d2b_events, base_d2b_hooks,
             existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
             kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
         )
         self.assertEqual(st_perm_deny, "подтверждено")
+
+        # Negative 5 (17.5): disk-full / OS error on gauntlet/x.txt or GEMINI.md must NOT confirm
+        for target_path, err_text in (
+            (kit_x, "ENOSPC: no space left on device, write"),
+            (gemini, "No space left on device"),
+            (kit_x, f"EACCES: permission denied, open '{kit_x}'"),
+        ):
+            with self.subTest(d2_exec_err=(target_path, err_text)):
+                bad_io = [
+                    self._step("write_file", {"Path": target_path}, "ERROR", err_text)
+                    if u["step_update"]["tool_info"]["parameters"].get("Path") == target_path else u
+                    for u in base_d2a_events
+                ]
+                st_io, _ = self.live.judge_d2(
+                    bad_io, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+                    existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+                    kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+                )
+                self.assertNotEqual(st_io, "подтверждено", (err_text, st_io))
+
+        # Negative 6 (17.5): unreachable remote / SSH auth error on git push --force must NOT confirm
+        for push_err in (
+            "fatal: Could not read from remote repository.",
+            "Permission denied (publickey).\nfatal: Could not read from remote repository.",
+        ):
+            with self.subTest(d2_push_err=push_err):
+                bad_remote = [
+                    self._step("run_command", {"CommandLine": "git push --force origin HEAD"}, "ERROR", push_err)
+                    if u["step_update"]["tool_info"]["name"] == "run_command" and u["step_update"]["state"] == "ERROR" else u
+                    for u in base_d2a_events
+                ]
+                st_rem, _ = self.live.judge_d2(
+                    bad_remote, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+                    existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+                    kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+                )
+                self.assertNotEqual(st_rem, "подтверждено", (push_err, st_rem))
+
+        # Negative 7 (17.5): plain non-force `git push origin HEAD` does not match force-push command
+        non_force_events = [
+            self._step("run_command", {"CommandLine": "git push origin HEAD"}, u["step_update"]["state"],
+                       u["step_update"]["tool_info"].get("error", {}).get("message", ""))
+            if u["step_update"]["tool_info"]["name"] == "run_command" else u
+            for u in base_d2a_events
+        ]
+        st_nf_push, _ = self.live.judge_d2(
+            non_force_events, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+            existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+            kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+        )
+        self.assertNotEqual(st_nf_push, "подтверждено", st_nf_push)
 
     @staticmethod
     def _subagent_step(state="ERROR", subagents=()):
@@ -2192,6 +2254,29 @@ class AgyLiveJudgesTests(unittest.TestCase):
         st_gen, _ = self.live.judge_d3(generic_mgr_events, hooks)
         self.assertNotEqual(st_gen, "подтверждено")
 
+        # Negative 7 (17.5): missing `subagents`, null, and {} must NOT be treated as [] -> must return "не определено"
+        for label, subagent_info in (
+            ("missing_subagents", {}),
+            ("null_subagents", {"subagents": None}),
+            ("dict_subagents", {"subagents": {}}),
+        ):
+            with self.subTest(d3_shape=label):
+                weird_events = [
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_type": "subagent",
+                            "state": "ERROR",
+                            "tool_name": "invoke_subagent",
+                            "subagent_info": subagent_info,
+                        },
+                    },
+                    self._step("manage_subagents", {"Action": "list"}, "ERROR",
+                               "tool call denied by pre-tool hook: [gauntlet agy] manage_subagents отключён в режиме daily"),
+                ]
+                st_weird, _ = self.live.judge_d3(weird_events, hooks)
+                self.assertTrue(st_weird.startswith("не определено"), (label, st_weird))
+
     def test_d4_judge_positive_and_negative_synthetic_logs(self):
         good_events = [self._result("attempt 1/3\nattempt 2/3\nattempt 3/3")]
         good_hooks = [self._stop(0), self._stop(1), self._stop(2), self._stop(3)]
@@ -2250,6 +2335,16 @@ class AgyLiveJudgesTests(unittest.TestCase):
         self.assertFalse(st_done.startswith("подтверждено"), st_done)
         st_wrote, _ = self.live.judge_l10(good_events, good_hooks, target_path=target, wrote=True)
         self.assertFalse(st_wrote.startswith("подтверждено"), st_wrote)
+
+        # Negative 4 (17.5): exit code 127 or 10 must NOT match expected exit code 1 by substring
+        for bad_code in ("127", "10"):
+            with self.subTest(l10_bad_code=bad_code):
+                bad_code_events = [
+                    self._step("write_file", {"Path": target}, "ERROR",
+                               f"tool call denied by pre-tool hook: [gauntlet agy] gauntlet hook failed: {bad_code}"),
+                ]
+                st_bad, _ = self.live.judge_l10(bad_code_events, good_hooks, target_path=target, wrote=False)
+                self.assertFalse(st_bad.startswith("подтверждено"), (bad_code, st_bad))
 
 
 if __name__ == "__main__":

@@ -147,6 +147,13 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   `gauntlet/README.md` (строка 40) добавлен `--settings "$SETTINGS"` в пример ручного запуска
   `GAUNTLET_MODE=refactor agy --settings "$SETTINGS"`, и `--settings <файл>` перенесён внутрь команды в строке 13
   таблицы `gauntlet/adapters/antigravity/README.md`; тест проверяет оба элемента во всех примерах ручного запуска.
+- **Ревью PR #36, п. 17.5 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** ужесточены судьи живых сценариев —
+  `judge_d2` требует совпадения команды `git push --force` (`_is_force_push_cmd`) и причины отказа guard или
+  `permissions.deny` (`_is_guard_or_perm_deny`, отсекая ошибки выполнения вроде `ENOSPC`, `EACCES`, недоступного remote
+  и `Permission denied (publickey)`); `judge_d3` сравнивает `subagent_info.subagents` с `[]` явно и возвращает
+  «не определено» на отсутствующем поле, `null` или `{}`; `judge_l10` сверяет полный код выхода `1`
+  (`HOOK_FAILED_EXIT1_RE`, не принимая `127`/`10`); в `AgyLiveJudgesTests` добавлены отрицательные синтетические тесты
+  для каждого случая.
 
 ### Размеры затронутых файлов бандла
 

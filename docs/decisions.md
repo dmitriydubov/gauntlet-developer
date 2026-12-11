@@ -6017,6 +6017,17 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `GRADLE_OPTS`/`JAVA_OPTS`/`JAVA_TOOL_OPTIONS`/`_JAVA_OPTIONS`), `gradle.properties` пользователя, корня и модуля и
   `gauntlet/config` (где хоть один источник даёт `all` или не читается — сборки идут, таймаут `360`). Тесты —
   `tests/test_ci_workflow.py` и `RiskBaselineNoticeTests` в `tests/test_install.py`.
+- **5.2.1.8. Уточнение группировки, незавершённых/упавших workflow и инфраструктурного `not-started` в `ci_status.py`
+  (ревью PR #38 раунда 1, п. 12.2: Astra 4–5, доп. 5; Codex P2 × 2).** (1) Группировка проверок и выборка аннотаций
+  теперь идут по `(app, check_suite.id, name)` (`check_group_key`), чтобы одноимённые проверки разных workflow или
+  приложений не затирали друг друга. (2) Любой workflow головы PR со статусом `!= completed` даёт `pending` даже при
+  уже завершённом `plan` в том же наборе (известная ошибка `failed` сохраняет старшинство). (3) Завершённый с ошибкой
+  или отменённый workflow без проверок в своём `check_suite` всегда даёт `failed` независимо от наличия проверок других
+  наборов. (4) `not-started` по биллингу/минутам ставится только по инфраструктурному сообщению GitHub Actions
+  (`The job was not started because …` в аннотации `.github` или без пути у задания Actions с `steps == []` по
+  `actions/jobs/{id}`), поэтому `AssertionError: … spending limit exceeded` из теста и любое задание с выполненными
+  шагами дают `failed`. (5) Подсказка политики `gauntlet-kit.yml` выдаётся строго при точном совпадении
+  `path == ".github/workflows/gauntlet-kit.yml"`. Тесты — `tests/test_ci_status.py` (12 тестов).
 
 
 

@@ -78,7 +78,7 @@
 | `gauntlet/gradle/checks.gradle` | 16448 | 17145 |
 | `gauntlet/install.sh` | 36604 | 38494 |
 | `gauntlet/templates/pr-body.md` | 2109 | 2245 |
-| `gauntlet/tools/ci_status.py` | — | 12598 |
+| `gauntlet/tools/ci_status.py` | — | 13868 |
 | `gauntlet/tools/kit_update.py` | 22391 | 29420 |
 
 ## Ревизия 5.2.0 — 2026-12-10

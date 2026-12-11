@@ -75,7 +75,7 @@ class CiStatusTests(unittest.TestCase):
         return kit.run(cmd, env=env)
 
     @staticmethod
-    def base_routes(sha="abcdef1234567890", check_runs=(), runs=(), annotations=None, repo="owner/repo", pr=7):
+    def base_routes(sha="abcdef1234567890", check_runs=(), runs=(), annotations=None, jobs=None, repo="owner/repo", pr=7):
         routes = {
             "repo_view": repo,
             f"repos/{repo}/pulls/{pr}": {"number": pr, "head": {"sha": sha}, "base": {"ref": "main"}},
@@ -84,6 +84,8 @@ class CiStatusTests(unittest.TestCase):
         }
         for cid, anns in (annotations or {}).items():
             routes[f"repos/{repo}/check-runs/{cid}/annotations"] = anns
+        for cid, job in (jobs or {}).items():
+            routes[f"repos/{repo}/actions/jobs/{cid}"] = job
         return routes
 
     def test_passed_including_skipped_optional_jobs(self):
@@ -126,21 +128,27 @@ class CiStatusTests(unittest.TestCase):
     def test_not_started_on_billing_spending_limit_and_minutes_annotations_verbatim(self):
         cases = (
             ("real rvl-online billing message", REAL_BILLING_MSG),
-            ("spending limit reached", "This job was not started because the Actions spending limit has been reached."),
-            ("monthly minutes exhausted", "Monthly included Actions minutes have been used for this account."),
+            ("spending limit reached", "The job was not started because the Actions spending limit has been reached."),
         )
         for label, message in cases:
             with self.subTest(label=label):
                 checks = [
-                    {"id": 30, "name": "plan", "status": "completed", "conclusion": "failure", "output": {"annotations_count": 1}},
-                    {"id": 31, "name": "gauntlet", "status": "completed", "conclusion": "failure", "output": {"annotations_count": 1}},
-                    {"id": 32, "name": "gauntlet (${{ matrix.dir }})", "status": "completed", "conclusion": "skipped", "output": {"annotations_count": 0}},
+                    {"id": 30, "name": "plan", "status": "completed", "conclusion": "failure",
+                     "app": {"slug": "github-actions"}, "check_suite": {"id": 900}, "output": {"annotations_count": 1}},
+                    {"id": 31, "name": "gauntlet", "status": "completed", "conclusion": "failure",
+                     "app": {"slug": "github-actions"}, "check_suite": {"id": 900}, "output": {"annotations_count": 1}},
+                    {"id": 32, "name": "gauntlet (${{ matrix.dir }})", "status": "completed", "conclusion": "skipped",
+                     "app": {"slug": "github-actions"}, "check_suite": {"id": 900}, "output": {"annotations_count": 0}},
                 ]
                 anns = {
                     30: [{"path": ".github", "annotation_level": "failure", "message": message}],
                     31: [{"path": ".github", "annotation_level": "failure", "message": message}],
                 }
-                r = self.run_cli(self.base_routes(check_runs=checks, annotations=anns))
+                jobs = {
+                    30: {"id": 30, "name": "plan", "status": "completed", "conclusion": "failure", "steps": []},
+                    31: {"id": 31, "name": "gauntlet", "status": "completed", "conclusion": "failure", "steps": []},
+                }
+                r = self.run_cli(self.base_routes(check_runs=checks, annotations=anns, jobs=jobs))
                 self.assertEqual(r.code, 3, r)
                 self.assertIn("plan: not-started", r.out)
                 self.assertIn(message, r.out)
@@ -258,6 +266,98 @@ class CiStatusTests(unittest.TestCase):
         # API error -> exit code 2
         r_err = self.run_cli(self.base_routes(), fail_on=["repos/owner/repo/pulls/7"])
         self.assertEqual(r_err.code, 2, r_err)
+
+    def test_12_2_in_progress_workflow_with_completed_plan_is_pending_and_failed_beats_pending(self):
+        # 12.2 (Astra 4): `plan` succeeded in suite 700, matrix jobs not yet created, workflow still `in_progress` -> pending (4)
+        checks = [
+            {"id": 701, "name": "plan", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 700}, "output": {"annotations_count": 0}},
+        ]
+        runs = [
+            {"id": 7000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "in_progress", "conclusion": None, "check_suite_id": 700},
+        ]
+        r = self.run_cli(self.base_routes(check_runs=checks, runs=runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("gauntlet: pending (in_progress)", r.out)
+        self.assertIn("ci_status: pending", r.out)
+
+        # Known failure still beats in_progress workflow -> failed (1)
+        checks_fail = checks + [
+            {"id": 702, "name": "lint", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 701}, "output": {"annotations_count": 0}},
+        ]
+        rf = self.run_cli(self.base_routes(check_runs=checks_fail, runs=runs))
+        self.assertEqual(rf.code, 1, rf)
+        self.assertIn("ci_status: failed", rf.out)
+
+    def test_12_2_test_assertion_with_spending_limit_and_job_with_steps_are_failed(self):
+        # 12.2 (Astra 5): AssertionError mentioning "spending limit exceeded" -> failed (1), NOT not-started (3)
+        checks = [
+            {"id": 801, "name": "gauntlet (.)", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 800}, "output": {"annotations_count": 1}},
+        ]
+        anns = {
+            801: [{"path": "src/test/java/CardTest.java", "annotation_level": "failure",
+                   "message": "AssertionError: expected approved, got spending limit exceeded"}],
+        }
+        r = self.run_cli(self.base_routes(check_runs=checks, annotations=anns))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet (.): failed", r.out)
+        self.assertIn("ci_status: failed", r.out)
+
+        # Even with a .github annotation matching the text, a job that already ran steps is failed (1), not not-started
+        anns_step = {
+            801: [{"path": ".github", "annotation_level": "failure", "message": REAL_BILLING_MSG}],
+        }
+        jobs_step = {
+            801: {"id": 801, "name": "gauntlet (.)", "status": "completed", "conclusion": "failure",
+                  "steps": [{"name": "Run tests", "status": "completed", "conclusion": "failure"}]},
+        }
+        rs = self.run_cli(self.base_routes(check_runs=checks, annotations=anns_step, jobs=jobs_step))
+        self.assertEqual(rs.code, 1, rs)
+        self.assertIn("ci_status: failed", rs.out)
+
+    def test_12_2_same_check_name_across_suites_or_apps_and_failed_workflow_without_checks(self):
+        # 12.2 (Codex P2 #1): failed `test` in suite 10 + passing `test` in suite 20 -> both kept, annotations fetched -> failed (1)
+        checks = [
+            {"id": 901, "name": "test", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 10}, "output": {"annotations_count": 1}},
+            {"id": 902, "name": "test", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 20}, "output": {"annotations_count": 0}},
+        ]
+        anns = {901: [{"path": "src/test/java/FooTest.java", "annotation_level": "failure", "message": "Boom"}]}
+        r = self.run_cli(self.base_routes(check_runs=checks, annotations=anns))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("Boom", r.out)
+        self.assertIn("ci_status: failed", r.out)
+
+        # 12.2 (Codex P2 #2): failed/cancelled workflow with 0 checks alongside another passing check -> failed (1)
+        checks_ok = [
+            {"id": 910, "name": "lint", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 30}, "output": {"annotations_count": 0}},
+        ]
+        runs_fail = [
+            {"id": 9100, "workflow_id": 5, "name": "security", "path": ".github/workflows/security.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "cancelled", "check_suite_id": 40},
+        ]
+        rf = self.run_cli(self.base_routes(check_runs=checks_ok, runs=runs_fail))
+        self.assertEqual(rf.code, 1, rf)
+        self.assertIn("security: failed (cancelled)", rf.out)
+        self.assertIn("ci_status: failed", rf.out)
+
+    def test_12_2_unrelated_pull_request_target_startup_failure_has_no_kit_policy_hint(self):
+        # 12.2 (Astra add 5): startup_failure on .github/workflows/release-label.yml (pull_request_target) -> no gauntlet-kit.yml hint
+        runs = [
+            {"id": 9200, "workflow_id": 9, "name": "release-label", "path": ".github/workflows/release-label.yml",
+             "event": "pull_request_target", "status": "completed", "conclusion": "startup_failure", "check_suite_id": 50},
+        ]
+        r = self.run_cli(self.base_routes(check_runs=[], runs=runs))
+        self.assertEqual(r.code, 3, r)
+        self.assertIn("release-label: not-started (startup_failure)", r.out)
+        self.assertNotIn("gauntlet-kit.yml", r.out)
+        self.assertNotIn("INSTALL.md", r.out)
+        self.assertIn("ci_status: not-started", r.out)
 
 
 if __name__ == "__main__":

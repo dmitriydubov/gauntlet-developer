@@ -188,6 +188,29 @@
 
 ## Ревизии
 
+- **5.2.1 (2026-12-11)** — CI в бесплатных лимитах GitHub Actions и правки по замеру `exp4b` (контракт
+  `docs/drafts/kit-5.2.1/contract.md`, редакция 3, решения владельца 11.1–11.5; 114 файлов в манифесте):
+  добавлен `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который различает `passed` (0),
+  `failed` (1), `not-started` (3 — биллинг/лимит/минуты и `startup_failure` с дословной причиной) и `pending` (4) со
+  старшинством `failed` → `pending` → `not-started` → `passed`; обновлены `gauntlet/RULES.md` (шаблон 5 767 ≤ 5 787
+  символов), `project/GEMINI.md` (7 871 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md`, `install.sh`
+  и `permissions.allow` обоих шаблонов; в `.github/workflows/gauntlet.yml` добавлены fail-closed фильтр матрицы PR по
+  файлам сборок, подпроектам, литеральным `includeBuild`, `test.inputs`/`acceptance.inputs`/`acceptance.features`/
+  `risk.waivers`/`shared.files` и общим файлам (при пустой матрице `build` пропущен, `gauntlet` зелёный с `no guarded
+  build changed`), пропуск ночного `schedule` при зелёном `gauntlet (scope=all)` на `github.sha` до checkout
+  (`permissions: checks: read`), перенос `gauntlet parity` на воскресный `cron` (`17 1 * * 0` против `17 1 * * 1-6`) и
+  таймаут `build` `120`/`360` мин через `fromJSON(needs.plan.outputs.build_timeout)`; в `gauntlet-kit.yml` добавлено
+  условие `if: github.event.action != 'edited' || github.event.changes.base != null`; в `REFERENCE.md` (раздел 2)
+  зафиксировано неизменное правило выпуска (`gauntlet (scope=all)` от Actions, ожидание следующего месяца при нехватке
+  минут, команда `gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`); в `INSTALL.md`, `install.sh`,
+  `kit_update.py --apply` и `REFERENCE.md` (раздел 1) добавлен шаг политики Actions для публичных репозиториев
+  (`Settings → Actions → Policies` и REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком
+  `X-GitHub-Api-Version: 2026-03-10` и `restrict_action_events`); в `INSTALL.md`, `kit_update.py --apply` и
+  `gauntletInfo` (`checks.gradle`) добавлен шаг базового списка долга рисков и вывод числа его записей; в
+  `adapters/antigravity/README.md` зафиксирована проверка хуков `daily` на `agy 1.5.29` (замер `exp4b`). Живая проверка
+  на `dmitriydubov/gauntlet-bench` (`live/kit-5.2.1`, черновые PR #4 и #5): `kit_update.py`/`install.sh` вывели шаги
+  политики и базового списка, `gauntletInfo` показал `0` → `5 entries`, PR #4 пропустил `build` (`no guarded build
+  changed`), PR #5 прошёл с таймаутом `120` мин, `gauntlet kit` стартовал и завершился `success` по политике `29968`.
 - **5.2.0 (2026-12-10)** — облегчённый режим `daily` адаптера Google Antigravity (`agy`) по контракту ревизии
   (`docs/drafts/kit-5.2.0/contract.md`, редакция 5): `GAUNTLET_MODE` не задана или `daily` — одна сессия исполнителя по
   карточке задачи старшей модели, `gauntlet/RULES.md` (не меняется, общий с Claude Code) и короткому корневому

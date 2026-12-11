@@ -1739,6 +1739,61 @@ class AgyHooksTests(unittest.TestCase):
                     self.assertEqual(r.code, 0, r)
                     self.assertEqual(kit.read(q_status).splitlines()[0], expected_first)
 
+    def test_probe_repo_isolated_from_parent_git_checkout_when_tmpdir_or_git_env_points_there(self):
+        # 5.2.0, contract 17.1 (P1): when TMPDIR lies inside another git checkout (or GIT_DIR / GIT_WORK_TREE point
+        # to one) containing a planted gauntlet/adapters/antigravity/agy_hooks.py, verify and selftest must NOT let
+        # probe-repo discover that outer checkout via `git rev-parse --show-toplevel` or execute its agy_hooks.py.
+        with tempfile.TemporaryDirectory() as outer_tmp:
+            poisoned = os.path.join(outer_tmp, "poisoned-checkout")
+            os.makedirs(poisoned)
+            self.assertEqual(kit.run(["git", "init", "-q", poisoned]).code, 0)
+            marker = os.path.join(outer_tmp, "planted-hook-ran.marker")
+            planted_hook = os.path.join(poisoned, "gauntlet/adapters/antigravity/agy_hooks.py")
+            kit.write(
+                planted_hook,
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                f"open({marker!r}, 'a', encoding='utf-8').write(repr(sys.argv[1:]) + '\\n')\n"
+                "print(json.dumps({'decision': 'allow'}))\n",
+            )
+            os.chmod(planted_hook, 0o755)
+            nested_tmpdir = os.path.join(poisoned, "nested-tmp")
+            os.makedirs(nested_tmpdir)
+
+            clean_proj = AgyProject(os.path.join(outer_tmp, "clean-proj"), install_root=True)
+            base_env = {
+                k: v for k, v in os.environ.items()
+                if k not in ("GAUNTLET_GUARD", "GAUNTLET_STOP_HOOK", "GAUNTLET_MODE",
+                             "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES")
+            }
+
+            cases = (
+                ("tmpdir-inside-checkout", dict(base_env, TMPDIR=nested_tmpdir)),
+                ("git-dir-and-work-tree-env", dict(
+                    base_env,
+                    TMPDIR=nested_tmpdir,
+                    GIT_DIR=os.path.join(poisoned, ".git"),
+                    GIT_WORK_TREE=poisoned,
+                    GIT_COMMON_DIR=os.path.join(poisoned, ".git"),
+                )),
+            )
+            for label, env in cases:
+                for cmd in ("selftest", "verify"):
+                    with self.subTest(case=label, cmd=cmd):
+                        if os.path.exists(marker):
+                            os.remove(marker)
+                        agy_hooks = clean_proj.path("gauntlet/adapters/antigravity/agy_hooks.py")
+                        r = kit.run([sys.executable, "-I", "-B", agy_hooks, cmd, clean_proj.root],
+                                    cwd=clean_proj.root, env=env)
+                        self.assertFalse(
+                            os.path.exists(marker),
+                            f"{cmd} ({label}) executed planted outer agy_hooks.py: "
+                            f"{kit.read(marker) if os.path.exists(marker) else ''}",
+                        )
+                        self.assertEqual(r.code, 0, r)
+                        self.assertIn("pre-tool wrapper (refactor): PASSED", r.out)
+                        self.assertIn("pre-tool wrapper (daily): PASSED", r.out)
+
 
 class AgyLiveJudgesTests(unittest.TestCase):
     """5.2.0, contract 16.7: unit tests of agy_live.py judges (D2, D3, D4, L10) on synthetic journals without live agy."""

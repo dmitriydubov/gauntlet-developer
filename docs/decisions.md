@@ -5856,6 +5856,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   «Не подтверждено» `gauntlet/adapters/antigravity/README.md` (а также в «Не проверено» и «Остаточных рисках» PR #36);
   дополнительные слои защиты — `permissions.deny` (`--settings`) и CI `gauntlet kit unchanged`. Тест —
   `test_5_2_0_documents_describe_antigravity_modes_and_wrapper` в `tests/test_bundle.py`.
+- **5.2.19. Собственная граница Git и чистое `GIT_*`-окружение для `probe-repo` в `verify`/`selftest` (второй раунд
+  ревью PR #36, п. 17.1, P1).** Во временном каталоге пробы `_check_pretool_wrapper()` не было `.git`, поэтому при
+  `TMPDIR` внутри сторонней git-копии (или заданных `GIT_DIR`/`GIT_WORK_TREE`) загрузчик хука получал корень внешней
+  копии из `git rev-parse --show-toplevel` и выполнял её `agy_hooks.py` на разрешённом `read_file`. Теперь в
+  `probe-repo` выполняется `git init -q`, а в окружении всех дочерних процессов пробы снимаются `GIT_DIR`,
+  `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_CEILING_DIRECTORIES` и задаётся `GIT_CEILING_DIRECTORIES`
+  на родительский временный каталог пробы. Тест —
+  `test_probe_repo_isolated_from_parent_git_checkout_when_tmpdir_or_git_env_points_there` в `tests/test_agy_hooks.py`.
 
 
 

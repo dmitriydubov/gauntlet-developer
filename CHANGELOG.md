@@ -129,6 +129,11 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   внесён остаточный риск превышения `timeout` хука `PreToolUse` (`40` с) на `agy 1.5.28`: процесс хука снимает сама
   платформа и обёртка в этом случае не отвечает (прикрывают `permissions.deny` из `--settings` и CI
   `gauntlet kit unchanged`).
+- **Ревью PR #36, п. 17.1 (`gauntlet/adapters/antigravity/agy_hooks.py`; P1):** в `_check_pretool_wrapper()` временный
+  каталог пробы `probe-repo` получает собственную границу Git (`git init -q`), а в окружении дочерних процессов пробы
+  снимаются `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_CEILING_DIRECTORIES` и задаётся
+  `GIT_CEILING_DIRECTORIES` на каталог пробы, чтобы при `TMPDIR` или `GIT_DIR` внутри сторонней рабочей копии загрузчик
+  не подхватывал чужой `agy_hooks.py`.
 
 ### Размеры затронутых файлов бандла
 
@@ -137,7 +142,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/INSTALL.md` | 37854 | 38161 |
 | `gauntlet/README.md` | 220011 | 221585 |
 | `gauntlet/adapters/antigravity/README.md` | 53662 | 65991 |
-| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64063 |
+| `gauntlet/adapters/antigravity/agy_hooks.py` | 48330 | 64947 |
 | `gauntlet/adapters/antigravity/coordinator.md` | 27313 | 28065 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` | 5634 | 5698 |
 | `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` | 5081 | 5133 |

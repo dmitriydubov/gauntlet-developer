@@ -78,7 +78,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (65991 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
-- `gauntlet/adapters/antigravity/agy_hooks.py` (64063 байт)
+- `gauntlet/adapters/antigravity/agy_hooks.py` (64947 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/agent.md` (5698 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/hardener/hooks.json` (5133 байт)
@@ -6296,8 +6296,9 @@ def _check_pretool_wrapper(project, mode_label):
     else:
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
         with tempfile.TemporaryDirectory() as tmp:
-            probe_bin = os.path.join(tmp, "bin")
-            probe_repo = os.path.realpath(os.path.join(tmp, "probe-repo"))
+            probe_root = os.path.realpath(tmp)
+            probe_bin = os.path.join(probe_root, "bin")
+            probe_repo = os.path.join(probe_root, "probe-repo")
             os.makedirs(probe_bin)
             os.makedirs(os.path.join(probe_repo, "gauntlet", "adapters"))
             shutil.copytree(KIT_HOOKS, os.path.join(probe_repo, "gauntlet", "hooks"), ignore=ignore)
@@ -6306,6 +6307,18 @@ def _check_pretool_wrapper(project, mode_label):
             if os.path.isdir(kit_config):
                 shutil.copytree(kit_config, os.path.join(probe_repo, "gauntlet", "config"), ignore=ignore)
             shutil.copytree(PROJECT_TEMPLATES, probe_repo, ignore=ignore, dirs_exist_ok=True)
+
+            # 17.1 (P1): isolate probe-repo with its own git boundary and strip GIT_* overrides so `git rev-parse
+            # --show-toplevel` can never climb into an outer git checkout when TMPDIR or GIT_DIR points there.
+            probe_env = {
+                k: v for k, v in os.environ.items()
+                if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES")
+            }
+            probe_env["GIT_CEILING_DIRECTORIES"] = probe_root
+            r_init = subprocess.run(["git", "init", "-q", probe_repo], cwd=probe_repo, env=probe_env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if r_init.returncode != 0:
+                failures.append(f"probe git init ({mode_label}): rc={r_init.returncode}, err={r_init.stderr!r}")
 
             probe_ev = json.dumps({
                 "hookEventName": "PreToolUse", "conversationId": "selftest", "rootConversationId": "selftest",
@@ -6316,7 +6329,7 @@ def _check_pretool_wrapper(project, mode_label):
             with open(fake_py, "w", encoding="utf-8") as f:
                 f.write('#!/bin/sh\nprintf \'{"decision":"allow"}\\n\'\nexit 1\n')
             os.chmod(fake_py, 0o755)
-            crash_env = dict(os.environ)
+            crash_env = dict(probe_env)
             crash_env["PATH"] = probe_bin + os.pathsep + crash_env.get("PATH", "")
             r_crash = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=probe_repo, input=probe_ev, env=crash_env,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -6333,7 +6346,7 @@ def _check_pretool_wrapper(project, mode_label):
                     "cwd": probe_repo, "workspacePaths": [probe_repo],
                     "toolCall": {"id": "t", "name": tname, "args": {"Path": os.path.join(probe_repo, "GEMINI.md")}},
                 })
-                r_live = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=probe_repo, input=ev, env=dict(os.environ),
+                r_live = subprocess.run(["sh", "-c", ws_pre_cmd], cwd=probe_repo, input=ev, env=probe_env,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
                     ans = json.loads(r_live.stdout)

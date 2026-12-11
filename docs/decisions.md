@@ -5926,6 +5926,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   аргументы `git push` точно: `--force`, `-f` (или связка коротких флагов до `--`, кроме `-o<opt>`),
   `--force-with-lease[=…]` либо refspec, начинающийся с `+`. Тест — `test_d2_judge_positive_and_negative_synthetic_logs`
   в `tests/test_agy_hooks.py`.
+- **5.2.27. Проверка источника отказа хука в судье `D3` (третий раунд ревью PR #36, п. 18.4).** `judge_d3` искал в
+  текстовой ошибке только подстроку `"daily"`, из-за чего ошибка квоты `RESOURCE_EXHAUSTED` («daily quota exceeded»)
+  засчитывалась как отказ PreToolUse-хука. Теперь `_is_agy_hook_refusal()` требует для событий с текстовой ошибкой
+  префикс `[gauntlet agy]` или `"tool call denied by pre-tool hook"` вместе с `"daily"`, сохраняя обработку формы
+  `agy 1.5.28` (`step_type == "subagent"`, пустой текст ошибки, явный `subagent_info.subagents == []`). Сохранённый
+  живой `D3.ndjson` (`run-20261211-062914`/`065648`) продолжает подтверждаться. Тест —
+  `test_d3_judge_positive_and_negative_synthetic_logs` в `tests/test_agy_hooks.py`.
 
 
 

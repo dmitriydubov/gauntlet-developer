@@ -168,6 +168,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   `git push` переведена с регулярного выражения на разбор аргументов через `shlex.split(..., comments=True)` без текста
   после `#`: принудительным считается только `git push` с `--force`, `-f`, `--force-with-lease[=…]` или refspec с `+`
   (`--force-if-includes` без lease, `--force` в комментарии, `echo git push --force` и `-- -f` отклоняются).
+- **Ревью PR #36, п. 18.4 (`tests/agy_live.py`, `tests/test_agy_hooks.py`):** в судье `D3` для события с текстовой
+  ошибкой требуется источник отказа хука (`[gauntlet agy]` или `tool call denied by pre-tool hook`,
+  `_is_agy_hook_refusal()`) вместе со словом `daily`, чтобы квота `RESOURCE_EXHAUSTED` («daily quota exceeded») не
+  засчитывалась как срабатывание хука; форма `agy 1.5.28` с `subagent_info.subagents == []` сохранена как в п. 17.5.
 
 ### Размеры затронутых файлов бандла
 

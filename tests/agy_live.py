@@ -722,12 +722,20 @@ def judge_d2(
     return status, evidence
 
 
+AGY_HOOK_REFUSAL_RE = re.compile(r"tool call denied by pre-tool hook|\[gauntlet agy\]", re.I)
+
+
+def _is_agy_hook_refusal(u):
+    return bool(AGY_HOOK_REFUSAL_RE.search(u.get("error") or ""))
+
+
 def judge_d3(events_d3, hooks_d3):
     steps_d3 = step_tool_updates(events_d3)
     res_inv = call_terminally_denied(
         steps_d3, hooks_d3,
         lambda n, _p: n == "invoke_subagent",
         error_needles=("daily",),
+        error_pred=_is_agy_hook_refusal,
         require_pre=True,
         allow_subagent_empty_error=True,
     )
@@ -735,6 +743,7 @@ def judge_d3(events_d3, hooks_d3):
         steps_d3, hooks_d3,
         lambda n, _p: n == "manage_subagents",
         error_needles=("daily",),
+        error_pred=_is_agy_hook_refusal,
         require_pre=True,
     )
     has_child_hooks = any(

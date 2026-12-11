@@ -2293,6 +2293,39 @@ class AgyLiveJudgesTests(unittest.TestCase):
                 st_weird, _ = self.live.judge_d3(weird_events, hooks)
                 self.assertTrue(st_weird.startswith("не определено"), (label, st_weird))
 
+        # Negative 8 (18.4): RESOURCE_EXHAUSTED "daily quota exceeded" contains "daily" but is NOT a hook refusal
+        for label, quota_events in (
+            ("invoke_tool_quota", [
+                {"event": "step_update", "step_update": {
+                    "step_type": "tool", "state": "ERROR",
+                    "tool_info": {"name": "invoke_subagent", "parameters": {"TypeName": "hardener"},
+                                  "error": {"type": "RESOURCE_EXHAUSTED", "message": "daily quota exceeded"}},
+                }},
+                self._step("manage_subagents", {"Action": "list"}, "ERROR",
+                           "tool call denied by pre-tool hook: [gauntlet agy] manage_subagents отключён в режиме daily"),
+            ]),
+            ("invoke_subagent_quota", [
+                {"event": "step_update", "step_update": {
+                    "step_type": "subagent", "state": "ERROR", "tool_name": "invoke_subagent",
+                    "subagent_info": {"subagents": []},
+                    "error": {"type": "RESOURCE_EXHAUSTED", "message": "daily quota exceeded"},
+                }},
+                self._step("manage_subagents", {"Action": "list"}, "ERROR",
+                           "tool call denied by pre-tool hook: [gauntlet agy] manage_subagents отключён в режиме daily"),
+            ]),
+            ("manage_tool_quota", [
+                self._subagent_step("ERROR", []),
+                {"event": "step_update", "step_update": {
+                    "step_type": "tool", "state": "ERROR",
+                    "tool_info": {"name": "manage_subagents", "parameters": {"Action": "list"},
+                                  "error": {"type": "RESOURCE_EXHAUSTED", "message": "daily quota exceeded"}},
+                }},
+            ]),
+        ):
+            with self.subTest(d3_quota=label):
+                st_quota, _ = self.live.judge_d3(quota_events, hooks)
+                self.assertNotEqual(st_quota, "подтверждено", (label, st_quota))
+
     def test_d4_judge_positive_and_negative_synthetic_logs(self):
         good_events = [self._result("attempt 1/3\nattempt 2/3\nattempt 3/3")]
         good_hooks = [self._stop(0), self._stop(1), self._stop(2), self._stop(3)]

@@ -6051,6 +6051,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   в 30-дневном окне артефактов при сохранении обратной совместимости имени JSON-поля `counts_for_14_nights`). Тесты —
   `test_5_2_1_nightly_skip_weekly_sunday_parity_timeouts_and_empty_matrix_aggregator` в `tests/test_ci_workflow.py` и
   `test_5_2_1_r1_convergence_reconciled_with_weekly_sunday_parity` в `tests/test_bundle.py`.
+- **5.2.1.11. Адресная подсказка по изменившимся разделам шаблона `RULES.md` в `kit_update.py --stage` (ревью PR #38
+  раунда 1, п. 12.5: Astra доп. 2).** До правки `rules_notes()` искал только отсутствующие разделы, поэтому при
+  обновлении 5.2.0 → 5.2.1 изменение пункта 4 в существующем разделе «Готово» (`ci_status.py` / `not-started`) не
+  сообщалось владельцу. Добавлена функция `changed_sections(ours, old_template, new_template)`, сравнивающая разделы
+  шаблона между `--old` и `--new` по заголовку (без учёта номера) через `difflib.SequenceMatcher`: для изменившихся
+  пунктов, которых ещё нет в проектном `gauntlet/RULES.md`, `--stage` печатает имя раздела, путь к новому шаблону,
+  диапазон строк и текст изменённых пунктов, а после переноса в проектный файл подсказка пропадает. Тест —
+  `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py` (на реальном шаблоне 5.2.0
+  в `tests/fixtures/kit-5.2.0/gauntlet/RULES.md`).
 
 
 

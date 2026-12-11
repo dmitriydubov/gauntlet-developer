@@ -356,6 +356,9 @@ class KitUpdate(InstallCase):
     # gauntlet/RULES.md of 5.0 as its bundle shipped it (tests/fixtures/kit-5.0.0): no section «Классы риска» yet
     RULES_5_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.0.0", "gauntlet",
                              "RULES.md")
+    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started
+    RULES_5_2_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.2.0", "gauntlet",
+                               "RULES.md")
     FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                  "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
@@ -531,6 +534,49 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.code, 0, r)
         self.assertNotIn("has no section", r.out)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
+
+    def test_rules_of_5_2_0_get_changed_section_note_for_done_item_4(self):
+        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 to 5.2.1 keeps gauntlet/RULES.md untouched,
+        # and --stage prints a targeted hint naming section «Готово» and the changed template lines (item 4:
+        # ci_status.py / not-started), omitting the hint once the project's file already has the updated items.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        rules_520 = kit.read(self.RULES_5_2_0).replace(
+            "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
+            "Сервис заказов: приём, оплата и выдача заказов магазина.",
+        )
+        kit.write(self.path("gauntlet/RULES.md"), rules_520)
+        stage_520 = os.path.join(self.tmp.name, "stage-520")
+        r = self.kit_update("--stage", stage_520, "--old", old_520, "--new", self.new)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
+        self.assertNotIn("has no section", r.out)
+        template = os.path.join(self.new, "gauntlet/RULES.md")
+        tpl_lines = kit.read(template).splitlines()
+        item4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. CI `gauntlet`"))
+        item4_end = item4
+        while item4_end < len(tpl_lines) and tpl_lines[item4_end].startswith(" "):
+            item4_end += 1
+        span = f"line {item4}" if item4 == item4_end else f"lines {item4}-{item4_end}"
+        self.assertIn("section «Готово» changed", r.out)
+        self.assertIn(template, r.out)
+        self.assertIn(span, r.out)
+        self.assertIn("ci_status.py", r.out)
+        self.assertIn("not-started", r.out)
+        for unchanged in ("«Проект»", "«Жёсткие правила»", "«Классы риска»"):
+            self.assertNotIn(f"section {unchanged} changed", r.out)
+
+        # Once the project copies the updated «Готово» section (even without section numbers), the hint disappears.
+        new_rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(template)).replace(
+            "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
+            "Сервис заказов: приём, оплата и выдача заказов магазина.",
+        )
+        kit.write(self.path("gauntlet/RULES.md"), new_rules)
+        stage_clean = os.path.join(self.tmp.name, "stage-520-clean")
+        r2 = self.kit_update("--stage", stage_clean, "--old", old_520, "--new", self.new)
+        self.assertEqual(r2.code, 0, r2)
+        self.assertNotIn("section «Готово» changed", r2.out)
 
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 

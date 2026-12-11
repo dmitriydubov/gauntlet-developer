@@ -5,8 +5,8 @@
 
 ## Ревизия 5.2.1 — 2026-12-11
 
-Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 3): работа CI в бесплатных лимитах GitHub Actions и
-правки по замеру `exp4b`.
+Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 4, включая раунд 1 ревью PR #38): работа CI в
+бесплатных лимитах GitHub Actions и правки по замеру `exp4b`.
 
 ### Что изменилось
 
@@ -15,26 +15,34 @@
   `gauntlet/adapters/antigravity/settings.permissions.json`, `gauntlet/install.sh`; контракт, п. 1, раздел 3):** до
   правок незапущенные задания из-за биллинга/минут или `startup_failure` выглядели как красный CI, и `daily` не мог
   завершить задачу. Добавлен инструмент `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который
-  читает проверки, их аннотации и workflow-прогоны головы PR и различает `passed` (0), `failed` (1), `not-started` (3,
-  дословная причина биллинга/лимита/минут или `startup_failure`) и `pending` (4; ошибка вызова/API — 2), со старшинством
-  смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов),
-  `project/GEMINI.md` (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1), `install.sh`
-  (`required` и `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
-- **Экономия минут Actions (`.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`; контракт, п. 2,
-  раздел 4, решения 11.2 и 11.4):** в `gauntlet.yml` задание `plan` (`permissions: contents: read, checks: read`) при
-  `pull_request` и `scope=changed` отдаёт пустую матрицу (`run_builds=false`, `skip_reason=no-guarded-build-changed`),
-  только когда PR не меняет файлы сборок (`src/**`, файлы Gradle, `buildSrc/**`, `test.inputs`, `acceptance.inputs`,
-  `acceptance.features`, `risk.waivers`, `shared.files`, а также `src/**` и файлы Gradle путей литеральных
-  `includeBuild(...)` из `settings.gradle(.kts)`) и общие файлы (`gauntlet/`, корневые файлы Gradle, workflow); при
-  любом нелитеральном `includeBuild`, ошибке разбора или ошибке `git` — fail-closed (все сборки); агрегатор `gauntlet`
-  остаётся обязательным и зелёным со строкой `no guarded build changed`. Ночной `schedule` проверяет наличие успешного
-  `gauntlet (scope=all)` на `github.sha` и при совпадении пропускает `build`, `gauntlet`, `release-verdict`,
-  `parity-run` и `parity` (работает только `plan`); парная сверка ускорителей перенесена на воскресный прогон
-  (`17 1 * * 0` против `17 1 * * 1-6` по `github.event.schedule`), пропуск без изменений `main` действует и на неё.
-  Таймаут `build` вычисляется выражением `fromJSON(needs.plan.outputs.build_timeout)`: `120` мин при `scope=changed` и
-  `360` мин при `scope=all`. В `gauntlet-kit.yml` на задание `kit` добавлено условие
-  `if: github.event.action != 'edited' || github.event.changes.base != null` — правка заголовка/описания PR минут не
-  тратит.
+  читает проверки, их аннотации и workflow-прогоны головы PR (с группировкой по `(app, check_suite.id, name)`,
+  проверкой `actions/jobs/{id}` на `steps == []` для инфраструктурных сообщений `The job was not started because …`,
+  учётом незавершённых и завершившихся с ошибкой workflow без проверок и строгим совпадением пути
+  `.github/workflows/gauntlet-kit.yml` для подсказки о политике) и различает `passed` (0), `failed` (1),
+  `not-started` (3) и `pending` (4; ошибка вызова/API — 2), со старшинством смеси `failed` → `pending` →
+  `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md`
+  (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1 — локальная замена CI с
+  `--timeout 0` и `--module <каталог>` для каждой изменённой сборки монорепозитория), `install.sh` (`required` и
+  `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
+- **Экономия минут Actions (`.github/workflows/gauntlet.yml`, `.github/workflows/gauntlet-kit.yml`,
+  `gauntlet-method-universal.md`, `gauntlet/README.md`; контракт, п. 2, разделы 4, 12.1, 12.3, 12.4, решения 11.2 и
+  11.4):** в `gauntlet.yml` задание `plan` (`permissions: contents: read, checks: read`) при `pull_request` и
+  эффективном `scope=changed` (с проверкой `ORG_GRADLE_PROJECT_gauntlet.scope`, `GRADLE_OPTS`/`JAVA_*`,
+  `gradle.properties` пользователя, корня и каждого нормализованного модуля и `gauntlet/config`, разбором логических
+  строк Java Properties) отдаёт пустую матрицу (`run_builds=false`, `skip_reason=no-guarded-build-changed`), **только**
+  когда каждый изменённый путь — чистый документ (`.md` или каталог `docs/` / `project_files/` на любой глубине, без
+  сегментов `src`/`gradle`/`buildSrc`, вне `gauntlet/`, `.github/` и файлов/каталогов агентов, и не объявлен входом ни
+  одной охраняемой сборки: `test.inputs`, `acceptance.inputs`, `acceptance.features`, `risk.waivers`, `shared.files`);
+  любой другой путь, `scope=all` или ошибка разбора/`git` — fail-closed (все сборки); агрегатор `gauntlet` остаётся
+  обязательным и зелёным со строкой `no guarded build changed`. Ночной `schedule` проверяет наличие успешного
+  `gauntlet (scope=all)` от приложения `github-actions` на `github.sha` и при совпадении пропускает `build`, `gauntlet`,
+  `release-verdict`, `parity-run` и `parity` (работает только `plan`); парная сверка ускорителей перенесена на
+  воскресный прогон (`17 1 * * 0` против `17 1 * * 1-6` по `github.event.schedule`), пропуск без изменений `main`
+  действует и на неё, критерий сходимости в `gauntlet-method-universal.md` и `gauntlet/README.md` согласован с
+  воскресным расписанием. Таймаут `build` вычисляется выражением `fromJSON(needs.plan.outputs.build_timeout)`: `120` мин
+  при `scope=changed` и `360` мин при `scope=all`. В `gauntlet-kit.yml` на задание `kit` добавлено условие
+  `if: github.event.action != 'edited' || github.event.changes.base != null`, а игнорируемые события `edited` вынесены
+  в отдельную группу конкурентности `noop-<run_id>`, чтобы не отменять идущий рабочий прогон PR.
 - **Выпуск без минут Actions: правило прежнее (`gauntlet/REFERENCE.md`, раздел 2; контракт, п. 3, раздел 5, решение
   11.1):** в разделе «Закрытый рабочий контур и выкат в прод» прямо зафиксировано, что в прод идёт только коммит
   основной ветки с зелёным check run `gauntlet (scope=all)` от GitHub Actions (локальный прогон его не заменяет), при
@@ -47,7 +55,9 @@
   `.github/workflows/gauntlet-kit.yml` с разрешением события `pull_request_target` (в интерфейсе Settings → Actions →
   Policies и командой REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10`
   и правилом `restrict_action_events`). `install.sh` и `kit_update.py --apply` проверяют `gh api repos/{owner}/{repo}`
-  и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних опускают). В
+  (читая вывод байтами с явным UTF-8 для работы при `LC_ALL=C`) и печатают шаг для публичного репозитория (без `gh` —
+  как условие; на приватных и внутренних опускают); `kit_update.py --stage` также печатает адресную подсказку при
+  изменении разделов шаблона `RULES.md` между ревизиями (например, «Готово», п. 4 при переходе 5.2.0 → 5.2.1). В
   `REFERENCE.md` (раздел 1) добавлена диагностика `startup_failure` на `gauntlet kit`.
 - **Базовый список старого долга рисков (`gauntlet/INSTALL.md`, `gauntlet/tools/kit_update.py`,
   `gauntlet/gradle/checks.gradle`; контракт, п. 5, раздел 7):** в `INSTALL.md` (шаг 6 и «Обновление набора» до 5.1+)

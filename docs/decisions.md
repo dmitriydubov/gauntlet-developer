@@ -6075,6 +6075,21 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `json.loads`, прерывая `kit_update.py --apply` уже после записи файлов); stdout читается байтами и явно декодируется
   через `.decode("utf-8")` с перехватом `(UnicodeDecodeError, ValueError)` и безопасным откатом к `"unknown"`. Тест —
   `test_non_ascii_repo_description_under_c_locale_in_install_and_kit_update` в `tests/test_install.py`.
+- **5.2.1.14. Снятие пропуска сборки на PR (решение владельца 13.6, вариант A) и полный расчёт эффективного `scope`
+  для таймаута `build` (ревью PR #38 раунда 2, пп. 13.2 и 13.6: Astra 1, 4, 5).** Пропуск сборки для PR из одних
+  документов дал два раунда P1 с ложно-зелёным `gauntlet` без сборки (в т. ч. `docs/build.gradle`,
+  `includeBuild("../docs/build-logic")`, `shared.files=docs/**/*.md`) при экономии ≤ 5 % минут. По решению владельца
+  13.6 из `.github/workflows/gauntlet.yml`, `gauntlet/REFERENCE.md` и тестов полностью удалены `pr_is_docs_only`,
+  `no-guarded-build-changed` / `no guarded build changed` и ветвь агрегатора `gauntlet` для пропущенной сборки: каждый
+  PR строит полную матрицу охраняемых сборок (как в 5.2.0), что закрывает замечания 12.1 и 13.1. `resolve_effective_scope()`
+  в `plan` теперь вычисляет только таймаут `build` (`120` при `changed`, `360` при `all` или неопределённости) и
+  дополнительно учитывает `systemProp.org.gradle.project.gauntlet.scope` в `gradle.properties` (`GRADLE_USER_HOME`,
+  корня, модулей и их промежуточных каталогов) и `-Dorg.gradle.project.gauntlet.scope` / `-Pgauntlet.scope` (включая
+  `--project-prop`/`--system-prop`) в переменных окружения (`GRADLE_OPTS`, `JAVA_*`, `GAUNTLET_GRADLE_ARGS`,
+  `ORG_GRADLE_ARGS`). Тесты — `test_every_guarded_build_is_planned_whatever_the_diff_and_the_event`,
+  `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution`,
+  `test_5_2_1_nightly_skip_weekly_sunday_parity_and_timeouts` в `tests/test_ci_workflow.py` и
+  `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
 
 
 

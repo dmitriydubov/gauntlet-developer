@@ -941,6 +941,7 @@ class RevisionMarks(unittest.TestCase):
                        "gh workflow run gauntlet.yml --ref ", "-f scope=all", "SHA",
                        "воскрес", "пропускается"):
             self.assertIn(needle, release)
+        self.assertNotIn("no guarded build changed", release)
 
     def test_5_2_1_public_repo_actions_policy_in_install_and_reference(self):
         # 5.2.1, contract section 6 (rev 3) & decision 11.5: INSTALL.md (install + upgrade) names UI + REST command

@@ -77,7 +77,7 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 11102 |
-| `.github/workflows/gauntlet.yml` | 43609 | 54096 |
+| `.github/workflows/gauntlet.yml` | 43609 | 54046 |
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/README.md` | 221608 | 221946 |
 | `gauntlet/REFERENCE.md` | 81415 | 85765 |

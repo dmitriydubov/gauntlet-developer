@@ -6118,3 +6118,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   аннотаций и агрегации, не затрагивая создаваемую через API проверку `gauntlet kit unchanged`. (4) `fetch_pr_ci()`
   повторно читает `pulls/{n}` в конце и при смене `head.sha` возвращает `pending` («голова PR изменилась во время
   чтения»). Тесты — `test_14_1_*` в `tests/test_ci_status.py` (19 тестов).
+- **5.2.1.18. Универсальное правило эффективного `scope` в `plan` для таймаута `build` (ревью PR #38 раунда 3, п. 14.2:
+  Astra 4).** Вместо перечисления отдельных источников (`GRADLE_OPTS`, `JAVA_OPTS`, `systemProp.…`) `resolve_effective_scope()`
+  в `.github/workflows/gauntlet.yml` проверяет все переменные окружения шага и все пары ключ/значение всех файлов
+  `gradle.properties` (`GRADLE_USER_HOME`, корня, модулей и их промежуточных каталогов, включая `org.gradle.jvmargs` и
+  `JDK_JAVA_OPTIONS`): любое упоминание подстроки `gauntlet.scope`, которое не разобрано однозначно как `changed`
+  (`opts_definitely_changed()`), переводит `build_timeout` в `360` минут (fail-closed). Тесты — расширен
+  `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution` в `tests/test_ci_workflow.py` (в т. ч.
+  `org.gradle.jvmargs`, `JDK_JAVA_OPTIONS`, произвольные ключи/переменные и контроли `systemProp.…` / `changed` / без
+  настроек).

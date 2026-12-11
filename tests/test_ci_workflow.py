@@ -645,6 +645,18 @@ class MatrixAndAggregatorTests(unittest.TestCase):
             ("indeterminate unknown value in systemProp", ("core/gradle.properties", "systemProp.org.gradle.project.gauntlet.scope=custom\n"), None, {}, "360"),
             ("malformed gradle.properties fails closed", ("core/gradle.properties", "bad=\\uZZZZ\n"), None, {}, "360"),
             ("gauntlet/config overlay scope=all", ("gauntlet/config/core/gauntlet.properties", "scope=all\n"), None, {}, "360"),
+            # 5.2.1 R3 (14.2): any mention of gauntlet.scope in any env var or any gradle.properties key/value
+            ("module org.gradle.jvmargs -D=all", ("core/gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("root org.gradle.jvmargs -D=all", ("gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("GRADLE_USER_HOME org.gradle.jvmargs -D=all", None, "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n", {}, "360"),
+            ("JDK_JAVA_OPTIONS -D=all", None, None, {"JDK_JAVA_OPTIONS": "-Dorg.gradle.project.gauntlet.scope=all"}, "360"),
+            ("arbitrary env var mentioning gauntlet.scope=all", None, None, {"CUSTOM_GRADLE_FLAGS": "-Pgauntlet.scope=all"}, "360"),
+            ("arbitrary env key mentioning gauntlet.scope", None, None, {"EXTRA_gauntlet.scope": "all"}, "360"),
+            ("arbitrary gradle.properties value mentioning gauntlet.scope", ("core/gradle.properties", "custom.flags=-Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("arbitrary gradle.properties key mentioning gauntlet.scope", ("core/gradle.properties", "custom.gauntlet.scope=all\n"), None, {}, "360"),
+            ("unparsed org.gradle.jvmargs bare -D fails closed", ("core/gradle.properties", "org.gradle.jvmargs=-Dorg.gradle.project.gauntlet.scope\n"), None, {}, "360"),
+            ("control org.gradle.jvmargs -D=changed", ("core/gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=changed\n"), None, {}, "120"),
+            ("control JDK_JAVA_OPTIONS -D=changed", None, None, {"JDK_JAVA_OPTIONS": "-Dorg.gradle.project.gauntlet.scope=changed"}, "120"),
         )
         for label, repo_file, user_props, env_extra, want_timeout in scope_cases:
             with self.subTest(scope_case=label):

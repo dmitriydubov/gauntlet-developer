@@ -1869,6 +1869,58 @@ class PublicRepoPolicyNoticeTests(InstallCase):
                     else:
                         self.assertIn("If this repository is public", ra.out)
 
+    def test_non_ascii_repo_description_under_c_locale_in_install_and_kit_update(self):
+        # 5.2.1 R1 (12.7, Astra add 6): gh returns UTF-8 JSON with Cyrillic description under an ASCII C locale;
+        # both install.sh and kit_update.py --apply must decode stdout explicitly as UTF-8 bytes without crashing.
+        no_gh = self._no_gh_bin()
+        utf8_gh = self._stub_gh_bin("utf8-pub", '{"private": false, "visibility": "public", "description": "Сервис"}')
+        c_locale_env = dict(os.environ, PATH=f"{utf8_gh}:{no_gh}", LC_ALL="C", LANG="C",
+                            PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+
+        # 1. install.sh under C locale
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        r_inst = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=c_locale_env)
+        self.assertEqual(r_inst.code, 0, r_inst)
+        self.assertNotIn("Traceback", r_inst.out)
+        self.assertNotIn("UnicodeDecodeError", r_inst.out)
+        self.assertIn("Public repository detected", r_inst.out)
+
+        # 2. kit_update.py --apply under C locale
+        sub = tempfile.mkdtemp(dir=self.tmp.name)
+        old_dir = kit.copy_kit(os.path.join(sub, "old"))
+        new_dir = kit.copy_kit(os.path.join(sub, "new"))
+        proj = Project(sub)
+        self.assertEqual(proj.install().code, 0)
+        stage_dir = os.path.join(sub, "stage")
+        tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+        self.assertEqual(rs.code, 0, rs)
+        ra = kit.run(tool + ["--apply", stage_dir, "--project", proj.root], env=c_locale_env)
+        self.assertEqual(ra.code, 0, ra)
+        self.assertNotIn("Traceback", ra.out)
+        self.assertNotIn("UnicodeDecodeError", ra.out)
+        self.assertIn("Public repository detected", ra.out)
+
+        # 3. Invalid non-UTF-8 bytes from gh never crash --apply: treated as unknown visibility
+        bad_dir = os.path.join(self.tmp.name, "gh-bad-bytes")
+        os.makedirs(bad_dir, exist_ok=True)
+        bad_gh = os.path.join(bad_dir, "gh")
+        kit.write(bad_gh, "#!/usr/bin/env bash\nprintf '\\377\\376\\n'\n")
+        os.chmod(bad_gh, 0o755)
+        sub_bad = tempfile.mkdtemp(dir=self.tmp.name)
+        old_bad = kit.copy_kit(os.path.join(sub_bad, "old"))
+        new_bad = kit.copy_kit(os.path.join(sub_bad, "new"))
+        proj_bad = Project(sub_bad)
+        self.assertEqual(proj_bad.install().code, 0)
+        stage_bad = os.path.join(sub_bad, "stage")
+        tool_bad = [sys.executable, os.path.join(new_bad, "gauntlet/tools/kit_update.py")]
+        self.assertEqual(kit.run(tool_bad + ["--stage", stage_bad, "--old", old_bad, "--new", new_bad,
+                                             "--project", proj_bad.root]).code, 0)
+        bad_env = dict(c_locale_env, PATH=f"{bad_dir}:{no_gh}")
+        rb = kit.run(tool_bad + ["--apply", stage_bad, "--project", proj_bad.root], env=bad_env)
+        self.assertEqual(rb.code, 0, rb)
+        self.assertIn("If this repository is public", rb.out)
+
 
 class RiskBaselineNoticeTests(InstallCase):
     """5.2.1, contract section 7: kit_update.py --apply prints the risk baseline step when the baseline is empty

@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119356 байт)
-- `gauntlet/install.sh` (38494 байт)
+- `gauntlet/install.sh` (38521 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
@@ -167,7 +167,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (33452 байт)
+- `gauntlet/tools/kit_update.py` (33479 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -28148,15 +28148,15 @@ def repo_visibility():
         r = subprocess.run(
             ["gh", "api", "repos/{owner}/{repo}"],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, timeout=10,
+            timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     if r.returncode != 0:
         return "unknown"
     try:
-        data = json.loads(r.stdout)
-    except ValueError:
+        data = json.loads(r.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
         return "unknown"
     if not isinstance(data, dict):
         return "unknown"
@@ -43389,15 +43389,15 @@ def repo_visibility(project):
         r = subprocess.run(
             ["gh", "api", "repos/{owner}/{repo}"],
             cwd=project, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, timeout=10,
+            timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     if r.returncode != 0:
         return "unknown"
     try:
-        data = json.loads(r.stdout)
-    except ValueError:
+        data = json.loads(r.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
         return "unknown"
     if not isinstance(data, dict):
         return "unknown"

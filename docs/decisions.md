@@ -6069,6 +6069,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   Тесты — `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в `tests/test_bundle.py`,
   `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в `tests/test_agy_hooks.py` и
   `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py`.
+- **5.2.1.13. Чтение вывода `gh api` байтами с явным UTF-8 при определении публичности репозитория (ревью PR #38
+  раунда 1, п. 12.7: Astra доп. 6).** В `repo_visibility()` (`gauntlet/tools/kit_update.py` и `gauntlet/install.sh`)
+  убран `text=True` (который при `LC_ALL=C` и не-ASCII описании репозитория падал с `UnicodeDecodeError` до
+  `json.loads`, прерывая `kit_update.py --apply` уже после записи файлов); stdout читается байтами и явно декодируется
+  через `.decode("utf-8")` с перехватом `(UnicodeDecodeError, ValueError)` и безопасным откатом к `"unknown"`. Тест —
+  `test_non_ascii_repo_description_under_c_locale_in_install_and_kit_update` в `tests/test_install.py`.
 
 
 

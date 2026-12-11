@@ -77,10 +77,10 @@
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7968 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
 | `gauntlet/gradle/checks.gradle` | 16448 | 17145 |
-| `gauntlet/install.sh` | 36604 | 38494 |
+| `gauntlet/install.sh` | 36604 | 38521 |
 | `gauntlet/templates/pr-body.md` | 2109 | 2313 |
 | `gauntlet/tools/ci_status.py` | — | 13868 |
-| `gauntlet/tools/kit_update.py` | 22391 | 33452 |
+| `gauntlet/tools/kit_update.py` | 22391 | 33479 |
 
 ## Ревизия 5.2.0 — 2026-12-10
 

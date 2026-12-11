@@ -118,7 +118,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
-- `gauntlet/hooks/guard.py` (309802 байт)
+- `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
@@ -13789,12 +13789,21 @@ def daily_new_feature_word(word, cwd, ctx):
     if unresolvable(word) or not known(cwd):
         return daily_new_feature_reason(word) if word.lower().endswith(".feature") else None
     expanded = expand(word, cwd, ctx.project)
-    if not expanded.lower().endswith(".feature"):
+    has_glob = bool(GLOB_CHARS.search(expanded))
+    if not has_glob and not expanded.lower().endswith(".feature"):
         return None
     for c in candidates(cwd, ctx.project):
-        rel = ctx.relative(expanded, c)
-        if rel is not None and is_new_feature(rel, ctx, actual=actual_destination(expanded, c, ctx.project)):
-            return daily_new_feature_reason(rel)
+        if has_glob:
+            pattern = expanded if os.path.isabs(expanded) else os.path.join(c, expanded)
+            targets = glob.glob(pattern) or [expanded]
+        else:
+            targets = [expanded]
+        for target in targets:
+            if not target.lower().endswith(".feature"):
+                continue
+            rel = ctx.relative(target, c)
+            if rel is not None and is_new_feature(rel, ctx, actual=actual_destination(target, c, ctx.project)):
+                return daily_new_feature_reason(rel)
     return None
 
 

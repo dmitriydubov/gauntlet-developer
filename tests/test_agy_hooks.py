@@ -1944,6 +1944,55 @@ class AgyHooksTests(unittest.TestCase):
                 self.assertEqual(ans["decision"], "deny", (cmd, r.out))
                 self.assertIn("gauntlet/RULES.md", ans["reason"])
 
+    def test_daily_glob_editing_existing_features_allowed_while_unmatched_glob_denied(self):
+        # 5.2.0, contract 18.1 (regression of 17.3): when a glob pattern expands to existing `.feature` files
+        # (e.g. `sed -i 's/a/b/' *.feature` in a dir with two committed `.feature` files), daily guard must allow
+        # the edit; when the glob matches nothing (e.g. empty dir + `touch *.feature`), the shell keeps the literal
+        # `*.feature` name and daily guard must refuse it as a new `.feature` file.
+        with tempfile.TemporaryDirectory() as tmp:
+            q = AgyProject(tmp, install_root=True)
+            feat_dir = q.path("src/acceptanceTest/resources/features")
+            os.makedirs(feat_dir, exist_ok=True)
+            kit.write(os.path.join(feat_dir, "orders.feature"), "# language: ru\nФункция: orders\n")
+            kit.write(os.path.join(feat_dir, "cart.feature"), "# language: ru\nФункция: orders cart\n")
+            kit.run(["git", "add", "src/acceptanceTest/resources/features/orders.feature",
+                     "src/acceptanceTest/resources/features/cart.feature"], cwd=q.root)
+            kit.run(["git", "-c", "user.name=T", "-c", "user.email=t@t", "commit", "-q", "-m", "spec: two features"],
+                    cwd=q.root)
+
+            for cwd, cmd in (
+                (feat_dir, "sed -i 's/orders/order listing/' *.feature"),
+                (q.root, "sed -i 's/orders/order listing/' src/acceptanceTest/resources/features/*.feature"),
+                (q.root, "cd src/acceptanceTest/resources/features && sed -i 's/orders/order listing/' *.feature"),
+            ):
+                with self.subTest(allowed=(cwd, cmd)):
+                    r = q.hook(["pre-tool", "--role", "shared"],
+                               {"hookEventName": "PreToolUse", "conversationId": "c-glob", "rootConversationId": "c-glob",
+                                "cwd": cwd, "workspacePaths": [q.root],
+                                "toolCall": {"id": "1", "name": "run_command",
+                                             "args": {"CommandLine": cmd, "WaitMsBeforeAsync": 5000}}})
+                    self.assertEqual(r.code, 0, r)
+                    self.assertEqual(json.loads(r.out)["decision"], "allow", (cmd, r.out))
+
+            empty_dir = q.path("src/acceptanceTest/resources/empty_features")
+            os.makedirs(empty_dir, exist_ok=True)
+            for cwd, cmd in (
+                (empty_dir, "touch *.feature"),
+                (q.root, "touch src/acceptanceTest/resources/empty_features/*.feature"),
+                (feat_dir, "touch missing_*.feature"),
+                (feat_dir, "sed -i 's/a/b/' *.feature brand_new.feature"),
+            ):
+                with self.subTest(denied=(cwd, cmd)):
+                    r = q.hook(["pre-tool", "--role", "shared"],
+                               {"hookEventName": "PreToolUse", "conversationId": "c-glob", "rootConversationId": "c-glob",
+                                "cwd": cwd, "workspacePaths": [q.root],
+                                "toolCall": {"id": "2", "name": "run_command",
+                                             "args": {"CommandLine": cmd, "WaitMsBeforeAsync": 5000}}})
+                    self.assertEqual(r.code, 0, r)
+                    ans = json.loads(r.out)
+                    self.assertEqual(ans["decision"], "deny", (cmd, r.out))
+                    self.assertIn("gauntlet/RULES.md", ans["reason"])
+
     def test_all_manual_refactor_agy_launch_examples_include_mode_and_settings(self):
         # 5.2.0, contract 17.4: every manual `GAUNTLET_MODE=refactor agy` launch example in repo README.md and the
         # installed kit docs (including gauntlet/README.md line 40) must include both GAUNTLET_MODE=refactor and

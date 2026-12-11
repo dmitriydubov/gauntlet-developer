@@ -154,6 +154,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   «не определено» на отсутствующем поле, `null` или `{}`; `judge_l10` сверяет полный код выхода `1`
   (`HOOK_FAILED_EXIT1_RE`, не принимая `127`/`10`); в `AgyLiveJudgesTests` добавлены отрицательные синтетические тесты
   для каждого случая.
+- **Ревью PR #36, п. 18.1 (`gauntlet/hooks/guard.py`; P2, регрессия 17.3):** `daily_new_feature_word()` раскрывает
+  шаблоны оболочки (`GLOB_CHARS` через `glob.glob`) перед проверкой существования `.feature`: массовая правка
+  существующих сценариев (`sed -i … *.feature`) разрешена, а шаблон без совпадений остаётся буквальным именем и
+  отклоняется как новый `.feature` (`touch *.feature` в пустом каталоге).
 
 ### Размеры затронутых файлов бандла
 
@@ -174,7 +178,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 23995 | 7742 |
 | `gauntlet/adapters/antigravity/refactor.md` | — | 23994 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
-| `gauntlet/hooks/guard.py` | 303652 | 309802 |
+| `gauntlet/hooks/guard.py` | 303652 | 310200 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
 | `gauntlet/hooks/stop_gate.py` | 118472 | 120407 |
 | `gauntlet/install.sh` | 36019 | 36604 |

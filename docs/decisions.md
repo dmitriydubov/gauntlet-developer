@@ -5899,6 +5899,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `gauntlet hook failed:\s*1(?![0-9A-Za-z_])`. Сохранённые живые трассы (`D3.ndjson` и `L10` из
   `run-20261211-062914`/`065648`) проходят обновлённые судьи без изменений. Тесты — `AgyLiveJudgesTests` в
   `tests/test_agy_hooks.py`.
+- **5.2.24. Раскрытие шаблонов оболочки в `daily_new_feature_word()` (третий раунд ревью PR #36, п. 18.1, P2).**
+  Второй проход по полным операндам `daily_written_targets()` из решения 5.2.21 проверял буквальную строку `*.feature`
+  без раскрытия глобов, из-за чего `sed -i 's/a/b/' *.feature` по существующим сценариям получала отказ как создание
+  нового `.feature`. Теперь `daily_new_feature_word()` раскрывает `GLOB_CHARS` через `glob.glob()` относительно каждого
+  кандидата `cwd` (как `path_tokens()`): совпавшие существующие `.feature` разрешаются, а шаблон без совпадений
+  остаётся буквальным именем и отклоняется (`touch *.feature` в пустом каталоге). Тест —
+  `test_daily_glob_editing_existing_features_allowed_while_unmatched_glob_denied` в `tests/test_agy_hooks.py`.
 
 
 

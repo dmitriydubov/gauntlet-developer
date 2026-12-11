@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.2.0
+# Решения по правкам ревизий 4.2–5.2.1
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -5933,6 +5933,25 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `agy 1.5.28` (`step_type == "subagent"`, пустой текст ошибки, явный `subagent_info.subagents == []`). Сохранённый
   живой `D3.ndjson` (`run-20261211-062914`/`065648`) продолжает подтверждаться. Тест —
   `test_d3_judge_positive_and_negative_synthetic_logs` в `tests/test_agy_hooks.py`.
+
+## Ревизия 5.2.1: CI в бесплатных лимитах и правки по замеру `exp4b`
+
+Источник — контракт `docs/drafts/kit-5.2.1/contract.md` (редакция 3, решения владельца — раздел 11).
+
+- **5.2.1.1. Состояние «CI не запустился» отдельно от красного CI (`contract.md`, п. 1, раздел 3).** Когда задания
+  Actions не стартуют из-за исчерпания бесплатных минут/лимита расходов или `startup_failure`, `gh pr checks` показывает
+  провал, а чинить исполнителю нечего. Введён `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib): через
+  `gh api` он читает одновременно `commits/{sha}/check-runs`, аннотации незелёных проверок и `actions/runs?head_sha={sha}`
+  (прогоны со `startup_failure` не создают check-runs и видны только в `actions/runs`), классифицирует каждый исход и
+  возвращает раздельные коды `0` (`passed`), `1` (`failed`), `3` (`not-started`), `4` (`pending`), `2` (ошибка CLI/API).
+  При смеси исходов реальный `failed` всегда перекрывает `pending` и `not-started`, а `pending` перекрывает `not-started`
+  (fail-closed). Регулярное выражение аннотаций привязано к формулировкам биллинга/лимитов/политики GitHub, чтобы
+  предметные тесты с упоминанием billing/payment не классифицировались как `not-started`. Шаблон `gauntlet/RULES.md`
+  оставлен не длиннее прежних 5 787 символов (5 767), `project/GEMINI.md` — в пределах 8 000 байт (7 871),
+  `pr-body.md` — в пределах 50 строк; `ci_status.py` добавлен в `permissions.allow` обоих шаблонов и в `required`/`chmod`
+  `install.sh`. Тесты — `tests/test_ci_status.py`, `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в
+  `tests/test_bundle.py`, `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в
+  `tests/test_agy_hooks.py`.
 
 
 

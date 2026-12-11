@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.2.0 от 2026-12-10)
+# Бандл эталонного набора gauntlet (ревизия 5.2.1 от 2026-12-11)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py` и карта рисков `tools/risk_map.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.2.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.2.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -65,7 +65,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/hardener.md` (8284 байт)
 - `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
-- `.claude/settings.json` (4533 байт)
+- `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (10692 байт)
 - `.github/workflows/gauntlet.yml` (43609 байт)
 - `CLAUDE.md` (278 байт)
@@ -73,8 +73,8 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (221608 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (9172 байт)
+- `gauntlet/REFERENCE.md` (83066 байт)
+- `gauntlet/RULES.md` (9082 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (65997 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
@@ -92,9 +92,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7742 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7871 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
-- `gauntlet/adapters/antigravity/settings.permissions.json` (4115 байт)
+- `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119356 байт)
-- `gauntlet/install.sh` (36604 байт)
+- `gauntlet/install.sh` (36660 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
@@ -142,7 +142,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2109 байт)
+- `gauntlet/templates/pr-body.md` (2245 байт)
 - `gauntlet/templates/task-card.md` (4008 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
@@ -150,6 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80959 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
+- `gauntlet/tools/ci_status.py` (12598 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -750,16 +751,19 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/ci_status.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
       "Bash(python3 gauntlet/tools/risk_map.py:*)",
+      "Bash(python3 gauntlet/tools/ci_status.py:*)",
       "Bash(python3 gauntlet/tools/docs_registry.py:*)",
       "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
       "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
       "Bash(python3 -B gauntlet/tools/risk_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/ci_status.py:*)",
       "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
@@ -3969,6 +3973,17 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
+- **CI не запустился (`gauntlet/tools/ci_status.py`)**: `python3 gauntlet/tools/ci_status.py --pr <n>` читает через
+  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs`, аннотации заданий и `actions/runs`) и
+  печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Коды выхода:
+  `0` — `passed`, `1` — `failed`, `3` — `not-started`, `4` — `pending`, `2` — ошибка аргументов, отсутствия `gh` или
+  API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
+  (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
+  `pending` → `not-started` → `passed`. В `daily` (Claude Code и `agy`) при `failed` исполнитель чинит причину в той же
+  ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально
+  (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet`), вписывает строки
+  его вывода и строку `ci_status.py` в раздел «Гейты» описания PR и заканчивает работу. Хуки `Stop` не меняются и
+  продолжают держать `gauntletFast`.
 - **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
   инструмента записи уже самим символом: вместо шести знаков `\u00A0` в файл попадает U+00A0. В таком тексте
   невидимый или спорный символ называй кодом (`U+00A0`). Если в файле нужен сам символ или его escape-запись —
@@ -4263,7 +4278,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ===== BEGIN FILE gauntlet/RULES.md =====
 # Правила работы в репозитории
 
-Файл читается в каждой сессии. Его меняет только владелец; проектные строки заполняются при установке.
+Читается в каждой сессии; меняет только владелец, проектные строки — при установке.
 
 ## 1. Проект
 
@@ -4277,13 +4292,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 Задача готова, когда выполнено всё:
 1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты
    рисков — по разделу «Классы риска».
-2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
-   `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
-   дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
-3. Ветка запушена, PR открыт с описанием по `gauntlet/templates/pr-body.md`.
-4. CI `gauntlet` на PR зелёный. Красный — чини в той же ветке.
+2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в `gauntlet.properties`) —
+   из каталога каждой изменённой сборки. Долгий прогон — в фоне, жди уведомления; без `sleep` и `tail -F`.
+3. Ветка запушена, PR по `gauntlet/templates/pr-body.md`.
+4. CI `gauntlet` на PR (`ci_status.py`): `passed`; `failed` — чини в ветке; `not-started` — локальный `gauntlet`
+   (`REFERENCE.md`, «CI не запустился»).
 
-PR не мержи: мерж — решение владельца.
+PR не мержи — решает владелец.
 
 ## 3. Жёсткие правила
 
@@ -7183,8 +7198,9 @@ hooks:
    Без них отчёт — «не проверено».
 4. **Перед PR и CI:** после зелёного `gauntletFast` выполни
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
-   После открытия PR дождись итога CI (`gh pr checks --watch`); красное чини в той же ветке и сессии, снова
-   `gauntletFast` (и `mutationGate` при правке логики), push и ожидание CI.
+   После открытия PR дождись CI (`gh pr checks --watch`) и проверь `python3 gauntlet/tools/ci_status.py --pr <n>`:
+   `failed` — чини в ветке (`gauntletFast`, `mutationGate`, push); `not-started` — локальный
+   `stop_gate.py --run-logged gauntlet`, его строки и `ci_status.py` в «Гейты» PR и завершай (`REFERENCE.md`).
 5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`, со строкой метрики
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
@@ -7407,18 +7423,21 @@ hooks:
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/ci_status.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 gauntlet/tools/prose_check.py)",
       "command(python3 gauntlet/tools/symbol_map.py)",
       "command(python3 gauntlet/tools/risk_map.py)",
+      "command(python3 gauntlet/tools/ci_status.py)",
       "command(python3 gauntlet/tools/docs_registry.py)",
       "command(python3 gauntlet/tools/report_check.py)",
       "command(python3 -B gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 -B gauntlet/tools/prose_check.py)",
       "command(python3 -B gauntlet/tools/symbol_map.py)",
       "command(python3 -B gauntlet/tools/risk_map.py)",
+      "command(python3 -B gauntlet/tools/ci_status.py)",
       "command(python3 -B gauntlet/tools/docs_registry.py)",
       "command(python3 -B gauntlet/tools/report_check.py)"
     ],
@@ -27060,7 +27079,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/risks.md \
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
                 gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
                 gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS \
@@ -27717,7 +27736,7 @@ else
   printf '@gauntlet/RULES.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -31185,7 +31204,7 @@ public class CucumberSpringConfiguration {
 ## Гейты
 
 - Локально: `./gradlew gauntletFast` (в `agy` также `mutationGate`) — <зелёный / красный>, <время>, коммит `<sha>`.
-- CI `gauntlet`: <ссылка на прогон> — <результат>.
+- CI `gauntlet`: <ссылка на прогон> — <результат> (при `not-started` — вывод `ci_status.py --pr <n>` и строки локального `stop_gate.py --run-logged gauntlet`).
 
 ## Риски
 
@@ -35230,6 +35249,291 @@ public class TestCensus {
 }
 
 ===== END FILE gauntlet/tools/TestCensus.java =====
+
+===== BEGIN FILE gauntlet/tools/ci_status.py =====
+#!/usr/bin/env python3
+"""Classifies CI checks on a pull request's head commit via `gh api`.
+
+Usage:
+    python3 gauntlet/tools/ci_status.py --pr <number> [--repo <owner/repo>]
+
+Prints one line per check on the PR head commit and a final summary line:
+    ci_status: passed | failed | not-started | pending
+
+Exit codes distinguish all four outcomes (plus 2 for CLI/API errors):
+    0  passed       all checks completed successfully (or skipped optional jobs)
+    1  failed       at least one check failed for a real code/gate reason
+    3  not-started  no check failed or pending, and at least one did not start
+                    (Actions billing/spending limit/minutes or startup_failure)
+    4  pending      no check failed, and checks are still running or not created yet
+    2  error        invalid arguments, missing `gh`, or GitHub API failure
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+EXIT_CODES = {"passed": 0, "failed": 1, "not-started": 3, "pending": 4}
+PASS_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
+FAIL_CONCLUSIONS = frozenset({"failure", "timed_out", "cancelled", "action_required", "stale"})
+PENDING_STATUSES = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
+
+# Matches GitHub Actions infrastructure/billing messages that prevent jobs from starting,
+# without matching ordinary test failures that mention domain words like "billing" or "payment".
+NOT_STARTED_ANNOTATION_RE = re.compile(
+    r"(?:"
+    r"job was not started because|"
+    r"recent account payments have failed|"
+    r"spending limit (?:needs to be increased|has been reached|exceeded|for actions)|"
+    r"check the ['\"]?billing\s*&\s*plans['\"]? section|"
+    r"actions(?:\s+and\s+packages)?\s+(?:spending\s+limit|minutes\s+(?:limit|quota)|billing)|"
+    r"monthly\s+(?:included\s+)?(?:actions\s+)?minutes\s+(?:limit|have\s+been\s+(?:used|exhausted|exceeded))|"
+    r"account(?:'s)?\s+(?:actions\s+)?(?:spending\s+limit|minutes\s+limit|billing\s+(?:is\s+)?locked|payments\s+have\s+failed)|"
+    r"unable to start.*(?:spending limit|billing|account payments|minutes limit)|"
+    r"restricts\s+`?pull_request_target`?\s+on\s+public\s+repositories"
+    r")",
+    re.I,
+)
+
+KIT_STARTUP_HINT = (
+    "startup_failure - GitHub restricts pull_request_target on public repositories by default; "
+    "configure an Actions policy for .github/workflows/gauntlet-kit.yml (see gauntlet/INSTALL.md)"
+)
+
+
+class ApiError(RuntimeError):
+    """Raised when `gh` cannot be invoked or returns a non-zero exit code / invalid JSON."""
+
+
+def parse_json_stream(text):
+    """Parses one or more concatenated JSON values (the format `gh api --paginate` emits)."""
+    decoder = json.JSONDecoder()
+    items = []
+    idx = 0
+    length = len(text)
+    while idx < length:
+        while idx < length and text[idx].isspace():
+            idx += 1
+        if idx >= length:
+            break
+        obj, end = decoder.raw_decode(text, idx)
+        items.append(obj)
+        idx = end
+    return items
+
+
+def run_gh(args):
+    """Runs `gh` with the given arguments and returns stdout text, raising ApiError on failure."""
+    if shutil.which("gh") is None:
+        raise ApiError("gh CLI not found on PATH")
+    proc = subprocess.run(["gh"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise ApiError(f"gh {' '.join(args)} failed (exit {proc.returncode}): {detail}")
+    return proc.stdout
+
+
+def gh_api_json(endpoint, paginate=False):
+    """Calls `gh api` and returns a list of decoded JSON documents."""
+    args = ["api"]
+    if paginate:
+        args.append("--paginate")
+    args.append(endpoint)
+    raw = run_gh(args)
+    try:
+        docs = parse_json_stream(raw)
+    except ValueError as exc:
+        raise ApiError(f"invalid JSON from gh api {endpoint}: {exc}")
+    if not docs:
+        raise ApiError(f"empty JSON response from gh api {endpoint}")
+    return docs
+
+
+def resolve_repo(explicit):
+    """Returns `owner/repo` from --repo, `gh repo view`, or origin remote URL."""
+    if explicit:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", explicit):
+            raise ApiError(f"invalid --repo '{explicit}' (expected owner/repo)")
+        return explicit
+    out = run_gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", out):
+        raise ApiError(f"could not determine owner/repo from gh repo view: {out!r}")
+    return out
+
+
+def collect_paged_list(docs, key):
+    """Flattens a list field across paginated JSON objects (or bare JSON arrays)."""
+    rows = []
+    for doc in docs:
+        if isinstance(doc, dict) and isinstance(doc.get(key), list):
+            rows.extend(doc[key])
+        elif isinstance(doc, list):
+            rows.extend(doc)
+    return rows
+
+
+def latest_by_key(items, key_fn):
+    """Keeps the item with the highest numeric id (or last occurrence) for each key."""
+    best = {}
+    for idx, item in enumerate(items):
+        key = key_fn(item)
+        item_id = item.get("id")
+        rank = (int(item_id), idx) if isinstance(item_id, int) else (-1, idx)
+        if key not in best or rank > best[key][0]:
+            best[key] = (rank, item)
+    return [pair[1] for pair in best.values()]
+
+
+def is_kit_workflow(run):
+    """True when a workflow run belongs to the kit's pull_request_target workflow."""
+    path = (run.get("path") or "").strip()
+    name = (run.get("name") or "").strip()
+    event = (run.get("event") or "").strip()
+    return path.endswith("gauntlet-kit.yml") or name == "gauntlet kit" or event == "pull_request_target"
+
+
+def not_started_reason(annotations, output):
+    """Returns the verbatim billing/limit/policy message if one prevented the job from starting, else None."""
+    for ann in annotations or ():
+        msg = (ann.get("message") or "").strip()
+        if msg and NOT_STARTED_ANNOTATION_RE.search(msg):
+            return msg
+    for field in ("summary", "title"):
+        text = ((output or {}).get(field) or "").strip()
+        if text and NOT_STARTED_ANNOTATION_RE.search(text):
+            return text
+    return None
+
+
+def first_failure_detail(annotations, output):
+    """Returns a concise failure annotation or output title for a failed check run."""
+    for ann in annotations or ():
+        msg = (ann.get("message") or "").strip()
+        if msg:
+            return msg
+    for field in ("title", "summary"):
+        text = ((output or {}).get(field) or "").strip()
+        if text:
+            return text.splitlines()[0].strip()
+    return ""
+
+
+def classify_entries(check_runs, workflow_runs, annotations_by_id):
+    """Classifies latest check runs and startup_failure/pending workflow runs into entries and aggregate verdict."""
+    entries = []
+    latest_checks = latest_by_key(check_runs, lambda c: c.get("name") or str(c.get("id") or ""))
+    suite_ids_with_checks = {
+        (c.get("check_suite") or {}).get("id")
+        for c in latest_checks
+        if isinstance(c.get("check_suite"), dict) and c["check_suite"].get("id") is not None
+    }
+    for check in sorted(latest_checks, key=lambda c: (c.get("name") or "", c.get("id") or 0)):
+        name = check.get("name") or "(unnamed check)"
+        status = (check.get("status") or "").lower()
+        conclusion = (check.get("conclusion") or "").lower()
+        anns = annotations_by_id.get(check.get("id"), [])
+        output = check.get("output") or {}
+        if status != "completed":
+            entries.append({"name": name, "state": "pending", "detail": status or "pending"})
+        elif conclusion == "startup_failure":
+            reason = not_started_reason(anns, output) or "startup_failure"
+            entries.append({"name": name, "state": "not-started", "detail": reason})
+        elif conclusion in PASS_CONCLUSIONS:
+            entries.append({"name": name, "state": "passed", "detail": conclusion})
+        else:
+            reason = not_started_reason(anns, output)
+            if reason is not None:
+                entries.append({"name": name, "state": "not-started", "detail": reason})
+            else:
+                detail = first_failure_detail(anns, output)
+                entries.append({"name": name, "state": "failed", "detail": f"{conclusion}: {detail}" if detail else (conclusion or "failed")})
+
+    latest_runs = latest_by_key(
+        workflow_runs,
+        lambda r: r.get("workflow_id") or r.get("path") or r.get("name") or str(r.get("id") or ""),
+    )
+    for run in sorted(latest_runs, key=lambda r: (r.get("name") or "", r.get("id") or 0)):
+        name = run.get("name") or run.get("path") or "(unnamed workflow)"
+        status = (run.get("status") or "").lower()
+        conclusion = (run.get("conclusion") or "").lower()
+        suite_id = run.get("check_suite_id")
+        if conclusion == "startup_failure":
+            if not any(e["name"] == name and e["state"] == "not-started" for e in entries):
+                detail = KIT_STARTUP_HINT if is_kit_workflow(run) else "startup_failure"
+                entries.append({"name": name, "state": "not-started", "detail": detail})
+        elif status in PENDING_STATUSES and (suite_id is None or suite_id not in suite_ids_with_checks):
+            entries.append({"name": name, "state": "pending", "detail": status})
+        elif status == "completed" and conclusion in FAIL_CONCLUSIONS and (suite_id is None or suite_id not in suite_ids_with_checks) and not latest_checks:
+            entries.append({"name": name, "state": "failed", "detail": conclusion})
+
+    states = {e["state"] for e in entries}
+    if not entries:
+        verdict = "pending"
+    elif "failed" in states:
+        verdict = "failed"
+    elif "pending" in states:
+        verdict = "pending"
+    elif "not-started" in states:
+        verdict = "not-started"
+    else:
+        verdict = "passed"
+    return entries, verdict
+
+
+def fetch_pr_ci(repo, pr_number):
+    """Fetches PR head SHA, check runs, annotations for non-passing checks, and workflow runs."""
+    pr_doc = gh_api_json(f"repos/{repo}/pulls/{pr_number}")[0]
+    head_sha = ((pr_doc.get("head") or {}).get("sha") or "").strip()
+    if not head_sha:
+        raise ApiError(f"PR #{pr_number} in {repo} returned no head.sha")
+    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs", paginate=True)
+    check_runs = collect_paged_list(check_docs, "check_runs")
+    run_docs = gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True)
+    workflow_runs = collect_paged_list(run_docs, "workflow_runs")
+    latest_checks = latest_by_key(check_runs, lambda c: c.get("name") or str(c.get("id") or ""))
+    annotations_by_id = {}
+    for check in latest_checks:
+        cid = check.get("id")
+        status = (check.get("status") or "").lower()
+        conclusion = (check.get("conclusion") or "").lower()
+        count = ((check.get("output") or {}).get("annotations_count") or 0)
+        if cid is not None and status == "completed" and conclusion not in PASS_CONCLUSIONS and count > 0:
+            ann_docs = gh_api_json(f"repos/{repo}/check-runs/{cid}/annotations", paginate=True)
+            annotations_by_id[cid] = collect_paged_list(ann_docs, "annotations")
+    return head_sha, check_runs, workflow_runs, annotations_by_id
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Classify CI checks on a PR head commit via gh api.")
+    ap.add_argument("--pr", required=True, type=int, help="Pull request number.")
+    ap.add_argument("--repo", help="GitHub repository in owner/repo form (default: current gh repo).")
+    args = ap.parse_args(argv)
+    if args.pr < 1:
+        sys.stderr.write(f"ci_status: --pr must be a positive integer, got {args.pr}\n")
+        return 2
+    try:
+        repo = resolve_repo(args.repo)
+        head_sha, check_runs, workflow_runs, annotations_by_id = fetch_pr_ci(repo, args.pr)
+    except ApiError as exc:
+        sys.stderr.write(f"ci_status: {exc}\n")
+        return 2
+    entries, verdict = classify_entries(check_runs, workflow_runs, annotations_by_id)
+    print(f"PR #{args.pr} ({repo} @ {head_sha[:12]}):")
+    if not entries:
+        print("  (no checks or workflow runs reported yet)")
+    for entry in entries:
+        detail = f" ({entry['detail']})" if entry.get("detail") else ""
+        print(f"  {entry['name']}: {entry['state']}{detail}")
+    print(f"ci_status: {verdict}")
+    return EXIT_CODES[verdict]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/ci_status.py =====
 
 ===== BEGIN FILE gauntlet/tools/docs_registry.py =====
 #!/usr/bin/env python3

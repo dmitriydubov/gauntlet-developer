@@ -3,6 +3,37 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.2.1 — 2026-12-11
+
+Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 3): работа CI в бесплатных лимитах GitHub Actions и
+правки по замеру `exp4b`.
+
+### Что изменилось
+
+- **Состояние «CI не запустился» (`gauntlet/tools/ci_status.py`, `gauntlet/RULES.md`, `gauntlet/adapters/antigravity/project/GEMINI.md`,
+  `gauntlet/templates/pr-body.md`, `gauntlet/REFERENCE.md`, `.claude/settings.json`,
+  `gauntlet/adapters/antigravity/settings.permissions.json`, `gauntlet/install.sh`; контракт, п. 1, раздел 3):** до
+  правок незапущенные задания из-за биллинга/минут или `startup_failure` выглядели как красный CI, и `daily` не мог
+  завершить задачу. Добавлен инструмент `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который
+  читает проверки, их аннотации и workflow-прогоны головы PR и различает `passed` (0), `failed` (1), `not-started` (3,
+  дословная причина биллинга/лимита/минут или `startup_failure`) и `pending` (4; ошибка вызова/API — 2), со старшинством
+  смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 767 ≤ 5 787 символов),
+  `project/GEMINI.md` (7 871 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1), `install.sh`
+  (`required` и `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.2.0), байт | Стало (5.2.1), байт |
+|---|---:|---:|
+| `.claude/settings.json` | 4533 | 4735 |
+| `gauntlet/REFERENCE.md` | 81415 | 83066 |
+| `gauntlet/RULES.md` | 9172 | 9082 |
+| `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
+| `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
+| `gauntlet/install.sh` | 36604 | 36660 |
+| `gauntlet/templates/pr-body.md` | 2109 | 2245 |
+| `gauntlet/tools/ci_status.py` | — | 12598 |
+
 ## Ревизия 5.2.0 — 2026-12-10
 
 Правки по контракту `docs/drafts/kit-5.2.0/contract.md` (редакция 5): облегчённый режим `daily` адаптера Google

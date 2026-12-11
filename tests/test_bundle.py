@@ -36,7 +36,8 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 113)
+        self.assertEqual(len(self.manifest), 114)
+        self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
         # the owner's baseline of the old code (contract 16.1)
@@ -600,6 +601,30 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual(len(symbol), 3, symbol)
         self.assertEqual([rule for rule in allow if "gauntlet/tools/risk_map.py" in rule],
                          [rule.replace("symbol_map.py", "risk_map.py") for rule in symbol])
+
+    def test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions(self):
+        # 5.2.1, contract item 1 (section 3): ci_status.py allowed like symbol_map.py, RULES.md <= 5787 (exp4b <= 6000),
+        # pr-body.md <= 50 lines, REFERENCE.md section 1 documents not-started and local gauntlet fallback.
+        allow = json.loads(kit.read(self.files[".claude/settings.json"]))["permissions"]["allow"]
+        symbol = [rule for rule in allow if "gauntlet/tools/symbol_map.py" in rule]
+        self.assertEqual([rule for rule in allow if "gauntlet/tools/ci_status.py" in rule],
+                         [rule.replace("symbol_map.py", "ci_status.py") for rule in symbol])
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        self.assertLessEqual(len(rules), 5787, f"RULES.md template grew to {len(rules)} chars")
+        # exp4b filled RULES.md adds 167 chars over the 5787-char template -> must fit 6000
+        self.assertLessEqual(len(rules) + 167, 6000)
+        done = re.sub(r"\s+", " ", rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "REFERENCE.md"):
+            self.assertIn(needle, done)
+        body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        self.assertLessEqual(len(body.splitlines()), 50)
+        gates = body.split("## Гейты\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("not-started", "ci_status.py", "stop_gate.py --run-logged gauntlet"):
+            self.assertIn(needle, gates)
+        sec1 = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("ci_status.py --pr", "passed", "failed", "not-started", "pending",
+                       'stop_gate.py" --run-logged gauntlet'):
+            self.assertIn(needle, sec1)
 
     def test_the_gates_table_of_the_process_names_the_risk_gates(self):
         # contract 16.3: riskCensus and riskProbes in the gates table of gauntlet/PROCESS.md, last in gauntletFast as in

@@ -6090,6 +6090,15 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution`,
   `test_5_2_1_nightly_skip_weekly_sunday_parity_and_timeouts` в `tests/test_ci_workflow.py` и
   `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
+- **5.2.1.15. Агрегация workflow-прогонов, двойное чтение и проброс `ApiError` в `ci_status.py` (ревью PR #38
+  раунда 2, п. 13.3: Astra 2, 3, 6).** (1) `select_workflow_runs()` не схлопывает прогоны между разными событиями
+  (`workflow_run_key = (wf, event)`) и никогда не заменяет активный (`status != completed`) прогон более новым
+  завершённым. (2) Завершённый прогон с `failure`/`cancelled`/`timed_out` даёт `failed`, если та же `check_suite`
+  не дала уже `failed` или подтверждённый `not-started` — успешные проверки той же (`plan: success`) или чужой
+  suite его не скрывают. (3) `fetch_pr_ci()` читает `actions/runs` до `check-runs` и повторно после проверок/аннотаций/
+  шагов; при изменении снимка `workflow_runs_snapshot` возвращается `pending` (код `4`) с причиной «состояние
+  изменилось во время чтения». (4) Ошибка `gh api` при чтении `actions/jobs/{id}` больше не глушится, а пробрасывает
+  `ApiError` с кодом выхода `2`. Тесты — `test_13_3_*` в `tests/test_ci_status.py` (15 тестов).
 
 
 

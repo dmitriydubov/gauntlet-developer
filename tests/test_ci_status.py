@@ -15,10 +15,17 @@ REAL_BILLING_MSG = (
 
 
 def write_gh_stub(root, routes, fail_on=None):
-    """Creates a stub `gh` CLI serving canned JSON responses keyed by API endpoint or `repo view`."""
+    """Creates a stub `gh` CLI serving canned JSON responses keyed by API endpoint or `repo view`.
+    A route value of `{"sequence": [resp1, resp2, ...]}` returns successive entries on repeated calls."""
     routes_file = os.path.join(root, "routes.json")
+    seq_file = os.path.join(root, "seq.json")
+    order_file = os.path.join(root, "order.json")
     with open(routes_file, "w", encoding="utf-8") as f:
         json.dump({"routes": routes, "fail_on": fail_on or []}, f)
+    with open(seq_file, "w", encoding="utf-8") as f:
+        json.dump({}, f)
+    with open(order_file, "w", encoding="utf-8") as f:
+        json.dump([], f)
     bin_dir = os.path.join(root, "bin")
     os.makedirs(bin_dir, exist_ok=True)
     stub = os.path.join(bin_dir, "gh")
@@ -37,6 +44,10 @@ if args[:2] == ["repo", "view"]:
     sys.exit(0)
 if args and args[0] == "api":
     endpoint = next((a for a in reversed(args[1:]) if not a.startswith("-")), "")
+    order = json.load(open({order_file!r}, encoding="utf-8"))
+    order.append(endpoint)
+    with open({order_file!r}, "w", encoding="utf-8") as f:
+        json.dump(order, f)
     if endpoint in fail_on:
         sys.stderr.write(f"HTTP 500 on {{endpoint}}\\n")
         sys.exit(1)
@@ -44,6 +55,14 @@ if args and args[0] == "api":
         sys.stderr.write(f"unexpected endpoint: {{endpoint}}\\n")
         sys.exit(1)
     resp = routes[endpoint]
+    if isinstance(resp, dict) and isinstance(resp.get("sequence"), list):
+        seq = json.load(open({seq_file!r}, encoding="utf-8"))
+        idx = seq.get(endpoint, 0)
+        seq[endpoint] = idx + 1
+        with open({seq_file!r}, "w", encoding="utf-8") as f:
+            json.dump(seq, f)
+        items = resp["sequence"]
+        resp = items[idx] if idx < len(items) else items[-1]
     if isinstance(resp, str):
         sys.stdout.write(resp)
     else:
@@ -358,6 +377,118 @@ class CiStatusTests(unittest.TestCase):
         self.assertNotIn("gauntlet-kit.yml", r.out)
         self.assertNotIn("INSTALL.md", r.out)
         self.assertIn("ci_status: not-started", r.out)
+
+    def test_13_3_failed_or_cancelled_workflow_not_hidden_by_passing_plan_in_same_suite(self):
+        # 13.3 (Astra R2 #2): passing `plan` in suite 700 must NOT hide completed cancelled/failure/timed_out workflow
+        plan_ok = [
+            {"id": 701, "name": "plan", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 700}, "output": {"annotations_count": 0}},
+        ]
+        for conclusion in ("cancelled", "failure", "timed_out"):
+            with self.subTest(conclusion=conclusion):
+                runs = [
+                    {"id": 7000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+                     "event": "pull_request", "status": "completed", "conclusion": conclusion, "check_suite_id": 700},
+                ]
+                r = self.run_cli(self.base_routes(check_runs=plan_ok, runs=runs))
+                self.assertEqual(r.code, 1, r)
+                self.assertIn(f"gauntlet: failed ({conclusion})", r.out)
+                self.assertIn("ci_status: failed", r.out)
+
+        # Confirmed billing not-started in the same suite explains the workflow's failure -> stays not-started (3)
+        checks_bill = plan_ok + [
+            {"id": 702, "name": "gauntlet (.)", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 700}, "output": {"annotations_count": 1}},
+        ]
+        anns = {702: [{"path": ".github", "annotation_level": "failure", "message": REAL_BILLING_MSG}]}
+        jobs = {702: {"id": 702, "status": "completed", "conclusion": "failure", "steps": []}}
+        runs_bill = [
+            {"id": 7000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "failure", "check_suite_id": 700},
+        ]
+        rb = self.run_cli(self.base_routes(check_runs=checks_bill, runs=runs_bill, annotations=anns, jobs=jobs))
+        self.assertEqual(rb.code, 3, rb)
+        self.assertIn("ci_status: not-started", rb.out)
+
+    def test_13_3_active_run_never_replaced_and_events_not_collapsed(self):
+        # 13.3 (Astra R2 #3): in_progress pull_request run + newer completed workflow_dispatch of same workflow -> pending (4)
+        checks_wd = [
+            {"id": 201, "name": "gauntlet", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 200}, "output": {"annotations_count": 0}},
+        ]
+        runs_cross = [
+            {"id": 100, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "in_progress", "conclusion": None, "check_suite_id": 100},
+            {"id": 200, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "workflow_dispatch", "status": "completed", "conclusion": "success", "check_suite_id": 200},
+        ]
+        r = self.run_cli(self.base_routes(check_runs=checks_wd, runs=runs_cross))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("ci_status: pending", r.out)
+
+        # Active run on the SAME event is never replaced by a newer completed run either -> pending (4)
+        runs_same_ev_active = [
+            {"id": 100, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "in_progress", "conclusion": None, "check_suite_id": 100},
+            {"id": 200, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "success", "check_suite_id": 200},
+        ]
+        r_same = self.run_cli(self.base_routes(check_runs=checks_wd, runs=runs_same_ev_active))
+        self.assertEqual(r_same.code, 4, r_same)
+        self.assertIn("ci_status: pending", r_same.out)
+
+        # Completed failure on pull_request is NOT replaced by newer completed success on workflow_dispatch -> failed (1)
+        runs_cross_fail = [
+            {"id": 100, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "failure", "check_suite_id": 100},
+            {"id": 200, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "workflow_dispatch", "status": "completed", "conclusion": "success", "check_suite_id": 200},
+        ]
+        r_fail = self.run_cli(self.base_routes(check_runs=checks_wd, runs=runs_cross_fail))
+        self.assertEqual(r_fail.code, 1, r_fail)
+        self.assertIn("ci_status: failed", r_fail.out)
+
+    def test_13_3_reread_workflow_runs_detects_change_and_actions_jobs_error_exits_2(self):
+        # 13.3: workflow runs are read before check-runs and again after; state change -> pending (4) with reason
+        sha = "abcdef1234567890"
+        checks = [
+            {"id": 301, "name": "plan", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 300}, "output": {"annotations_count": 0}},
+        ]
+        run_before = {"total_count": 1, "workflow_runs": [
+            {"id": 3000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "in_progress", "conclusion": None, "check_suite_id": 300},
+        ]}
+        run_after = {"total_count": 1, "workflow_runs": [
+            {"id": 3000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "success", "check_suite_id": 300},
+        ]}
+        routes = self.base_routes(sha=sha, check_runs=checks)
+        runs_ep = f"repos/owner/repo/actions/runs?head_sha={sha}"
+        checks_ep = f"repos/owner/repo/commits/{sha}/check-runs"
+        routes[runs_ep] = {"sequence": [run_before, run_after]}
+        r = self.run_cli(routes)
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("состояние изменилось во время чтения", r.out)
+        self.assertIn("ci_status: pending", r.out)
+        order = json.loads(kit.read(os.path.join(self.tmp.name, "order.json")))
+        run_indices = [i for i, ep in enumerate(order) if ep == runs_ep]
+        check_idx = order.index(checks_ep)
+        self.assertEqual(len(run_indices), 2, order)
+        self.assertLess(run_indices[0], check_idx, order)
+        self.assertGreater(run_indices[1], check_idx, order)
+
+        # 13.3 (Astra R2 #6): HTTP 500 on actions/jobs/{cid} propagates ApiError -> exit code 2, NOT failed (1)
+        checks_bill = [
+            {"id": 801, "name": "gauntlet (.)", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 800}, "output": {"annotations_count": 1}},
+        ]
+        anns = {801: [{"path": ".github", "annotation_level": "failure", "message": REAL_BILLING_MSG}]}
+        r_err = self.run_cli(self.base_routes(check_runs=checks_bill, annotations=anns),
+                             fail_on=["repos/owner/repo/actions/jobs/801"])
+        self.assertEqual(r_err.code, 2, r_err)
+        self.assertIn("actions/jobs/801", r_err.out)
+        self.assertNotIn("ci_status: failed", r_err.out)
 
 
 if __name__ == "__main__":

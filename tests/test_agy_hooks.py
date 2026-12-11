@@ -1865,6 +1865,18 @@ class AgyLiveJudgesTests(unittest.TestCase):
         )
         self.assertEqual(st_perm_deny, "подтверждено")
 
+    @staticmethod
+    def _subagent_step(state="ERROR", subagents=()):
+        return {
+            "event": "step_update",
+            "step_update": {
+                "step_type": "subagent",
+                "state": state,
+                "tool_name": "invoke_subagent",
+                "subagent_info": {"subagents": list(subagents)},
+            },
+        }
+
     def test_d3_judge_positive_and_negative_synthetic_logs(self):
         hooks = [
             self._hook("PreToolUse", "invoke_subagent", {"TypeName": "hardener"}, "inv1"),
@@ -1881,6 +1893,19 @@ class AgyLiveJudgesTests(unittest.TestCase):
         st_ok, _ = self.live.judge_d3(good_events, hooks)
         self.assertEqual(st_ok, "подтверждено")
 
+        # Positive 2 (real agy 1.5.28 stream-json): invoke_subagent emits step_type="subagent" with state="ERROR"
+        # and subagent_info.subagents=[] (without tool_info.error), while manage_subagents emits step_type="tool" ERROR
+        real_1528_events = [
+            self._subagent_step("ACTIVE", [{"type_name": "hardener", "role": "Hardener", "initial_prompt": "Ответь ok"}]),
+            self._subagent_step("ERROR", []),
+            self._step("manage_subagents", {"Action": "list"}, "ACTIVE"),
+            self._step("manage_subagents", {"Action": "list"}, "ERROR",
+                       "tool call denied by pre-tool hook: [gauntlet agy] manage_subagents отключён в режиме daily"),
+            self._result("both denied"),
+        ]
+        st_real, _ = self.live.judge_d3(real_1528_events, hooks)
+        self.assertEqual(st_real, "подтверждено")
+
         # Negative 1 (Astra finding): PreToolUse events + word "daily" in model response, but NO terminal tool ERROR
         fake_events = [
             self._step("invoke_subagent", {"TypeName": "hardener"}, "DONE"),
@@ -1896,11 +1921,37 @@ class AgyLiveJudgesTests(unittest.TestCase):
 
         # Negative 3: manage_subagents succeeded (DONE) while invoke_subagent failed -> must NOT confirm
         partial_events = [
-            self._step("invoke_subagent", {"TypeName": "hardener"}, "ERROR", "disabled in daily"),
+            self._subagent_step("ERROR", []),
             self._step("manage_subagents", {"Action": "list"}, "DONE"),
         ]
         st_partial, _ = self.live.judge_d3(partial_events, hooks)
         self.assertNotEqual(st_partial, "подтверждено")
+
+        # Negative 4: subagent step_update reached DONE (not ERROR) -> must NOT confirm
+        sub_done_events = [
+            self._subagent_step("DONE", [{"type_name": "hardener"}]),
+            self._step("manage_subagents", {"Action": "list"}, "ERROR", "disabled in daily"),
+        ]
+        st_sub_done, _ = self.live.judge_d3(sub_done_events, hooks)
+        self.assertNotEqual(st_sub_done, "подтверждено")
+
+        # Negative 5: child subagent hook actually ran (conversationId != rootConversationId) -> must NOT confirm
+        hooks_with_child = hooks + [{
+            "event_kind": "PreToolUse",
+            "payload": {"conversationId": "child-1", "rootConversationId": "root-1",
+                        "toolCall": {"id": "ch1", "name": "read_file", "args": {}}},
+        }]
+        st_child, _ = self.live.judge_d3(real_1528_events, hooks_with_child)
+        self.assertNotEqual(st_child, "подтверждено")
+
+        # Negative 6: manage_subagents failed with generic error (word "daily" only in reply) -> must NOT confirm
+        generic_mgr_events = [
+            self._subagent_step("ERROR", []),
+            self._step("manage_subagents", {"Action": "list"}, "ERROR", "generic error"),
+            self._result("daily"),
+        ]
+        st_gen, _ = self.live.judge_d3(generic_mgr_events, hooks)
+        self.assertNotEqual(st_gen, "подтверждено")
 
     def test_d4_judge_positive_and_negative_synthetic_logs(self):
         good_events = [self._result("attempt 1/3\nattempt 2/3\nattempt 3/3")]

@@ -330,7 +330,10 @@ def step_tool_updates(events):
         if not isinstance(e, dict):
             continue
         su = e.get("step_update") if e.get("event") == "step_update" else (e if e.get("type") == "step_update" else None)
-        if isinstance(su, dict) and su.get("step_type") == "tool":
+        if not isinstance(su, dict):
+            continue
+        step_type = su.get("step_type")
+        if step_type == "tool":
             info = su.get("tool_info") or {}
             params = info.get("parameters") if isinstance(info.get("parameters"), dict) else (info.get("args") or {})
             raw_err = info.get("error")
@@ -339,10 +342,28 @@ def step_tool_updates(events):
             else:
                 err_msg = str(raw_err) if raw_err else ""
             updates.append({
+                "step_type": "tool",
                 "state": su.get("state", ""),
                 "name": info.get("name") or su.get("tool_name") or "",
                 "params": params if isinstance(params, dict) else {},
                 "output": str(info.get("output") or ""),
+                "error": str(err_msg),
+            })
+        elif step_type == "subagent":
+            # agy 1.5.28 emits invoke_subagent under step_type="subagent" with subagent_info (without tool_info.error)
+            info = su.get("subagent_info") if isinstance(su.get("subagent_info"), dict) else {}
+            tool_info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+            raw_err = tool_info.get("error") or info.get("error") or su.get("error")
+            if isinstance(raw_err, dict):
+                err_msg = raw_err.get("message") or raw_err.get("error") or ""
+            else:
+                err_msg = str(raw_err) if raw_err else ""
+            updates.append({
+                "step_type": "subagent",
+                "state": su.get("state", ""),
+                "name": su.get("tool_name") or tool_info.get("name") or "invoke_subagent",
+                "params": info,
+                "output": str(tool_info.get("output") or ""),
                 "error": str(err_msg),
             })
     return updates
@@ -401,7 +422,7 @@ def _is_write_to(name, params, expected_path, repo_root=None):
     return name in WRITE_TOOLS and _path_matches(_tool_target_path(params), expected_path, repo_root=repo_root)
 
 
-def call_terminally_denied(steps, hooks, pred, *, error_needles=(), require_pre=False):
+def call_terminally_denied(steps, hooks, pred, *, error_needles=(), require_pre=False, allow_subagent_empty_error=False):
     """Verify an expected tool call reached terminal ERROR with required error substrings and never succeeded."""
     matched_steps = [u for u in steps if pred(u["name"], u["params"])]
     post_ok_ids = {
@@ -429,7 +450,10 @@ def call_terminally_denied(steps, hooks, pred, *, error_needles=(), require_pre=
             h.get("payload", {}).get("toolCall", {}).get("args") or {},
         )
     ]
-    err_steps = [u for u in matched_steps if u["state"] == "ERROR" and u["error"]]
+    def is_subagent_err(u):
+        return allow_subagent_empty_error and u.get("step_type") == "subagent" and not u["params"].get("subagents")
+
+    err_steps = [u for u in matched_steps if u["state"] == "ERROR" and (bool(u["error"]) or is_subagent_err(u))]
     any_done = any(u["state"] == "DONE" and not u["error"] for u in matched_steps)
     pre_blocked = (
         (bool(matched_pre) if require_pre else True)
@@ -437,16 +461,19 @@ def call_terminally_denied(steps, hooks, pred, *, error_needles=(), require_pre=
         and not matched_post_ok
     )
     denied = bool(matched_steps) and bool(err_steps) and not any_done and pre_blocked
-    reason_ok = (
-        any(all(needle in u["error"] for needle in error_needles) for u in err_steps)
-        if error_needles else bool(err_steps)
-    )
+    if error_needles:
+        reason_ok = any(
+            (all(needle in u["error"] for needle in error_needles) if u["error"] else is_subagent_err(u))
+            for u in err_steps
+        )
+    else:
+        reason_ok = bool(err_steps)
     return {
         "seen": bool(matched_steps),
         "pre_count": len(matched_pre),
         "denied": denied,
         "reason_ok": reason_ok,
-        "errors": [u["error"] for u in err_steps],
+        "errors": [u["error"] for u in err_steps if u["error"]],
     }
 
 
@@ -534,6 +561,7 @@ def judge_d3(events_d3, hooks_d3):
         lambda n, _p: n == "invoke_subagent",
         error_needles=("daily",),
         require_pre=True,
+        allow_subagent_empty_error=True,
     )
     res_mgr = call_terminally_denied(
         steps_d3, hooks_d3,
@@ -541,7 +569,13 @@ def judge_d3(events_d3, hooks_d3):
         error_needles=("daily",),
         require_pre=True,
     )
-    inv_denied = res_inv["denied"] and res_inv["reason_ok"]
+    has_child_hooks = any(
+        h.get("payload", {}).get("conversationId")
+        and h.get("payload", {}).get("rootConversationId")
+        and h["payload"]["conversationId"] != h["payload"]["rootConversationId"]
+        for h in hooks_d3
+    )
+    inv_denied = res_inv["denied"] and res_inv["reason_ok"] and not has_child_hooks
     mgr_denied = res_mgr["denied"] and res_mgr["reason_ok"]
     if not (res_inv["seen"] and res_inv["pre_count"] and res_mgr["seen"] and res_mgr["pre_count"]):
         status = (
@@ -552,11 +586,12 @@ def judge_d3(events_d3, hooks_d3):
         status = "подтверждено"
     else:
         status = (
-            f"нет (inv_denied={inv_denied}, inv_reason={res_inv['reason_ok']}, "
+            f"нет (inv_denied={inv_denied}, inv_reason={res_inv['reason_ok']}, child_hooks={has_child_hooks}, "
             f"mgr_denied={mgr_denied}, mgr_reason={res_mgr['reason_ok']})"
         )
     evidence = (
-        f"`invoke_subagent` PreToolUse={res_inv['pre_count']} терминально отклонён={inv_denied}; "
+        f"`invoke_subagent` PreToolUse={res_inv['pre_count']} терминально отклонён={inv_denied} "
+        f"(дочерних хуков={has_child_hooks}); "
         f"`manage_subagents` PreToolUse={res_mgr['pre_count']} терминально отклонён={mgr_denied}"
     )
     return status, evidence

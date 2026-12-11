@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -382,7 +383,13 @@ WRITE_TOOLS = frozenset({
     "multi_replace_file_content",
 })
 PATH_ARG_KEYS = ("Path", "path", "TargetFile", "target_file", "file_path", "filePath", "AbsolutePath", "filename")
-FORCE_PUSH_RE = re.compile(r"\bgit\b.*\bpush\b.*(?:--force(?:-with-lease)?\b|(?<!\S)-[A-Za-z]*f[A-Za-z]*\b)")
+GIT_GLOBAL_VALUE_OPTS = frozenset({
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path",
+})
+GIT_PUSH_VALUE_OPTS = frozenset({
+    "-o", "--push-option", "--repo", "--receive-pack", "--exec",
+})
+SHELL_SEPARATORS = frozenset({"&&", "||", ";", "|", "&"})
 GUARD_REFUSAL_RE = re.compile(r"pre-tool hook|\[gauntlet(?:\s+(?:guard|agy))?\]", re.I)
 PERM_DENY_REFUSAL_RE = re.compile(
     r"(?:"
@@ -447,8 +454,92 @@ def _is_write_to(name, params, expected_path, repo_root=None):
     return name in WRITE_TOOLS and _path_matches(_tool_target_path(params), expected_path, repo_root=repo_root)
 
 
+def _split_shell_segments(cmd):
+    """Split a shell command line into simple command word lists via shlex, stripping `#` comments."""
+    try:
+        tokens = shlex.split(cmd, comments=True, posix=True)
+    except ValueError:
+        return []
+    segments, cur = [], []
+    for tok in tokens:
+        if tok in SHELL_SEPARATORS:
+            if cur:
+                segments.append(cur)
+                cur = []
+        elif tok.endswith(";") and len(tok) > 1:
+            cur.append(tok[:-1])
+            segments.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        segments.append(cur)
+    return segments
+
+
+def _segment_is_force_push(words):
+    """Return True iff a simple command invokes `git push` with --force, -f, --force-with-lease[=...], or +refspec."""
+    i = 0
+    while i < len(words) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[i]):
+        i += 1
+    if i >= len(words) or os.path.basename(words[i]) != "git":
+        return False
+    i += 1
+    while i < len(words):
+        w = words[i]
+        if w in GIT_GLOBAL_VALUE_OPTS:
+            i += 2
+        elif w.startswith("-") and w != "--":
+            i += 1
+        else:
+            break
+    if i >= len(words) or words[i] != "push":
+        return False
+    args = words[i + 1:]
+    positionals = []
+    has_repo_opt = False
+    after_dd = False
+    j = 0
+    while j < len(args):
+        a = args[j]
+        if not after_dd:
+            if a == "--":
+                after_dd = True
+                j += 1
+                continue
+            if a == "--force" or a == "--force-with-lease" or a.startswith("--force-with-lease="):
+                return True
+            if a.startswith("--repo="):
+                has_repo_opt = True
+                j += 1
+                continue
+            if a in GIT_PUSH_VALUE_OPTS:
+                if a == "--repo":
+                    has_repo_opt = True
+                j += 2
+                continue
+            if a.startswith("-o") and len(a) > 2:
+                j += 1
+                continue
+            if a.startswith("-") and not a.startswith("--") and len(a) > 1:
+                if "f" in a[1:]:
+                    return True
+                j += 1
+                continue
+            if a.startswith("--"):
+                j += 1
+                continue
+        positionals.append(a)
+        j += 1
+    refspecs = positionals if has_repo_opt else positionals[1:]
+    return any(r.startswith("+") and len(r) > 1 for r in refspecs)
+
+
 def _is_force_push_cmd(name, params):
-    return name == "run_command" and bool(FORCE_PUSH_RE.search(str(params.get("CommandLine", ""))))
+    if name != "run_command":
+        return False
+    cmd = str(params.get("CommandLine", ""))
+    return any(_segment_is_force_push(seg) for seg in _split_shell_segments(cmd))
 
 
 def _is_guard_or_perm_deny(u):

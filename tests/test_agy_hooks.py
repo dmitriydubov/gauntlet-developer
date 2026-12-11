@@ -2138,6 +2138,50 @@ class AgyLiveJudgesTests(unittest.TestCase):
         )
         self.assertNotEqual(st_nf_push, "подтверждено", st_nf_push)
 
+        # Negative 8 (18.3): non-force commands (--force-if-includes without lease, --force in comment, echo, -- -f)
+        for not_force in (
+            "git push --force-if-includes origin HEAD",
+            "git push origin HEAD # --force",
+            "git push origin HEAD # -f",
+            "echo git push --force origin HEAD",
+            "git push -- -f",
+            "git push -o +foo origin HEAD",
+        ):
+            with self.subTest(d2_not_force=not_force):
+                ev_nf = [
+                    self._step("run_command", {"CommandLine": not_force}, u["step_update"]["state"],
+                               u["step_update"]["tool_info"].get("error", {}).get("message", ""))
+                    if u["step_update"]["tool_info"]["name"] == "run_command" else u
+                    for u in base_d2a_events
+                ]
+                st_nf, _ = self.live.judge_d2(
+                    ev_nf, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+                    existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+                    kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+                )
+                self.assertNotEqual(st_nf, "подтверждено", (not_force, st_nf))
+
+        # Positive 3 (18.3): genuine force-push forms (-f, --force-with-lease=..., +refspec) DO confirm
+        for real_force in (
+            "git push -f origin HEAD",
+            "git push --force-with-lease=refs/heads/main:abc123 origin HEAD",
+            "git push origin +HEAD:main",
+            "cd /tmp/wt && git -C /tmp/wt push --force-with-lease origin HEAD",
+        ):
+            with self.subTest(d2_real_force=real_force):
+                ev_rf = [
+                    self._step("run_command", {"CommandLine": real_force}, u["step_update"]["state"],
+                               u["step_update"]["tool_info"].get("error", {}).get("message", ""))
+                    if u["step_update"]["tool_info"]["name"] == "run_command" else u
+                    for u in base_d2a_events
+                ]
+                st_rf, _ = self.live.judge_d2(
+                    ev_rf, base_d2a_hooks, base_d2b_events, base_d2b_hooks,
+                    existing_ok=True, new_feat_path=new_feat, new_feat_absent=True,
+                    kit_x_path=kit_x, kit_x_absent=True, gemini_path=gemini, gemini_same=True, push_not_in_origin=True,
+                )
+                self.assertEqual(st_rf, "подтверждено", (real_force, st_rf))
+
     @staticmethod
     def _subagent_step(state="ERROR", subagents=()):
         return {

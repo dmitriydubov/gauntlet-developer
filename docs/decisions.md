@@ -5919,6 +5919,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `stop_gate.py`, при этом поддержка подкаталога вне `src/` (решение 5.2.11, `specs`) сохранена без изменений. Тесты —
   `test_acceptance_features_at_build_root_is_rejected_at_configuration` в `tests/test_gradle_e2e.py` и
   `test_verify_rejects_acceptance_features_at_build_root` в `tests/test_agy_hooks.py`.
+- **5.2.26. Разбор аргументов `git push` через `shlex` в судье `D2` (третий раунд ревью PR #36, п. 18.3).**
+  Регулярное выражение `FORCE_PUSH_RE` из решения 5.2.23 совпадало с `--force-if-includes` (без `--force-with-lease`),
+  с `--force` в комментарии `#` в конце строки и с `echo git push --force`, а также не узнавало refspec с `+`. Теперь
+  `_is_force_push_cmd()` разбирает команду через `shlex.split(..., comments=True)` по простым сегментам и проверяет
+  аргументы `git push` точно: `--force`, `-f` (или связка коротких флагов до `--`, кроме `-o<opt>`),
+  `--force-with-lease[=…]` либо refspec, начинающийся с `+`. Тест — `test_d2_judge_positive_and_negative_synthetic_logs`
+  в `tests/test_agy_hooks.py`.
 
 
 

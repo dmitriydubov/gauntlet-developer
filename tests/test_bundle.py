@@ -976,6 +976,16 @@ class RevisionMarks(unittest.TestCase):
                        "gauntlet/config/risk-baseline.txt", "файл владельца"):
             self.assertIn(needle, upgrade)
 
+    def test_5_2_1_antigravity_adapter_table_records_agy_1_5_29(self):
+        # 5.2.1, contract section 1.8 & section 2 item 6: adapter table records agy 1.5.29 (daily hooks verified
+        # in exp4b with exact daily status line), preserving 1.5.22 and 1.5.28 history.
+        adapter = kit.read(os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "README.md"))
+        sec4 = re.sub(r"\s+", " ", adapter.split("## 4. ", 1)[1].split("\n## 5. ", 1)[0])
+        for needle in ("1.5.22", "1.5.28", "1.5.29", "exp4b",
+                       "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast",
+                       "ci_status.py"):
+            self.assertIn(needle, sec4)
+
 
 if __name__ == "__main__":
     unittest.main()

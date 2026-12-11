@@ -56,6 +56,11 @@
   `gauntlet/config/risk-baseline.txt` — файл владельца для коммита в PR. `kit_update.py --apply` печатает этот шаг для
   каждой охраняемой сборки с пустым или отсутствующим списком. Задача `gauntletInfo` печатает путь и число записей
   списка (`risk baseline: config[/<модуль>]/risk-baseline.txt (N entries)`).
+- **`agy 1.5.29` в таблице адаптера (`gauntlet/adapters/antigravity/README.md`; контракт, п. 6, раздел 1 п. 8):** в
+  разделе 4 зафиксировано подтверждение хуков `daily` на `agy 1.5.29` по замеру `exp4b` (включая строку статуса
+  `[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast`, `ci_status.py` в
+  строках 5 и 15) при сохранении истории проверок `1.5.22` и `1.5.28`; в разделе 6 честно отмечено, что `L0–L13`
+  режима `refactor` на `1.5.29` не перепрогонялись.
 
 ### Размеры затронутых файлов бандла
 
@@ -67,6 +72,7 @@
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/REFERENCE.md` | 81415 | 85270 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
+| `gauntlet/adapters/antigravity/README.md` | 65997 | 66710 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
 | `gauntlet/gradle/checks.gradle` | 16448 | 17145 |

@@ -5998,6 +5998,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `config/<модуль>/risk-baseline.txt`, без отката к корню). Тесты — `test_5_2_1_risk_baseline_step_in_install_guide` в
   `tests/test_bundle.py`, `RiskBaselineNoticeTests` в `tests/test_install.py` и
   `test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count` в `tests/test_gradle_e2e.py`.
+- **5.2.1.6. `agy 1.5.29` в таблице адаптера (`contract.md`, п. 6, раздел 1 п. 8).** В
+  `gauntlet/adapters/antigravity/README.md` (раздел 4) добавлен факт живой проверки хуков режима `daily` на `agy 1.5.29`
+  по замеру `exp4b` (включая строку статуса `SessionStart` и использование `ci_status.py` в шаге 4 `GEMINI.md` и
+  `permissions.allow`), сохранена история проверок `1.5.22` и `1.5.28`, а в разделе 6 («Не подтверждено») прямо
+  оговорено, что полный прогон `L0–L13` режима `refactor` проводился на `1.5.22` и `1.5.28`. Тест —
+  `test_5_2_1_antigravity_adapter_table_records_agy_1_5_29` в `tests/test_bundle.py`.
 
 
 

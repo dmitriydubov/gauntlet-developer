@@ -490,6 +490,49 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("actions/jobs/801", r_err.out)
         self.assertNotIn("ci_status: failed", r_err.out)
 
+    def test_13_4_utf8_output_under_c_locale_without_isolated_flag(self):
+        # 5.2.1 R2 (13.4): ci_status.py invoked without -I under LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0
+        # prints Cyrillic check names, annotations, and state-change pending reason without UnicodeEncodeError.
+        import subprocess
+        sha = "abcdef1234567890"
+        checks = [
+            {"id": 950, "name": "Сборка", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 950}, "output": {"annotations_count": 1}},
+        ]
+        anns = {950: [{"path": "src/App.java", "annotation_level": "failure", "message": "Ошибка теста"}]}
+        bin_dir = write_gh_stub(self.tmp.name, self.base_routes(sha=sha, check_runs=checks, annotations=anns))
+        c_env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ.get("PATH", ""),
+                     LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+        p = subprocess.run(
+            [sys.executable, self.script, "--pr", "7", "--repo", "owner/repo"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertEqual(p.returncode, 1, out)
+        self.assertNotIn("UnicodeEncodeError", out)
+        self.assertIn("Сборка", out)
+        self.assertIn("Ошибка теста", out)
+        self.assertIn("ci_status: failed", out)
+
+        # Also verify Cyrillic state-change reason under C locale
+        routes_chg = self.base_routes(sha=sha, check_runs=[])
+        runs_ep = f"repos/owner/repo/actions/runs?head_sha={sha}"
+        routes_chg[runs_ep] = {"sequence": [
+            {"total_count": 1, "workflow_runs": [{"id": 1, "workflow_id": 1, "name": "gauntlet", "event": "pull_request", "status": "in_progress", "conclusion": None}]},
+            {"total_count": 1, "workflow_runs": [{"id": 1, "workflow_id": 1, "name": "gauntlet", "event": "pull_request", "status": "completed", "conclusion": "success"}]},
+        ]}
+        bin_dir2 = write_gh_stub(self.tmp.name, routes_chg)
+        c_env2 = dict(c_env, PATH=bin_dir2 + os.pathsep + os.environ.get("PATH", ""))
+        p2 = subprocess.run(
+            [sys.executable, self.script, "--pr", "7", "--repo", "owner/repo"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env2,
+        )
+        out2 = p2.stdout.decode("utf-8", "replace")
+        self.assertEqual(p2.returncode, 4, out2)
+        self.assertNotIn("UnicodeEncodeError", out2)
+        self.assertIn("состояние изменилось во время чтения", out2)
+        self.assertIn("ci_status: pending", out2)
+
 
 if __name__ == "__main__":
     unittest.main()

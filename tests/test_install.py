@@ -578,6 +578,27 @@ class KitUpdate(InstallCase):
         self.assertEqual(r2.code, 0, r2)
         self.assertNotIn("section «Готово» changed", r2.out)
 
+    def test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag(self):
+        # 5.2.1 R2 (13.4, Astra R2 #7): INSTALL.md runs kit_update.py without -I; under LC_ALL=C
+        # PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 printing Cyrillic hints for 5.2.0 RULES.md must not raise UnicodeEncodeError.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0-c")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        kit.write(self.path("gauntlet/RULES.md"), kit.read(self.RULES_5_2_0))
+        stage_c = os.path.join(self.tmp.name, "stage-520-c")
+        c_env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+        p = subprocess.run(
+            [sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"),
+             "--stage", stage_c, "--old", old_520, "--new", self.new, "--project", self.root],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertEqual(p.returncode, 0, out)
+        self.assertNotIn("UnicodeEncodeError", out)
+        self.assertIn("section «Готово» changed", out)
+        self.assertIn("ci_status.py", out)
+        self.assertIn("not-started", out)
+
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 
     def test_a_line_that_differs_only_by_the_renamed_file_merges(self):

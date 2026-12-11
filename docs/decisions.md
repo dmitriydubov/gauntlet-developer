@@ -6099,6 +6099,12 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   шагов; при изменении снимка `workflow_runs_snapshot` возвращается `pending` (код `4`) с причиной «состояние
   изменилось во время чтения». (4) Ошибка `gh api` при чтении `actions/jobs/{id}` больше не глушится, а пробрасывает
   `ApiError` с кодом выхода `2`. Тесты — `test_13_3_*` в `tests/test_ci_status.py` (15 тестов).
+- **5.2.1.16. Переключение `stdout`/`stderr` на UTF-8 в `kit_update.py` и `ci_status.py` для локали `C` (ревью PR #38
+  раунда 2, п. 13.4: Astra 7).** `INSTALL.md` вызывает `kit_update.py` без флага `-I`; при `LC_ALL=C PYTHONUTF8=0
+  PYTHONCOERCECLOCALE=0` печать кириллической подсказки по `RULES.md` (или кириллических проверок/причин в `ci_status.py`)
+  падала с `UnicodeEncodeError`. В начале `main()` обоих скриптов `sys.stdout` и `sys.stderr` переводятся на
+  `reconfigure(encoding="utf-8", errors="replace")`. Тесты — `test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag`
+  в `tests/test_install.py` и `test_13_4_utf8_output_under_c_locale_without_isolated_flag` в `tests/test_ci_status.py`.
 
 
 

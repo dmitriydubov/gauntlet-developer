@@ -49,6 +49,13 @@
   и правилом `restrict_action_events`). `install.sh` и `kit_update.py --apply` проверяют `gh api repos/{owner}/{repo}`
   и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних опускают). В
   `REFERENCE.md` (раздел 1) добавлена диагностика `startup_failure` на `gauntlet kit`.
+- **Базовый список старого долга рисков (`gauntlet/INSTALL.md`, `gauntlet/tools/kit_update.py`,
+  `gauntlet/gradle/checks.gradle`; контракт, п. 5, раздел 7):** в `INSTALL.md` (шаг 6 и «Обновление набора» до 5.1+)
+  добавлен шаг построения базового списка `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue` →
+  `python3 gauntlet/tools/risk_map.py --baseline` (в монорепо — `--module <модуль>`), с указанием, что
+  `gauntlet/config/risk-baseline.txt` — файл владельца для коммита в PR. `kit_update.py --apply` печатает этот шаг для
+  каждой охраняемой сборки с пустым или отсутствующим списком. Задача `gauntletInfo` печатает путь и число записей
+  списка (`risk baseline: config[/<модуль>]/risk-baseline.txt (N entries)`).
 
 ### Размеры затронутых файлов бандла
 
@@ -57,15 +64,16 @@
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
 | `.github/workflows/gauntlet.yml` | 43609 | 55700 |
-| `gauntlet/INSTALL.md` | 38161 | 40412 |
+| `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/REFERENCE.md` | 81415 | 85270 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
 | `gauntlet/adapters/antigravity/project/GEMINI.md` | 7742 | 7871 |
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 4115 | 4320 |
+| `gauntlet/gradle/checks.gradle` | 16448 | 17145 |
 | `gauntlet/install.sh` | 36604 | 38494 |
 | `gauntlet/templates/pr-body.md` | 2109 | 2245 |
 | `gauntlet/tools/ci_status.py` | — | 12598 |
-| `gauntlet/tools/kit_update.py` | 22391 | 24566 |
+| `gauntlet/tools/kit_update.py` | 22391 | 26994 |
 
 ## Ревизия 5.2.0 — 2026-12-10
 

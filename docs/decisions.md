@@ -5986,6 +5986,18 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   таймаутом 10 с и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних не
   шумят). Тесты — `test_5_2_1_public_repo_actions_policy_in_install_and_reference` в `tests/test_bundle.py` и
   `PublicRepoPolicyNoticeTests` в `tests/test_install.py`.
+- **5.2.1.5. Базовый список старого долга при установке и обновлении (`contract.md`, п. 5, раздел 7).** Без заполнения
+  `gauntlet/config/risk-baseline.txt` полный прогон `scope=all` на существующем проекте падает на старом долге
+  (`exp4b`: 106 триггеров и 18 проб на `main`, зелёный после построения списка из 112 записей). В `INSTALL.md` (шаг 6 и
+  «Обновление набора» до 5.1+) добавлен явный шаг `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`,
+  затем `python3 gauntlet/tools/risk_map.py --baseline` (файл владельца в коммит PR). `kit_update.py --apply` проверяет
+  список каждой сборки из `module=` и при нуле записей печатает команды раздельными шагами (шаг 1 завершается с
+  ненулевым кодом на старом долге, поэтому `&&` между шагом 1 и 2 не используется, а для модуля `cd` обёрнут в
+  подоболочку `(cd <модуль> && ...)`). В `checks.gradle` задача `gauntletInfo` лениво в `doLast` считает непустые
+  не-комментарные строки по точному пути `risk_map.py` (`config/risk-baseline.txt` или
+  `config/<модуль>/risk-baseline.txt`, без отката к корню). Тесты — `test_5_2_1_risk_baseline_step_in_install_guide` в
+  `tests/test_bundle.py`, `RiskBaselineNoticeTests` в `tests/test_install.py` и
+  `test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count` в `tests/test_gradle_e2e.py`.
 
 
 

@@ -69,7 +69,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (10769 байт)
 - `.github/workflows/gauntlet.yml` (55700 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (40412 байт)
+- `gauntlet/INSTALL.md` (42197 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (221608 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
@@ -106,7 +106,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
 - `gauntlet/gauntlet.gradle` (25243 байт)
-- `gauntlet/gradle/checks.gradle` (16448 байт)
+- `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
@@ -167,7 +167,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (24566 байт)
+- `gauntlet/tools/kit_update.py` (26994 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -2258,6 +2258,14 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 инструментов. Просмотри diff манифестов сборки: там только подключение Gauntlet, никаких обновлений версий
 приложения или его зависимостей. Такое обновление прекращает установку и уходит владельцу отдельным решением.
 
+**Базовый список старого долга рисков.** На существующем коде полный прогон (`scope=all`) проверит все триггеры
+рисков и пробы старого кода. Чтобы зафиксировать старый долг в базовом списке до первого PR, выполни в каталоге
+каждой охраняемой сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня репозитория
+`python3 gauntlet/tools/risk_map.py --baseline` (в монорепо для каждого модуля:
+`python3 gauntlet/tools/risk_map.py --baseline --module <модуль>`). Список пишется в
+`gauntlet/config/risk-baseline.txt` (для модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): это **файл
+владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`).
+
 ## 7. Правила, документы и подключение — последним
 **Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
 сервисе, модули, документы; раздел «Жёсткие правила», правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
@@ -2392,7 +2400,12 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  6. Закоммить и запушь.
+  6. При обновлении до 5.1+, если базовый список старого долга `gauntlet/config/risk-baseline.txt` (в монорепо —
+     `gauntlet/config/<модуль>/risk-baseline.txt`) пуст (`kit_update.py --apply` печатает этот шаг), выполни в
+     каталоге сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня
+     `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл владельца**,
+     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`).
+  7. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
   правки правил — перенеси в `gauntlet/RULES.md` (разделы «Проект» и «Жёсткие правила»; шаг 7); прежний текст —
@@ -9219,8 +9232,16 @@ tasks.register('gauntletInfo') {
     gauntletConfig.stringPropertyNames().findAll { it.startsWith('project.') }.sort().each { key ->
         lines.add("${key} = ${gauntletConfig.getProperty(key)}".toString())
     }
+    def riskBaselineFile = moduleName ? new File(gauntletDir, "config/${moduleName}/risk-baseline.txt")
+            : new File(gauntletDir, 'config/risk-baseline.txt')
     doLast {
         lines.each { println it }
+        def riskBaselineRel = gauntletDir.toPath().relativize(riskBaselineFile.toPath()).toString().replace(File.separator, '/')
+        def riskBaselineEntries = riskBaselineFile.isFile()
+                ? riskBaselineFile.readLines('UTF-8').count { String line -> line.trim() && !line.trim().startsWith('#') }
+                : 0
+        println "risk baseline: ${riskBaselineRel} (${riskBaselineEntries} ${riskBaselineEntries == 1 ? 'entry' : 'entries'}" +
+                (riskBaselineFile.isFile() ? '' : ', missing') + ')'
         println "gate executable: ${gateJavaBin()}"
     }
 }
@@ -42669,6 +42690,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -43028,7 +43050,61 @@ def apply(args):
     print("Next: GAUNTLET_CODEOWNER=@<owner> bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and "
           "GAUNTLET_STOP_HOOK=off).")
     print_public_repo_policy_notice(project)
+    print_risk_baseline_notice(project)
     return 0
+
+
+def project_modules(project):
+    """Guarded build directories from gauntlet/config/gauntlet.properties (['.'] when module= is empty)."""
+    props = os.path.join(project, "gauntlet", "config", "gauntlet.properties")
+    if not os.path.isfile(props):
+        return ["."]
+    raw_value = ""
+    try:
+        with open(props, encoding="utf-8") as f:
+            for line in f:
+                s = line.strip()
+                if not s or s[0] in "#!":
+                    continue
+                m = re.match(r"^module(?:\s*[=:]\s*|\s+|$)(.*)$", s)
+                if m:
+                    raw_value = m.group(1).strip()
+    except (OSError, UnicodeDecodeError):
+        return ["."]
+    dirs = [item.strip().strip("/") for item in raw_value.split(",") if item.strip().strip("/")]
+    return dirs or ["."]
+
+
+def baseline_entry_count(path):
+    """Number of active (non-empty, non-comment) entries in a risk-baseline.txt file; 0 when missing."""
+    if not os.path.isfile(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            return sum(1 for line in f if line.strip() and not line.lstrip().startswith("#"))
+    except (OSError, UnicodeDecodeError):
+        return 0
+
+
+def print_risk_baseline_notice(project):
+    """Prints the risk-baseline creation step for any guarded build whose risk-baseline.txt is empty or missing."""
+    empty = []
+    for mod in project_modules(project):
+        rel = "gauntlet/config/risk-baseline.txt" if mod == "." else f"gauntlet/config/{mod}/risk-baseline.txt"
+        if baseline_entry_count(os.path.join(project, rel)) == 0:
+            empty.append((mod, rel))
+    if not empty:
+        return
+    print("Risk baseline is empty - record pre-existing risk debt (owner file, commit in the update PR; step 1 may exit "
+          "non-zero while recording debt):")
+    for mod, rel in empty:
+        gradle_cmd = ("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue" if mod == "."
+                      else f"(cd {shlex.quote(mod)} && ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue)")
+        base_cmd = ("python3 gauntlet/tools/risk_map.py --baseline" if mod == "."
+                    else f"python3 gauntlet/tools/risk_map.py --baseline --module {shlex.quote(mod)}")
+        print(f"  {rel}:")
+        print(f"    1. {gradle_cmd}")
+        print(f"    2. {base_cmd}")
 
 
 def repo_visibility(project):

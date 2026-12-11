@@ -1824,5 +1824,59 @@ class PublicRepoPolicyNoticeTests(InstallCase):
                         self.assertIn("If this repository is public", ra.out)
 
 
+class RiskBaselineNoticeTests(InstallCase):
+    """5.2.1, contract section 7: kit_update.py --apply prints the risk baseline step when the baseline is empty
+    or missing, and omits it once populated (root build and monorepo modules)."""
+
+    def _run_apply(self, proj, sub):
+        old_dir = kit.copy_kit(os.path.join(sub, "old"))
+        new_dir = kit.copy_kit(os.path.join(sub, "new"))
+        stage_dir = os.path.join(sub, "stage")
+        tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+        self.assertEqual(rs.code, 0, rs)
+        return kit.run(tool + ["--apply", stage_dir, "--project", proj.root])
+
+    def test_kit_update_apply_prints_baseline_step_only_when_empty_or_missing(self):
+        # 1. Root build with default empty (comments-only) risk-baseline.txt -> prints step
+        sub1 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj1 = Project(sub1)
+        self.assertEqual(proj1.install().code, 0)
+        r1 = self._run_apply(proj1, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r1.code, 0, r1)
+        self.assertIn("gauntlet/config/risk-baseline.txt", r1.out)
+        self.assertIn("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue", r1.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline", r1.out)
+
+        # 2. Root build with populated baseline -> omits step
+        sub2 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj2 = Project(sub2)
+        self.assertEqual(proj2.install().code, 0)
+        kit.write(proj2.path("gauntlet/config/risk-baseline.txt"),
+                  "# comment\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r2 = self._run_apply(proj2, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r2.code, 0, r2)
+        self.assertNotIn("risk_map.py --baseline", r2.out)
+
+        # 3. Monorepo: core populated, adapter missing -> prints step only for adapter (--module adapter)
+        sub3 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj3 = Project(sub3, modules="core,adapter")
+        self.assertEqual(proj3.install().code, 0)
+        kit.write(proj3.path("gauntlet/config/core/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r3 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r3.code, 0, r3)
+        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r3.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r3.out)
+        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r3.out)
+
+        # Populate adapter too -> omits step completely
+        kit.write(proj3.path("gauntlet/config/adapter/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/B.java\tInstant.now()\n")
+        r4 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r4.code, 0, r4)
+        self.assertNotIn("risk_map.py --baseline", r4.out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -960,6 +960,22 @@ class RevisionMarks(unittest.TestCase):
         for needle in ("startup_failure", "pull_request_target", ".github/workflows/gauntlet-kit.yml", "Settings → Actions → Policies"):
             self.assertIn(needle, sec1)
 
+    def test_5_2_1_risk_baseline_step_in_install_guide(self):
+        # 5.2.1, contract section 7: INSTALL.md (install + upgrade to 5.1+) names riskCensus/riskProbes scope=all
+        # and risk_map.py --baseline as an owner file committed in the PR.
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        step6 = re.sub(r"\s+", " ", install.split("\n## 6. ", 1)[1].split("\n## 7. ", 1)[0])
+        for needle in ("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
+                       "python3 gauntlet/tools/risk_map.py --baseline",
+                       "gauntlet/config/risk-baseline.txt",
+                       "файл владельца", "gauntletInfo"):
+            self.assertIn(needle, step6)
+        upgrade = re.sub(r"\s+", " ", install.split("\n## Обновление набора", 1)[1])
+        for needle in ("5.1+", "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
+                       "python3 gauntlet/tools/risk_map.py --baseline",
+                       "gauntlet/config/risk-baseline.txt", "файл владельца"):
+            self.assertIn(needle, upgrade)
+
 
 if __name__ == "__main__":
     unittest.main()

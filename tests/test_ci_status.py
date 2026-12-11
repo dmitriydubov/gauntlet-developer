@@ -83,6 +83,20 @@ class CiStatusTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.script = os.path.join(kit.kit(), "gauntlet", "tools", "ci_status.py")
 
+    def load_ci_status_module(self):
+        """Imports ci_status.py from the shared unpacked kit tree without writing __pycache__ bytecode."""
+        import importlib.util
+        prev = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            spec = importlib.util.spec_from_file_location("ci_status_mod", self.script)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.script), "__pycache__")))
+            return mod
+        finally:
+            sys.dont_write_bytecode = prev
+
     def run_cli(self, routes, pr="7", repo="owner/repo", extra=(), fail_on=None):
         bin_dir = write_gh_stub(self.tmp.name, routes, fail_on=fail_on)
         env = dict(os.environ)
@@ -635,10 +649,7 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("ci_status: failed", r_skip.out)
 
         # (h) Direct module call classify_entries(checks, runs, {}) with only `gauntlet kit unchanged` -> pending, not passed
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("ci_status_mod", self.script)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = self.load_ci_status_module()
         _, direct_verdict = mod.classify_entries(kit_ok, kit_run_ok, {})
         self.assertEqual(direct_verdict, "pending")
         _, direct_conflict = mod.classify_entries(kit_ok, kit_run_ok, {}, mergeable=False)
@@ -680,10 +691,7 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("ci_status: passed", r.out)
 
         # Direct module call classify_entries(checks, runs, {}) also excludes superseded job 1001
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("ci_status_mod", self.script)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = self.load_ci_status_module()
         direct_entries, direct_verdict = mod.classify_entries(checks, runs, {})
         self.assertEqual(direct_verdict, "passed", direct_entries)
         self.assertEqual([e["state"] for e in direct_entries if e["name"] == "kit files"], ["passed"])

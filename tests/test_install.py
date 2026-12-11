@@ -650,8 +650,9 @@ class KitUpdate(InstallCase):
         # Verify surrogateescape explicitly even on macOS (where fsencoding stays utf-8 under LC_ALL=C):
         # raw surrogateescaped UTF-8 bytes from Linux LC_ALL=C sys.argv must be emitted verbatim, not as `????`.
         surrogate_probe = subprocess.run(
-            [sys.executable, "-c",
+            [sys.executable, "-B", "-c",
              "import importlib.util, io, sys; "
+             "sys.dont_write_bytecode = True; "
              "buf = io.BytesIO(); "
              "sys.stdout = io.TextIOWrapper(buf, encoding='ascii', errors='strict'); "
              f"spec = importlib.util.spec_from_file_location('ku', {os.path.join(self.new, 'gauntlet/tools/kit_update.py')!r}); "
@@ -664,6 +665,7 @@ class KitUpdate(InstallCase):
         )
         self.assertEqual(surrogate_probe.returncode, 0, surrogate_probe.stderr)
         self.assertEqual(surrogate_probe.stderr, "/tmp/этап\n".encode("utf-8"))
+        self.assertFalse(os.path.exists(os.path.join(self.new, "gauntlet/tools/__pycache__")))
 
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 

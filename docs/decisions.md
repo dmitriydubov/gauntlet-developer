@@ -6105,12 +6105,16 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   падала с `UnicodeEncodeError`. В начале `main()` обоих скриптов `sys.stdout` и `sys.stderr` переводятся на
   `reconfigure(encoding="utf-8", errors="replace")`. Тесты — `test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag`
   в `tests/test_install.py` и `test_13_4_utf8_output_under_c_locale_without_isolated_flag` в `tests/test_ci_status.py`.
-
-
-
-
-
-
-
-
-
+- **5.2.1.17. Обязательные проверки набора, конфликт с базой, отсев заданий вытесненного прогона и повторное чтение
+  головы PR в `ci_status.py` (ревью PR #38 раунда 3, п. 14.1: Astra 1–3).** (1) `passed` выдаётся только при наличии
+  обеих обязательных проверок от `github-actions` — `gauntlet` (`.github/workflows/gauntlet.yml`) и
+  `gauntlet kit unchanged` (или `gauntlet kit unchanged (<base>)` для ветки, отличной от `default_branch`) — с
+  завершением `success` и при отсутствии `failed`; `skipped`/`neutral` на обязательной проверке трактуются как `failed`.
+  При отсутствии обязательной проверки её незапустившийся workflow сохраняет `not-started`, активный или отсутствующий
+  прогон даёт `pending` с её именем, а завершённые прогоны без создания проверки — `failed` («обязательная проверка
+  <имя> не создана»). (2) При `mergeable == false` возвращается `failed` («конфликт с базовой веткой: проверки PR не
+  запускаются»). (3) `partition_workflow_runs()` выделяет ID вытесненных завершённых прогонов, а
+  `filter_superseded_checks()` отсеивает их задания по `/actions/runs/<id>` в `details_url`/`html_url` до чтения
+  аннотаций и агрегации, не затрагивая создаваемую через API проверку `gauntlet kit unchanged`. (4) `fetch_pr_ci()`
+  повторно читает `pulls/{n}` в конце и при смене `head.sha` возвращает `pending` («голова PR изменилась во время
+  чтения»). Тесты — `test_14_1_*` в `tests/test_ci_status.py` (19 тестов).

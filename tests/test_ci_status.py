@@ -533,6 +533,192 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("состояние изменилось во время чтения", out2)
         self.assertIn("ci_status: pending", out2)
 
+    def test_14_1_required_checks_and_merge_conflict(self):
+        # 14.1 (Astra R3 #1): required checks `gauntlet` and `gauntlet kit unchanged[ (<base>)]` from GitHub Actions
+        sha = "abcdef1234567890"
+        kit_ok = [
+            {"id": 10, "name": "gauntlet kit unchanged", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 100},
+             "details_url": "https://github.com/owner/repo/runs/10", "output": {"annotations_count": 0}},
+        ]
+        kit_run_ok = [
+            {"id": 1000, "workflow_id": 2, "name": "gauntlet kit", "path": ".github/workflows/gauntlet-kit.yml",
+             "event": "pull_request_target", "status": "completed", "conclusion": "success", "check_suite_id": 100},
+        ]
+
+        # (a) Merge conflict (`mergeable: false`) -> failed (1) with conflict reason even when gauntlet kit passed
+        routes_conflict = self.base_routes(sha=sha, check_runs=kit_ok, runs=kit_run_ok)
+        routes_conflict["repos/owner/repo/pulls/7"] = {
+            "number": 7, "head": {"sha": sha}, "base": {"ref": "main", "repo": {"default_branch": "main"}},
+            "mergeable": False,
+        }
+        r_conf = self.run_cli(routes_conflict)
+        self.assertEqual(r_conf.code, 1, r_conf)
+        self.assertIn("конфликт с базовой веткой: проверки PR не запускаются", r_conf.out)
+        self.assertIn("ci_status: failed", r_conf.out)
+
+        # (b) Only `gauntlet kit unchanged: success`, no `gauntlet` check and no `gauntlet.yml` run yet -> pending (4)
+        r_no_g = self.run_cli(self.base_routes(sha=sha, check_runs=kit_ok, runs=kit_run_ok))
+        self.assertEqual(r_no_g.code, 4, r_no_g)
+        self.assertIn("gauntlet", r_no_g.out)
+        self.assertIn("ci_status: pending", r_no_g.out)
+
+        # (c) Only `gauntlet: success`, no `gauntlet kit unchanged` and no `gauntlet-kit.yml` run yet -> pending (4)
+        g_ok = [
+            {"id": 20, "name": "gauntlet", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 200}, "output": {"annotations_count": 0}},
+        ]
+        g_run_ok = [
+            {"id": 2000, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "success", "check_suite_id": 200},
+        ]
+        r_no_k = self.run_cli(self.base_routes(sha=sha, check_runs=g_ok, runs=g_run_ok))
+        self.assertEqual(r_no_k.code, 4, r_no_k)
+        self.assertIn("gauntlet kit unchanged", r_no_k.out)
+        self.assertIn("ci_status: pending", r_no_k.out)
+
+        # (d) Workflow completed without creating its required check -> failed (1) naming the missing check
+        plan_only = kit_ok + [
+            {"id": 21, "name": "plan", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 200}, "output": {"annotations_count": 0}},
+        ]
+        r_miss_g = self.run_cli(self.base_routes(sha=sha, check_runs=plan_only, runs=g_run_ok + kit_run_ok))
+        self.assertEqual(r_miss_g.code, 1, r_miss_g)
+        self.assertIn("обязательная проверка gauntlet не создана", r_miss_g.out)
+        self.assertIn("ci_status: failed", r_miss_g.out)
+
+        kit_files_only = g_ok + [
+            {"id": 11, "name": "kit files", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 100}, "output": {"annotations_count": 0}},
+        ]
+        r_miss_k = self.run_cli(self.base_routes(sha=sha, check_runs=kit_files_only, runs=g_run_ok + kit_run_ok))
+        self.assertEqual(r_miss_k.code, 1, r_miss_k)
+        self.assertIn("обязательная проверка gauntlet kit unchanged не создана", r_miss_k.out)
+        self.assertIn("ci_status: failed", r_miss_k.out)
+
+        # (e) Non-default base branch requires `gauntlet kit unchanged (<base>)`
+        kit_rel = [
+            {"id": 12, "name": "gauntlet kit unchanged (release)", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 100}, "output": {"annotations_count": 0}},
+        ]
+        routes_rel = self.base_routes(sha=sha, check_runs=g_ok + kit_rel, runs=g_run_ok + kit_run_ok)
+        routes_rel["repos/owner/repo/pulls/7"] = {
+            "number": 7, "head": {"sha": sha}, "base": {"ref": "release", "repo": {"default_branch": "main"}},
+            "mergeable": True,
+        }
+        r_rel_ok = self.run_cli(routes_rel)
+        self.assertEqual(r_rel_ok.code, 0, r_rel_ok)
+        self.assertIn("ci_status: passed", r_rel_ok.out)
+
+        routes_rel_bad = self.base_routes(sha=sha, check_runs=g_ok + kit_ok, runs=g_run_ok + kit_run_ok)
+        routes_rel_bad["repos/owner/repo/pulls/7"] = routes_rel["repos/owner/repo/pulls/7"]
+        r_rel_bad = self.run_cli(routes_rel_bad)
+        self.assertEqual(r_rel_bad.code, 1, r_rel_bad)
+        self.assertIn("обязательная проверка gauntlet kit unchanged (release) не создана", r_rel_bad.out)
+
+        # (f) Third-party app check named `gauntlet` does not satisfy GitHub Actions required `gauntlet`
+        third_party_g = [
+            {"id": 25, "name": "gauntlet", "status": "completed", "conclusion": "success",
+             "app": {"slug": "third-party-ci"}, "check_suite": {"id": 250}, "output": {"annotations_count": 0}},
+        ]
+        r_tp = self.run_cli(self.base_routes(sha=sha, check_runs=third_party_g + kit_ok, runs=g_run_ok + kit_run_ok))
+        self.assertEqual(r_tp.code, 1, r_tp)
+        self.assertIn("обязательная проверка gauntlet не создана", r_tp.out)
+
+        # (g) Skipped required check `gauntlet` is never `passed`
+        g_skipped = [
+            {"id": 26, "name": "gauntlet", "status": "completed", "conclusion": "skipped",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 200}, "output": {"annotations_count": 0}},
+        ]
+        r_skip = self.run_cli(self.base_routes(sha=sha, check_runs=g_skipped + kit_ok, runs=g_run_ok + kit_run_ok))
+        self.assertEqual(r_skip.code, 1, r_skip)
+        self.assertIn("ci_status: failed", r_skip.out)
+
+        # (h) Direct module call classify_entries(checks, runs, {}) with only `gauntlet kit unchanged` -> pending, not passed
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ci_status_mod", self.script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _, direct_verdict = mod.classify_entries(kit_ok, kit_run_ok, {})
+        self.assertEqual(direct_verdict, "pending")
+        _, direct_conflict = mod.classify_entries(kit_ok, kit_run_ok, {}, mergeable=False)
+        self.assertEqual(direct_conflict, "failed")
+
+    def test_14_1_superseded_run_jobs_excluded_while_api_kit_check_kept(self):
+        # 14.1 (Astra R3 #2): superseded run 500's failed `kit files` job is filtered out by details_url run ID
+        # before annotation fetches & aggregation, while API-created `gauntlet kit unchanged` in suite 50 stays.
+        sha = "abcdef1234567890"
+        checks = [
+            {"id": 1001, "name": "kit files", "status": "completed", "conclusion": "failure",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 50},
+             "details_url": "https://github.com/owner/repo/actions/runs/500/job/1001", "output": {"annotations_count": 1}},
+            {"id": 1002, "name": "kit files", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 51},
+             "details_url": "https://github.com/owner/repo/actions/runs/501/job/1002", "output": {"annotations_count": 0}},
+            {"id": 1003, "name": "gauntlet kit unchanged", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 50},
+             "details_url": "https://github.com/owner/repo/runs/1003", "output": {"annotations_count": 0}},
+            {"id": 1004, "name": "gauntlet", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 60},
+             "details_url": "https://github.com/owner/repo/actions/runs/600/job/1004", "output": {"annotations_count": 0}},
+        ]
+        runs = [
+            {"id": 500, "workflow_id": 2, "name": "gauntlet kit", "path": ".github/workflows/gauntlet-kit.yml",
+             "event": "pull_request_target", "status": "completed", "conclusion": "failure", "check_suite_id": 50},
+            {"id": 501, "workflow_id": 2, "name": "gauntlet kit", "path": ".github/workflows/gauntlet-kit.yml",
+             "event": "pull_request_target", "status": "completed", "conclusion": "success", "check_suite_id": 51},
+            {"id": 600, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "success", "check_suite_id": 60},
+        ]
+        # Fail if annotations for superseded job 1001 are ever fetched!
+        r = self.run_cli(self.base_routes(sha=sha, check_runs=checks, runs=runs),
+                         fail_on=["repos/owner/repo/check-runs/1001/annotations"])
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("kit files: passed", r.out)
+        self.assertNotIn("kit files: failed", r.out)
+        self.assertIn("gauntlet kit unchanged: passed", r.out)
+        self.assertIn("ci_status: passed", r.out)
+
+        # Direct module call classify_entries(checks, runs, {}) also excludes superseded job 1001
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ci_status_mod", self.script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        direct_entries, direct_verdict = mod.classify_entries(checks, runs, {})
+        self.assertEqual(direct_verdict, "passed", direct_entries)
+        self.assertEqual([e["state"] for e in direct_entries if e["name"] == "kit files"], ["passed"])
+
+    def test_14_1_pr_head_sha_rechecked_at_end_detects_push_during_read(self):
+        # 14.1 (Astra R3 #3): pulls/7 re-read at end detects head.sha change A -> B during read -> pending (4)
+        sha_a = "aaaaaaaaaaaaaaaa"
+        sha_b = "bbbbbbbbbbbbbbbb"
+        checks_a = [
+            {"id": 1, "name": "gauntlet", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 10}, "output": {"annotations_count": 0}},
+            {"id": 2, "name": "gauntlet kit unchanged", "status": "completed", "conclusion": "success",
+             "app": {"slug": "github-actions"}, "check_suite": {"id": 20}, "output": {"annotations_count": 0}},
+        ]
+        runs_a = [
+            {"id": 100, "workflow_id": 1, "name": "gauntlet", "path": ".github/workflows/gauntlet.yml",
+             "event": "pull_request", "status": "completed", "conclusion": "success", "check_suite_id": 10},
+            {"id": 200, "workflow_id": 2, "name": "gauntlet kit", "path": ".github/workflows/gauntlet-kit.yml",
+             "event": "pull_request_target", "status": "completed", "conclusion": "success", "check_suite_id": 20},
+        ]
+        routes = self.base_routes(sha=sha_a, check_runs=checks_a, runs=runs_a)
+        routes["repos/owner/repo/pulls/7"] = {"sequence": [
+            {"number": 7, "head": {"sha": sha_a}, "base": {"ref": "main", "repo": {"default_branch": "main"}}, "mergeable": True},
+            {"number": 7, "head": {"sha": sha_b}, "base": {"ref": "main", "repo": {"default_branch": "main"}}, "mergeable": True},
+        ]}
+        r = self.run_cli(routes)
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("голова PR изменилась во время чтения", r.out)
+        self.assertIn("ci_status: pending", r.out)
+        order = json.loads(kit.read(os.path.join(self.tmp.name, "order.json")))
+        pr_indices = [i for i, ep in enumerate(order) if ep == "repos/owner/repo/pulls/7"]
+        self.assertEqual(len(pr_indices), 2, order)
+        self.assertEqual(pr_indices[0], 0, order)
+        self.assertEqual(pr_indices[1], len(order) - 1, order)
+
 
 if __name__ == "__main__":
     unittest.main()

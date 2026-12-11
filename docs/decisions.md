@@ -6127,3 +6127,13 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution` в `tests/test_ci_workflow.py` (в т. ч.
   `org.gradle.jvmargs`, `JDK_JAVA_OPTIONS`, произвольные ключи/переменные и контроли `systemProp.…` / `changed` / без
   настроек).
+- **5.2.1.19. Сохранение байтов пути (`surrogateescape`) и экранирование `shlex.quote` в подсказке `--apply`
+  `kit_update.py` (ревью PR #38 раунда 3, п. 14.3: Astra 5).** В локали `C` (`LC_ALL=C PYTHONUTF8=0
+  PYTHONCOERCECLOCALE=0`) аргументы командной строки с кириллическими путями содержат байты в виде суррогатов
+  `surrogateescape`; вывод с `errors="replace"` заменял их на `????????` (шаблон Bash), а отсутствие `shlex.quote`
+  ломало пути с пробелами и спецсимволами. Вывод `stdout`/`stderr` в `kit_update.py` и `ci_status.py` переведён на
+  `reconfigure(encoding="utf-8", errors="surrogateescape")`, аргументы команды `--apply` экранируются через
+  `shlex.quote`, а путь проекта в `plan.json` кодируется/восстанавливается через `path_to_utf8()` / `utf8_to_path()`.
+  Тест — `test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale` в `tests/test_install.py`
+  (проверяет кириллицу и пробелы в пути, `surrogateescape` и реальное выполнение напечатанной команды `--apply` через
+  `bash -c`).

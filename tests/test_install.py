@@ -599,6 +599,72 @@ class KitUpdate(InstallCase):
         self.assertIn("ci_status.py", out)
         self.assertIn("not-started", out)
 
+    def test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale(self):
+        # 5.2.1 R3 (14.3, Astra R3 #5): under LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0, a stage/project path
+        # with Cyrillic and spaces must not turn into `????`, must be shell-quoted, and running the printed
+        # `--apply` command verbatim in bash must succeed and apply the update.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0-r3")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        # Change a kit-owned file in old so --stage actually stages a replacement for --apply to write
+        old_ref = os.path.join(old_520, "gauntlet/REFERENCE.md")
+        kit.write(old_ref, kit.read(old_ref) + "\n# old-520-marker\n")
+
+        proj_cyr = os.path.join(self.tmp.name, "проект тест")
+        shutil.copytree(self.root, proj_cyr, ignore=shutil.ignore_patterns("__pycache__"))
+        kit.write(os.path.join(proj_cyr, "gauntlet/RULES.md"), kit.read(self.RULES_5_2_0))
+        kit.write(os.path.join(proj_cyr, "gauntlet/REFERENCE.md"), kit.read(old_ref))
+
+        stage_cyr = os.path.join(self.tmp.name, "этап тест")
+        py_bin = os.path.dirname(os.path.abspath(sys.executable))
+        c_env = dict(
+            os.environ,
+            PATH=py_bin + os.pathsep + os.environ.get("PATH", ""),
+            LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0",
+        )
+        ps = subprocess.run(
+            [sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"),
+             "--stage", stage_cyr, "--old", old_520, "--new", self.new, "--project", proj_cyr],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        out = ps.stdout.decode("utf-8", "strict")
+        self.assertEqual(ps.returncode, 0, out)
+        self.assertNotIn("????", out)
+        self.assertIn("этап тест", out)
+        self.assertIn("section «Готово» changed", out)
+        marker = "Next: "
+        self.assertIn(marker, out)
+        apply_cmd = out.split(marker, 1)[1].splitlines()[0].strip()
+        self.assertIn("--apply", apply_cmd)
+        self.assertIn("'", apply_cmd)
+
+        pa = subprocess.run(
+            ["bash", "-c", apply_cmd],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        apply_out = pa.stdout.decode("utf-8", "replace")
+        self.assertEqual(pa.returncode, 0, f"cmd={apply_cmd}\n{apply_out}")
+        self.assertIn("wrote  gauntlet/REFERENCE.md", apply_out)
+        self.assertNotIn("# old-520-marker", kit.read(os.path.join(proj_cyr, "gauntlet/REFERENCE.md")))
+
+        # Verify surrogateescape explicitly even on macOS (where fsencoding stays utf-8 under LC_ALL=C):
+        # raw surrogateescaped UTF-8 bytes from Linux LC_ALL=C sys.argv must be emitted verbatim, not as `????`.
+        surrogate_probe = subprocess.run(
+            [sys.executable, "-c",
+             "import importlib.util, io, sys; "
+             "buf = io.BytesIO(); "
+             "sys.stdout = io.TextIOWrapper(buf, encoding='ascii', errors='strict'); "
+             f"spec = importlib.util.spec_from_file_location('ku', {os.path.join(self.new, 'gauntlet/tools/kit_update.py')!r}); "
+             "ku = importlib.util.module_from_spec(spec); spec.loader.exec_module(ku); "
+             "ku.configure_stdio(); "
+             "sys.stdout.write('/tmp/\\udcd1\\udc8d\\udcd1\\udc82\\udcd0\\udcb0\\udcd0\\udcbf\\n'); "
+             "sys.stdout.flush(); "
+             "sys.stderr.buffer.write(buf.getvalue())"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=c_env,
+        )
+        self.assertEqual(surrogate_probe.returncode, 0, surrogate_probe.stderr)
+        self.assertEqual(surrogate_probe.stderr, "/tmp/этап\n".encode("utf-8"))
+
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 
     def test_a_line_that_differs_only_by_the_renamed_file_merges(self):

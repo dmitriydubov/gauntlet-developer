@@ -1877,6 +1877,20 @@ class RiskBaselineNoticeTests(InstallCase):
         self.assertEqual(r4.code, 0, r4)
         self.assertNotIn("risk_map.py --baseline", r4.out)
 
+        # 4. 12.1 (Astra add 1): multiline Java Properties `module=core,\n  ./adapter` sees both modules & normalizes
+        sub5 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj5 = Project(sub5, modules="core,adapter")
+        self.assertEqual(proj5.install().code, 0)
+        props_path = proj5.path("gauntlet/config/gauntlet.properties")
+        kit.write(props_path, kit.read(props_path).replace("module=core,adapter", "module=core,\\\n  ./adapter"))
+        kit.write(proj5.path("gauntlet/config/core/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r5 = self._run_apply(proj5, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r5.code, 0, r5)
+        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r5.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r5.out)
+        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r5.out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,7 +68,7 @@
 |---|---:|---:|
 | `.claude/settings.json` | 4533 | 4735 |
 | `.github/workflows/gauntlet-kit.yml` | 10692 | 10769 |
-| `.github/workflows/gauntlet.yml` | 43609 | 55700 |
+| `.github/workflows/gauntlet.yml` | 43609 | 57033 |
 | `gauntlet/INSTALL.md` | 38161 | 42197 |
 | `gauntlet/REFERENCE.md` | 81415 | 85270 |
 | `gauntlet/RULES.md` | 9172 | 9082 |
@@ -79,7 +79,7 @@
 | `gauntlet/install.sh` | 36604 | 38494 |
 | `gauntlet/templates/pr-body.md` | 2109 | 2245 |
 | `gauntlet/tools/ci_status.py` | — | 12598 |
-| `gauntlet/tools/kit_update.py` | 22391 | 26994 |
+| `gauntlet/tools/kit_update.py` | 22391 | 29420 |
 
 ## Ревизия 5.2.0 — 2026-12-10
 

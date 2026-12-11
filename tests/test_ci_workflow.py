@@ -655,18 +655,85 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                     finally:
                         self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
 
-        # Non-literal includeBuild(...) in settings.gradle.kts fails closed to all builds even on a docs-only PR
-        ws_dyn = Workspace(os.path.join(self.tmp.name, "filter-dyn-inc"), "core")
-        kit.write(os.path.join(ws_dyn.root, "core/settings.gradle.kts"), "val lib = \"../shared\"\nincludeBuild(lib)\n")
-        self.git_repo(ws_dyn)
-        kit.write(os.path.join(ws_dyn.root, "README.md"), "docs only\n")
-        for cmd in (["git", "-C", ws_dyn.root, "add", "."],
-                    ["git", "-C", ws_dyn.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "doc"]):
-            self.assertEqual(kit.run(cmd).code, 0, cmd)
-        r_dyn = ws_dyn.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
-        self.assertEqual(r_dyn.code, 0, r_dyn)
-        self.assertEqual(self.output_map(ws_dyn).get("run_builds"), "true")
-        self.assertEqual([i["dir"] for i in self.matrix_of(ws_dyn)], ["core"])
+        # 12.1 (Astra 1-3, add 1; Codex P1): empty matrix ONLY for pure docs; every other path runs builds.
+        # 1) module=./service and service/. with src/main and overlay test.inputs
+        for mod_spell in ("./service", "service/."):
+            with self.subTest(module_spelling=mod_spell):
+                ws_m = Workspace(os.path.join(self.tmp.name, "norm-" + mod_spell.replace("/", "_").replace(".", "d")), "")
+                ws_m.wrapper("service")
+                ws_m.properties(f"module={mod_spell}\nbaseRef=origin/main\nproject.java.version=17\ngate.java.version=21\n")
+                ws_m.properties("test.inputs=docs/ops.md\n", "service")
+                self.git_repo(ws_m)
+                for pth, want in (("service/src/main/java/M.java", True), ("service/docs/ops.md", True), ("README.md", False)):
+                    try:
+                        kit.write(os.path.join(ws_m.root, pth), "v\n")
+                        for cmd in (["git", "-C", ws_m.root, "add", "."],
+                                    ["git", "-C", ws_m.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", pth]):
+                            self.assertEqual(kit.run(cmd).code, 0, cmd)
+                        if os.path.exists(ws_m.output):
+                            os.remove(ws_m.output)
+                        rm = ws_m.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+                        self.assertEqual(rm.code, 0, rm)
+                        self.assertEqual(self.output_map(ws_m).get("run_builds"), "true" if want else "false", (mod_spell, pth))
+                    finally:
+                        self.assertEqual(kit.run(["git", "-C", ws_m.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+
+        # 2) Sibling project via projectDir, custom source root legacy/java, agent .md, docs under src/gradle/buildSrc
+        ws_ex = Workspace(os.path.join(self.tmp.name, "filter-12-1"), "core")
+        kit.write(os.path.join(ws_ex.root, "core/settings.gradle"), "include ':shared'\nproject(':shared').projectDir = file('../shared')\n")
+        ws_ex.properties("module=core\nbaseRef=origin/main\nproject.java.version=17\ngate.java.version=21\n"
+                         "test.inputs=docs/first.md,\\\n  docs/second.md\n")
+        self.git_repo(ws_ex)
+        for label, pth, want in (
+            ("sibling projectDir src", "shared/src/main/java/S.java", True),
+            ("custom source root", "legacy/java/E.java", True),
+            ("multiline second test.inputs", "core/docs/second.md", True),
+            ("src README", "src/main/resources/README.md", True),
+            ("docs/src path", "docs/src/diagram.md", True),
+            ("agent CLAUDE.md", "CLAUDE.md", True),
+            ("agent GEMINI.md", "GEMINI.md", True),
+            ("nested agent dir", ".agents/agents/reviewer/agent.md", True),
+            ("github md", ".github/PULL_REQUEST_TEMPLATE.md", True),
+            ("pure docs nested file", "core/docs/architecture.txt", False),
+            ("pure project_files csv", "project_files/raw/table.csv", False),
+        ):
+            with self.subTest(case_12_1=label):
+                try:
+                    kit.write(os.path.join(ws_ex.root, pth), "x\n")
+                    for cmd in (["git", "-C", ws_ex.root, "add", "."],
+                                ["git", "-C", ws_ex.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", label]):
+                        self.assertEqual(kit.run(cmd).code, 0, cmd)
+                    if os.path.exists(ws_ex.output):
+                        os.remove(ws_ex.output)
+                    rx = ws_ex.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request")
+                    self.assertEqual(rx.code, 0, rx)
+                    self.assertEqual(self.output_map(ws_ex).get("run_builds"), "true" if want else "false", label)
+                finally:
+                    self.assertEqual(kit.run(["git", "-C", ws_ex.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+
+        # 3) Effective scope from core/gradle.properties, root gradle.properties, env, or malformed properties -> 360 & run_builds=true
+        for label, setup_file, env_extra in (
+            ("module gradle.properties scope=all", ("core/gradle.properties", "gauntlet.scope=all\n"), {}),
+            ("root gradle.properties scope=all", ("gradle.properties", "gauntlet.scope=all\n"), {}),
+            ("env ORG_GRADLE_PROJECT scope=all", None, {"ORG_GRADLE_PROJECT_gauntlet.scope": "all"}),
+            ("GRADLE_OPTS -D scope=all", None, {"GRADLE_OPTS": "-Xmx1g -Dorg.gradle.project.gauntlet.scope=all"}),
+            ("malformed gradle.properties fails closed", ("core/gradle.properties", "bad=\\uZZZZ\n"), {}),
+        ):
+            with self.subTest(scope_case=label):
+                ws_s = Workspace(os.path.join(self.tmp.name, "scope-" + re.sub(r"\W+", "_", label)), "core")
+                if setup_file:
+                    kit.write(os.path.join(ws_s.root, setup_file[0]), setup_file[1])
+                self.git_repo(ws_s)
+                kit.write(os.path.join(ws_s.root, "README.md"), "docs only\n")
+                for cmd in (["git", "-C", ws_s.root, "add", "."],
+                            ["git", "-C", ws_s.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "doc"]):
+                    self.assertEqual(kit.run(cmd).code, 0, cmd)
+                rs = ws_s.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request", **env_extra)
+                self.assertEqual(rs.code, 0, rs)
+                outs = self.output_map(ws_s)
+                self.assertEqual(outs.get("run_builds"), "true", (label, outs))
+                self.assertEqual(outs.get("build_timeout"), "360", (label, outs))
+                self.assertEqual([i["dir"] for i in self.matrix_of(ws_s)], ["core"])
 
     def run_with_event(self, event, input_scope="", tag="", cpus="2", shards=""):
         ws = Workspace(os.path.join(self.tmp.name, tag or event or "none"), "core")

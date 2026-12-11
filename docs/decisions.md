@@ -6004,6 +6004,19 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `permissions.allow`), сохранена история проверок `1.5.22` и `1.5.28`, а в разделе 6 («Не подтверждено») прямо
   оговорено, что полный прогон `L0–L13` режима `refactor` проводился на `1.5.22` и `1.5.28`. Тест —
   `test_5_2_1_antigravity_adapter_table_records_agy_1_5_29` в `tests/test_bundle.py`.
+- **5.2.1.7. Переворот фильтра `plan` только на документы, нормализация модулей, Java Properties и эффективный `scope`
+  (ревью PR #38 раунда 1, п. 12.1: Astra 1–3, доп. 1; Codex P1).** Попытка перечислять файлы сборки в `gauntlet.yml`
+  принципиально неполна (пропускала `module=./service`, `service/.`, `projectDir = file('../shared')`, нестандартные
+  исходники `legacy/java/E.java` и `includeBuild` из `apply from:`). Правило перевёрнуто: пустая матрица выдаётся
+  **только** когда каждый изменённый путь — чистый документ (`.md` или каталог `docs/` / `project_files/` на любой
+  глубине, без сегментов `src`/`gradle`/`buildSrc`, вне `gauntlet/`, `.github/` и файлов/каталогов агентов, и не
+  объявлен входом ни одной охраняемой сборки); любой другой путь запускает все сборки. Имена модулей нормализуются
+  через `posixpath.normpath` при сравнении путей и поиске оверлеев; свойства `gauntlet.properties` и `gradle.properties`
+  в `gauntlet.yml` и `kit_update.py` разбираются логическими строками Java Properties (продолжение `\`, экранирование,
+  при ошибке — fail-closed); эффективный `scope` проверяет окружение (`ORG_GRADLE_PROJECT_gauntlet.scope`,
+  `GRADLE_OPTS`/`JAVA_OPTS`/`JAVA_TOOL_OPTIONS`/`_JAVA_OPTIONS`), `gradle.properties` пользователя, корня и модуля и
+  `gauntlet/config` (где хоть один источник даёт `all` или не читается — сборки идут, таймаут `360`). Тесты —
+  `tests/test_ci_workflow.py` и `RiskBaselineNoticeTests` в `tests/test_install.py`.
 
 
 

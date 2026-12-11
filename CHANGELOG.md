@@ -15,12 +15,13 @@
   `gauntlet/adapters/antigravity/settings.permissions.json`, `gauntlet/install.sh`; контракт, п. 1, раздел 3):** до
   правок незапущенные задания из-за биллинга/минут или `startup_failure` выглядели как красный CI, и `daily` не мог
   завершить задачу. Добавлен инструмент `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`), который
-  читает проверки, их аннотации и workflow-прогоны головы PR (с группировкой по `(app, check_suite.id, name)`,
-  проверкой `actions/jobs/{id}` на `steps == []` для инфраструктурных сообщений `The job was not started because …`,
-  учётом незавершённых и завершившихся с ошибкой workflow без проверок и строгим совпадением пути
-  `.github/workflows/gauntlet-kit.yml` для подсказки о политике) и различает `passed` (0), `failed` (1),
-  `not-started` (3) и `pending` (4; ошибка вызова/API — 2), со старшинством смеси `failed` → `pending` →
-  `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md`
+  читает проверки, их аннотации и workflow-прогоны головы PR (с группировкой проверок по `(app, check_suite.id, name)`,
+  сохранением всех активных прогонов и раздельным учётом событий, повторным чтением `actions/runs` до и после проверок
+  с `pending` при изменении снимка, проверкой `actions/jobs/{id}` на `steps == []` для инфраструктурных сообщений
+  `The job was not started because …`, пробросом `ApiError` с кодом `2`, учётом упавших/отменённых workflow без
+  скрытия успешными проверками, строгим совпадением пути `.github/workflows/gauntlet-kit.yml` для подсказки о политике
+  и UTF-8 выводом при `LC_ALL=C`) и различает `passed` (0), `failed` (1), `not-started` (3) и `pending` (4; ошибка
+  вызова/API — 2), со старшинством смеси `failed` → `pending` → `not-started` → `passed`. Обновлены `gauntlet/RULES.md` (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md`
   (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк), `REFERENCE.md` (раздел 1 — локальная замена CI с
   `--timeout 0` и `--module <каталог>` для каждой изменённой сборки монорепозитория), `install.sh` (`required` и
   `chmod +x`) и `permissions.allow` обоих шаблонов (`ci_status.py` в трёх формах).

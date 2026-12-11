@@ -1794,6 +1794,117 @@ class AgyHooksTests(unittest.TestCase):
                         self.assertIn("pre-tool wrapper (refactor): PASSED", r.out)
                         self.assertIn("pre-tool wrapper (daily): PASSED", r.out)
 
+    def test_stop_watches_root_feature_files_when_acceptance_features_is_dot(self):
+        # 5.2.0, contract 17.2 (P2): acceptance.features=. resolves to the build directory in Gradle; Stop must include
+        # *.feature files under the build directory in tree_fingerprint, changed_paths, and green stamp key
+        # (module_tree_fingerprint) in both profiles, while NOT watching unrelated root files like README.md.
+        with tempfile.TemporaryDirectory() as tmp:
+            q = AgyProject(tmp, install_root=True)
+            props_path = q.path("gauntlet/config/gauntlet.properties")
+            kit.write(props_path, kit.read(props_path) + "\nacceptance.features=.\n")
+            kit.write(q.path("order.feature"), "# language: ru\nФункция: заказ\n")
+            kit.write(q.path("README.md"), "# Demo\n")
+            calls_log = os.path.join(tmp, "gradlew-calls.txt")
+            red_flag = os.path.join(tmp, "gradlew-red.flag")
+            kit.write(red_flag, "1")
+            gate = kit.stop_gate()
+            tasks_out = "".join(f"> Task :{t}\n" for t in gate.gate_tasks("gauntletFast"))
+            gw = q.path("gradlew")
+            kit.write(
+                gw,
+                "#!/usr/bin/env python3\n"
+                "import os, sys\n"
+                f"open({calls_log!r}, 'a', encoding='utf-8').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                f"if os.path.exists({red_flag!r}):\n"
+                "    sys.stdout.write('> Task :checkstyleGate\\nBUILD FAILED in 1s\\n')\n"
+                "    sys.exit(1)\n"
+                f"sys.stdout.write({tasks_out!r} + 'BUILD SUCCESSFUL in 1s\\n')\n",
+            )
+            os.chmod(gw, 0o755)
+            kit.run(["git", "add", "-A"], cwd=q.root)
+            kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t",
+                     "commit", "-q", "-m", "feat: root feature and gradle stub"], cwd=q.root)
+            kit.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=q.root)
+
+            # 1) daily: SessionStart -> editing README.md alone is ignored; editing root order.feature triggers red continue
+            r_ss = q.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-dot-d",
+                                              "cwd": q.root, "workspacePaths": [q.root]}, GAUNTLET_DOCKER="off")
+            self.assertEqual(r_ss.code, 0, r_ss)
+            kit.write(q.path("README.md"), "# Demo edited\n")
+            r_readme = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                              {"hookEventName": "Stop", "conversationId": "c-dot-d", "cwd": q.root,
+                               "workspacePaths": [q.root], "executionNum": 0})
+            self.assertEqual(r_readme.code, 0, r_readme)
+            self.assertEqual(json.loads(r_readme.out), {}, "README.md must not be watched when acceptance.features=.")
+            self.assertFalse(os.path.exists(calls_log), "gradlew must not run for README.md edit")
+
+            kit.write(q.path("README.md"), "# Demo\n")
+            kit.write(q.path("order.feature"), "# language: ru\nФункция: заказ (правка 1)\n")
+            r_feat = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                            {"hookEventName": "Stop", "conversationId": "c-dot-d", "cwd": q.root,
+                             "workspacePaths": [q.root], "executionNum": 0})
+            self.assertEqual(r_feat.code, 0, r_feat)
+            self.assertEqual(json.loads(r_feat.out).get("decision"), "continue",
+                             f"daily Stop skipped red gradle on root order.feature edit: {r_feat.out!r}")
+
+            # Committed root order.feature edit must also be seen by changed_paths
+            kit.run(["git", "add", "order.feature"], cwd=q.root)
+            kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t",
+                     "commit", "-q", "-m", "spec: root feature change"], cwd=q.root)
+            r_committed = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                                 {"hookEventName": "Stop", "conversationId": "c-dot-d", "cwd": q.root,
+                                  "workspacePaths": [q.root], "executionNum": 0})
+            self.assertEqual(r_committed.code, 0, r_committed)
+            self.assertEqual(json.loads(r_committed.out).get("decision"), "continue",
+                             f"daily Stop missed committed root order.feature in changed_paths: {r_committed.out!r}")
+
+            # 2) Green --run-logged stamp is reused, then invalidated by editing root order.feature
+            os.remove(red_flag)
+            r_log = kit.run([sys.executable, "-I", "-B", q.path("gauntlet/hooks/stop_gate.py"),
+                             "--run-logged", "gauntletFast", "--timeout", "120"], cwd=q.root,
+                            env=dict(os.environ, GAUNTLET_FAST_FAILFAST="0"))
+            self.assertEqual(r_log.code, 0, r_log)
+            calls_after_stamp = len(kit.read(calls_log).splitlines())
+            r_reused = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                              {"hookEventName": "Stop", "conversationId": "c-dot-d", "cwd": q.root,
+                               "workspacePaths": [q.root], "executionNum": 0})
+            self.assertEqual(r_reused.code, 0, r_reused)
+            self.assertEqual(json.loads(r_reused.out), {})
+            self.assertEqual(len(kit.read(calls_log).splitlines()), calls_after_stamp)
+
+            kit.write(red_flag, "1")
+            kit.write(q.path("order.feature"), "# language: ru\nФункция: заказ (инвалидация штампа)\n")
+            r_inv = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                           {"hookEventName": "Stop", "conversationId": "c-dot-d", "cwd": q.root,
+                            "workspacePaths": [q.root], "executionNum": 0})
+            self.assertEqual(r_inv.code, 0, r_inv)
+            self.assertEqual(json.loads(r_inv.out).get("decision"), "continue",
+                             f"editing root order.feature failed to invalidate green stamp: {r_inv.out!r}")
+            self.assertGreater(len(kit.read(calls_log).splitlines()), calls_after_stamp)
+
+            # 3) refactor: uncommitted root order.feature waits for approval ({}), committed spec: runs red continue
+            kit.run(["git", "checkout", "--", "order.feature"], cwd=q.root)
+            r_ssr = q.hook(["session-start"], {"hookEventName": "SessionStart", "conversationId": "c-dot-r",
+                                               "cwd": q.root, "workspacePaths": [q.root]},
+                           GAUNTLET_MODE="refactor", GAUNTLET_DOCKER="off")
+            self.assertEqual(r_ssr.code, 0, r_ssr)
+            kit.write(q.path("order.feature"), "# language: ru\nФункция: черновик refactor\n")
+            r_draft = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                             {"hookEventName": "Stop", "conversationId": "c-dot-r", "cwd": q.root,
+                              "workspacePaths": [q.root], "executionNum": 0}, GAUNTLET_MODE="refactor")
+            self.assertEqual(r_draft.code, 0, r_draft)
+            self.assertEqual(json.loads(r_draft.out), {},
+                             f"refactor uncommitted root order.feature should wait for approval: {r_draft.out!r}")
+            kit.run(["git", "add", "order.feature"], cwd=q.root)
+            kit.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t",
+                     "commit", "-q", "-m", "spec: approved root feature"], cwd=q.root)
+            r_approved = q.hook(["stop", "--task", "gauntletFast", "--max-attempts", "3", "--timeout", "120"],
+                                {"hookEventName": "Stop", "conversationId": "c-dot-r", "cwd": q.root,
+                                 "workspacePaths": [q.root], "executionNum": 0}, GAUNTLET_MODE="refactor")
+            self.assertEqual(r_approved.code, 0, r_approved)
+            self.assertEqual(json.loads(r_approved.out).get("decision"), "continue",
+                             f"refactor committed root order.feature should trigger red continue: {r_approved.out!r}")
+
 
 class AgyLiveJudgesTests(unittest.TestCase):
     """5.2.0, contract 16.7: unit tests of agy_live.py judges (D2, D3, D4, L10) on synthetic journals without live agy."""

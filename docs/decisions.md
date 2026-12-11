@@ -5864,6 +5864,14 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_CEILING_DIRECTORIES` и задаётся `GIT_CEILING_DIRECTORIES`
   на родительский временный каталог пробы. Тест —
   `test_probe_repo_isolated_from_parent_git_checkout_when_tmpdir_or_git_env_points_there` в `tests/test_agy_hooks.py`.
+- **5.2.20. Поддержка `acceptance.features=.` в `stop_gate.py` (второй раунд ревью PR #36, п. 17.2, P2).**
+  `module_features_dir()` отбрасывала `.`, хотя Gradle разрешает `file('.')` в каталог проекта, из-за чего правка
+  корневого `order.feature` не попадала в снимок дерева, `changed_paths` и ключ зелёного штампа. Теперь при значении,
+  разрешающемся в корень репозитория или сборки, `feature_pathspec()` передаёт Git glob-маску `:(glob)**/*.feature`
+  (или `:(glob)<модуль>/**/*.feature`), с симметричным исключением `:(exclude,glob)...` в `tree_fingerprint()` и
+  проверкой в `matches_input()` / `specs_pending_approval()`: файлы `*.feature` отслеживаются в обоих профилях, а
+  посторонние файлы корня (`README.md`) не попадают под наблюдение. Тест —
+  `test_stop_watches_root_feature_files_when_acceptance_features_is_dot` в `tests/test_agy_hooks.py`.
 
 
 

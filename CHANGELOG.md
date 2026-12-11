@@ -134,6 +134,10 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
   снимаются `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_CEILING_DIRECTORIES` и задаётся
   `GIT_CEILING_DIRECTORIES` на каталог пробы, чтобы при `TMPDIR` или `GIT_DIR` внутри сторонней рабочей копии загрузчик
   не подхватывал чужой `agy_hooks.py`.
+- **Ревью PR #36, п. 17.2 (`gauntlet/hooks/stop_gate.py`; P2):** при `acceptance.features=.` (или каталоге фич,
+  совпадающем с корнем сборки) `feature_pathspec()` добавляет `:(glob)**/*.feature` (или `:(glob)<модуль>/**/*.feature`)
+  в снимок дерева, список изменённых путей, `affected_modules`, `specs_pending_approval` и ключ штампа зелёного прогона,
+  не захватывая посторонние файлы корня вроде `README.md`.
 
 ### Размеры затронутых файлов бандла
 
@@ -156,7 +160,7 @@ Antigravity (`agy`). Одна сессия исполнителя по карт�
 | `gauntlet/adapters/antigravity/settings.permissions.json` | 3913 | 4115 |
 | `gauntlet/hooks/guard.py` | 303652 | 307524 |
 | `gauntlet/hooks/session_start.sh` | 10756 | 12523 |
-| `gauntlet/hooks/stop_gate.py` | 118472 | 119199 |
+| `gauntlet/hooks/stop_gate.py` | 118472 | 120407 |
 | `gauntlet/install.sh` | 36019 | 36604 |
 | `gauntlet/prompts/task-card.md` | 4486 | 4540 |
 | `gauntlet/subagents.md` | 97928 | 98425 |

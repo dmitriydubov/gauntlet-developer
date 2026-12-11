@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119199 байт)
+- `gauntlet/hooks/stop_gate.py` (120407 байт)
 - `gauntlet/install.sh` (36604 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -24797,7 +24797,7 @@ def gate(opts, event, state, session):
     daily = event.get("profile") == "daily"
     features = features_dirs()
     pending = False if daily else specs_pending_approval(features)
-    if pending and all(any(("/" + p).startswith("/" + f + "/") for f in features) for p in changed):
+    if pending and all(any(matches_input(p, f) for f in features) for p in changed):
         return 0  # only an uncommitted spec draft changed: it waits for the human's approval, not for the gauntlet
     affected = affected_modules(changed)
     if not affected:
@@ -26647,10 +26647,16 @@ def diff_digest(base_ref, list_paths=False, since_ref=None):
     return 0
 
 
+def exclude_pathspec(spec):
+    if spec.startswith(":(glob)"):
+        return ":(exclude,glob)" + spec[len(":(glob)"):]
+    return f":(exclude){spec}"
+
+
 def tree_fingerprint(exclude=()):
     """Content of every tracked or untracked (not ignored) file under the watched paths - not HEAD."""
     h = hashlib.sha256()
-    pathspec = watched() + [f":(exclude){e}" for e in exclude]
+    pathspec = watched() + [exclude_pathspec(e) for e in exclude]
     files = git_bytes("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspec)
     for path in sorted(set(p for p in files.decode("utf-8", "replace").split("\0") if p)):
         h.update(path.encode() + b"\0")
@@ -26712,20 +26718,41 @@ def test_inputs(props):
 
 
 def module_features_dir(module, props):
-    """Configured acceptance.features directory of one build relative to the repository root (outside-repo ignored)."""
+    """Configured acceptance.features directory of one build relative to the repository root ('.' for repo root;
+    outside-repo ignored)."""
     value = props.get("acceptance.features", "").strip() or DEFAULT_FEATURES
     path = os.path.normpath(os.path.join(module, value)).replace(os.sep, "/").strip("/")
-    if not path or path == "." or os.path.isabs(path) or path == ".." or path.startswith("../"):
+    if not path or os.path.isabs(path) or path == ".." or path.startswith("../"):
         return None
     return path
+
+
+def feature_pathspec(fdir, module="."):
+    """Git pathspec for a configured acceptance.features directory: when it equals the repository or build root
+    (e.g. acceptance.features=.), match only *.feature files under it so unrelated files like README.md stay out."""
+    if fdir == "." or fdir == module:
+        return ":(glob)**/*.feature" if fdir == "." else f":(glob){fdir}/**/*.feature"
+    return fdir
+
+
+def matches_input(path, inp):
+    if inp.startswith(":(glob)"):
+        pat = inp[len(":(glob)"):]
+        if pat == "**/*.feature":
+            return path.endswith(".feature")
+        if pat.endswith("/**/*.feature"):
+            prefix = pat[:-len("/**/*.feature")]
+            return path.endswith(".feature") and path.startswith(prefix + "/")
+        return False
+    return path == inp or path.startswith(inp + "/")
 
 
 def build_inputs(module, props):
     """What the gate of one build reads outside its watched paths, relative to the repository root: the files its tests
     read (INPUT_KEYS), the waivers file of riskCensus, and the configured acceptance.features directory (which may live
-    outside src/). A change to one, its creation or its removal, is a code change. The waivers file is risk.waivers of
-    the build's settings, relative to the build as risks.gradle reads it (risk-waivers.txt when unset); a path outside
-    the repository is no input here."""
+    outside src/, or at the build root '.' via *.feature glob). A change to one, its creation or its removal, is a code
+    change. The waivers file is risk.waivers of the build's settings, relative to the build as risks.gradle reads it
+    (risk-waivers.txt when unset); a path outside the repository is no input here."""
     inputs = [under(module, p) for p in test_inputs(props)]
     waivers = os.path.normpath(os.path.join(module, props.get(WAIVERS_KEY, "").strip() or WAIVERS_DEFAULT))
     waivers = waivers.replace(os.sep, "/")
@@ -26733,7 +26760,7 @@ def build_inputs(module, props):
         inputs.append(waivers)
     fdir = module_features_dir(module, props)
     if fdir:
-        inputs.append(fdir)
+        inputs.append(feature_pathspec(fdir, module))
     return list(dict.fromkeys(inputs))
 
 
@@ -26783,7 +26810,7 @@ def affected_modules(changed):
     for p in changed:
         # a build input outside the module's directory (risk.waivers=../risk-waivers.txt or acceptance.features=../specs)
         # touches the builds that read it
-        touched.update(m for m in MODULES if any(p == inp or p.startswith(inp + "/") for inp in inputs[m]))
+        touched.update(m for m in MODULES if any(matches_input(p, inp) for inp in inputs[m]))
         # Longest (most specific) prefix wins: with module=core,core/adapter a change inside core/adapter
         # belongs to the nested build, not the parent core - the first match depended on module order.
         # A root build listed beside modules ('.') owns what no module owns, except the gauntlet's own files.
@@ -26803,19 +26830,24 @@ def affected_modules(changed):
 
 
 def features_dirs():
-    # as gauntlet.gradle reads it: an empty value is the default, "./src/.../features/" is "src/.../features"
+    # as gauntlet.gradle reads it: an empty value is the default, "./src/.../features/" is "src/.../features",
+    # "." watches *.feature files under the build directory
     builds = MODULES if MODULES else ["."]
-    dirs = [module_features_dir(m, module_properties(m)) for m in builds]
-    return list(dict.fromkeys(d for d in dirs if d))
+    specs = []
+    for m in builds:
+        fdir = module_features_dir(m, module_properties(m))
+        if fdir:
+            specs.append(feature_pathspec(fdir, m))
+    return list(dict.fromkeys(specs))
 
 
 def specs_pending_approval(features):
     """Feature files that are changed but not committed wait for the human's 'yes' in the chat.
     Once committed on the branch they are the approved specification (and the guard freezes them)."""
-    dirs = [f for f in features if os.path.isdir(f)]
-    if not dirs:
+    specs = [f for f in features if f.startswith(":(glob)") or os.path.isdir(f)]
+    if not specs:
         return False
-    status = git_bytes("status", "--porcelain", "--untracked-files=all", "--", *dirs)
+    status = git_bytes("status", "--porcelain", "--untracked-files=all", "--", *specs)
     return bool(status.strip())
 
 

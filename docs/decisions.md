@@ -1,4 +1,4 @@
-# Решения по правкам ревизий 4.2–5.2.0
+# Решения по правкам ревизий 4.2–5.2.1
 
 Почему каждая правка сделана именно так. Сами файлы набора и инструкции намеренно кратки и нейтральны к
 проекту (это дистрибутив эталона); мотивация и разбор альтернатив живут здесь, чтобы будущий сопровождающий
@@ -5934,11 +5934,206 @@ Desktop) с выделенными 4–6 ГБ памяти. При этом хр
   живой `D3.ndjson` (`run-20261211-062914`/`065648`) продолжает подтверждаться. Тест —
   `test_d3_judge_positive_and_negative_synthetic_logs` в `tests/test_agy_hooks.py`.
 
+## Ревизия 5.2.1: CI в бесплатных лимитах и правки по замеру `exp4b`
 
+Источник — контракт `docs/drafts/kit-5.2.1/contract.md` (редакция 3, решения владельца — раздел 11).
 
-
-
-
-
-
-
+- **5.2.1.1. Состояние «CI не запустился» отдельно от красного CI (`contract.md`, п. 1, раздел 3).** Когда задания
+  Actions не стартуют из-за исчерпания бесплатных минут/лимита расходов или `startup_failure`, `gh pr checks` показывает
+  провал, а чинить исполнителю нечего. Введён `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib): через
+  `gh api` он читает одновременно `commits/{sha}/check-runs`, аннотации незелёных проверок и `actions/runs?head_sha={sha}`
+  (прогоны со `startup_failure` не создают check-runs и видны только в `actions/runs`), классифицирует каждый исход и
+  возвращает раздельные коды `0` (`passed`), `1` (`failed`), `3` (`not-started`), `4` (`pending`), `2` (ошибка CLI/API).
+  При смеси исходов реальный `failed` всегда перекрывает `pending` и `not-started`, а `pending` перекрывает `not-started`
+  (fail-closed). Регулярное выражение аннотаций привязано к формулировкам биллинга/лимитов/политики GitHub, чтобы
+  предметные тесты с упоминанием billing/payment не классифицировались как `not-started`. Шаблон `gauntlet/RULES.md`
+  оставлен не длиннее прежних 5 787 символов (5 767), `project/GEMINI.md` — в пределах 8 000 байт (7 871),
+  `pr-body.md` — в пределах 50 строк; `ci_status.py` добавлен в `permissions.allow` обоих шаблонов и в `required`/`chmod`
+  `install.sh`. Тесты — `tests/test_ci_status.py`, `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в
+  `tests/test_bundle.py`, `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в
+  `tests/test_agy_hooks.py`.
+- **5.2.1.2. Экономия минут Actions в `gauntlet.yml` и `gauntlet-kit.yml` (`contract.md`, п. 2, раздел 4, решения 11.2
+  и 11.4).** На `pull_request` со `scope=changed` задание `plan` отдаёт пустую матрицу (`run_builds=false`) только если
+  дифф к merge-base не затронул ни одного файла охраняемых сборок (`src/**`, файлы Gradle, `buildSrc/**`, `test.inputs`,
+  `acceptance.inputs`, `acceptance.features`, `risk.waivers`, `shared.files`), литеральных `includeBuild(...)` из
+  `settings.gradle(.kts)` и общих файлов (`gauntlet/`, корневые файлы Gradle, `.github/workflows/**`); нелитеральный
+  `includeBuild`, нечитаемый `settings.gradle(.kts)` или сбой `git` откатываются к полной матрице (fail-closed).
+  Пустая матрица в GitHub Actions не передаётся в `strategy.matrix` — задание `build` пропускается условием
+  `if: needs.plan.outputs.run_builds == 'true'`, а обязательная проверка `gauntlet` завершается зелёной со строкой
+  `no guarded build changed`. Ночной `schedule` разбит на два `cron` (`17 1 * * 1-6` и воскресный `17 1 * * 0` через
+  `github.event.schedule`): шаг до checkout проверяет через `gh api` (с `permissions: checks: read`), есть ли на
+  `github.sha` свежий зелёный `gauntlet (scope=all)`, и при совпадении пропускает все последующие задания (`build`,
+  `gauntlet`, `release-verdict`, `parity-run`, `parity`; при ошибке API — fail-closed). Таймаут `build` задаётся через
+  `fromJSON(needs.plan.outputs.build_timeout)` (`120` при `scope=changed`, `360` при `scope=all`; контекст `needs`
+  доступен в `jobs.<job_id>.timeout-minutes` по документации Actions). В `gauntlet-kit.yml` добавлено
+  `if: github.event.action != 'edited' || github.event.changes.base != null`: пропущенное задание минут не тратит.
+  Тесты — `tests/test_ci_workflow.py` и `tests/test_kit_workflow.py`.
+- **5.2.1.3. Правило выката при исчерпании минут Actions не ослабляется (`contract.md`, п. 3, раздел 5, решение
+  11.1).** Подменять check run `gauntlet (scope=all)` от GitHub Actions локальным прогоном нельзя: локальный прогон не
+  даёт воспроизводимой серверной отметки на SHA основной ветки. В `gauntlet/REFERENCE.md` (раздел 2) прямо указано, что
+  при исчерпании минут выпуск ждёт минут следующего месяца, дана команда ручного `workflow_dispatch`
+  (`gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`) с проверкой check run на целевом SHA и отражены
+  пропуск повторных ночных прогонов и воскресная сверка `gauntlet parity`. Тест —
+  `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
+- **5.2.1.4. Политика GitHub Actions для `gauntlet-kit.yml` в публичных репозиториях (`contract.md`, п. 4, раздел 6,
+  решение 11.5).** С 2026-12-02 GitHub по умолчанию блокирует `pull_request_target` в публичных репозиториях без
+  собственной политики Actions, поэтому `gauntlet kit` падает со `startup_failure` и проверка `gauntlet kit unchanged`
+  не создаётся на PR. Переводить `gauntlet-kit.yml` на `pull_request` нельзя: PR смог бы выключить проверку правкой
+  файла. В `INSTALL.md` (шаг 8 и «Обновление набора») добавлены UI-шаг и REST-команда `POST
+  /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10` и обязательными полями
+  `conditions.workflow_path.{include,exclude}` и `rules[].type=restrict_action_events`; в `REFERENCE.md` (раздел 1) —
+  диагностика `startup_failure`; `install.sh` и `kit_update.py --apply` опрашивают `gh api repos/{owner}/{repo}` с
+  таймаутом 10 с и печатают шаг для публичного репозитория (без `gh` — как условие; на приватных и внутренних не
+  шумят). Тесты — `test_5_2_1_public_repo_actions_policy_in_install_and_reference` в `tests/test_bundle.py` и
+  `PublicRepoPolicyNoticeTests` в `tests/test_install.py`.
+- **5.2.1.5. Базовый список старого долга при установке и обновлении (`contract.md`, п. 5, раздел 7).** Без заполнения
+  `gauntlet/config/risk-baseline.txt` полный прогон `scope=all` на существующем проекте падает на старом долге
+  (`exp4b`: 106 триггеров и 18 проб на `main`, зелёный после построения списка из 112 записей). В `INSTALL.md` (шаг 6 и
+  «Обновление набора» до 5.1+) добавлен явный шаг `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`,
+  затем `python3 gauntlet/tools/risk_map.py --baseline` (файл владельца в коммит PR). `kit_update.py --apply` проверяет
+  список каждой сборки из `module=` и при нуле записей печатает команды раздельными шагами (шаг 1 завершается с
+  ненулевым кодом на старом долге, поэтому `&&` между шагом 1 и 2 не используется, а для модуля `cd` обёрнут в
+  подоболочку `(cd <модуль> && ...)`). В `checks.gradle` задача `gauntletInfo` лениво в `doLast` считает непустые
+  не-комментарные строки по точному пути `risk_map.py` (`config/risk-baseline.txt` или
+  `config/<модуль>/risk-baseline.txt`, без отката к корню). Тесты — `test_5_2_1_risk_baseline_step_in_install_guide` в
+  `tests/test_bundle.py`, `RiskBaselineNoticeTests` в `tests/test_install.py` и
+  `test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count` в `tests/test_gradle_e2e.py`.
+- **5.2.1.6. `agy 1.5.29` в таблице адаптера (`contract.md`, п. 6, раздел 1 п. 8).** В
+  `gauntlet/adapters/antigravity/README.md` (раздел 4) добавлен факт живой проверки хуков режима `daily` на `agy 1.5.29`
+  по замеру `exp4b` (включая строку статуса `SessionStart` и использование `ci_status.py` в шаге 4 `GEMINI.md` и
+  `permissions.allow`), сохранена история проверок `1.5.22` и `1.5.28`, а в разделе 6 («Не подтверждено») прямо
+  оговорено, что полный прогон `L0–L13` режима `refactor` проводился на `1.5.22` и `1.5.28`. Тест —
+  `test_5_2_1_antigravity_adapter_table_records_agy_1_5_29` в `tests/test_bundle.py`.
+- **5.2.1.7. Переворот фильтра `plan` только на документы, нормализация модулей, Java Properties и эффективный `scope`
+  (ревью PR #38 раунда 1, п. 12.1: Astra 1–3, доп. 1; Codex P1).** Попытка перечислять файлы сборки в `gauntlet.yml`
+  принципиально неполна (пропускала `module=./service`, `service/.`, `projectDir = file('../shared')`, нестандартные
+  исходники `legacy/java/E.java` и `includeBuild` из `apply from:`). Правило перевёрнуто: пустая матрица выдаётся
+  **только** когда каждый изменённый путь — чистый документ (`.md` или каталог `docs/` / `project_files/` на любой
+  глубине, без сегментов `src`/`gradle`/`buildSrc`, вне `gauntlet/`, `.github/` и файлов/каталогов агентов, и не
+  объявлен входом ни одной охраняемой сборки); любой другой путь запускает все сборки. Имена модулей нормализуются
+  через `posixpath.normpath` при сравнении путей и поиске оверлеев; свойства `gauntlet.properties` и `gradle.properties`
+  в `gauntlet.yml` и `kit_update.py` разбираются логическими строками Java Properties (продолжение `\`, экранирование,
+  при ошибке — fail-closed); эффективный `scope` проверяет окружение (`ORG_GRADLE_PROJECT_gauntlet.scope`,
+  `GRADLE_OPTS`/`JAVA_OPTS`/`JAVA_TOOL_OPTIONS`/`_JAVA_OPTIONS`), `gradle.properties` пользователя, корня и модуля и
+  `gauntlet/config` (где хоть один источник даёт `all` или не читается — сборки идут, таймаут `360`). Тесты —
+  `tests/test_ci_workflow.py` и `RiskBaselineNoticeTests` в `tests/test_install.py`.
+- **5.2.1.8. Уточнение группировки, незавершённых/упавших workflow и инфраструктурного `not-started` в `ci_status.py`
+  (ревью PR #38 раунда 1, п. 12.2: Astra 4–5, доп. 5; Codex P2 × 2).** (1) Группировка проверок и выборка аннотаций
+  теперь идут по `(app, check_suite.id, name)` (`check_group_key`), чтобы одноимённые проверки разных workflow или
+  приложений не затирали друг друга. (2) Любой workflow головы PR со статусом `!= completed` даёт `pending` даже при
+  уже завершённом `plan` в том же наборе (известная ошибка `failed` сохраняет старшинство). (3) Завершённый с ошибкой
+  или отменённый workflow без проверок в своём `check_suite` всегда даёт `failed` независимо от наличия проверок других
+  наборов. (4) `not-started` по биллингу/минутам ставится только по инфраструктурному сообщению GitHub Actions
+  (`The job was not started because …` в аннотации `.github` или без пути у задания Actions с `steps == []` по
+  `actions/jobs/{id}`), поэтому `AssertionError: … spending limit exceeded` из теста и любое задание с выполненными
+  шагами дают `failed`. (5) Подсказка политики `gauntlet-kit.yml` выдаётся строго при точном совпадении
+  `path == ".github/workflows/gauntlet-kit.yml"`. Тесты — `tests/test_ci_status.py` (12 тестов).
+- **5.2.1.9. Изоляция игнорируемых событий `edited` в группе конкурентности `gauntlet-kit.yml` (ревью PR #38 раунда 1,
+  п. 12.3: Astra 6).** До правки workflow-уровень `concurrency` делил одну группу `gauntlet-kit-${{ github.event.pull_request.number }}`
+  с `cancel-in-progress: true` для всех типов события, поэтому редактирование заголовка/описания PR (`edited` с
+  `changes.base == null`) отменяло идущий прогон `synchronize`/`opened` до того, как `if` задания `kit` пропускало новый
+  прогон. Документация GitHub Actions (`workflow-syntax#concurrency`, `workflow-syntax#jobsjob_idconcurrency`,
+  `control-workflow-concurrency`) не гарантирует, что пропущенное по `jobs.<id>.if` задание не входит в job-уровневую
+  группу конкурентности, зато явно разрешает `github.run_id` в `concurrency.group` на уровне workflow для изоляции
+  уникальных прогонов. Группа переписана на
+  `gauntlet-kit-${{ (github.event.action == 'edited' && github.event.changes.base == null) && format('noop-{0}', github.run_id) || github.event.pull_request.number }}`:
+  игнорируемое `edited` получает уникальную группу `noop-<run_id>`, не отменяет рабочий прогон PR и пропускается на
+  `jobs.kit.if`; рабочие события (`opened`, `synchronize`, `reopened`, `edited` со сменой `base`) по-прежнему делят
+  `gauntlet-kit-<pr>` с `cancel-in-progress: true`. Тест — `test_ignored_edited_does_not_share_concurrency_group_with_active_pr_run`
+  в `tests/test_kit_workflow.py`.
+- **5.2.1.10. Отбор ночной отметки `gauntlet (scope=all)` по приложению `github-actions` и согласование критерия
+  сходимости (ревью PR #38 раунда 1, п. 12.4: Astra доп. 4).** В шаге `Check whether main already passed scope=all`
+  workflow `gauntlet.yml` выбор последнего check run теперь предварительно фильтрует записи по
+  `(cr.get("app") or {}).get("slug") == "github-actions"`, чтобы сторонняя CI-система или запись без приложения не
+  могла подавить ночной полный прогон или скрыть успешный прогон GitHub Actions. В `gauntlet-method-universal.md`
+  (п. 29) и `gauntlet/README.md` (раздел 7) критерий сходимости согласован с воскресной сверкой `parity` (`17 1 * * 0`,
+  пропуск без изменений `main`, не менее двух последовательных зачётных воскресных или ручных прогонов без расхождений
+  в 30-дневном окне артефактов при сохранении обратной совместимости имени JSON-поля `counts_for_14_nights`). Тесты —
+  `test_5_2_1_nightly_skip_weekly_sunday_parity_timeouts_and_empty_matrix_aggregator` в `tests/test_ci_workflow.py` и
+  `test_5_2_1_r1_convergence_reconciled_with_weekly_sunday_parity` в `tests/test_bundle.py`.
+- **5.2.1.11. Адресная подсказка по изменившимся разделам шаблона `RULES.md` в `kit_update.py --stage` (ревью PR #38
+  раунда 1, п. 12.5: Astra доп. 2).** До правки `rules_notes()` искал только отсутствующие разделы, поэтому при
+  обновлении 5.2.0 → 5.2.1 изменение пункта 4 в существующем разделе «Готово» (`ci_status.py` / `not-started`) не
+  сообщалось владельцу. Добавлена функция `changed_sections(ours, old_template, new_template)`, сравнивающая разделы
+  шаблона между `--old` и `--new` по заголовку (без учёта номера) через `difflib.SequenceMatcher`: для изменившихся
+  пунктов, которых ещё нет в проектном `gauntlet/RULES.md`, `--stage` печатает имя раздела, путь к новому шаблону,
+  диапазон строк и текст изменённых пунктов, а после переноса в проектный файл подсказка пропадает. Тест —
+  `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py` (на реальном шаблоне 5.2.0
+  в `tests/fixtures/kit-5.2.0/gauntlet/RULES.md`).
+- **5.2.1.12. Уточнение локальной замены CI в монорепозитории и `--timeout 0` (ревью PR #38 раунда 1, п. 12.6:
+  Astra доп. 3).** В `gauntlet/REFERENCE.md` (раздел 1, «CI не запустился»), `gauntlet/RULES.md` (раздел «Готово», п. 4;
+  5 787 ≤ 5 787 символов), `gauntlet/adapters/antigravity/project/GEMINI.md` (7 968 ≤ 8 000 байт) и
+  `gauntlet/templates/pr-body.md` (50 строк) команда локального `gauntlet` при `not-started` дополнена флагом
+  `--timeout 0` (с указанием умолчания `stop_gate.py` 1500 с из CLI / 1700 с в `run_logged`) и раздельным запуском с
+  `--module <каталог>` для каждой изменённой сборки монорепозитория с проверкой кода выхода и итога каждого прогона.
+  Тесты — `test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions` в `tests/test_bundle.py`,
+  `test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget` в `tests/test_agy_hooks.py` и
+  `test_rules_of_5_2_0_get_changed_section_note_for_done_item_4` в `tests/test_install.py`.
+- **5.2.1.13. Чтение вывода `gh api` байтами с явным UTF-8 при определении публичности репозитория (ревью PR #38
+  раунда 1, п. 12.7: Astra доп. 6).** В `repo_visibility()` (`gauntlet/tools/kit_update.py` и `gauntlet/install.sh`)
+  убран `text=True` (который при `LC_ALL=C` и не-ASCII описании репозитория падал с `UnicodeDecodeError` до
+  `json.loads`, прерывая `kit_update.py --apply` уже после записи файлов); stdout читается байтами и явно декодируется
+  через `.decode("utf-8")` с перехватом `(UnicodeDecodeError, ValueError)` и безопасным откатом к `"unknown"`. Тест —
+  `test_non_ascii_repo_description_under_c_locale_in_install_and_kit_update` в `tests/test_install.py`.
+- **5.2.1.14. Снятие пропуска сборки на PR (решение владельца 13.6, вариант A) и полный расчёт эффективного `scope`
+  для таймаута `build` (ревью PR #38 раунда 2, пп. 13.2 и 13.6: Astra 1, 4, 5).** Пропуск сборки для PR из одних
+  документов дал два раунда P1 с ложно-зелёным `gauntlet` без сборки (в т. ч. `docs/build.gradle`,
+  `includeBuild("../docs/build-logic")`, `shared.files=docs/**/*.md`) при экономии ≤ 5 % минут. По решению владельца
+  13.6 из `.github/workflows/gauntlet.yml`, `gauntlet/REFERENCE.md` и тестов полностью удалены `pr_is_docs_only`,
+  `no-guarded-build-changed` / `no guarded build changed` и ветвь агрегатора `gauntlet` для пропущенной сборки: каждый
+  PR строит полную матрицу охраняемых сборок (как в 5.2.0), что закрывает замечания 12.1 и 13.1. `resolve_effective_scope()`
+  в `plan` теперь вычисляет только таймаут `build` (`120` при `changed`, `360` при `all` или неопределённости) и
+  дополнительно учитывает `systemProp.org.gradle.project.gauntlet.scope` в `gradle.properties` (`GRADLE_USER_HOME`,
+  корня, модулей и их промежуточных каталогов) и `-Dorg.gradle.project.gauntlet.scope` / `-Pgauntlet.scope` (включая
+  `--project-prop`/`--system-prop`) в переменных окружения (`GRADLE_OPTS`, `JAVA_*`, `GAUNTLET_GRADLE_ARGS`,
+  `ORG_GRADLE_ARGS`). Тесты — `test_every_guarded_build_is_planned_whatever_the_diff_and_the_event`,
+  `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution`,
+  `test_5_2_1_nightly_skip_weekly_sunday_parity_and_timeouts` в `tests/test_ci_workflow.py` и
+  `test_5_2_1_release_rule_without_actions_minutes_in_reference` в `tests/test_bundle.py`.
+- **5.2.1.15. Агрегация workflow-прогонов, двойное чтение и проброс `ApiError` в `ci_status.py` (ревью PR #38
+  раунда 2, п. 13.3: Astra 2, 3, 6).** (1) `select_workflow_runs()` не схлопывает прогоны между разными событиями
+  (`workflow_run_key = (wf, event)`) и никогда не заменяет активный (`status != completed`) прогон более новым
+  завершённым. (2) Завершённый прогон с `failure`/`cancelled`/`timed_out` даёт `failed`, если та же `check_suite`
+  не дала уже `failed` или подтверждённый `not-started` — успешные проверки той же (`plan: success`) или чужой
+  suite его не скрывают. (3) `fetch_pr_ci()` читает `actions/runs` до `check-runs` и повторно после проверок/аннотаций/
+  шагов; при изменении снимка `workflow_runs_snapshot` возвращается `pending` (код `4`) с причиной «состояние
+  изменилось во время чтения». (4) Ошибка `gh api` при чтении `actions/jobs/{id}` больше не глушится, а пробрасывает
+  `ApiError` с кодом выхода `2`. Тесты — `test_13_3_*` в `tests/test_ci_status.py` (15 тестов).
+- **5.2.1.16. Переключение `stdout`/`stderr` на UTF-8 в `kit_update.py` и `ci_status.py` для локали `C` (ревью PR #38
+  раунда 2, п. 13.4: Astra 7).** `INSTALL.md` вызывает `kit_update.py` без флага `-I`; при `LC_ALL=C PYTHONUTF8=0
+  PYTHONCOERCECLOCALE=0` печать кириллической подсказки по `RULES.md` (или кириллических проверок/причин в `ci_status.py`)
+  падала с `UnicodeEncodeError`. В начале `main()` обоих скриптов `sys.stdout` и `sys.stderr` переводятся на
+  `reconfigure(encoding="utf-8", errors="replace")`. Тесты — `test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag`
+  в `tests/test_install.py` и `test_13_4_utf8_output_under_c_locale_without_isolated_flag` в `tests/test_ci_status.py`.
+- **5.2.1.17. Обязательные проверки набора, конфликт с базой, отсев заданий вытесненного прогона и повторное чтение
+  головы PR в `ci_status.py` (ревью PR #38 раунда 3, п. 14.1: Astra 1–3).** (1) `passed` выдаётся только при наличии
+  обеих обязательных проверок от `github-actions` — `gauntlet` (`.github/workflows/gauntlet.yml`) и
+  `gauntlet kit unchanged` (или `gauntlet kit unchanged (<base>)` для ветки, отличной от `default_branch`) — с
+  завершением `success` и при отсутствии `failed`; `skipped`/`neutral` на обязательной проверке трактуются как `failed`.
+  При отсутствии обязательной проверки её незапустившийся workflow сохраняет `not-started`, активный или отсутствующий
+  прогон даёт `pending` с её именем, а завершённые прогоны без создания проверки — `failed` («обязательная проверка
+  <имя> не создана»). (2) При `mergeable == false` возвращается `failed` («конфликт с базовой веткой: проверки PR не
+  запускаются»). (3) `partition_workflow_runs()` выделяет ID вытесненных завершённых прогонов, а
+  `filter_superseded_checks()` отсеивает их задания по `/actions/runs/<id>` в `details_url`/`html_url` до чтения
+  аннотаций и агрегации, не затрагивая создаваемую через API проверку `gauntlet kit unchanged`. (4) `fetch_pr_ci()`
+  повторно читает `pulls/{n}` в конце и при смене `head.sha` возвращает `pending` («голова PR изменилась во время
+  чтения»). Тесты — `test_14_1_*` в `tests/test_ci_status.py` (19 тестов).
+- **5.2.1.18. Универсальное правило эффективного `scope` в `plan` для таймаута `build` (ревью PR #38 раунда 3, п. 14.2:
+  Astra 4).** Вместо перечисления отдельных источников (`GRADLE_OPTS`, `JAVA_OPTS`, `systemProp.…`) `resolve_effective_scope()`
+  в `.github/workflows/gauntlet.yml` проверяет все переменные окружения шага и все пары ключ/значение всех файлов
+  `gradle.properties` (`GRADLE_USER_HOME`, корня, модулей и их промежуточных каталогов, включая `org.gradle.jvmargs` и
+  `JDK_JAVA_OPTIONS`): любое упоминание подстроки `gauntlet.scope`, которое не разобрано однозначно как `changed`
+  (`opts_definitely_changed()`), переводит `build_timeout` в `360` минут (fail-closed). Тесты — расширен
+  `test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution` в `tests/test_ci_workflow.py` (в т. ч.
+  `org.gradle.jvmargs`, `JDK_JAVA_OPTIONS`, произвольные ключи/переменные и контроли `systemProp.…` / `changed` / без
+  настроек).
+- **5.2.1.19. Сохранение байтов пути (`surrogateescape`) и экранирование `shlex.quote` в подсказке `--apply`
+  `kit_update.py` (ревью PR #38 раунда 3, п. 14.3: Astra 5).** В локали `C` (`LC_ALL=C PYTHONUTF8=0
+  PYTHONCOERCECLOCALE=0`) аргументы командной строки с кириллическими путями содержат байты в виде суррогатов
+  `surrogateescape`; вывод с `errors="replace"` заменял их на `????????` (шаблон Bash), а отсутствие `shlex.quote`
+  ломало пути с пробелами и спецсимволами. Вывод `stdout`/`stderr` в `kit_update.py` и `ci_status.py` переведён на
+  `reconfigure(encoding="utf-8", errors="surrogateescape")`, аргументы команды `--apply` экранируются через
+  `shlex.quote`, а путь проекта в `plan.json` кодируется/восстанавливается через `path_to_utf8()` / `utf8_to_path()`.
+  Тест — `test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale` в `tests/test_install.py`
+  (проверяет кириллицу и пробелы в пути, `surrogateescape` и реальное выполнение напечатанной команды `--apply` через
+  `bash -c`).

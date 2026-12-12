@@ -16,13 +16,13 @@
 | [`gauntlet-method-universal.md`](gauntlet-method-universal.md) | Универсальная инструкция и протокол развёртывания для любого стека (Java, Python, JS/TS и Node, другие). Метод, правила, роли, протоколы `start` / `scan` / `coordinate` / `contract`. Рассчитана на двух читателей: человека (разделы 1–7) и агента (раздел 8). |
 | [`gauntlet-kit-bundle.md`](gauntlet-kit-bundle.md) | Бандл эталонного набора: файлы `gauntlet/` (включая адаптер `gauntlet/adapters/antigravity/`), `.claude/`, `CLAUDE.md` и CI-workflow эталона (Java 21, Gradle, Spring Boot 4), очищенные от имён и предметной области эталонного проекта, как текст между маркерами `===== BEGIN FILE … =====` со скриптом распаковки в заголовке. Нужен только для протокола `start`. |
 | [`CHANGELOG.md`](CHANGELOG.md) | История ревизий: что изменилось и что было до правок. |
-| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.2.0: почему каждая мера и каждый фикс сделаны именно так. |
+| [`docs/decisions.md`](docs/decisions.md) | Обоснование правок ревизий 4.2–5.2.1: почему каждая мера и каждый фикс сделаны именно так. |
 | [`docs/review-audit.md`](docs/review-audit.md) | Аудит ревью ревизии 4.3: 131 замечание ревьюеров воспроизведено на своём коммите и на голове PR — что подтвердилось, что завышено, что исполнители закрыли не полностью; что нашло независимое ревью правок этой ветки |
 | [`docs/drafts/round23/`](docs/drafts/round23/README.md) | Черновики раунда 23: прототип ядра сабагентов, черновики адаптеров вендоров (активный черновик сессий Grok Build и замороженные с 4.18.0 Codex, Kimi Code и Qwen Code; адаптер Antigravity в 4.17.0 перенесён в бандл `gauntlet/adapters/antigravity/`, а `gemini.md` оставлен историческим справочником) и пакет теневого пилота. В бандл не входят. `tests/run.py` по умолчанию гоняет хуки Grok (`test_grok_draft.py`, `test_reviewer_verdict_parity.py`); тесты замороженных черновиков (`test_codex_hooks.py` и ветка Codex в `test_reviewer_verdict_parity.py`) включаются переменной `GAUNTLET_VENDORS=all`. |
 | [`.github/workflows/kit-tests.yml`](.github/workflows/kit-tests.yml) | CI этого репозитория: регрессионный набор `tests/` с `--gradle` на каждый pull request и push в `main` |
 | [`tests/`](tests/README.md) | Регрессионный набор самого дистрибутива: `python3 tests/run.py` распаковывает бандл скриптом из его шапки и проверяет манифест, побайтную пересборку, хуки, Java-инструменты набора, установщик, shell-шаги CI и механическую сверку отчётов сабагентов и документации контура. В бандл не входит. |
 
-Текущая ревизия обоих документов — **5.2.0 (2026-12-10)**. Эталонный набор в бандле — Java-референс; при
+Текущая ревизия обоих документов — **5.2.1 (2026-12-11)**. Эталонный набор в бандле — Java-референс; при
 `start` агент переписывает всё стек-зависимое под целевой проект, сохраняя смысл ролей, права и формат итога.
 
 ## Как это работает
@@ -188,6 +188,42 @@
 
 ## Ревизии
 
+- **5.2.1 (2026-12-11)** — CI в бесплатных лимитах GitHub Actions и правки по замеру `exp4b` (контракт
+  `docs/drafts/kit-5.2.1/contract.md`, редакция 7, решения владельца 11.1–11.5 и 13.6; 114 файлов в манифесте):
+  добавлен `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`, UTF-8 с `surrogateescape` при
+  `LC_ALL=C`), который различает `passed` (0 — только при наличии обеих обязательных проверок от `github-actions`:
+  `gauntlet` и `gauntlet kit unchanged[ (<base>)]` со статусом `success` и без `failed`), `failed` (1 — включая
+  конфликт с базовой веткой `mergeable == false` и завершённый workflow без обязательной проверки), `not-started` (3 —
+  инфраструктурные сообщения Actions о биллинге/минутах у заданий без шагов и `startup_failure` с точной проверкой пути
+  `.github/workflows/gauntlet-kit.yml`) и `pending` (4 — включая незавершённые workflow, отсутствующую обязательную
+  проверку, изменение снимка между двумя чтениями `actions/runs` и смену `head.sha` при повторном чтении `pulls/{n}` в
+  конце), отсеивает задания вытесненных прогонов по `/actions/runs/<id>` в `details_url` до чтения аннотаций при
+  сохранении API-проверки `gauntlet kit unchanged`, пробрасывает `ApiError` с кодом `2` и соблюдает старшинство
+  `failed` → `pending` → `not-started` → `passed`; обновлены `gauntlet/RULES.md`
+  (шаблон 5 787 ≤ 5 787 символов), `project/GEMINI.md` (7 968 ≤ 8 000 байт), `templates/pr-body.md` (50 строк),
+  `REFERENCE.md` (локальная замена CI с `--timeout 0` и `--module <каталог>` в монорепо), `install.sh` и
+  `permissions.allow` обоих шаблонов; в `.github/workflows/gauntlet.yml` по решению владельца 13.6 каждый PR всегда
+  строит полную матрицу охраняемых сборок (как в 5.2.0, без пустой матрицы), а `plan` вычисляет эффективный `scope`
+  для таймаута `build` (`120`/`360` мин через `fromJSON(needs.plan.outputs.build_timeout)`: любое упоминание
+  `gauntlet.scope` в любой переменной окружения или любом ключе/значении `gradle.properties`, включая
+  `org.gradle.jvmargs`, `JDK_JAVA_OPTIONS`, `systemProp.…`, `-D`/`-P` и `gauntlet/config`, не разобранное однозначно
+  как `changed`, даёт fail-closed `360`), добавлены пропуск ночного `schedule` до checkout
+  при зелёном `gauntlet (scope=all)` от `github-actions` на `github.sha` (`permissions: checks: read`) и перенос
+  `gauntlet parity` на воскресный `cron` (`17 1 * * 0` против `17 1 * * 1-6`, с согласованием критерия сходимости в
+  инструкции и `gauntlet/README.md`); в `gauntlet-kit.yml` добавлено условие
+  `if: github.event.action != 'edited' || github.event.changes.base != null` с изоляцией игнорируемых `edited` в группе
+  конкурентности `noop-<run_id>`; в `REFERENCE.md` (раздел 2) зафиксировано неизменное правило выпуска
+  (`gauntlet (scope=all)` от Actions, ожидание следующего месяца при нехватке минут, команда
+  `gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all`); в `INSTALL.md`, `install.sh`,
+  `kit_update.py` (с UTF-8 с `surrogateescape`, `shlex.quote` в подсказке `--apply` и подсказками по изменившимся
+  разделам `RULES.md`) и `REFERENCE.md` (раздел 1) добавлены шаг политики Actions для публичных репозиториев (`Settings → Actions → Policies` и
+  REST `POST /repos/<owner>/<repo>/actions/policies` с заголовком `X-GitHub-Api-Version: 2026-03-10` и
+  `restrict_action_events`) и шаг базового списка долга рисков (с выводом числа записей в `gauntletInfo`); в
+  `adapters/antigravity/README.md` зафиксирована проверка хуков `daily` на `agy 1.5.29` (замер `exp4b`). Живая проверка
+  на `dmitriydubov/gauntlet-bench` (`live/kit-5.2.1`, черновые PR #4 и #5): `kit_update.py`/`install.sh` вывели шаги
+  политики и базового списка, `gauntletInfo` показал `0` → `5 entries`, PR #4 (только `README.md`) и PR #5
+  (`Product.java`) прошли полную сборку с таймаутом `120` мин, `gauntlet kit` стартовал и завершился `success` по
+  политике `29968`.
 - **5.2.0 (2026-12-10)** — облегчённый режим `daily` адаптера Google Antigravity (`agy`) по контракту ревизии
   (`docs/drafts/kit-5.2.0/contract.md`, редакция 5): `GAUNTLET_MODE` не задана или `daily` — одна сессия исполнителя по
   карточке задачи старшей модели, `gauntlet/RULES.md` (не меняется, общий с Claude Code) и короткому корневому

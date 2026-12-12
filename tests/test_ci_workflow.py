@@ -14,6 +14,7 @@ import unittest
 import kit
 
 PLAN = "Resolve the guarded builds and their Java versions"
+NIGHTLY_CHECK = "Check whether main already passed scope=all"
 BASE = "Resolve the base branch"
 FETCH_BASE = "Fetch the base branch"
 RUN = "Run the gauntlet in every guarded build"
@@ -113,7 +114,7 @@ class WorkflowText(unittest.TestCase):
 
     def test_scripts_take_runner_values_from_the_environment(self):
         # an expression inside a script is pasted into the shell text; env: keeps the value data
-        for name in (PLAN, BASE, FETCH_BASE, RUN, PARITY_RUN, AGGREGATE, FULL_AGGREGATE, PARITY_AGGREGATE):
+        for name in (NIGHTLY_CHECK, PLAN, BASE, FETCH_BASE, RUN, PARITY_RUN, AGGREGATE, FULL_AGGREGATE, PARITY_AGGREGATE):
             self.assertNotIn("${{", step_script(name), name)
         lines = workflow().split("\n")
         for idx, line in enumerate(lines):
@@ -133,11 +134,21 @@ class WorkflowText(unittest.TestCase):
         # No workflow job is named `gauntlet (scope=all)`, so partial runs never create a `skipped` check run under that name
         self.assertNotRegex(text, r"(?m)^    name: gauntlet \(scope=all\)$")
         # `gauntlet` and `release-verdict` depend ONLY on `[plan, build]`, never sharing timeouts with `parity-run`
-        self.assertRegex(text, r"(?m)^  gauntlet:\n    name: gauntlet\n    needs: \[plan, build\]\n    if: always\(\)$")
+        self.assertRegex(text, r"(?m)^  gauntlet:\n    name: gauntlet\n    needs: \[plan, build\]\n"
+                               r"    if: always\(\) && needs\.plan\.outputs\.skip_reason != 'already-verified'$")
         self.assertRegex(text, r"(?m)^  release-verdict:\n    name: release verdict\n    needs: \[plan, build\]\n"
                                r"    permissions:\n      contents: read\n      checks: write\n")
-        self.assertRegex(text, r"(?m)^  parity-run:\n    name: gauntlet parity \(\$\{\{ matrix\.dir \}\}\)\n    needs: plan\n")
-        self.assertRegex(text, r"(?m)^  parity:\n    name: gauntlet parity\n    needs: \[plan, build, parity-run\]\n")
+        self.assertRegex(text, r"(?m)^  parity-run:\n    name: gauntlet parity \(\$\{\{ matrix\.dir \}\}\)\n"
+                               r"    needs: plan\n    if: needs\.plan\.outputs\.run_parity == 'true'\n")
+        self.assertRegex(text, r"(?m)^  parity:\n    name: gauntlet parity\n    needs: \[plan, build, parity-run\]\n"
+                               r"    if: always\(\) && needs\.plan\.outputs\.run_parity == 'true'\n")
+        self.assertRegex(text, r"(?m)^  build:\n    name: gauntlet \(\$\{\{ matrix\.dir \}\}\)\n    needs: plan\n"
+                               r"    if: needs\.plan\.outputs\.run_builds == 'true'\n    runs-on: ubuntu-24\.04\n"
+                               r"    timeout-minutes: \$\{\{ fromJSON\(needs\.plan\.outputs\.build_timeout\) \}\}\n")
+        # 5.2.1 R2 (owner decision 13.6, option A): empty-matrix PR skipping is removed
+        self.assertNotIn("pr_is_docs_only", text)
+        self.assertNotIn("no-guarded-build-changed", text)
+        self.assertNotIn("no guarded build changed", text)
 
     def test_setup_java_is_not_a_deprecated_major(self):
         # v1-v4 are deprecated upstream: v4 warns "setup-java v4 is deprecated ..." on every run
@@ -149,9 +160,12 @@ class WorkflowText(unittest.TestCase):
 
     def test_a_nightly_schedule_runs_and_never_cancels_a_pull_request_run(self):
         text = workflow()
-        self.assertRegex(text, r"(?m)^  schedule:\n(    #.*\n)*    - cron: '[0-9]+ [0-9]+ \* \* \*'$")
+        self.assertRegex(
+            text,
+            r"(?m)^  schedule:\n(?:    #.*\n)*    - cron: '17 1 \* \* 1-6'\n(?:    #.*\n)*    - cron: '17 1 \* \* 0'$",
+        )
         self.assertIn("group: gauntlet-${{ github.event_name }}-${{ github.ref }}", text)
-        self.assertNotIn("diff -z --no-renames --name-only", step_script(PLAN))
+        self.assertRegex(text, r"(?m)^  plan:\n    name: plan\n    permissions:\n      contents: read\n      checks: read\n")
 
     def test_maven_central_gcs_mirror_init_script_is_installed_safely(self):
         mirror = "Configure Maven Central GCS mirror"
@@ -522,7 +536,7 @@ class MatrixAndAggregatorTests(unittest.TestCase):
         ])
 
     def git_repo(self, ws):
-        origin = os.path.join(self.tmp.name, "origin.git")
+        origin = os.path.join(os.path.dirname(ws.root), "origin.git")
         for cmd in (["git", "init", "-q", "-b", "main", ws.root],
                     ["git", "-C", ws.root, "add", "."],
                     ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"],
@@ -531,17 +545,32 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                     ["git", "-C", ws.root, "fetch", "-q", "origin", "main"]):
             self.assertEqual(kit.run(cmd).code, 0, cmd)
 
+    @staticmethod
+    def output_map(ws):
+        out = {}
+        for line in ws.outputs().splitlines():
+            if "=" in line and "<<" not in line:
+                k, v = line.split("=", 1)
+                out[k] = v
+        return out
+
     def test_every_guarded_build_is_planned_whatever_the_diff_and_the_event(self):
-        # Fail-closed (owner decision 2026-11-28): a path filter missed builds reached through includeBuild, a
-        # project dependency or a declared input. Each diff below once planned fewer builds than the repository has.
+        # 5.2.1 R2 (owner decision 13.6, option A): every PR plans every guarded build regardless of the diff
+        # (including docs-only diffs like docs/stand.md); empty-matrix build skipping is removed.
         ws = Workspace(self.tmp.name, ".,core,adapter")
         kit.write(os.path.join(ws.root, "src/Root.java"), "class Root {}\n")
         kit.write(os.path.join(ws.root, "core/src/Core.java"), "class Core {}\n")
+        kit.write(os.path.join(ws.root, "core/settings.gradle"), "includeBuild('../shared-lib')\n")
         kit.write(os.path.join(ws.root, "adapter/src/A.java"), "class A {}\n")
         self.git_repo(ws)
-        diffs = (("adapter only", "adapter/src/A.java"), ("root sources only", "src/Root.java"),
-                 ("core only", "core/src/Core.java"), ("module overlay", "gauntlet/config/adapter/gauntlet.properties"),
-                 ("docs input", "docs/stand.md"), ("shared library", "shared-lib/src/Lib.java"))
+        diffs = (
+            ("adapter only", "adapter/src/A.java"),
+            ("root sources only", "src/Root.java"),
+            ("core only", "core/src/Core.java"),
+            ("module overlay", "gauntlet/config/adapter/gauntlet.properties"),
+            ("docs only", "docs/stand.md"),
+            ("shared library via includeBuild", "shared-lib/src/Lib.java"),
+        )
         for n, (label, path) in enumerate(diffs):
             kit.write(os.path.join(ws.root, path), f"// change {n}\n")
             for cmd in (["git", "-C", ws.root, "add", "."],
@@ -555,7 +584,97 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                     r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME=event)
                     self.assertEqual(r.code, 0, r)
                     self.assertEqual([item["dir"] for item in self.matrix_of(ws)], [".", "core", "adapter"])
+                    self.assertEqual(self.output_map(ws).get("run_builds"), "true")
             self.assertEqual(kit.run(["git", "-C", ws.root, "reset", "-q", "--hard", "origin/main"]).code, 0)
+
+    def test_5_2_1_r2_pr_full_matrix_and_effective_scope_timeout_resolution(self):
+        # 5.2.1 R2 (13.6 + 13.2): pull_request ALWAYS plans the full guarded matrix (even for README.md or
+        # docs/build.gradle), and resolve_effective_scope() sets build_timeout=120 for changed or 360 for
+        # all / indeterminate across gradle.properties (gauntlet.scope + systemProp.org.gradle.project.gauntlet.scope
+        # in root, module, and GRADLE_USER_HOME), env vars (-D/-P), and gauntlet/config.
+        empty_home = os.path.join(self.tmp.name, "empty-gradle-home")
+        os.makedirs(empty_home, exist_ok=True)
+
+        # 1. Docs-only PR (root README, docs/build.gradle with module=docs, multiline module=./adapter) -> full matrix
+        for label, modules, changed_path, expected_dirs in (
+            ("root README only", "", "README.md", ["."]),
+            ("module=docs build.gradle", "docs", "docs/build.gradle", ["docs"]),
+            ("multiline module with ./service", "core,\\\n  ./service", "README.md", ["core", "./service"]),
+        ):
+            with self.subTest(full_matrix=label):
+                ws = Workspace(os.path.join(self.tmp.name, "fm-" + re.sub(r"\W+", "_", label)), "")
+                for d in ("core", "service", "docs"):
+                    ws.wrapper(d)
+                ws.properties(f"module={modules}\nbaseRef=origin/main\nproject.java.version=17\ngate.java.version=21\n")
+                self.git_repo(ws)
+                kit.write(os.path.join(ws.root, changed_path), "x\n")
+                for cmd in (["git", "-C", ws.root, "add", "."],
+                            ["git", "-C", ws.root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", label]):
+                    self.assertEqual(kit.run(cmd).code, 0, cmd)
+                r = ws.step(PLAN, GAUNTLET_BASE_REF="origin/main", GAUNTLET_EVENT_NAME="pull_request",
+                            GRADLE_USER_HOME=empty_home)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual(outs.get("run_builds"), "true", outs)
+                self.assertEqual(outs.get("skip_reason"), "", outs)
+                self.assertEqual(outs.get("build_timeout"), "120", outs)
+                self.assertEqual([i["dir"] for i in self.matrix_of(ws)], expected_dirs)
+
+        # 2. Effective scope sources -> 120 vs 360 (13.2)
+        scope_cases = (
+            ("default changed", None, None, {}, "120"),
+            ("explicit systemProp changed", ("core/gradle.properties", "systemProp.org.gradle.project.gauntlet.scope=changed\n"), None, {}, "120"),
+            ("explicit -P changed", None, None, {"GAUNTLET_GRADLE_ARGS": "-Pgauntlet.scope=changed"}, "120"),
+            ("explicit -D changed", None, None, {"GRADLE_OPTS": "-Dorg.gradle.project.gauntlet.scope=changed"}, "120"),
+            ("module gradle.properties gauntlet.scope=all", ("core/gradle.properties", "gauntlet.scope=all\n"), None, {}, "360"),
+            ("module gradle.properties systemProp=all", ("core/gradle.properties", "systemProp.org.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("root gradle.properties gauntlet.scope=all", ("gradle.properties", "gauntlet.scope=all\n"), None, {}, "360"),
+            ("root gradle.properties systemProp=all", ("gradle.properties", "systemProp.org.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("GRADLE_USER_HOME gauntlet.scope=all", None, "gauntlet.scope=all\n", {}, "360"),
+            ("GRADLE_USER_HOME systemProp=all", None, "systemProp.org.gradle.project.gauntlet.scope=all\n", {}, "360"),
+            ("env ORG_GRADLE_PROJECT=all", None, None, {"ORG_GRADLE_PROJECT_gauntlet.scope": "all"}, "360"),
+            ("GRADLE_OPTS -D=all", None, None, {"GRADLE_OPTS": "-Xmx1g -Dorg.gradle.project.gauntlet.scope=all"}, "360"),
+            ("GRADLE_OPTS -P=all", None, None, {"GRADLE_OPTS": "-Pgauntlet.scope=all"}, "360"),
+            ("JAVA_OPTS -D=all", None, None, {"JAVA_OPTS": "-Dorg.gradle.project.gauntlet.scope=all"}, "360"),
+            ("GAUNTLET_GRADLE_ARGS -P=all", None, None, {"GAUNTLET_GRADLE_ARGS": "--continue -Pgauntlet.scope=all"}, "360"),
+            ("GAUNTLET_GRADLE_ARGS split -P all", None, None, {"GAUNTLET_GRADLE_ARGS": "-P gauntlet.scope=all"}, "360"),
+            ("GAUNTLET_GRADLE_ARGS -D=all", None, None, {"GAUNTLET_GRADLE_ARGS": "-Dorg.gradle.project.gauntlet.scope=all"}, "360"),
+            ("indeterminate bare -D fails closed", None, None, {"GRADLE_OPTS": "-Dorg.gradle.project.gauntlet.scope"}, "360"),
+            ("indeterminate empty -P= fails closed", None, None, {"GAUNTLET_GRADLE_ARGS": "-Pgauntlet.scope="}, "360"),
+            ("indeterminate unclosed quote in GRADLE_OPTS", None, None, {"GRADLE_OPTS": "-Dfoo='unclosed"}, "360"),
+            ("indeterminate unknown value in systemProp", ("core/gradle.properties", "systemProp.org.gradle.project.gauntlet.scope=custom\n"), None, {}, "360"),
+            ("malformed gradle.properties fails closed", ("core/gradle.properties", "bad=\\uZZZZ\n"), None, {}, "360"),
+            ("gauntlet/config overlay scope=all", ("gauntlet/config/core/gauntlet.properties", "scope=all\n"), None, {}, "360"),
+            # 5.2.1 R3 (14.2): any mention of gauntlet.scope in any env var or any gradle.properties key/value
+            ("module org.gradle.jvmargs -D=all", ("core/gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("root org.gradle.jvmargs -D=all", ("gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("GRADLE_USER_HOME org.gradle.jvmargs -D=all", None, "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=all\n", {}, "360"),
+            ("JDK_JAVA_OPTIONS -D=all", None, None, {"JDK_JAVA_OPTIONS": "-Dorg.gradle.project.gauntlet.scope=all"}, "360"),
+            ("arbitrary env var mentioning gauntlet.scope=all", None, None, {"CUSTOM_GRADLE_FLAGS": "-Pgauntlet.scope=all"}, "360"),
+            ("arbitrary env key mentioning gauntlet.scope", None, None, {"EXTRA_gauntlet.scope": "all"}, "360"),
+            ("arbitrary gradle.properties value mentioning gauntlet.scope", ("core/gradle.properties", "custom.flags=-Dorg.gradle.project.gauntlet.scope=all\n"), None, {}, "360"),
+            ("arbitrary gradle.properties key mentioning gauntlet.scope", ("core/gradle.properties", "custom.gauntlet.scope=all\n"), None, {}, "360"),
+            ("unparsed org.gradle.jvmargs bare -D fails closed", ("core/gradle.properties", "org.gradle.jvmargs=-Dorg.gradle.project.gauntlet.scope\n"), None, {}, "360"),
+            ("control org.gradle.jvmargs -D=changed", ("core/gradle.properties", "org.gradle.jvmargs=-Xmx2g -Dorg.gradle.project.gauntlet.scope=changed\n"), None, {}, "120"),
+            ("control JDK_JAVA_OPTIONS -D=changed", None, None, {"JDK_JAVA_OPTIONS": "-Dorg.gradle.project.gauntlet.scope=changed"}, "120"),
+        )
+        for label, repo_file, user_props, env_extra, want_timeout in scope_cases:
+            with self.subTest(scope_case=label):
+                sub = os.path.join(self.tmp.name, "sc-" + re.sub(r"\W+", "_", label))
+                ws_s = Workspace(sub, "./core")
+                ws_s.wrapper("core")
+                if repo_file:
+                    kit.write(os.path.join(ws_s.root, repo_file[0]), repo_file[1])
+                g_home = os.path.join(sub, "ghome")
+                os.makedirs(g_home, exist_ok=True)
+                if user_props is not None:
+                    kit.write(os.path.join(g_home, "gradle.properties"), user_props)
+                rs = ws_s.step(PLAN, GAUNTLET_EVENT_NAME="pull_request", GRADLE_USER_HOME=g_home, **env_extra)
+                self.assertEqual(rs.code, 0, rs)
+                outs = self.output_map(ws_s)
+                self.assertEqual(outs.get("run_builds"), "true", (label, outs))
+                self.assertEqual(outs.get("build_timeout"), want_timeout, (label, outs))
+                self.assertEqual([i["dir"] for i in self.matrix_of(ws_s)], ["./core"])
 
     def run_with_event(self, event, input_scope="", tag="", cpus="2", shards=""):
         ws = Workspace(os.path.join(self.tmp.name, tag or event or "none"), "core")
@@ -669,6 +788,102 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 bad = ws.step(AGGREGATE, PLAN_RESULT=plan_res, BUILD_RESULT=build_res)
                 self.assertEqual(bad.code, 1, bad)
                 self.assertIn("::error::gauntlet failed", bad.out)
+
+    def test_5_2_1_nightly_skip_weekly_sunday_parity_and_timeouts(self):
+        # 5.2.1 R2 (13.6 + 12.4):
+        # 1. Aggregator `gauntlet` NEVER accepts a skipped build (empty-matrix branch removed by decision 13.6).
+        ws = Workspace(os.path.join(self.tmp.name, "agg-strict"))
+        bad_skipped = ws.step(AGGREGATE, PLAN_RESULT="success", BUILD_RESULT="skipped",
+                              SKIP_REASON="no-guarded-build-changed")
+        self.assertEqual(bad_skipped.code, 1, bad_skipped)
+        self.assertIn("::error::gauntlet failed", bad_skipped.out)
+        self.assertNotIn("no guarded build changed", bad_skipped.out)
+
+        # 2. Nightly check skips when latest `gauntlet (scope=all)` on head SHA succeeded, fails closed otherwise.
+        gh_bin = os.path.join(self.tmp.name, "gh-nightly")
+        os.makedirs(gh_bin, exist_ok=True)
+        resp_file = os.path.join(self.tmp.name, "gh-resp.json")
+        os.chmod(kit.write(os.path.join(gh_bin, "gh"),
+                           "#!/usr/bin/env bash\n"
+                           "[ \"${GH_FAIL:-0}\" = 1 ] && exit 1\n"
+                           "cat \"$GH_RESP\"\n"), 0o755)
+        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
+        nightly_cases = (
+            ("already green from github-actions", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "true"),
+            ("latest failed after older success", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+                {"id": 12, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "failure"},
+            ]}, "0", "false"),
+            ("third-party app green does not skip", {"check_runs": [
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("third-party app green after failed actions does not skip", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "failure"},
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("missing app slug fails closed", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("third-party failure does not hide actions success", {"check_runs": [
+                {"id": 10, "name": "gauntlet (scope=all)", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+                {"id": 99, "name": "gauntlet (scope=all)", "app": {"slug": "third-party-ci"},
+                 "status": "completed", "conclusion": "failure"},
+            ]}, "0", "true"),
+            ("only regular gauntlet present", {"check_runs": [
+                {"id": 11, "name": "gauntlet", "app": {"slug": "github-actions"},
+                 "status": "completed", "conclusion": "success"},
+            ]}, "0", "false"),
+            ("api error fails closed", {"check_runs": []}, "1", "false"),
+        )
+        for label, payload, gh_fail, want_skip in nightly_cases:
+            with self.subTest(nightly_case=label):
+                kit.write(resp_file, json.dumps(payload))
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                rn = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo",
+                             COMMIT_SHA="deadbeef", GH_RESP=resp_file, GH_FAIL=gh_fail, PATH=stub_path)
+                self.assertEqual(rn.code, 0, rn)
+                self.assertEqual(self.output_map(ws).get("skip"), want_skip, ws.outputs())
+
+        # 3. PLAN: Mon-Sat vs Sunday parity, nightly skip applies to Sunday too, and 120 vs 360 timeouts.
+        plan_cases = (
+            ("mon-sat schedule", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 1-6"},
+             "true", "", "360", "false"),
+            ("sunday schedule", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 0"},
+             "true", "", "360", "true"),
+            ("sunday schedule already verified", {"GAUNTLET_EVENT_NAME": "schedule", "GAUNTLET_EVENT_SCHEDULE": "17 1 * * 0",
+                                                  "GAUNTLET_NIGHTLY_SKIP": "true"},
+             "false", "already-verified", "360", "false"),
+            ("dispatch scope=changed", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "changed",
+                                        "GAUNTLET_INPUT_PARITY": "false"},
+             "true", "", "120", "false"),
+            ("dispatch scope=all with parity", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "all",
+                                                "GAUNTLET_INPUT_PARITY": "true"},
+             "true", "", "360", "true"),
+            ("dispatch scope=all without parity", {"GAUNTLET_EVENT_NAME": "workflow_dispatch", "GAUNTLET_INPUT_SCOPE": "all",
+                                                   "GAUNTLET_INPUT_PARITY": "false"},
+             "true", "", "360", "false"),
+        )
+        for label, extra, want_run, want_skip_reason, want_timeout, want_parity in plan_cases:
+            with self.subTest(plan_case=label):
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                rp = ws.step(PLAN, **extra)
+                self.assertEqual(rp.code, 0, rp)
+                outs = self.output_map(ws)
+                self.assertEqual(outs.get("run_builds"), want_run, outs)
+                self.assertEqual(outs.get("skip_reason"), want_skip_reason, outs)
+                self.assertEqual(outs.get("build_timeout"), want_timeout, outs)
+                self.assertEqual(outs.get("run_parity"), want_parity, outs)
 
     def test_dedicated_gauntlet_scope_all_status_check_succeeds_only_on_full_runs(self):
         ws = Workspace(self.tmp.name)

@@ -1264,6 +1264,29 @@ class AgyHooksTests(unittest.TestCase):
         for rule in expected_risk:
             self.assertIn(rule, rendered_allow)
 
+    def test_5_2_1_settings_allows_ci_status_and_gemini_md_handles_not_started_within_budget(self):
+        # 5.2.1, contract item 1 (section 3): ci_status.py in settings.permissions.json in the same 3 forms as
+        # symbol_map.py, and project/GEMINI.md <= 8000 bytes handles not-started with local gauntlet fallback.
+        p = self.proj
+        tpl = json.loads(kit.read(os.path.join(p.adapter, "settings.permissions.json")))
+        allow = tpl["permissions"]["allow"]
+        symbol = [rule for rule in allow if "gauntlet/tools/symbol_map.py" in rule]
+        expected_ci = [rule.replace("symbol_map.py", "ci_status.py") for rule in symbol]
+        self.assertEqual([rule for rule in allow if "gauntlet/tools/ci_status.py" in rule], expected_ci)
+        r = p.hook(["settings", "--repo", p.root])
+        self.assertEqual(r.code, 0, r)
+        rendered_allow = json.loads(r.out)["permissions"]["allow"]
+        for rule in expected_ci:
+            self.assertIn(rule, rendered_allow)
+        gemini_path = os.path.join(p.adapter, "project", "GEMINI.md")
+        with open(gemini_path, "rb") as f:
+            raw = f.read()
+        self.assertLessEqual(len(raw), 8000, f"GEMINI.md is {len(raw)} bytes > 8000")
+        sec1 = re.sub(r"\s+", " ", raw.decode("utf-8").split("## 1. Процесс сессии `daily`\n", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("ci_status.py --pr", "not-started", "stop_gate.py --run-logged gauntlet --timeout 0",
+                       "--module <каталог>", "«Гейты»"):
+            self.assertIn(needle, sec1)
+
     def test_daily_process_six_steps_and_precedence_over_rules_md(self):
         # 5.2.0, contract item 5 & 13.7: project/GEMINI.md defines the 6-step daily session process with explicit
         # precedence over gauntlet/RULES.md («Готово»), while RULES.md itself stays vendor-neutral and unchanged.

@@ -560,6 +560,30 @@ class InstallOnAProject(GradleCase):
         self.assert_build(r, True)
         self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
 
+    def test_5_2_1_gauntlet_info_prints_risk_baseline_entry_count(self):
+        # 5.2.1, contract section 7: gauntletInfo prints the risk-baseline.txt path and active entry count.
+        self.project(example=False)
+        r0 = self.gradle("gauntletInfo")
+        self.assert_build(r0, True)
+        self.assertIn("risk baseline: config/risk-baseline.txt (0 entries)", r0.out)
+
+        baseline = os.path.join(self.lab, "gauntlet/config/risk-baseline.txt")
+        kit.write(baseline, "# header\n\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r1 = self.gradle("gauntletInfo")
+        self.assert_build(r1, True)
+        self.assertIn("risk baseline: config/risk-baseline.txt (1 entry)", r1.out)
+
+        kit.write(baseline, "# header\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n"
+                            "   # indented comment\nrisk-io\tsrc/main/java/B.java\tnew URL(u)\n")
+        r2 = self.gradle("gauntletInfo")
+        self.assert_build(r2, True)
+        self.assertIn("risk baseline: config/risk-baseline.txt (2 entries)", r2.out)
+
+        os.remove(baseline)
+        rm = self.gradle("gauntletInfo")
+        self.assert_build(rm, True)
+        self.assertIn("risk baseline: config/risk-baseline.txt (0 entries, missing)", rm.out)
+
 
 class GherkinVerdict(GradleCase):
 

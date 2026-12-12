@@ -461,6 +461,27 @@ class WorkflowText(unittest.TestCase):
         self.assertIn('-f name="$check" -f head_sha="$sha"', self.script)
         self.assertIn('check="gauntlet kit unchanged"', self.script)
 
+    def test_edited_without_base_change_skips_the_job(self):
+        # 5.2.1, contract section 4: editing PR title/body must not consume a runner minute;
+        # changing the base branch (github.event.changes.base) still runs the job.
+        self.assertRegex(
+            self.text,
+            r"(?m)^  kit:\n    name: kit files[^\n]*\n"
+            r"    if: github\.event\.action != 'edited' \|\| github\.event\.changes\.base != null\n",
+        )
+
+    def test_ignored_edited_does_not_share_concurrency_group_with_active_pr_run(self):
+        # 5.2.1 R1 (12.3): title/body edits fire pull_request_target(edited) with changes.base == null.
+        # Their workflow run must get a unique concurrency group (github.run_id) so cancel-in-progress
+        # never cancels an in-flight opened/synchronize/reopened/base-change check on the same PR.
+        m = re.search(r"(?m)^concurrency:\n  group: ([^\n]+)\n  cancel-in-progress: true\n", self.text)
+        self.assertIsNotNone(m, "workflow concurrency block missing")
+        group = m.group(1)
+        self.assertIn("github.event.action == 'edited'", group)
+        self.assertIn("github.event.changes.base == null", group)
+        self.assertIn("github.run_id", group)
+        self.assertIn("github.event.pull_request.number", group)
+
     def test_the_token_reads_the_code_and_writes_only_the_check(self):
         self.assertEqual(self.text.count("permissions:"), 1)              # no job widens it
         granted = self.text.split("permissions:")[1].split("\nconcurrency:")[0]

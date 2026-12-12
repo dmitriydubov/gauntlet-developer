@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.2.0 от 2026-12-10)
+# Бандл эталонного набора gauntlet (ревизия 5.2.1 от 2026-12-11)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
-отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py` и карта рисков `tools/risk_map.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
+отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.2.0 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.2.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -65,18 +65,18 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/hardener.md` (8284 байт)
 - `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
-- `.claude/settings.json` (4533 байт)
-- `.github/workflows/gauntlet-kit.yml` (10692 байт)
-- `.github/workflows/gauntlet.yml` (43609 байт)
+- `.claude/settings.json` (4735 байт)
+- `.github/workflows/gauntlet-kit.yml` (11102 байт)
+- `.github/workflows/gauntlet.yml` (54046 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (38161 байт)
+- `gauntlet/INSTALL.md` (42197 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (221608 байт)
+- `gauntlet/README.md` (221946 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (81415 байт)
-- `gauntlet/RULES.md` (9172 байт)
+- `gauntlet/REFERENCE.md` (85765 байт)
+- `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
-- `gauntlet/adapters/antigravity/README.md` (65997 байт)
+- `gauntlet/adapters/antigravity/README.md` (66710 байт)
 - `gauntlet/adapters/antigravity/agy_card_check.py` (13683 байт)
 - `gauntlet/adapters/antigravity/agy_hooks.py` (66644 байт)
 - `gauntlet/adapters/antigravity/coordinator.md` (28065 байт)
@@ -92,9 +92,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/agent.md` (4429 байт)
 - `gauntlet/adapters/antigravity/project/.agents/agents/specifier/hooks.json` (2721 байт)
 - `gauntlet/adapters/antigravity/project/.agents/hooks.json` (7466 байт)
-- `gauntlet/adapters/antigravity/project/GEMINI.md` (7742 байт)
+- `gauntlet/adapters/antigravity/project/GEMINI.md` (7968 байт)
 - `gauntlet/adapters/antigravity/refactor.md` (23994 байт)
-- `gauntlet/adapters/antigravity/settings.permissions.json` (4115 байт)
+- `gauntlet/adapters/antigravity/settings.permissions.json` (4320 байт)
 - `gauntlet/archtest/gauntlet/architecture/ArchitectureTest.java` (7999 байт)
 - `gauntlet/config/architecture.properties` (1436 байт)
 - `gauntlet/config/checkstyle.xml` (4946 байт)
@@ -106,7 +106,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
 - `gauntlet/gauntlet.gradle` (25243 байт)
-- `gauntlet/gradle/checks.gradle` (16448 байт)
+- `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
 - `gauntlet/gradle/jvm.gradle` (26270 байт)
@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (119356 байт)
-- `gauntlet/install.sh` (36604 байт)
+- `gauntlet/install.sh` (38521 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
@@ -142,7 +142,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
 - `gauntlet/templates/acceptanceTest/resources/features/example_discount.feature` (1258 байт)
-- `gauntlet/templates/pr-body.md` (2109 байт)
+- `gauntlet/templates/pr-body.md` (2313 байт)
 - `gauntlet/templates/task-card.md` (4008 байт)
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
@@ -150,6 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (80959 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
+- `gauntlet/tools/ci_status.py` (24334 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -166,7 +167,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (22391 байт)
+- `gauntlet/tools/kit_update.py` (34370 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -750,16 +751,19 @@ before any code is written; the coder must then make your scenarios pass without
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\":*)",
+      "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/ci_status.py\":*)",
       "Bash(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\":*)",
       "Bash(python3 gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 gauntlet/tools/prose_check.py:*)",
       "Bash(python3 gauntlet/tools/symbol_map.py:*)",
       "Bash(python3 gauntlet/tools/risk_map.py:*)",
+      "Bash(python3 gauntlet/tools/ci_status.py:*)",
       "Bash(python3 gauntlet/tools/docs_registry.py:*)",
       "Bash(python3 -B gauntlet/hooks/stop_gate.py --diff-digest:*)",
       "Bash(python3 -B gauntlet/tools/prose_check.py:*)",
       "Bash(python3 -B gauntlet/tools/symbol_map.py:*)",
       "Bash(python3 -B gauntlet/tools/risk_map.py:*)",
+      "Bash(python3 -B gauntlet/tools/ci_status.py:*)",
       "Bash(python3 -B gauntlet/tools/docs_registry.py:*)"
     ],
     "deny": [
@@ -828,13 +832,16 @@ permissions:
   contents: read
   checks: write                         # the verdict as a check run on the pull request's head commit
 
+# Ignored PR title/body edits (edited without a base branch change) take a run-unique group so cancel-in-progress
+# never cancels an in-flight opened/synchronize/reopened/base-change check before jobs.kit's if skips them.
 concurrency:
-  group: gauntlet-kit-${{ github.event.pull_request.number }}
+  group: gauntlet-kit-${{ (github.event.action == 'edited' && github.event.changes.base == null) && format('noop-{0}', github.run_id) || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   kit:
     name: kit files                     # the verdict is the check run "gauntlet kit unchanged" it creates
+    if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -1004,10 +1011,11 @@ on:
         required: false
         default: false
         type: boolean
-  # Nightly safety net on the default branch: the whole of every guarded build (-Pgauntlet.scope=all), so a change the
-  # scope=changed narrowing of a pull request missed is found within a day. Times are UTC; move them as you like.
+  # Nightly safety net on the default branch: full unsharded verification (-Pgauntlet.scope=all) when the head commit
+  # has not passed `gauntlet (scope=all)` yet; Sunday's run also executes the weekly accelerator parity check.
   schedule:
-    - cron: '17 1 * * *'
+    - cron: '17 1 * * 1-6'
+    - cron: '17 1 * * 0'
 
 concurrency:
   group: gauntlet-${{ github.event_name }}-${{ github.ref }}
@@ -1016,19 +1024,72 @@ concurrency:
 jobs:
   plan:
     name: plan
+    permissions:
+      contents: read
+      checks: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       base_ref: ${{ steps.base.outputs.ref }}
       java: ${{ steps.plan.outputs.java }}
       matrix: ${{ steps.plan.outputs.matrix }}
+      run_builds: ${{ steps.plan.outputs.run_builds }}
+      skip_reason: ${{ steps.plan.outputs.skip_reason }}
+      build_timeout: ${{ steps.plan.outputs.build_timeout }}
+      run_parity: ${{ steps.plan.outputs.run_parity }}
     steps:
+      - name: Check whether main already passed scope=all
+        id: nightly
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          skip=false
+          if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${COMMIT_SHA:-}" ] && command -v gh > /dev/null; then
+            raw_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-check-runs.XXXXXX")
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs" > "$raw_file" 2>/dev/null; then
+              skip=$(python3 -I - "$raw_file" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          dec = json.JSONDecoder()
+          runs, idx, n = [], 0, len(raw)
+          while idx < n:
+              while idx < n and raw[idx].isspace():
+                  idx += 1
+              if idx >= n:
+                  break
+              doc, idx = dec.raw_decode(raw, idx)
+              if isinstance(doc, dict) and isinstance(doc.get("check_runs"), list):
+                  runs.extend(doc["check_runs"])
+          latest = None
+          for idx, cr in enumerate(runs):
+              if cr.get("name") == "gauntlet (scope=all)" and (cr.get("app") or {}).get("slug") == "github-actions":
+                  rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
+                  if latest is None or rank > latest[0]:
+                      latest = (rank, cr)
+          ok = latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
+          print("true" if ok else "false")
+          PY
+              ) || skip=false
+            fi
+            rm -f "$raw_file"
+          fi
+          [ "$skip" = "true" ] || skip=false
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          if [ "$skip" = "true" ]; then
+            echo "Head commit $COMMIT_SHA already has a successful gauntlet (scope=all) check run; skipping scheduled run."
+          fi
+
       - uses: actions/checkout@v5
+        if: steps.nightly.outputs.skip != 'true'
         with:
           fetch-depth: 0                      # scope=changed needs the merge base with the base branch
 
       - name: Resolve the base branch
         id: base
+        if: steps.nightly.outputs.skip != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -1043,117 +1104,302 @@ jobs:
       - name: Resolve the guarded builds and their Java versions
         id: plan
         env:
-          GAUNTLET_BASE_REF: ${{ steps.base.outputs.ref }}
+          GAUNTLET_EVENT_NAME: ${{ github.event_name }}
+          GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}
+          GAUNTLET_INPUT_SCOPE: ${{ inputs.scope }}
+          GAUNTLET_INPUT_PARITY: ${{ inputs.parity }}
+          GAUNTLET_NIGHTLY_SKIP: ${{ steps.nightly.outputs.skip }}
         run: |
-          props=gauntlet/config/gauntlet.properties
-          # Where a key ends for java.util.Properties, which reads these files in gauntlet.gradle: `=`, `:` or blanks.
-          assigns() { printf '^[[:space:]]*%s([[:space:]]*[=:][[:space:]]*|[[:space:]]+|$)' "$1"; }
-          # The last assignment of a key in a properties file; surrounding whitespace and a CR are not the value.
-          value() {
-            [ -f "$2" ] || return 0
-            sed -En "/$(assigns "$1")/{s###;h;}; \${x;p;}" "$2" | tr -d '\r' | sed 's#[[:space:]]*$##'
-          }
-          # A key the module's overlay assigns (even to nothing) wins over the common file, as in gauntlet.gradle.
-          setting() {
-            overlay="gauntlet/config/$2/gauntlet.properties"
-            if [ "$2" != . ] && [ -f "$overlay" ] && grep -Eq "$(assigns "$1")" "$overlay"; then
-              value "$1" "$overlay"
-            else
-              value "$1" "$props"
-            fi
-          }
-          # setup-java keeps ONE JDK per major version (JAVA_HOME_<major>_<ARCH>): a second version of the same major
-          # would silently replace the first one in every build. So the plan lets a major be written one way only.
-          # $1 = the setting, $2 = its build, $3 = the version as written; leaves the version setup-java gets in $spec.
-          jdks=()
-          asked=()
-          one_version='^[0-9][^[:space:]|]*$'
-          need_jdk() {
-            spec=${3#1.}                          # 1.8 is Java 8: setup-java takes only the new notation
-            if ! [[ $spec =~ $one_version ]]; then
-              echo "::error::$1 '$3' for '$2' is not one Java version: write a version that starts with its major - 17, 17.0.2, 17-ea (1.8 is read as 8) - not a range"
-              exit 1
-            fi
-            for i in "${!jdks[@]}"; do
-              [ "${jdks[$i]}" != "$spec" ] || return 0
-              if [ "${jdks[$i]%%[!0-9]*}" = "${spec%%[!0-9]*}" ]; then
-                echo "::error::Java ${spec%%[!0-9]*} is asked for as '${jdks[$i]}' (${asked[$i]}) and as '$spec' ($1 for '$2'): setup-java keeps one JDK per major version, so write Java ${spec%%[!0-9]*} one way in every project.java.version and gate.java.version"
-                exit 1
-              fi
-            done
-            jdks+=("$spec")
-            asked+=("$1 for '$2'")
-          }
-          # module is a comma-separated list of directories: an entry is trimmed and loses its slashes, as in the hooks.
-          builds=()
-          while IFS= read -r dir; do
-            builds+=("$dir")
-          done < <(value module "$props" | tr ',' '\n' | sed 's#^[[:space:]]*##; s#[[:space:]]*$##; s#^/*##; s#/*$##; /^$/d')
-          [ "${#builds[@]}" -gt 0 ] || builds=(.)
-          plan="$RUNNER_TEMP/gauntlet-plan"
-          shards_map="$RUNNER_TEMP/gauntlet-shards"
-          : > "$plan"
-          : > "$shards_map"
-          for dir in "${builds[@]}"; do
-            project=$(setting 'project\.java\.version' "$dir")
-            gate=$(setting 'gate\.java\.version' "$dir")
-            shards=$(setting 'gherkin\.shards' "$dir")
-            if [ -z "$project" ]; then
-              echo "::error::Set project.java.version for '$dir' in gauntlet/config/gauntlet.properties (or the module's overlay)"
-              exit 1
-            fi
-            gate=${gate:-$project}
-            need_jdk project.java.version "$dir" "$project"
-            project=$spec
-            need_jdk gate.java.version "$dir" "$gate"
-            printf '%s\t%s\t%s\n' "$dir" "$project" "$spec" >> "$plan"
-            printf '%s\t%s\n' "$dir" "$shards" >> "$shards_map"
-          done
-          # Every guarded build runs on every event (fail-closed, owner decision 2026-11-28): which builds a diff
-          # reaches is not decidable from paths - a build reads another through includeBuild, a project dependency,
-          # a declared test or acceptance input or a shared file. The builds run in parallel, so the wall time of a
-          # pull request is the slowest build's, not their sum.
-          cat "$plan"
-          matrix_json=$(python3 -I - "$plan" "$shards_map" <<'PY'
-          import json, re, sys
-          shards_by_dir = {}
-          with open(sys.argv[2], encoding="utf-8") as sf:
-              for raw in sf:
-                  parts = raw.rstrip("\r\n").split("\t", 1)
-                  if len(parts) == 2:
-                      shards_by_dir[parts[0]] = parts[1]
-          include = []
-          with open(sys.argv[1], encoding="utf-8") as pf:
-              for idx, raw in enumerate(pf, 1):
-                  line = raw.rstrip("\r\n")
-                  if not line:
+          if [ "${GAUNTLET_NIGHTLY_SKIP:-false}" = "true" ]; then
+            {
+              echo 'java<<GAUNTLET_EOF'
+              echo 'GAUNTLET_EOF'
+              echo 'matrix={"include":[]}'
+              echo 'run_builds=false'
+              echo 'skip_reason=already-verified'
+              echo 'build_timeout=360'
+              echo 'run_parity=false'
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Java Properties logical-line parser, full guarded-builds matrix (every PR runs all guarded builds,
+          # fail-closed), and effective scope resolution for build_timeout (120 for changed, 360 for all/indeterminate).
+          python3 -I - <<'PY'
+          import json, os, posixpath, re, shlex, sys
+
+          def parse_java_props(path):
+              if not os.path.isfile(path):
+                  return {}
+              try:
+                  raw_text = open(path, "rb").read().decode("utf-8")
+              except (OSError, UnicodeDecodeError):
+                  return None
+              phys = raw_text.splitlines()
+              logical, i, n = [], 0, len(phys)
+              while i < n:
+                  line = phys[i].lstrip(" \t\f")
+                  i += 1
+                  if not line or line[0] in "#!":
                       continue
-                  d, proj, gate = line.split("\t")
-                  java = proj if proj == gate else f"{proj}\n{gate}"
-                  slug = "root" if d == "." else (re.sub(r"[^A-Za-z0-9_.-]+", "-", d).strip("-") or "module")
-                  include.append({
-                      "dir": d,
-                      "project": proj,
-                      "gate": gate,
-                      "java": java,
-                      "shards": shards_by_dir.get(d, ""),
-                      "artifact": f"{idx}-{slug}"[:80],
-                  })
-          print(json.dumps({"include": include}, separators=(",", ":")))
+                  while True:
+                      bs = 0
+                      for ch in reversed(line):
+                          if ch == "\\":
+                              bs += 1
+                          else:
+                              break
+                      if bs % 2 == 1:
+                          line = line[:-1]
+                          if i < n:
+                              line += phys[i].lstrip(" \t\f")
+                              i += 1
+                          else:
+                              break
+                      else:
+                          break
+                  logical.append(line)
+              def unescape(s):
+                  out, k, m = [], 0, len(s)
+                  while k < m:
+                      ch = s[k]
+                      if ch != "\\":
+                          out.append(ch)
+                          k += 1
+                          continue
+                      k += 1
+                      if k >= m:
+                          break
+                      esc = s[k]
+                      k += 1
+                      if esc == "t":
+                          out.append("\t")
+                      elif esc == "n":
+                          out.append("\n")
+                      elif esc == "r":
+                          out.append("\r")
+                      elif esc == "f":
+                          out.append("\f")
+                      elif esc == "u":
+                          hex4 = s[k:k + 4]
+                          if len(hex4) < 4 or not re.fullmatch(r"[0-9A-Fa-f]{4}", hex4):
+                              raise ValueError("bad unicode escape")
+                          out.append(chr(int(hex4, 16)))
+                          k += 4
+                      else:
+                          out.append(esc)
+                  return "".join(out)
+              res = {}
+              try:
+                  for line in logical:
+                      k, m = 0, len(line)
+                      while k < m:
+                          if line[k] == "\\":
+                              k += 2
+                          elif line[k] in " \t\f=:":
+                              break
+                          else:
+                              k += 1
+                      key = unescape(line[:k])
+                      while k < m and line[k] in " \t\f":
+                          k += 1
+                      if k < m and line[k] in "=:":
+                          k += 1
+                          while k < m and line[k] in " \t\f":
+                              k += 1
+                      val = unescape(line[k:]).strip()
+                      res[key] = val
+              except ValueError:
+                  return None
+              return res
+
+          props_path = "gauntlet/config/gauntlet.properties"
+          common_props = parse_java_props(props_path)
+          if common_props is None:
+              print(f"::error::Cannot parse {props_path} as Java Properties")
+              sys.exit(1)
+
+          def norm_mod(d):
+              n = posixpath.normpath(d)
+              return "." if n in ("", ".") else n
+
+          overlay_cache = {}
+          def overlay_props(d):
+              nd = norm_mod(d)
+              if nd == ".":
+                  return {}
+              if nd not in overlay_cache:
+                  overlay_cache[nd] = parse_java_props(f"gauntlet/config/{nd}/gauntlet.properties")
+              return overlay_cache[nd]
+
+          def build_props(d):
+              ov = overlay_props(d)
+              if ov is None:
+                  return None
+              merged = dict(common_props)
+              merged.update(ov)
+              return merged
+
+          raw_mods = [item.strip().strip("/") for item in common_props.get("module", "").split(",") if item.strip().strip("/")]
+          dirs = raw_mods or ["."]
+
+          jdks, asked = [], []
+          one_version = re.compile(r"^[0-9][^\s|]*$")
+          def need_jdk(setting_name, build_dir, raw_ver):
+              spec = raw_ver[2:] if raw_ver.startswith("1.") else raw_ver
+              if not one_version.match(spec):
+                  print(f"::error::{setting_name} '{raw_ver}' for '{build_dir}' is not one Java version: write a version that starts with its major - 17, 17.0.2, 17-ea (1.8 is read as 8) - not a range")
+                  sys.exit(1)
+              major = re.match(r"^[0-9]+", spec).group(0)
+              for idx, prev in enumerate(jdks):
+                  if prev == spec:
+                      return spec
+                  if re.match(r"^[0-9]+", prev).group(0) == major:
+                      print(f"::error::Java {major} is asked for as '{prev}' ({asked[idx]}) and as '{spec}' ({setting_name} for '{build_dir}'): setup-java keeps one JDK per major version, so write Java {major} one way in every project.java.version and gate.java.version")
+                      sys.exit(1)
+              jdks.append(spec)
+              asked.append(f"{setting_name} for '{build_dir}'")
+              return spec
+
+          plan_rows, include = [], []
+          for idx, d in enumerate(dirs, 1):
+              bp = build_props(d)
+              if bp is None:
+                  print(f"::error::Cannot parse overlay gauntlet/config/{norm_mod(d)}/gauntlet.properties")
+                  sys.exit(1)
+              proj_raw = bp.get("project.java.version", "")
+              if not proj_raw:
+                  print(f"::error::Set project.java.version for '{d}' in gauntlet/config/gauntlet.properties (or the module's overlay)")
+                  sys.exit(1)
+              gate_raw = bp.get("gate.java.version", "") or proj_raw
+              proj = need_jdk("project.java.version", d, proj_raw)
+              gate = need_jdk("gate.java.version", d, gate_raw)
+              shards = bp.get("gherkin.shards", "")
+              plan_rows.append(f"{d}\t{proj}\t{gate}")
+              java = proj if proj == gate else f"{proj}\n{gate}"
+              slug = "root" if d == "." else (re.sub(r"[^A-Za-z0-9_.-]+", "-", d).strip("-") or "module")
+              include.append({"dir": d, "project": proj, "gate": gate, "java": java,
+                              "shards": shards, "artifact": f"{idx}-{slug}"[:80]})
+
+          plan_file = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "gauntlet-plan")
+          with open(plan_file, "w", encoding="utf-8") as pf:
+              for row in plan_rows:
+                  pf.write(row + "\n")
+                  print(row)
+
+          def opts_definitely_changed(raw):
+              try:
+                  tokens = shlex.split(raw)
+              except ValueError:
+                  return False
+              changed_tokens = (
+                  "-Dorg.gradle.project.gauntlet.scope=changed",
+                  "-Pgauntlet.scope=changed",
+                  "--system-prop=org.gradle.project.gauntlet.scope=changed",
+                  "--project-prop=gauntlet.scope=changed",
+              )
+              i = 0
+              while i < len(tokens):
+                  tok = tokens[i]
+                  if tok in ("-P", "--project-prop") and i + 1 < len(tokens) and "gauntlet.scope" in tokens[i + 1]:
+                      if tokens[i + 1] != "gauntlet.scope=changed":
+                          return False
+                      i += 2
+                      continue
+                  if tok in ("-D", "--system-prop") and i + 1 < len(tokens) and "gauntlet.scope" in tokens[i + 1]:
+                      if tokens[i + 1] != "org.gradle.project.gauntlet.scope=changed":
+                          return False
+                      i += 2
+                      continue
+                  if "gauntlet.scope" in tok and tok not in changed_tokens:
+                      return False
+                  i += 1
+              return True
+
+          def resolve_effective_scope():
+              ev = os.environ.get("GAUNTLET_EVENT_NAME", "")
+              if ev == "schedule":
+                  return "all"
+              if ev == "workflow_dispatch":
+                  return "changed" if os.environ.get("GAUNTLET_INPUT_SCOPE", "") == "changed" else "all"
+              for var in ("GRADLE_OPTS", "JAVA_OPTS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS",
+                          "JDK_JAVA_OPTIONS", "GAUNTLET_GRADLE_ARGS", "ORG_GRADLE_ARGS"):
+                  raw_opts = os.environ.get(var, "")
+                  if raw_opts and not opts_definitely_changed(raw_opts):
+                      return "all"
+              for ek, ev_val in os.environ.items():
+                  if "gauntlet.scope" in ek:
+                      val = ev_val.strip()
+                      if ek == "ORG_GRADLE_PROJECT_gauntlet.scope":
+                          if val and val != "changed":
+                              return "all"
+                      elif val != "changed":
+                          return "all"
+                  if "gauntlet.scope" in ev_val and not opts_definitely_changed(ev_val):
+                      return "all"
+              user_home = os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle")
+              prop_files = [os.path.join(user_home, "gradle.properties"), "gradle.properties"]
+              for d in dirs:
+                  nd = norm_mod(d)
+                  if nd == ".." or nd.startswith("../"):
+                      return "all"
+                  if nd != ".":
+                      parts = nd.split("/")
+                      for k in range(1, len(parts) + 1):
+                          cand = os.path.join(*parts[:k], "gradle.properties")
+                          if cand not in prop_files:
+                              prop_files.append(cand)
+              for gp_path in prop_files:
+                  gp = parse_java_props(gp_path)
+                  if gp is None:
+                      return "all"
+                  for pk, pv in gp.items():
+                      if pk in ("gauntlet.scope", "systemProp.org.gradle.project.gauntlet.scope"):
+                          val = pv.strip()
+                          if val and val != "changed":
+                              return "all"
+                      elif "gauntlet.scope" in pk and pv.strip() != "changed":
+                          return "all"
+                      if "gauntlet.scope" in pv and not opts_definitely_changed(pv):
+                          return "all"
+              for d in dirs:
+                  bp = build_props(d)
+                  if bp is None:
+                      return "all"
+                  sc = bp.get("scope", "").strip()
+                  if sc and sc != "changed":
+                      return "all"
+              return "changed"
+
+          event = os.environ.get("GAUNTLET_EVENT_NAME", "")
+          sched = os.environ.get("GAUNTLET_EVENT_SCHEDULE", "")
+          in_parity = os.environ.get("GAUNTLET_INPUT_PARITY", "")
+          eff_scope = resolve_effective_scope()
+          build_timeout = "360" if eff_scope == "all" else "120"
+          run_builds, skip_reason = "true", ""
+          run_parity = "true" if (run_builds == "true" and (
+              (event == "schedule" and sched == "17 1 * * 0")
+              or (event == "workflow_dispatch" and in_parity == "true" and eff_scope == "all")
+          )) else "false"
+          out_path = os.environ.get("GITHUB_OUTPUT", "")
+          if out_path:
+              with open(out_path, "a", encoding="utf-8") as gh_out:
+                  gh_out.write("java<<GAUNTLET_EOF\n")
+                  for j in jdks:
+                      gh_out.write(j + "\n")
+                  gh_out.write("GAUNTLET_EOF\n")
+                  gh_out.write("matrix=" + json.dumps({"include": include}, separators=(",", ":")) + "\n")
+                  gh_out.write("run_builds=" + run_builds + "\n")
+                  gh_out.write("skip_reason=" + skip_reason + "\n")
+                  gh_out.write("build_timeout=" + build_timeout + "\n")
+                  gh_out.write("run_parity=" + run_parity + "\n")
           PY
-          )
-          {
-            echo 'java<<GAUNTLET_EOF'
-            printf '%s\n' "${jdks[@]}"
-            echo 'GAUNTLET_EOF'
-            printf 'matrix=%s\n' "$matrix_json"
-          } >> "$GITHUB_OUTPUT"
 
   build:
     name: gauntlet (${{ matrix.dir }})
     needs: plan
+    if: needs.plan.outputs.run_builds == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.build_timeout) }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
@@ -1335,7 +1581,7 @@ jobs:
           exit $status
 
       - uses: actions/upload-artifact@v4
-        if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
+        if: always() && needs.plan.outputs.run_parity == 'true'
         with:
           name: gauntlet-full-verdict-${{ matrix.artifact }}
           path: ${{ runner.temp }}/gauntlet-full-verdict/*.json
@@ -1351,12 +1597,12 @@ jobs:
             **/build/gherkin-mutation/results
           if-no-files-found: ignore
 
-  # Required branch-protection status check (`gauntlet`): runs even when `plan` or a `build` matrix leg fails or is
-  # cancelled, succeeding if and only if both `plan` and every planned `build` leg succeeded.
+  # Required branch-protection status check (`gauntlet`): runs on every pull request and non-skipped scheduled/manual
+  # run (even if `plan` or a `build` matrix leg fails/is cancelled); skipped only on unchanged `schedule` runs.
   gauntlet:
     name: gauntlet
     needs: [plan, build]
-    if: always()
+    if: always() && needs.plan.outputs.skip_reason != 'already-verified'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1381,7 +1627,7 @@ jobs:
     permissions:
       contents: read
       checks: write
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.scope == '' || inputs.scope == 'all')))
+    if: always() && needs.plan.outputs.skip_reason != 'already-verified' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.scope == '' || inputs.scope == 'all')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1430,7 +1676,7 @@ jobs:
   parity-run:
     name: gauntlet parity (${{ matrix.dir }})
     needs: plan
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all'))
+    if: needs.plan.outputs.run_parity == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -1665,14 +1911,15 @@ jobs:
           path: ${{ runner.temp }}/gauntlet-parity/*.json
           if-no-files-found: ignore
 
-  # Nightly / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1 verdicts (`scope=all`,
-  # `gherkinShards=1`) with the isolated `parity-run` verdicts on the exact same commit SHA, rejects infrastructure
-  # errors and unexercised `changed` comparisons, records actual executed shard counts and exercised comparisons, and
-  # retains `parity-summary.json` (30 days) with `counts_for_14_nights` for the 14-night convergence criterion.
+  # Weekly Sunday (`17 1 * * 0`) / on-demand paired comparison (`gauntlet parity`): joins the authoritative Layer-1
+  # verdicts (`scope=all`, `gherkinShards=1`) with the isolated `parity-run` verdicts on the exact same commit SHA,
+  # rejects infrastructure errors and unexercised `changed` comparisons, records actual executed shard counts and
+  # exercised comparisons, and retains `parity-summary.json` (30 days) with the backward-compatible boolean
+  # `counts_for_14_nights` marking each clean counted convergence run.
   parity:
     name: gauntlet parity
     needs: [plan, build, parity-run]
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.parity == true && (inputs.scope == '' || inputs.scope == 'all')))
+    if: always() && needs.plan.outputs.run_parity == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -2019,6 +2266,14 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 инструментов. Просмотри diff манифестов сборки: там только подключение Gauntlet, никаких обновлений версий
 приложения или его зависимостей. Такое обновление прекращает установку и уходит владельцу отдельным решением.
 
+**Базовый список старого долга рисков.** На существующем коде полный прогон (`scope=all`) проверит все триггеры
+рисков и пробы старого кода. Чтобы зафиксировать старый долг в базовом списке до первого PR, выполни в каталоге
+каждой охраняемой сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня репозитория
+`python3 gauntlet/tools/risk_map.py --baseline` (в монорепо для каждого модуля:
+`python3 gauntlet/tools/risk_map.py --baseline --module <модуль>`). Список пишется в
+`gauntlet/config/risk-baseline.txt` (для модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): это **файл
+владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`).
+
 ## 7. Правила, документы и подключение — последним
 **Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
 сервисе, модули, документы; раздел «Жёсткие правила», правило 5 — значения лимитов из `gauntlet/config/checkstyle.xml`,
@@ -2085,6 +2340,43 @@ Owners» (`gauntlet/README.md`, раздел 5).
 PR установки проверки `gauntlet kit unchanged` не показывает: в основной ветке ещё нет её workflow. Каждый
 следующий PR обновления набора на ней красный — так задумано: человек читает список файлов и мержит сам.
 
+**Политика Actions для публичного репозитория.** В публичном репозитории GitHub по умолчанию блокирует запуск workflow
+по событию `pull_request_target` (принудительно с 2026-12-02): без своей политики прогон `gauntlet kit` падает со
+`startup_failure`, и обязательная проверка `gauntlet kit unchanged` не появляется на PR. В приватных и внутренних
+репозиториях эта политика не действует. Переводить `.github/workflows/gauntlet-kit.yml` на `pull_request` нельзя: PR
+смог бы отключить проверку правкой файла; сам `gauntlet-kit.yml` код PR не запускает. Владелец разрешает запуск одним
+из двух способов:
+- в интерфейсе GitHub: **Settings → Actions → Policies** → активная политика с областью
+  `.github/workflows/gauntlet-kit.yml` и правилом событий (`restrict_action_events`), разрешающим
+  `pull_request_target`;
+- или командой REST:
+  ```bash
+  gh api --method POST \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2026-03-10" \
+    repos/<owner>/<repo>/actions/policies \
+    --input - <<'JSON'
+  {
+    "name": "gauntlet kit pull_request_target",
+    "enforcement": "active",
+    "conditions": {
+      "workflow_path": {
+        "include": [".github/workflows/gauntlet-kit.yml"],
+        "exclude": []
+      }
+    },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": {
+          "allowed_events": ["pull_request_target"]
+        }
+      }
+    ]
+  }
+  JSON
+  ```
+
 ## Обновление набора
 На проекте с набором 4.x хуки 4.22 вызывают guard напрямую: до перевода хуков на проверку режима он отказывает
 любой записи в `gauntlet/`, `.claude/` и `CLAUDE.md`, в том числе сессии этой инструкции.
@@ -2116,7 +2408,12 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
      `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
-  6. Закоммить и запушь.
+  6. При обновлении до 5.1+, если базовый список старого долга `gauntlet/config/risk-baseline.txt` (в монорепо —
+     `gauntlet/config/<модуль>/risk-baseline.txt`) пуст (`kit_update.py --apply` печатает этот шаг), выполни в
+     каталоге сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня
+     `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл владельца**,
+     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`).
+  7. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
   правки правил — перенеси в `gauntlet/RULES.md` (разделы «Проект» и «Жёсткие правила»; шаг 7); прежний текст —
@@ -2130,6 +2427,9 @@ PR установки проверки `gauntlet kit unchanged` не показ�
 - `CLAUDE.md` модулей не меняются.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
+- Для публичного репозитория проверь политику Actions из шага 8 для `.github/workflows/gauntlet-kit.yml`
+  (разрешение `pull_request_target` в Settings → Actions → Policies или REST): без неё `gauntlet kit` завершается со
+  `startup_failure` и проверка `gauntlet kit unchanged` не появляется на PR.
 - PR обновления меняет файлы набора и красный на `gauntlet kit unchanged` — так задумано: мержит владелец, при защите
   ветки — обходом администратора.
 
@@ -2731,11 +3031,13 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
    корректными (без открытых дефектов P1).
 2. **Ускорители** — сужение `scope=changed`, байткод-анализ `GlueImpact`, локальный кэш верифицированных мутантов (в CI
    выключен) и параллельные шарды `gherkin.shards`. Обязаны давать тот же вердикт, что полный нешардированный прогон, а при
-   сомнении — проверять всю область (fail-closed); каждую ночь отдельное параллельное задание `parity-run` (со своим бюджетом
+   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`, с пропуском при неизменной
+   основной ветке) или по ручному запуску (`parity=true`) отдельное параллельное задание `parity-run` (со своим бюджетом
    времени и чистыми `git worktree` на каждый режим, без трогания эталонного `build/`) и агрегатор `gauntlet parity` сверяют
    ускоренные режимы на том же SHA, отличают инфраструктурные ошибки (`infra_error`) от вердиктов гейтов (`pass`/`fail`),
    фиксируют фактическое число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`,
-   `counts_for_14_nights`) в артефакте `gauntlet-parity-summary` (30 дней) для критерия 14 ночей подряд.
+   историческое имя признака зачётного прогона `counts_for_14_nights`) в артефакте `gauntlet-parity-summary` (30 дней) для
+   критерия последовательных воскресных сверок без расхождений.
 3. **Ранние сигналы (best-effort)** — `guard.py`, `stop_gate.py` в сессии и текстовые правила `IntegrityCheck` (`B1`/`B2`,
    `M1–M3`, `T1–T5`). Возвращают ошибку агенту сразу в ходе работы; их принципиальная статическая неполнота закрыта в CI
    проверками по результату первого слоя (`gauntlet kit unchanged`, `testCensus`, мутационное тестирование), поэтому
@@ -3969,6 +4271,26 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `<модуль>/build/gauntlet` по компонентам с `O_NOFOLLOW` и при ссылке на месте `build` или `build/gauntlet` не засчитывает
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
+- **CI не запустился (`gauntlet/tools/ci_status.py`)**: `python3 gauntlet/tools/ci_status.py --pr <n>` читает через
+  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs`, аннотации заданий и `actions/runs`) и
+  печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Коды выхода:
+  `0` — `passed`, `1` — `failed`, `3` — `not-started`, `4` — `pending`, `2` — ошибка аргументов, отсутствия `gh` или
+  API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
+  (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
+  `pending` → `not-started` → `passed`. В `daily` (Claude Code и `agy`) при `failed` исполнитель чинит причину в той же
+  ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
+  ограничение времени `stop_gate.py` по умолчанию — 1500 с из CLI / 1700 с в `run_logged`): для корневой сборки
+  `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`;
+  в монорепозитории (`module=` из нескольких сборок) — отдельно с `--module <каталог>` для каждой изменённой сборки
+  (`python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --module <каталог> --timeout 0`),
+  проверяя код выхода и итог каждого прогона. Строки вывода каждого локального прогона и строку `ci_status.py` вписывает
+  в раздел «Гейты» описания PR и заканчивает работу. Хуки `Stop` не меняются и продолжают держать `gauntletFast`.
+- **`startup_failure` на `gauntlet kit` в публичном репозитории**: с 2026-12-02 GitHub по умолчанию блокирует запуск
+  workflow по `pull_request_target` в публичных репозиториях без собственной политики Actions (приватные и внутренние
+  репозитории не затронуты), поэтому `gauntlet kit unchanged` не появляется на PR, а `ci_status.py` печатает
+  `not-started`. Владелец создаёт активную политику в Settings → Actions → Policies (или REST, `gauntlet/INSTALL.md`,
+  шаг 8) для `.github/workflows/gauntlet-kit.yml` с правилом `restrict_action_events`, разрешающим
+  `pull_request_target`. Переводить `gauntlet-kit.yml` на `pull_request` нельзя.
 - **Невидимые и спорные символы в тексте, который пишет инструмент.** Агентный CLI передаёт escape-запись в параметре
   инструмента записи уже самим символом: вместо шести знаков `\u00A0` в файл попадает U+00A0. В таком тексте
   невидимый или спорный символ называй кодом (`U+00A0`). Если в файле нужен сам символ или его escape-запись —
@@ -4134,11 +4456,19 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   единицу.
 
 ### Закрытый рабочий контур и выкат в прод
-- **Правило выката в прод**: в PR выполняется ускоренная проверка (`scope=changed`), а ночью по расписанию (`schedule`)
-  и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок со `-Pgauntlet.scope=all`
-  (ночью без шардов: `-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`) и парная сверка ускорителей (`gauntlet parity`). В прод
-  и в закрытый рабочий контур переносится и выкатывается **только тот коммит основной ветки, на котором зелёный полный
-  прогон `gauntlet` (`scope=all`)**.
+- **Правило выката в прод**: в PR выполняется ускоренная проверка всех охраняемых сборок (`scope=changed`), а по ночному
+  расписанию (`schedule`) и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок без
+  шардов (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`). Если на голове основной ветки уже есть зелёный
+  `gauntlet (scope=all)` от GitHub Actions, ночной прогон пропускается; парная сверка ускорителей (`gauntlet parity`)
+  идёт по воскресному расписанию (`17 1 * * 0`, с тем же пропуском без изменений основной ветки) или при ручном запуске
+  с `parity=true`.
+- **Выпуск без минут Actions**: правило выката прежнее — в прод и в закрытый рабочий контур переносится и выкатывается
+  **только тот коммит основной ветки, на котором зелёный check run `gauntlet (scope=all)` от GitHub Actions**; локальный
+  прогон `gauntlet` его не заменяет. Когда бесплатные минуты Actions исчерпаны, выпуск ждёт минут следующего месяца.
+  Команда ручного прогона перед выпуском на основной ветке:
+  `gh workflow run gauntlet.yml --ref <основная_ветка> -f scope=all` (затем проверить зелёный check run
+  `gauntlet (scope=all)` именно на нужном SHA основной ветки:
+  `gh api repos/<owner>/<repo>/commits/<SHA>/check-runs`).
 - Если приложение живёт в закрытой корпоративной сети (без GitHub, интернета и Claude; иначе пункт удаляется при
   установке), зависимости и образы там берутся только из корпоративного реестра (Nexus, Artifactory), а правки владелец
   переносит вручную:
@@ -4263,7 +4593,7 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ===== BEGIN FILE gauntlet/RULES.md =====
 # Правила работы в репозитории
 
-Файл читается в каждой сессии. Его меняет только владелец; проектные строки заполняются при установке.
+Читается в каждой сессии; меняет только владелец, проектные строки — при установке.
 
 ## 1. Проект
 
@@ -4277,13 +4607,13 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 Задача готова, когда выполнено всё:
 1. Каждый критерий приёмки карточки (`AC-n`) закрыт тестом по разделу «Тесты вместо Gherkin», каждый класс карты
    рисков — по разделу «Классы риска».
-2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в
-   `gauntlet/config/gauntlet.properties`) — из каталога каждой изменённой сборки. Долгий прогон запускай в фоне и
-   дождись уведомления о завершении; циклы ожидания (`sleep`, `tail -F`) не нужны.
-3. Ветка запушена, PR открыт с описанием по `gauntlet/templates/pr-body.md`.
-4. CI `gauntlet` на PR зелёный. Красный — чини в той же ветке.
+2. `./gradlew gauntletFast` зелёный на последнем коммите. При нескольких сборках (`module=` в `gauntlet.properties`) —
+   из каталога каждой изменённой сборки. Долгий прогон — в фоне, жди уведомления; без `sleep` и `tail -F`.
+3. Ветка запушена, PR по `gauntlet/templates/pr-body.md`.
+4. CI `gauntlet` (`ci_status.py`): `passed`; `failed` — чини; `not-started` — локальный `gauntlet --timeout 0`
+   (монорепо: `--module`; `REFERENCE.md`, «CI не запустился»).
 
-PR не мержи: мерж — решение владельца.
+PR не мержи — решает владелец.
 
 ## 3. Жёсткие правила
 
@@ -4634,25 +4964,25 @@ env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py veri
     `spec.approval=chat`, и при `pr`), сабагент `specifier` записывает файл, а после коммита `spec:` при
     `spec.approval=chat` (по умолчанию) оба получают отказ (`L13`).
 
-## 4. Таблица сопоставления механизмов по режимам (раздел C, проверено на `agy 1.5.22` и `1.5.28`, 2026-12-02…10)
+## 4. Таблица сопоставления механизмов по режимам (раздел C, проверено на `agy 1.5.22`, `1.5.28` и `1.5.29` (`daily`), 2026-12-02…11)
 
 | # | Режим | Механизм Gauntlet | Механизм Antigravity | Статус | Запасной путь |
 |---|---|---|---|---|---|
-| 1 | `оба` | `CLAUDE.md` с `@gauntlet/RULES.md` (`daily`) / `@gauntlet/PROCESS.md` (`refactor`) | `daily`: короткий `GEMINI.md` (≤ 8 000 байт) + чтение `gauntlet/RULES.md` целиком; `refactor`: `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт) + чтение `gauntlet/PROCESS.md` целиком | частично (инструкция), проверено вживую на стенде (`gauntlet-bench#3`) | доказательство чтения (`wc -l`, заголовки `##`), перечитывание после сжатия |
+| 1 | `оба` | `CLAUDE.md` с `@gauntlet/RULES.md` (`daily`) / `@gauntlet/PROCESS.md` (`refactor`) | `daily`: короткий `GEMINI.md` (≤ 8 000 байт) + чтение `gauntlet/RULES.md` целиком; `refactor`: `gauntlet/adapters/antigravity/refactor.md` (≤ 24 000 байт) + чтение `gauntlet/PROCESS.md` целиком | частично (инструкция), проверено вживую на стенде (`gauntlet-bench#3`, `exp4b` на `1.5.29`) | доказательство чтения (`wc -l`, заголовки `##`), перечитывание после сжатия |
 | 2 | `refactor` (`daily`: выкл.) | Роли `.claude/agents/*.md` | `refactor`: `.agents/agents/<роль>/agent.md`, вызов `invoke_subagent` (`TypeName` из 8 агентов адаптера); `daily`: сабагенты отключены (`invoke_subagent`, `manage_subagents`, `send_message` отклоняет `agy_hooks.py`) | подтверждено (`D3`, `L1`, `L3`, `L12`) | в `daily` — одна сессия исполнителя и внешнее ревью на PR; в `refactor` — запрет `self`/`research` и непустого `Model` |
 | 3 | `refactor` (`daily`: выкл.) | Область роли по `agent_type` в `guard.py` | `refactor`: ролевой `hooks.json` (`--role <роль>`) + закрытый список `tools` в `agent.md`; `daily`: области ролей отключены (`profile="daily"`) | подтверждено (`D2`, `L3`, `L12`) | `tools` без записи, отказ `BypassSandbox` у read-only ролей, `git status`, CI |
-| 4 | `оба` | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge`, внешние маршруты | `.agents/hooks.json` (fail-closed `sh`-обёртка `PreToolUse`, п. 15.3) → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` (`profile="daily"` в `daily`: + запрет `VENDOR_CLIS`/`turbo.py` основному агенту и новых `.feature`; `profile="full"` в `refactor`) | подтверждено (`D2`, `L2`, `L10`, при доверенной папке `L1`/`L8`): `1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора (`gauntlet hook failed: <код>`, выход `0`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
-| 5 | `оба` | `permissions.deny` / `allow` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` и `allow` (включая `risk_map.py`) через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
+| 4 | `оба` | `PreToolUse` `guard.py`: набор, домашние конфиги, git, `gh pr merge`, внешние маршруты | `.agents/hooks.json` (fail-closed `sh`-обёртка `PreToolUse`, п. 15.3) → `agy_hooks.py` (таблица точных имён п. 2.3) → `guard.py` (`profile="daily"` в `daily`: + запрет `VENDOR_CLIS`/`turbo.py` основному агенту и новых `.feature`; `profile="full"` в `refactor`) | подтверждено (`D2`, `L2`, `L10`, при доверенной папке `L1`/`L8`): `1.5.22` — fail-closed платформы, `1.5.28` — fail-open платформы, fail-closed держит обёртка набора (`gauntlet hook failed: <код>`, выход `0`); на `1.5.29` хуки `daily` работают (замер `exp4b`) | `permissions.deny` (`--settings`) + CI `gauntlet kit unchanged` |
+| 5 | `оба` | `permissions.deny` / `allow` Claude Code | `permissions.deny` с абсолютными `<REPO>/…` и `<HOME>/…` и `allow` (включая `risk_map.py` и `ci_status.py`) через `agy_hooks.py settings` | подтверждено (`L0`, заменяет пользовательский `settings.json`; с `PreToolUse` — два слоя с непостоянным порядком) | shell-запись судит `guard.py` (строка 4); CI |
 | 6 | `refactor` (`daily`: только запрет новых `.feature`) | Заморозка спецификации и запрет кодеру до заморозки | `daily`: заморозка и запрет правки сняты — правка существующего `.feature` разрешена, создание нового `.feature` отклоняется (`gauntlet/RULES.md`, «Тесты вместо Gherkin»); `refactor`: до коммита `spec:` основная беседа (`conversationId == rootConversationId`) отклоняется, `specifier` пишет, после `spec:` при `spec.approval=chat` закрыто для всех | подтверждено (`D2`, `L3`, `L13`) | правило `refactor.md` / `RULES.md`, утверждение человеком в чате и diff PR |
 | 7 | `оба` | `Stop`: удержание на красном `gauntletFast` | `Stop` `{"decision":"continue"}` (`continuationActive` или `executionNum > 0`) → `stop_gate.py` + `agy-last-stop.txt` (без `sh`-обёртки, чтобы сбой `Stop` не запирал ход; в `daily` передаётся `profile="daily"` — отключена ветка `specs_pending_approval`, 5.2.4) | подтверждено (`D4`, `D5`, `L4`, `L5`; потолок среды — 10 продолжений) | `GEMINI.md` / `refactor.md` (`--run-logged` с `WaitMsBeforeAsync` не меньше `10000` + `manage_task`, `L11`), CI `gauntlet` |
 | 8 | `refactor` (`daily`: нет ролей) | `SubagentStop` `hardener`: `mutationGate` | `refactor`: `Stop` в `hardener/hooks.json` (`--agent hardener`, свой счётчик); `daily`: возвращает `{}` без запуска Gradle (`mutationGate` запускает сама сессия перед PR через `--run-logged`) | подтверждено (`L6`, `gauntlet-bench#3` 101/101) | в `daily` — шаг 4 `GEMINI.md` (`--run-logged mutationGate --timeout 3300`) и CI; в `refactor` — страховочный повторный `--run-logged mutationGate` в `refactor.md` |
-| 9 | `оба` | `SessionStart`: режим, база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh --agy` + запись `agy-session-status.txt` (1-я строка — режим `daily`/`refactor`, 2-я — окружение, последняя — `written:`; без `sh`-обёртки) | запись файла подтверждена (`D1`, `L7`); в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
+| 9 | `оба` | `SessionStart`: режим, база, снимок, Docker, строка статуса | `SessionStart` → `session_start.sh --agy` + запись `agy-session-status.txt` (1-я строка — режим `daily`/`refactor`, 2-я — окружение, последняя — `written:`; без `sh`-обёртки) | запись файла подтверждена (`D1`, `L7`; на `1.5.29` в замере `exp4b` подтверждена строка `[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast`); в контекст модели `stdout` не попадает (`нет`, `#1615`, `L7`) | агент читает `.git/gauntlet-hook/agy-session-status.txt` первым действием |
 | 10 | `refactor` | Облачный `stop-hook-git-check.sh` Claude | — | нет и не нужен | на шаге 3 черновик фич не коммитится |
 | 11 | `оба` | Режимы `GAUNTLET_MODE` и админ-окружение `GAUNTLET_GUARD=off` | те же переменные окружения процесса `agy` (в `daily` при `GAUNTLET_GUARD=off` строка статуса показывает `guard: off`; смена из команды запрещена guard'ом) | полностью (`D1`, `L7`, модульные тесты) | — |
 | 12 | `оба` | CI `gauntlet` и `gauntlet kit unchanged` | без изменений (покрывает `gauntlet/`, `GEMINI.md`, `.agents/`, `.gemini/`, `AGENTS.md`) | полностью (`gauntlet` подтверждён на `gauntlet-bench#3`) | вложенные `<модуль>/GEMINI.md` и `<модуль>/AGENTS.md` видит diff PR |
 | 13 | `refactor` | Создание сессии задачи координатором | — | нет | владелец открывает `GAUNTLET_MODE=refactor agy --settings <файл>` в новой копии с промптом |
 | 14 | `оба` | Передача решений владельца в сессию | ввод в терминал / Remote Control; `agy -p … --conversation <id> --settings <файл>` (в `refactor` с `GAUNTLET_MODE=refactor`) | частично | владелец вставляет ответ в активную сессию сам (`--settings` обязателен и при `agy -c`) |
-| 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` до итога CI (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
+| 15 | `оба` | Подписка на события PR | — | нет | в `daily` — `gh pr checks --watch` и `python3 gauntlet/tools/ci_status.py --pr <n>` для различения `failed` и `not-started` (шаг 4 `GEMINI.md`); в `refactor` — `gh pr checks`, `gh pr view --comments` |
 | 16 | `refactor` | Пред-проверка и замена роли `checker` | у координатора в `agy` (`GAUNTLET_MODE=refactor`) — `invoke_subagent` агентов карточек (решение 2.15); внешний маршрут — `agy -p --sandbox --agent <карточка> --settings <файл>` в чистых `git worktree` (в сессии координатора наследует `GAUNTLET_MODE=refactor`, в чистом терминале — с `GAUNTLET_MODE=refactor` и `--settings`; без Gradle/Docker в `--sandbox`) | подтверждено вживую для 4.1 (`L8`, `L9` на `1.5.22` и `1.5.28`; интерактивный координатор `probe-2-15/wt-coord`); в 4.2 (`L9b`) `javap` подтверждён, цитаты URL — `нет` (не проверяемо в CLI, п. 15.2) | проверка `/hooks` до прогона; по URL без локального jar — в «Не проверено» (`нет доступа`) либо Турбо Grok (issue #26) |
 | 17 | `refactor` | Формат отчёта карточки (раздел 3 `subagents.md`) | Markdown раздела 3 в ответе сабагента или в `result.response` (без внешней JSON-схемы CLI) | подтверждено (`L9`, проба 2.15) | проверка формы в `report_check.py --run` и до двух возвратов |
 | 18 | `refactor` | Приёмка отчётов карточек и `reviewer` | карточки в `agy`: `report_check.py --run`; внешние карточки: `agy_card_check.py` + `report_check.py --run --repo`; `reviewer` в сессии: `report_check.py --reviewer`; `reviewer` на копии: `agy_card_check.py --reviewer` + `report_check.py --reviewer --repo` | карточка 4.1 подтверждена вживую (`L9`, проба 2.15); ревьюер на копии — подтверждено тестами, вживую не проверялось | в `daily` ревью внешнее (другой вендор по `gauntlet/prompts/review.md`); в `refactor` — перепроверка «ничего не найдено» и `precheck-refuter` |
@@ -4719,6 +5049,8 @@ route -n get daily-cloudcode-pa.googleapis.com | grep -E 'gateway|interface'
 8. Поведение `agy 1.5.28` при превышении `timeout` хука `PreToolUse` (40 с) не проверено: процесс хука снимает сама
    платформа, обёртка в этом случае не отвечает (остаточный риск прикрывают `permissions.deny` из `--settings` и CI
    `gauntlet kit unchanged`, п. 16.9).
+9. На `agy 1.5.29` вживую проверен режим `daily` (замер `exp4b`: хуки `SessionStart`, `PreToolUse`, `Stop` и строка
+   статуса `daily`); полный прогон `L0–L13` режима `refactor` и повторный `L10` выполнялись на `1.5.22` и `1.5.28`.
 
 ## 7. Сводка решений владельца (ревизии 4.17.0–5.2.0)
 
@@ -7183,8 +7515,10 @@ hooks:
    Без них отчёт — «не проверено».
 4. **Перед PR и CI:** после зелёного `gauntletFast` выполни
    `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged mutationGate --timeout 3300`.
-   После открытия PR дождись итога CI (`gh pr checks --watch`); красное чини в той же ветке и сессии, снова
-   `gauntletFast` (и `mutationGate` при правке логики), push и ожидание CI.
+   После открытия PR дождись CI (`gh pr checks --watch`) и проверь `python3 gauntlet/tools/ci_status.py --pr <n>`:
+   `failed` — чини в ветке (`gauntletFast`, `mutationGate`, push); `not-started` — локальный
+   `stop_gate.py --run-logged gauntlet --timeout 0` (в монорепо — с `--module <каталог>` для каждой изменённой сборки),
+   итоги и `ci_status.py` в «Гейты» PR (`REFERENCE.md`).
 5. **PR:** `gh pr create` по `gauntlet/templates/pr-body.md`, со строкой метрики
    `python3 gauntlet/tools/risk_map.py --metric --first <sha>` (в монорепозитории — с `--module <модуль>`). Не мержи и
    не проси мержить.
@@ -7407,18 +7741,21 @@ hooks:
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/prose_check.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/symbol_map.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/risk_map.py\")",
+      "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/ci_status.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/docs_registry.py\")",
       "command(python3 -B \"$(git rev-parse --show-toplevel)/gauntlet/tools/report_check.py\")",
       "command(python3 gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 gauntlet/tools/prose_check.py)",
       "command(python3 gauntlet/tools/symbol_map.py)",
       "command(python3 gauntlet/tools/risk_map.py)",
+      "command(python3 gauntlet/tools/ci_status.py)",
       "command(python3 gauntlet/tools/docs_registry.py)",
       "command(python3 gauntlet/tools/report_check.py)",
       "command(python3 -B gauntlet/hooks/stop_gate.py --diff-digest)",
       "command(python3 -B gauntlet/tools/prose_check.py)",
       "command(python3 -B gauntlet/tools/symbol_map.py)",
       "command(python3 -B gauntlet/tools/risk_map.py)",
+      "command(python3 -B gauntlet/tools/ci_status.py)",
       "command(python3 -B gauntlet/tools/docs_registry.py)",
       "command(python3 -B gauntlet/tools/report_check.py)"
     ],
@@ -8910,8 +9247,16 @@ tasks.register('gauntletInfo') {
     gauntletConfig.stringPropertyNames().findAll { it.startsWith('project.') }.sort().each { key ->
         lines.add("${key} = ${gauntletConfig.getProperty(key)}".toString())
     }
+    def riskBaselineFile = moduleName ? new File(gauntletDir, "config/${moduleName}/risk-baseline.txt")
+            : new File(gauntletDir, 'config/risk-baseline.txt')
     doLast {
         lines.each { println it }
+        def riskBaselineRel = gauntletDir.toPath().relativize(riskBaselineFile.toPath()).toString().replace(File.separator, '/')
+        def riskBaselineEntries = riskBaselineFile.isFile()
+                ? riskBaselineFile.readLines('UTF-8').count { String line -> line.trim() && !line.trim().startsWith('#') }
+                : 0
+        println "risk baseline: ${riskBaselineRel} (${riskBaselineEntries} ${riskBaselineEntries == 1 ? 'entry' : 'entries'}" +
+                (riskBaselineFile.isFile() ? '' : ', missing') + ')'
         println "gate executable: ${gateJavaBin()}"
     }
 }
@@ -27060,7 +27405,7 @@ modules=$(sed -En 's#^[[:space:]]*module([[:space:]]*[=:][[:space:]]*|[[:space:]
 for required in gauntlet/claude/settings.json gauntlet/claude/agents/specifier.md gauntlet/claude/agents/hardener.md \
                 gauntlet/claude/agents/reviewer.md gauntlet/claude/agents/checker.md gauntlet/ci/gauntlet.yml \
                 gauntlet/ci/gauntlet-kit.yml gauntlet/tools/report_check.py gauntlet/tools/prose_check.py \
-                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/risks.md \
+                gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/risks.md \
                 gauntlet/hooks/mode.sh gauntlet/hooks/session_start.sh gauntlet/RULES.md gauntlet/REFACTOR.md \
                 gauntlet/prompts/task-card.md gauntlet/prompts/review.md gauntlet/templates/task-card.md \
                 gauntlet/templates/pr-body.md gauntlet/templates/CODEOWNERS \
@@ -27717,7 +28062,7 @@ else
   printf '@gauntlet/RULES.md\n' > CLAUDE.md
   echo "  added  CLAUDE.md"
 fi
-chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/install.sh 2>/dev/null || true
+chmod +x gauntlet/hooks/*.py gauntlet/hooks/*.sh gauntlet/tools/report_check.py gauntlet/tools/prose_check.py gauntlet/tools/symbol_map.py gauntlet/tools/docs_registry.py gauntlet/tools/turbo.py gauntlet/tools/risk_map.py gauntlet/tools/ci_status.py gauntlet/install.sh 2>/dev/null || true
 rm -rf gauntlet/claude gauntlet/ci
 echo "  moved  gauntlet/claude and gauntlet/ci into place (sources removed)"
 
@@ -27741,6 +28086,49 @@ copy gauntlet/adapters/antigravity/project/ into the repository root and run ver
   env -u GAUNTLET_GUARD python3 -I gauntlet/adapters/antigravity/agy_hooks.py verify
 AGY
 fi
+python3 - <<'PY' || true
+import json, shutil, subprocess
+
+def repo_visibility():
+    if shutil.which("gh") is None:
+        return "unknown"
+    try:
+        r = subprocess.run(
+            ["gh", "api", "repos/{owner}/{repo}"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    if r.returncode != 0:
+        return "unknown"
+    try:
+        data = json.loads(r.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return "unknown"
+    if not isinstance(data, dict):
+        return "unknown"
+    vis = data.get("visibility")
+    priv = data.get("private")
+    if vis in ("private", "internal") or priv is True:
+        return "private"
+    if vis == "public" or priv is False:
+        return "public"
+    return "unknown"
+
+vis = repo_visibility()
+if vis == "public":
+    print("\nPublic repository detected: configure a GitHub Actions policy for .github/workflows/gauntlet-kit.yml "
+          "allowing\npull_request_target (Settings -> Actions -> Policies, or REST POST "
+          "/repos/{owner}/{repo}/actions/policies with\nX-GitHub-Api-Version: 2026-03-10 - see gauntlet/INSTALL.md, "
+          "step 8); without it, `gauntlet kit unchanged` will not\nstart on PRs.")
+elif vis == "unknown":
+    print("\nIf this repository is public on GitHub: configure a GitHub Actions policy for "
+          ".github/workflows/gauntlet-kit.yml\nallowing pull_request_target (Settings -> Actions -> Policies, or REST "
+          "POST /repos/{owner}/{repo}/actions/policies\nwith X-GitHub-Api-Version: 2026-03-10 - see "
+          "gauntlet/INSTALL.md, step 8); without it, `gauntlet kit unchanged` will\nnot start on PRs. Private and "
+          "internal repositories do not need this.")
+PY
 
 ===== END FILE gauntlet/install.sh =====
 
@@ -31185,7 +31573,7 @@ public class CucumberSpringConfiguration {
 ## Гейты
 
 - Локально: `./gradlew gauntletFast` (в `agy` также `mutationGate`) — <зелёный / красный>, <время>, коммит `<sha>`.
-- CI `gauntlet`: <ссылка на прогон> — <результат>.
+- CI `gauntlet`: <ссылка на прогон> — <результат> (при `not-started` — вывод `ci_status.py --pr <n>` и строки локального `stop_gate.py --run-logged gauntlet --timeout 0`, в монорепо — с `--module <каталог>`).
 
 ## Риски
 
@@ -35230,6 +35618,577 @@ public class TestCensus {
 }
 
 ===== END FILE gauntlet/tools/TestCensus.java =====
+
+===== BEGIN FILE gauntlet/tools/ci_status.py =====
+#!/usr/bin/env python3
+"""Classifies CI checks on a pull request's head commit via `gh api`.
+
+Usage:
+    python3 gauntlet/tools/ci_status.py --pr <number> [--repo <owner/repo>]
+
+Prints one line per check on the PR head commit and a final summary line:
+    ci_status: passed | failed | not-started | pending
+
+Exit codes distinguish all four outcomes (plus 2 for CLI/API errors):
+    0  passed       all checks completed successfully (or skipped optional jobs)
+    1  failed       at least one check failed for a real code/gate reason
+    3  not-started  no check failed or pending, and at least one did not start
+                    (Actions billing/spending limit/minutes or startup_failure)
+    4  pending      no check failed, and checks are still running or not created yet
+    2  error        invalid arguments, missing `gh`, or GitHub API failure
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+EXIT_CODES = {"passed": 0, "failed": 1, "not-started": 3, "pending": 4}
+PASS_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
+FAIL_CONCLUSIONS = frozenset({"failure", "timed_out", "cancelled", "action_required", "stale"})
+PENDING_STATUSES = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
+
+# Matches GitHub Actions infrastructure messages that prevent a job from starting (zero steps executed),
+# without matching test failures such as "AssertionError: expected approved, got spending limit exceeded".
+NOT_STARTED_ANNOTATION_RE = re.compile(r"\bthe job was not started because\b", re.I)
+RUN_URL_RE = re.compile(r"/actions/runs/(\d+)(?:/|$)")
+KIT_CHECK_BRANCH_RE = re.compile(r"^gauntlet kit unchanged \((.+)\)$")
+
+KIT_STARTUP_HINT = (
+    "startup_failure - GitHub restricts pull_request_target on public repositories by default; "
+    "configure an Actions policy for .github/workflows/gauntlet-kit.yml (see gauntlet/INSTALL.md)"
+)
+
+
+class ApiError(RuntimeError):
+    """Raised when `gh` cannot be invoked or returns a non-zero exit code / invalid JSON."""
+
+
+def parse_json_stream(text):
+    """Parses one or more concatenated JSON values (the format `gh api --paginate` emits)."""
+    decoder = json.JSONDecoder()
+    items = []
+    idx = 0
+    length = len(text)
+    while idx < length:
+        while idx < length and text[idx].isspace():
+            idx += 1
+        if idx >= length:
+            break
+        obj, end = decoder.raw_decode(text, idx)
+        items.append(obj)
+        idx = end
+    return items
+
+
+def run_gh(args):
+    """Runs `gh` with the given arguments and returns UTF-8 stdout text, raising ApiError on failure."""
+    if shutil.which("gh") is None:
+        raise ApiError("gh CLI not found on PATH")
+    proc = subprocess.run(["gh"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    stdout = proc.stdout.decode("utf-8", "replace")
+    stderr = proc.stderr.decode("utf-8", "replace")
+    if proc.returncode != 0:
+        detail = (stderr or stdout).strip()
+        raise ApiError(f"gh {' '.join(args)} failed (exit {proc.returncode}): {detail}")
+    return stdout
+
+
+def gh_api_json(endpoint, paginate=False):
+    """Calls `gh api` and returns a list of decoded JSON documents."""
+    args = ["api"]
+    if paginate:
+        args.append("--paginate")
+    args.append(endpoint)
+    raw = run_gh(args)
+    try:
+        docs = parse_json_stream(raw)
+    except ValueError as exc:
+        raise ApiError(f"invalid JSON from gh api {endpoint}: {exc}")
+    if not docs:
+        raise ApiError(f"empty JSON response from gh api {endpoint}")
+    return docs
+
+
+def resolve_repo(explicit):
+    """Returns `owner/repo` from --repo, `gh repo view`, or origin remote URL."""
+    if explicit:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", explicit):
+            raise ApiError(f"invalid --repo '{explicit}' (expected owner/repo)")
+        return explicit
+    out = run_gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", out):
+        raise ApiError(f"could not determine owner/repo from gh repo view: {out!r}")
+    return out
+
+
+def collect_paged_list(docs, key):
+    """Flattens a list field across paginated JSON objects (or bare JSON arrays)."""
+    rows = []
+    for doc in docs:
+        if isinstance(doc, dict) and isinstance(doc.get(key), list):
+            rows.extend(doc[key])
+        elif isinstance(doc, list):
+            rows.extend(doc)
+    return rows
+
+
+def latest_by_key(items, key_fn):
+    """Keeps the item with the highest numeric id / run_attempt (or last occurrence) for each key."""
+    best = {}
+    for idx, item in enumerate(items):
+        key = key_fn(item)
+        item_id = item.get("id")
+        attempt = item.get("run_attempt")
+        rank = (
+            int(item_id) if isinstance(item_id, int) else -1,
+            int(attempt) if isinstance(attempt, int) else 0,
+            idx,
+        )
+        if key not in best or rank > best[key][0]:
+            best[key] = (rank, item)
+    return [pair[1] for pair in best.values()]
+
+
+def workflow_run_key(run):
+    """Groups completed workflow runs by (workflow identity, event); runs across events are never collapsed."""
+    wf = run.get("workflow_id") or run.get("path") or run.get("name") or str(run.get("id") or "")
+    event = (run.get("event") or "").strip().lower()
+    return (str(wf), event)
+
+
+def partition_workflow_runs(workflow_runs):
+    """Splits runs into (selected_runs, superseded_run_ids).
+
+    Keeps every active (non-completed) run and only the newest completed run per (workflow, event).
+    Earlier completed runs replaced by a newer completed run on the same (workflow, event) are returned
+    as superseded_run_ids so their stale job checks can be ignored before annotation fetches and aggregation.
+    """
+    active = []
+    completed = []
+    for run in workflow_runs:
+        if (run.get("status") or "").lower() != "completed":
+            active.append(run)
+        else:
+            completed.append(run)
+    selected = active + latest_by_key(completed, workflow_run_key)
+    selected_obj_ids = {id(r) for r in selected}
+    selected_run_ids = {str(r.get("id")) for r in selected if r.get("id") is not None}
+    superseded_ids = set()
+    for run in completed:
+        rid = run.get("id")
+        if id(run) not in selected_obj_ids and rid is not None and str(rid) not in selected_run_ids:
+            superseded_ids.add(str(rid))
+    return selected, superseded_ids
+
+
+def select_workflow_runs(workflow_runs):
+    """Keeps every active (non-completed) run and only the newest completed run per (workflow, event)."""
+    return partition_workflow_runs(workflow_runs)[0]
+
+
+def check_workflow_run_id(check):
+    """Extracts the Actions workflow run ID from a job check's details_url/html_url, or None for API checks."""
+    for field in ("details_url", "html_url"):
+        url = check.get(field)
+        if isinstance(url, str) and url:
+            match = RUN_URL_RE.search(url)
+            if match:
+                return match.group(1)
+    return None
+
+
+def filter_superseded_checks(check_runs, superseded_run_ids):
+    """Drops job checks that belong to a superseded workflow run without dropping API-created checks."""
+    if not superseded_run_ids:
+        return list(check_runs)
+    kept = []
+    for check in check_runs:
+        run_id = check_workflow_run_id(check)
+        if run_id is not None and run_id in superseded_run_ids:
+            continue
+        kept.append(check)
+    return kept
+
+
+def workflow_runs_snapshot(workflow_runs):
+    """Canonical comparable snapshot of workflow run states on a head commit."""
+    return sorted(
+        (
+            str(run.get("id") if run.get("id") is not None else ""),
+            str(run.get("run_attempt") if run.get("run_attempt") is not None else ""),
+            str(run.get("check_suite_id") if run.get("check_suite_id") is not None else ""),
+            (run.get("event") or "").strip().lower(),
+            (run.get("status") or "").strip().lower(),
+            (run.get("conclusion") or "").strip().lower(),
+        )
+        for run in workflow_runs
+    )
+
+
+def check_group_key(check):
+    """Groups reruns of the same logical check by (app, check_suite, name)."""
+    app = check.get("app") if isinstance(check.get("app"), dict) else {}
+    app_key = app.get("slug") or app.get("id") or ""
+    suite = check.get("check_suite") if isinstance(check.get("check_suite"), dict) else {}
+    suite_id = suite.get("id")
+    name = check.get("name") or str(check.get("id") or "")
+    return (str(app_key), suite_id, name)
+
+
+def is_gauntlet_workflow(run):
+    """True when a workflow run belongs to .github/workflows/gauntlet.yml."""
+    path = (run.get("path") or "").strip()
+    if path:
+        return path == ".github/workflows/gauntlet.yml"
+    return (run.get("name") or "").strip() == "gauntlet"
+
+
+def is_kit_workflow(run):
+    """True only when a workflow run's path is .github/workflows/gauntlet-kit.yml."""
+    return (run.get("path") or "").strip() == ".github/workflows/gauntlet-kit.yml"
+
+
+def is_actions_check(check):
+    """True when check is from GitHub Actions (or app metadata is absent in minimal synthetic input)."""
+    app = check.get("app")
+    if not isinstance(app, dict):
+        return True
+    return (app.get("slug") or "").strip() == "github-actions"
+
+
+def kit_check_spec(base_ref=None, default_branch=None):
+    """Returns (display_name, matcher_fn) for the required gauntlet-kit check on the PR's base branch."""
+    if base_ref and default_branch:
+        expected = "gauntlet kit unchanged" if base_ref == default_branch else f"gauntlet kit unchanged ({base_ref})"
+        return expected, (lambda name, exp=expected: name == exp)
+    if base_ref:
+        if base_ref in ("main", "master"):
+            return "gauntlet kit unchanged", (lambda name: name == "gauntlet kit unchanged")
+        scoped = f"gauntlet kit unchanged ({base_ref})"
+        return scoped, (lambda name, sc=scoped: name in (sc, "gauntlet kit unchanged"))
+    return "gauntlet kit unchanged", (
+        lambda name: name == "gauntlet kit unchanged" or bool(KIT_CHECK_BRANCH_RE.match(name))
+    )
+
+
+def has_no_executed_steps(check, jobs_by_id):
+    """True when Actions job metadata confirms 0 executed steps (or when job data was not passed to classify_entries)."""
+    cid = check.get("id")
+    if jobs_by_id is not None and cid in jobs_by_id:
+        job = jobs_by_id[cid]
+        if not isinstance(job, dict):
+            return False
+        steps = job.get("steps")
+        return isinstance(steps, list) and len(steps) == 0
+    if "steps" in check:
+        steps = check.get("steps")
+        return isinstance(steps, list) and len(steps) == 0
+    return True
+
+
+def infra_not_started_message(annotations, output):
+    """Returns verbatim Actions infrastructure 'The job was not started because ...' message, else None."""
+    for ann in annotations or ():
+        path = (ann.get("path") or "").strip()
+        msg = (ann.get("message") or "").strip()
+        if path in ("", ".github") and msg and NOT_STARTED_ANNOTATION_RE.search(msg):
+            return msg
+    for field in ("summary", "title"):
+        text = ((output or {}).get(field) or "").strip()
+        if text and NOT_STARTED_ANNOTATION_RE.search(text):
+            return text
+    return None
+
+
+def not_started_reason(check, annotations, output, jobs_by_id=None):
+    """Returns verbatim Actions infrastructure not-started message only for zero-step GitHub Actions jobs."""
+    if not is_actions_check(check) or not has_no_executed_steps(check, jobs_by_id):
+        return None
+    return infra_not_started_message(annotations, output)
+
+
+def first_failure_detail(annotations, output):
+    """Returns a concise failure annotation or output title for a failed check run."""
+    for ann in annotations or ():
+        msg = (ann.get("message") or "").strip()
+        if msg:
+            return msg
+    for field in ("title", "summary"):
+        text = ((output or {}).get(field) or "").strip()
+        if text:
+            return text.splitlines()[0].strip()
+    return ""
+
+
+def classify_entries(
+    check_runs,
+    workflow_runs,
+    annotations_by_id,
+    jobs_by_id=None,
+    state_changed=False,
+    head_changed=False,
+    mergeable=None,
+    base_ref=None,
+    default_branch=None,
+):
+    """Classifies latest check runs, workflow runs, and required kit checks into entries and verdict."""
+    if head_changed:
+        return [{"name": "pull request", "state": "pending", "detail": "голова PR изменилась во время чтения"}], "pending"
+    if state_changed:
+        return [{"name": "workflow runs", "state": "pending", "detail": "состояние изменилось во время чтения"}], "pending"
+
+    selected_runs, superseded_run_ids = partition_workflow_runs(workflow_runs)
+    active_checks = filter_superseded_checks(check_runs, superseded_run_ids)
+    latest_checks = latest_by_key(active_checks, check_group_key)
+
+    kit_display_name, kit_name_matches = kit_check_spec(base_ref=base_ref, default_branch=default_branch)
+    required_specs = (
+        ("gauntlet", lambda n: n == "gauntlet", is_gauntlet_workflow),
+        (kit_display_name, kit_name_matches, is_kit_workflow),
+    )
+
+    entries = []
+    suite_ids_failed = set()
+    suite_ids_not_started = set()
+    has_active_pending = False
+    found_required = [False, False]
+
+    if mergeable is False:
+        entries.append(
+            {
+                "name": "merge conflict",
+                "state": "failed",
+                "detail": "конфликт с базовой веткой: проверки PR не запускаются",
+            }
+        )
+
+    for check in sorted(latest_checks, key=lambda c: (c.get("name") or "", c.get("id") or 0)):
+        name = check.get("name") or "(unnamed check)"
+        status = (check.get("status") or "").lower()
+        conclusion = (check.get("conclusion") or "").lower()
+        suite_id = (check.get("check_suite") or {}).get("id") if isinstance(check.get("check_suite"), dict) else None
+        anns = annotations_by_id.get(check.get("id"), [])
+        output = check.get("output") or {}
+
+        matched_req = False
+        if is_actions_check(check):
+            for idx, (_, name_matches, _) in enumerate(required_specs):
+                if name_matches(name):
+                    found_required[idx] = True
+                    matched_req = True
+
+        if status != "completed":
+            entries.append({"name": name, "state": "pending", "detail": status or "pending"})
+            has_active_pending = True
+        elif conclusion == "startup_failure":
+            reason = not_started_reason(check, anns, output, jobs_by_id) or "startup_failure"
+            entries.append({"name": name, "state": "not-started", "detail": reason})
+            if suite_id is not None:
+                suite_ids_not_started.add(suite_id)
+        elif conclusion in PASS_CONCLUSIONS:
+            if matched_req and conclusion != "success":
+                entries.append(
+                    {
+                        "name": name,
+                        "state": "failed",
+                        "detail": f"обязательная проверка {name} не выполнена ({conclusion})",
+                    }
+                )
+                if suite_id is not None:
+                    suite_ids_failed.add(suite_id)
+            else:
+                entries.append({"name": name, "state": "passed", "detail": conclusion})
+        else:
+            reason = not_started_reason(check, anns, output, jobs_by_id)
+            if reason is not None:
+                entries.append({"name": name, "state": "not-started", "detail": reason})
+                if suite_id is not None:
+                    suite_ids_not_started.add(suite_id)
+            else:
+                detail = first_failure_detail(anns, output)
+                entries.append(
+                    {
+                        "name": name,
+                        "state": "failed",
+                        "detail": f"{conclusion}: {detail}" if detail else (conclusion or "failed"),
+                    }
+                )
+                if suite_id is not None:
+                    suite_ids_failed.add(suite_id)
+
+    for run in sorted(selected_runs, key=lambda r: (r.get("name") or "", r.get("event") or "", r.get("id") or 0)):
+        name = run.get("name") or run.get("path") or "(unnamed workflow)"
+        status = (run.get("status") or "").lower()
+        conclusion = (run.get("conclusion") or "").lower()
+        suite_id = run.get("check_suite_id")
+        if status != "completed":
+            entries.append({"name": name, "state": "pending", "detail": status or "pending"})
+            has_active_pending = True
+        elif conclusion == "startup_failure":
+            covered = (suite_id in suite_ids_not_started) if suite_id is not None else any(
+                e["name"] == name and e["state"] == "not-started" for e in entries
+            )
+            if not covered:
+                detail = KIT_STARTUP_HINT if is_kit_workflow(run) else "startup_failure"
+                entries.append({"name": name, "state": "not-started", "detail": detail})
+        elif conclusion in FAIL_CONCLUSIONS and (
+            suite_id is None or (suite_id not in suite_ids_failed and suite_id not in suite_ids_not_started)
+        ):
+            entries.append({"name": name, "state": "failed", "detail": conclusion})
+
+    has_missing_pending = False
+    for idx, (req_name, _, is_req_wf) in enumerate(required_specs):
+        if found_required[idx]:
+            continue
+        req_runs = [r for r in selected_runs if is_req_wf(r)]
+        if any((r.get("status") or "").lower() != "completed" for r in req_runs):
+            if not any(e["name"] == req_name and e["state"] == "pending" for e in entries):
+                entries.append({"name": req_name, "state": "pending", "detail": "обязательная проверка ещё не создана"})
+            has_active_pending = True
+        elif any(
+            (r.get("conclusion") or "").lower() == "startup_failure"
+            or (r.get("check_suite_id") is not None and r.get("check_suite_id") in suite_ids_not_started)
+            for r in req_runs
+        ):
+            continue
+        elif any(
+            (r.get("conclusion") or "").lower() in FAIL_CONCLUSIONS
+            or (r.get("check_suite_id") is not None and r.get("check_suite_id") in suite_ids_failed)
+            for r in req_runs
+        ):
+            continue
+        elif req_runs:
+            entries.append(
+                {
+                    "name": req_name,
+                    "state": "failed",
+                    "detail": f"обязательная проверка {req_name} не создана",
+                }
+            )
+        else:
+            entries.append({"name": req_name, "state": "pending", "detail": "обязательная проверка ещё не создана"})
+            has_missing_pending = True
+
+    states = {e["state"] for e in entries}
+    if not entries:
+        verdict = "pending"
+    elif "failed" in states:
+        verdict = "failed"
+    elif has_active_pending:
+        verdict = "pending"
+    elif "not-started" in states:
+        verdict = "not-started"
+    elif has_missing_pending:
+        verdict = "pending"
+    else:
+        verdict = "passed"
+    return entries, verdict
+
+
+def fetch_pr_ci(repo, pr_number):
+    """Fetches PR metadata (before and after checks), workflow runs, check runs, annotations, and job steps."""
+    pr_before = gh_api_json(f"repos/{repo}/pulls/{pr_number}")[0]
+    head_sha = ((pr_before.get("head") or {}).get("sha") or "").strip()
+    if not head_sha:
+        raise ApiError(f"PR #{pr_number} in {repo} returned no head.sha")
+    runs_before = collect_paged_list(
+        gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
+    )
+    _, superseded_before = partition_workflow_runs(runs_before)
+    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs", paginate=True)
+    check_runs = collect_paged_list(check_docs, "check_runs")
+    active_checks = filter_superseded_checks(check_runs, superseded_before)
+    latest_checks = latest_by_key(active_checks, check_group_key)
+    annotations_by_id = {}
+    jobs_by_id = {}
+    for check in latest_checks:
+        cid = check.get("id")
+        status = (check.get("status") or "").lower()
+        conclusion = (check.get("conclusion") or "").lower()
+        output = check.get("output") or {}
+        count = output.get("annotations_count") or 0
+        if cid is not None and status == "completed" and conclusion not in PASS_CONCLUSIONS:
+            if count > 0:
+                ann_docs = gh_api_json(f"repos/{repo}/check-runs/{cid}/annotations", paginate=True)
+                annotations_by_id[cid] = collect_paged_list(ann_docs, "annotations")
+            if is_actions_check(check) and infra_not_started_message(annotations_by_id.get(cid, []), output):
+                jobs_by_id[cid] = gh_api_json(f"repos/{repo}/actions/jobs/{cid}")[0]
+    runs_after = collect_paged_list(
+        gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
+    )
+    pr_after = gh_api_json(f"repos/{repo}/pulls/{pr_number}")[0]
+    head_sha_after = ((pr_after.get("head") or {}).get("sha") or "").strip()
+    if not head_sha_after:
+        raise ApiError(f"PR #{pr_number} in {repo} returned no head.sha on re-read")
+    head_changed = head_sha_after != head_sha
+    base_before = ((pr_before.get("base") or {}).get("ref") or "").strip() or None
+    base_after_doc = pr_after.get("base") or pr_before.get("base") or {}
+    base_ref = (base_after_doc.get("ref") or "").strip() or None
+    base_changed = bool(base_before and base_ref and base_before != base_ref)
+    state_changed = base_changed or workflow_runs_snapshot(runs_before) != workflow_runs_snapshot(runs_after)
+    base_repo = base_after_doc.get("repo") if isinstance(base_after_doc.get("repo"), dict) else {}
+    default_branch = (base_repo.get("default_branch") or "").strip() or None
+    mergeable = pr_after.get("mergeable")
+    if mergeable is None:
+        mergeable = pr_before.get("mergeable")
+    return {
+        "head_sha": head_sha,
+        "check_runs": check_runs,
+        "workflow_runs": runs_after,
+        "annotations_by_id": annotations_by_id,
+        "jobs_by_id": jobs_by_id,
+        "state_changed": state_changed,
+        "head_changed": head_changed,
+        "mergeable": mergeable,
+        "base_ref": base_ref,
+        "default_branch": default_branch,
+    }
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="surrogateescape")
+    ap = argparse.ArgumentParser(description="Classify CI checks on a PR head commit via gh api.")
+    ap.add_argument("--pr", required=True, type=int, help="Pull request number.")
+    ap.add_argument("--repo", help="GitHub repository in owner/repo form (default: current gh repo).")
+    args = ap.parse_args(argv)
+    if args.pr < 1:
+        sys.stderr.write(f"ci_status: --pr must be a positive integer, got {args.pr}\n")
+        return 2
+    try:
+        repo = resolve_repo(args.repo)
+        pr_ci = fetch_pr_ci(repo, args.pr)
+    except ApiError as exc:
+        sys.stderr.write(f"ci_status: {exc}\n")
+        return 2
+    entries, verdict = classify_entries(
+        pr_ci["check_runs"],
+        pr_ci["workflow_runs"],
+        pr_ci["annotations_by_id"],
+        pr_ci["jobs_by_id"],
+        state_changed=pr_ci["state_changed"],
+        head_changed=pr_ci["head_changed"],
+        mergeable=pr_ci["mergeable"],
+        base_ref=pr_ci["base_ref"],
+        default_branch=pr_ci["default_branch"],
+    )
+    print(f"PR #{args.pr} ({repo} @ {pr_ci['head_sha'][:12]}):")
+    if not entries:
+        print("  (no checks or workflow runs reported yet)")
+    for entry in entries:
+        detail = f" ({entry['detail']})" if entry.get("detail") else ""
+        print(f"  {entry['name']}: {entry['state']}{detail}")
+    print(f"ci_status: {verdict}")
+    return EXIT_CODES[verdict]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+===== END FILE gauntlet/tools/ci_status.py =====
 
 ===== BEGIN FILE gauntlet/tools/docs_registry.py =====
 #!/usr/bin/env python3
@@ -42021,17 +42980,20 @@ new bundle:
   renamed are renamed in the text of the base and of the project, so a line that differs only in that name merges;
 - a conflict is staged with git's conflict markers and listed: resolve the markers in the stage directory;
 - project files are never written: gauntlet/config/<module>/** and an existing gauntlet/RULES.md. A section of the
-  new rules template the project's rules file lacks (5.0 has no «Классы риска») is named by --stage with the lines
-  of the template to copy by hand: the section and the items of other sections that name it.
+  new rules template the project's rules file lacks (5.0 has no «Классы риска») or whose template lines changed from
+  the installed revision is named by --stage with the lines of the new template to copy by hand.
 --apply refuses while a marker is left or a project file changed since --stage, and otherwise moves the stage into the
 project. Files of the old bundle that the new one no longer has are listed for the owner, not deleted.
 Needs Python 3 and git (git merge-file).
 """
 import argparse
+import difflib
 import hashlib
 import json
 import os
+import posixpath
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -42143,15 +43105,84 @@ def lines_of(first, last):
     return f"line {first}" if first == last else f"lines {first}-{last}"
 
 
-def rules_notes(project, new):
+def parse_sections(text):
+    """Returns (lines, [(name, start, end, body_start, body_lines)]) for each ## section (1-based)."""
+    lines = text.splitlines()
+    heads = [(n, heading(line)) for n, line in enumerate(lines, 1) if heading(line)]
+    sections = []
+    for k, (start, name) in enumerate(heads):
+        end = heads[k + 1][0] - 1 if k + 1 < len(heads) else len(lines)
+        while end > start and not lines[end - 1].strip():
+            end -= 1
+        sections.append((name, start, end, start + 1, lines[start:end]))
+    return lines, sections
+
+
+def _norm_block(lines):
+    return " ".join(" ".join(lines).split())
+
+
+def changed_sections(ours, old_template, new_template, skip_refs=None):
+    """Sections present in ours, old_template and new_template whose template lines changed between old and new and
+    whose updated items are not yet in ours: [(name, [(first, last, snippet), ...])]."""
+    _, ours_secs = parse_sections(ours)
+    old_lines, old_secs = parse_sections(old_template)
+    new_lines, new_secs = parse_sections(new_template)
+    ours_by_name = {name: body for name, _, _, _, body in ours_secs}
+    old_by_name = {name: (body_start, body) for name, _, _, body_start, body in old_secs}
+    skip_refs = skip_refs or set()
+    found = []
+    for name, _, _, body_start, new_body in new_secs:
+        if name not in ours_by_name or name not in old_by_name:
+            continue
+        old_body_start, old_body = old_by_name[name]
+        if old_body == new_body:
+            continue
+        ours_norm = _norm_block(ours_by_name[name])
+        sm = difflib.SequenceMatcher(None, old_body, new_body)
+        items, seen = [], set()
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag in ("replace", "insert"):
+                for j in range(j1, j2):
+                    n = body_start + j
+                    if not new_lines[n - 1].strip():
+                        continue
+                    first, last = item_of(new_lines, n)
+                    if (first, last) in seen or (name, first, last) in skip_refs:
+                        continue
+                    seen.add((first, last))
+                    snippet = _norm_block(new_lines[first - 1:last])
+                    if snippet and snippet not in ours_norm:
+                        items.append((first, last, snippet))
+            elif tag == "delete":
+                for i in range(i1, i2):
+                    n = old_body_start + i
+                    if not old_lines[n - 1].strip():
+                        continue
+                    first, last = item_of(old_lines, n)
+                    if ("del", first, last) in seen:
+                        continue
+                    seen.add(("del", first, last))
+                    snippet = _norm_block(old_lines[first - 1:last])
+                    if snippet and snippet in ours_norm:
+                        items.append((None, None, f"(removed from template) {snippet}"))
+        if items:
+            found.append((name, items))
+    return found
+
+
+def rules_notes(project, new, old=None):
     """What to copy by hand from the rules template of the new revision into the project's rules file, which the
-    update never writes: one block per section the project's file lacks."""
+    update never writes: one block per section the project's file lacks, plus one block per section whose template
+    content changed between old and new and is not yet in the project's file."""
     ours, template = read(project, RULES), read(new, RULES)
     if ours is None or template is None:
         return []
+    ours_text = ours.decode("utf-8", "replace")
+    new_text = template.decode("utf-8", "replace")
     notes = []
-    for name, first, last, refs in missing_sections(ours.decode("utf-8", "replace"),
-                                                    template.decode("utf-8", "replace")):
+    ref_spans = set()
+    for name, first, last, refs in missing_sections(ours_text, new_text):
         notes.append(f"{RULES} has no section «{name}» of the new revision. kit_update.py does not write the "
                      f"project's rules: copy from the template of the new revision, {os.path.join(new, RULES)}, "
                      f"keeping the project's own rules:")
@@ -42159,6 +43190,20 @@ def rules_notes(project, new):
         for a, b, section in refs:
             where = f" of the section «{section}»" if section else ""
             notes.append(f"  {lines_of(a, b)}{where}, which name it")
+            if section:
+                ref_spans.add((section, a, b))
+    old_template = read(old, RULES) if old is not None else None
+    if old_template is not None:
+        old_text = old_template.decode("utf-8", "replace")
+        for name, items in changed_sections(ours_text, old_text, new_text, skip_refs=ref_spans):
+            notes.append(f"{RULES}: section «{name}» changed in the new revision's template. kit_update.py does not "
+                         f"write the project's rules: review and copy from {os.path.join(new, RULES)}, "
+                         f"keeping the project's own rules:")
+            for first, last, snippet in items:
+                if first is None:
+                    notes.append(f"  {snippet}")
+                else:
+                    notes.append(f"  {lines_of(first, last)}: {snippet}")
     return notes
 
 
@@ -42258,6 +43303,23 @@ def old_from_repo(repo, project, work):
              f"{kit.get('revision', '?')} (fetch the repository, or pass --old). Nothing was changed.")
 
 
+def path_to_utf8(path):
+    """Decodes raw filesystem path bytes as UTF-8, preserving non-UTF-8 bytes via surrogateescape."""
+    return os.fsencode(path).decode("utf-8", "surrogateescape")
+
+
+def utf8_to_path(text):
+    """Converts a UTF-8 (surrogateescaped) string from plan.json back into a native filesystem path."""
+    return os.fsdecode(text.encode("utf-8", "surrogateescape"))
+
+
+def configure_stdio():
+    """Configures stdout/stderr as UTF-8 with surrogateescape so Cyrillic text and raw C-locale path bytes survive."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="surrogateescape")
+
+
 def stage(args):
     if args.old is None:
         holder = tempfile.mkdtemp(prefix="gauntlet-kit-old-")
@@ -42279,7 +43341,7 @@ def stage(args):
     if shutil.which("git") is None:
         sys.exit("git is not on PATH (kit_update.py merges with git merge-file). Nothing was changed.")
 
-    plan = {"project": project, "files": [], "skipped": [], "gone": []}
+    plan = {"project": path_to_utf8(project), "files": [], "skipped": [], "gone": []}
     report, conflicts, refused = [], [], []
     work = tempfile.mkdtemp(prefix="gauntlet-kit-update-")
     try:
@@ -42319,12 +43381,12 @@ def stage(args):
         for line in refused:
             print("  " + line, file=sys.stderr)
         return 1
-    notes = rules_notes(project, new)
+    notes = rules_notes(project, new, old)
     renamed_from = set(RENAMED.values())
     plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
                     and os.path.lexists(os.path.join(project, rel))]
     os.makedirs(stage_dir, exist_ok=True)
-    with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8") as f:
+    with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8", errors="surrogateescape") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
         f.write("\n")
     for line in report:
@@ -42335,7 +43397,10 @@ def stage(args):
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
     for line in notes:
         print(line)
-    apply_cmd = (f"python3 {os.path.abspath(__file__)} --apply {stage_dir} --project {project}")
+    apply_cmd = (
+        f"python3 {shlex.quote(os.path.abspath(__file__))} "
+        f"--apply {shlex.quote(stage_dir)} --project {shlex.quote(project)}"
+    )
     if conflicts:
         print(f"Staged in {stage_dir} with {len(conflicts)} conflict(s); the project was not changed. Resolve the "
               f"markers in:", file=sys.stderr)
@@ -42350,11 +43415,12 @@ def stage(args):
 def apply(args):
     stage_dir, project = os.path.abspath(args.apply), os.path.abspath(args.project)
     try:
-        with open(os.path.join(stage_dir, PLAN), encoding="utf-8") as f:
+        with open(os.path.join(stage_dir, PLAN), encoding="utf-8", errors="surrogateescape") as f:
             plan = json.load(f)
     except (OSError, ValueError) as e:
         sys.exit(f"--apply {stage_dir}: no stage of kit_update.py --stage ({e}). Nothing was changed.")
-    if os.path.realpath(plan["project"]) != os.path.realpath(project):
+    plan_project = utf8_to_path(plan["project"])
+    if os.path.realpath(plan_project) != os.path.realpath(project):
         sys.exit(f"--apply {stage_dir}: staged for {plan['project']}, not for {project}. Nothing was changed.")
     problems = []
     for entry in plan["files"]:
@@ -42390,7 +43456,193 @@ def apply(args):
         print("Not in the new kit, left in place: " + ", ".join(plan["gone"]))
     print("Next: GAUNTLET_CODEOWNER=@<owner> bash gauntlet/install.sh (from a terminal, or with GAUNTLET_GUARD=off and "
           "GAUNTLET_STOP_HOOK=off).")
+    print_public_repo_policy_notice(project)
+    print_risk_baseline_notice(project)
     return 0
+
+
+def parse_java_props(path):
+    """Parses a Java Properties file (logical lines with trailing `\\` continuations and escapes); None on error."""
+    if not os.path.isfile(path):
+        return {}
+    try:
+        raw_text = open(path, "rb").read().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    phys = raw_text.splitlines()
+    logical, i, n = [], 0, len(phys)
+    while i < n:
+        line = phys[i].lstrip(" \t\f")
+        i += 1
+        if not line or line[0] in "#!":
+            continue
+        while True:
+            bs = 0
+            for ch in reversed(line):
+                if ch == "\\":
+                    bs += 1
+                else:
+                    break
+            if bs % 2 == 1:
+                line = line[:-1]
+                if i < n:
+                    line += phys[i].lstrip(" \t\f")
+                    i += 1
+                else:
+                    break
+            else:
+                break
+        logical.append(line)
+
+    def unescape(s):
+        out, k, m = [], 0, len(s)
+        while k < m:
+            ch = s[k]
+            if ch != "\\":
+                out.append(ch)
+                k += 1
+                continue
+            k += 1
+            if k >= m:
+                break
+            esc = s[k]
+            k += 1
+            if esc == "t":
+                out.append("\t")
+            elif esc == "n":
+                out.append("\n")
+            elif esc == "r":
+                out.append("\r")
+            elif esc == "f":
+                out.append("\f")
+            elif esc == "u":
+                hex4 = s[k:k + 4]
+                if len(hex4) < 4 or not re.fullmatch(r"[0-9A-Fa-f]{4}", hex4):
+                    raise ValueError("bad unicode escape")
+                out.append(chr(int(hex4, 16)))
+                k += 4
+            else:
+                out.append(esc)
+        return "".join(out)
+
+    res = {}
+    try:
+        for line in logical:
+            k, m = 0, len(line)
+            while k < m:
+                if line[k] == "\\":
+                    k += 2
+                elif line[k] in " \t\f=:":
+                    break
+                else:
+                    k += 1
+            key = unescape(line[:k])
+            while k < m and line[k] in " \t\f":
+                k += 1
+            if k < m and line[k] in "=:":
+                k += 1
+                while k < m and line[k] in " \t\f":
+                    k += 1
+            res[key] = unescape(line[k:]).strip()
+    except ValueError:
+        return None
+    return res
+
+
+def project_modules(project):
+    """Guarded build directories from gauntlet/config/gauntlet.properties (normalized; ['.'] when module= is empty)."""
+    props = os.path.join(project, "gauntlet", "config", "gauntlet.properties")
+    parsed = parse_java_props(props)
+    if not parsed:
+        return ["."]
+    raw_value = parsed.get("module", "")
+    dirs = []
+    for item in raw_value.split(","):
+        cleaned = item.strip().strip("/")
+        if not cleaned:
+            continue
+        norm = posixpath.normpath(cleaned)
+        norm = "." if norm in ("", ".") else norm
+        if norm not in dirs:
+            dirs.append(norm)
+    return dirs or ["."]
+
+
+def baseline_entry_count(path):
+    """Number of active (non-empty, non-comment) entries in a risk-baseline.txt file; 0 when missing."""
+    if not os.path.isfile(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            return sum(1 for line in f if line.strip() and not line.lstrip().startswith("#"))
+    except (OSError, UnicodeDecodeError):
+        return 0
+
+
+def print_risk_baseline_notice(project):
+    """Prints the risk-baseline creation step for any guarded build whose risk-baseline.txt is empty or missing."""
+    empty = []
+    for mod in project_modules(project):
+        rel = "gauntlet/config/risk-baseline.txt" if mod == "." else f"gauntlet/config/{mod}/risk-baseline.txt"
+        if baseline_entry_count(os.path.join(project, rel)) == 0:
+            empty.append((mod, rel))
+    if not empty:
+        return
+    print("Risk baseline is empty - record pre-existing risk debt (owner file, commit in the update PR; step 1 may exit "
+          "non-zero while recording debt):")
+    for mod, rel in empty:
+        gradle_cmd = ("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue" if mod == "."
+                      else f"(cd {shlex.quote(mod)} && ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue)")
+        base_cmd = ("python3 gauntlet/tools/risk_map.py --baseline" if mod == "."
+                    else f"python3 gauntlet/tools/risk_map.py --baseline --module {shlex.quote(mod)}")
+        print(f"  {rel}:")
+        print(f"    1. {gradle_cmd}")
+        print(f"    2. {base_cmd}")
+
+
+def repo_visibility(project):
+    """Returns 'public', 'private', or 'unknown' via `gh api repos/{owner}/{repo}` without failing on offline/no gh."""
+    if shutil.which("gh") is None:
+        return "unknown"
+    try:
+        r = subprocess.run(
+            ["gh", "api", "repos/{owner}/{repo}"],
+            cwd=project, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    if r.returncode != 0:
+        return "unknown"
+    try:
+        data = json.loads(r.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return "unknown"
+    if not isinstance(data, dict):
+        return "unknown"
+    vis = data.get("visibility")
+    priv = data.get("private")
+    if vis in ("private", "internal") or priv is True:
+        return "private"
+    if vis == "public" or priv is False:
+        return "public"
+    return "unknown"
+
+
+def print_public_repo_policy_notice(project):
+    """Prints the GitHub Actions policy step for gauntlet-kit.yml on public repositories (or conditionally without gh)."""
+    vis = repo_visibility(project)
+    if vis == "public":
+        print("Public repository detected: configure a GitHub Actions policy for .github/workflows/gauntlet-kit.yml "
+              "allowing pull_request_target (Settings -> Actions -> Policies, or REST POST "
+              "/repos/{owner}/{repo}/actions/policies with X-GitHub-Api-Version: 2026-03-10 - see gauntlet/INSTALL.md, "
+              "step 8); without it, `gauntlet kit unchanged` will not start on PRs.")
+    elif vis == "unknown":
+        print("If this repository is public on GitHub: configure a GitHub Actions policy for "
+              ".github/workflows/gauntlet-kit.yml allowing pull_request_target (Settings -> Actions -> Policies, or "
+              "REST POST /repos/{owner}/{repo}/actions/policies with X-GitHub-Api-Version: 2026-03-10 - see "
+              "gauntlet/INSTALL.md, step 8); without it, `gauntlet kit unchanged` will not start on PRs. Private and "
+              "internal repositories do not need this.")
 
 
 def record_known(project, known):
@@ -42424,6 +43676,7 @@ def record_known(project, known):
 
 
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--stage", help="directory to stage the update in (new or empty, outside the project)")
     ap.add_argument("--apply", help="a stage directory to move into the project")

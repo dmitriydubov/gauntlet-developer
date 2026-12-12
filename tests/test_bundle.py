@@ -36,7 +36,8 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 113)
+        self.assertEqual(len(self.manifest), 114)
+        self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
         # the owner's baseline of the old code (contract 16.1)
@@ -601,6 +602,32 @@ class BundleContainer(unittest.TestCase):
         self.assertEqual([rule for rule in allow if "gauntlet/tools/risk_map.py" in rule],
                          [rule.replace("symbol_map.py", "risk_map.py") for rule in symbol])
 
+    def test_5_2_1_ci_not_started_rules_pr_body_reference_and_permissions(self):
+        # 5.2.1, contract item 1 (section 3): ci_status.py allowed like symbol_map.py, RULES.md <= 5787 (exp4b <= 6000),
+        # pr-body.md <= 50 lines, REFERENCE.md section 1 documents not-started and local gauntlet fallback.
+        allow = json.loads(kit.read(self.files[".claude/settings.json"]))["permissions"]["allow"]
+        symbol = [rule for rule in allow if "gauntlet/tools/symbol_map.py" in rule]
+        self.assertEqual([rule for rule in allow if "gauntlet/tools/ci_status.py" in rule],
+                         [rule.replace("symbol_map.py", "ci_status.py") for rule in symbol])
+        rules = kit.read(self.files["gauntlet/RULES.md"])
+        self.assertLessEqual(len(rules), 5787, f"RULES.md template grew to {len(rules)} chars")
+        # exp4b filled RULES.md adds 167 chars over the 5787-char template -> must fit 6000
+        self.assertLessEqual(len(rules) + 167, 6000)
+        done = re.sub(r"\s+", " ", rules.split("## 2. Готово\n", 1)[1].split("\n## ", 1)[0])
+        for needle in ("ci_status.py", "failed", "not-started", "gauntlet", "--timeout 0", "--module", "REFERENCE.md"):
+            self.assertIn(needle, done)
+        body = kit.read(self.files["gauntlet/templates/pr-body.md"])
+        self.assertLessEqual(len(body.splitlines()), 50)
+        gates = body.split("## Гейты\n", 1)[1].split("\n## ", 1)[0]
+        for needle in ("not-started", "ci_status.py", "stop_gate.py --run-logged gauntlet --timeout 0", "--module <каталог>"):
+            self.assertIn(needle, gates)
+        sec1 = re.sub(r"\s+", " ", kit.read(self.files["gauntlet/REFERENCE.md"]).split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("ci_status.py --pr", "passed", "failed", "not-started", "pending",
+                       'stop_gate.py" --run-logged gauntlet --timeout 0',
+                       'stop_gate.py" --run-logged gauntlet --module <каталог> --timeout 0',
+                       "каждой изменённой сборки", "код выхода", "1700"):
+            self.assertIn(needle, sec1)
+
     def test_the_gates_table_of_the_process_names_the_risk_gates(self):
         # contract 16.3: riskCensus and riskProbes in the gates table of gauntlet/PROCESS.md, last in gauntletFast as in
         # gauntlet.gradle; the budget of the file stays (test_claude_md_core_fits_agent_rule_budget_and_reference_exists)
@@ -903,6 +930,77 @@ class RevisionMarks(unittest.TestCase):
         sec_dec = re.sub(r"\s+", " ", decisions.split("## Ревизия 5.2.0:", 1)[1])
         for num in range(1, 19):
             self.assertIn(f"**5.2.{num}.", sec_dec)
+
+    def test_5_2_1_release_rule_without_actions_minutes_in_reference(self):
+        # 5.2.1, contract section 5 & decision 11.1: release rule unchanged, wait for next month's minutes when out,
+        # manual workflow_dispatch scope=all command on the main branch, plus nightly skip / weekly Sunday parity.
+        ref = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        sec2 = ref.split("## 2. ", 1)[1].split("\n## 3. ", 1)[0]
+        release = re.sub(r"\s+", " ", sec2.split("### Закрытый рабочий контур и выкат в прод", 1)[1])
+        for needle in ("`gauntlet (scope=all)`", "GitHub Actions", "ждёт минут следующего месяца",
+                       "gh workflow run gauntlet.yml --ref ", "-f scope=all", "SHA",
+                       "воскрес", "пропускается"):
+            self.assertIn(needle, release)
+        self.assertNotIn("no guarded build changed", release)
+
+    def test_5_2_1_public_repo_actions_policy_in_install_and_reference(self):
+        # 5.2.1, contract section 6 (rev 3) & decision 11.5: INSTALL.md (install + upgrade) names UI + REST command
+        # with X-GitHub-Api-Version: 2026-03-10 and restrict_action_events body; REFERENCE.md sec 1 diagnoses startup_failure.
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        step8 = re.sub(r"\s+", " ", install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        for needle in ("публичном репозитории", "pull_request_target", "2026-12-02",
+                       "Settings → Actions → Policies", ".github/workflows/gauntlet-kit.yml",
+                       "X-GitHub-Api-Version: 2026-03-10", "actions/policies",
+                       "\"workflow_path\"", "\"include\"", "\"exclude\"",
+                       "\"restrict_action_events\"", "\"allowed_events\"",
+                       "gauntlet kit unchanged"):
+            self.assertIn(needle, step8)
+        upgrade = re.sub(r"\s+", " ", install.split("\n## Обновление набора", 1)[1])
+        for needle in ("публичного репозитория", ".github/workflows/gauntlet-kit.yml", "pull_request_target", "startup_failure"):
+            self.assertIn(needle, upgrade)
+        ref = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        sec1 = re.sub(r"\s+", " ", ref.split("## 1. ", 1)[1].split("\n## 2. ", 1)[0])
+        for needle in ("startup_failure", "pull_request_target", ".github/workflows/gauntlet-kit.yml", "Settings → Actions → Policies"):
+            self.assertIn(needle, sec1)
+
+    def test_5_2_1_risk_baseline_step_in_install_guide(self):
+        # 5.2.1, contract section 7: INSTALL.md (install + upgrade to 5.1+) names riskCensus/riskProbes scope=all
+        # and risk_map.py --baseline as an owner file committed in the PR.
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        step6 = re.sub(r"\s+", " ", install.split("\n## 6. ", 1)[1].split("\n## 7. ", 1)[0])
+        for needle in ("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
+                       "python3 gauntlet/tools/risk_map.py --baseline",
+                       "gauntlet/config/risk-baseline.txt",
+                       "файл владельца", "gauntletInfo"):
+            self.assertIn(needle, step6)
+        upgrade = re.sub(r"\s+", " ", install.split("\n## Обновление набора", 1)[1])
+        for needle in ("5.1+", "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue",
+                       "python3 gauntlet/tools/risk_map.py --baseline",
+                       "gauntlet/config/risk-baseline.txt", "файл владельца"):
+            self.assertIn(needle, upgrade)
+
+    def test_5_2_1_antigravity_adapter_table_records_agy_1_5_29(self):
+        # 5.2.1, contract section 1.8 & section 2 item 6: adapter table records agy 1.5.29 (daily hooks verified
+        # in exp4b with exact daily status line), preserving 1.5.22 and 1.5.28 history.
+        adapter = kit.read(os.path.join(kit.kit(), "gauntlet", "adapters", "antigravity", "README.md"))
+        sec4 = re.sub(r"\s+", " ", adapter.split("## 4. ", 1)[1].split("\n## 5. ", 1)[0])
+        for needle in ("1.5.22", "1.5.28", "1.5.29", "exp4b",
+                       "[gauntlet] daily - rules: gauntlet/RULES.md; gate: gauntletFast; guard: daily; stop: gauntletFast",
+                       "ci_status.py"):
+            self.assertIn(needle, sec4)
+
+    def test_5_2_1_r1_convergence_reconciled_with_weekly_sunday_parity(self):
+        # 5.2.1 R1 (12.4): method doc item 29 and gauntlet/README.md reconcile the convergence criterion with
+        # weekly Sunday parity (17 1 * * 0) and skipped unchanged nightly runs, preserving counts_for_14_nights.
+        item29 = re.sub(r"\s+", " ", self.method.split("\n29. ", 1)[1].split("\n30. ", 1)[0])
+        self.assertNotIn("«14 ночей подряд без расхождений»", item29)
+        for needle in ("воскрес", "17 1 * * 0", "counts_for_14_nights", "GitHub Actions"):
+            self.assertIn(needle, item29)
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        sec7 = re.sub(r"\s+", " ", guide.split("## 7. ", 1)[1].split("\n## 8. ", 1)[0])
+        self.assertNotIn("каждую ночь отдельное параллельное задание `parity-run`", sec7)
+        for needle in ("воскрес", "counts_for_14_nights"):
+            self.assertIn(needle, sec7)
 
 
 if __name__ == "__main__":

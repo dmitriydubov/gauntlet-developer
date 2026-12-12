@@ -356,6 +356,9 @@ class KitUpdate(InstallCase):
     # gauntlet/RULES.md of 5.0 as its bundle shipped it (tests/fixtures/kit-5.0.0): no section «Классы риска» yet
     RULES_5_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.0.0", "gauntlet",
                              "RULES.md")
+    # gauntlet/RULES.md of 5.2.0 as its bundle shipped it (tests/fixtures/kit-5.2.0): «Готово» item 4 lacks not-started
+    RULES_5_2_0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "kit-5.2.0", "gauntlet",
+                               "RULES.md")
     FIVE_ZERO = ("gauntlet/RULES.md", "gauntlet/REFACTOR.md", "gauntlet/hooks/mode.sh", "gauntlet/prompts",
                  "gauntlet/templates/CODEOWNERS", "gauntlet/templates/task-card.md", "gauntlet/templates/pr-body.md",
                  "gauntlet/tools/kit_update.py", "gauntlet/PROCESS.md")
@@ -531,6 +534,138 @@ class KitUpdate(InstallCase):
         self.assertEqual(r.code, 0, r)
         self.assertNotIn("has no section", r.out)
         self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules)
+
+    def test_rules_of_5_2_0_get_changed_section_note_for_done_item_4(self):
+        # 5.2.1 R1 (12.5, Astra add 2): upgrading from 5.2.0 to 5.2.1 keeps gauntlet/RULES.md untouched,
+        # and --stage prints a targeted hint naming section «Готово» and the changed template lines (item 4:
+        # ci_status.py / not-started), omitting the hint once the project's file already has the updated items.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        rules_520 = kit.read(self.RULES_5_2_0).replace(
+            "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
+            "Сервис заказов: приём, оплата и выдача заказов магазина.",
+        )
+        kit.write(self.path("gauntlet/RULES.md"), rules_520)
+        stage_520 = os.path.join(self.tmp.name, "stage-520")
+        r = self.kit_update("--stage", stage_520, "--old", old_520, "--new", self.new)
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(kit.read(self.path("gauntlet/RULES.md")), rules_520)
+        self.assertNotIn("has no section", r.out)
+        template = os.path.join(self.new, "gauntlet/RULES.md")
+        tpl_lines = kit.read(template).splitlines()
+        item4 = next(n for n, line in enumerate(tpl_lines, 1) if line.startswith("4. CI `gauntlet`"))
+        item4_end = item4
+        while item4_end < len(tpl_lines) and tpl_lines[item4_end].startswith(" "):
+            item4_end += 1
+        span = f"line {item4}" if item4 == item4_end else f"lines {item4}-{item4_end}"
+        self.assertIn("section «Готово» changed", r.out)
+        self.assertIn(template, r.out)
+        self.assertIn(span, r.out)
+        self.assertIn("ci_status.py", r.out)
+        self.assertIn("not-started", r.out)
+        for unchanged in ("«Проект»", "«Жёсткие правила»", "«Классы риска»"):
+            self.assertNotIn(f"section {unchanged} changed", r.out)
+
+        # Once the project copies the updated «Готово» section (even without section numbers), the hint disappears.
+        new_rules = re.sub(r"(?m)^## \d+\. ", "## ", kit.read(template)).replace(
+            "<2–4 строки: что делает сервис, для кого, главные интеграции.>",
+            "Сервис заказов: приём, оплата и выдача заказов магазина.",
+        )
+        kit.write(self.path("gauntlet/RULES.md"), new_rules)
+        stage_clean = os.path.join(self.tmp.name, "stage-520-clean")
+        r2 = self.kit_update("--stage", stage_clean, "--old", old_520, "--new", self.new)
+        self.assertEqual(r2.code, 0, r2)
+        self.assertNotIn("section «Готово» changed", r2.out)
+
+    def test_13_4_stage_with_5_2_0_rules_succeeds_under_c_locale_without_isolated_flag(self):
+        # 5.2.1 R2 (13.4, Astra R2 #7): INSTALL.md runs kit_update.py without -I; under LC_ALL=C
+        # PYTHONUTF8=0 PYTHONCOERCECLOCALE=0 printing Cyrillic hints for 5.2.0 RULES.md must not raise UnicodeEncodeError.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0-c")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        kit.write(self.path("gauntlet/RULES.md"), kit.read(self.RULES_5_2_0))
+        stage_c = os.path.join(self.tmp.name, "stage-520-c")
+        c_env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+        p = subprocess.run(
+            [sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"),
+             "--stage", stage_c, "--old", old_520, "--new", self.new, "--project", self.root],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertEqual(p.returncode, 0, out)
+        self.assertNotIn("UnicodeEncodeError", out)
+        self.assertIn("section «Готово» changed", out)
+        self.assertIn("ci_status.py", out)
+        self.assertIn("not-started", out)
+
+    def test_14_3_apply_hint_preserves_cyrillic_path_and_quotes_args_under_c_locale(self):
+        # 5.2.1 R3 (14.3, Astra R3 #5): under LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0, a stage/project path
+        # with Cyrillic and spaces must not turn into `????`, must be shell-quoted, and running the printed
+        # `--apply` command verbatim in bash must succeed and apply the update.
+        old_520 = os.path.join(self.tmp.name, "kit-5.2.0-r3")
+        shutil.copytree(self.new, old_520, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(self.RULES_5_2_0, os.path.join(old_520, "gauntlet/RULES.md"))
+        # Change a kit-owned file in old so --stage actually stages a replacement for --apply to write
+        old_ref = os.path.join(old_520, "gauntlet/REFERENCE.md")
+        kit.write(old_ref, kit.read(old_ref) + "\n# old-520-marker\n")
+
+        proj_cyr = os.path.join(self.tmp.name, "проект тест")
+        shutil.copytree(self.root, proj_cyr, ignore=shutil.ignore_patterns("__pycache__"))
+        kit.write(os.path.join(proj_cyr, "gauntlet/RULES.md"), kit.read(self.RULES_5_2_0))
+        kit.write(os.path.join(proj_cyr, "gauntlet/REFERENCE.md"), kit.read(old_ref))
+
+        stage_cyr = os.path.join(self.tmp.name, "этап тест")
+        py_bin = os.path.dirname(os.path.abspath(sys.executable))
+        c_env = dict(
+            os.environ,
+            PATH=py_bin + os.pathsep + os.environ.get("PATH", ""),
+            LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0",
+        )
+        ps = subprocess.run(
+            [sys.executable, os.path.join(self.new, "gauntlet/tools/kit_update.py"),
+             "--stage", stage_cyr, "--old", old_520, "--new", self.new, "--project", proj_cyr],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        out = ps.stdout.decode("utf-8", "strict")
+        self.assertEqual(ps.returncode, 0, out)
+        self.assertNotIn("????", out)
+        self.assertIn("этап тест", out)
+        self.assertIn("section «Готово» changed", out)
+        marker = "Next: "
+        self.assertIn(marker, out)
+        apply_cmd = out.split(marker, 1)[1].splitlines()[0].strip()
+        self.assertIn("--apply", apply_cmd)
+        self.assertIn("'", apply_cmd)
+
+        pa = subprocess.run(
+            ["bash", "-c", apply_cmd],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=c_env,
+        )
+        apply_out = pa.stdout.decode("utf-8", "replace")
+        self.assertEqual(pa.returncode, 0, f"cmd={apply_cmd}\n{apply_out}")
+        self.assertIn("wrote  gauntlet/REFERENCE.md", apply_out)
+        self.assertNotIn("# old-520-marker", kit.read(os.path.join(proj_cyr, "gauntlet/REFERENCE.md")))
+
+        # Verify surrogateescape explicitly even on macOS (where fsencoding stays utf-8 under LC_ALL=C):
+        # raw surrogateescaped UTF-8 bytes from Linux LC_ALL=C sys.argv must be emitted verbatim, not as `????`.
+        surrogate_probe = subprocess.run(
+            [sys.executable, "-B", "-c",
+             "import importlib.util, io, sys; "
+             "sys.dont_write_bytecode = True; "
+             "buf = io.BytesIO(); "
+             "sys.stdout = io.TextIOWrapper(buf, encoding='ascii', errors='strict'); "
+             f"spec = importlib.util.spec_from_file_location('ku', {os.path.join(self.new, 'gauntlet/tools/kit_update.py')!r}); "
+             "ku = importlib.util.module_from_spec(spec); spec.loader.exec_module(ku); "
+             "ku.configure_stdio(); "
+             "sys.stdout.write('/tmp/\\udcd1\\udc8d\\udcd1\\udc82\\udcd0\\udcb0\\udcd0\\udcbf\\n'); "
+             "sys.stdout.flush(); "
+             "sys.stderr.buffer.write(buf.getvalue())"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=c_env,
+        )
+        self.assertEqual(surrogate_probe.returncode, 0, surrogate_probe.stderr)
+        self.assertEqual(surrogate_probe.stderr, "/tmp/этап\n".encode("utf-8"))
+        self.assertFalse(os.path.exists(os.path.join(self.new, "gauntlet/tools/__pycache__")))
 
     RENAME_LINE = "- **Запуск гейтов (к разделу «Гейты» `gauntlet/CLAUDE.md`)**. При заданном `module`"
 
@@ -1735,6 +1870,214 @@ class ReadmeInstallSteps(unittest.TestCase):
         after = {os.path.relpath(os.path.join(d, n), self.root) for d, _, ns in os.walk(self.root) for n in ns}
         self.assertEqual(after, before)
         self.assertEqual(kit.read(os.path.join(self.root, "gauntlet", "RULES.md")), "# ours\n")
+
+
+class PublicRepoPolicyNoticeTests(InstallCase):
+    """5.2.1, contract section 6: install.sh and kit_update.py --apply print the public-repo Actions policy step
+    when `gh api repos/{owner}/{repo}` reports a public repo, omit it on private/internal repos, and print it
+    conditionally when `gh` is unavailable."""
+
+    def _no_gh_bin(self):
+        bdir = os.path.join(self.tmp.name, "no-gh-bin")
+        os.makedirs(bdir, exist_ok=True)
+        for cmd in ("bash", "sh", "git", "sed", "grep", "tr", "chmod", "rm", "cp", "mkdir",
+                    "cat", "cmp", "mktemp", "dirname", "basename", "readlink", "tail", "env"):
+            src = shutil.which(cmd)
+            if src and not os.path.exists(os.path.join(bdir, cmd)):
+                os.symlink(src, os.path.join(bdir, cmd))
+        py = os.path.join(bdir, "python3")
+        if not os.path.exists(py):
+            os.symlink(sys.executable, py)
+        return bdir
+
+    def _stub_gh_bin(self, name, payload, code=0):
+        bdir = os.path.join(self.tmp.name, f"gh-{name}")
+        os.makedirs(bdir, exist_ok=True)
+        script = os.path.join(bdir, "gh")
+        kit.write(script, f"#!/usr/bin/env bash\n[ \"$1\" = api ] && [ \"$2\" = 'repos/{{owner}}/{{repo}}' ] || exit 9\n"
+                          f"printf '%s\\n' {shlex.quote(payload)}\nexit {code}\n")
+        os.chmod(script, 0o755)
+        return bdir
+
+    def test_install_sh_prints_actions_policy_step_by_repo_visibility(self):
+        no_gh = self._no_gh_bin()
+        for label, extra_bin, expect_mode in (
+            ("public", self._stub_gh_bin("pub", '{"private": false, "visibility": "public"}'), "public"),
+            ("private", self._stub_gh_bin("priv", '{"private": true, "visibility": "private"}'), "private"),
+            ("internal", self._stub_gh_bin("int", '{"private": true, "visibility": "internal"}'), "private"),
+            ("no gh", None, "conditional"),
+        ):
+            with self.subTest(visibility=label):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                env = dict(os.environ, PATH=(f"{extra_bin}:{no_gh}" if extra_bin else no_gh))
+                r = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=env)
+                self.assertEqual(r.code, 0, r)
+                if expect_mode == "private":
+                    self.assertNotIn("pull_request_target", r.out)
+                    self.assertNotIn("Settings -> Actions -> Policies", r.out)
+                else:
+                    self.assertIn(".github/workflows/gauntlet-kit.yml", r.out)
+                    self.assertIn("pull_request_target", r.out)
+                    self.assertIn("Settings -> Actions -> Policies", r.out)
+                    self.assertIn("gauntlet/INSTALL.md", r.out)
+                    if expect_mode == "public":
+                        self.assertIn("Public repository detected", r.out)
+                        self.assertNotIn("If this repository is public", r.out)
+                    else:
+                        self.assertIn("If this repository is public", r.out)
+
+    def test_kit_update_apply_prints_actions_policy_step_by_repo_visibility(self):
+        no_gh = self._no_gh_bin()
+        for label, extra_bin, expect_mode in (
+            ("public", self._stub_gh_bin("ku-pub", '{"private": false}'), "public"),
+            ("private", self._stub_gh_bin("ku-priv", '{"private": true}'), "private"),
+            ("no gh", None, "conditional"),
+        ):
+            with self.subTest(visibility=label):
+                sub = tempfile.mkdtemp(dir=self.tmp.name)
+                old_dir = kit.copy_kit(os.path.join(sub, "old"))
+                new_dir = kit.copy_kit(os.path.join(sub, "new"))
+                proj = Project(sub)
+                self.assertEqual(proj.install().code, 0)
+                stage_dir = os.path.join(sub, "stage")
+                tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+                rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+                self.assertEqual(rs.code, 0, rs)
+                env = dict(os.environ, PATH=(f"{extra_bin}:{no_gh}" if extra_bin else no_gh))
+                ra = kit.run(tool + ["--apply", stage_dir, "--project", proj.root], env=env)
+                self.assertEqual(ra.code, 0, ra)
+                if expect_mode == "private":
+                    self.assertNotIn("pull_request_target", ra.out)
+                else:
+                    self.assertIn(".github/workflows/gauntlet-kit.yml", ra.out)
+                    self.assertIn("pull_request_target", ra.out)
+                    self.assertIn("Settings -> Actions -> Policies", ra.out)
+                    if expect_mode == "public":
+                        self.assertIn("Public repository detected", ra.out)
+                        self.assertNotIn("If this repository is public", ra.out)
+                    else:
+                        self.assertIn("If this repository is public", ra.out)
+
+    def test_non_ascii_repo_description_under_c_locale_in_install_and_kit_update(self):
+        # 5.2.1 R1 (12.7, Astra add 6): gh returns UTF-8 JSON with Cyrillic description under an ASCII C locale;
+        # both install.sh and kit_update.py --apply must decode stdout explicitly as UTF-8 bytes without crashing.
+        no_gh = self._no_gh_bin()
+        utf8_gh = self._stub_gh_bin("utf8-pub", '{"private": false, "visibility": "public", "description": "Сервис"}')
+        c_locale_env = dict(os.environ, PATH=f"{utf8_gh}:{no_gh}", LC_ALL="C", LANG="C",
+                            PYTHONCOERCECLOCALE="0", PYTHONUTF8="0")
+
+        # 1. install.sh under C locale
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        r_inst = kit.run(["bash", "gauntlet/install.sh"], cwd=p.root, env=c_locale_env)
+        self.assertEqual(r_inst.code, 0, r_inst)
+        self.assertNotIn("Traceback", r_inst.out)
+        self.assertNotIn("UnicodeDecodeError", r_inst.out)
+        self.assertIn("Public repository detected", r_inst.out)
+
+        # 2. kit_update.py --apply under C locale
+        sub = tempfile.mkdtemp(dir=self.tmp.name)
+        old_dir = kit.copy_kit(os.path.join(sub, "old"))
+        new_dir = kit.copy_kit(os.path.join(sub, "new"))
+        proj = Project(sub)
+        self.assertEqual(proj.install().code, 0)
+        stage_dir = os.path.join(sub, "stage")
+        tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+        self.assertEqual(rs.code, 0, rs)
+        ra = kit.run(tool + ["--apply", stage_dir, "--project", proj.root], env=c_locale_env)
+        self.assertEqual(ra.code, 0, ra)
+        self.assertNotIn("Traceback", ra.out)
+        self.assertNotIn("UnicodeDecodeError", ra.out)
+        self.assertIn("Public repository detected", ra.out)
+
+        # 3. Invalid non-UTF-8 bytes from gh never crash --apply: treated as unknown visibility
+        bad_dir = os.path.join(self.tmp.name, "gh-bad-bytes")
+        os.makedirs(bad_dir, exist_ok=True)
+        bad_gh = os.path.join(bad_dir, "gh")
+        kit.write(bad_gh, "#!/usr/bin/env bash\nprintf '\\377\\376\\n'\n")
+        os.chmod(bad_gh, 0o755)
+        sub_bad = tempfile.mkdtemp(dir=self.tmp.name)
+        old_bad = kit.copy_kit(os.path.join(sub_bad, "old"))
+        new_bad = kit.copy_kit(os.path.join(sub_bad, "new"))
+        proj_bad = Project(sub_bad)
+        self.assertEqual(proj_bad.install().code, 0)
+        stage_bad = os.path.join(sub_bad, "stage")
+        tool_bad = [sys.executable, os.path.join(new_bad, "gauntlet/tools/kit_update.py")]
+        self.assertEqual(kit.run(tool_bad + ["--stage", stage_bad, "--old", old_bad, "--new", new_bad,
+                                             "--project", proj_bad.root]).code, 0)
+        bad_env = dict(c_locale_env, PATH=f"{bad_dir}:{no_gh}")
+        rb = kit.run(tool_bad + ["--apply", stage_bad, "--project", proj_bad.root], env=bad_env)
+        self.assertEqual(rb.code, 0, rb)
+        self.assertIn("If this repository is public", rb.out)
+
+
+class RiskBaselineNoticeTests(InstallCase):
+    """5.2.1, contract section 7: kit_update.py --apply prints the risk baseline step when the baseline is empty
+    or missing, and omits it once populated (root build and monorepo modules)."""
+
+    def _run_apply(self, proj, sub):
+        old_dir = kit.copy_kit(os.path.join(sub, "old"))
+        new_dir = kit.copy_kit(os.path.join(sub, "new"))
+        stage_dir = os.path.join(sub, "stage")
+        tool = [sys.executable, os.path.join(new_dir, "gauntlet/tools/kit_update.py")]
+        rs = kit.run(tool + ["--stage", stage_dir, "--old", old_dir, "--new", new_dir, "--project", proj.root])
+        self.assertEqual(rs.code, 0, rs)
+        return kit.run(tool + ["--apply", stage_dir, "--project", proj.root])
+
+    def test_kit_update_apply_prints_baseline_step_only_when_empty_or_missing(self):
+        # 1. Root build with default empty (comments-only) risk-baseline.txt -> prints step
+        sub1 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj1 = Project(sub1)
+        self.assertEqual(proj1.install().code, 0)
+        r1 = self._run_apply(proj1, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r1.code, 0, r1)
+        self.assertIn("gauntlet/config/risk-baseline.txt", r1.out)
+        self.assertIn("./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue", r1.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline", r1.out)
+
+        # 2. Root build with populated baseline -> omits step
+        sub2 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj2 = Project(sub2)
+        self.assertEqual(proj2.install().code, 0)
+        kit.write(proj2.path("gauntlet/config/risk-baseline.txt"),
+                  "# comment\nrisk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r2 = self._run_apply(proj2, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r2.code, 0, r2)
+        self.assertNotIn("risk_map.py --baseline", r2.out)
+
+        # 3. Monorepo: core populated, adapter missing -> prints step only for adapter (--module adapter)
+        sub3 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj3 = Project(sub3, modules="core,adapter")
+        self.assertEqual(proj3.install().code, 0)
+        kit.write(proj3.path("gauntlet/config/core/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r3 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r3.code, 0, r3)
+        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r3.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r3.out)
+        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r3.out)
+
+        # Populate adapter too -> omits step completely
+        kit.write(proj3.path("gauntlet/config/adapter/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/B.java\tInstant.now()\n")
+        r4 = self._run_apply(proj3, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r4.code, 0, r4)
+        self.assertNotIn("risk_map.py --baseline", r4.out)
+
+        # 4. 12.1 (Astra add 1): multiline Java Properties `module=core,\n  ./adapter` sees both modules & normalizes
+        sub5 = tempfile.mkdtemp(dir=self.tmp.name)
+        proj5 = Project(sub5, modules="core,adapter")
+        self.assertEqual(proj5.install().code, 0)
+        props_path = proj5.path("gauntlet/config/gauntlet.properties")
+        kit.write(props_path, kit.read(props_path).replace("module=core,adapter", "module=core,\\\n  ./adapter"))
+        kit.write(proj5.path("gauntlet/config/core/risk-baseline.txt"),
+                  "risk-time\tsrc/main/java/A.java\tInstant.now()\n")
+        r5 = self._run_apply(proj5, tempfile.mkdtemp(dir=self.tmp.name))
+        self.assertEqual(r5.code, 0, r5)
+        self.assertIn("gauntlet/config/adapter/risk-baseline.txt", r5.out)
+        self.assertIn("python3 gauntlet/tools/risk_map.py --baseline --module adapter", r5.out)
+        self.assertNotIn("gauntlet/config/core/risk-baseline.txt", r5.out)
+
 
 if __name__ == "__main__":
     unittest.main()

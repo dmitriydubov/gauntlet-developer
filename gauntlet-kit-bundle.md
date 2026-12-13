@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (223033 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (88416 байт)
+- `gauntlet/REFERENCE.md` (88598 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (84982 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
-- `gauntlet/tools/ci_status.py` (42913 байт)
+- `gauntlet/tools/ci_status.py` (43142 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -4325,7 +4325,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
 - **CI не запустился (`gauntlet/tools/ci_status.py`)**: `python3 gauntlet/tools/ci_status.py --pr <n>` читает через
-  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs`, аннотации заданий и `actions/runs`) и
+  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs?filter=all` — все, не последняя на имя:
+  после перезапуска старого прогона она заслоняет проверку нового; аннотации заданий и `actions/runs`) и
   печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Коды выхода:
   `0` — `passed`, `1` — `failed`, `3` — `not-started`, `4` — `pending`, `2` — ошибка аргументов, отсутствия `gh` или
   API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
@@ -36908,7 +36909,9 @@ def fetch_pr_ci(repo, pr_number):
     runs_before = collect_paged_list(
         gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
     )
-    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs", paginate=True)
+    # 5.2.2 (contract 14.2): every check of the commit - the default filter=latest keeps one check per name, and after a
+    # re-run of an older run its check stood in for the one of the newer run this script selects
+    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs?filter=all", paginate=True)
     check_runs = collect_paged_list(check_docs, "check_runs")
     owners_before = attribute_runs(runs_before, pr)
     _, superseded_before = partition_workflow_runs(runs_before, check_runs, owners_before)

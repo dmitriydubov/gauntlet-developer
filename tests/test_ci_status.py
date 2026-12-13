@@ -147,7 +147,9 @@ class CiStatusTests(unittest.TestCase):
                 "full_name": repo, "owner": {"login": repo.split("/")[0]}}}, "base": {"ref": "main"}},
             # 5.2.2: the PRs of the head branch - this one alone unless a case says otherwise
             f"repos/{repo}/pulls?head={repo.split('/')[0]}:feature&state=all&per_page=100": [{"number": pr}],
-            f"repos/{repo}/commits/{sha}/check-runs": {"total_count": len(check_runs), "check_runs": list(check_runs)},
+            # 5.2.2 (contract 14.2): every check of the commit, not the latest one of each name
+            f"repos/{repo}/commits/{sha}/check-runs?filter=all": {"total_count": len(check_runs),
+                                                                 "check_runs": list(check_runs)},
             f"repos/{repo}/actions/runs?head_sha={sha}": {"total_count": len(runs), "workflow_runs": list(runs)},
         }
         for cid, anns in (annotations or {}).items():
@@ -332,7 +334,7 @@ class CiStatusTests(unittest.TestCase):
              "event": "pull_request_target", "status": "completed", "conclusion": "success"},
         ]
         routes = self.base_routes(sha=sha, runs=runs)
-        routes[f"repos/owner/repo/commits/{sha}/check-runs"] = page1 + "\n" + page2
+        routes[f"repos/owner/repo/commits/{sha}/check-runs?filter=all"] = page1 + "\n" + page2
         r = self.run_cli(routes, repo=None)     # also tests repo auto-detection via `gh repo view`
         self.assertEqual(r.code, 0, r)
         self.assertIn("ci_status: passed", r.out)
@@ -520,7 +522,7 @@ class CiStatusTests(unittest.TestCase):
         ]}
         routes = self.base_routes(sha=sha, check_runs=checks)
         runs_ep = f"repos/owner/repo/actions/runs?head_sha={sha}"
-        checks_ep = f"repos/owner/repo/commits/{sha}/check-runs"
+        checks_ep = f"repos/owner/repo/commits/{sha}/check-runs?filter=all"
         routes[runs_ep] = {"sequence": [run_before, run_after]}
         r = self.run_cli(routes)
         self.assertEqual(r.code, 4, r)
@@ -1065,6 +1067,28 @@ class CiStatusTests(unittest.TestCase):
                     self.assertIn("обязательная проверка gauntlet kit unchanged не создана", r.out)
                 else:
                     self.assertIn("ci_status: passed", r.out)
+
+    def test_5_2_2_r4_a_re_run_of_an_older_kit_run_does_not_hide_the_check_of_the_newer_one(self):
+        # contract 14.2, the addition (Codex on PR #39): kit runs 101 and 102 of PR 7 on one head, both green, then a
+        # re-run of 101. GitHub's default filter=latest gives one check per name - the re-run's, of the run this script
+        # sets aside as superseded - and the check of 102 it selects is gone: 04e1149 read that list, not passed
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                dict(self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                     run_attempt=2),
+                self.wf_run(102, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        gauntlet, rerun = self.job(1001, "gauntlet", 100, "success"), self.job(1007, "kit files", 101, "success")
+        rerun_kit = self.kit_check(1005, "success", rid=101, pr=7)
+        every = [gauntlet, self.job(1002, "kit files", 101, "success"), self.kit_check(1003, "success", rid=101, pr=7),
+                 self.job(1006, "kit files", 102, "success"), self.kit_check(1004, "success", rid=102, pr=7), rerun,
+                 rerun_kit]
+        routes = self.routes_522(pr, branch_prs, every, runs)
+        latest = job_urls([gauntlet, rerun, rerun_kit], runs, "owner/repo")
+        routes[f"repos/owner/repo/commits/{self.SHA}/check-runs"] = {"total_count": 3, "check_runs": latest}
+        r = self.run_cli(routes)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("gauntlet kit unchanged: passed", r.out)
+        self.assertIn("ci_status: passed", r.out)
 
     def test_5_2_2_the_gauntlet_workflow_marks_its_pull_request_runs(self):
         text = kit.read(os.path.join(kit.kit(), ".github", "workflows", "gauntlet.yml"))

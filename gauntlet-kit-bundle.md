@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (26333 байт)
+- `gauntlet/gradle/risks.gradle` (28072 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/install.sh` (38521 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
-- `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (14266 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
@@ -137,7 +137,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23542 байт)
+- `gauntlet/risks.md` (23772 байт)
 - `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (165310 байт)
+- `gauntlet/tools/risk_map.py` (167881 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -12149,9 +12149,11 @@ def declareEnvInputs = g.declareEnvInputs
 
 // A trigger of a risk class in the change is closed by a passing test with the class's tag that executes the trigger,
 // or by a waiver (risk-waivers.txt). riskTest and riskAcceptanceTest run only the tests tagged risk-*, with JaCoCo
-// and the kit's JUnit Platform listener, which records each test with its tags and outcome; riskCoverage turns their
-// execution data into XML; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and
-// judges it against both. The tags are the classes of gauntlet/risks.md - risk_map.py names the same twelve.
+// and the kit's JUnit Platform listener, which records each test with its tags and outcome and splits the execution
+// data by the risk classes of the passing tests that executed it; riskCoverage turns each class's data into an XML
+// report of its own; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and judges
+// each trigger against the records and the report of its class. The tags are the classes of gauntlet/risks.md -
+// risk_map.py names the same twelve.
 def riskTags = ['risk-storage', 'risk-input-cost', 'risk-order', 'risk-race', 'risk-atomicity', 'risk-replay',
                 'risk-infra-errors', 'risk-time', 'risk-money', 'risk-state', 'risk-volume', 'risk-contract']
 def riskMapScript = gauntletFile('tools/risk_map.py')
@@ -12286,6 +12288,8 @@ def riskRun = { Test task ->
     task.doFirst {
         records.deleteDir()
         records.mkdirs()
+        // the listener dumps and resets the agent after each test: the coverage is in records/coverage/<class>/, and
+        // the task's own execution data file keeps only what ran after the last test - nothing reads it
         def jacoco = task.extensions.getByType(JacocoTaskExtension)
         jacoco.enabled = true
         jacoco.destinationFile?.delete()
@@ -12325,26 +12329,57 @@ tasks.register('riskAcceptanceTest', Test) {
     }
 }
 
-// the execution data of the risk-* test tasks that ran in this build (ranInThisBuild), none of an earlier run's
-def riskExecutionData = { ->
-    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }
-            .collect { it.extensions.getByType(JacocoTaskExtension).destinationFile }
-}
-tasks.register('riskCoverage', JacocoReport) {
-    group = 'gauntlet'
-    description = 'JaCoCo XML of the risk-* tests alone: the lines riskCensus finds executed.'
-    dependsOn riskTestTasks
-    executionData.setFrom(files({ riskExecutionData().findAll { it != null && it.isFile() } }))
-    classDirectories.setFrom(sourceSets.main.output.classesDirs)
-    sourceDirectories.setFrom(sourceSets.main.java.srcDirs)
-    reports {
-        xml.required = true
-        html.required = false
-        csv.required = false
-        xml.outputLocation = new File(riskDir, 'coverage.xml')
+// The execution data the listener left for each risk class (records/coverage/<class>/*.exec) by the risk-* test tasks
+// that ran in this build (ranInThisBuild), none of an earlier run's: {class: files}
+def riskCoverageDir = new File(riskDir, 'coverage')
+def riskClassData = { ->
+    def byClass = new TreeMap<String, List<File>>()
+    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }.each { task ->
+        riskTags.each { String cls ->
+            def found = new File(new File(riskRecords(task.name), 'coverage'), cls).listFiles()
+                    ?.findAll { it.isFile() && it.name.endsWith('.exec') }?.sort()
+            if (found) {
+                byClass.computeIfAbsent(cls) { [] }.addAll(found)
+            }
+        }
     }
-    // replaces JacocoReport's own condition, which skips without the kit's reason
-    setOnlyIf { task -> !task.executionData.files.isEmpty() || skipBecause(task, 'no risk-* test ran') }
+    return byClass
+}
+tasks.register('riskCoverage') {
+    group = 'gauntlet'
+    description = 'JaCoCo XML per risk class: the lines the passing risk-* tests of that class executed (riskCensus).'
+    dependsOn riskTestTasks
+    def jacocoAnt = configurations.jacocoAnt
+    def mainClasses = sourceSets.main.output.classesDirs
+    inputs.files({ riskClassData().values().flatten() }).withPropertyName('executionData')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(mainClasses).withPropertyName('classes').withNormalizer(ClasspathNormalizer)
+    outputs.dir(riskCoverageDir).withPropertyName('coverage')
+    onlyIf { task -> riskTestTasks.any { ranInThisBuild(tasks.getByName(it)) } || skipBecause(task, 'no risk-* test ran') }
+    doLast {
+        riskCoverageDir.deleteDir()
+        riskCoverageDir.mkdirs()
+        def byClass = riskClassData()
+        if (byClass.isEmpty()) {
+            return
+        }
+        ant.taskdef(name: 'gauntletRiskReport', classname: 'org.jacoco.ant.ReportTask', classpath: jacocoAnt.asPath)
+        byClass.each { String cls, List<File> found ->
+            ant.gauntletRiskReport {
+                executiondata {
+                    found.groupBy { it.parentFile }.each { File dir, List<File> inDir ->
+                        fileset(dir: dir, includes: inDir*.name.join(','))
+                    }
+                }
+                structure(name: cls) {
+                    classfiles {
+                        mainClasses.files.findAll { it.isDirectory() }.each { fileset(dir: it) }
+                    }
+                }
+                xml(destfile: new File(riskCoverageDir, "${cls}.xml"))
+            }
+        }
+    }
 }
 
 tasks.register('riskCensus', Exec) {
@@ -12377,7 +12412,7 @@ tasks.register('riskCensus', Exec) {
             }
         }
         if (ranInThisBuild(tasks.getByName('riskCoverage'))) {
-            args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
+            args '--coverage', riskCoverageDir.absolutePath
         }
     }
 }
@@ -28269,13 +28304,23 @@ package gauntlet.risk;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.engine.TestSource;
@@ -28291,21 +28336,53 @@ import org.junit.platform.launcher.TestPlan;
 
 /**
  * Records every test that riskTest and riskAcceptanceTest run: its outcome, its risk-* tags (its own and those of
- * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from.
- * riskCensus (gauntlet/tools/risk_map.py --census) reads the records.
+ * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from, and the
+ * lines each risk class's passing tests executed. riskCoverage and riskCensus (gauntlet/tools/risk_map.py --census)
+ * read what it writes.
  *
  * <p>The kit puts it on the classpath of those two tasks only; the JUnit Platform launcher finds it through
  * ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system property
  * gauntlet.risk.results - the directory of the records - it records nothing. Each test JVM writes a file of its own,
  * one line per test: status, tags (comma-separated), source, display name, separated by tabs. The source of a test
  * method is class#method, of a scenario its feature file from the project directory with the line.
+ *
+ * <p>The coverage (5.2.2): a line counts for a risk class only when a passing test tagged with that class executed it.
+ * The JaCoCo agent of the test JVM (org.jacoco.agent.rt.RT, on the system class loader with the agent) is dumped and
+ * reset whenever a test or a container starts or finishes, so each dump holds what ran between two events. That
+ * window belongs to the nodes that ran in it: the running tests, or the innermost running container between them (a
+ * class's @BeforeAll and @AfterAll). Once all of them finished, the window goes to the risk classes all of them carry,
+ * and only if all of them were successful: tests that run in parallel in one JVM share a window, and its lines count
+ * only for the classes they share. The execution data of a class goes to coverage/&lt;class&gt;/*.exec; notes-*.txt says
+ * how many windows lost a class that way ("shared N") or that the agent was missing ("no-agent &lt;why&gt;").
  */
 public final class GauntletRiskListener implements TestExecutionListener {
     static final String RESULTS = "gauntlet.risk.results";
+    static final String COVERAGE = "coverage";
     private static final String TAG_PREFIX = "risk-";
+    private static final String AGENT = "org.jacoco.agent.rt.RT";
 
     private TestPlan plan;
     private BufferedWriter out;
+    private Path coverage;
+    private Object agent;
+    private Method dump;
+    private String noAgent;
+    private final Map<String, TestIdentifier> running = new LinkedHashMap<>();
+    private final Map<String, Boolean> successful = new HashMap<>();
+    private final List<Window> pending = new ArrayList<>();
+    private final Map<String, OutputStream> data = new TreeMap<>();
+    private int shared;
+
+    /** What the agent recorded between two events, and the nodes that ran in that time. */
+    private static final class Window {
+        final byte[] executionData;
+        final List<TestIdentifier> nodes;
+
+        Window(byte[] executionData, List<TestIdentifier> nodes) {
+            this.executionData = executionData;
+            this.nodes = nodes;
+        }
+    }
 
     @Override
     public synchronized void testPlanExecutionStarted(TestPlan testPlan) {
@@ -28319,9 +28396,22 @@ public final class GauntletRiskListener implements TestExecutionListener {
             Files.createDirectories(folder);
             out = Files.newBufferedWriter(Files.createTempFile(folder, "tests-", ".tsv"), StandardCharsets.UTF_8);
             out.flush();
+            coverage = Files.createDirectories(folder.resolve(COVERAGE));
         } catch (IOException e) {
             throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests into " + dir, e);
         }
+        findAgent();
+        // what ran before the first test - discovery, class initialisation - belongs to no test
+        dump();
+    }
+
+    @Override
+    public synchronized void executionStarted(TestIdentifier node) {
+        if (out == null) {
+            return;
+        }
+        window();
+        running.put(node.getUniqueId(), node);
     }
 
     @Override
@@ -28332,10 +28422,17 @@ public final class GauntletRiskListener implements TestExecutionListener {
     }
 
     @Override
-    public synchronized void executionFinished(TestIdentifier test, TestExecutionResult result) {
-        if (test.isTest()) {
-            record(result.getStatus().name(), test);
+    public synchronized void executionFinished(TestIdentifier node, TestExecutionResult result) {
+        if (out == null) {
+            return;
         }
+        window();
+        running.remove(node.getUniqueId());
+        successful.put(node.getUniqueId(), result.getStatus() == TestExecutionResult.Status.SUCCESSFUL);
+        if (node.isTest()) {
+            record(result.getStatus().name(), node);
+        }
+        settle();
     }
 
     @Override
@@ -28344,30 +28441,172 @@ public final class GauntletRiskListener implements TestExecutionListener {
             return;
         }
         try {
+            window();
+            settle();
+            notes();
+            for (OutputStream stream : data.values()) {
+                stream.close();
+            }
             out.close();
         } catch (IOException e) {
             throw new UncheckedIOException("gauntlet: cannot finish the records of the risk-* tests", e);
         } finally {
+            data.clear();
+            pending.clear();
+            running.clear();
+            successful.clear();
             out = null;
             plan = null;
         }
     }
 
-    private void record(String status, TestIdentifier test) {
-        if (out == null) {
+    private void findAgent() {
+        try {
+            Class<?> rt = Class.forName(AGENT, true, ClassLoader.getSystemClassLoader());
+            agent = rt.getMethod("getAgent").invoke(null);
+            dump = Class.forName("org.jacoco.agent.rt.IAgent", true, ClassLoader.getSystemClassLoader())
+                    .getMethod("getExecutionData", boolean.class);
+        } catch (InvocationTargetException e) {
+            noAgent = String.valueOf(e.getCause());
+        } catch (ReflectiveOperationException | LinkageError e) {
+            noAgent = e.toString();
+        }
+    }
+
+    /** The execution data since the last dump, and the agent reset; null without the agent. */
+    private byte[] dump() {
+        if (dump == null) {
+            return null;
+        }
+        try {
+            return (byte[]) dump.invoke(agent, true);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("gauntlet: cannot read the JaCoCo agent of the risk-* tests", e);
+        }
+    }
+
+    /** The window that ends now: what the agent recorded since the last event, and the nodes that ran in it. */
+    private void window() {
+        byte[] executed = dump();
+        if (executed == null || running.isEmpty() || !hasClasses(executed)) {
             return;
         }
+        List<TestIdentifier> nodes = new ArrayList<>();
+        for (TestIdentifier node : running.values()) {
+            if (running.values().stream().noneMatch(other -> other != node && isAncestor(node, other))) {
+                nodes.add(node);
+            }
+        }
+        pending.add(new Window(executed, nodes));
+    }
+
+    /** Whether node is a container of other (one of its parents). */
+    private boolean isAncestor(TestIdentifier node, TestIdentifier other) {
+        for (Optional<TestIdentifier> at = plan.getParent(other); at.isPresent(); at = plan.getParent(at.get())) {
+            if (at.get().getUniqueId().equals(node.getUniqueId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a dump holds the data of a class: JaCoCo's exec format starts with a header block (5 bytes) and a session
+     * block (type, id as modified UTF-8 with its length, start and dump time); class blocks follow only for classes
+     * with an executed probe. A dump this reading does not recognise counts as one with classes.
+     */
+    private static boolean hasClasses(byte[] executed) {
+        if (executed.length < 8 || executed[0] != 0x01 || executed[5] != 0x10) {
+            return true;
+        }
+        int session = 5 + 1 + 2 + (((executed[6] & 0xff) << 8) | (executed[7] & 0xff)) + 8 + 8;
+        return executed.length > session;
+    }
+
+    /** The windows whose nodes all finished: to the classes all of them carry, when all of them were successful. */
+    private void settle() {
+        for (Iterator<Window> it = pending.iterator(); it.hasNext(); ) {
+            Window window = it.next();
+            if (!window.nodes.stream().allMatch(node -> successful.containsKey(node.getUniqueId()))) {
+                continue;
+            }
+            it.remove();
+            if (!window.nodes.stream().allMatch(node -> successful.get(node.getUniqueId()))) {
+                continue;
+            }
+            Set<String> classes = null;
+            Set<String> any = new TreeSet<>();
+            for (TestIdentifier node : window.nodes) {
+                Set<String> tags = tags(node);
+                any.addAll(tags);
+                if (classes == null) {
+                    classes = tags;
+                } else {
+                    classes.retainAll(tags);
+                }
+            }
+            if (classes == null) {
+                continue;
+            }
+            if (!any.equals(classes)) {
+                shared++;
+            }
+            for (String cls : classes) {
+                write(cls, window.executionData);
+            }
+        }
+    }
+
+    private void write(String cls, byte[] executed) {
+        try {
+            OutputStream stream = data.get(cls);
+            if (stream == null) {
+                Path folder = Files.createDirectories(coverage.resolve(cls));
+                stream = Files.newOutputStream(Files.createTempFile(folder, "tests-", ".exec"));
+                data.put(cls, stream);
+            }
+            // a dump is a whole exec file with its header: JaCoCo reads dumps written one after another
+            stream.write(executed);
+            stream.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the coverage of the risk-* tests", e);
+        }
+    }
+
+    private void notes() throws IOException {
+        List<String> lines = new ArrayList<>();
+        if (noAgent != null) {
+            lines.add("no-agent " + flat(noAgent));
+        }
+        if (shared > 0) {
+            lines.add("shared " + shared);
+        }
+        if (!lines.isEmpty()) {
+            Files.write(Files.createTempFile(coverage, "notes-", ".txt"), lines, StandardCharsets.UTF_8);
+        }
+    }
+
+    /** The risk-* tags of a node: its own and those of its containers. */
+    private Set<String> tags(TestIdentifier node) {
         Set<String> tags = new TreeSet<>();
-        for (Optional<TestIdentifier> at = Optional.of(test); at.isPresent(); at = plan.getParent(at.get())) {
+        for (Optional<TestIdentifier> at = Optional.of(node); at.isPresent(); at = plan.getParent(at.get())) {
             for (TestTag tag : at.get().getTags()) {
                 if (tag.getName().startsWith(TAG_PREFIX)) {
                     tags.add(tag.getName());
                 }
             }
         }
+        return tags;
+    }
+
+    private void record(String status, TestIdentifier test) {
+        if (out == null) {
+            return;
+        }
         String source = test.getSource().map(GauntletRiskListener::describe).orElse(test.getUniqueId());
         try {
-            out.write(String.join("\t", status, String.join(",", tags), flat(source), flat(test.getDisplayName())));
+            out.write(String.join("\t", status, String.join(",", tags(test)), flat(source),
+                    flat(test.getDisplayName())));
             out.newLine();
             out.flush();
         } catch (IOException e) {
@@ -30646,9 +30885,10 @@ final class Shapes {
   `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
-  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. При пустой карте оба
-  пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
-  для описания PR.
+  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. Строку засчитывает прошедший тест с
+  меткой её класса (отчёт `riskCoverage` на класс; параллельные тесты одной JVM — по общим меткам). При пустой карте
+  оба пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в
+  `build/gauntlet/risk/risk-census.md` для описания PR.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
   файла триггера. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ, отклонённый ревьюером,
@@ -51636,11 +51876,43 @@ def read_records(dirs):
 
 
 def read_coverage(path):
+    """{class: {source file under its package (com/example/Foo.java): {line: covered instructions}}} of the JaCoCo XML
+    reports riskCoverage writes per risk class (<path>/<class>.xml): the lines the passing tests tagged with that class
+    executed. A class without a report executed nothing."""
+    if not path or not os.path.exists(path):
+        return {}
+    if not os.path.isdir(path):
+        raise UsageError(f"--coverage {path}: a directory of the JaCoCo reports per risk class (riskCoverage, "
+                         f"<class>.xml), not one report - a report of all the risk-* tests cannot tell whose line it is")
+    return {cls: read_report(os.path.join(path, f"{cls}.xml")) for cls in CLASSES
+            if os.path.isfile(os.path.join(path, f"{cls}.xml"))}
+
+
+def read_notes(dirs):
+    """What the listener noted next to the records (coverage/notes-*.txt): the windows of tests run in parallel whose
+    lines lost a class ("shared N"), and why the JaCoCo agent was missing ("no-agent <why>")."""
+    shared, missing = 0, []
+    for d in dirs:
+        folder = os.path.join(d, "coverage")
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            if not (name.startswith("notes-") and name.endswith(".txt")):
+                continue
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                for line in f.read().splitlines():
+                    kind, _, value = line.partition(" ")
+                    if kind == "shared" and value.strip().isdigit():
+                        shared += int(value.strip())
+                    elif kind == "no-agent" and value.strip() not in missing:
+                        missing.append(value.strip())
+    return shared, missing
+
+
+def read_report(path):
     """{source file under its package (com/example/Foo.java): {line: covered instructions}} of a JaCoCo XML report."""
     import xml.etree.ElementTree as ElementTree
     lines = {}
-    if not path or not os.path.isfile(path):
-        return lines
     for _, package in ElementTree.iterparse(path):
         if package.tag != "package":
             continue
@@ -51829,8 +52101,9 @@ def closures():
 
 
 def executed(t, coverage):
-    """Whether the risk-* run executed a Java trigger: its line, or - for a line without code of its own (a part of a
-    statement, an annotation, a header) and for a method trigger - any line of its method's body."""
+    """Whether the passing tests of the trigger's class (coverage: the lines of their report) executed a Java trigger:
+    its line, or - for a line without code of its own (a part of a statement, an annotation, a header) and for a method
+    trigger - any line of its method's body."""
     lines = coverage.get(t["path"][len(JAVA_ROOT):], {})
     if t["kind"] == JAVA and t["line"] in lines:
         return lines[t["line"]] > 0
@@ -51838,8 +52111,13 @@ def executed(t, coverage):
     return any(lines.get(n, 0) > 0 for n in range(first, last + 1))
 
 
-def judge(triggers, tests, coverage, waivers):
-    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason."""
+SHARED_NOTE = ("тесты шли параллельно в одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана "
+               "ни одному")
+
+
+def judge(triggers, tests, coverage, waivers, shared=0):
+    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason. coverage is the lines each
+    class's passing tests executed (read_coverage): a line counts only for the class of the test that executed it."""
     passed = {}
     for test in tests:
         if test["status"] == PASSED:
@@ -51856,8 +52134,9 @@ def judge(triggers, tests, coverage, waivers):
             reason = f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"
         elif not by:
             reason = f"нет прошедшего теста с меткой {t['class']}"
-        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):
-            reason = f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один тест с меткой risk-*"
+        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage.get(t["class"], {})):
+            reason = (f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один прошедший тест с меткой "
+                      f"{t['class']}" + (f"; {SHARED_NOTE}" if shared else ""))
         else:
             rows.append((t, "tests", ", ".join(f"`{s}`" for s in by[:3]) + (f" и ещё {len(by) - 3}" if len(by) > 3 else "")))
             continue
@@ -51944,7 +52223,11 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     print_off("riskCensus", off)
     unchecked = print_unchecked(triggers, census)
     checked = [t for t in triggers if t["class"] in census]
-    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers) if checked else []
+    shared, missing = read_notes(args.results or [])
+    for why in missing:
+        print(f"riskCensus: warning - the risk-* tests ran without the JaCoCo agent ({why}): no line counts as executed")
+    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers,
+                 shared) if checked else []
     shown = project.baseline_name()
     rows, stale = apply_baseline(rows, baseline or [], shown)
     if args.all:
@@ -52579,7 +52862,7 @@ def main(argv=None):
     ap.add_argument("--declarations", help="where the probe scope goes (riskProbes)")
     ap.add_argument("--census", action="store_true", help="riskCensus: judge the map against the risk-* tests run")
     ap.add_argument("--results", action="append", help="--census: a directory of the risk-* test records (repeatable)")
-    ap.add_argument("--coverage", help="--census: the JaCoCo XML report of the risk-* tests run")
+    ap.add_argument("--coverage", help="--census: the directory of the JaCoCo XML reports per risk class (riskCoverage)")
     ap.add_argument("--waivers", help="--census: the waivers file (risk.waivers of gauntlet.properties)")
     ap.add_argument("--report", help="--census: where the census table goes (Markdown, for the PR description)")
     ap.add_argument("--metric", action="store_true", help="the share of the classes of the final map closed at the "

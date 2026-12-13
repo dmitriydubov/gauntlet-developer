@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 import kit
-from test_risk_census import KEEP, NOW, PATH, SETTINGS, CensusCase, coverage
+from test_risk_census import KEEP, NOW, PATH, SETTINGS, CensusCase
 from test_risk_map import Repo, tool_constant
 
 BASELINE = "gauntlet/config/risk-baseline.txt"
@@ -30,7 +30,7 @@ class BaselineCase(CensusCase):
     def census_all(self, base=None):
         scope = ["--all"] if base is None else ["--base", base]
         r, _ = self.repo.map("--census", *scope, "--report", self.report, "--waivers", self.waivers,
-                             "--results", self.records, "--coverage", self.xml)
+                             "--results", self.records, "--coverage", self.coverage_dir)
         return r
 
     def baseline(self, *args):
@@ -150,7 +150,7 @@ class TheCensusOverAllTheCode(BaselineCase):
             "    public Instant again() {\n        return Instant.now();\n    }\n\n", ""))
         self.repo.commit()
         self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
-        kit.write(self.xml, coverage({KEEP + 1: 2}))
+        self.covered({KEEP + 1: 2})
         r = self.census_all()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn(f"riskCensus: baseline {BASELINE} - 4 entries (4 triggers, 0 of riskProbes): 2 open triggers of "
@@ -391,7 +391,7 @@ class TheOwnerPrunesTheList(BaselineCase):
             "    public Instant later() {\n        return Instant.now().plusSeconds(1);\n    }\n"))
         self.repo.commit("keep closed, TTL gone, later() new")
         self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
-        kit.write(self.xml, coverage({KEEP + 1: 2}))
+        self.covered({KEEP + 1: 2})
         self.assertEqual(self.census_all().returncode, 1)
         lines = (self.line_of(keep), self.line_of(ttl))
         r = self.prune()

@@ -3,6 +3,7 @@ the records of the risk-* tests (the kit's JUnit Platform listener), their JaCoC
 (gauntlet/gradle/risks.gradle); the real-Gradle scenarios are in test_gradle_e2e.RiskCensus."""
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -66,7 +67,8 @@ class CensusCase(Case):
         self.repo.commit()
         self.records = os.path.join(self.tmp.name, "records")
         os.makedirs(self.records)
-        self.xml = os.path.join(self.tmp.name, "coverage.xml")
+        # riskCoverage of 5.2.2: a JaCoCo XML report per risk class - the lines the passing tests of that class executed
+        self.coverage_dir = os.path.join(self.tmp.name, "coverage")
         self.waivers = os.path.join(self.tmp.name, "risk-waivers.txt")
         # where riskCensus of Gradle puts it: the script writes under build/ only (contract 17.1)
         self.report = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "risk-census.md")
@@ -74,13 +76,21 @@ class CensusCase(Case):
     def ran(self, *lines):
         kit.write(os.path.join(self.records, "tests-1.tsv"), "".join(line + "\n" for line in lines))
 
-    def census(self, covered=None, waivers=None, cls=None):
-        if covered is not None:
-            kit.write(self.xml, coverage(covered))
+    def covered(self, lines=None, by=None):
+        """The reports of riskCoverage: `lines` executed by the passing tests of every class, or {class: lines} - each
+        class's own; a class without a report executed nothing."""
+        shutil.rmtree(self.coverage_dir, ignore_errors=True)
+        os.makedirs(self.coverage_dir)
+        for cls, executed in (by if by is not None else {cls: lines for cls in CLASSES}).items():
+            kit.write(os.path.join(self.coverage_dir, f"{cls}.xml"), coverage(executed))
+
+    def census(self, covered=None, waivers=None, cls=None, by=None):
+        if covered is not None or by is not None:
+            self.covered(covered, by)
         if waivers is not None:
             kit.write(self.waivers, waivers)
-        r, data = self.repo.map("--census", "--base", self.base, "--results", self.records, "--coverage", self.xml,
-                                "--waivers", self.waivers, "--report", self.report)
+        r, data = self.repo.map("--census", "--base", self.base, "--results", self.records, "--coverage",
+                                self.coverage_dir, "--waivers", self.waivers, "--report", self.report)
         self.assertIn(r.returncode, (0, 1), r.stdout)
         rows = {}
         for m in re.finditer(r"(?m)^\| `(risk-[a-z-]+)` \| `[^`]+:(\d+)` [^|]* \| ([^|]*) \| ([^|]*) \|$", r.stdout):
@@ -105,7 +115,7 @@ class Census(CensusCase):
     def test_a_tagged_test_that_does_not_execute_the_line_leaves_it_open(self):
         self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#seconds\tseconds()")
         r, rows = self.census(covered={NOW: 0, NOW + 4: 2})
-        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: строку не выполнил ни один тест с меткой risk-*"))
+        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: строку не выполнил ни один прошедший тест с меткой risk-time"))
         self.assertEqual(r.returncode, 1)
 
     def test_a_tagged_test_that_executes_the_line_closes_it(self):
@@ -114,12 +124,63 @@ class Census(CensusCase):
         self.assertEqual(rows[("risk-time", NOW)], ("`com.example.app.StampsTest#now`", "закрыт"))
         self.assertEqual(rows[("risk-time", TTL)], ("`com.example.app.StampsTest#now`", "закрыт"))   # a declaration
 
+    def test_a_line_executed_only_by_a_passing_test_of_another_class_stays_open(self):
+        # 5.2.2, contract item 1 (Astra on rvl-online#359 and medius#89): each test passes with its own tag, and each
+        # executes only the other class's trigger - the merged coverage of 5.2.1 closed both
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#keep\tkeep()",
+                 "SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#now\tnow()")
+        r, rows = self.census(by={"risk-time": {KEEP + 1: 2}, "risk-atomicity": {NOW: 3}})
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertEqual(rows[("risk-time", NOW)], ("—", "не закрыт: строку не выполнил ни один прошедший тест с меткой "
+                                                        "risk-time"))
+        self.assertEqual(rows[("risk-atomicity", KEEP)], ("—", "не закрыт: метод не выполнил ни один прошедший тест с "
+                                                              "меткой risk-atomicity"))
+        self.assertIn(f"  risk-time {PATH}:{NOW} Instant.now( - строку не выполнил ни один прошедший тест с меткой "
+                      "risk-time", r.stdout)
+        # the same tests, each executing its own class's trigger
+        r, rows = self.census(by={"risk-time": {NOW: 3}, "risk-atomicity": {KEEP + 1: 2}})
+        self.assertEqual(rows[("risk-time", NOW)], ("`com.example.app.StampsTest#keep`", "закрыт"))
+        self.assertEqual(rows[("risk-atomicity", KEEP)], ("`com.example.app.StampsTest#now`", "закрыт"))
+
+    def test_a_class_without_a_report_executed_nothing(self):
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        _, rows = self.census(by={"risk-atomicity": {NOW: 3}})
+        self.assertEqual(rows[("risk-time", NOW)][1], "не закрыт: строку не выполнил ни один прошедший тест с меткой "
+                                                      "risk-time")
+
+    def test_tests_that_ran_in_parallel_are_named_with_the_open_line(self):
+        # the listener credits a line executed while tests of different classes ran at once to none of them, and says
+        # so in a note next to the records
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        kit.write(os.path.join(self.records, "coverage", "notes-1.txt"), "shared 2\n")
+        r, rows = self.census(by={})
+        self.assertEqual(rows[("risk-time", NOW)][1], "не закрыт: строку не выполнил ни один прошедший тест с меткой "
+                                                      "risk-time; тесты шли параллельно в одной JVM: строка, выполненная "
+                                                      "при тестах разных классов сразу, не засчитана ни одному")
+
+    def test_tests_that_ran_without_the_jacoco_agent_are_named(self):
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
+        kit.write(os.path.join(self.records, "coverage", "notes-1.txt"), "no-agent java.lang.ClassNotFoundException\n")
+        r, _ = self.census(by={})
+        self.assertIn("riskCensus: warning - the risk-* tests ran without the JaCoCo agent "
+                      "(java.lang.ClassNotFoundException): no line counts as executed", r.stdout)
+
+    def test_a_coverage_file_instead_of_the_directory_is_a_usage_error(self):
+        # a merged report (5.2.1) cannot tell the classes apart: refused, not read as every class's
+        merged = os.path.join(self.tmp.name, "coverage.xml")
+        kit.write(merged, coverage({NOW: 3}))
+        r, _ = self.repo.map("--census", "--base", self.base, "--results", self.records, "--coverage", merged)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("--coverage", r.stdout)
+        self.assertIn("a directory of the JaCoCo reports per risk class", r.stdout)
+
     def test_a_method_trigger_is_closed_by_any_executed_line_of_its_body(self):
         self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
         _, rows = self.census(covered={KEEP + 1: 2})
         self.assertEqual(rows[("risk-atomicity", KEEP)][1], "закрыт")
         _, rows = self.census(covered={NOW: 2})
-        self.assertEqual(rows[("risk-atomicity", KEEP)][1], "не закрыт: метод не выполнил ни один тест с меткой risk-*")
+        self.assertEqual(rows[("risk-atomicity", KEEP)][1], "не закрыт: метод не выполнил ни один прошедший тест с меткой "
+                                                             "risk-atomicity")
 
     def test_a_line_without_code_of_its_own_counts_by_its_method(self):
         # JaCoCo lists the lines that carry instructions: a trigger on a line it does not list is judged by the method

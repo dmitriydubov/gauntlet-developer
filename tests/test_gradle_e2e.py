@@ -3642,6 +3642,62 @@ def census_lines(out):
     return [line for line in out.splitlines() if line.startswith(("riskCensus:", "  risk-", "| `risk-"))]
 
 
+PICKS = """package com.example.service.domain;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public class Picks {
+    public LocalDate day(String text) {
+        return LocalDate.parse(text);
+    }
+
+    public int first(List<Integer> values) {
+        return values.stream().findFirst().orElse(-1);
+    }
+}
+"""
+PICKS_DAY, PICKS_FIRST = 8, 12      # LocalDate.parse( - risk-input-cost; .findFirst() - risk-order
+# a tagged test class that calls one method of Picks; %s: the class, the tag, the body of the test
+PICKS_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("%s")
+class %s {
+    @Test
+    void picks() throws Exception {
+%s
+    }
+}
+"""
+DAY_CALL = '        assertEquals(2000, new Picks().day("2000-01-01").getYear());'
+FIRST_CALL = "        assertEquals(1, new Picks().first(List.of(1, 2)));"
+# both tests wait for each other around their call: the calls run while both tests run
+TOGETHER = """package com.example.service.domain;
+
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+
+final class Together {
+    private static final CyclicBarrier BARRIER = new CyclicBarrier(2);
+
+    static void meet() throws Exception {
+        BARRIER.await(60, TimeUnit.SECONDS);
+    }
+}
+"""
+PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
+            "junit.jupiter.execution.parallel.mode.default=concurrent\n"
+            "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
+            "junit.jupiter.execution.parallel.config.strategy=fixed\n"
+            "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
+
+
 class RiskCensus(GradleCase):
     """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
     risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt. The trigger of
@@ -3693,7 +3749,7 @@ class RiskCensus(GradleCase):
         self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
         self.commit("a tagged test of another line")
         r = self.census(False)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
 
         self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
         self.commit("a tagged test of the line")
@@ -3709,6 +3765,53 @@ class RiskCensus(GradleCase):
         r = self.census(True)
         self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
         self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
+
+    def picks(self, day_tag, first_tag, call=lambda body: body):
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_TEST % (day_tag, "PicksDayTest", call(DAY_CALL)))
+        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % (first_tag, "PicksFirstTest", call(FIRST_CALL)))
+
+    def test_a_line_executed_only_by_a_test_tagged_with_another_class_stays_open(self):
+        # 5.2.2, contract item 1 (Astra on rvl-online#359 and medius#89): two passing tests in one build, each tagged
+        # with the class of the trigger it does NOT execute. 5.2.1 merged the coverage of every risk-* test and closed
+        # both: "riskCensus: OK - 2 triggers in 2 classes closed"
+        self.project()
+        self.picks("risk-order", "risk-input-cost")
+        self.commit("picks, tags swapped")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed \(changed since \w{12}\)")
+        path = DOMAIN + "Picks.java"
+        self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один прошедший "
+                      "тест с меткой risk-input-cost", r.out)
+        self.assertIn(f"  risk-order {path}:{PICKS_FIRST} .findFirst() - строку не выполнил ни один прошедший тест с "
+                      "меткой risk-order", r.out)
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("picks, each test tagged with the class of its line")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed, 0 by a waiver \(changed since")
+        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| "
+                                r"`com\.example\.service\.domain\.PicksDayTest#picks` \| закрыт \|")
+        self.assertRegex(r.out, r"\| `risk-order` \| `[^`]*Picks\.java:12` [^|]*\| "
+                                r"`com\.example\.service\.domain\.PicksFirstTest#picks` \| закрыт \|")
+
+    def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
+        # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
+        # credited to the classes they share - none here - even with the tags right; one class closes in sequence
+        self.project()
+        self.file("src/test/resources/junit-platform.properties", PARALLEL)
+        self.file(DOMAIN_TEST + "Together.java", TOGETHER)
+        self.picks("risk-input-cost", "risk-order",
+                   call=lambda body: "        Together.meet();\n" + body + "\n        Together.meet();")
+        self.commit("picks in parallel")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed")
+        self.assertIn("строку не выполнил ни один прошедший тест с меткой risk-input-cost; тесты шли параллельно в "
+                      "одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана ни одному", r.out)
+        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("picks in sequence")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
 
     def test_a_build_directory_other_than_build_stops_the_risk_gates(self):
         # contract 17.1: risk_map.py writes under build/ of the build only, and the risk gates name another
@@ -3736,6 +3839,20 @@ class RiskCensus(GradleCase):
                                 r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
         self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
 
+    def test_a_scenario_tagged_with_another_class_closes_nothing(self):
+        # 5.2.2, contract item 1: the scenario executes Instant.now() and passes, but its tag is risk-order; the unit
+        # test tagged risk-time executes another line. 5.2.1 closed the trigger
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE.replace("@risk-time", "@risk-order"))
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("stamps with a scenario of another class")
+        r = self.census(False, "gauntletFast", "--continue")
+        self.assertRegex(r.out, self.FAILED)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
+
     def test_the_execution_data_of_a_deleted_scenario_closes_nothing(self):
         # contract 18.1: the scenario closed the trigger; once it is deleted riskAcceptanceTest is skipped by the kit,
         # and its execution data of the earlier run stays on disk - it must not close the line, whether the tagged
@@ -3754,13 +3871,13 @@ class RiskCensus(GradleCase):
         r = self.census(False)
         self.assertIn("gauntlet: :riskAcceptanceTest skipped by the kit - no feature file", r.out)
         self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
         self.file(DOMAIN_TEST + "StampsTest.java", (STAMPS_TEST % '@Tag("risk-time")').replace(
             "class StampsTest {", "class StampsTest {\n    // the unit test changes after the scenario is gone"))
         self.commit("the tagged unit test of another line changes")
         r = self.census(False)
         self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
 
     def test_the_last_unit_test_that_closed_the_line_is_deleted(self):
         # contract 18.1: the only test class of src/test closed the line. Without it Gradle cleans the outputs of riskTest

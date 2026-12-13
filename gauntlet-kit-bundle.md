@@ -121,7 +121,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (305696 байт)
+- `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (120365 байт)
 - `gauntlet/install.sh` (39800 байт)
@@ -24683,7 +24683,8 @@ def test_inputs_stop_tests(repo, settings, session):
 
 def hook_inputs(root):
     """The test inputs the Stop hook watches in the repository at root (paths from the root), computed by the hook's own
-    code - the same parser and the same overlay of the common settings as the hook uses."""
+    code - the same parser and the same overlay of the common settings as the hook uses - and which of them are
+    directories: the acceptance.features directory of each build, and an input that is a directory on disk."""
     spec = importlib.util.spec_from_file_location("stop_gate_under_test", os.path.join(HOOKS, "stop_gate.py"))
     hook = importlib.util.module_from_spec(spec)
     writes_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
@@ -24692,7 +24693,11 @@ def hook_inputs(root):
         spec.loader.exec_module(hook)
         os.chdir(root)
         hook.configure_module()
-        return list(hook.INPUTS)
+        builds = hook.MODULES or ["."]
+        features = {hook.module_features_dir(m, hook.module_properties(m) if hook.MODULES else hook.properties())
+                    for m in builds}
+        inputs = list(hook.INPUTS)
+        return inputs, {p for p in inputs if p in features or os.path.isdir(os.path.join(root, p))}
     finally:
         os.chdir(cwd)
         sys.dont_write_bytecode = writes_bytecode
@@ -24700,7 +24705,8 @@ def hook_inputs(root):
 
 def workflow_paths_tests():
     """When the installed CI workflow uses a `paths:` filter: every file the tests read outside the source sets
-    (acceptance.inputs, test.inputs - the list the Stop hook watches) is listed after the '!' patterns."""
+    (acceptance.inputs, test.inputs - the list the Stop hook watches) is listed after the '!' patterns, a directory -
+    acceptance.features - as `<directory>/**`."""
     root = os.path.dirname(KIT)
     workflow = os.path.join(root, ".github", "workflows", "gauntlet.yml")
     if not os.path.isfile(workflow):
@@ -24715,8 +24721,15 @@ def workflow_paths_tests():
           block)
     negatives = [i for i, p in enumerate(patterns) if p.startswith("!")]
     tail = patterns[(negatives[-1] + 1) if negatives else 0:]
-    for path in hook_inputs(root):
-        check(f"CI paths list {path} after the '!' patterns", path in tail, str(patterns))
+    inputs, directories = hook_inputs(root)
+    for path in inputs:
+        if path in directories:
+            # 5.2.2: a GitHub filter matches files - the bare name of a directory matches none of the files in it
+            wanted = path.rstrip("/") + "/**"
+            check(f"CI paths list {wanted} after the '!' patterns", wanted in tail,
+                  f"{wanted} (a directory: its bare name matches no file in it); paths: {patterns}")
+        else:
+            check(f"CI paths list {path} after the '!' patterns", path in tail, str(patterns))
 
 
 def properties_format_tests():

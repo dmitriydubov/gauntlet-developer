@@ -60,6 +60,11 @@ medsi-integration#27).
   набора); `INSTALL.md` (шаги 6 и 8, «Обновление набора») и `README.md` (раздел 5) — база теста пробы до базового
   списка, 403 защиты веток у приватного репозитория на GitHub Free и проверка `ci_status.py` перед мержем, удаление
   замороженной обвязки вендоров 4.x (`AGENTS.md`, `.codex/`, `.grok/`, `gauntlet/adapters/{codex,grok,kimi,qwen}/`).
+- **Самопроверка `paths` (`gauntlet/hooks/selftest.py`; п. 8, раздел 9).** Было: самопроверка сравнивала каждый вход
+  Stop-хука с элементами `paths` workflow строкой и для каталога `acceptance.features` требовала голое имя, а фильтр
+  путей GitHub сравнивает шаблон с файлами, и голое имя каталога не совпадает ни с одним файлом в нём (2 FAIL в
+  rvl-online, 1 — в medsi). Стало: для входа-каталога (`acceptance.features` каждой сборки или каталог на диске)
+  требуется `<каталог>/**` после шаблонов `'!'`; голое имя — FAIL с подсказкой `<каталог>/**`; для файлов — как в 5.2.1.
 
 ### Размеры затронутых файлов бандла
 
@@ -70,7 +75,7 @@ medsi-integration#27).
 | `gauntlet/README.md` | 221946 | 222660 |
 | `gauntlet/REFERENCE.md` | 85765 | 86009 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29176 |
-| `gauntlet/hooks/selftest.py` | 304504 | 305696 |
+| `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
 | `gauntlet/install.sh` | 38521 | 39800 |
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14266 |

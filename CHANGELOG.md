@@ -95,9 +95,9 @@ medsi-integration#27).
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
 | `gauntlet/install.sh` | 38521 | 39800 |
-| `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14266 |
+| `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14749 |
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
-| `gauntlet/risks.md` | 23542 | 23772 |
+| `gauntlet/risks.md` | 23542 | 23779 |
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
 | `gauntlet/tools/ci_status.py` | 24334 | 39695 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35332 |

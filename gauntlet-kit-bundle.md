@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/install.sh` (39800 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
-- `gauntlet/risk/GauntletRiskListener.java` (14266 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (14749 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
@@ -137,7 +137,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23772 байт)
+- `gauntlet/risks.md` (23779 байт)
 - `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -28483,10 +28483,13 @@ import org.junit.platform.launcher.TestPlan;
  * The JaCoCo agent of the test JVM (org.jacoco.agent.rt.RT, on the system class loader with the agent) is dumped and
  * reset whenever a test or a container starts or finishes, so each dump holds what ran between two events. That
  * window belongs to the nodes that ran in it: the running tests, or the innermost running container between them (a
- * class's @BeforeAll and @AfterAll). Once all of them finished, the window goes to the risk classes all of them carry,
- * and only if all of them were successful: tests that run in parallel in one JVM share a window, and its lines count
- * only for the classes they share. The execution data of a class goes to coverage/&lt;class&gt;/*.exec; notes-*.txt says
- * how many windows lost a class that way ("shared N") or that the agent was missing ("no-agent &lt;why&gt;").
+ * class's @BeforeAll and @AfterAll, its static initialisation and the test instance, which JUnit Jupiter creates
+ * before it reports the test started). A window counts only when all its nodes are tests (5.2.2, contract 14.1: a
+ * container's own work is no test's), once all of them finished, for the risk classes all of them carry and only if
+ * all of them were successful: tests that run in parallel in one JVM share a window, and its lines count only for the
+ * classes they share. @BeforeEach and @AfterEach run inside their test. The execution data of a class goes to
+ * coverage/&lt;class&gt;/*.exec; notes-*.txt says how many windows lost a class that way ("shared N") or that the agent
+ * was missing ("no-agent &lt;why&gt;").
  */
 public final class GauntletRiskListener implements TestExecutionListener {
     static final String RESULTS = "gauntlet.risk.results";
@@ -28618,7 +28621,10 @@ public final class GauntletRiskListener implements TestExecutionListener {
         }
     }
 
-    /** The window that ends now: what the agent recorded since the last event, and the nodes that ran in it. */
+    /**
+     * The window that ends now: what the agent recorded since the last event, and the nodes that ran in it. A window
+     * with a container among them - alone, or next to a test of another class - counts for no class, and is dropped.
+     */
     private void window() {
         byte[] executed = dump();
         if (executed == null || running.isEmpty() || !hasClasses(executed)) {
@@ -28630,7 +28636,9 @@ public final class GauntletRiskListener implements TestExecutionListener {
                 nodes.add(node);
             }
         }
-        pending.add(new Window(executed, nodes));
+        if (nodes.stream().allMatch(TestIdentifier::isTest)) {
+            pending.add(new Window(executed, nodes));
+        }
     }
 
     /** Whether node is a container of other (one of its parents). */
@@ -31023,9 +31031,9 @@ final class Shapes {
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
   на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. Строку засчитывает прошедший тест с
-  меткой её класса (отчёт `riskCoverage` на класс; параллельные тесты одной JVM — по общим меткам). При пустой карте
-  оба пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в
-  `build/gauntlet/risk/risk-census.md` для описания PR.
+  меткой её класса, выполнивший её не в `@BeforeAll` и не при создании класса (отчёт `riskCoverage` на класс;
+  параллельные тесты одной JVM — по общим меткам). При пустой карте оба пропускаются. Таблица переписи — в выводе и
+  `build/gauntlet/risk/risk-census.md`.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
   файла триггера. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ, отклонённый ревьюером,

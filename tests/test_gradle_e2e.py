@@ -3715,6 +3715,26 @@ class %s {
 """
 DAY_CALL = '        assertEquals(2000, new Picks().day("2000-01-01").getYear());'
 FIRST_CALL = "        assertEquals(1, new Picks().first(List.of(1, 2)));"
+# a tagged test class whose call runs outside its test - in @BeforeAll or a static block - and an empty test
+PICKS_OUTSIDE_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("%s")
+class %s {
+%s
+
+    @Test
+    void picks() throws Exception {
+    }
+}
+"""
+BEFORE_ALL = "    @BeforeAll\n    static void setup() throws Exception {\n%s\n    }"
+STATIC_BLOCK = "    static {\n%s\n    }"
 # both tests wait for each other around their call: the calls run while both tests run
 TOGETHER = """package com.example.service.domain;
 
@@ -3831,6 +3851,28 @@ class RiskCensus(GradleCase):
                                 r"`com\.example\.service\.domain\.PicksDayTest#picks` \| закрыт \|")
         self.assertRegex(r.out, r"\| `risk-order` \| `[^`]*Picks\.java:12` [^|]*\| "
                                 r"`com\.example\.service\.domain\.PicksFirstTest#picks` \| закрыт \|")
+
+    def test_5_2_2_a_line_executed_outside_the_test_closes_nothing(self):
+        # 5.2.2, contract 14.1 (Astra 1 on PR #39): a passing test closes only what ran inside it. The call in @BeforeAll
+        # of its class with an empty test, or in a static block with maxParallelForks=2 (a JVM per class), ran in a
+        # window of the class container alone: 1285d9b closed the trigger with PicksDayTest#picks
+        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2 }\n")
+        self.picks("risk-input-cost", "risk-order")
+        path = DOMAIN + "Picks.java"
+        for name, block in (("@BeforeAll", BEFORE_ALL), ("a static block", STATIC_BLOCK)):
+            with self.subTest(outside=name):
+                self.file(DOMAIN_TEST + "PicksDayTest.java",
+                          PICKS_OUTSIDE_TEST % ("risk-input-cost", "PicksDayTest", block % DAY_CALL))
+                self.commit(f"the call of PicksDayTest in {name}")
+                r = self.census(False)
+                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
+                              "прошедший тест с меткой risk-input-cost", r.out)
+        # the same call in the body of the test closes it
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("the call of PicksDayTest in its test")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
 
     def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
         # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is

@@ -3,6 +3,50 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.2.2 — 2026-12-13
+
+Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 3, решения владельца — раздел 13): ложные успехи
+гейтов 5.1–5.2.1 и находки раскатки 5.2.1 (ревью Codex Astra на rvl-online#359 и medius#89, бот на
+medsi-integration#27).
+
+### Что изменилось
+
+- **`riskCensus` по метке (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/risk_map.py`, `gauntlet/risks.md`; контракт, п. 1, раздел 3).** Было: `riskCoverage` сливал покрытие
+  всех тестов `risk-*` в один `coverage.xml`, а перепись отдельно проверяла, что прошедший тест несёт метку класса и
+  что строку выполнил какой-нибудь тест `risk-*`: тест с меткой `risk-order`, выполнивший `LocalDate.parse`, закрывал
+  триггер `risk-input-cost`. Стало: слушатель набора снимает и сбрасывает данные агента JaCoCo тестовой JVM на каждом
+  начале и конце теста и контейнера; окно засчитывается классам риска, общим для всех тестов окна, и только если все
+  они прошли (тесты, шедшие параллельно в одной JVM, делят окно). `riskCoverage` строит отчёт JaCoCo на каждый класс
+  (`build/gauntlet/risk/coverage/<класс>.xml`), `risk_map.py --census --coverage <каталог>` судит триггер по отчёту
+  его класса; слитый отчёт как `--coverage` — отказ. Граф задач, имена задач и одна тестовая JVM — как в 5.2.1.
+- **Задачи рисков в Stop и `IntegrityCheck` (`gauntlet/hooks/stop_gate.py`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/IntegrityCheck.java`; п. 3, раздел 5).** Было: фильтр `include` на `riskProbes` давал
+  `> Task :riskProbes NO-SOURCE` и зелёную сборку без пробы, и Stop, `--classify-run` и `integrityCheck` её
+  принимали. Стало: `riskProbes` при `NO-SOURCE`, `UP-TO-DATE`, `FROM-CACHE` и `SKIPPED`, а `riskTest`,
+  `riskAcceptanceTest` и `riskCoverage` при `NO-SOURCE` и `SKIPPED` считаются запущенными только со строкой набора
+  `gauntlet: :<задача> skipped by the kit - <причина>`; `riskTest` без тестовых классов печатает свою строку
+  («no test class in src/test»); фильтры и выключатели задач `riskTest`, `riskAcceptanceTest`, `riskCoverage`,
+  `riskCensus`, `riskProbeClasses`, `riskProbes` в скриптах сборки — нарушения B2/B4.
+- **Черновик фичи и `riskTest` (`gauntlet/hooks/stop_gate.py`, `gauntlet/hooks/selftest.py`, `gauntlet/README.md`;
+  п. 4, раздел 5).** Было: при спецификации в ожидании Stop исключал `riskCoverage` и `riskCensus`, Gradle выбрасывал
+  с ними `riskTest`, и хук отказывал «without running riskTest». Стало: `riskTest` — в `SPEC_DEPENDENT_TASKS`; заглушка
+  `gradlew` самопроверки учитывает `-x` и задачи, которые входят в граф только через исключённые (`ONLY_THROUGH`), а
+  Gradle-тест сверяет её с графом `gauntletFast --dry-run` настоящей сборки; `selftest.py`: 3955 → 3958 проверок.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
+|---|---:|---:|
+| `gauntlet/README.md` | 221946 | 221946 |
+| `gauntlet/gradle/risks.gradle` | 26333 | 28508 |
+| `gauntlet/hooks/selftest.py` | 304504 | 305696 |
+| `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
+| `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14266 |
+| `gauntlet/risks.md` | 23542 | 23772 |
+| `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
+| `gauntlet/tools/risk_map.py` | 165310 | 167881 |
+
 ## Ревизия 5.2.1 — 2026-12-11
 
 Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 7, включая раунды 1–3 ревью PR #38 и решение

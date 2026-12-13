@@ -155,14 +155,43 @@ class Rules(IntegrityCase):
                 with self.subTest(task=task, form=what):
                     self.file("build.gradle", APPLY + line + "\n")
                     self.assertEqual(sorted(self.rules()), sorted(rules))
-        # a negation or another condition chooses nothing this reading sees (Codex on PR #39): every task but jar is
-        # switched off here - B1 as without the choice
-        for line in ("tasks.configureEach { if (!(name == 'jar')) { enabled = false } }",
-                     "tasks.matching { !(it.name == 'jar') }.configureEach { enabled false }",
-                     "tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { } else { enabled = false } }"):
-            with self.subTest(negated=line):
+        # contract 14.3, the addition (Codex on PR #39): a name narrows the block only in the then-branch of a positive
+        # comparison, a disjunction of positive comparisons or a conjunction with one; a negation, a disjunction with
+        # another condition, the else-branch or a ternary narrow nothing - the finding of all the container's tasks
+        for line, rules in (
+                ("tasks.configureEach { if (!(name == 'jar')) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' || true) { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (!(name == 'integrationTest')) { exclude '**/Foo.class' } }",
+                 ["B2"]),
+                ("tasks.withType(Test).configureEach { if (name != 'integrationTest') { exclude '**/Foo.class' } }",
+                 ["B2"]),
+                ("tasks.matching { !(it.name == 'jar') }.configureEach { enabled false }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar') { } else { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' ? true : false) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' || name == 'bootJar') { enabled = false } }", []),
+                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { enabled = false } }", []),
+                ("tasks.configureEach { if ((name == 'jar' || name == 'bootJar') && System.getenv('CI')?.size()) {"
+                 " enabled = false } }", []),
+                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI') || true) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (Boolean.valueOf(name == 'jar')) { enabled = false } }", ["B1"]),
+                # the literal first: its quote is part of the literal - 04e1149 never took this form and fell back on
+                # 5.2.1, which read any name in the condition as another task's
+                ("tasks.withType(Test).configureEach { if ('test' == name) { include '**/Foo.class' } }", ["B2"]),
+                ("tasks.withType(Test).configureEach { if ('integrationTest' == it.name) { include '**/Foo.class' } }",
+                 []),
+                ("tasks.configureEach { if ('jar' == name) { enabled = false } }", []),
+                ("tasks.matching { 'riskProbes' == it.name }.configureEach { include '**/Foo.class' }", ["B2"]),
+                ("tasks.configureEach { if ('x' + 'jar' == name) { enabled = false } }", ["B1"]),
+                # only the task's own name narrows (Codex on 04e1149): project.name or a flag in the || narrows nothing
+                ("tasks.configureEach { if (name == 'jar' || project.name == 'app') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (it.name == 'jar' || someFlag) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (delegate.name == 'jar') { enabled = false } }", []),
+                ("tasks.configureEach { t -> if (t.name == 'jar' || 'bootJar' == t.name) { t.enabled = false } }", []),
+                ("tasks.withType(Test).configureEach { if (name == 'test' && System.getenv('CI')) { exclude 'x' } }",
+                 ["B2"])):
+            with self.subTest(condition=line):
                 self.file("build.gradle", APPLY + line + "\n")
-                self.assertEqual(self.rules(), ["B1"])
+                self.assertEqual(self.rules(), rules)
         # another task by the same forms is none of the gauntlet's: jar, and a Test task of the project
         for line in ("tasks.matching { it.name == 'jar' }.configureEach { enabled false }",
                      "tasks.configureEach { if (name == 'jar') { enabled = false } }",

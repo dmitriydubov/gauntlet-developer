@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (223033 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (87950 байт)
+- `gauntlet/REFERENCE.md` (88416 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84951 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84982 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (42913 байт)
@@ -4577,7 +4577,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
 - `integrityCheck` B1/B2 узнаёт задачу гейта и там, где её выбирает сравнение имени с литералом в блоке нескольких
   задач (`tasks.withType(Test)`, `tasks.configureEach`, `tasks.matching { it.name == 'riskProbes' }`); имя из
-  переменной, регулярного выражения или `startsWith` он не разбирает — это видят перепись тестов и Stop.
+  переменной, регулярного выражения или `startsWith` он не разбирает — это видят перепись тестов и Stop. Сужает блок
+  до названных задач только ветка `then` положительного сравнения, `||` одних таких сравнений или `&&` с одним из них;
+  отрицание, `!=`, `||` с другим условием, ветка `else` и `?:` не сужают — находка как для всех задач блока, без
+  исключения `jar` и сторонней `Test`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33479,11 +33482,12 @@ public class IntegrityCheck {
      * A block that configures a packaging/doc task. Inside {@code each}/{@code forEach} the task is only the
      * closure's argument; everywhere else it is also what a bare {@code enabled = false} addresses.
      */
-    record Chosen(int owner, Set<String> names) {
-        boolean gate() { return names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
+    record Block(boolean each, String parameter, boolean ownParameters) {
     }
 
-    record Block(boolean each, String parameter, boolean ownParameters) {
+    /** 5.2.2: the tasks a block of several is narrowed to by their names (contract 14.3). */
+    record Chosen(int owner, Set<String> names) {
+        boolean gate() { return names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
     }
 
     /** Switching off packaging/doc tasks (e.g. Spring Boot's plain jar) is normal and not a gate. */
@@ -33519,10 +33523,7 @@ public class IntegrityCheck {
             + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
     /** Kotlin's with(...) around the patterns: {@code with(excludes) { add("x") }} changes them as well. */
     static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
-    /**
-     * The Test tasks the gauntlet runs; testTask is the Test task of a JVM test suite (testing.suites.test). 5.2.2: the
-     * risk tasks too - a filter left riskProbes NO-SOURCE with no probe run.
-     */
+    /** The Test tasks the gauntlet runs (5.2.2: the risk tasks too); testTask is the Test task of a JVM test suite. */
     static final Pattern GATE_TEST = Pattern.compile(
             "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
     /**
@@ -33545,17 +33546,14 @@ public class IntegrityCheck {
     /** Control blocks run in the block around them: {@code test { if (ci) { exclude 'x' } }} configures test. */
     static final Pattern CONTROL = Pattern.compile(
             "(?:if|for|while|switch|catch|synchronized|when)\\(.*\\)|else|try|finally|do|when");
-    /**
-     * A name in a condition: {@code name}, {@code getName()}, {@code it.name} (group 1 is the receiver). Only the
-     * task's own name chooses which of the Test tasks around it a statement configures (see selectsTask);
-     * {@code project.name}, {@code file('x').name} or {@code a.b.name} is some other name.
-     */
+    /** A name in a condition: name, getName(), it.name (group 1 the receiver); project.name, a.b.name are others. */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
-    /** 5.2.2: name == 'x' (1, 3), 'x' == it.name (6, 5). */
+    /** 5.2.2: name == 'x', != (receiver, op, name: 1, 2, 4), 'x' == it.name (8, 7, 6). */
     static final String OWN_NAME = "(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))";
-    static final Pattern NAME_EQUALS = Pattern.compile("(?<![\\w$.])" + OWN_NAME + "\\s*==\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
-            + "|([\"'])([A-Za-z_$][\\w$]*)\\4\\s*==\\s*" + OWN_NAME + "(?![\\w$(])");
+    static final Pattern NAME_EQUALS = Pattern.compile("(?<![\\w$.])" + OWN_NAME + "\\s*([!=]=)\\s*([\"'])([A-Za-z_$][\\w$]*)\\3"
+            + "|([\"'])([A-Za-z_$][\\w$]*)\\5\\s*([!=]=)\\s*" + OWN_NAME + "(?![\\w$(])");
+    static final Pattern GROUP = Pattern.compile("([\\w$)\\]]?)\\(([^()]*)\\)");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
             + "|each|forEach|matching)(?![\\w$])|$)");
@@ -33991,14 +33989,12 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the exclude or include at {@code at} narrows the classes of a Test task the gauntlet runs:
-         * called bare in a block that configures such tasks - {@code test { }}, {@code tasks.named('test') { }},
-         * {@code tasks.withType(Test).configureEach { }} - or on one: {@code test.exclude}, {@code tasks.test.exclude},
-         * {@code it.exclude} in such a block, {@code test."exclude"(...)}. The words are not a finding for anything
-         * else: {@code jar { exclude }}, {@code configurations.all { exclude group: }},
-         * {@code sourceSets.main.java.exclude}, a named argument ({@code fileTree(dir: d, include: '*.jar')}), the
-         * coverage exclusions of {@code test { jacoco { excludes = [...] } }}, or a string that only mentions them.
-         * The patterns read ({@code logger.info("${test.includes}")}) narrow nothing either: only written they count.
+         * True when the exclude or include at {@code at} narrows the classes of a Test task the gauntlet runs, called
+         * bare in a block that configures such tasks ({@code test { }}, {@code tasks.withType(Test).configureEach { }})
+         * or on one ({@code test.exclude}, {@code it.exclude} there, {@code test."exclude"(...)}), and written, not
+         * only read ({@code logger.info("${test.includes}")}). Not: {@code jar { exclude }}, a named argument
+         * ({@code fileTree(dir: d, include: '*.jar')}), {@code configurations.all { exclude group: }},
+         * {@code sourceSets.main.java.exclude}, {@code test { jacoco { excludes = [...] } }}, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
@@ -34051,10 +34047,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the property that ends at {@code k} is written - assigned ({@code =}, {@code +=}), added to
-         * ({@code <<}) or changed by a call ({@code .add}, {@code .addAll}, {@code .clear}, {@code .remove},
-         * {@code .removeAll}, {@code .removeIf}, {@code .retainAll}) - and not only read. Groovy takes the operator
-         * and the call from the next line as well: {@code excludes\n    = ['x']}, {@code excludes\n    .add('x')}.
+         * True when the property that ends at {@code k} is written, not only read: assigned, added to ({@code <<}) or
+         * changed by a call (ASSIGNED, MUTATED); Groovy takes them from the next line too: {@code excludes\n    = ['x']}.
          */
         boolean written(int k) {
             k = skipBlanks(k);
@@ -34093,9 +34087,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. A block in
-         * between whose bare calls still reach the task ({@code filter}, {@code useJUnitPlatform}, {@code doFirst})
-         * is looked through; any other block is the one the call belongs to.
+         * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. Inner blocks whose
+         * bare calls reach the task ({@code filter}, {@code doFirst}) are looked through, other blocks are not.
          */
         Block testBlock(int brace) {
             Chosen chosen = chosen(brace);
@@ -34117,9 +34110,7 @@ public class IntegrityCheck {
          * True when the test selection at {@code at} (includeEngines, a filter pattern, a JUnit 4 category) sits in
          * the block of a Test task the gauntlet does not run, named as such: {@code tasks.register('smokeTest', Test)
          * { useJUnitPlatform { includeEngines 'junit-jupiter' } }}, {@code task integrationTest(type: Test)},
-         * {@code tasks.named('integrationTest')}, the testTask of a suite other than test. These names mean nothing
-         * but test selection, so anything else - a gate task, every Test task, a receiver or a block that names no
-         * such task - stays a finding.
+         * {@code tasks.named('integrationTest')}, a suite's testTask other than test's. Anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
@@ -34142,9 +34133,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The block a call in the block at {@code brace} configures: an inner block ({@code filter},
-         * {@code doFirst}) and a control block ({@code if (ci) { }}, {@code else}, {@code for}) are looked through -
-         * up to a condition that chooses among the Test tasks of a block of several (see selectsTask), which is not.
+         * The block a call in the block at {@code brace} configures: inner blocks ({@code filter}) and control blocks
+         * ({@code if (ci) { }}, {@code else}) are looked through, up to a condition that selectsTask, which is not.
          */
         int ownBrace(int brace) {
             List<Integer> controls = new ArrayList<>();
@@ -34161,17 +34151,20 @@ public class IntegrityCheck {
         /**
          * True when the condition of the control block at {@code control} chooses which of the Test tasks of the
          * block {@code several} a statement configures: {@code tasks.withType(Test) { if (name == 'integrationTest')
-         * { include '**}{@code /*IT*' } }} configures integrationTest only. That takes the task's own name: bare, or
-         * behind it, the block's parameter, Groovy's delegate or Kotlin's this - a Groovy closure's this is the
-         * script, and this.name the project's. A block of one named task is never several - its one name chooses
-         * nothing, {@code test { if (name == 'test') { } }} is looked through - and project.name, a string that holds
-         * 'name', a loop variable or a catch parameter called name choose no task.
+         * { include '**}{@code /*IT*' } }}. Only the task's own name chooses: bare or behind the block's parameter,
+         * Groovy's delegate, Kotlin's this (a Groovy closure's this.name is the project's); not in a block of one named
+         * task, not project.name, a string, a loop variable or catch parameter called name. 5.2.2: compared with a
+         * literal, only where it narrows (compares).
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
             // the condition as written: chain() drops the blanks, and "name in [...]" would read "namein[...]"
             if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
                 return false;
+            }
+            Set<String> chosen = new TreeSet<>();
+            if (compares(start, control, several.parameter(), chosen)) {
+                return !chosen.isEmpty();
             }
             String self = lang == Lang.KOTLIN ? "this" : "delegate";
             Matcher name = NAME_CONDITION.matcher(code).region(start, control);
@@ -34194,12 +34187,13 @@ public class IntegrityCheck {
             }
             Set<String> names = new TreeSet<>();
             for (int control : controls) {
-                names.addAll(comparedNames(chainStart(control), control, parameterOf(owner)));
+                compares(chainStart(control), control, parameterOf(owner), names);
             }
             Matcher m = MATCHING.matcher(code).region(chainStart(owner), owner);
             while (m.find()) {
-                names.addAll(literal.get(m.start()) ? Set.of()
-                        : comparedNames(m.end(), code.indexOf('}', m.end()), parameterOf(m.end() - 1)));
+                if (!literal.get(m.start())) {
+                    compares(m.end(), code.indexOf('}', m.end()), parameterOf(m.end() - 1), names);
+                }
             }
             return names.isEmpty() ? null : new Chosen(owner, names);
         }
@@ -34223,24 +34217,45 @@ public class IntegrityCheck {
             return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null;
         }
 
-        /** Names a condition of name == 'x' alone (||) compares the task's name with. */
-        Set<String> comparedNames(int from, int to, String parameter) {
+        /** True when the condition from..to compares the task's name with a literal; adds what it narrows to. */
+        boolean compares(int from, int to, String parameter, Set<String> narrowed) {
+            StringBuilder s = new StringBuilder();
             Set<String> names = new TreeSet<>();
-            Matcher m = NAME_EQUALS.matcher(code.substring(from, Math.max(from, to)));
-            if (!m.replaceAll("").replaceAll("^\\s*(if|\\w+\\s*->)|[\\s()|]", "").isEmpty()) {
-                return names;
-            }
-            m.reset();
-            while (m.find()) {
-                boolean first = m.group(3) != null;
-                String receiver = first ? m.group(1) : m.group(6);
-                if (!literal.get(from + m.start()) && (first || !literal.get(from + m.end() - 1)) && (receiver == null
-                        || List.of("it", lang == Lang.KOTLIN ? "this" : "delegate").contains(receiver)
-                        || receiver.equals(parameter))) {
-                    names.add(first ? m.group(3) : m.group(5));
+            boolean compared = false;
+            Matcher m = NAME_EQUALS.matcher(code).useTransparentBounds(true);
+            for (int i = from; i < to; i++) {
+                boolean found = m.region(i, to).lookingAt(), first = found && m.group(2) != null;
+                String receiver = found ? m.group(first ? 1 : 8) : "";
+                if (found && !literal.get(first ? i : m.end() - 1) && (first || i == 0 || !literal.get(i - 1))
+                        && (receiver == null || receiver.equals(parameter)
+                        || List.of("it", lang == Lang.KOTLIN ? "this" : "delegate").contains(receiver))) {
+                    compared = true;
+                    if (m.group(first ? 2 : 7).equals("==")) {
+                        names.add(m.group(first ? 4 : 6));
+                    }
+                    s.append(m.group(first ? 2 : 7).equals("==") ? '\u0001' : '!');
+                    i = m.end() - 1;
+                } else {
+                    s.append(literal.get(i) ? '_' : code.charAt(i));
                 }
             }
-            return names;
+            if (narrows(s.toString().replace("?.", ".").replaceAll("\\s", "").replaceFirst("^(if(?=\\()|[^()]*->)", ""))) {
+                narrowed.addAll(names);
+            }
+            return compared;
+        }
+
+        /** True when a condition (\u0001 is name == 'x') narrows: innermost ( ) first, a call's are no comparison. */
+        static boolean narrows(String s) {
+            Matcher m = GROUP.matcher(s);
+            return m.find() ? narrows(s.substring(0, m.start()) + (m.group(1).isEmpty() ? flat(m.group(2)) : m.group(1) + "_")
+                    + s.substring(m.end())) : flat(s).equals("\u0001");
+        }
+
+        static String flat(String s) {
+            List<String> or = List.of(s.split("\\|\\|", -1)), and = List.of(s.split("&&", -1));
+            return s.contains("?") || !(or.size() > 1 ? or.stream().allMatch("\u0001"::equals) : and.contains("\u0001"))
+                    ? "_" : "\u0001";
         }
 
         /** True when the chain names several Test tasks: {@code tasks.withType(Test)} or the testTask of suites. */
@@ -34254,10 +34269,9 @@ public class IntegrityCheck {
 
         /**
          * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
-         * {@code tasks.register('smokeTest', Test)}, {@code tasks.named('integrationTest')}, {@code tasks.smokeTest},
-         * {@code task smokeTest(type: Test)}, {@code task('smokeTest', type: Test)}, Kotlin's
-         * {@code val integrationTest by tasks.registering(Test::class)}, a bare {@code smokeTest} that this script
-         * declares as a task or suite, or the testTask of a suite other than test.
+         * {@code tasks.register('x', Test)}, {@code tasks.named('x')}, {@code tasks.x}, {@code task x(type: Test)},
+         * {@code task('x', type: Test)}, Kotlin's {@code val x by tasks.registering(Test::class)}, a bare task or
+         * suite this script declares, a suite's testTask other than test's.
          */
         boolean namesOtherTest(String chain, int brace) {
             int start = chainStart(brace);
@@ -34312,9 +34326,8 @@ public class IntegrityCheck {
 
         /**
          * True when the block at {@code brace} sits in a JVM test suite other than test, named as such:
-         * {@code suites { integrationTest(JvmTestSuite) { } }}, {@code testing.suites.integrationTest.targets.all { }},
-         * {@code suites.named('integrationTest')}, Kotlin's {@code val integrationTest by registering(JvmTestSuite::class)}.
-         * Every suite ({@code configureEach}, {@code withType(JvmTestSuite)}), or none that is known, is no other suite.
+         * {@code suites { x(JvmTestSuite) { } }}, {@code testing.suites.x.targets.all { }}, {@code suites.named('x')},
+         * Kotlin's {@code val x by registering(JvmTestSuite::class)}; not every suite, not one that is unknown.
          */
         boolean otherSuite(int brace) {
             for (int b = brace; b >= 0; b = enclosingBrace(b)) {
@@ -34619,13 +34632,11 @@ public class IntegrityCheck {
     }
 
     /**
-     * Reads a source the way its compiler does, as far as the rules need it: what is a comment, what is a string
-     * and what is code. Comments are blanked in {@code code}; the characters of string and character literals
-     * are set in {@code literal} and keep their text (a rule needs the 'jar' of tasks.named('jar')); the code
-     * inside a string template {@code ${...}} is code again. Follows the lexers of javac, Groovy and Kotlin:
-     * block comments nest in Kotlin only, a Groovy {@code /} starts a slashy string only where the previous
-     * token allows a regular expression, {@code $/.../$} is a string, a text block or raw string ends at its
-     * own three quotes.
+     * Reads a source the way its compiler does, as far as the rules need it. Comments are blanked in {@code code};
+     * string and character literals are set in {@code literal} and keep their text (the 'jar' of tasks.named('jar'));
+     * a template's {@code ${...}} is code again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only,
+     * a Groovy {@code /} starts a slashy string only where a regular expression may follow, {@code $/.../$} is a
+     * string, a text block or raw string ends at its own three quotes.
      */
     static final class Lexer {
         /** After a Groovy keyword a slash starts a string; after a name, a literal or this/null/true/false it divides. */

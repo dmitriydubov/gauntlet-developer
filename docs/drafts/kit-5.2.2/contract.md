@@ -274,6 +274,13 @@ false` и `enabled = false`, `onlyIf` в такой ветке — наруше�
 регулярного выражения или `startsWith` — известный предел, одна фраза в `REFERENCE.md`. Тесты — три формы Astra для
 `riskProbes` и для `test`, отрицательные — `jar` и сторонняя `Test`.
 
+Дополнение (бот Codex к `de1abb2`, проверено координатором): выбор по имени сужает блок, только если условие — одно
+положительное сравнение имени или их конъюнкция `&&`, а правка стоит в ветке `then`. Отрицание (`!`, `!=`),
+дизъюнкция `||`, ветка `else`, тернарный оператор — блок не сужен: находка как для всех задач контейнера, исключение
+`jar` и сторонней `Test` не действует. На `de1abb2` без находки: `tasks.configureEach { if (!(name == 'jar')) {
+enabled = false } }`, `if (name == 'jar' || true) { enabled = false }` и `tasks.withType(Test).configureEach { if
+(!(name == 'integrationTest')) { exclude '**/Foo.class' } }`; на `c4fafad` первые два — B1. Тесты — эти три формы.
+
 ### 14.4. Stop: исход и строка пропуска — по полному пути задачи (Astra 6, major)
 
 `not_run()` и `--verify-ran` сопоставляют строки `> Task` и `gauntlet: :<путь> skipped by the kit` по полному пути.

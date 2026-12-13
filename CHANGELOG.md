@@ -5,7 +5,8 @@
 
 ## Ревизия 5.2.2 — 2026-12-13
 
-Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 3, решения владельца — раздел 13): ложные успехи
+Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 4 с дополнениями; решения владельца — раздел 13,
+правки по ревью PR #39 — раздел 14): ложные успехи
 гейтов 5.1–5.2.1 и находки раскатки 5.2.1 (ревью Codex Astra на rvl-online#359 и medius#89, бот на
 medsi-integration#27).
 
@@ -40,12 +41,17 @@ medsi-integration#27).
   GitHub Actions; в воскресенье пропуск — только при успешной `gauntlet parity` на голове, без неё воскресенье гонит
   полный прогон и сверку; `plan` получает `parity_verified` и не запускает сверку, уже успешную на голове. Будни — как
   в 5.2.1.
-- **`riskProbes` без обработчиков (`gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`,
-  `gauntlet/README.md`; п. 6, раздел 7).** Было: у сборки без контроллеров (`core` и `infoclinica-adapter` в medius)
-  при `scope=all` тест пробы поднимал приложение и падал до пробы (нет базы), и владелец ставил `risk.probes=off`.
-  Стало: карта сообщает `handlers` — есть ли в `src/main/java` сборки тип контроллера Spring MVC или `RouterFunction`;
-  без них набор пропускает `riskProbes` при любом `scope` со строкой «no Spring MVC controller method in
-  src/main/java», долг прогона по всему коду несёт эту причину, и базовый список не получает записей проб.
+- **`riskProbes` без Spring MVC (`gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`,
+  `gauntlet/README.md`; п. 6, раздел 7, заменён п. 14.5).** Было: сборка без `spring-webmvc` пропускалась только по
+  test runtime classpath после проверки области, а у сборки без контроллеров (`core` и `infoclinica-adapter` в
+  medius) при `scope=all` тест пробы поднимал приложение и падал до пробы. Стало: набор пропускает `riskProbes`, если
+  на `sourceSets.main.runtimeClasspath` нет `spring-webmvc`, со строкой «no spring-webmvc on the runtime classpath» при
+  `scope=changed` и `scope=all`; долг прогона по всему коду несёт эту причину. Со `spring-webmvc` проба идёт при любом
+  составе `src/main/java`, как в 5.2.1: обработчики приходят и из зависимостей (`@Import`, сканирование,
+  автоконфигурация). Карта сообщает `handlers` — метод с маппингом в классе контроллера или `RouterFunction` в
+  `src/main/java`; если тест пробы упал до пробы, а `handlers` ложен, строка добавляет «no Spring MVC handler in
+  src/main/java of the build». medius оставляет `risk.probes=off` с причиной: в `core` и `infoclinica-adapter` есть
+  `spring-webmvc`.
 - **Установка и обновление (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`,
   `gauntlet/tools/kit_update.py`, `gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`,
   `gauntlet/risk/probe/RiskProbes.java`; п. 7, раздел 8).** Было: если тест пробы падал до пробы, `--baseline`
@@ -81,6 +87,49 @@ medsi-integration#27).
   задание с обязательной проверкой пропущено условием, не вытесняет прежний прогон того же PR и SHA, в котором оно
   выполнялось. Workflow узнаётся по `path`. Репозиторий — `--repo`, `GH_REPO`, адрес `origin` (`https://github.com/o/r`,
   `git@github.com:o/r`, адрес прокси `http://…/git/o/r`), затем `gh repo view`; ошибка — с подсказкой `--repo`, код 2.
+
+### Правки по ревью PR #39 (контракт, раздел 14)
+
+- **14.1. Окно контейнера (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/risks.md`; Astra 1).** Было: окно
+  контейнера класса засчитывалось классам риска этого класса, и строка, выполненная в `@BeforeAll`, в статическом блоке
+  или при создании экземпляра теста, закрывала триггер вместе с пустым прошедшим тестом. Стало: окно засчитывается,
+  только если все его узлы — тесты; `@BeforeEach` и `@AfterEach` идут внутри своего теста.
+- **14.2. `ci_status.py`: проверки своего прогона (`gauntlet/tools/ci_status.py`, `gauntlet/REFERENCE.md`; Astra 2,
+  3, 4, 13, бот Codex).** Было: задание `gauntlet`, чей прогон не среди прогонов головы, и задание `gauntlet` другого
+  workflow давали обязательную проверку; `gauntlet kit unchanged` шла сначала по URL задания, и метка другого PR с URL
+  своего задания проходила; проверки коммита читались с `filter=latest`, и после перезапуска старого прогона набора
+  проверка нового пропадала (`failed` при двух зелёных прогонах). Стало: `gauntlet` — только из своего прогона
+  `.github/workflows/gauntlet.yml` на `pull_request`; задание, чей прогон из `details_url` не среди прогонов головы, —
+  `pending` с причиной; `gauntlet kit unchanged` — только по `external_id` (пустой — правило 5.2.1, метка другого PR
+  или базы — не учитывается, неразобранная — `pending`); прогон, пропустивший задание условием, уступает только
+  прогону того же workflow, события и PR, где оно выполнялось; проверки коммита — `check-runs?filter=all`.
+- **14.3. `integrityCheck`: задача, выбранная по имени (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/REFERENCE.md`; Astra 5, бот Codex).** Было: фильтр или выключатель в `tasks.withType(...)`,
+  `tasks.configureEach` и `tasks.matching { }`, где задачу гейта выбирает сравнение имени, находкой не был, а B1 не
+  читал Groovy `enabled false`. Стало: сравнение собственного имени задачи (`name`, `it.name`, `delegate.name`,
+  параметр замыкания) с литералом сужает ветку `then` до названных задач, если условие — положительное сравнение,
+  `||` одних таких или `&&` с таким; тогда задача гейта даёт B1/B2/B4, как при `tasks.named`, а `jar` и сторонняя
+  `Test` — нет. Отрицание, `!=`, `||` с другим условием, `else`, `?:` и сравнение внутри вызова не сужают — находка
+  как для всех задач блока. B1 читает `enabled false` и `enabled(false)`.
+- **14.4. Stop по пути задачи (`gauntlet/hooks/stop_gate.py`; Astra 6, бот Codex).** Было: строки `> Task` и пропуска
+  набора сопоставлялись по имени после последнего `:`, и строка пропуска `:lib` или выполненная `:lib:riskProbes`
+  закрывали `NO-SOURCE` у `:api`. Стало: по полному пути; каждый проект, напечатавший задачу набора, выполняет у себя
+  все задачи гейта; проект только с `test`, `jacocoTestReport`, `pitest` или `acceptanceTest` (`WITHOUT_THE_KIT`)
+  охраняемым не становится.
+- **14.5. Пропуск пробы (`gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`, `gauntlet/README.md`; Astra 7,
+  8, бот Codex).** Правило п. 6 заменено: обработчики приходят и из зависимостей, и пропуск по `src/main/java` давал
+  ложный успех. Пропуск — только без `spring-webmvc` на runtime classpath (выше, п. 6); признак `handlers` карты — для
+  подсказки.
+- **14.6. `--baseline` и `--debt` (`gauntlet/tools/risk_map.py`; Astra 9).** Было: с `--debt` проба того же прогона не
+  проверялась, и долг одной переписи писал список. Стало: заголовки всех выбранных файлов долга — по умолчанию или из
+  `--debt`: нужен отчёт или пропуск `riskProbes`, перепись и проба — одного прогона (`run=`) и модуля.
+- **14.7. `CODEOWNERS` (`gauntlet/install.sh`; Astra 10).** Было: путь `HUMAN_OWNED` с пробелом пропадал молча, а
+  `ci*.yml` записывался шаблоном шире пути. Стало: путь с пробелом, `*`, `?`, `[`, `!`, `\` или ведущим `#` строки не
+  получает, и установка его называет («guard them on GitHub by hand»).
+- **14.8. Документы (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`; Astra 11, 12).** На
+  приватном репозитории на GitHub Free код-владельцы не работают вовсе (GitHub Docs, «About code owners»);
+  `gauntlet.yml` не идёт на `edited`, и после смены базы PR итог — `pending` до нового push или перезапуска. Тест
+  заглушки самопроверки сверяет и исключения, которые Gradle выбрасывает без явного `-x`.
 
 ### Размеры затронутых файлов бандла
 

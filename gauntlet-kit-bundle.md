@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44791 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (222660 байт)
+- `gauntlet/README.md` (222828 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (87677 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (171091 байт)
+- `gauntlet/tools/risk_map.py` (173740 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2776,7 +2776,7 @@ gauntlet/
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
 | `riskCensus` | свой (`tools/risk_map.py --census`, слушатель `risk/GauntletRiskListener.java`) по прогону `riskTest` и `riskAcceptanceTest` с JaCoCo | каждый триггер карты рисков закрыт: прошедший тест с меткой класса выполнил строку Java-триггера или его метод (у SQL `risk-order` — при монотонном последнем ключе `ORDER BY`), либо отказ с причиной | `risk-waivers.txt`, `config/risks.properties` |
-| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503; сборку без контроллера и `RouterFunction` в `src/main/java` набор пропускает (`no Spring MVC controller method in src/main/java`) | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
+| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503; сборку без обработчика Spring MVC (метода с маппингом в классе контроллера, в том числе с аннотацией другого модуля) и без `RouterFunction` в `src/main/java` набор пропускает (`no Spring MVC controller method in src/main/java`) | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -52366,19 +52366,55 @@ def long_number_digits(columns, java_files):
 
 
 ROUTER_FUNCTION = re.compile(r"\bRouterFunctions?\b")
+# annotations of a class that make it no controller: Spring's other stereotypes and configuration, Lombok, Java's own
+NOT_CONTROLLER = frozenset({
+    "Component", "Service", "Repository", "Configuration", "ConfigurationProperties", "SpringBootApplication",
+    "Profile", "Primary", "Lazy", "Scope", "Order", "DependsOn", "Validated", "Transactional", "Import",
+    "Slf4j", "Log", "Log4j2", "CommonsLog", "Getter", "Setter", "Data", "Value", "Builder", "SuperBuilder",
+    "NoArgsConstructor", "AllArgsConstructor", "RequiredArgsConstructor", "ToString", "EqualsAndHashCode",
+    "Deprecated", "SuppressWarnings", "FunctionalInterface",
+})
+CLASS_ANNOTATION = re.compile(r"@\s*((?:[\w$]+\s*\.\s*)*[\w$]+)")
+SUPERTYPES = re.compile(r"\b(?:extends|implements)\s+([^{]+?)(?=\s+(?:extends|implements|permits)\b|\s*$)")
 
 
 def has_handlers(java_files, ctx):
-    """Whether src/main/java of the build has a Spring MVC handler for riskProbes to probe: a controller type (its
-    methods may take their mappings from an interface) or a functional route (RouterFunction). 5.2.2: a build without
-    any - a library or a worker module - started the application over all the code and failed before the probe."""
-    for rel, jf in java_files.items():
-        if not rel.startswith(JAVA_ROOT):
-            continue
-        if ROUTER_FUNCTION.search(jf.masked):
-            return True
-        if any(not t["annotation_type"] and ctx["controller"].search(t["header"]) for t in jf.types):
-            return True
+    """Whether src/main/java of the build has a Spring MVC handler for riskProbes to probe (5.2.2, contract 14.5): a
+    method with a mapping in a class - not an interface - that is a controller, or a functional route (RouterFunction).
+    The mapping may sit on the class, on a class it extends or on an interface it implements; the class is a controller
+    by a known stereotype (composed in this build too) or by an annotation this build does not declare and that is no
+    known other stereotype - a composed one of another module or a dependency: unknown, so the probe runs. An empty
+    controller has no handler, nor has an interface of a client (@FeignClient) without a class of its own. A build
+    without any - a library or a worker module - started the application over all the code and failed before the
+    probe."""
+    main = [jf for rel, jf in java_files.items() if rel.startswith(JAVA_ROOT)]
+    if any(ROUTER_FUNCTION.search(jf.masked) for jf in main):
+        return True
+    types = {t["simple"]: (jf, t) for jf in main for t in jf.types}
+    declared = {t["simple"] for jf in java_files.values() for t in jf.types if t["annotation_type"]}
+
+    def mapped(name, seen):
+        jf, t = types.get(name, (None, None))
+        if t is None or name in seen:
+            return False
+        seen.add(name)
+        if any(m["type"] is t and ctx["mapping"].search(m.get("header", "")) for m in jf.methods) or any(
+                st["type"] is t and ctx["mapping"].search(jf.masked[st["start"]:st["end"]]) for st in jf.statements):
+            return True                         # a method with a body, or an abstract one (an interface's)
+        heads = TYPE_RE.split(t["header"], maxsplit=1)
+        supers = SUPERTYPES.findall(heads[-1].strip()) if len(heads) > 1 else []
+        return any(mapped(re.sub(r"<.*", "", s).strip().split(".")[-1], seen)
+                   for group in supers for s in re.sub(r"<[^<>]*>", "", group).split(","))
+
+    for jf in main:
+        for t in jf.types:
+            if t["annotation_type"] or t["keyword"] not in ("class", "record"):
+                continue
+            prefix = TYPE_RE.split(t["header"], maxsplit=1)[0]
+            unknown = [a for a in (q.split(".")[-1].strip() for q in CLASS_ANNOTATION.findall(prefix))
+                       if a not in NOT_CONTROLLER and a not in declared]
+            if (ctx["controller"].search(t["header"]) or unknown) and mapped(t["simple"], set()):
+                return True
     return False
 
 

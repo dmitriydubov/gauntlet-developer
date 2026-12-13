@@ -192,6 +192,67 @@ class TheProbePartOfTheMap(Case):
             """)
         self.assertIs(self.probe("--all")["handlers"], True)
 
+    def test_5_2_2_r4_a_handler_is_a_mapped_method_of_a_controller_class(self):
+        # contract 14.5 (Astra 7 and 8 on PR #39): a controller of a composed annotation from another module or a
+        # dependency is a handler (1285d9b: False - the probe skipped it); an empty @RestController is none (1285d9b:
+        # True); an interface of a client with @GetMapping and no class of its own is none
+        self.repo.java("DemoApplication", APP)
+        cases = (
+            ("a composed annotation from another module", "Empty", """
+                @com.company.web.Api
+                class Empty {
+                    @org.springframework.web.bind.annotation.GetMapping
+                    String ok() {
+                        return "ok";
+                    }
+                }
+                """, True),
+            ("an empty @RestController", "Empty", """
+                @org.springframework.web.bind.annotation.RestController
+                class Empty {
+                }
+                """, False),
+            ("an interface of a client", "Plans", """
+                @org.springframework.cloud.openfeign.FeignClient(name = "plans")
+                interface Plans {
+                    @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                    java.util.List<String> list();
+                }
+                """, False),
+            ("a service with a mapping", "Plans", """
+                @org.springframework.stereotype.Service
+                class Plans {
+                    @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                    String list() {
+                        return "[]";
+                    }
+                }
+                """, False),
+        )
+        for what, name, text, handlers in cases:
+            with self.subTest(what):
+                self.repo.java(name, text)
+                try:
+                    self.assertIs(self.probe("--all")["handlers"], handlers)
+                finally:
+                    os.remove(os.path.join(self.repo.dir, f"src/main/java/com/example/app/{name}.java"))
+        # the mapping on a base class the controller extends
+        self.repo.java("BaseController", """
+            abstract class BaseController {
+                @org.springframework.web.bind.annotation.GetMapping("/ping")
+                String ping() {
+                    return "pong";
+                }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], False)
+        self.repo.java("PingController", """
+            @org.springframework.web.bind.annotation.RestController
+            class PingController extends BaseController {
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+
 
 def spring_jars():
     """The compile classpath of the probe engine from the Gradle cache (Spring Framework 7, the servlet API of Tomcat

@@ -3880,9 +3880,9 @@ class RiskCensus(GradleCase):
         self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
 
     def test_the_last_unit_test_that_closed_the_line_is_deleted(self):
-        # contract 18.1: the only test class of src/test closed the line. Without it Gradle cleans the outputs of riskTest
-        # (the task shows as executed and runs no test), and the run without a change finds it NO-SOURCE: neither
-        # closes the line
+        # contract 18.1: the only test class of src/test closed the line. Without it the kit skips riskTest with its own
+        # line (5.2.2: a NO-SOURCE riskTest without it is no run for the Stop hook), and the records of the earlier run
+        # on disk close nothing - in the run without a change neither
         self.scripts_only()
         self.file(FEATURES + ".gitkeep", "")
         self.file(DOMAIN + "Stamps.java", STAMPS)
@@ -3893,13 +3893,14 @@ class RiskCensus(GradleCase):
         os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
         self.commit("the unit test is gone")
         r = self.census(False)
-        self.assertIn("> Task :riskTest NO-SOURCE", r.again.out)
+        for out in (r.out, r.again.out):
+            self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", out)
         self.assertRegex(r.out, self.FAILED)
         self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time", r.out)
 
     def test_a_build_without_unit_tests_closes_a_trigger_by_a_scenario_or_by_a_waiver(self):
-        # contract 18.1: riskTest is NO-SOURCE - zero results of that task, and the census goes on to the scenarios and
-        # the waivers
+        # contract 18.1: riskTest has no test class - zero results of that task (5.2.2: skipped by the kit with its own
+        # line), and the census goes on to the scenarios and the waivers
         self.scripts_only()
         self.file(DOMAIN + "Stamps.java", STAMPS)
         self.file(GLUE + "StampSteps.java", STAMP_STEPS)
@@ -3907,7 +3908,7 @@ class RiskCensus(GradleCase):
         self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
         self.commit("closed by the scenario")
         r = self.census(True)
-        self.assertIn("> Task :riskTest NO-SOURCE", r.out)
+        self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", r.out)
         self.assertRegex(r.out, self.OK)
         os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
         self.file(FEATURES + ".gitkeep", "")
@@ -3921,6 +3922,49 @@ class RiskCensus(GradleCase):
         self.commit("no waiver")
         r = self.census(False)
         self.assertRegex(r.out, self.FAILED)
+
+    def outcome(self, out, task):
+        """The outcome Gradle printed for a task ('' - it ran) and whether the kit printed its own skip line."""
+        m = re.search(rf"(?m)^> Task :{task}(?: ([A-Z-]+))?$", out)
+        self.assertIsNotNone(m, f"no line of {task}: " + out[-3000:])
+        return m.group(1) or "", f"gauntlet: :{task} skipped by the kit - " in out
+
+    def test_5_2_2_what_gradle_prints_for_the_risk_tasks_and_what_the_stop_hook_counts(self):
+        # 5.2.2, contract section 5: the table "task x outcome x the kit's line -> run" on real Gradle. Every skip of
+        # the kit carries its line, a run without a change finds riskTest and riskCoverage UP-TO-DATE (this build's
+        # data, a run), and the Stop hook counts each as run: not_run is empty
+        gate = kit.stop_gate()
+        self.project()
+        table = []
+
+        def fast(label, expected):
+            r = self.gradle("gauntletFast", "--continue")
+            self.assert_build(r, True)
+            for task, want in expected.items():
+                got = self.outcome(r.out, task)
+                table.append((label, task) + got)
+                self.assertEqual(got, want, (label, task))
+            self.assertEqual(gate.not_run("gauntletFast", r.out), [], label)
+            return r
+
+        fast("empty map", {"riskTest": ("SKIPPED", True), "riskAcceptanceTest": ("SKIPPED", True),
+                           "riskCoverage": ("SKIPPED", True), "riskProbes": ("SKIPPED", True)})
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("a trigger and a tagged test of its line")
+        fast("a trigger and its tagged test", {"riskTest": ("", False), "riskAcceptanceTest": ("", False),
+                                                "riskCoverage": ("", False), "riskProbes": ("SKIPPED", True)})
+        fast("again without a change", {"riskTest": ("UP-TO-DATE", False), "riskCoverage": ("UP-TO-DATE", False),
+                                         "riskProbes": ("SKIPPED", True)})
+        for name in ("OrdersTest.java", "StampsNowTest.java"):
+            os.remove(os.path.join(self.lab, DOMAIN_TEST, name))
+        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
+                                      " # the stamp only labels a log line\n")
+        self.commit("no unit test, a waiver")
+        fast("no unit test", {"riskTest": ("SKIPPED", True)})
+        print("\n".join(f"5.2.2 outcome: {label} | {task} | {outcome or 'ran'} | kit line {line}"
+                         for label, task, outcome, line in table))
 
     def test_risk_test_reruns_when_test_inputs_or_test_env_changes(self):
         # 5.1.0 review #4861376983: riskTest must declare test.inputs and test.env like test does

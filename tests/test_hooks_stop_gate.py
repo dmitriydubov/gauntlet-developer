@@ -351,6 +351,58 @@ class VerifyRan(unittest.TestCase):
             r = self.verify(":app:gauntletFast", executed.replace("> Task :", "> Task :app:"))
             self.assertEqual((r.returncode, r.stdout), (0, ""))
 
+    # 5.2.2, contract section 5: what an outcome of a risk task means without and with the kit's own skip line.
+    # riskProbes has no output the gates read (outputs.upToDateWhen { false }): any outcome but a run counts only with
+    # the kit's line. riskTest, riskAcceptanceTest and riskCoverage leave this build's data on disk when UP-TO-DATE or
+    # FROM-CACHE (ranInThisBuild in risks.gradle) - a run; NO-SOURCE and SKIPPED count only with the kit's line.
+    # Astra on rvl-online#359: `tasks.named('riskProbes') { include '**/*IntegrationTest.class' }` gave
+    # "> Task :riskProbes NO-SOURCE", and 5.2.1 counted it as run.
+    RISK_OUTCOMES = (
+        # task, outcome, the kit's line, counts as run
+        ("riskProbes", "NO-SOURCE", False, False), ("riskProbes", "UP-TO-DATE", False, False),
+        ("riskProbes", "FROM-CACHE", False, False), ("riskProbes", "SKIPPED", False, False),
+        ("riskProbes", "SKIPPED", True, True), ("riskProbes", "", False, True),
+        ("riskTest", "NO-SOURCE", False, False), ("riskTest", "SKIPPED", False, False),
+        ("riskTest", "SKIPPED", True, True), ("riskTest", "UP-TO-DATE", False, True),
+        ("riskTest", "FROM-CACHE", False, True), ("riskTest", "", False, True),
+        ("riskAcceptanceTest", "NO-SOURCE", False, False), ("riskAcceptanceTest", "SKIPPED", False, False),
+        ("riskAcceptanceTest", "SKIPPED", True, True), ("riskAcceptanceTest", "UP-TO-DATE", False, True),
+        ("riskAcceptanceTest", "FROM-CACHE", False, True),
+        ("riskCoverage", "NO-SOURCE", False, False), ("riskCoverage", "SKIPPED", False, False),
+        ("riskCoverage", "SKIPPED", True, True), ("riskCoverage", "UP-TO-DATE", False, True),
+        ("riskCoverage", "FROM-CACHE", False, True),
+        # the other tasks the kit skips itself keep the rule of 5.2.1: SKIPPED only with the kit's line
+        ("pitest", "UP-TO-DATE", False, True), ("acceptanceTest", "NO-SOURCE", False, True),
+        ("checkstyleGate", "SKIPPED", False, False),
+    )
+
+    def test_5_2_2_an_outcome_of_a_risk_task_counts_as_run_by_the_kit_s_line(self):
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntlet")
+        for task, outcome, kit_line, ran in self.RISK_OUTCOMES:
+            with self.subTest(task=task, outcome=outcome, kit_line=kit_line):
+                lines = [f"> Task :{n}" for n in names if n != task]
+                if kit_line:
+                    lines.append(f"gauntlet: :{task} skipped by the kit - nothing to probe")
+                lines.append(f"> Task :{task}{' ' + outcome if outcome else ''}")
+                output = "\n".join(lines) + "\nBUILD SUCCESSFUL in 9s\n"
+                self.assertEqual(gate.not_run("gauntlet", output), [] if ran else [task])
+                r = self.verify("gauntlet", output)
+                self.assertEqual(r.returncode, 0 if ran else 1, r.stdout)
+
+    def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
+        # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
+        gate = kit.stop_gate()
+        output = "".join(f"> Task :{n}\n" for n in gate.gate_tasks("gauntletFast") if n != "riskProbes")
+        output += "> Task :riskProbes NO-SOURCE\nBUILD SUCCESSFUL in 9s\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
+            f.write(output)
+        self.addCleanup(os.remove, f.name)
+        r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                            "--classify-run", "gauntletFast", "--exit-code", "0", "--log", f.name],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(r.stdout.strip(), "infra_error", r.stdout + r.stderr)
+
     def test_an_unreadable_log_is_no_verdict(self):
         r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
                             "--verify-ran", "gauntlet", "--log", os.path.join(tempfile.gettempdir(), "no-such-log")],

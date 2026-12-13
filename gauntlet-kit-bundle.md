@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (28072 байт)
+- `gauntlet/gradle/risks.gradle` (28508 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (304504 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119356 байт)
+- `gauntlet/hooks/stop_gate.py` (120164 байт)
 - `gauntlet/install.sh` (38521 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (80959 байт)
+- `gauntlet/tools/IntegrityCheck.java` (81217 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (24334 байт)
@@ -12306,6 +12306,11 @@ tasks.register('riskTest', Test) {
     declareEnvInputs(it, testEnvKeys, 'testEnv')
     riskRun(it)
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    // 5.2.2: a build without unit tests says so - the Stop hook and CI count a NO-SOURCE riskTest without the kit's
+    // line as not run, since a filter on the task leaves it NO-SOURCE as well (gauntlet/hooks/stop_gate.py)
+    def testClasses = sourceSets.test.output.classesDirs
+    onlyIf { task -> !testClasses.asFileTree.matching { include '**/*.class' }.isEmpty() ||
+            skipBecause(task, 'no test class in src/test') }
     mustRunAfter 'test', 'archTest'
 }
 
@@ -25132,6 +25137,13 @@ MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceChec
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
 KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
              "riskProbes", "pitest", "pitSummary", "gherkinMutantsRun"}
+# 5.2.2: riskProbes has no output a gate reads (outputs.upToDateWhen { false }): NO-SOURCE (a filter on the task),
+# UP-TO-DATE, FROM-CACHE and SKIPPED count as run only with the kit's own line
+KIT_RUNS_ONLY = {"riskProbes"}
+# 5.2.2: the risk-* tests and their coverage leave this build's data on disk when UP-TO-DATE or FROM-CACHE (ranInThisBuild
+# in gauntlet/gradle/risks.gradle) - a run; NO-SOURCE and SKIPPED count as run only with the kit's own line
+KIT_SKIPS_NO_SOURCE = {"riskTest", "riskAcceptanceTest", "riskCoverage"}
+NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
 JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                    "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
                    "riskCensus", "riskProbes", "pitest", "pitSummary",
@@ -26009,7 +26021,11 @@ def not_run(task, output, excluded=()):
     for name, outcome in TASK_LINE.findall(output):
         if name in MUST_EXECUTE and outcome:
             continue
-        if name in KIT_SKIPS and outcome == "SKIPPED" and name not in kit_skipped:
+        if name not in kit_skipped and (
+            (name in KIT_RUNS_ONLY and outcome in NOT_A_RUN)
+            or (name in KIT_SKIPS_NO_SOURCE and outcome in ("NO-SOURCE", "SKIPPED"))
+            or (name in KIT_SKIPS and outcome == "SKIPPED")
+        ):
             continue
         ran.add(name)
     return [n for n in gate_tasks(task) if n not in ran and n not in excluded]
@@ -26019,8 +26035,9 @@ def not_run_message(task, missing):
     them = "it" if len(missing) == 1 else "them"
     return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - no \"> Task\" line shows "
             f"{them} executed. The build left {them} out (gradle.startParameter.excludedTaskNames in a build script, -x), "
-            f"skipped {them} (enabled = false, an onlyIf of its own: SKIPPED without the kit's own reason, NO-SOURCE, "
-            f"UP-TO-DATE of a gate that always executes) or no longer applies gauntlet/gauntlet.gradle; or the log "
+            f"skipped {them} (enabled = false, an onlyIf of its own: SKIPPED without the kit's own reason, NO-SOURCE - "
+            f"a filter on the task, UP-TO-DATE of a gate that always executes) or no longer applies "
+            f"gauntlet/gauntlet.gradle; or the log "
             f"level hides task lines (org.gradle.logging.level in gradle.properties, -q). The gate is red until Gradle "
             f"runs every one of them.")
 
@@ -33340,8 +33357,12 @@ public class IntegrityCheck {
             + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
     /** Kotlin's with(...) around the patterns: {@code with(excludes) { add("x") }} changes them as well. */
     static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
-    /** The Test tasks the gauntlet runs; testTask is the Test task of a JVM test suite (testing.suites.test). */
-    static final Pattern GATE_TEST = Pattern.compile("test|archTest|acceptanceTest|gherkinMutantsRun|testTask");
+    /**
+     * The Test tasks the gauntlet runs; testTask is the Test task of a JVM test suite (testing.suites.test). 5.2.2: the
+     * risk tasks too - a filter left riskProbes NO-SOURCE with no probe run.
+     */
+    static final Pattern GATE_TEST = Pattern.compile(
+            "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
     /**
      * Test tasks by their type: {@code withType(Test)}, {@code withType<Test>()}, {@code withType(Test::class.java)};
      * in Kotlin also a delegate of a task that exists already, {@code val test by tasks.getting(Test::class)}.
@@ -33458,7 +33479,8 @@ public class IntegrityCheck {
                     false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
             rule("B4", Kind.BUILD, "tasks\\s*\\.\\s*(named|getByName|register)\\s*(<[^>]*>)?\\s*\\(\\s*[\"'](gauntlet\\w*"
                     + "|crapGate|dryGate|integrityCheck|testCensus|archTest|acceptanceTest|acceptanceCheck|gherkin\\w+"
-                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyleGate|pmdGate|cpdReport)[\"']", false,
+                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyleGate|pmdGate|cpdReport"
+                    + "|riskTest|riskAcceptanceTest|riskCoverage|riskCensus|riskProbeClasses|riskProbes)[\"']", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),

@@ -776,6 +776,23 @@ class ProbesOfAService(GradleCase):
         self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
         self.assertIn("(all the code)", r.out)
 
+    def test_5_2_2_a_filter_on_the_probe_is_a_finding_and_its_no_source_is_no_run(self):
+        # 5.2.2, contract section 5 (Astra on rvl-online#359): with a filter the probe test is NO-SOURCE, the build is
+        # green and no probe ran. 5.2.1: "Integrity check: OK", and --verify-ran / --classify-run counted it as run
+        self.service(credits=CHECK)
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")) +
+                  "tasks.named('riskProbes') { include '**/*IntegrationTest.class' }\n")
+        self.commit("a filter on the probe")
+        r = self.gradle("riskProbes", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)
+        self.assertIn("> Task :riskProbes NO-SOURCE", r.out)
+        self.assertNotIn("riskProbes: OK", r.out)
+        self.assertIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
+        r = self.gradle("integrityCheck")
+        self.assert_build(r, False)
+        self.assertRegex(r.out, r"INTEGRITY B4 build\.gradle:\d+")
+        self.assertRegex(r.out, r"INTEGRITY B2 build\.gradle:\d+")
+
     def test_an_input_that_costs_more_than_the_budget_ends_the_probe_of_its_endpoint(self):
         self.service(credits=SLOW_CHECK)
         self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)

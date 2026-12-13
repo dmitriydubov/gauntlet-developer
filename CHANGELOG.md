@@ -33,12 +33,21 @@ medsi-integration#27).
   с ними `riskTest`, и хук отказывал «without running riskTest». Стало: `riskTest` — в `SPEC_DEPENDENT_TASKS`; заглушка
   `gradlew` самопроверки учитывает `-x` и задачи, которые входят в граф только через исключённые (`ONLY_THROUGH`), а
   Gradle-тест сверяет её с графом `gauntletFast --dry-run` настоящей сборки; `selftest.py`: 3955 → 3958 проверок.
+- **Воскресная сверка (`.github/workflows/gauntlet.yml`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`,
+  `gauntlet-method-universal.md`; п. 5, раздел 6).** Было: воскресный `schedule` (`17 1 * * 0`) пропускал сборку и
+  сверку при зелёном `gauntlet (scope=all)` на голове основной ветки, и если голову закрыл субботний ночной прогон,
+  `gauntlet parity` не шла, пока основная ветка не менялась. Стало: шаг ночного пропуска читает обе проверки от
+  GitHub Actions; в воскресенье пропуск — только при успешной `gauntlet parity` на голове, без неё воскресенье гонит
+  полный прогон и сверку; `plan` получает `parity_verified` и не запускает сверку, уже успешную на голове. Будни — как
+  в 5.2.1.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
-| `gauntlet/README.md` | 221946 | 221946 |
+| `.github/workflows/gauntlet.yml` | 54046 | 55282 |
+| `gauntlet/README.md` | 221946 | 222008 |
+| `gauntlet/REFERENCE.md` | 85765 | 86009 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 28508 |
 | `gauntlet/hooks/selftest.py` | 304504 | 305696 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |

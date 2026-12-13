@@ -67,13 +67,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11102 байт)
-- `.github/workflows/gauntlet.yml` (54046 байт)
+- `.github/workflows/gauntlet.yml` (55282 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (42197 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (221946 байт)
+- `gauntlet/README.md` (222008 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (85765 байт)
+- `gauntlet/REFERENCE.md` (86009 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -1038,6 +1038,9 @@ jobs:
       build_timeout: ${{ steps.plan.outputs.build_timeout }}
       run_parity: ${{ steps.plan.outputs.run_parity }}
     steps:
+      # 5.2.2: Sunday's run (17 1 * * 0) also needs its own green `gauntlet parity` on the head to skip - a green
+      # `gauntlet (scope=all)` alone left the weekly parity skipped whenever Saturday's nightly closed the head. The
+      # parity compares with the authoritative run's verdicts, so a Sunday without it runs both.
       - name: Check whether main already passed scope=all
         id: nightly
         if: github.event_name == 'schedule'
@@ -1045,12 +1048,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           COMMIT_SHA: ${{ github.sha }}
+          GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
-          skip=false
+          full=false
+          parity=false
           if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${COMMIT_SHA:-}" ] && command -v gh > /dev/null; then
             raw_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-check-runs.XXXXXX")
             if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs" > "$raw_file" 2>/dev/null; then
-              skip=$(python3 -I - "$raw_file" <<'PY'
+              verified=$(python3 -I - "$raw_file" <<'PY'
           import json, sys
           raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
           dec = json.JSONDecoder()
@@ -1063,23 +1068,33 @@ jobs:
               doc, idx = dec.raw_decode(raw, idx)
               if isinstance(doc, dict) and isinstance(doc.get("check_runs"), list):
                   runs.extend(doc["check_runs"])
-          latest = None
-          for idx, cr in enumerate(runs):
-              if cr.get("name") == "gauntlet (scope=all)" and (cr.get("app") or {}).get("slug") == "github-actions":
-                  rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
-                  if latest is None or rank > latest[0]:
-                      latest = (rank, cr)
-          ok = latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
-          print("true" if ok else "false")
+          def green(name):
+              latest = None
+              for idx, cr in enumerate(runs):
+                  if cr.get("name") == name and (cr.get("app") or {}).get("slug") == "github-actions":
+                      rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
+                      if latest is None or rank > latest[0]:
+                          latest = (rank, cr)
+              return latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
+          print(("true" if green("gauntlet (scope=all)") else "false") + " " + ("true" if green("gauntlet parity") else "false"))
           PY
-              ) || skip=false
+              ) || verified="false false"
+              read -r full parity <<< "$verified"
             fi
             rm -f "$raw_file"
           fi
-          [ "$skip" = "true" ] || skip=false
+          [ "$full" = "true" ] || full=false
+          [ "$parity" = "true" ] || parity=false
+          skip=$full
+          if [ "${GAUNTLET_EVENT_SCHEDULE:-}" = "17 1 * * 0" ] && [ "$parity" != "true" ]; then
+            skip=false
+          fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "parity_verified=$parity" >> "$GITHUB_OUTPUT"
           if [ "$skip" = "true" ]; then
             echo "Head commit $COMMIT_SHA already has a successful gauntlet (scope=all) check run; skipping scheduled run."
+          elif [ "$full" = "true" ]; then
+            echo "Head commit $COMMIT_SHA has a successful gauntlet (scope=all) but no successful gauntlet parity: Sunday runs both."
           fi
 
       - uses: actions/checkout@v5
@@ -1109,6 +1124,7 @@ jobs:
           GAUNTLET_INPUT_SCOPE: ${{ inputs.scope }}
           GAUNTLET_INPUT_PARITY: ${{ inputs.parity }}
           GAUNTLET_NIGHTLY_SKIP: ${{ steps.nightly.outputs.skip }}
+          GAUNTLET_PARITY_VERIFIED: ${{ steps.nightly.outputs.parity_verified }}
         run: |
           if [ "${GAUNTLET_NIGHTLY_SKIP:-false}" = "true" ]; then
             {
@@ -1373,11 +1389,12 @@ jobs:
           event = os.environ.get("GAUNTLET_EVENT_NAME", "")
           sched = os.environ.get("GAUNTLET_EVENT_SCHEDULE", "")
           in_parity = os.environ.get("GAUNTLET_INPUT_PARITY", "")
+          parity_verified = os.environ.get("GAUNTLET_PARITY_VERIFIED", "") == "true"
           eff_scope = resolve_effective_scope()
           build_timeout = "360" if eff_scope == "all" else "120"
           run_builds, skip_reason = "true", ""
           run_parity = "true" if (run_builds == "true" and (
-              (event == "schedule" and sched == "17 1 * * 0")
+              (event == "schedule" and sched == "17 1 * * 0" and not parity_verified)
               or (event == "workflow_dispatch" and in_parity == "true" and eff_scope == "all")
           )) else "false"
           out_path = os.environ.get("GITHUB_OUTPUT", "")
@@ -3031,8 +3048,9 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
    корректными (без открытых дефектов P1).
 2. **Ускорители** — сужение `scope=changed`, байткод-анализ `GlueImpact`, локальный кэш верифицированных мутантов (в CI
    выключен) и параллельные шарды `gherkin.shards`. Обязаны давать тот же вердикт, что полный нешардированный прогон, а при
-   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`, с пропуском при неизменной
-   основной ветке) или по ручному запуску (`parity=true`) отдельное параллельное задание `parity-run` (со своим бюджетом
+   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`; пропуск — только при
+   успешной проверке `gauntlet parity` на голове основной ветки) или по ручному запуску (`parity=true`) отдельное
+   параллельное задание `parity-run` (со своим бюджетом
    времени и чистыми `git worktree` на каждый режим, без трогания эталонного `build/`) и агрегатор `gauntlet parity` сверяют
    ускоренные режимы на том же SHA, отличают инфраструктурные ошибки (`infra_error`) от вердиктов гейтов (`pass`/`fail`),
    фиксируют фактическое число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`,
@@ -4460,8 +4478,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   расписанию (`schedule`) и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок без
   шардов (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`). Если на голове основной ветки уже есть зелёный
   `gauntlet (scope=all)` от GitHub Actions, ночной прогон пропускается; парная сверка ускорителей (`gauntlet parity`)
-  идёт по воскресному расписанию (`17 1 * * 0`, с тем же пропуском без изменений основной ветки) или при ручном запуске
-  с `parity=true`.
+  идёт по воскресному расписанию (`17 1 * * 0`) или при ручном запуске с `parity=true`. Воскресенье пропускается, только
+  если на голове уже есть успешная `gauntlet parity` от GitHub Actions; зелёный `gauntlet (scope=all)` её не заменяет, и
+  без сверки воскресенье гонит и полный прогон, и сверку.
 - **Выпуск без минут Actions**: правило выката прежнее — в прод и в закрытый рабочий контур переносится и выкатывается
   **только тот коммит основной ветки, на котором зелёный check run `gauntlet (scope=all)` от GitHub Actions**; локальный
   прогон `gauntlet` его не заменяет. Когда бесплатные минуты Actions исчерпаны, выпуск ждёт минут следующего месяца.

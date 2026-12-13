@@ -90,7 +90,7 @@ medsi-integration#27).
 | `.github/workflows/gauntlet.yml` | 54046 | 55843 |
 | `gauntlet/INSTALL.md` | 42197 | 44791 |
 | `gauntlet/README.md` | 221946 | 222660 |
-| `gauntlet/REFERENCE.md` | 85765 | 86898 |
+| `gauntlet/REFERENCE.md` | 85765 | 87192 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29176 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
@@ -99,7 +99,7 @@ medsi-integration#27).
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23779 |
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
-| `gauntlet/tools/ci_status.py` | 24334 | 39695 |
+| `gauntlet/tools/ci_status.py` | 24334 | 42913 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35332 |
 | `gauntlet/tools/risk_map.py` | 165310 | 171091 |
 

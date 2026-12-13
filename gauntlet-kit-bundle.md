@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (222660 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (86898 байт)
+- `gauntlet/REFERENCE.md` (87192 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (81217 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
-- `gauntlet/tools/ci_status.py` (39695 байт)
+- `gauntlet/tools/ci_status.py` (42913 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -4329,9 +4329,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
   `pending` → `not-started` → `passed`. Прогон засчитывается PR, только если он его: метка `run-name`
   `#<PR> <база> (<run_id>): <заголовок>` называет этот PR и базу и несёт номер самого прогона, а без метки (workflow
-  5.2.1) — если у ветки ровно один PR; `gauntlet kit unchanged` — по метке в `external_id`. Прогон другого PR той же
-  головы не учитывается; прогон, принадлежность которого не подтвердить (у ветки несколько PR и нет метки, PR из
-  форка), — `pending` с причиной. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
+  5.2.1) — если у ветки ровно один PR. `gauntlet` засчитывается только из своего прогона `gauntlet.yml` на
+  `pull_request` (по `details_url` задания), `gauntlet kit unchanged` — только по метке в `external_id`, без неё — как
+  в 5.2.1. Прогон другого PR той же головы не учитывается; прогон, принадлежность которого не подтвердить (у ветки
+  несколько PR и нет метки, PR из форка, прогона из URL задания нет среди прогонов головы), — `pending` с причиной. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
   `gh repo view` (GraphQL, в облачной сессии Claude Code закрыт). В `daily` (Claude Code и `agy`) при `failed`
   исполнитель чинит причину в той же ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
   ограничение времени `stop_gate.py` по умолчанию — 1500 с из CLI / 1700 с в `run_logged`): для корневой сборки
@@ -36273,17 +36274,22 @@ def kit_mark(check):
     return (int(match.group(1)), match.group(2), match.group(3)) if match else None
 
 
+def is_kit_check(check):
+    """Whether a check bears the name of the kit's check: `gauntlet kit unchanged` or `gauntlet kit unchanged (<base>)`."""
+    name = check.get("name") or ""
+    return name == "gauntlet kit unchanged" or bool(KIT_CHECK_BRANCH_RE.match(name))
+
+
 def check_run_id(check):
-    """The id of the workflow run a check belongs to: the run of its details_url (a job's check:
-    .../actions/runs/<run>/job/<id>), else the run of its external_id mark (`gauntlet kit unchanged` of 5.2.2). None:
-    no run tells. A check a workflow creates through the API keeps no details_url it is given (GitHub stores
+    """The id of the workflow run a check belongs to. `gauntlet kit unchanged` goes by its external_id mark only (5.2.2,
+    contract 14.2): a check a workflow creates through the API keeps no details_url it is given (GitHub stores
     .../runs/<check id>) and lands in the first check suite of github-actions on the commit, not in its run's (the
-    bench, PR 7 and 8): the check suite ties such a check to no run."""
-    rid = check_workflow_run_id(check)
-    if rid is not None:
-        return rid
-    mark = kit_mark(check)
-    return mark[2] if mark else None
+    bench, PR 7 and 8), so neither its URL nor its suite tells its run. Any other check: the run of its details_url (a
+    job's check: .../actions/runs/<run>/job/<id>). None: no run tells."""
+    if is_kit_check(check):
+        mark = kit_mark(check)
+        return mark[2] if mark else None
+    return check_workflow_run_id(check)
 
 
 def skipped_required_job(run, checks_by_run):
@@ -36304,15 +36310,16 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
 
     Runs of another PR or head (owners: "other") are set aside whole. Keeps every active run and, per (workflow, event,
     owner), only the newest completed run that ran its workflow's required job; earlier completed runs, and a run that
-    skipped that job by a condition, are returned as superseded_run_ids so their stale checks are ignored before
-    annotation fetches and aggregation.
+    skipped that job by a condition while a run of the same key ran it, are returned as superseded_run_ids so their
+    stale checks are ignored before annotation fetches and aggregation. A run that skipped the job with no run of its
+    key that ran it stays: its skipped required check is no pass.
     """
     checks_by_run = {}
     for check in check_runs:
         rid = check_run_id(check)
         if rid is not None:
             checks_by_run.setdefault(rid, []).append(check)
-    active, completed, superseded_ids = [], [], set()
+    active, completed, skipped, superseded_ids = [], [], [], set()
     for run in workflow_runs:
         rid = run.get("id")
         if owner_of(owners, rid) == "other":
@@ -36321,11 +36328,19 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
         elif (run.get("status") or "").lower() != "completed":
             active.append(run)
         elif skipped_required_job(run, checks_by_run):
-            if rid is not None:
-                superseded_ids.add(str(rid))
+            skipped.append(run)
         else:
             completed.append(run)
-    latest = latest_by_key(completed, lambda r: workflow_run_key(r) + (owner_of(owners, r.get("id")),))
+    key = lambda r: workflow_run_key(r) + (owner_of(owners, r.get("id")),)
+    ran = {key(r) for r in completed}
+    for run in skipped:
+        # a run that skipped the job gives way to a run of the same PR that ran it; alone, it is the run of its key
+        if key(run) in ran:
+            if run.get("id") is not None:
+                superseded_ids.add(str(run.get("id")))
+        else:
+            completed.append(run)
+    latest = latest_by_key(completed, key)
     selected = active + latest
     selected_obj_ids = {id(r) for r in selected}
     selected_run_ids = {str(r.get("id")) for r in selected if r.get("id") is not None}
@@ -36373,7 +36388,7 @@ def check_group_key(check):
     rid = check_run_id(check)
     if rid is not None:
         return (str(app_key), "run", rid, name)
-    if name == "gauntlet kit unchanged" or KIT_CHECK_BRANCH_RE.match(name):
+    if is_kit_check(check):
         return (str(app_key), "kit", None, name)
     suite = check.get("check_suite") if isinstance(check.get("check_suite"), dict) else {}
     return (str(app_key), "suite", suite.get("id"), name)
@@ -36471,8 +36486,8 @@ def first_failure_detail(annotations, output):
 
 
 def unlinked_owner(pr):
-    """The owner of a check no run tells (no job URL, no mark): the PR's when its branch has this PR alone and it comes
-    from no fork; else pending with the reason. Without pr (a direct call): the PR's."""
+    """The owner of `gauntlet kit unchanged` without external_id (gauntlet-kit.yml of 5.2.1): the PR's when its branch
+    has this PR alone and it comes from no fork; else pending with the reason. Without pr (a direct call): the PR's."""
     if pr is None:
         return "own", ""
     if pr.get("fork"):
@@ -36484,32 +36499,68 @@ def unlinked_owner(pr):
 
 
 def attributed_checks(check_runs, runs_by_id, owners=None, pr=None):
-    """The checks of the PR with their owner (_owner: own, branch or unconfirmed; _reason); the checks of another PR
-    or head are left out. `gauntlet kit unchanged` with the mark of gauntlet-kit.yml 5.2.2 in external_id counts only
-    when its run is on this commit, is a run of gauntlet-kit.yml and its run-name mark names the same PR and base. A
-    check no run tells - the API check of gauntlet-kit.yml 5.2.1 - counts only when the PR has no marked check of that
-    name (unlinked_owner)."""
+    """The checks of the PR with their owner (_owner: own, branch or unconfirmed; _reason) and the run they belong to
+    (_run, or None); the checks of another PR or head are left out (5.2.2, contract 14.2).
+
+    `gauntlet kit unchanged` goes by its external_id only, never by its details_url: with the mark of gauntlet-kit.yml
+    5.2.2 it counts only when the mark names this PR and base, its run is on this commit, is a run of gauntlet-kit.yml
+    and that run's run-name mark names the same PR and base; a mark of another PR or base is left out; an external_id
+    that does not parse, or a run that does not fit, is pending with the reason. Without external_id (gauntlet-kit.yml of
+    5.2.1) it counts only when the PR has no marked check of that name (unlinked_owner).
+
+    Any other check goes by the run of its details_url: a run that is not among the runs of the head commit is pending
+    with the reason. A check no run tells belongs to the head commit (owner "branch"): its state counts - red is red for
+    every PR of the head - but it gives no required check, which comes from the PR's own run only (classify_entries).
+    Without owners (a direct call) every check given is the PR's."""
     out, unlinked, marked = [], [], set()
     for check in check_runs:
-        job_run = check_workflow_run_id(check)
-        mark = None if job_run is not None else kit_mark(check)
-        if mark is not None:
+        if is_kit_check(check):
+            external_id = (check.get("external_id") or "").strip()
+            mark = kit_mark(check)
+            if not external_id:
+                unlinked.append(check)
+                continue
+            if mark is None:
+                out.append(dict(check, _owner="unconfirmed", _run=None,
+                                _reason=f"external_id {external_id!r} не разобран"))
+                continue
+            if pr is not None and mark[:2] != (pr["number"], pr["base"]):
+                continue
             run = runs_by_id.get(mark[2])
-            if (run is not None and is_kit_workflow(run) and owner_of(owners, mark[2]) == "own"
-                    and (owners is None or run_mark(run) == mark[:2])
-                    and (pr is None or mark[:2] == (pr["number"], pr["base"]))):
+            if run is None:
+                reason = f"прогон {mark[2]} из external_id нет среди прогонов головы"
+            elif not is_kit_workflow(run):
+                reason = f"прогон {mark[2]} из external_id - не прогон gauntlet-kit.yml"
+            elif owner_of(owners, mark[2]) != "own" or (owners is not None and run_mark(run) != mark[:2]):
+                reason = f"метка прогона {mark[2]} не совпадает с external_id"
+            else:
                 marked.add(check.get("name"))
-                out.append(dict(check, _owner="own", _reason=""))
+                out.append(dict(check, _owner="own", _run=run, _reason=""))
+                continue
+            out.append(dict(check, _owner="unconfirmed", _run=None, _reason=reason))
             continue
-        if job_run is not None and (owners is None or job_run in runs_by_id):
+        job_run = check_workflow_run_id(check)
+        if job_run is not None:
+            run = runs_by_id.get(job_run)
+            if run is None and owners is not None:
+                out.append(dict(check, _owner="unconfirmed", _run=None,
+                                _reason=f"прогон {job_run} из URL задания нет среди прогонов головы"))
+                continue
             owner = owner_of(owners, job_run)
             if owner != "other":
-                out.append(dict(check, _owner=owner, _reason=((owners or {}).get(job_run) or ("", ""))[1]))
+                out.append(dict(check, _owner=owner, _run=run, _reason=((owners or {}).get(job_run) or ("", ""))[1]))
             continue
-        unlinked.append(check)
+        out.append(dict(check, _owner="own" if owners is None else "branch", _run=None, _reason=""))
     owner, reason = unlinked_owner(pr)
-    out += [dict(check, _owner=owner, _reason=reason) for check in unlinked if check.get("name") not in marked]
+    out += [dict(check, _owner=owner, _run=None, _reason=reason) for check in unlinked
+            if check.get("name") not in marked]
     return out
+
+
+def is_required_gauntlet_run(run):
+    """Whether a run gives the required check `gauntlet`: a run of .github/workflows/gauntlet.yml on pull_request (a job
+    of that name in another workflow does not)."""
+    return run is not None and is_gauntlet_workflow(run) and (run.get("event") or "").strip().lower() == "pull_request"
 
 
 def classify_entries(
@@ -36544,9 +36595,10 @@ def classify_entries(
         return ((owners or {}).get(str(run_id)) or ("", ""))[1]
 
     kit_display_name, kit_name_matches = kit_check_spec(base_ref=base_ref, default_branch=default_branch)
+    # (name, name matcher, workflow of the required check, whether the check's own run may give it)
     required_specs = (
-        ("gauntlet", lambda n: n == "gauntlet", is_gauntlet_workflow),
-        (kit_display_name, kit_name_matches, is_kit_workflow),
+        ("gauntlet", lambda n: n == "gauntlet", is_gauntlet_workflow, lambda c: is_required_gauntlet_run(c.get("_run"))),
+        (kit_display_name, kit_name_matches, is_kit_workflow, is_kit_check),
     )
 
     entries = []
@@ -36581,8 +36633,8 @@ def classify_entries(
 
         matched_req = False
         if is_actions_check(check) and owner == "own":
-            for idx, (_, name_matches, _) in enumerate(required_specs):
-                if name_matches(name):
+            for idx, (_, name_matches, _, gives) in enumerate(required_specs):
+                if name_matches(name) and gives(check):
                     found_required[idx] = True
                     matched_req = True
 
@@ -36650,7 +36702,7 @@ def classify_entries(
             entries.append({"name": name, "state": "failed", "detail": conclusion})
 
     has_missing_pending = False
-    for idx, (req_name, _, is_req_wf) in enumerate(required_specs):
+    for idx, (req_name, _, is_req_wf, _) in enumerate(required_specs):
         if found_required[idx]:
             continue
         req_runs = [r for r in selected_runs if is_req_wf(r) and owner_of(owners, r.get("id")) == "own"]

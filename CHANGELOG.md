@@ -88,9 +88,9 @@ medsi-integration#27).
 |---|---:|---:|
 | `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
 | `.github/workflows/gauntlet.yml` | 54046 | 55843 |
-| `gauntlet/INSTALL.md` | 42197 | 44791 |
-| `gauntlet/README.md` | 221946 | 222828 |
-| `gauntlet/REFERENCE.md` | 85765 | 87677 |
+| `gauntlet/INSTALL.md` | 42197 | 44980 |
+| `gauntlet/README.md` | 221946 | 223033 |
+| `gauntlet/REFERENCE.md` | 85765 | 87950 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29176 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 121372 |

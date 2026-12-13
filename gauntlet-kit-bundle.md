@@ -69,11 +69,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (55843 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (44791 байт)
+- `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (222828 байт)
+- `gauntlet/README.md` (223033 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (87677 байт)
+- `gauntlet/REFERENCE.md` (87950 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -2367,8 +2367,9 @@ hardener, reviewer и `checker` — она исполняет карточки �
   владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан. Защита веток есть у публичного
   репозитория на любом тарифе, у приватного — на GitHub Pro, Team и Enterprise. На GitHub Free у приватного
   репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403 «Upgrade to GitHub Pro
-  or make this repository public»: мерж не блокируется, `CODEOWNERS` только назначает ревьюера, и перед мержем владелец
-  смотрит `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`);
+  or make this repository public»: мерж не блокируется, и код-владельцы не работают вовсе — у приватного репозитория
+  они есть с GitHub Pro (GitHub Docs, «About code owners»), `CODEOWNERS` ревьюера не назначает. Владелец сам смотрит
+  PR и перед мержем — `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`);
 - что не удалось прогнать и почему.
 
 Человек прочитает отчёт и смержит PR — это и есть утверждение установки. После merge он делает обязательными
@@ -2998,8 +2999,10 @@ run может только GitHub App, здесь — токен workflow (`che
   «CODEOWNERS and branch protection»).
   Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. На GitHub
   Free у приватного репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403
-  «Upgrade to GitHub Pro or make this repository public»: обязательные проверки мерж не блокируют, `CODEOWNERS` только
-  назначает ревьюера, и перед мержем вы смотрите `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`). Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
+  «Upgrade to GitHub Pro or make this repository public»: обязательные проверки мерж не блокируют, и код-владельцы не
+  работают вовсе — у приватного репозитория они есть с GitHub Pro (та же страница «About code owners»), `CODEOWNERS`
+  ревьюера не назначает. PR вы смотрите сами, перед мержем — `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог
+  `passed`). Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
 `CODEOWNERS` не ловит, его ловит только `gauntlet kit unchanged`. PR, открытый от вашего имени (сессия Claude Code
 работает с вашими учётными данными GitHub), вы как кодовладелец подтвердить не можете: правка охраняемых путей в нём
 проходит только обходом администратора — так же, как красный `gauntlet kit unchanged`.
@@ -4332,7 +4335,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   5.2.1) — если у ветки ровно один PR. `gauntlet` засчитывается только из своего прогона `gauntlet.yml` на
   `pull_request` (по `details_url` задания), `gauntlet kit unchanged` — только по метке в `external_id`, без неё — как
   в 5.2.1. Прогон другого PR той же головы не учитывается; прогон, принадлежность которого не подтвердить (у ветки
-  несколько PR и нет метки, PR из форка, прогона из URL задания нет среди прогонов головы), — `pending` с причиной. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
+  несколько PR и нет метки, PR из форка, прогона из URL задания нет среди прогонов головы), — `pending` с причиной.
+  `gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — `pending`, пока новый
+  push или перезапуск не даст прогон с новой базой. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
   `gh repo view` (GraphQL, в облачной сессии Claude Code закрыт). В `daily` (Claude Code и `agy`) при `failed`
   исполнитель чинит причину в той же ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
   ограничение времени `stop_gate.py` по умолчанию — 1500 с из CLI / 1700 с в `run_logged`): для корневой сборки

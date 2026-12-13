@@ -2916,8 +2916,18 @@ class GateRan(GradleCase):
         self.assertNotIn("riskTest", graph)
         log = "".join(f"> Task :{n}\n" for n in sorted(graph)) + "BUILD SUCCESSFUL in 1s\n"
         self.assertEqual(gate.not_run("gauntletFast", log, excluded=gate.SPEC_DEPENDENT_TASKS), [])
-        stand_in = selftest_stand_in(self.tmp, "gauntletFast", *spec)
-        self.assertEqual(stand_in, graph & set(gate.gate_tasks("gauntletFast")))
+        # contract 14.8 (Astra 12 on PR #39): with every task of the spec left out explicitly the stand-in matched the
+        # graph without ONLY_THROUGH too; -x riskCensus alone, and the spec's tasks without an explicit -x riskTest,
+        # leave riskCoverage, riskTest and riskAcceptanceTest to what Gradle drops with them
+        alone = ["-x", "riskCensus"]
+        implicit = [a for t in gate.SPEC_DEPENDENT_TASKS if t != "riskTest" for a in ("-x", t)]
+        for args in (spec, alone, implicit):
+            with self.subTest(excluded=" ".join(args)):
+                r = self.gradle("gauntletFast", "--dry-run", *args)
+                self.assert_build(r, True)
+                graph = planned(r.out) & set(gate.gate_tasks("gauntletFast"))
+                self.assertNotIn("riskTest", graph)
+                self.assertEqual(selftest_stand_in(self.tmp, "gauntletFast", *args), graph)
 
     def test_the_whole_fast_gate_is_green_for_the_stop_hook(self):
         self.start_session()

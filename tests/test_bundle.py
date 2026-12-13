@@ -1000,6 +1000,23 @@ class RevisionMarks(unittest.TestCase):
                        "referred to in"):
             self.assertIn(needle, upgrade)
 
+    def test_5_2_2_r4_a_private_repository_on_github_free_has_no_code_owners(self):
+        # contract 14.8 (Astra 11 on PR #39): code owners need GitHub Pro on a private repository - GitHub Docs, "About
+        # code owners" (the plan note of its HTML page): nobody is requested for review; and a change of the base leaves
+        # the PR pending until gauntlet.yml runs again
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        reference = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        flat = lambda text: re.sub(r"\s+", " ", text)
+        step8 = flat(install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        sec5 = flat(guide.split("\n## 5. ", 1)[1].split("\n## 6. ", 1)[0])
+        for section in (step8, sec5):
+            self.assertNotIn("только назначает ревьюера", section)
+            for needle in ("код-владельцы не работают вовсе", "ревьюера не назначает", "About code owners"):
+                self.assertIn(needle, section)
+        self.assertIn("`gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — "
+                      "`pending`", flat(reference))
+
     def test_5_2_1_antigravity_adapter_table_records_agy_1_5_29(self):
         # 5.2.1, contract section 1.8 & section 2 item 6: adapter table records agy 1.5.29 (daily hooks verified
         # in exp4b with exact daily status line), preserving 1.5.22 and 1.5.28 history.

@@ -160,7 +160,8 @@ class TheProbePartOfTheMap(Case):
 
     def test_5_2_2_the_map_says_whether_the_build_has_a_handler_to_probe(self):
         # 5.2.2, contract section 7: core and infoclinica-adapter of medius have no controller; over all the code the
-        # probe test started the application and failed before the probe (Connection to localhost:5432 refused)
+        # probe test started the application and failed before the probe (Connection to localhost:5432 refused). Since
+        # 14.5 the flag skips nothing: it adds "no Spring MVC handler in src/main/java of the build" to that hint
         self.repo.java("DemoApplication", APP)
         self.repo.java("Plans", SERVICE)
         self.assertIs(self.probe("--all")["handlers"], False)
@@ -193,9 +194,9 @@ class TheProbePartOfTheMap(Case):
         self.assertIs(self.probe("--all")["handlers"], True)
 
     def test_5_2_2_r4_a_handler_is_a_mapped_method_of_a_controller_class(self):
-        # contract 14.5 (Astra 7 and 8 on PR #39): a controller of a composed annotation from another module or a
-        # dependency is a handler (1285d9b: False - the probe skipped it); an empty @RestController is none (1285d9b:
-        # True); an interface of a client with @GetMapping and no class of its own is none
+        # Astra 7 and 8 on PR #39: a controller of a composed annotation from another module or a dependency is a
+        # handler (1285d9b: False); an empty @RestController is none (1285d9b: True); an interface of a client with
+        # @GetMapping and no class of its own is none - what the hint of 14.5 takes for a handler
         self.repo.java("DemoApplication", APP)
         cases = (
             ("a composed annotation from another module", "Empty", """
@@ -1103,29 +1104,49 @@ class ProbesOfAService(GradleCase):
         self.probes(True)
         self.assertFalse(os.path.exists(debt))
 
-    def test_5_2_2_a_service_without_a_controller_skips_the_probe_at_either_scope(self):
-        # 5.2.2, contract section 7: no Spring MVC handler in src/main/java - the kit skips riskProbes with its own line
-        # at scope=changed and at scope=all, and the debt of the run over all the code carries the reason: the baseline
-        # gets no entry of riskProbes, and risk.probes=off is not needed. 5.2.1 started the application at scope=all.
+    def test_5_2_2_the_kit_skips_the_probe_only_without_spring_webmvc_on_the_runtime_classpath(self):
+        # contract 14.5 (Astra 7 and 8, Codex on PR #39): handlers come from dependencies too - a controller of a
+        # library through @Import, a scan, an auto-configuration - and the map of src/main/java sees none of them. The
+        # kit skips riskProbes only when the build has no spring-webmvc on its runtime classpath, at either scope; with
+        # it the probe runs whatever src/main/java holds, as in 5.2.1. 04e1149 skipped a build with spring-webmvc and no
+        # controller of its own ("no Spring MVC controller method in src/main/java")
         self.service(jdbc=False)
-        self.file("src/main/java/com/example/service/Plans.java",
-                  "package com.example.service;\n\npublic class Plans {\n    public int count() {\n        return 0;\n"
-                  "    }\n}\n")
-        self.commit("a service without a controller")
-        reason = "no Spring MVC controller method in src/main/java"
+        self.file("build.gradle", (SERVICE_BUILD % "").replace("spring-boot-starter-web'", "spring-boot-starter'"))
+        self.file("src/main/java/com/example/service/Plans.java", PLAIN_SERVICE)
+        self.commit("a service without spring-webmvc")
+        reason = "no spring-webmvc on the runtime classpath"
         for scope in ("changed", "all"):
             with self.subTest(scope=scope):
                 r = self.probes(True, f"-Pgauntlet.scope={scope}")
                 self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
-                self.assertNotIn("riskProbes: the probe test failed before the probe", r.out)
-        debt = kit.read(os.path.join(self.lab, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt"))
-        self.assertIn(f"\n# riskProbes skipped - {reason}\n", debt)
-        # with a controller the probe runs
+        debt = os.path.join(self.lab, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        self.assertIn(f"\n# riskProbes skipped - {reason}\n", kit.read(debt))
+        # spring-webmvc and no handler in src/main/java: the probe runs; an application that does not start fails it
+        # before the probe, and the hint says the map found no handler of the build's own
+        self.file("build.gradle", SERVICE_BUILD % "")
+        self.file(BROKEN_PATH, BROKEN)
+        self.commit("spring-webmvc, an application that does not start")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertIn("riskProbes: the probe test failed before the probe - no Spring MVC handler in src/main/java of "
+                      "the build; see the failure above", r.out)
+        # the application starts: the probe runs over what it has
+        os.remove(os.path.join(self.lab, BROKEN_PATH))
+        self.commit("the application starts")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertNotIn("the probe test failed before the probe", r.out)
+        self.assertRegex(r.out, PROBE_RAN)
+        # a controller of its own: the probe goes into its endpoint, and a failure before the probe has no such hint
         self.file("src/main/java/com/example/service/Ping.java", PING)
         self.commit("ping")
         r = self.probes(True)
-        self.assertNotIn(reason, r.out)
         self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
+        self.file(BROKEN_PATH, BROKEN)
+        self.commit("an application that does not start")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertIn("riskProbes: the probe test failed before the probe - see the failure above", r.out)
+        self.assertNotIn("no Spring MVC handler", r.out)
 
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers
@@ -1666,6 +1687,27 @@ class GoneController {
         self.assertNotIn("risk-infra-errors\thandler\tcom.example.service.gone.GoneController\n", pruned)
 
 
+PLAIN_SERVICE = """package com.example.service;
+
+public class Plans {
+    public int count() {
+        return 0;
+    }
+}
+"""
+BROKEN_PATH = "src/main/java/com/example/service/Broken.java"
+BROKEN = """package com.example.service;
+
+import org.springframework.stereotype.Component;
+
+@Component
+class Broken {
+    Broken() {
+        throw new IllegalStateException("the application needs a database here");
+    }
+}
+"""
+PROBE_RAN = r"riskProbes: OK - 0 endpoint\(s\), 0 request\(s\)"
 PING = """package com.example.service;
 
 import org.springframework.web.bind.annotation.GetMapping;

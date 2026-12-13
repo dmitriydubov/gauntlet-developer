@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (223033 байт)
+- `gauntlet/README.md` (223218 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (88598 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (29176 байт)
+- `gauntlet/gradle/risks.gradle` (29485 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -2777,7 +2777,7 @@ gauntlet/
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
 | `riskCensus` | свой (`tools/risk_map.py --census`, слушатель `risk/GauntletRiskListener.java`) по прогону `riskTest` и `riskAcceptanceTest` с JaCoCo | каждый триггер карты рисков закрыт: прошедший тест с меткой класса выполнил строку Java-триггера или его метод (у SQL `risk-order` — при монотонном последнем ключе `ORDER BY`), либо отказ с причиной | `risk-waivers.txt`, `config/risks.properties` |
-| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503; сборку без обработчика Spring MVC (метода с маппингом в классе контроллера, в том числе с аннотацией другого модуля) и без `RouterFunction` в `src/main/java` набор пропускает (`no Spring MVC controller method in src/main/java`) | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
+| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503; сборку без `spring-webmvc` на runtime classpath набор пропускает (`no spring-webmvc on the runtime classpath`); со `spring-webmvc` проба идёт при любом составе `src/main/java` (обработчики приходят и из зависимостей), а если её тест упал до пробы и карта не нашла обработчика в `src/main/java`, подсказка добавляет `no Spring MVC handler in src/main/java of the build` | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -12518,9 +12518,9 @@ def probeSkip = { ->
     if (!probe.application) {
         return 'no @SpringBootApplication class in src/main/java'
     }
-    // 5.2.2: a build without a handler started the application at scope=all and failed before the probe
-    if (probe.handlers == false) {
-        return 'no Spring MVC controller method in src/main/java'
+    // 5.2.2 (contract 14.5): handlers come from dependencies too - only a build without DispatcherServlet has none
+    if (!sourceSets.main.runtimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
+        return 'no spring-webmvc on the runtime classpath'
     }
     if (!(probe.scope as List)) {
         return 'the change touches no controller method and no request body type'
@@ -12740,7 +12740,9 @@ tasks.register('riskProbes', Test) {
         if (lines.isFile()) {
             lines.eachLine('UTF-8') { logger.lifecycle(it) }
         } else {
-            logger.lifecycle('riskProbes: the probe test failed before the probe - see the failure above. Tests that ' +
+            // 5.2.2 (contract 14.5): the map found no handler here - they come from a dependency, or there are none
+            def none = riskMap().probe.handlers == false ? 'no Spring MVC handler in src/main/java of the build; ' : ''
+            logger.lifecycle("riskProbes: the probe test failed before the probe - ${none}see the failure above. Tests that " +
                     'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
                     'annotation in risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
         }

@@ -2880,8 +2880,9 @@ class GateRan(GradleCase):
                  "without running integrityCheck - no"),
                 ("integrityCheck skipped by an onlyIf of the project's", "",
                  "tasks.named('integrityCheck') { onlyIf { false } }\n", True, "without running integrityCheck - no"),
+                # 5.2.2 (contract 14.3): B1 reads Groovy's `enabled false` now - the form it does not read is another
                 ("crapGate switched off in a form B1 does not read",
-                 "tasks.configureEach { if (name == 'crapGate') { enabled false } }\n", "", False,
+                 "tasks.configureEach { if (name == 'crapGate') { enabled = !true } }\n", "", False,
                  "without running crapGate - no"),
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):

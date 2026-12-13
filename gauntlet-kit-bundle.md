@@ -121,9 +121,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (304504 байт)
+- `gauntlet/hooks/selftest.py` (305696 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (120164 байт)
+- `gauntlet/hooks/stop_gate.py` (120365 байт)
 - `gauntlet/install.sh` (38521 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -3237,7 +3237,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3955 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3958 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -20751,12 +20751,21 @@ def gate_tasks():
     return {task: sg.gate_tasks(task) for task in sg.GATE_TASKS}
 
 
-# Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>"
+# A task of gauntletFast that enters Gradle's graph only through another: left out with it (-x), Gradle drops it too.
+# 5.2.2: the stand-in below printed every task whatever -x said, so it never showed that a pending spec left riskTest
+# out; the e2e suite (test_gradle_e2e) checks this list against `gauntletFast --dry-run` of a real build
+ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
+# Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>" - but those left out
+# with -x and those that enter the graph only through one of them
 FAKE_GRADLEW = ("#!/bin/sh\ncode=$(cat build/gauntlet/fake-exit 2>/dev/null || echo 0)\n"
                 "echo \"fake gradle $*\"\n"
-                "if [ \"$code\" = 0 ]; then\n  case $1 in\n"
+                "task=$1\nleft=' '\nprev=\n"
+                "for a in \"$@\"; do [ \"$prev\" != -x ] || left=\"$left$a \"; prev=$a; done\n"
+                + "".join(f"case $left in *' {via} '*) left=\"${{left}}{name} \" ;; esac\n" for name, via in ONLY_THROUGH)
+                + "if [ \"$code\" = 0 ]; then\n  case $task in\n"
                 + "".join(f"    {task}) names='{' '.join(names)}' ;;\n" for task, names in gate_tasks().items())
-                + "    *) names=$1 ;;\n  esac\n  for n in $names; do echo \"> Task :$n\"; done\n"
+                + "    *) names=$task ;;\n  esac\n"
+                "  for n in $names; do case $left in *\" $n \"*) ;; *) echo \"> Task :$n\" ;; esac; done\n"
                 "else\n  echo 'CRAP FAIL com.example.X#y'\nfi\nexit $code\n")
 failures = []
 passed = 0
@@ -23924,6 +23933,9 @@ def stop_tests(repo):
     r = stop()
     check("pending spec -> acceptance excluded", r.returncode == 0 and "-x acceptanceTest -x acceptanceCheck" in log(), log())
     check("pending spec -> note to agent", "human's approval" in r.stdout, r.stdout)
+    # 5.2.2 (Astra on medius#89): Gradle drops riskTest with riskCoverage and riskCensus, and the hook asked for it
+    check("pending spec -> riskTest left out with the census, not asked for",
+          r.returncode == 0 and "-x riskTest" in log() and "without running riskTest" not in r.stderr, r.stderr + log())
     # commit the spec: acceptance tasks come back
     git(repo, "add", FEATURES)
     git(repo, "commit", "-q", "-m", "spec: draft2")
@@ -25085,8 +25097,10 @@ BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", 
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
 # an uncommitted spec draft waits for the human: what runs the feature files waits with it (the risk census judges the
-# tagged scenarios too, so it waits as a whole)
-SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus"]
+# tagged scenarios too, so it waits as a whole). 5.2.2: riskTest enters the graph of gauntletFast only through
+# riskCoverage and riskCensus - left out with them, Gradle drops it, and the hook must not ask for it
+SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus",
+                        "riskTest"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
 # ("" = one build at the repository root). Gradle runs in each changed module; every path below is
 # relative to the repository root.

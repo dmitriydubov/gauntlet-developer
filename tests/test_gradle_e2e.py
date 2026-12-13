@@ -5,10 +5,12 @@ Central plus the Gradle plugin portal. Every scenario here is a defect that a re
 reviews missed - reproduced against a real build rather than a stub.
 """
 import glob
+import importlib.util
 import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -2896,6 +2898,26 @@ class GateRan(GradleCase):
                 self.assertEqual(r.code, 2, r)
                 self.assertIn(named, r.out)
 
+    def test_5_2_2_what_a_pending_spec_leaves_out_is_what_gradle_drops_with_it(self):
+        # 5.2.2, contract section 5: the hook's exclusions for a pending spec against the real graph of gauntletFast
+        # (--dry-run), not against a stand-in: riskTest enters it only through riskCoverage and riskCensus, and the
+        # hook asked for it (Astra on medius#89). The selftest's stand-in drops the same gate tasks as the real graph.
+        gate = kit.stop_gate()
+        self.project()
+        spec = [a for t in gate.SPEC_DEPENDENT_TASKS for a in ("-x", t)]
+        planned = lambda out: set(re.findall(r"(?m)^:(\w+) SKIPPED$", out))
+        r = self.gradle("gauntletFast", "--dry-run")
+        self.assert_build(r, True)
+        self.assertLessEqual(set(gate.gate_tasks("gauntletFast")), planned(r.out))
+        r = self.gradle("gauntletFast", "--dry-run", *spec)
+        self.assert_build(r, True)
+        graph = planned(r.out)
+        self.assertNotIn("riskTest", graph)
+        log = "".join(f"> Task :{n}\n" for n in sorted(graph)) + "BUILD SUCCESSFUL in 1s\n"
+        self.assertEqual(gate.not_run("gauntletFast", log, excluded=gate.SPEC_DEPENDENT_TASKS), [])
+        stand_in = selftest_stand_in(self.tmp, "gauntletFast", *spec)
+        self.assertEqual(stand_in, graph & set(gate.gate_tasks("gauntletFast")))
+
     def test_the_whole_fast_gate_is_green_for_the_stop_hook(self):
         self.start_session()
         self.file("src/main/resources/service.properties", "greeting=hello\n")     # a change under src/: the hook runs
@@ -2938,6 +2960,22 @@ class GateRan(GradleCase):
         r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
                          "--verify-green", "gauntletFast"], cwd=self.lab, env=kit.java_env())
         self.assertEqual(r_ver.code, 0, r_ver)
+
+
+def selftest_stand_in(tmp, *args):
+    """The gate tasks the stand-in gradlew of gauntlet/hooks/selftest.py prints for these arguments."""
+    spec = importlib.util.spec_from_file_location("selftest_stand_in",
+                                                  os.path.join(kit.kit(), "gauntlet", "hooks", "selftest.py"))
+    module = importlib.util.module_from_spec(spec)
+    saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = saved
+    script = kit.write(os.path.join(tmp, "stand-in", "gradlew"), module.FAKE_GRADLEW)
+    os.chmod(script, 0o755)
+    out = kit.run([script, *args], cwd=os.path.dirname(script)).out
+    return set(re.findall(r"(?m)^> Task :(\w+)$", out))
 
 
 class PairedEquivalenceAndGaps(GradleCase):

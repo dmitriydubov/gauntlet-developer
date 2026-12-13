@@ -51,6 +51,19 @@ def green_gradlew(prefix=":"):
     return "\n".join(lines)
 
 
+# The tasks of gauntletFast that enter Gradle's graph only through another: left out with it, Gradle drops them too
+ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
+
+
+def graph_gradlew():
+    """green_gradlew, and a task that enters the graph only through one left out with -x is dropped as Gradle drops it
+    (5.2.2: green_gradlew printed it, and no test saw that a pending spec left riskTest out)."""
+    lines = green_gradlew().split("\n")
+    at = lines.index('for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done') + 1
+    return "\n".join(lines[:at] + [f'[ -z "${{excluded[{via}]}}" ] || excluded[{name}]=1'
+                                   for name, via in ONLY_THROUGH] + lines[at:])
+
+
 def load_guard():
     """guard.py of the unpacked kit as a module (no bytecode is left behind in the kit)."""
     spec = importlib.util.spec_from_file_location("gauntlet_guard_under_test",
@@ -209,6 +222,21 @@ class GreenExitWithoutTheGates(HookCase):
         # the risk census judges the tagged scenarios too, and those of a pending spec have no glue yet (5.1.0)
         self.assertIn("-x riskAcceptanceTest -x riskCoverage -x riskCensus", kit.read(p.path("gradle-calls")))
         self.assertIn("Acceptance tests were left out, and the risk census with them", json.loads(r.stdout)["systemMessage"])
+
+    def test_5_2_2_a_pending_spec_does_not_ask_for_the_risk_test_gradle_drops_with_the_census(self):
+        # 5.2.2, contract section 5 (Astra on medius#89, rvl-online#359, medsi-integration#27): the hook leaves out
+        # riskCoverage and riskCensus while a spec waits for the human, and riskTest enters the graph of gauntletFast
+        # only through them - Gradle drops it (gauntletFast --dry-run), and the hook still asked for it: "without
+        # running riskTest", exit 2. The stand-in below drops it as Gradle does (test_gradle_e2e checks the stand-in
+        # against a real dry run)
+        p = self.project()
+        p.gradlew(graph_gradlew())
+        kit.write(p.path("src/acceptanceTest/resources/features/orders.feature"), "Feature: Orders\n")
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("without running riskTest", r.stderr)
+        self.assertIn("-x riskTest", kit.read(p.path("gradle-calls")))
+        self.assertIn("riskTest", kit.stop_gate().SPEC_DEPENDENT_TASKS)
 
     def test_a_committed_spec_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
         # Step 3 -> Step 4: while the spec is an uncommitted draft, Stop exits 0 without running Gradle; once the human

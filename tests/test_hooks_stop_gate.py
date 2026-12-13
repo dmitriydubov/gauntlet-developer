@@ -443,6 +443,27 @@ class VerifyRan(unittest.TestCase):
                          ["riskProbes"])
         self.assertEqual(gate.not_run("riskProbes", "> Task :riskProbes\n", excluded=others), [])
 
+    def test_5_2_2_r4_only_a_project_that_printed_a_task_of_the_kit_is_guarded(self):
+        # contract 14.4, the addition (Codex on PR #39): :lib:test of a dependency made :lib a guarded project, and the
+        # gate of :app was refused for the 18 gate tasks :lib never had - 04e1149. A project is guarded by a task of the
+        # kit; one that printed a task of the kit runs all of them; none printed - the gate did not run
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntletFast")
+        app = "".join(f"> Task :app:{n}\n" for n in names)
+        for ordinary in ("test", "jacocoTestReport", "acceptanceTest"):
+            with self.subTest(ordinary=ordinary):
+                self.assertEqual(gate.not_run(":app:gauntletFast", app + f"> Task :lib:{ordinary}\n"), [])
+        r = self.verify("gauntletFast", app + "> Task :lib:test\nBUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        lib = app + "> Task :lib:gauntletScope\n> Task :lib:test\n"
+        self.assertEqual(gate.not_run(":app:gauntletFast", lib),
+                         [f":lib:{n}" for n in names if n not in ("gauntletScope", "test")])
+        r = self.verify("gauntletFast", lib + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(":lib:integrityCheck", r.stdout)
+        self.assertEqual(gate.not_run("gauntletFast", "> Task :lib:test\n> Task :api:test\n"),
+                         [n for n in names if n != "test"])
+
     def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
         # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
         gate = kit.stop_gate()

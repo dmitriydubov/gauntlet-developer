@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (121372 байт)
+- `gauntlet/hooks/stop_gate.py` (121831 байт)
 - `gauntlet/install.sh` (40425 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -25237,6 +25237,8 @@ KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:\S*:)?([^\s:]+) skipped by the kit - 
 # 5.2.2 (contract 14.4): the same two lines with the project's path - ":api:" of ":api:riskProbes", ":" at the root
 TASK_PATH_LINE = re.compile(r"^> Task (:?(?:\S*:)?)([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
 KIT_SKIP_PATH_LINE = re.compile(r"^gauntlet: (:?(?:\S*:)?)([^\s:]+) skipped by the kit - ", re.M)
+# 5.2.2 (contract 14.4): gate tasks a build has without the kit - a project that printed only these is not guarded
+WITHOUT_THE_KIT = {"test", "jacocoTestReport", "pitest", "acceptanceTest"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
@@ -26127,13 +26129,16 @@ def not_run(task, output, excluded=()):
     whose outcome says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS).
 
     5.2.2 (contract 14.4): a task line and the kit's line of a skip go by the task's full path. Every project that
-    printed a gate task runs every gate task in it - the kit's line or a run of another project counts for none of its
-    own. One project (the root ":" or one module) gives the names; several give the paths (:api:riskProbes)."""
+    printed a task of the kit (a gate task but WITHOUT_THE_KIT) runs every gate task in it - the kit's line or a run of
+    another project counts for none of its own. One such project (the root ":" or one module) gives the names, several
+    give the paths (:api:riskProbes); none - the gate did not run, and the names any project ran count as before."""
     names = gate_tasks(task)
     kit_skipped = set(KIT_SKIP_PATH_LINE.findall(output))
-    ran = {}
+    ran, guarded = {}, set()
     for project, name, outcome in TASK_PATH_LINE.findall(output):
         project = project or ":"
+        if name in names and name not in WITHOUT_THE_KIT:
+            guarded.add(project)
         done = ran.setdefault(project, set()) if name in names else set()
         if name in MUST_EXECUTE and outcome:
             continue
@@ -26144,10 +26149,10 @@ def not_run(task, output, excluded=()):
         ):
             continue
         done.add(name)
-    if len(ran) <= 1:
-        done = next(iter(ran.values()), set())
+    if len(guarded) <= 1:
+        done = ran[min(guarded)] if guarded else set().union(*ran.values())
         return [n for n in names if n not in done and n not in excluded]
-    return [f"{project}{n}" for project in sorted(ran) for n in names if n not in ran[project] and n not in excluded]
+    return [f"{project}{n}" for project in sorted(guarded) for n in names if n not in ran[project] and n not in excluded]
 
 
 def not_run_message(task, missing):

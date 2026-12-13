@@ -1,18 +1,26 @@
 # Задание исполнителю: ревизия набора Gauntlet 5.2.2 — ложные успехи гейтов и находки раскатки (Claude Code, Opus 5.5)
 
 Ты — исполнитель ревизии 5.2.2 эталонного набора Gauntlet в репозитории `dmitriydubov/gauntlet-developer`. Что и зачем
-менять — в контракте `docs/drafts/kit-5.2.2/contract.md` (редакция 1, решения владельца — после раздела 12).
+менять — в контракте `docs/drafts/kit-5.2.2/contract.md` (редакция 1, решения владельца — раздел 13).
 
 ## 0. Среда
 
 - Облачная сессия Claude Code, Opus 5.5 `xhigh`, один агент: без сабагентов, воркфлоу и параллельных агентов.
-- Клон `dmitriydubov/gauntlet-developer`:
-  `git fetch origin main claude/focused-bohr-ufeymy && git switch -c kit/release-5.2.2 origin/main`. Шапка
-  `gauntlet-kit-bundle.md` на `origin/main` называет ревизию 5.2.1; иначе остановись и напиши владельцу.
+- Клон `dmitriydubov/gauntlet-developer`, ветка `kit/release-5.2.2` от `origin/main`:
+  `git fetch origin main claude/focused-bohr-ufeymy`, затем `git switch -c kit/release-5.2.2 origin/main` (ветка уже
+  есть — `git switch kit/release-5.2.2` и проверь, что она указывает на `origin/main`). Шапка `gauntlet-kit-bundle.md`
+  на `origin/main` называет ревизию 5.2.1; иначе остановись и напиши владельцу.
 - Контракт — из ветки координатора: `git show origin/claude/focused-bohr-ufeymy:docs/drafts/kit-5.2.2/contract.md`.
 - Нужны `python3`, `git`, JDK 21+, `gradle` 8.14+ (первым в `PATH`), Docker для тестов стенда, доступ к Maven Central,
   `gh` с правом на `dmitriydubov/gauntlet-developer` и `dmitriydubov/gauntlet-bench`. В облачной сессии GraphQL закрыт:
   только `gh api` (REST). Проверь до работы; чего нет — напиши владельцу, не обходи.
+- Docker-демон после старта облачного контейнера не запущен: `setsid nohup dockerd > /tmp/dockerd.log 2>&1 &`, затем
+  `docker info`. Образы Testcontainers идут с `mirror.gcr.io` (`TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX`), зеркало Maven
+  Central ставит `~/.gradle/init.d/central-mirror.init.gradle` окружения — не трогай его. `GAUNTLET_GUARD=off`
+  окружения `tests/run.py` снимает сам.
+- Репозитории подключи к сессии через `add_repo`: `dmitriydubov/gauntlet-bench` — на запись (ветки `live/…`,
+  черновые PR), `dmitriydubov/rvl-online`, `dmitriydubov/medsi-integration`, `dmitriydubov/medius` — на чтение (ревью
+  PR раскатки, копия rvl-online).
 - `gauntlet-kit-bundle.md` руками не правь: распакуй его скриптом из шапки во временный каталог вне репозитория
   (распаковщик пишет относительно текущего каталога — сначала `cd` в пустой каталог), правь распакованные файлы,
   собирай бандл сборщиком из раздела 8.4 `gauntlet-method-universal.md`.
@@ -49,7 +57,8 @@
    `python3 tests/run.py --gradle -k <модули>`; затем коммит пункта и `git push -u origin HEAD`.
 2. Живая проверка (разделы 4 и 10 контракта): `ci_status.py` на PR раскатки, если они открыты, и на черновых PR
    стенда `dmitriydubov/gauntlet-bench` (ветка `live/kit-5.2.2` от `main` стенда, набор через `kit_update.py` и
-   `install.sh`; вторая база для PR из той же ветки — `live/base-5.2.2`); обновление копии rvl-online 5.2.1 → 5.2.2.
+   `install.sh`; вторая база для PR из той же ветки — `live/base-5.2.2`); обновление копии rvl-online 5.2.1 → 5.2.2
+   (`main` после мержа `rvl-online#359`, до мержа — ветка `kit/update-5.2.1`).
    После отчёта владелец закрывает PR и удаляет ветки. Ночной прогон `main` стенда красный по старому долгу проекта —
    это не дефект набора.
 3. Версия 5.2.2 с датой в шапке бандла и инструкции; раздел 5.2.2 в `CHANGELOG.md` (до и после); решения 5.2.2 в

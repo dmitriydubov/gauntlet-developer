@@ -29,12 +29,13 @@
    `gauntlet/tools/risk_map.py` (`census`, `executed`, `probe_scope`, `--baseline`), `gauntlet/tools/ci_status.py`,
    `gauntlet/hooks/stop_gate.py` (`not_run`, `KIT_SKIPS`, `SPEC_DEPENDENT_TASKS`), `gauntlet/tools/IntegrityCheck.java`
    (B2/B4), `.github/workflows/gauntlet.yml` (шаги `nightly` и `plan`), `gauntlet/hooks/selftest.py`
-   (`workflow_paths_tests`), `gauntlet/install.sh` (`CODEOWNERS`), `gauntlet/tools/kit_update.py`, `gauntlet/INSTALL.md`,
-   `gauntlet/README.md` (раздел 5).
+   (`workflow_paths_tests`), `gauntlet/install.sh` (`CODEOWNERS`), `gauntlet/tools/kit_update.py`,
+   `gauntlet/INSTALL.md`, `gauntlet/README.md` (раздел 5).
 5. Документацию версий сборки: JaCoCo (агент и `RT.getAgent()`, дамп по тесту), JUnit Platform Launcher
    (`TestExecutionListener`), Gradle (исходы задач `NO-SOURCE`, `UP-TO-DATE`, `FROM-CACHE`, `SKIPPED`; `--dry-run`),
-   GitHub REST (`actions/runs` и поле `pull_requests`, `check-runs`, `jobs`), события `pull_request_target`, `edited`,
-   `schedule`. URL с версией — в отчёт.
+   GitHub REST (`actions/runs`, поля `pull_requests` и `display_title`, `check-runs`, `jobs`, `pulls?head=`), ключ
+   `run-name` workflow, события `pull_request_target`, `edited`, `schedule`. URL с версией — в отчёт. Чего документация
+   не говорит (как заполняется `pull_requests`), проверь живым прогоном и так и напиши.
 
 Первым сообщением пришли: ветку, `HEAD` и ревизию бандла на базе; версии `python3`, JDK, `gradle`, Docker и вход `gh`;
 план по пунктам 1–8 таблицы раздела 2 контракта — по строке на пункт: файлы, тесты, какие из них красные до правки;
@@ -46,9 +47,11 @@
 1. Пункты контракта по порядку таблицы раздела 2. На каждый пункт: сначала тест, красный на прежнем коммите; затем
    правка; затем пересборка бандла, `python3 tests/run.py` и для пунктов с Gradle —
    `python3 tests/run.py --gradle -k <модули>`; затем коммит пункта и `git push -u origin HEAD`.
-2. Живая проверка (раздел 10 контракта): `ci_status.py` на PR раскатки, если они открыты, и на черновом PR стенда
-   `dmitriydubov/gauntlet-bench` (ветка `live/kit-5.2.2` от `main` стенда, набор через `kit_update.py` и `install.sh`);
-   обновление копии rvl-online 5.2.1 → 5.2.2. После отчёта владелец закрывает PR и удаляет ветки.
+2. Живая проверка (разделы 4 и 10 контракта): `ci_status.py` на PR раскатки, если они открыты, и на черновых PR
+   стенда `dmitriydubov/gauntlet-bench` (ветка `live/kit-5.2.2` от `main` стенда, набор через `kit_update.py` и
+   `install.sh`; вторая база для PR из той же ветки — `live/base-5.2.2`); обновление копии rvl-online 5.2.1 → 5.2.2.
+   После отчёта владелец закрывает PR и удаляет ветки. Ночной прогон `main` стенда красный по старому долгу проекта —
+   это не дефект набора.
 3. Версия 5.2.2 с датой в шапке бандла и инструкции; раздел 5.2.2 в `CHANGELOG.md` (до и после); решения 5.2.2 в
    `docs/decisions.md`; строка текущей ревизии в `README.md`; манифест.
 4. Перед PR — `python3 tests/run.py --gradle` целиком.
@@ -58,14 +61,15 @@
 ## 3. Ограничения
 
 - Только пункты контракта, без попутных правок; пункты раздела 11 контракта не трогай.
-- Имена обязательных проверок (`gauntlet`, `gauntlet (scope=all)`, `gauntlet kit unchanged`) и правило выката не меняются.
+- Имена обязательных проверок (`gauntlet`, `gauntlet (scope=all)`, `gauntlet kit unchanged`) и правило выката не
+  меняются.
 - Бюджеты: `gauntlet/RULES.md` ≤ 6 000 символов (шаблон — не длиннее нынешних 5 787); корневой `GEMINI.md` адаптера
   ≤ 8 000 байт; `gauntlet/PROCESS.md` < 22 КБ.
 - Комментарии в коде — по-английски; документы — по-русски, сухо, по правилу 15 (`gauntlet/REFERENCE.md`, раздел 3).
 - Проверки не ослабляй: никаких пропусков тестов, `skip`, снятых или ослабленных `assert`. При сомнении проверка
   красная или `pending`, а не зелёная.
-- Git: только новые коммиты в `kit/release-5.2.2` и `live/kit-5.2.2` стенда; без `--amend`, `rebase`, `reset` на
-  другую ревизию и `push --force`; в `main` не пушь.
+- Git: только новые коммиты в `kit/release-5.2.2`, `live/kit-5.2.2` и `live/base-5.2.2` стенда; без `--amend`,
+  `rebase`, `reset` на другую ревизию и `push --force`; в `main` не пушь.
 - Коммиты: `feat(5.2.2): …`, `fix(5.2.2): …`, `test(5.2.2): …`, `docs(5.2.2): …`; в теле — что и почему, какие тесты
   были красными до правки, итог прогона.
 - Контракт противоречит коду, тестам или документации — остановись и опиши, не подгоняй одно под другое.

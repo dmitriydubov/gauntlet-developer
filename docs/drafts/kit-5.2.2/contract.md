@@ -18,11 +18,12 @@
    `riskCensus: OK - 2 triggers in 2 classes closed`. `gauntlet/RULES.md`, п. 5.2, требует, чтобы строку выполнил
    прошедший тест с нужной меткой.
 2. **`ci_status.py` смешивает прогоны разных PR и вытесняет прогон, который пропустил проверку.** `workflow_run_key`
-   (`gauntlet/tools/ci_status.py:132`) группирует прогоны по паре (workflow, событие), `partition_workflow_runs` (`:139`)
-   оставляет последний завершённый, `filter_superseded_checks` (`:180`) отбрасывает проверки прежних. На смоделированных
-   ответах GitHub (Astra): PR в `main` с красным `gauntlet` — `failed`; после успешного прогона второго PR из той же
-   ветки в `release` (тот же SHA) первый PR — `passed`, код 0. Второй случай: прогон `gauntlet kit` на `edited`, где
-   задание `kit files` пропущено условием, вытесняет прежний, и `gauntlet kit unchanged` пропадает — `failed` (код 1).
+   (`gauntlet/tools/ci_status.py:132`) группирует прогоны по паре (workflow, событие), `partition_workflow_runs`
+   (`:139`) оставляет последний завершённый, `filter_superseded_checks` (`:180`) отбрасывает проверки прежних. На
+   смоделированных ответах GitHub (Astra): PR в `main` с красным `gauntlet` — `failed`; после успешного прогона второго
+   PR из той же ветки в `release` (тот же SHA) первый PR — `passed`, код 0. Второй случай: прогон `gauntlet kit` на
+   `edited`, где задание `kit files` пропущено условием, вытесняет прежний, и `gauntlet kit unchanged` пропадает —
+   `failed` (код 1).
 3. **`ci_status.py` без `--repo` не работает в облачной сессии Claude Code.** `resolve_repo` (`:92`) зовёт
    `gh repo view --json nameWithOwner` (`:98`), то есть GraphQL; прокси облачной сессии отвечает
    «HTTP 403: GitHub GraphQL is not available from Claude Code sessions», итог — код 2. Docstring обещает запасной путь
@@ -35,8 +36,8 @@
 5. **Stop в режиме `refactor` при черновике фичи требует `riskTest`, которой нет в графе.** `SPEC_DEPENDENT_TASKS`
    (`stop_gate.py:69`) исключает `riskCensus` и `riskCoverage`; `riskTest` попадает в граф `gauntletFast` только через
    них, а список задач гейта (`:102`) её требует. Astra: `core` (medius) с незакоммиченной правкой `.feature` и
-   `risk-waivers.txt` — `BUILD SUCCESSFUL`, затем Stop — код 2 и `without running riskTest`. Самопроверка этого не ловит:
-   заглушка `gradlew` печатает весь список задач.
+   `risk-waivers.txt` — `BUILD SUCCESSFUL`, затем Stop — код 2 и `without running riskTest`. Самопроверка этого не
+   ловит: заглушка `gradlew` печатает весь список задач.
 6. **Воскресная парная сверка почти не идёт.** Шаг `plan` (`.github/workflows/gauntlet.yml:128`) при
    `GAUNTLET_NIGHTLY_SKIP=true` выходит раньше и ставит `run_parity=false` (`:136`), а пропуск засчитывается по
    зелёному `gauntlet (scope=all)` на голове. При слияниях в будни голову закрывает субботний ночной прогон, и
@@ -60,17 +61,17 @@
     public» (rvl-online, medsi, medius). Тогда `gauntlet kit unchanged` и `gauntlet` мерж не блокируют, а `CODEOWNERS`
     только назначает ревьюера. `INSTALL.md` (шаг 8) и `README.md` (раздел 5) этого не говорят.
 12. **Обновление с 4.x оставляет ссылки на удалённый `gauntlet/CLAUDE.md`.** `kit_update.py` (`:438`) пишет «delete them
-    once nothing refers to them», но ссылки не ищет. На них стояли `CLAUDE.md` модулей, `gauntlet/config/role-policy.md`,
-    комментарии оверлеев, замороженная обвязка вендоров (`AGENTS.md`, `.codex/`, `.grok/`, `gauntlet/adapters/{codex,
-    grok,kimi,qwen}/`); agy вместе с `GEMINI.md` загружал корневой `AGENTS.md` с процессом 4.x. `INSTALL.md` о
-    замороженной обвязке молчит.
+    in the update's commit once nothing refers to them», но ссылки не ищет. На них стояли `CLAUDE.md` модулей,
+    `gauntlet/config/role-policy.md`, комментарии оверлеев, замороженная обвязка вендоров (`AGENTS.md`, `.codex/`,
+    `.grok/`, `gauntlet/adapters/{codex,grok,kimi,qwen}/`); agy вместе с `GEMINI.md` загружал корневой `AGENTS.md` с
+    процессом 4.x. `INSTALL.md` о замороженной обвязке молчит.
 
 ## 2. Что делает ревизия
 
 | № | Что | Где |
 |---|---|---|
 | 1 | `riskCensus`: строку закрывает только прошедший тест с меткой её класса, который её выполнил | `gauntlet/gradle/risks.gradle`, `gauntlet/risk/GauntletRiskListener.java`, `risk_map.py` |
-| 2 | `ci_status.py`: прогоны и проверки — по номеру PR и базе; пропущенная условием проверка не вытесняет прежнюю; репозиторий без GraphQL | `gauntlet/tools/ci_status.py` |
+| 2 | `ci_status.py`: засчитываются только прогоны подтверждённого PR; пропущенная условием проверка не вытесняет прежнюю; репозиторий без GraphQL | `gauntlet/tools/ci_status.py`, `.github/workflows/gauntlet.yml`, `gauntlet-kit.yml` |
 | 3 | Stop и `IntegrityCheck`: задачи рисков без своей строки пропуска — не запуск; фильтры на них — нарушение | `stop_gate.py`, `IntegrityCheck.java` |
 | 4 | Stop: `riskTest` при черновике фичи | `stop_gate.py`, `selftest.py` |
 | 5 | Воскресная сверка пропускается только по своей проверке | `.github/workflows/gauntlet.yml` |
@@ -91,18 +92,28 @@
 
 ## 4. `ci_status.py`
 
-- Прогоны событий `pull_request` и `pull_request_target` берутся только свои: `pull_requests[].number` прогона равен
-  проверяемому PR, а база совпадает с базой PR. Проверка обязательного имени (`gauntlet`, `gauntlet kit unchanged`)
-  засчитывается, только если её прогон принадлежит PR (по `details_url` и `run_id`, как сейчас) или проверка создана
-  API на этом SHA для этого PR. Принадлежность не подтвердить (прогон из форка без `pull_requests`) — `pending`,
-  а не `passed`.
+- Прогон засчитывается PR, только если подтверждено, что его запустил этот PR. Как GitHub заполняет `pull_requests`
+  прогона и проверки, документация REST не говорит (схема `Pull Request Minimal` без описания, для форков — пустой
+  массив); у прогонов закрытых PR массив при позднем запросе пуст. Поэтому при нескольких PR у ветки
+  (`GET pulls?head=<owner>:<ветка>&state=all`) `pull_requests` принадлежность не доказывает.
+- Способ — на выбор исполнителя с обоснованием в отчёте. Рекомендация: `run-name` в `gauntlet.yml` и
+  `gauntlet-kit.yml` с номером PR и базой в начале названия, до заголовка PR (контекст `github` в `run-name`
+  разрешён), а `ci_status.py` читает метку из `display_title` прогона; имена заданий и проверок не меняются. У ветки
+  ровно один PR — её прогоны принадлежат ему и без метки: `pull_request_target` берёт workflow из базы, и PR
+  обновления до 5.2.2 метки ещё не несёт.
+- Обязательная проверка (`gauntlet`, `gauntlet kit unchanged`) засчитывается только по прогону этого PR (`details_url`
+  → `run_id`, как сейчас). Принадлежность не подтвердить (у ветки несколько PR и прогон без метки, прогон из форка) —
+  `pending` с причиной, а не `passed`.
 - Прогон, где задание с обязательной проверкой пропущено условием (`conclusion: skipped`, например `edited` без смены
   базы), не вытесняет последний прогон того же PR и SHA, в котором оно выполнялось.
 - Репозиторий: `--repo`, затем `GH_REPO`, затем адрес `origin` (`https://github.com/o/r(.git)`, `git@github.com:o/r`,
   адрес прокси вида `http://…/git/o/r`), и только потом `gh repo view`. Ошибка — строкой с подсказкой `--repo`, код 2.
-- Тесты на фикстурах: один SHA и два PR с разными базами — первый остаётся `failed`; `edited` с пропущенным
-  `kit files` — итог прежнего прогона; прогон без `pull_requests` — `pending`; разбор адреса `origin` для трёх форм;
-  отказ GraphQL при заданном `origin` не нужен.
+- Тесты на фикстурах: один SHA и два PR с разными базами — первый остаётся `failed`, в том числе после закрытия
+  второго; заголовок PR с чужой меткой не меняет принадлежность; `edited` с пропущенным `kit files` — итог прежнего
+  прогона; прогон из форка — `pending`; разбор адреса `origin` для трёх форм; при разобранном `origin`
+  `gh repo view` не вызывается.
+- Живая проверка на стенде (раздел 10): два открытых PR из одной ветки в разные базы — что GitHub кладёт в
+  `pull_requests` и `display_title` их прогонов до и после закрытия одного из PR; итог — в отчёт.
 
 ## 5. Stop, `IntegrityCheck` и задачи рисков
 
@@ -165,7 +176,7 @@
 - Полный `python3 tests/run.py --gradle` и CI `kit-tests.yml` зелёные.
 - Живая проверка `ci_status.py` на PR раскатки (`rvl-online#359`, `medsi-integration#27`, `medius#89`, если ещё
   открыты) без `--repo` в облачной сессии и с ним; на стенде `dmitriydubov/gauntlet-bench` — черновой PR с правкой
-  описания после зелёного прогона (`passed` сохраняется).
+  описания после зелёного прогона (`passed` сохраняется) и два PR из одной ветки в разные базы (раздел 4).
 - Обновление: копия rvl-online на 5.2.1 → 5.2.2 через `kit_update.py --kit-repo` без конфликтов; в medius после
   обновления `risk.probes=off` в оверлеях можно убрать — `riskProbes` пропускается набором.
 

@@ -158,6 +158,40 @@ class TheProbePartOfTheMap(Case):
         self.assertEqual(probe["exclude"], [{"name": "export", "method": "GET", "path": "/api/reports/export",
                                              "reason": "a yearly export, 30 s"}])
 
+    def test_5_2_2_the_map_says_whether_the_build_has_a_handler_to_probe(self):
+        # 5.2.2, contract section 7: core and infoclinica-adapter of medius have no controller; over all the code the
+        # probe test started the application and failed before the probe (Connection to localhost:5432 refused)
+        self.repo.java("DemoApplication", APP)
+        self.repo.java("Plans", SERVICE)
+        self.assertIs(self.probe("--all")["handlers"], False)
+        self.assertIs(self.probe()["handlers"], False)
+        # a controller whose methods take their mappings from an interface is a handler all the same
+        self.repo.java("PlanApi", """
+            interface PlanApi {
+                @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                java.util.List<String> list();
+            }
+            """)
+        self.repo.java("PlanController", """
+            @org.springframework.web.bind.annotation.RestController
+            class PlanController implements PlanApi {
+                public java.util.List<String> list() { return java.util.List.of(); }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+        # a functional route is one too
+        os.remove(os.path.join(self.repo.dir, "src/main/java/com/example/app/PlanController.java"))
+        self.repo.java("Routes", """
+            @org.springframework.context.annotation.Configuration
+            class Routes {
+                @org.springframework.context.annotation.Bean
+                org.springframework.web.servlet.function.RouterFunction<?> plans() {
+                    return org.springframework.web.servlet.function.RouterFunctions.route().build();
+                }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+
 
 def spring_jars():
     """The compile classpath of the probe engine from the Gradle cache (Spring Framework 7, the servlet API of Tomcat
@@ -1004,6 +1038,30 @@ class ProbesOfAService(GradleCase):
         # at scope=changed the skip leaves no debt and no earlier report
         self.probes(True)
         self.assertFalse(os.path.exists(debt))
+
+    def test_5_2_2_a_service_without_a_controller_skips_the_probe_at_either_scope(self):
+        # 5.2.2, contract section 7: no Spring MVC handler in src/main/java - the kit skips riskProbes with its own line
+        # at scope=changed and at scope=all, and the debt of the run over all the code carries the reason: the baseline
+        # gets no entry of riskProbes, and risk.probes=off is not needed. 5.2.1 started the application at scope=all.
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Plans.java",
+                  "package com.example.service;\n\npublic class Plans {\n    public int count() {\n        return 0;\n"
+                  "    }\n}\n")
+        self.commit("a service without a controller")
+        reason = "no Spring MVC controller method in src/main/java"
+        for scope in ("changed", "all"):
+            with self.subTest(scope=scope):
+                r = self.probes(True, f"-Pgauntlet.scope={scope}")
+                self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
+                self.assertNotIn("riskProbes: the probe test failed before the probe", r.out)
+        debt = kit.read(os.path.join(self.lab, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt"))
+        self.assertIn(f"\n# riskProbes skipped - {reason}\n", debt)
+        # with a controller the probe runs
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.commit("ping")
+        r = self.probes(True)
+        self.assertNotIn(reason, r.out)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
 
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers

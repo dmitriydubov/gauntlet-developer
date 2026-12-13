@@ -40,21 +40,27 @@ medsi-integration#27).
   GitHub Actions; в воскресенье пропуск — только при успешной `gauntlet parity` на голове, без неё воскресенье гонит
   полный прогон и сверку; `plan` получает `parity_verified` и не запускает сверку, уже успешную на голове. Будни — как
   в 5.2.1.
+- **`riskProbes` без обработчиков (`gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/README.md`; п. 6, раздел 7).** Было: у сборки без контроллеров (`core` и `infoclinica-adapter` в medius)
+  при `scope=all` тест пробы поднимал приложение и падал до пробы (нет базы), и владелец ставил `risk.probes=off`.
+  Стало: карта сообщает `handlers` — есть ли в `src/main/java` сборки тип контроллера Spring MVC или `RouterFunction`;
+  без них набор пропускает `riskProbes` при любом `scope` со строкой «no Spring MVC controller method in
+  src/main/java», долг прогона по всему коду несёт эту причину, и базовый список не получает записей проб.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 54046 | 55282 |
-| `gauntlet/README.md` | 221946 | 222008 |
+| `gauntlet/README.md` | 221946 | 222176 |
 | `gauntlet/REFERENCE.md` | 85765 | 86009 |
-| `gauntlet/gradle/risks.gradle` | 26333 | 28508 |
+| `gauntlet/gradle/risks.gradle` | 26333 | 28720 |
 | `gauntlet/hooks/selftest.py` | 304504 | 305696 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14266 |
 | `gauntlet/risks.md` | 23542 | 23772 |
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
-| `gauntlet/tools/risk_map.py` | 165310 | 167881 |
+| `gauntlet/tools/risk_map.py` | 165310 | 168777 |
 
 ## Ревизия 5.2.1 — 2026-12-11
 

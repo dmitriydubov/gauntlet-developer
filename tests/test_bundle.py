@@ -979,6 +979,27 @@ class RevisionMarks(unittest.TestCase):
                        "gauntlet/config/risk-baseline.txt", "файл владельца"):
             self.assertIn(needle, upgrade)
 
+    def test_5_2_2_install_guide_probe_base_branch_protection_and_frozen_vendor_files(self):
+        # 5.2.2, contract section 8: what the rollout of 5.2.1 found out by hand
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        flat = lambda text: re.sub(r"\s+", " ", text)
+        step6 = flat(install.split("\n## 6. ", 1)[1].split("\n## 7. ", 1)[0])
+        upgrade = flat(install.split("\n## Обновление набора", 1)[1])
+        for section in (step6, upgrade):
+            for needle in ("riskProbes: the probe test failed before the probe", "risk.probe.base", "risk.probes=off",
+                           "risk.probes.reason"):
+                self.assertIn(needle, section)
+        step8 = flat(install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        sec5 = flat(guide.split("\n## 5. ", 1)[1].split("\n## 6. ", 1)[0])
+        for section in (step8, sec5):
+            for needle in ("GitHub Pro", "403", "Upgrade to GitHub Pro or make this repository public",
+                           "python3 gauntlet/tools/ci_status.py --pr"):
+                self.assertIn(needle, section)
+        for needle in ("AGENTS.md", ".codex/", ".grok/", "gauntlet/adapters/{codex,grok,kimi,qwen}/", "GEMINI.md",
+                       "referred to in"):
+            self.assertIn(needle, upgrade)
+
     def test_5_2_1_antigravity_adapter_table_records_agy_1_5_29(self):
         # 5.2.1, contract section 1.8 & section 2 item 6: adapter table records agy 1.5.29 (daily hooks verified
         # in exp4b with exact daily status line), preserving 1.5.22 and 1.5.28 history.

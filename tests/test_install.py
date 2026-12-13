@@ -242,6 +242,38 @@ class CodeOwners(InstallCase):
         paths = [rule[0] for rule in rules]
         self.assertEqual(sorted(paths), sorted(["/" + path for path in owned if path != ".git/"] + ["/docs/CODEOWNERS"]))
 
+    def test_5_2_2_the_project_s_paths_of_the_guard_go_into_codeowners_too(self):
+        # 5.2.2, contract section 8 (rollout: .gitlab-ci.yml in medsi-integration, two workflows in medius were written
+        # by hand): a path the owner added to HUMAN_OWNED of guard.py and the template lacks is added and named
+        def extend(p):
+            guard = p.path("gauntlet/hooks/guard.py")
+            kit.write(guard, kit.read(guard).replace('".github/workflows/gauntlet-kit.yml", ',
+                                                     '".github/workflows/gauntlet-kit.yml", ".gitlab-ci.yml", '
+                                                     '".github/workflows/worker-patch.yml", ', 1))
+        p = self.project()
+        extend(p)
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        owners = kit.read(p.path(".github/CODEOWNERS"))
+        self.assertTrue(owners.startswith(self.template().replace("@<owner>", "@octo-owner")), owners)
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", owners)
+        self.assertIn("\n/.github/workflows/worker-patch.yml @octo-owner\n", owners)
+        self.assertIn("CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - .gitlab-ci.yml, "
+                      ".github/workflows/worker-patch.yml", r.out)
+        # a re-run (the next kit with the same guard) finds the file current; an existing project file gets the paths in
+        # its .gauntlet.new, untouched
+        p.restore_sources()
+        extend(p)
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("kept   .github/CODEOWNERS (already current)", r.out)
+        q = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        extend(q)
+        kit.write(q.path("CODEOWNERS"), "* @team/backend\n")
+        r = self.install(q)
+        self.assertEqual(kit.read(q.path("CODEOWNERS")), "* @team/backend\n")
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", kit.read(q.path("CODEOWNERS.gauntlet.new")))
+
     def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
         p = self.project()
         r = self.install(p)
@@ -438,6 +470,24 @@ class KitUpdate(InstallCase):
                 p = os.path.join(d, n)
                 found[os.path.relpath(p, self.root)] = (kit.read(p, encoding="latin-1"), os.stat(p).st_mode)
         return found
+
+    def test_5_2_2_stage_names_the_project_files_that_refer_to_a_file_gone_from_the_kit(self):
+        # 5.2.2, contract section 8 (rollout from 4.x: module CLAUDE.md files, role-policy, the frozen vendor files
+        # still read gauntlet/CLAUDE.md, and agy loaded the root AGENTS.md of 4.x next to GEMINI.md): --stage names
+        # the project's files outside gauntlet/ that refer to a file of the old kit the new one no longer has
+        kit.write(self.path("orders/CLAUDE.md"), "# orders\n\n@../gauntlet/CLAUDE.md\n")
+        kit.write(self.path("AGENTS.md"), "Read gauntlet/CLAUDE.md before any change.\n")
+        kit.write(self.path("docs/notes.md"), "nothing of the kit here\n")
+        for args in (("init", "-q"), ("add", "-A"),
+                     ("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "4.22")):
+            self.assertEqual(kit.run(["git", *args], cwd=self.root).code, 0)
+        r = self.stage()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("  gauntlet/CLAUDE.md (renamed in the new kit)\n"
+                      "    referred to in AGENTS.md, orders/CLAUDE.md\n", r.out)
+        # the root CLAUDE.md is a file of the kit: install.sh rewrites its import line
+        self.assertNotIn("referred to in AGENTS.md, CLAUDE.md", r.out)
+        self.assertNotIn("docs/notes.md", r.out)
 
     def test_the_update_keeps_what_the_project_made_its_own(self):
         update = self.update()

@@ -4128,6 +4128,33 @@ public class StampSteps {
         self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
         self.assertRegex(r.out, self.FAILED)
 
+    def test_5_2_2_the_baseline_takes_the_probe_only_from_the_gradle_run_of_the_census(self):
+        # 5.2.2, contract section 8 and the coordinator's edition 2: the kit's skip of riskProbes is written by the task
+        # and stays on disk; a later run of riskCensus alone at the same HEAD left the earlier skip standing for it, and
+        # without any report of riskProbes --baseline warned and exited 0 (5.2.1)
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("a trigger of the old code")
+        owner = lambda: kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: :riskProbes skipped by the kit - no @SpringBootApplication class in src/main/java", r.out)
+        r = owner()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("riskProbes skipped over all the code at this HEAD - no @SpringBootApplication class", r.out)
+        # the census alone, at the same HEAD: the skip on disk is the earlier run's
+        r = self.gradle("riskCensus", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)        # the list of the first run holds the trigger
+        r = owner()
+        self.assertEqual(r.code, 2, r)
+        self.assertIn("of another Gradle run than the debt of riskCensus", r.out)
+        # no report of riskProbes at all
+        shutil.rmtree(os.path.join(self.lab, "build", "gauntlet", "risk", "probe"))
+        r = owner()
+        self.assertEqual(r.code, 2, r)
+        self.assertIn('read the output of riskProbes: "riskProbes: the probe test failed before the probe"', r.out)
+
 
 
 class ForksCensusMatchTest(unittest.TestCase):

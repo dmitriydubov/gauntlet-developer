@@ -46,21 +46,39 @@ medsi-integration#27).
   Стало: карта сообщает `handlers` — есть ли в `src/main/java` сборки тип контроллера Spring MVC или `RouterFunction`;
   без них набор пропускает `riskProbes` при любом `scope` со строкой «no Spring MVC controller method in
   src/main/java», долг прогона по всему коду несёт эту причину, и базовый список не получает записей проб.
+- **Установка и обновление (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`,
+  `gauntlet/tools/kit_update.py`, `gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/risk/probe/RiskProbes.java`; п. 7, раздел 8).** Было: если тест пробы падал до пробы, `--baseline`
+  предупреждал и выходил с `0`, а пропуск пробы, оставшийся на диске от прежнего прогона на той же голове, принимался
+  за пропуск этого прогона; `install.sh` ставил `CODEOWNERS` только из шаблона; `kit_update.py --stage` перечислял
+  выбывшие файлы без файлов проекта, которые на них ссылаются; о защите веток на GitHub Free документы молчали.
+  Стало: долг `riskCensus` и отчёт или пропуск `riskProbes` по всему коду несут `run=<id прогона Gradle>`;
+  `risk_map.py --baseline` без отчёта `riskProbes` того же прогона отказывает (код 2) с подсказкой про строку «the probe
+  test failed before the probe», `risk.probe.base` и `risk.probes=off`; `install.sh` дописывает в отрисованный
+  `CODEOWNERS` пути `HUMAN_OWNED` из `gauntlet/hooks/guard.py`, которых нет в шаблоне, и называет их;
+  `kit_update.py --stage` под выбывшим файлом печатает `referred to in …` (`git grep` вне `gauntlet/`, кроме файлов
+  набора); `INSTALL.md` (шаги 6 и 8, «Обновление набора») и `README.md` (раздел 5) — база теста пробы до базового
+  списка, 403 защиты веток у приватного репозитория на GitHub Free и проверка `ci_status.py` перед мержем, удаление
+  замороженной обвязки вендоров 4.x (`AGENTS.md`, `.codex/`, `.grok/`, `gauntlet/adapters/{codex,grok,kimi,qwen}/`).
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet.yml` | 54046 | 55282 |
-| `gauntlet/README.md` | 221946 | 222176 |
+| `gauntlet/INSTALL.md` | 42197 | 44791 |
+| `gauntlet/README.md` | 221946 | 222660 |
 | `gauntlet/REFERENCE.md` | 85765 | 86009 |
-| `gauntlet/gradle/risks.gradle` | 26333 | 28720 |
+| `gauntlet/gradle/risks.gradle` | 26333 | 29176 |
 | `gauntlet/hooks/selftest.py` | 304504 | 305696 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
+| `gauntlet/install.sh` | 38521 | 39800 |
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14266 |
+| `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23772 |
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
-| `gauntlet/tools/risk_map.py` | 165310 | 168777 |
+| `gauntlet/tools/kit_update.py` | 34370 | 35332 |
+| `gauntlet/tools/risk_map.py` | 165310 | 171091 |
 
 ## Ревизия 5.2.1 — 2026-12-11
 

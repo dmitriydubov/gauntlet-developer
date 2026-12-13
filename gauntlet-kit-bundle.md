@@ -69,9 +69,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11102 байт)
 - `.github/workflows/gauntlet.yml` (55282 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (42197 байт)
+- `gauntlet/INSTALL.md` (44791 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (222176 байт)
+- `gauntlet/README.md` (222660 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (86009 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (28720 байт)
+- `gauntlet/gradle/risks.gradle` (29176 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (305696 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (120365 байт)
-- `gauntlet/install.sh` (38521 байт)
+- `gauntlet/install.sh` (39800 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (14266 байт)
@@ -135,7 +135,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Prober.java` (17566 байт)
 - `gauntlet/risk/probe/Report.java` (11887 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
 - `gauntlet/risks.md` (23772 байт)
 - `gauntlet/subagents.md` (98425 байт)
@@ -167,12 +167,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (34370 байт)
+- `gauntlet/tools/kit_update.py` (35332 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (168777 байт)
+- `gauntlet/tools/risk_map.py` (171091 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -2289,7 +2289,11 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 `python3 gauntlet/tools/risk_map.py --baseline` (в монорепо для каждого модуля:
 `python3 gauntlet/tools/risk_map.py --baseline --module <модуль>`). Список пишется в
 `gauntlet/config/risk-baseline.txt` (для модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): это **файл
-владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`).
+владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`). Перед `--baseline`
+прочитай вывод `riskProbes`: строка `riskProbes: the probe test failed before the probe` значит, что тест пробы не
+поднял контекст (профиль, база, Testcontainers). Задай `risk.probe.base` в `gauntlet/config/risks.properties` — базовый
+класс или аннотацию тестов проекта — или, по решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори
+прогон. Без отчёта `riskProbes` того же прогона Gradle `risk_map.py --baseline` отказывает с этой подсказкой.
 
 ## 7. Правила, документы и подключение — последним
 **Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
@@ -2348,7 +2352,11 @@ hardener, reviewer и `checker` — она исполняет карточки �
 - облачные среды для владельца: основная и `<repo> refactor`, их переменные окружения;
 - защита основной ветки для владельца (`gauntlet/README.md`, раздел 5): обязательные проверки `gauntlet` и
   `gauntlet kit unchanged` с источником GitHub Actions, «Require review from Code Owners», без прямых push;
-  владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан;
+  владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан. Защита веток есть у публичного
+  репозитория на любом тарифе, у приватного — на GitHub Pro, Team и Enterprise. На GitHub Free у приватного
+  репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403 «Upgrade to GitHub Pro
+  or make this repository public»: мерж не блокируется, `CODEOWNERS` только назначает ревьюера, и перед мержем владелец
+  смотрит `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`);
 - что не удалось прогнать и почему.
 
 Человек прочитает отчёт и смержит PR — это и есть утверждение установки. После merge он делает обязательными
@@ -2424,12 +2432,16 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
-     `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
+     `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7) с проектными путями
+     `HUMAN_OWNED` из `gauntlet/hooks/guard.py`, которых нет в шаблоне, и называет их.
   6. При обновлении до 5.1+, если базовый список старого долга `gauntlet/config/risk-baseline.txt` (в монорепо —
      `gauntlet/config/<модуль>/risk-baseline.txt`) пуст (`kit_update.py --apply` печатает этот шаг), выполни в
      каталоге сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня
      `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл владельца**,
-     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`).
+     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`). Строка
+     `riskProbes: the probe test failed before the probe` в выводе — задай `risk.probe.base` по тестам проекта или, по
+     решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори прогон: без отчёта `riskProbes` того же
+     прогона `--baseline` отказывает.
   7. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
@@ -2441,7 +2453,12 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   копирует) и проверь `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — проверяет шаблоны и хуки обоих
   режимов (`daily` и `refactor`; ссылки на полный процесс ведут на `gauntlet/adapters/antigravity/refactor.md` и
   `gauntlet/PROCESS.md`).
-- `CLAUDE.md` модулей не меняются.
+- `CLAUDE.md` модулей не меняются. `kit_update.py --stage` под каждым файлом прежнего набора, которого нет в новом,
+  печатает файлы проекта вне `gauntlet/` со ссылками на него (`referred to in …`): поправь их или удали в коммите
+  обновления.
+- При переходе с 4.x удали замороженную обвязку других агентных инструментов: корневой `AGENTS.md`, `.codex/`, `.grok/`
+  и `gauntlet/adapters/{codex,grok,kimi,qwen}/`. Она читает удалённый `gauntlet/CLAUDE.md`, а agy вместе с `GEMINI.md`
+  загружает и корневой `AGENTS.md` с процессом 4.x.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
 - Для публичного репозитория проверь политику Actions из шага 8 для `.github/workflows/gauntlet-kit.yml`
@@ -2967,7 +2984,10 @@ run может только GitHub App, здесь — токен workflow (`che
   списке «Advanced tools and insights in private repositories» тарифов GitHub Pro и GitHub Team; настройка —
   https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners,
   «CODEOWNERS and branch protection»).
-  Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
+  Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. На GitHub
+  Free у приватного репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403
+  «Upgrade to GitHub Pro or make this repository public»: обязательные проверки мерж не блокируют, `CODEOWNERS` только
+  назначает ревьюера, и перед мержем вы смотрите `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`). Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
 `CODEOWNERS` не ловит, его ловит только `gauntlet kit unchanged`. PR, открытый от вашего имени (сессия Claude Code
 работает с вашими учётными данными GitHub), вы как кодовладелец подтвердить не можете: правка охраняемых путей в нём
 проходит только обходом администратора — так же, как красный `gauntlet kit unchanged`.
@@ -12232,6 +12252,10 @@ def riskMap = { ->
     return new JsonSlurper().parse(riskMapFile)
 }.memoize()
 def riskTriggers = { -> (riskMap().triggers as List).size() }
+// 5.2.2: the id of this Gradle run, in the debt of riskCensus and in the report (or the skip) of riskProbes over all the
+// code: risk_map.py --baseline takes the probe's part only from the same run - an earlier run's report or skip left on
+// disk at the same HEAD is no evidence for this one
+def riskBuildId = UUID.randomUUID().toString()
 // the tasks the kit skipped itself in this build: riskCensus accepts no other skip
 def kitSkipped = [] as Set
 def skipBecause = { Task task, String reason ->
@@ -12414,7 +12438,7 @@ tasks.register('riskCensus', Exec) {
     workingDir projectDir
     doFirst {
         executable python()
-        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(),
+        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(), '--run', riskBuildId,
                 '--out', new File(riskDir, 'risk-map.json').absolutePath,
                 '--report', new File(riskDir, 'risk-census.md').absolutePath,
                 '--waivers', file(setting('risk.waivers', 'risk-waivers.txt')).absolutePath
@@ -12484,7 +12508,8 @@ def probeSkipped = { Task task, String reason ->
     def map = riskMap()
     if (map.scope == 'all') {
         probeReport.mkdirs()
-        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} module=${map.module}\n" +
+        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} run=${riskBuildId} " +
+                "module=${map.module}\n" +
                 "# riskProbes skipped - ${reason}\n", 'UTF-8')
     }
     return skipBecause(task, reason)
@@ -12669,6 +12694,7 @@ tasks.register('riskProbes', Test) {
     useJUnitPlatform()
     systemProperty 'gauntlet.risk.map', riskMapFile.absolutePath
     systemProperty 'gauntlet.risk.probe.report', probeReport.absolutePath
+    systemProperty 'gauntlet.risk.run', riskBuildId
     testLogging { events 'failed'; exceptionFormat = 'full' }
     outputs.upToDateWhen { false }
     extensions.getByType(JacocoTaskExtension).enabled = false
@@ -28021,6 +28047,29 @@ if [ -n "$codeowner" ]; then
 else
   cp gauntlet/templates/CODEOWNERS "$rendered"
 fi
+# 5.2.2: the paths the owner added to HUMAN_OWNED of gauntlet/hooks/guard.py (a CI file, a workflow of the project) are
+# guarded on GitHub too: each one the template lacks gets a line of its own, and the install names them
+project_owned=$(python3 -I - gauntlet/hooks/guard.py gauntlet/templates/CODEOWNERS <<'PY'
+import ast, sys
+tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+owned = next((ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+              and any(getattr(t, "id", None) == "HUMAN_OWNED" for t in node.targets)), ())
+listed = {line.split()[0] for line in open(sys.argv[2], encoding="utf-8")
+          if line.strip() and not line.lstrip().startswith("#")}
+for path in owned:
+    if path != ".git/" and "/" + path not in listed and path.strip() == path and " " not in path:
+        print(path)
+PY
+) || project_owned=
+if [ -n "$project_owned" ]; then
+  named=
+  printf '\n# the project'"'"'s paths of HUMAN_OWNED in gauntlet/hooks/guard.py\n' >> "$rendered"
+  while IFS= read -r path; do
+    printf '/%s %s\n' "$path" "${codeowner:-@<owner>}" >> "$rendered"
+    named="${named:+$named, }$path"
+  done <<< "$project_owned"
+  echo "  CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - $named"
+fi
 # the real directory of a path (docs/ may be a symbolic link), to delete nothing outside the project
 inside_project() {
   local real
@@ -30293,6 +30342,7 @@ import org.springframework.web.context.WebApplicationContext;
 public final class RiskProbes {
     static final String MAP = "gauntlet.risk.map";
     static final String REPORT = "gauntlet.risk.probe.report";
+    static final String RUN = "gauntlet.risk.run";
 
     private RiskProbes() {
     }
@@ -30343,8 +30393,11 @@ public final class RiskProbes {
         }
         report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
         if ("all".equals(map.get("scope"))) {
-            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head") + " module="
-                    + map.get("module"));
+            // the id of the Gradle run (risks.gradle): risk_map.py --baseline takes this report only with the debt of
+            // riskCensus of the same run
+            String run = System.getProperty(RUN, "");
+            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head")
+                    + (run.isBlank() ? "" : " run=" + run) + " module=" + map.get("module"));
         }
         if (report.failed()) {
             throw new AssertionError(report.headline(where) + " - " + Path.of(property(REPORT)).resolve("probes.txt"));
@@ -43692,8 +43745,12 @@ def stage(args):
         print(line)
     if plan["gone"]:
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
+        kit_files = set(files(new))
         for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
+            found = referrers(project, rel, kit_files)
+            if found:
+                print(f"    referred to in {', '.join(found)}")
     for line in notes:
         print(line)
     apply_cmd = (
@@ -43709,6 +43766,18 @@ def stage(args):
         return 1
     print(f"Staged in {stage_dir}; the project was not changed. Next: {apply_cmd}")
     return 0
+
+
+def referrers(project, rel, kit_files):
+    """The project's files outside gauntlet/ that name rel (git grep, untracked files too), the kit's own files left
+    out: what still reads a file the new kit no longer has - a module's CLAUDE.md, the frozen files of other agent
+    tools of 4.x (AGENTS.md, .codex/, .grok/). Outside a git repository: nothing to tell."""
+    proc = subprocess.run(["git", "-C", project, "grep", "-l", "-z", "--untracked", "-F", "-e", rel, "--", ".",
+                           ":(exclude)gauntlet/"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if proc.returncode not in (0, 1):
+        return []
+    names = [n.decode("utf-8", "surrogateescape") for n in proc.stdout.split(b"\0") if n]
+    return sorted(n for n in names if n not in kit_files)
 
 
 def apply(args):
@@ -52310,7 +52379,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     rows, stale = apply_baseline(rows, baseline or [], shown)
     if args.all:
         checked_classes = sorted(set(census) - {o["class"] for o in off}, key=CLASS_ORDER.get)
-        write_debt(debt_path(args, project), project, rows, checked_classes)
+        write_debt(debt_path(args, project), project, rows, checked_classes, args.run)
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
     note = "" if baseline is None else (f"\nБазовый список `{shown}`: записей — {len(baseline)}, открытых триггеров карты "
                                         f"в нём — {debt}, закрыто или нет в коде — {len(stale)}.\n")
@@ -52380,7 +52449,9 @@ BASELINE_HEADER = """\
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline-prune drops them
 # and --baseline writes the list anew.
 """
-DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(.*)")
+# 5.2.2: run= is the id of the Gradle run that wrote it (risks.gradle): the debt of riskCensus and the report of
+# riskProbes are one run's only with the same id
+DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+)(?: run=(\S+))? module=(.*)")
 # the second line of the debt riskCensus leaves: the classes checked in that run over all the code
 DEBT_CLASSES = re.compile(r"# classes=(.*)")
 # comment lines of riskProbes debt naming excluded routes / handlers or a skipped HandlerProbe
@@ -52479,9 +52550,10 @@ def debt_path(args, project):
     return os.path.join(project.dir, "build", "gauntlet", "risk", DEBT)
 
 
-def write_debt(path, project, rows, classes=None):
-    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune."""
-    lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
+def write_debt(path, project, rows, classes=None, run=None):
+    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune;
+    run - the id of the Gradle run (--run)."""
+    lines = [f"# riskCensus scope=all head={head_of(project)}{f' run={run}' if run else ''} module={project.module}"]
     if classes is not None:
         lines.append(f"# classes={','.join(sorted(classes, key=CLASS_ORDER.get))}")
     lines += [entry_line("trigger", (t["class"], t["path"], t["text"])) for t, verdict, _ in rows
@@ -52495,7 +52567,7 @@ def read_debt(path, project, head):
     with open(path, encoding="utf-8") as f:
         first = (f.readline() or "").rstrip("\r\n")
     m = DEBT_HEADER.fullmatch(first)
-    if not m or m.group(2) != "all" or m.group(4) != project.module:
+    if not m or m.group(2) != "all" or m.group(5) != project.module:
         raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
     if m.group(3) != head:
         raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
@@ -52506,6 +52578,12 @@ def debt_gate(path):
     """The gate that wrote a debt file, riskCensus or riskProbes: its first line, which read_debt checked."""
     with open(path, encoding="utf-8") as f:
         return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(1)
+
+
+def debt_run(path):
+    """The id of the Gradle run that wrote a debt file (None: the file names none)."""
+    with open(path, encoding="utf-8") as f:
+        return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(4)
 
 
 def debt_classes(path, shown):
@@ -52612,9 +52690,33 @@ def owner_debt(args, project, head, effect):
     return entries, gates, (None if missing_classes else saved_classes), missing_classes, excluded_units, handler_skipped
 
 
+PROBE_BASE_HINT = ("read the output of riskProbes: \"riskProbes: the probe test failed before the probe\" - set "
+                   "risk.probe.base in gauntlet/config/risks.properties to the Spring Boot base test class or test "
+                   "annotation of the project's tests, or (the owner's decision) risk.probes=off with "
+                   "risk.probes.reason=<why>; then " + RUN_ALL + " again (gauntlet/INSTALL.md)")
+
+
+def same_run_probes(args, project):
+    """5.2.2: --baseline takes riskProbes of the same Gradle run as riskCensus: its report over all the code, or the
+    kit's skip of the probe. Without one - the probe test failed before the probe, or riskProbes was left out - the
+    list would lose the debt of the endpoints without a word."""
+    if args.debt:
+        return
+    risk = os.path.join(project.dir, "build", "gauntlet", "risk")
+    census, probes = os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)
+    shown = os.path.relpath(probes, project.root).replace(os.sep, "/")
+    if not os.path.isfile(probes):
+        raise UsageError(f"{shown}: no report of riskProbes over all the code - {PROBE_BASE_HINT}")
+    if os.path.isfile(census) and DEBT_HEADER.fullmatch((open(probes, encoding="utf-8").readline() or "").rstrip(
+            "\r\n")) and debt_run(probes) != debt_run(census):
+        raise UsageError(f"{shown}: of another Gradle run than the debt of riskCensus (a report or a skip left by an "
+                         f"earlier run) - {RUN_ALL} first")
+
+
 def run_baseline(args, project):
     """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
     head = head_of(project)
+    same_run_probes(args, project)
     entries, _, _, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
     lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
                    key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
@@ -52955,6 +53057,8 @@ def main(argv=None):
                     "the run over all the code at HEAD closed or no longer has; it adds none")
     ap.add_argument("--debt", action="append", help="--baseline, --baseline-prune: a debt file of riskCensus or "
                     "riskProbes (repeatable; default: both of build/gauntlet/risk)")
+    ap.add_argument("--run", help="--census: the id of the Gradle run, written into the debt of a run over all the code "
+                    "(risks.gradle)")
     args = ap.parse_args(argv)
     try:
         return run(args)
@@ -52978,6 +53082,8 @@ def run(args):
                          "--baseline, --all, --base, --census and --metric")
     if args.debt and not (args.baseline or args.baseline_prune):
         raise UsageError("--debt goes with --baseline or --baseline-prune")
+    if args.run and not args.census:
+        raise UsageError("--run goes with --census")
     if args.baseline:
         return run_baseline(args, writes_under_build(args, Project(args.module)))
     if args.baseline_prune:

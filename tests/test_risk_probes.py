@@ -1026,7 +1026,10 @@ class ProbesOfAService(GradleCase):
         r = self.over_all_the_code(False)
         self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
         head = self.git("rev-parse", "HEAD").strip()
-        self.assertEqual(kit.read(debt), f"# riskProbes scope=all head={head} module=\n# riskProbes skipped - {reason}\n")
+        # 5.2.2: the header names the Gradle run that wrote it (risk_map.py --baseline takes the probe only from the
+        # run of the census)
+        self.assertRegex(kit.read(debt), rf"\A# riskProbes scope=all head={head} run=[0-9a-f-]{{36}} module=\n"
+                                         rf"# riskProbes skipped - {re.escape(reason)}\n\Z")
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(debt), "probes.md")))
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
         self.assertEqual(owner.code, 0, owner.out)

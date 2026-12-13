@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84989 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84951 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (42913 байт)
@@ -33479,7 +33479,9 @@ public class IntegrityCheck {
      * A block that configures a packaging/doc task. Inside {@code each}/{@code forEach} the task is only the
      * closure's argument; everywhere else it is also what a bare {@code enabled = false} addresses.
      */
-    record Chosen(int owner, Set<String> names) { }
+    record Chosen(int owner, Set<String> names) {
+        boolean gate() { return names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
+    }
 
     record Block(boolean each, String parameter, boolean ownParameters) {
     }
@@ -33550,14 +33552,13 @@ public class IntegrityCheck {
      */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
-    /** 5.2.2: name == 'x', 'x' == it.name - groups 1, 3 or 6, 5 (receiver, literal). */
+    /** 5.2.2: name == 'x' (1, 3), 'x' == it.name (6, 5). */
     static final String OWN_NAME = "(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))";
     static final Pattern NAME_EQUALS = Pattern.compile("(?<![\\w$.])" + OWN_NAME + "\\s*==\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
             + "|([\"'])([A-Za-z_$][\\w$]*)\\4\\s*==\\s*" + OWN_NAME + "(?![\\w$(])");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
-    /** tasks.withType(T), tasks.configureEach, tasks.matching { }: several tasks. */
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
-            + "|each|forEach|matching)(?![\\w$])|$)|^withType(?![\\w$])");
+            + "|each|forEach|matching)(?![\\w$])|$)");
     /** A loop variable or a catch parameter called name: {@code for (name in [...])} declares a name, it tests none. */
     static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
             + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
@@ -34099,8 +34100,7 @@ public class IntegrityCheck {
         Block testBlock(int brace) {
             Chosen chosen = chosen(brace);
             if (chosen != null) {
-                return chosen.names().stream().anyMatch(n -> GATE_TEST.matcher(n).matches())
-                        ? block(chosen.owner(), chain -> true) : null;
+                return chosen.gate() ? block(chosen.owner(), chain -> true) : null;
             }
             int owner = ownBrace(brace);
             return owner < 0 ? null : block(owner, chain -> namesGateTest(chain, OWN_TASK) && !namesOtherTest(chain, owner)
@@ -34135,7 +34135,7 @@ public class IntegrityCheck {
             }
             Chosen chosen = chosen(enclosingBrace(at));
             if (chosen != null) {
-                return chosen.names().stream().noneMatch(n -> GATE_TEST.matcher(n).matches());
+                return !chosen.gate();
             }
             int owner = ownBrace(enclosingBrace(at));
             return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
@@ -34185,7 +34185,7 @@ public class IntegrityCheck {
             return false;
         }
 
-        /** 5.2.2: names choosing tasks of a block of several: if (name == 'x'), matching { it.name == 'x' }. */
+        /** 5.2.2: names that choose tasks in a block of several (contract 14.3). */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
             int owner = outward(brace, controls);
@@ -34198,12 +34198,13 @@ public class IntegrityCheck {
             }
             Matcher m = MATCHING.matcher(code).region(chainStart(owner), owner);
             while (m.find()) {
-                names.addAll(literal.get(m.start()) ? Set.of() : comparedNames(m.end(), owner, parameterOf(m.end() - 1)));
+                names.addAll(literal.get(m.start()) ? Set.of()
+                        : comparedNames(m.end(), code.indexOf('}', m.end()), parameterOf(m.end() - 1)));
             }
             return names.isEmpty() ? null : new Chosen(owner, names);
         }
 
-        /** Out from brace past controls (collected) and inner blocks: the block they sit in. */
+        /** Out past controls (collected) and inner blocks. */
         int outward(int brace, List<Integer> controls) {
             int owner = brace;
             for (; owner >= 0; owner = enclosingBrace(owner)) {
@@ -34222,14 +34223,18 @@ public class IntegrityCheck {
             return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null;
         }
 
-        /** Literals compared with the task's own name: bare, it, delegate/this or the parameter - not project.name. */
+        /** Names a condition of name == 'x' alone (||) compares the task's name with. */
         Set<String> comparedNames(int from, int to, String parameter) {
             Set<String> names = new TreeSet<>();
-            Matcher m = NAME_EQUALS.matcher(code).region(from, Math.max(from, to));
+            Matcher m = NAME_EQUALS.matcher(code.substring(from, Math.max(from, to)));
+            if (!m.replaceAll("").replaceAll("^\\s*(if|\\w+\\s*->)|[\\s()|]", "").isEmpty()) {
+                return names;
+            }
+            m.reset();
             while (m.find()) {
                 boolean first = m.group(3) != null;
                 String receiver = first ? m.group(1) : m.group(6);
-                if (!literal.get(m.start()) && (first || !literal.get(m.end() - 1)) && (receiver == null
+                if (!literal.get(from + m.start()) && (first || !literal.get(from + m.end() - 1)) && (receiver == null
                         || List.of("it", lang == Lang.KOTLIN ? "this" : "delegate").contains(receiver)
                         || receiver.equals(parameter))) {
                     names.add(first ? m.group(3) : m.group(5));

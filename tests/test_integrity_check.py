@@ -155,6 +155,14 @@ class Rules(IntegrityCase):
                 with self.subTest(task=task, form=what):
                     self.file("build.gradle", APPLY + line + "\n")
                     self.assertEqual(sorted(self.rules()), sorted(rules))
+        # a negation or another condition chooses nothing this reading sees (Codex on PR #39): every task but jar is
+        # switched off here - B1 as without the choice
+        for line in ("tasks.configureEach { if (!(name == 'jar')) { enabled = false } }",
+                     "tasks.matching { !(it.name == 'jar') }.configureEach { enabled false }",
+                     "tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { } else { enabled = false } }"):
+            with self.subTest(negated=line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), ["B1"])
         # another task by the same forms is none of the gauntlet's: jar, and a Test task of the project
         for line in ("tasks.matching { it.name == 'jar' }.configureEach { enabled false }",
                      "tasks.configureEach { if (name == 'jar') { enabled = false } }",

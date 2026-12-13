@@ -243,6 +243,26 @@ class TheOwnerWritesTheList(BaselineCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn(f"risk_map: riskProbes skipped over all the code at this HEAD - {NO_APPLICATION}", r.stdout)
 
+    def test_5_2_2_r4_the_probe_of_the_same_run_is_checked_with_debt_files_given_too(self):
+        # contract 14.6 (Astra 9 on PR #39): --debt switched the check off - the census's debt alone, or a skip of
+        # another run, wrote the list (1285d9b: exit 0, "3 triggers of riskCensus, 0 of riskProbes")
+        head = self.repo.git("rev-parse", "HEAD")
+        self.census_all()
+        r = self.baseline("--debt", self.debt, probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("no report of riskProbes over all the code - read the output of riskProbes", r.stdout)
+        census = kit.read(self.debt)
+        kit.write(self.debt, census.replace(f"head={head} module=", f"head={head} run=run-2 module=", 1))
+        skip = os.path.join(self.tmp.name, "probe-skip.txt")
+        for run, code in (("run-1", 2), ("run-2", 0)):
+            with self.subTest(run=run):
+                kit.write(skip, f"# riskProbes scope=all head={head} run={run} module=\n"
+                                f"# riskProbes skipped - no @SpringBootApplication class in src/main/java\n")
+                r = self.baseline("--debt", self.debt, "--debt", skip, probes=False)
+                self.assertEqual(r.returncode, code, r.stdout)
+                if code:
+                    self.assertIn("of another Gradle run than the debt of riskCensus", r.stdout)
+
     def test_5_2_2_the_census_writes_the_id_of_its_gradle_run_into_the_debt(self):
         head = self.repo.git("rev-parse", "HEAD")
         r, _ = self.repo.map("--census", "--all", "--run", "run-7", "--report", self.report, "--waivers", self.waivers)

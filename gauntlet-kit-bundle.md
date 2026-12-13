@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (173740 байт)
+- `gauntlet/tools/risk_map.py` (174366 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -53176,27 +53176,35 @@ PROBE_BASE_HINT = ("read the output of riskProbes: \"riskProbes: the probe test 
                    "risk.probes.reason=<why>; then " + RUN_ALL + " again (gauntlet/INSTALL.md)")
 
 
-def same_run_probes(args, project):
+def same_run_probes(args, project, head):
     """5.2.2: --baseline takes riskProbes of the same Gradle run as riskCensus: its report over all the code, or the
     kit's skip of the probe. Without one - the probe test failed before the probe, or riskProbes was left out - the
-    list would lose the debt of the endpoints without a word."""
-    if args.debt:
-        return
+    list would lose the debt of the endpoints without a word. The headers of every debt file chosen decide, given with
+    --debt or not (contract 14.6): one run (run=), one HEAD and one module for the census and the probe."""
     risk = os.path.join(project.dir, "build", "gauntlet", "risk")
-    census, probes = os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)
-    shown = os.path.relpath(probes, project.root).replace(os.sep, "/")
-    if not os.path.isfile(probes):
+    files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
+    headers = []
+    for path in files:
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                match = DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n"))
+            if match:
+                headers.append((os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/"), match))
+    probes = [shown for shown, m in headers if m.group(1) == "riskProbes"]
+    if not probes:
+        shown = "--debt" if args.debt else os.path.relpath(files[1], project.root).replace(os.sep, "/")
         raise UsageError(f"{shown}: no report of riskProbes over all the code - {PROBE_BASE_HINT}")
-    if os.path.isfile(census) and DEBT_HEADER.fullmatch((open(probes, encoding="utf-8").readline() or "").rstrip(
-            "\r\n")) and debt_run(probes) != debt_run(census):
-        raise UsageError(f"{shown}: of another Gradle run than the debt of riskCensus (a report or a skip left by an "
+    if any(m.group(3) != head for _, m in headers):
+        return                                  # read_debt names the file written at another HEAD
+    if len({(m.group(4), m.group(5)) for _, m in headers}) > 1:
+        raise UsageError(f"{probes[0]}: of another Gradle run than the debt of riskCensus (a report or a skip left by an "
                          f"earlier run) - {RUN_ALL} first")
 
 
 def run_baseline(args, project):
     """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
     head = head_of(project)
-    same_run_probes(args, project)
+    same_run_probes(args, project, head)
     entries, _, _, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
     lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
                    key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))

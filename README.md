@@ -196,7 +196,8 @@
   успешной `gauntlet parity` на голове; сборка без обработчиков Spring MVC пропускает `riskProbes` со строкой набора;
   `--baseline` берёт пробу только из прогона Gradle переписи; `install.sh` дописывает в `CODEOWNERS` проектные пути
   `HUMAN_OWNED`, `kit_update.py --stage` называет ссылки на выбывшие файлы; самопроверка принимает `<каталог>/**` для
-  входа-каталога в фильтре `paths`.
+  входа-каталога в фильтре `paths`; `ci_status.py` засчитывает PR только его прогоны (метка `run-name` с номером прогона,
+  `external_id` у `gauntlet kit unchanged`) и находит репозиторий без GraphQL.
 - **5.2.1 (2026-12-11)** — CI в бесплатных лимитах GitHub Actions и правки по замеру `exp4b` (контракт
   `docs/drafts/kit-5.2.1/contract.md`, редакция 7, решения владельца 11.1–11.5 и 13.6; 114 файлов в манифесте):
   добавлен `gauntlet/tools/ci_status.py --pr <n>` (Python 3.9+, stdlib, `gh api`, UTF-8 с `surrogateescape` при

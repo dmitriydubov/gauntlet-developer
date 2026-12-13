@@ -65,15 +65,32 @@ medsi-integration#27).
   путей GitHub сравнивает шаблон с файлами, и голое имя каталога не совпадает ни с одним файлом в нём (2 FAIL в
   rvl-online, 1 — в medsi). Стало: для входа-каталога (`acceptance.features` каждой сборки или каталог на диске)
   требуется `<каталог>/**` после шаблонов `'!'`; голое имя — FAIL с подсказкой `<каталог>/**`; для файлов — как в 5.2.1.
+- **`ci_status.py`: прогоны своего PR (`gauntlet/tools/ci_status.py`, `.github/workflows/gauntlet.yml`,
+  `.github/workflows/gauntlet-kit.yml`, `gauntlet/REFERENCE.md`; п. 2, раздел 4, редакции 2 и 3).** Было: прогоны
+  головы PR группировались по паре (workflow, событие), и последний завершённый вытеснял прежние: успешный прогон
+  второго PR из той же ветки в другую базу делал красный первый PR `passed` (код 0); прогон `gauntlet kit` на `edited`
+  с заданием `kit files`, пропущенным условием, вытеснял прежний, и `gauntlet kit unchanged` пропадала (`failed`, код
+  1); без `--repo` скрипт звал `gh repo view` (GraphQL), а в облачной сессии Claude Code GraphQL закрыт (код 2).
+  Стало: `gauntlet.yml` и `gauntlet-kit.yml` задают `run-name` с меткой `#<PR> <база> (<run_id>): <заголовок>`, и
+  прогон засчитывается PR, только если метка называет этот PR и базу, а `run_id` в ней равен номеру самого прогона;
+  прогон без метки (workflow 5.2.1) — только если у ветки ровно один PR (`pulls?head=<owner>:<ветка>&state=all`) и он
+  не из форка; `gauntlet-kit.yml` ставит проверке `gauntlet kit unchanged` `external_id`
+  `gauntlet-kit #<PR> <база> (<run_id>)`, и проверка засчитывается по прогону, который он называет (прогон есть, он на
+  этом SHA, это `gauntlet-kit.yml`, его метка — тот же PR и база); проверка без `external_id` — только если помеченных
+  проверок PR нет, у ветки один PR и он не из форка; принадлежность не подтвердить — `pending` с причиной. Прогон, где
+  задание с обязательной проверкой пропущено условием, не вытесняет прежний прогон того же PR и SHA, в котором оно
+  выполнялось. Workflow узнаётся по `path`. Репозиторий — `--repo`, `GH_REPO`, адрес `origin` (`https://github.com/o/r`,
+  `git@github.com:o/r`, адрес прокси `http://…/git/o/r`), затем `gh repo view`; ошибка — с подсказкой `--repo`, код 2.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
-| `.github/workflows/gauntlet.yml` | 54046 | 55282 |
+| `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
+| `.github/workflows/gauntlet.yml` | 54046 | 55843 |
 | `gauntlet/INSTALL.md` | 42197 | 44791 |
 | `gauntlet/README.md` | 221946 | 222660 |
-| `gauntlet/REFERENCE.md` | 85765 | 86009 |
+| `gauntlet/REFERENCE.md` | 85765 | 86898 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29176 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 120365 |
@@ -82,6 +99,7 @@ medsi-integration#27).
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23772 |
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 81217 |
+| `gauntlet/tools/ci_status.py` | 24334 | 39695 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35332 |
 | `gauntlet/tools/risk_map.py` | 165310 | 171091 |
 

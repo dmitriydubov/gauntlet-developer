@@ -101,17 +101,23 @@ class CiStatusTests(unittest.TestCase):
         bin_dir = write_gh_stub(self.tmp.name, routes, fail_on=fail_on)
         env = dict(os.environ)
         env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+        env.pop("GH_REPO", None)
         cmd = [sys.executable, "-I", self.script, "--pr", str(pr)]
         if repo is not None:
             cmd += ["--repo", repo]
         cmd += list(extra)
-        return kit.run(cmd, env=env)
+        # without --repo, 5.2.2 reads GH_REPO and the origin of the current directory before `gh repo view`: a
+        # directory outside any repository leaves `gh repo view`
+        return kit.run(cmd, env=env, cwd=None if repo is not None else self.tmp.name)
 
     @staticmethod
     def base_routes(sha="abcdef1234567890", check_runs=(), runs=(), annotations=None, jobs=None, repo="owner/repo", pr=7):
         routes = {
             "repo_view": repo,
-            f"repos/{repo}/pulls/{pr}": {"number": pr, "head": {"sha": sha}, "base": {"ref": "main"}},
+            f"repos/{repo}/pulls/{pr}": {"number": pr, "head": {"sha": sha, "ref": "feature", "repo": {
+                "full_name": repo, "owner": {"login": repo.split("/")[0]}}}, "base": {"ref": "main"}},
+            # 5.2.2: the PRs of the head branch - this one alone unless a case says otherwise
+            f"repos/{repo}/pulls?head={repo.split('/')[0]}:feature&state=all&per_page=100": [{"number": pr}],
             f"repos/{repo}/commits/{sha}/check-runs": {"total_count": len(check_runs), "check_runs": list(check_runs)},
             f"repos/{repo}/actions/runs?head_sha={sha}": {"total_count": len(runs), "workflow_runs": list(runs)},
         }
@@ -563,7 +569,7 @@ class CiStatusTests(unittest.TestCase):
         # (a) Merge conflict (`mergeable: false`) -> failed (1) with conflict reason even when gauntlet kit passed
         routes_conflict = self.base_routes(sha=sha, check_runs=kit_ok, runs=kit_run_ok)
         routes_conflict["repos/owner/repo/pulls/7"] = {
-            "number": 7, "head": {"sha": sha}, "base": {"ref": "main", "repo": {"default_branch": "main"}},
+            "number": 7, "head": {"sha": sha, "ref": "feature", "repo": {"full_name": "owner/repo", "owner": {"login": "owner"}}}, "base": {"ref": "main", "repo": {"default_branch": "main"}},
             "mergeable": False,
         }
         r_conf = self.run_cli(routes_conflict)
@@ -617,7 +623,7 @@ class CiStatusTests(unittest.TestCase):
         ]
         routes_rel = self.base_routes(sha=sha, check_runs=g_ok + kit_rel, runs=g_run_ok + kit_run_ok)
         routes_rel["repos/owner/repo/pulls/7"] = {
-            "number": 7, "head": {"sha": sha}, "base": {"ref": "release", "repo": {"default_branch": "main"}},
+            "number": 7, "head": {"sha": sha, "ref": "feature", "repo": {"full_name": "owner/repo", "owner": {"login": "owner"}}}, "base": {"ref": "release", "repo": {"default_branch": "main"}},
             "mergeable": True,
         }
         r_rel_ok = self.run_cli(routes_rel)
@@ -714,8 +720,10 @@ class CiStatusTests(unittest.TestCase):
         ]
         routes = self.base_routes(sha=sha_a, check_runs=checks_a, runs=runs_a)
         routes["repos/owner/repo/pulls/7"] = {"sequence": [
-            {"number": 7, "head": {"sha": sha_a}, "base": {"ref": "main", "repo": {"default_branch": "main"}}, "mergeable": True},
-            {"number": 7, "head": {"sha": sha_b}, "base": {"ref": "main", "repo": {"default_branch": "main"}}, "mergeable": True},
+            {"number": 7, "head": {"sha": sha_a, "ref": "feature", "repo": {"full_name": "owner/repo", "owner": {"login": "owner"}}}, "base": {"ref": "main", "repo": {"default_branch": "main"}},
+             "mergeable": True},
+            {"number": 7, "head": {"sha": sha_b, "ref": "feature", "repo": {"full_name": "owner/repo", "owner": {"login": "owner"}}}, "base": {"ref": "main", "repo": {"default_branch": "main"}},
+             "mergeable": True},
         ]}
         r = self.run_cli(routes)
         self.assertEqual(r.code, 4, r)
@@ -726,6 +734,274 @@ class CiStatusTests(unittest.TestCase):
         self.assertEqual(len(pr_indices), 2, order)
         self.assertEqual(pr_indices[0], 0, order)
         self.assertEqual(pr_indices[1], len(order) - 1, order)
+
+
+    # ------------------------------------------------------------------------------------------- 5.2.2, contract 4
+
+    SHA = "abcdef1234567890"
+
+    @staticmethod
+    def pr_doc(number, base, state="open", head_repo="owner/repo", ref="feature"):
+        return {"number": number, "state": state, "head": {"sha": CiStatusTests.SHA, "ref": ref,
+                                                         "repo": {"full_name": head_repo,
+                                                                  "owner": {"login": head_repo.split("/")[0]}}},
+                "base": {"ref": base, "repo": {"default_branch": "main"}}, "mergeable": True}
+
+    @staticmethod
+    def wf_run(rid, workflow, event, conclusion, pr=None, base=None, title="feature work", status="completed"):
+        """A workflow run on the head commit; with pr and base its run-name mark `#<pr> <base> (<id>): <title>`."""
+        path = {"gauntlet": ".github/workflows/gauntlet.yml", "gauntlet kit": ".github/workflows/gauntlet-kit.yml"}[workflow]
+        name = f"#{pr} {base} ({rid}): {title}" if pr is not None else workflow
+        return {"id": rid, "workflow_id": 1 if workflow == "gauntlet" else 2, "name": name, "display_title": name,
+                "path": path, "event": event, "status": status, "conclusion": conclusion,
+                "check_suite_id": rid * 10, "head_branch": "feature",
+                "head_repository": {"full_name": "owner/repo"}, "pull_requests": []}
+
+    @staticmethod
+    def job(cid, name, rid, conclusion):
+        return {"id": cid, "name": name, "status": "completed", "conclusion": conclusion,
+                "app": {"slug": "github-actions"}, "check_suite": {"id": rid * 10},
+                "details_url": f"https://github.com/owner/repo/actions/runs/{rid}/job/{cid}",
+                "output": {"annotations_count": 0}}
+
+    @staticmethod
+    def kit_check(cid, conclusion, base="main", rid=None, pr=None, suite=1):
+        """`gauntlet kit unchanged[ (<base>)]` as gauntlet-kit.yml creates it through the API: its details_url is the
+        check itself, it lands in the first check suite of the commit (the bench, PR 7 and 8), and 5.2.2 marks it in
+        external_id."""
+        name = "gauntlet kit unchanged" if base == "main" else f"gauntlet kit unchanged ({base})"
+        check = {"id": cid, "name": name, "status": "completed", "conclusion": conclusion,
+                 "app": {"slug": "github-actions"}, "check_suite": {"id": suite},
+                 "details_url": f"https://github.com/owner/repo/runs/{cid}", "output": {"annotations_count": 0}}
+        if rid is not None:
+            check["external_id"] = f"gauntlet-kit #{pr} {base} ({rid})"
+        return check
+
+    def routes_522(self, pr, branch_prs, checks, runs):
+        routes = self.base_routes(sha=self.SHA, check_runs=checks, runs=runs, pr=pr["number"])
+        routes[f"repos/owner/repo/pulls/{pr['number']}"] = pr
+        owner = pr["head"]["repo"]["owner"]["login"]
+        routes[f"repos/owner/repo/pulls?head={owner}:feature&state=all&per_page=100"] = branch_prs
+        return routes
+
+    def two_prs(self, second_state="open"):
+        """PR 7 into main and PR 8 into release, from one branch: one head commit."""
+        return self.pr_doc(7, "main"), [self.pr_doc(7, "main"), self.pr_doc(8, "release", state=second_state)]
+
+    def test_5_2_2_a_later_green_run_of_another_pr_of_the_same_head_does_not_hide_the_red_one(self):
+        # Astra on rvl-online#359, medsi-integration#27, medius#89: 5.2.1 keyed the runs by (workflow, event), and the
+        # green run of PR 8 into release superseded the red one of PR 7 into main - `passed`, exit 0
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                self.wf_run(200, "gauntlet", "pull_request", "success", pr=8, base="release"),
+                self.wf_run(201, "gauntlet kit", "pull_request_target", "success", pr=8, base="release")]
+        checks = [self.job(1001, "gauntlet", 100, "failure"), self.job(1002, "kit files", 101, "success"),
+                  self.kit_check(1003, "success", rid=101, pr=7),
+                  self.job(2001, "gauntlet", 200, "success"), self.job(2002, "kit files", 201, "success"),
+                  self.kit_check(2003, "success", base="release", rid=201, pr=8)]
+        for second in ("open", "closed"):
+            with self.subTest(second_pr=second):
+                pr, branch_prs = self.two_prs(second)
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertEqual(r.code, 1, r)
+                self.assertIn("gauntlet: failed", r.out)
+                self.assertIn("ci_status: failed", r.out)
+                self.assertIn("runs of another PR or head on this commit, left out: 200, 201", r.out)
+        # PR 8 itself: green on its own runs
+        pr8 = self.pr_doc(8, "release")
+        r = self.run_cli(self.routes_522(pr8, [self.pr_doc(7, "main"), pr8], checks, runs), pr="8")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("gauntlet kit unchanged (release): passed", r.out)
+
+    def test_5_2_2_runs_without_a_mark_of_a_branch_with_two_prs_are_pending(self):
+        # the workflows of 5.2.1 put no mark: with two PRs of the branch a run proves nothing - pending, never passed
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success")]
+        checks = [self.job(1001, "gauntlet", 100, "success"), self.job(1002, "kit files", 101, "success"),
+                  self.kit_check(1003, "success")]
+        pr, branch_prs = self.two_prs()
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("принадлежность PR не подтверждена: у ветки feature 2 PR, прогон 100 без метки", r.out)
+        self.assertIn("ci_status: pending", r.out)
+        # the branch has one PR: its runs are its own without a mark (the update PR to 5.2.2 carries none yet)
+        r = self.run_cli(self.routes_522(pr, [pr], checks, runs))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("ci_status: passed", r.out)
+
+    def test_5_2_2_a_closed_pr_into_the_same_base_leaves_an_unmarked_check_of_the_same_name_pending(self):
+        # coordinator, edition 2: the name of the check carries the base, not the PR - a closed PR 6 of the same branch
+        # into main left its own `gauntlet kit unchanged` on the commit
+        pr = self.pr_doc(7, "main")
+        runs = [self.wf_run(90, "gauntlet kit", "pull_request_target", "failure"),
+                self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success")]
+        checks = [self.job(901, "kit files", 90, "failure"), self.kit_check(903, "failure"),
+                  self.job(1001, "gauntlet", 100, "success"), self.job(1002, "kit files", 101, "success"),
+                  self.kit_check(1003, "success")]
+        r = self.run_cli(self.routes_522(pr, [self.pr_doc(6, "main", state="closed"), pr], checks, runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("gauntlet kit unchanged: pending", r.out)
+        self.assertNotIn("ci_status: passed", r.out)
+        self.assertNotIn("ci_status: failed", r.out)
+
+    def test_5_2_2_a_pr_title_that_looks_like_a_mark_is_no_mark(self):
+        # a mark counts only with the run's own id: PR 8 titled "#7 main (1): ..." does not hand its run to PR 7
+        pr, branch_prs = self.two_prs()
+        forged = self.wf_run(200, "gauntlet", "pull_request", "success")
+        forged["name"] = forged["display_title"] = "#7 main (1): forged"
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "failure", pr=7, base="main"), forged,
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1001, "gauntlet", 100, "failure"), self.job(2001, "gauntlet", 200, "success"),
+                  self.job(1002, "kit files", 101, "success"), self.kit_check(1003, "success", rid=101, pr=7)]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("ci_status: failed", r.out)
+        # the forged run with the right id is still a run of PR 8 if its mark names PR 8 - and of nobody's otherwise
+        forged["name"] = forged["display_title"] = "#7 main (200): forged"
+        runs = [forged, self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(2001, "gauntlet", 200, "success"), self.job(1002, "kit files", 101, "success"),
+                  self.kit_check(1003, "success", rid=101, pr=7)]
+        # (a run of PR 7 whose workflow file PR 8 changed would be red on gauntlet kit unchanged first)
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 0, r)
+
+    def test_5_2_2_an_edited_run_that_skipped_kit_files_keeps_the_verdict_of_the_run_before_it(self):
+        # Astra on medius#89: the run of `edited` (title or body, no base change) skips `kit files` by its condition;
+        # 5.2.1 let it supersede the run that created the check, and `gauntlet kit unchanged` was missing - failed
+        pr = self.pr_doc(7, "main")
+        gauntlet = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main")]
+        for extra_job in (False, True):
+            with self.subTest(another_job_ran=extra_job):
+                edited = self.wf_run(102, "gauntlet kit", "pull_request_target", "success" if extra_job else "skipped",
+                                  pr=7, base="main")
+                runs = gauntlet + [self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                                   edited]
+                checks = [self.job(1001, "gauntlet", 100, "success"), self.job(1012, "kit files", 101, "success"),
+                          self.kit_check(1013, "success", rid=101, pr=7), self.job(1022, "kit files", 102, "skipped")]
+                if extra_job:       # the job decides, not the run: a second job of the workflow that ran
+                    checks.append(self.job(1023, "notes", 102, "success"))
+                r = self.run_cli(self.routes_522(pr, [pr], checks, runs))
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("gauntlet kit unchanged: passed", r.out)
+                self.assertIn("ci_status: passed", r.out)
+
+    def test_5_2_2_a_marked_check_of_the_pr_decides_over_an_unmarked_one(self):
+        # coordinator, edition 3: an old `gauntlet kit unchanged` of gauntlet-kit.yml 5.2.1 (no mark, red) and the new
+        # marked one of this PR (green) on one commit - the marked one decides
+        pr = self.pr_doc(7, "main")
+        runs = [self.wf_run(90, "gauntlet kit", "pull_request_target", "failure"),
+                self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.kit_check(903, "failure"), self.job(1001, "gauntlet", 100, "success"),
+                  self.job(1002, "kit files", 101, "success"), self.kit_check(1003, "success", rid=101, pr=7)]
+        r = self.run_cli(self.routes_522(pr, [pr], checks, runs))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("gauntlet kit unchanged: passed", r.out)
+        self.assertNotIn("gauntlet kit unchanged: failed", r.out)
+        # a mark of this PR whose run is not on the commit, or is no run of gauntlet-kit.yml, counts for nothing
+        for rid in (777, 100):
+            with self.subTest(marked_run=rid):
+                checks = [self.job(1001, "gauntlet", 100, "success"), self.job(1002, "kit files", 101, "success"),
+                          self.kit_check(1003, "success", rid=rid, pr=7)]
+                r = self.run_cli(self.routes_522(pr, [pr], checks, runs[1:]))
+                self.assertNotEqual(r.code, 0, r)
+                self.assertNotIn("ci_status: passed", r.out)
+
+    def test_5_2_2_an_edited_run_after_a_run_that_did_not_start_keeps_not_started(self):
+        # Astra on medius#89, exactly: billing kept `kit files` from starting (not-started, exit 3); an edit of the
+        # description ran gauntlet-kit.yml again with `kit files` skipped, the skipped run superseded the one before it,
+        # and the missing `gauntlet kit unchanged` read as "not created" - failed, exit 1 (5.2.1)
+        pr = self.pr_doc(7, "main")
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "failure"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "failure"),
+                self.wf_run(102, "gauntlet kit", "pull_request_target", "skipped")]
+        checks = [self.job(1001, "gauntlet", 100, "failure"), self.job(1012, "kit files", 101, "failure"),
+                  self.job(1022, "kit files", 102, "skipped")]
+        for check in checks[:2]:
+            check["output"] = {"annotations_count": 1}
+        routes = self.routes_522(pr, [pr], checks, runs)
+        for cid in (1001, 1012):
+            routes[f"repos/owner/repo/check-runs/{cid}/annotations"] = [
+                {"path": ".github", "annotation_level": "failure", "message": REAL_BILLING_MSG}]
+            routes[f"repos/owner/repo/actions/jobs/{cid}"] = {"id": cid, "status": "completed", "conclusion": "failure",
+                                                              "steps": []}
+        r = self.run_cli(routes)
+        self.assertEqual(r.code, 3, r)
+        self.assertIn("kit files: not-started", r.out)
+        self.assertNotIn("не создана", r.out)
+        self.assertIn("ci_status: not-started", r.out)
+
+    def test_5_2_2_a_pr_from_a_fork_is_pending(self):
+        pr = self.pr_doc(7, "main", head_repo="someone/repo")
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        for run in runs:
+            run["head_repository"] = {"full_name": "someone/repo"}
+        checks = [self.job(1001, "gauntlet", 100, "success"), self.job(1002, "kit files", 101, "success"),
+                  self.kit_check(1003, "success", rid=101, pr=7)]
+        r = self.run_cli(self.routes_522(pr, [pr], checks, runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("PR из форка", r.out)
+        self.assertIn("ci_status: pending", r.out)
+
+    def test_5_2_2_the_kit_check_counts_by_its_external_id_not_by_its_check_suite(self):
+        # the bench (PR 7 and 8 of 5.2.2): a check created through the API lands in the first check suite of the
+        # commit - here the suite of PR 8's run 200 - and keeps external_id
+        pr, branch_prs = self.two_prs()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+                self.wf_run(200, "gauntlet kit", "pull_request_target", "success", pr=8, base="release")]
+        checks = [self.job(1001, "gauntlet", 100, "success"), self.job(1002, "kit files", 101, "failure"),
+                  self.kit_check(1003, "failure", rid=101, pr=7, suite=2000),
+                  self.job(2002, "kit files", 200, "success")]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet kit unchanged: failed", r.out)
+
+    def test_5_2_2_the_gauntlet_workflow_marks_its_pull_request_runs(self):
+        text = kit.read(os.path.join(kit.kit(), ".github", "workflows", "gauntlet.yml"))
+        self.assertIn("\nrun-name: \"${{ github.event_name == 'pull_request' && format('#{0} {1} ({2}): {3}', "
+                      "github.event.pull_request.number, github.event.pull_request.base.ref, github.run_id, "
+                      "github.event.pull_request.title) || '' }}\"\n", text)
+        mod = self.load_ci_status_module()
+        self.assertEqual(mod.MARK_RE.match("#12 release/1.x (49119289793): a title").groups(),
+                         ("12", "release/1.x", "49119289793"))
+        # the kit's workflows go by their path: run-name changes the name of a run
+        run = {"id": 5, "name": "#7 main (5): fix", "path": ".github/workflows/gauntlet.yml"}
+        self.assertTrue(mod.is_gauntlet_workflow(run))
+        self.assertFalse(mod.is_gauntlet_workflow({"id": 6, "name": "gauntlet"}))
+        self.assertEqual(mod.run_label(run), "gauntlet")
+
+    def test_5_2_2_the_repository_without_graphql(self):
+        # a Claude Code cloud session refuses GraphQL: `gh repo view` was the only way without --repo (exit 2)
+        mod = self.load_ci_status_module()
+        for url in ("https://github.com/owner/repo", "https://github.com/owner/repo.git",
+                    "git@github.com:owner/repo.git", "ssh://git@github.com/owner/repo",
+                    "http://local_proxy@127.0.0.1:41234/git/owner/repo"):
+            with self.subTest(url=url):
+                self.assertEqual(mod.repo_from_origin_url(url), "owner/repo")
+        self.assertIsNone(mod.repo_from_origin_url("https://gitlab.com/owner/repo"))
+        routes = self.base_routes()
+        del routes["repo_view"]                    # `gh repo view` fails: the stub has no answer
+        origin = os.path.join(self.tmp.name, "clone")
+        os.makedirs(origin)
+        kit.run(["git", "init", "-q", origin])
+        kit.run(["git", "-C", origin, "remote", "add", "origin", "http://local_proxy@127.0.0.1:41234/git/owner/repo"])
+        bin_dir = write_gh_stub(self.tmp.name, routes)
+        env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ.get("PATH", ""))
+        env.pop("GH_REPO", None)
+        r = kit.run([sys.executable, "-I", self.script, "--pr", "7"], env=env, cwd=origin)
+        self.assertNotIn("repo view failed", r.out)
+        self.assertIn("PR #7 (owner/repo @", r.out)
+        # GH_REPO before origin
+        r = kit.run([sys.executable, "-I", self.script, "--pr", "7"], env=dict(env, GH_REPO="owner/repo"),
+                    cwd=self.tmp.name)
+        self.assertIn("PR #7 (owner/repo @", r.out)
+        # nothing to go by: a line with the hint and exit 2
+        r = kit.run([sys.executable, "-I", self.script, "--pr", "7"], env=env, cwd=self.tmp.name)
+        self.assertEqual(r.code, 2, r)
+        self.assertIn("pass --repo <owner/repo>", r.out)
 
 
 if __name__ == "__main__":

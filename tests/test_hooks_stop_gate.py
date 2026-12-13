@@ -418,6 +418,31 @@ class VerifyRan(unittest.TestCase):
                 r = self.verify("gauntlet", output)
                 self.assertEqual(r.returncode, 0 if ran else 1, r.stdout)
 
+    def test_5_2_2_a_task_and_its_kit_line_go_by_the_project_path(self):
+        # contract 14.4 (Astra 6 on PR #39): both patterns kept only the name after the last ':', so the kit's line of
+        # :lib excused the NO-SOURCE of :api, and a task :lib ran stood for the one :api did not; 1285d9b: []
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
+        astra = "> Task :api:riskProbes NO-SOURCE\ngauntlet: :lib:riskProbes skipped by the kit - no handler\n"
+        self.assertEqual(gate.not_run(":api:riskProbes", astra, excluded=others), ["riskProbes"])
+        two = "> Task :api:riskProbes NO-SOURCE\n> Task :lib:riskProbes\n"
+        self.assertEqual(gate.not_run("riskProbes", two, excluded=others), [":api:riskProbes"])
+        # every project that printed a gate task runs every gate task in it
+        names = gate.gate_tasks("gauntletFast")
+        full = "".join(f"> Task :{p}:{n}\n" for p in ("api", "lib") for n in names)
+        self.assertEqual(gate.not_run("gauntletFast", full), [])
+        short = full.replace("> Task :lib:riskCensus\n", "")
+        self.assertEqual(gate.not_run("gauntletFast", short), [":lib:riskCensus"])
+        r = self.verify("gauntletFast", short + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :lib:riskCensus", r.stdout)
+        # one build at the root (path ":") and one module build stay as in 5.2.2
+        self.assertEqual(gate.not_run("riskProbes", "gauntlet: :riskProbes skipped by the kit - no handler\n"
+                                                    "> Task :riskProbes SKIPPED\n", excluded=others), [])
+        self.assertEqual(gate.not_run("riskProbes", "> Task :core:riskProbes NO-SOURCE\n", excluded=others),
+                         ["riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", "> Task :riskProbes\n", excluded=others), [])
+
     def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
         # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
         gate = kit.stop_gate()

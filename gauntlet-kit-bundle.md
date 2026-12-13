@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (222660 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (87192 байт)
+- `gauntlet/REFERENCE.md` (87677 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (81217 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84989 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (42913 байт)
@@ -4570,6 +4570,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
+- `integrityCheck` B1/B2 узнаёт задачу гейта и там, где её выбирает сравнение имени с литералом в блоке нескольких
+  задач (`tasks.withType(Test)`, `tasks.configureEach`, `tasks.matching { it.name == 'riskProbes' }`); имя из
+  переменной, регулярного выражения или `startsWith` он не разбирает — это видят перепись тестов и Stop.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33394,6 +33397,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33452,6 +33456,8 @@ public class IntegrityCheck {
      * A block that configures a packaging/doc task. Inside {@code each}/{@code forEach} the task is only the
      * closure's argument; everywhere else it is also what a bare {@code enabled = false} addresses.
      */
+    record Chosen(int owner, Set<String> names) { }
+
     record Block(boolean each, String parameter, boolean ownParameters) {
     }
 
@@ -33461,7 +33467,9 @@ public class IntegrityCheck {
     static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
     static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
-    static final Pattern DISABLED = Pattern.compile("\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false");
+    static final String OFF = "\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false"
+            + "|(?<![\\w$])enabled(?:\\s+|\\s*\\(\\s*)false(?![\\w$])";
+    static final Pattern DISABLED = Pattern.compile(OFF);
     /**
      * The end of a call chain that names tasks: {@code named("x")}, {@code getByName<T>("x")},
      * {@code register("x", T)} (groups 1 and 3: type and name) or {@code withType<T>()}, {@code withType(T)}
@@ -33519,6 +33527,14 @@ public class IntegrityCheck {
      */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
+    /** 5.2.2: name == 'x', 'x' == it.name - groups 1, 3 or 6, 5 (receiver, literal). */
+    static final String OWN_NAME = "(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))";
+    static final Pattern NAME_EQUALS = Pattern.compile("(?<![\\w$.])" + OWN_NAME + "\\s*==\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
+            + "|([\"'])([A-Za-z_$][\\w$]*)\\4\\s*==\\s*" + OWN_NAME + "(?![\\w$(])");
+    static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
+    /** tasks.withType(T), tasks.configureEach, tasks.matching { }: several tasks. */
+    static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
+            + "|each|forEach|matching)(?![\\w$])|$)|^withType(?![\\w$])");
     /** A loop variable or a catch parameter called name: {@code for (name in [...])} declares a name, it tests none. */
     static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
             + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
@@ -33597,7 +33613,7 @@ public class IntegrityCheck {
             rule("F1", Kind.FEATURE,
                     "^\\s*(?:@\\S+\\s+)*@(ignore|ignored|disabled|skip|skipped|wip|pending|manual)(?![\\w-])", true,
                     "tag commonly used to exclude a scenario"),
-            rule("B1", Kind.BUILD, "ignoreFailures|\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false|onlyIf\\s*[({]",
+            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]",
                     false, "build script switches a check off"),
             rule("B2", Kind.BUILD, "(?<![\\w$])(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags|Engines"
                     + "|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests|"
@@ -34058,6 +34074,11 @@ public class IntegrityCheck {
          * is looked through; any other block is the one the call belongs to.
          */
         Block testBlock(int brace) {
+            Chosen chosen = chosen(brace);
+            if (chosen != null) {
+                return chosen.names().stream().anyMatch(n -> GATE_TEST.matcher(n).matches())
+                        ? block(chosen.owner(), chain -> true) : null;
+            }
             int owner = ownBrace(brace);
             return owner < 0 ? null : block(owner, chain -> namesGateTest(chain, OWN_TASK) && !namesOtherTest(chain, owner)
                     || innerOfGateTest(chain, owner));
@@ -34089,6 +34110,10 @@ public class IntegrityCheck {
                     return false;                          // smokeTest.filter.includePatterns: not a block of its own
                 }
             }
+            Chosen chosen = chosen(enclosingBrace(at));
+            if (chosen != null) {
+                return chosen.names().stream().noneMatch(n -> GATE_TEST.matcher(n).matches());
+            }
             int owner = ownBrace(enclosingBrace(at));
             return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
         }
@@ -34100,15 +34125,7 @@ public class IntegrityCheck {
          */
         int ownBrace(int brace) {
             List<Integer> controls = new ArrayList<>();
-            int owner = brace;
-            for (; owner >= 0; owner = enclosingBrace(owner)) {
-                String chain = chain(chainStart(owner), owner);
-                if (CONTROL.matcher(chain).matches()) {
-                    controls.add(owner);
-                } else if (!TEST_INNER.matcher(chain).matches()) {
-                    break;
-                }
-            }
+            int owner = outward(brace, controls);
             Block several = controls.isEmpty() || owner < 0 ? null : block(owner, Source::severalTests);
             for (int control : controls) {
                 if (several != null && selectsTask(control, several)) {
@@ -34143,6 +34160,59 @@ public class IntegrityCheck {
                 }
             }
             return false;
+        }
+
+        /** 5.2.2: names choosing tasks of a block of several: if (name == 'x'), matching { it.name == 'x' }. */
+        Chosen chosen(int brace) {
+            List<Integer> controls = new ArrayList<>();
+            int owner = outward(brace, controls);
+            if (owner < 0 || !SEVERAL_TASKS.matcher(chain(chainStart(owner), owner)).find()) {
+                return null;
+            }
+            Set<String> names = new TreeSet<>();
+            for (int control : controls) {
+                names.addAll(comparedNames(chainStart(control), control, parameterOf(owner)));
+            }
+            Matcher m = MATCHING.matcher(code).region(chainStart(owner), owner);
+            while (m.find()) {
+                names.addAll(literal.get(m.start()) ? Set.of() : comparedNames(m.end(), owner, parameterOf(m.end() - 1)));
+            }
+            return names.isEmpty() ? null : new Chosen(owner, names);
+        }
+
+        /** Out from brace past controls (collected) and inner blocks: the block they sit in. */
+        int outward(int brace, List<Integer> controls) {
+            int owner = brace;
+            for (; owner >= 0; owner = enclosingBrace(owner)) {
+                String chain = chain(chainStart(owner), owner);
+                if (CONTROL.matcher(chain).matches()) {
+                    controls.add(owner);
+                } else if (!TEST_INNER.matcher(chain).matches()) {
+                    break;
+                }
+            }
+            return owner;
+        }
+
+        String parameterOf(int brace) {
+            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
+            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null;
+        }
+
+        /** Literals compared with the task's own name: bare, it, delegate/this or the parameter - not project.name. */
+        Set<String> comparedNames(int from, int to, String parameter) {
+            Set<String> names = new TreeSet<>();
+            Matcher m = NAME_EQUALS.matcher(code).region(from, Math.max(from, to));
+            while (m.find()) {
+                boolean first = m.group(3) != null;
+                String receiver = first ? m.group(1) : m.group(6);
+                if (!literal.get(m.start()) && (first || !literal.get(m.end() - 1)) && (receiver == null
+                        || List.of("it", lang == Lang.KOTLIN ? "this" : "delegate").contains(receiver)
+                        || receiver.equals(parameter))) {
+                    names.add(first ? m.group(3) : m.group(5));
+                }
+            }
+            return names;
         }
 
         /** True when the chain names several Test tasks: {@code tasks.withType(Test)} or the testTask of suites. */
@@ -34280,7 +34350,12 @@ public class IntegrityCheck {
             int brace = enclosingBrace(at);
             Block block = brace < 0 ? null : taskBlock(brace);
             if (block == null) {
-                return false;
+                Chosen chosen = brace < 0 ? null : chosen(brace);
+                block = chosen == null || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK))
+                        ? null : block(chosen.owner(), chain -> true);
+                if (block == null) {
+                    return false;
+                }
             }
             int end = back(at, true);
             char before = end == 0 ? ' ' : code.charAt(end - 1);
@@ -34338,10 +34413,8 @@ public class IntegrityCheck {
             if (!how.find() || !names.test(chain.substring(0, how.start()))) {
                 return null;
             }
-            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
             Matcher head = CLOSURE_HEAD.matcher(code).region(brace + 1, code.length());
-            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)),
-                    parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null,
+            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)), parameterOf(brace),
                     head.lookingAt() && isCode(brace + 1, head.end()));
         }
 

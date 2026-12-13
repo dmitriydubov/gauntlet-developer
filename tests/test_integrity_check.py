@@ -132,6 +132,38 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(sorted(self.rules()), sorted(rules))
 
+    def test_5_2_2_a_gate_task_chosen_by_its_name_in_a_block_of_several_is_still_a_gate_task(self):
+        # contract 14.3 (Astra 5 on PR #39): the name compared with a literal chooses the task in tasks.withType(...),
+        # tasks.configureEach and tasks.matching { } - a filter or a switch there is the same finding as on
+        # tasks.named('<task>'); 1285d9b reported none of these forms
+        for task in ("riskProbes", "test"):
+            cases = {
+                "withType, name == in a condition": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
+                                                     "{ include '**/Foo.class' } }", ["B2"]),
+                "matching on it.name": (f"tasks.matching {{ it.name == '{task}' }}.configureEach "
+                                        "{ include '**/Foo.class' }", ["B2"]),
+                "configureEach, the literal first, Groovy's enabled false": (
+                    f"tasks.configureEach {{ if ('{task}' == name) {{ enabled false }} }}", ["B1"]),
+                "configureEach, enabled = false": (
+                    f"tasks.configureEach {{ if (it.name == '{task}') {{ enabled = false }} }}", ["B1"]),
+                "matching, onlyIf": (f"tasks.matching {{ it.name == '{task}' }}.configureEach {{ onlyIf {{ false }} }}",
+                                     ["B1"]),
+                "withType, the tags of JUnit": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
+                                                "{ useJUnitPlatform { excludeTags 'slow' } } }", ["B2"]),
+            }
+            for what, (line, rules) in cases.items():
+                with self.subTest(task=task, form=what):
+                    self.file("build.gradle", APPLY + line + "\n")
+                    self.assertEqual(sorted(self.rules()), sorted(rules))
+        # another task by the same forms is none of the gauntlet's: jar, and a Test task of the project
+        for line in ("tasks.matching { it.name == 'jar' }.configureEach { enabled false }",
+                     "tasks.configureEach { if (name == 'jar') { enabled = false } }",
+                     "tasks.withType(Test).configureEach { if (name == 'integrationTest') { include '**/*IT.class' } }",
+                     "tasks.matching { it.name == 'integrationTest' }.configureEach { exclude '**/Slow*' }"):
+            with self.subTest(other=line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), [])
+
     def test_a_property_named_by_a_string_is_a_finding(self):
         # Groovy reaches a property through a string as well, so the build rules read strings too; a string that only
         # mentions the words is reported as well - the safe direction, the human allowlists it

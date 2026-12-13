@@ -3729,11 +3729,11 @@ final class Together {
     }
 }
 """
-PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
-            "junit.jupiter.execution.parallel.mode.default=concurrent\n"
-            "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
-            "junit.jupiter.execution.parallel.config.strategy=fixed\n"
-            "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
+JUPITER_PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
+                    "junit.jupiter.execution.parallel.mode.default=concurrent\n"
+                    "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
+                    "junit.jupiter.execution.parallel.config.strategy=fixed\n"
+                    "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
 
 
 class RiskCensus(GradleCase):
@@ -3836,7 +3836,7 @@ class RiskCensus(GradleCase):
         # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
         # credited to the classes they share - none here - even with the tags right; one class closes in sequence
         self.project()
-        self.file("src/test/resources/junit-platform.properties", PARALLEL)
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
         self.file(DOMAIN_TEST + "Together.java", TOGETHER)
         self.picks("risk-input-cost", "risk-order",
                    call=lambda body: "        Together.meet();\n" + body + "\n        Together.meet();")

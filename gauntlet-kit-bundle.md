@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (121372 байт)
-- `gauntlet/install.sh` (39800 байт)
+- `gauntlet/install.sh` (40425 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (14749 байт)
@@ -28095,28 +28095,33 @@ else
   cp gauntlet/templates/CODEOWNERS "$rendered"
 fi
 # 5.2.2: the paths the owner added to HUMAN_OWNED of gauntlet/hooks/guard.py (a CI file, a workflow of the project) are
-# guarded on GitHub too: each one the template lacks gets a line of its own, and the install names them
+# guarded on GitHub too: each one the template lacks gets a line of its own, and the install names them. A path that
+# CODEOWNERS cannot hold literally gets no line and is named (contract 14.7): GitHub's docs ("About code owners",
+# CODEOWNERS syntax) confirm no escape of a space, * or ? and say the escape of a leading #, ! and [ ] do not work.
 project_owned=$(python3 -I - gauntlet/hooks/guard.py gauntlet/templates/CODEOWNERS <<'PY'
-import ast, sys
+import ast, re, sys
 tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
 owned = next((ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
               and any(getattr(t, "id", None) == "HUMAN_OWNED" for t in node.targets)), ())
 listed = {line.split()[0] for line in open(sys.argv[2], encoding="utf-8")
           if line.strip() and not line.lstrip().startswith("#")}
 for path in owned:
-    if path != ".git/" and "/" + path not in listed and path.strip() == path and " " not in path:
-        print(path)
+    if path != ".git/" and "/" + path not in listed:
+        print(("!" if re.search(r"[\s*?\[\\!]", path) or path.startswith("#") else "+") + path)
 PY
 ) || project_owned=
-if [ -n "$project_owned" ]; then
-  named=
-  printf '\n# the project'"'"'s paths of HUMAN_OWNED in gauntlet/hooks/guard.py\n' >> "$rendered"
-  while IFS= read -r path; do
-    printf '/%s %s\n' "$path" "${codeowner:-@<owner>}" >> "$rendered"
-    named="${named:+$named, }$path"
-  done <<< "$project_owned"
-  echo "  CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - $named"
-fi
+named= unwritten=
+while IFS= read -r entry; do
+  case $entry in
+    "+"*) [ -n "$named" ] || printf '\n# the project'"'"'s paths of HUMAN_OWNED in gauntlet/hooks/guard.py\n' >> "$rendered"
+          printf '/%s %s\n' "${entry#+}" "${codeowner:-@<owner>}" >> "$rendered"
+          named="${named:+$named, }${entry#+}" ;;
+    "!"*) unwritten="${unwritten:+$unwritten, }${entry#!}" ;;
+  esac
+done <<< "$project_owned"
+[ -z "$named" ] || echo "  CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - $named"
+[ -z "$unwritten" ] || echo "  CODEOWNERS: no line for $unwritten of HUMAN_OWNED in gauntlet/hooks/guard.py - CODEOWNERS" \
+  "cannot hold them literally (a space, *, ?, [, ! or a leading #); guard them on GitHub by hand"
 # the real directory of a path (docs/ may be a symbolic link), to delete nothing outside the project
 inside_project() {
   local real

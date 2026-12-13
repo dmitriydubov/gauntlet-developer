@@ -274,6 +274,33 @@ class CodeOwners(InstallCase):
         self.assertEqual(kit.read(q.path("CODEOWNERS")), "* @team/backend\n")
         self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", kit.read(q.path("CODEOWNERS.gauntlet.new")))
 
+    def test_5_2_2_r4_a_path_codeowners_cannot_hold_literally_is_named_not_dropped(self):
+        # contract 14.7 (Astra 10 on PR #39): "ci config.yml" went without a word and "ci*.yml" became a pattern that
+        # guards more than the path. GitHub's CODEOWNERS confirms no escape of a space, * or ? (its docs list the
+        # escape of a leading #, ! and [ ] as rules of gitignore that do not work), so such a path gets no line and
+        # the install names it; the other paths keep theirs - on a new file and in the .gauntlet.new of the owner's
+        def extend(p):
+            guard = p.path("gauntlet/hooks/guard.py")
+            kit.write(guard, kit.read(guard).replace('".github/workflows/gauntlet-kit.yml", ',
+                                                     '".github/workflows/gauntlet-kit.yml", "ci config.yml", '
+                                                     '"ci*.yml", ".gitlab-ci.yml", ', 1))
+        warning = ("  CODEOWNERS: no line for ci config.yml, ci*.yml of HUMAN_OWNED in gauntlet/hooks/guard.py - "
+                   "CODEOWNERS cannot hold them literally (a space, *, ?, [, ! or a leading #); guard them on GitHub by "
+                   "hand")
+        for where in ("a new file", "the owner's file"):
+            with self.subTest(where=where):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                extend(p)
+                if where == "the owner's file":
+                    kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn(warning, r.out)
+                written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", written)
+                self.assertNotIn("/ci config.yml", written)
+                self.assertNotIn("/ci*.yml", written)
+
     def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
         p = self.project()
         r = self.install(p)

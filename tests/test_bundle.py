@@ -931,6 +931,14 @@ class RevisionMarks(unittest.TestCase):
         for num in range(1, 19):
             self.assertIn(f"**5.2.{num}.", sec_dec)
 
+    def test_5_2_2_r6_the_decisions_of_5_2_2_name_the_contract_as_it_stands(self):
+        # contract 16.9 (Astra-3 46 on PR #39): the opening line of the decisions of 5.2.2 named edition 3 and the
+        # owner's decisions only, while README.md and CHANGELOG.md named edition 5 and the coordinator's decisions
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        intro = re.sub(r"\s+", " ", decisions.split("## Ревизия 5.2.2:", 1)[1].split("\n- **", 1)[0])
+        self.assertIn("(редакция 6, решения владельца и координатора 13.1–13.12)", intro)
+        self.assertNotIn("редакция 3", intro)
+
     def test_5_2_1_release_rule_without_actions_minutes_in_reference(self):
         # 5.2.1, contract section 5 & decision 11.1: release rule unchanged, wait for next month's minutes when out,
         # manual workflow_dispatch scope=all command on the main branch, plus nightly skip / weekly Sunday parity.

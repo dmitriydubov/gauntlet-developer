@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (226391 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (92314 байт)
+- `gauntlet/REFERENCE.md` (92381 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (84991 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
-- `gauntlet/tools/ci_status.py` (47139 байт)
+- `gauntlet/tools/ci_status.py` (47449 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -4359,11 +4359,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `pull_request` (по `details_url` задания и последней попытке задания GitHub Actions в прогоне), `gauntlet kit
   unchanged` — только по метке в `external_id`; без поля, с `null` или пустой строкой — как в 5.2.1 и только если
   помеченной проверки этого PR нет ни в одной выдаче коммита; иное значение без метки (и пробелы) — `pending`. Прогон,
-  пропустивший обязательное задание при прогоне того же PR, который его выполнил, уступает только это задание: ошибки
-  и отмена прочих в итоге. Прогон другого PR той же головы не учитывается; прогон или проверка, принадлежность которых
-  не подтвердить (у ветки несколько PR и нет метки, PR из форка, прогона из URL задания нет среди прогонов головы, у
-  обязательной проверки нет ссылки на прогон, `external_id` этого PR у прогона, помеченного для другого), —
-  `pending` с причиной.
+  пропустивший обязательное задание после прогона того же PR, который его выполнил, уступает только это задание:
+  ошибки и отмена прочих в итоге; более старый вытесняется целиком. Прогон другого PR той же головы не учитывается;
+  прогон или проверка, принадлежность которых не подтвердить (у ветки несколько PR и нет метки, PR из форка, прогона
+  из URL задания нет среди прогонов головы, у обязательной проверки нет ссылки на прогон, `external_id` этого PR у
+  прогона, помеченного для другого), — `pending` с причиной.
   `gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — `pending`, пока новый
   push или перезапуск не даст прогон с новой базой. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
   `gh repo view` (GraphQL, в облачной сессии Claude Code закрыт). В `daily` (Claude Code и `agy`) при `failed`
@@ -36562,9 +36562,10 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
     Runs of another PR or head (owners: "other") are set aside whole. Keeps every active run and, per (workflow, event,
     owner), only the newest completed run that ran its workflow's required job; earlier completed runs are returned as
     superseded_run_ids so their stale checks are ignored before annotation fetches and aggregation. A run that skipped
-    that job by a condition while a run of the same key ran it gives way with that job only (5.2.2, contract 16.2): its
-    attempts of the job are set_aside_check_ids, its other jobs and its own conclusion stay. A run that skipped the job
-    with no run of its key that ran it stays whole: its skipped required check is no pass.
+    that job by a condition after a run of the same key ran it gives way with that job only (5.2.2, contract 16.2): its
+    attempts of the job are set_aside_check_ids, its other jobs and its own conclusion stay. One older than the run that
+    ran the job is superseded whole (16.11). A run that skipped the job with no run of its key that ran it stays whole:
+    its skipped required check is no pass.
     """
     checks_by_run = {}
     for check in check_runs:
@@ -36584,10 +36585,14 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
         else:
             completed.append(run)
     key = lambda r: workflow_run_key(r) + (owner_of(owners, r.get("id")),)
-    ran = {key(r) for r in completed}
+    ran = {}
+    for r in completed:
+        ran[key(r)] = max(ran.get(key(r), -1), r["id"] if isinstance(r.get("id"), int) else -1)
     for run in skipped:
         # a run that skipped the job gives way to a run of the same PR that ran it; alone, it is the run of its key
-        if key(run) in ran:
+        if key(run) in ran and isinstance(run.get("id"), int) and run["id"] < ran[key(run)]:
+            superseded_ids.add(str(run["id"]))
+        elif key(run) in ran:
             gave_way.append(run)
             set_aside.update(c.get("id") for c in required_attempts(run, checks_by_run))
         else:

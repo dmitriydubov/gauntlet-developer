@@ -1215,6 +1215,22 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("gauntlet kit unchanged: passed", r.out)
         self.assertNotIn("kit files: passed (skipped)", r.out)
 
+    def test_5_2_2_r6_an_older_run_that_skipped_its_job_is_superseded_whole(self):
+        # contract 16.11 (Codex on a84105a, thread 4918670335): run 99 of PR 7 was cancelled - plan cancelled, gauntlet
+        # skipped - and the newer run 100 of the same key passed. 4c5a118 kept the older run for its other jobs: failed
+        # (663199b: passed). Only a run newer than the one that ran the job gives way with that job alone
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(99, "gauntlet", "pull_request", "cancelled", pr=7, base="main"),
+                self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1, "plan", 99, "cancelled"), self.job(2, "gauntlet", 99, "skipped"),
+                  self.job(3, "gauntlet", 100, "success"), self.job(4, "kit files", 101, "success"),
+                  self.kit_check(5, "success", rid=101, pr=7)]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("ci_status: passed", r.out)
+        self.assertNotIn("plan: failed", r.out)
+
     def test_5_2_2_r6_the_attempts_of_a_required_job_are_the_github_actions_checks_of_its_run(self):
         # contract 16.2 (Astra-3 6): a later check of another app with the name of the job and the URL of the run was
         # taken for its last attempt. A skipped one hid the red run 102 (53643aa: passed, exit 0; edafee0: failed); a

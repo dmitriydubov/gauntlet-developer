@@ -208,8 +208,8 @@ medsi-integration#27).
 | `gauntlet/INSTALL.md` | 42197 | 44980 |
 | `gauntlet/README.md` | 221946 | 226391 |
 | `gauntlet/REFERENCE.md` | 85765 | 92381 |
-| `gauntlet/gauntlet.gradle` | 25243 | 26420 |
-| `gauntlet/gradle/risks.gradle` | 26333 | 29940 |
+| `gauntlet/gauntlet.gradle` | 25243 | 26396 |
+| `gauntlet/gradle/risks.gradle` | 26333 | 29968 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 122500 |
 | `gauntlet/install.sh` | 38521 | 41183 |
@@ -219,7 +219,7 @@ medsi-integration#27).
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 84991 |
 | `gauntlet/tools/ci_status.py` | 24334 | 47449 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35332 |
-| `gauntlet/tools/risk_map.py` | 165310 | 176626 |
+| `gauntlet/tools/risk_map.py` | 165310 | 177462 |
 
 ## Ревизия 5.2.1 — 2026-12-11
 

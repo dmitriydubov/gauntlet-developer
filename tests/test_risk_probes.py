@@ -227,6 +227,47 @@ class TheProbePartOfTheMap(Case):
             """, pkg="com.example.app.web")
         self.assertIs(self.probe("--all")["handlers"], True)
 
+    def test_5_2_2_r6_a_name_means_the_type_java_resolves_it_to(self):
+        # contract 16.5 (Astra-3 32, 33, 34, 45 on PR #39): a nested type behind its outer one (53643aa: False), a
+        # wildcard import that does not reach a same-named type with a handler (53643aa: True), an annotation of this
+        # build that a same-named one elsewhere does not hide (53643aa: False); the base class of the controller's own
+        # package in both orders of the package names, and the other way round
+        get = "@org.springframework.web.bind.annotation.GetMapping"
+        rest = "@org.springframework.web.bind.annotation.RestController"
+        mapped_api = "public class Api {\n    public interface Ping {\n        %s\n        String ping();\n    }\n}\n" % get
+        controller = rest + "\nclass C implements Api.Ping {\n    public String ping() {\n        return \"pong\";\n    }\n}\n"
+        cases = (
+            ("32: Api.Ping of the package", True, [("Api", mapped_api, "com.example.app.p"),
+                                                   ("C", controller, "com.example.app.p")]),
+            ("32: Api.Ping of an import", True, [("Api", mapped_api, "com.example.app.xy"),
+                                                 ("C", "import com.example.app.xy.Api;\n\n" + controller,
+                                                  "com.example.app.p")]),
+            ("33: a wildcard import", False, [
+                ("Api", "public interface Api {}\n", "com.example.app.good"),
+                ("Api", f"public interface Api {{\n    {get}\n    String ping();\n}}\n", "com.example.app.fake"),
+                ("C", f"import com.example.app.good.*;\n\n{rest}\nclass C implements Api {{\n}}\n",
+                 "com.example.app.p")]),
+            ("34: an annotation of the build", True, [
+                ("Api", "public @interface Api {}\n", "com.example.app.p"),
+                ("C", f"@com.company.web.Api\nclass C {{\n    {get}\n    String ping() {{\n        return \"pong\";\n"
+                      "    }\n}\n", "com.example.app.p")]))
+        base = f"abstract class Base {{\n    {get}(\"/api/base\")\n    String base() {{\n        return \"base\";\n    }}\n}}\n"
+        child = f"{rest}\nclass Child extends Base {{\n}}\n"
+        for other in ("com.example.app.aaa", "com.example.app.zzz"):
+            cases += ((f"45: the own Base, the empty one in {other}", True,
+                       [("Base", base, "com.example.app.web"), ("Base", "public class Base {}\n", other),
+                        ("Child", child, "com.example.app.web")]),
+                      (f"45: the own Base empty, the mapped one in {other}", False,
+                       [("Base", "class Base {}\n", "com.example.app.web"), ("Base", "public " + base, other),
+                        ("Child", child, "com.example.app.web")]))
+        for what, handlers, files in cases:
+            with self.subTest(what):
+                shutil.rmtree(os.path.join(self.repo.dir, "src", "main", "java"), ignore_errors=True)
+                self.repo.java("DemoApplication", APP)
+                for name, text, pkg in files:
+                    self.repo.java(name, text, pkg=pkg)
+                self.assertIs(self.probe("--all")["handlers"], handlers)
+
     def test_5_2_2_r4_a_handler_is_a_mapped_method_of_a_controller_class(self):
         # Astra 7 and 8 on PR #39: a controller of a composed annotation from another module or a dependency is a
         # handler (1285d9b: False); an empty @RestController is none (1285d9b: True); an interface of a client with
@@ -1218,6 +1259,41 @@ class ProbesOfAService(GradleCase):
         self.assertNotIn("skipped by the kit", r.out)
         self.assertIn("gauntlet: riskProbes: main has DispatcherServlet, the tests do not - let spring-webmvc reach "
                       "them or, as the owner, risk.probes=off.", r.out)
+
+    def test_5_2_2_r6_dispatcher_servlet_as_the_jvm_finds_it_and_after_what_builds_the_classpath(self):
+        # contract 16.5 (Astra-3 29, 30 on PR #39): DispatcherServlet under META-INF/versions/17 of a multi-release jar,
+        # in a jar named by the Class-Path of a manifest, in a jar a task of the build makes - 53643aa read the root of
+        # the archives on disk before that task ran, and skipped the probe ("no spring-webmvc on the runtime classpath")
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        mvc = "def mvc = configurations.runtimeClasspath.find { it.name ==~ /spring-webmvc-[0-9].*\\.jar/ }\n"
+        without = ("sourceSets.main.runtimeClasspath = sourceSets.main.runtimeClasspath.filter "
+                   "{ !(it.name ==~ /spring-webmvc-[0-9].*\\.jar/) } + ")
+        servlet = "org/springframework/web/servlet/DispatcherServlet.class"
+        for what, build in (
+                ("a multi-release jar", mvc +
+                 "ant.jar(destfile: file('mr-webmvc.jar'), manifest: file('mr.mf')) {\n"
+                 f"    zipfileset(src: mvc, excludes: 'META-INF/MANIFEST.MF,{servlet}')\n"
+                 f"    zipfileset(src: mvc, includes: '{servlet}', prefix: 'META-INF/versions/17')\n"
+                 "}\n" + without + "files('mr-webmvc.jar')\n"),
+                ("the Class-Path of a manifest", mvc +
+                 "copy { from mvc; into projectDir; rename { 'mvc.jar' } }\n"
+                 "ant.jar(destfile: file('cp-webmvc.jar'), manifest: file('cp.mf'), whenmanifestonly: 'create')\n"
+                 + without + "files('cp-webmvc.jar')\n"),
+                ("a jar a task makes", mvc +
+                 "def repack = tasks.register('repack', Copy) { from mvc; into layout.buildDirectory.dir('runtime-mvc') }\n"
+                 + without + "files(layout.buildDirectory.file(\"runtime-mvc/${mvc.name}\")).builtBy(repack)\n")):
+            with self.subTest(what):
+                shutil.rmtree(os.path.join(self.lab, "build"), ignore_errors=True)
+                self.file("mr.mf", "Manifest-Version: 1.0\nMulti-Release: true\n")
+                self.file("cp.mf", "Manifest-Version: 1.0\nClass-Path: mvc.jar\n")
+                self.file("build.gradle", (SERVICE_BUILD % "") + build)
+                self.file(".gitignore", "build/\n.gradle/\n*.jar\n")
+                self.commit(what)
+                for _ in range(2):              # a clean build, then once more
+                    r = self.probes(True, "-Pgauntlet.scope=all")
+                    self.assertNotIn("skipped by the kit", r.out)
+                    self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
 
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers

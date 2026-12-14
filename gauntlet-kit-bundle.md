@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (26420 байт)
+- `gauntlet/gauntlet.gradle` (26396 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (29940 байт)
+- `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (176626 байт)
+- `gauntlet/tools/risk_map.py` (177462 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -9055,24 +9055,16 @@ def skippedByTheKit = { Task task, String reason ->
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
-// 5.2.2 (contract 15.5): Spring MVC is DispatcherServlet on the classpath - its class in a directory or an archive,
-// whatever the file is called (a jar without a version, a repackaged one); a look-alike name without it is none
+// 5.2.2 (contract 15.5, 16.5): Spring MVC is DispatcherServlet on the classpath - its class in a directory or an
+// archive, whatever the file is called (a jar without a version, a repackaged one); a look-alike name without it is
+// none. A loader of the files alone, without a parent, finds it as the JVM does: under META-INF/versions of a
+// multi-release jar, in a jar the Class-Path of a manifest names. Nothing is loaded.
 def hasDispatcherServlet = { Collection<File> classpath ->
-    def entry = 'org/springframework/web/servlet/DispatcherServlet.class'
-    classpath.any { File file ->
-        if (file.isDirectory()) {
-            return new File(file, entry).isFile()
-        }
-        try {
-            def zip = new java.util.zip.ZipFile(file)
-            try {
-                return zip.getEntry(entry) != null
-            } finally {
-                zip.close()
-            }
-        } catch (IOException ignored) {
-            return false
-        }
+    def loader = new URLClassLoader(classpath.collect { it.toURI().toURL() } as URL[], (ClassLoader) null)
+    try {
+        return loader.getResource('org/springframework/web/servlet/DispatcherServlet.class') != null
+    } finally {
+        loader.close()
     }
 }
 
@@ -12351,9 +12343,8 @@ def riskMap = { ->
     return new JsonSlurper().parse(riskMapFile)
 }.memoize()
 def riskTriggers = { -> (riskMap().triggers as List).size() }
-// 5.2.2: the id of this Gradle run, in the debt of riskCensus and in the report (or the skip) of riskProbes over all the
-// code: risk_map.py --baseline takes the probe's part only from the same run - an earlier run's report or skip left on
-// disk at the same HEAD is no evidence for this one
+// 5.2.2: the id of this Gradle run, in the debt of riskCensus and the report (or skip) of riskProbes over all the code:
+// risk_map.py --baseline takes the probe's part only from the same run - an earlier run's on disk is no evidence
 def riskBuildId = UUID.randomUUID().toString()
 // the tasks the kit skipped itself in this build: riskCensus accepts no other skip
 def kitSkipped = [] as Set
@@ -12434,9 +12425,9 @@ def riskRun = { Test task ->
         def jacoco = task.extensions.getByType(JacocoTaskExtension)
         jacoco.enabled = true
         jacoco.destinationFile?.delete()
-        // 5.2.2 (15.1, 16.1): one test at a time in one JVM - in parallel the work of a shared container closed another
-        // test's line. The -D of this provider win over the file and the project's system properties; the listener
-        // notes a switch _JAVA_OPTIONS or a doFirst put back, and riskCensus fails with it
+        // 5.2.2 (15.1, 16.1): one test at a time in one JVM - in parallel a shared container's work closed another
+        // test's line. These -D outrank the file and the project's properties; parallel put back (_JAVA_OPTIONS, a
+        // doFirst) the listener notes; riskCensus fails
         task.maxParallelForks = 1
         task.forkEvery = 0
         task.jvmArgumentProviders.add({ ['-Djunit.jupiter.execution.parallel.enabled=false',
@@ -12592,7 +12583,7 @@ def probeSkip = { ->
     if (!probe.application) {
         return 'no @SpringBootApplication class in src/main/java'
     }
-    // 5.2.2 (contract 14.5): handlers come from dependencies too - none without DispatcherServlet
+    // 5.2.2 (14.5): handlers come from dependencies too - none without DispatcherServlet
     if (!hasDispatcherServlet(sourceSets.main.runtimeClasspath.files)) {
         return 'no spring-webmvc on the runtime classpath'
     }
@@ -12754,7 +12745,8 @@ def probeTestSource = { String pkg, List declaration, String fixtures ->
 tasks.register('riskProbeClasses') {
     group = 'gauntlet'
     description = 'Generates the probe test of riskProbes and compiles it with the probe engine against the tests.'
-    dependsOn 'gauntletScope', 'testClasses'
+    // 5.2.2 (16.5): both classpaths are built before onlyIf reads them
+    dependsOn 'gauntletScope', 'testClasses', { [sourceSets.main.runtimeClasspath, sourceSets.test.runtimeClasspath] }
     onlyIf { probeSkip() == null }
     doLast {
         def probe = riskMap().probe
@@ -12815,7 +12807,7 @@ tasks.register('riskProbes', Test) {
         if (lines.isFile()) {
             lines.eachLine('UTF-8') { logger.lifecycle(it) }
         } else {
-            // 5.2.2 (contract 14.5): the map found no handler here
+            // 5.2.2 (14.5): the map found no handler here
             def none = riskMap().probe.handlers == false ? 'no Spring MVC handler in src/main/java of the build; ' : ''
             logger.lifecycle("riskProbes: the probe test failed before the probe - ${none}see the failure above. Tests that " +
                     'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
@@ -52595,16 +52587,28 @@ def has_handlers(java_files, ctx):
     for jf in main:
         for t in jf.types:
             types.setdefault(t["simple"], []).append((jf, t))
-    declared = {t["simple"] for jf in java_files.values() for t in jf.types if t["annotation_type"]}
+    declared = {t["binary"].replace("$", ".") for jf in java_files.values() for t in jf.types if t["annotation_type"]}
+
+    def full_names(jf, name):
+        """The qualified names a name in jf may stand for, in Java's order (5.2.2, contract 16.5): its first part a type
+        of jf, an import, else of jf's package or of a package of a wildcard import - then the rest, a nested type
+        (Api.Ping); a qualified name stays as it is."""
+        first, _, rest = name.partition(".")
+        tail = f".{rest}" if rest else ""
+        local = [t["binary"].replace("$", ".") for t in jf.types if t["simple"] == first]
+        if local or first in jf.imports:
+            return [f + tail for f in local] or [jf.imports[first] + tail]
+        return [f"{p}.{name}" if p else name for p in (jf.package, *jf.wildcard_imports)] + ([name] if rest else [])
 
     def resolve(jf, name):
-        """The types of src/main/java a name in jf may mean: by its import or its qualified name, else of jf's package,
-        else any of that simple name (a wildcard import)."""
+        """The types of src/main/java a name in jf means: the first of full_names that is one - none of another
+        package that no import names (15.5, 16.5)."""
         found = types.get(name.split(".")[-1], [])
-        full = name if "." in name else jf.imports.get(name, "")
-        if full:
-            return [c for c in found if c[1]["binary"].replace("$", ".") == full]
-        return [c for c in found if c[0].package == jf.package] or found
+        for full in full_names(jf, name):
+            hit = [c for c in found if c[1]["binary"].replace("$", ".") == full]
+            if hit:
+                return hit
+        return []
 
     def mapped(jf, t, seen):
         if t["binary"] in seen:
@@ -52623,8 +52627,9 @@ def has_handlers(java_files, ctx):
             if t["annotation_type"] or t["keyword"] not in ("class", "record"):
                 continue
             prefix = TYPE_RE.split(t["header"], maxsplit=1)[0]
-            unknown = [a for a in (q.split(".")[-1].strip() for q in CLASS_ANNOTATION.findall(prefix))
-                       if a not in NOT_CONTROLLER and a not in declared]
+            # an annotation declared in this build by its full name (16.5): a same-named one elsewhere stays unknown
+            unknown = [q for q in (re.sub(r"\s", "", a) for a in CLASS_ANNOTATION.findall(prefix))
+                       if q.split(".")[-1] not in NOT_CONTROLLER and declared.isdisjoint(full_names(jf, q))]
             if (ctx["controller"].search(t["header"]) or unknown) and mapped(jf, t, set()):
                 return True
     return False

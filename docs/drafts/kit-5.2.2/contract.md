@@ -679,3 +679,38 @@ Astra (решение 11, `docs/drafts/kit-5.2.2/review-prompt-r4.md`).
   только это задание, если он новее прогона того же ключа, который задание выполнил. Более старый прогон вытесняется
   целиком, как до 16.2. Тест: случай бота — `passed`; случаи №5 (новый прогон с ошибкой другого задания) — по-прежнему
   `failed`.
+
+### 16.12. Находка бота Codex к `4fa1415`
+
+Регрессия к 5.2.1 (тред 4920258363), внесена во втором раунде: на `edafee0` и `d5561e7` — B2, на `187c29c`, `a84105a` и
+`4fa1415` нарушения нет. Пример бота: `def types = [Jar: Test]`, затем
+`tasks.withType(types.Jar).configureEach { useJUnitPlatform { includeEngines 'junit-vintage' } }`. Причина — `NOT_TEST`
+принимает перед именем типа любой квалификатор (`(?:[\w$]+\.)*`), и `types.Jar` считается архивом. Координатор
+проверил тот же класс на пяти ревизиях:
+- квалифицированное значение: `ext.Jar` (`ext.Jar = Test`), `T.Jar` (`class T { static Jar = Test }`),
+  `project.ext.Copy`, Kotlin `T.Jar` (`object T { val Jar = Test::class.java }`);
+- имя, импортированное из чужого пакета: `import my.pkg.Jar`, `import my.pkg.Copy`, Kotlin `import my.pkg.Jar` с
+  `withType(Jar::class.java)`.
+
+С `includeEngines` на `edafee0` — B2, на `4fa1415` нарушения нет. С `exclude` эти формы пропускает и 5.2.1 — старый
+пробел, его закрывает то же решение. Двойники (`twin_ic.py`, зерно 7): 269 форм с такими строками, у 49 вердикт мягче,
+чем у двойника с `withType(Test)`; 20 из них 5.2.1 ловил.
+
+Решение. Исключение «тип вне `Test`» держится только за тип, который набор узнаёт:
+- простое имя из `NOT_TEST`, которое скрипт не объявляет, не присваивает (16.11) и не импортирует из чужого пакета;
+- полное имя с пакетом Gradle, плагина Spring Boot или Kotlin: `org.gradle.`, `org.springframework.boot.gradle.`,
+  `org.jetbrains.kotlin.gradle.`;
+- литерал класса Kotlin от этих имён: `Jar::class.java`, `Jar::class`.
+
+Любой другой квалификатор (`types.`, `ext.`, `T.`, `project.ext.`) и имя из импорта чужого пакета — неизвестный тип. Он
+судится как `withType(Test)`, для B1 и B2.
+
+Тесты:
+- нарушение: пример бота; формы выше с `includeEngines` и с `exclude` — B2; `import my.pkg.Jar` с `enabled = false` —
+  B1;
+- без нарушения: `withType(org.gradle.api.tasks.bundling.Jar)`, `withType(org.gradle.jvm.tasks.Jar)`,
+  `withType(org.gradle.api.tasks.Copy)`, `import org.gradle.api.tasks.bundling.Jar` с `withType(Jar)`, `withType(Jar)`
+  без объявления, Kotlin `withType(Jar::class.java)`.
+
+`IntegrityCheck.java` остаётся меньше 85 000 байт: место — за счёт комментариев, смысл тот же. Приёмка —
+`analyze_ic.py` и `twin_ic.py` из `docs/drafts/kit-5.2.2/diff/` на голове: `unexplained 0`, расхождений с двойником 0.

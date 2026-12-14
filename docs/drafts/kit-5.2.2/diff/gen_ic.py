@@ -36,6 +36,10 @@ def groovy_forms(n, rnd):
     xs = ["test", "riskTest", "jar", "integrationTest"]
     wraps = ["NONE", "[tasks.jar].each { F }", "[tasks.test].each { F }", "afterEvaluate { F }"]
     preludes = ["", "", "", "def Jar = Test\n", "Jar = Test\n", "final Copy = Test\n", "import org.gradle.api.tasks.testing.Test as Jar\n"]
+    # 16.12: a qualified value or a name imported from another package is no known type (the selector changes with it)
+    qualified = {"jar": [("def types = [Jar: Test]\n", "types.Jar"), ("ext.Jar = Test\n", "ext.Jar"),
+                         ("class T { static Jar = Test }\n", "T.Jar"), ("import my.pkg.Jar\n", "Jar")],
+                 "copy": [("project.ext.Copy = Test\n", "project.ext.Copy"), ("import my.pkg.Copy\n", "Copy")]}
     out = []
     for _ in range(n):
         c, (s, sk), cf, pm, cd, v, x, y, w = (rnd.choice(conts), rnd.choice(sels), rnd.choice(confs), rnd.choice(params),
@@ -53,6 +57,9 @@ def groovy_forms(n, rnd):
             block = f"{head}.{cf} {{ {pm}{body} }}"
         form = block if w == "NONE" else w.replace("F", block)
         pre = rnd.choice(preludes)
+        if sk in qualified and rnd.random() < 0.5:
+            pre, expr = rnd.choice(qualified[sk])
+            form = form.replace(s, f"withType({expr})", 1)
         form = pre + form
         out.append({"lang": "groovy", "form": form, "dims": [c, sk, cf, pm.strip(), cd.split('{')[0].strip(), v, x, w, pre.strip()]})
     return out
@@ -70,6 +77,8 @@ def kotlin_forms(n, rnd):
     xs = ["test", "riskTest", "jar", "integrationTest"]
     wraps = ["NONE", "listOf(tasks.named(\"jar\").get()).forEach { F }", "listOf(tasks.named(\"test\").get()).forEach { F }"]
     preludes = ["", "", "val Jar = Test::class.java\n"]
+    qualified = {"jarval": [("object T { val Jar = Test::class.java }\n", "withType(T.Jar)")],
+                 "jar": [("import my.pkg.Jar\n", "withType(Jar::class.java)")]}
     out = []
     for _ in range(n):
         (s, sk), cf, cd, v, x, w = rnd.choice(sels), rnd.choice(confs), rnd.choice(conds), rnd.choice(verbs), rnd.choice(xs), rnd.choice(wraps)
@@ -85,6 +94,9 @@ def kotlin_forms(n, rnd):
             block = f"{head}.{cf} {{ {body} }}"
         form = block if w == "NONE" else w.replace("F", block)
         pre = rnd.choice(preludes)
+        if sk in qualified and rnd.random() < 0.5:
+            pre, expr = rnd.choice(qualified[sk])
+            form = form.replace("withType(Jar)" if sk == "jarval" else "withType<Jar>()", expr, 1)
         form = pre + form
         out.append({"lang": "kotlin", "form": form, "dims": [sk, cf, cd.split('{')[0].strip(), v, x, w, pre.strip()]})
     return out
@@ -100,10 +112,13 @@ def run(kitmod, wt, forms, batch=250):
             for i, f in enumerate(forms[b:b + batch], start=b):
                 d = os.path.join(root, f"f{i}")
                 os.makedirs(d)
+                lines = f["form"].split("\n")
+                top = "".join(l + "\n" for l in lines if l.startswith("import "))
+                rest = "\n".join(l for l in lines if not l.startswith("import "))
                 if f["lang"] == "groovy":
-                    open(os.path.join(d, "build.gradle"), "w").write("apply from: '../gauntlet/gauntlet.gradle'\napply plugin: 'java'\n" + f["form"] + "\n")
+                    open(os.path.join(d, "build.gradle"), "w").write(top + "apply from: '../gauntlet/gauntlet.gradle'\napply plugin: 'java'\n" + rest + "\n")
                 else:
-                    open(os.path.join(d, "build.gradle.kts"), "w").write("apply(from = \"../gauntlet/gauntlet.gradle\")\nplugins { java }\n" + f["form"] + "\n")
+                    open(os.path.join(d, "build.gradle.kts"), "w").write(top + "apply(from = \"../gauntlet/gauntlet.gradle\")\nplugins { java }\n" + rest + "\n")
                 inc.append(f"includeBuild('f{i}')")
             open(os.path.join(root, "settings.gradle"), "w").write("\n".join(inc) + "\n")
             cwd = os.getcwd(); os.chdir(wt)

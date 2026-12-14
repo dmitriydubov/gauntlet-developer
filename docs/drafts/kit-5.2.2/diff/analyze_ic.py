@@ -3,13 +3,18 @@ rows = json.load(open(sys.argv[1], encoding="utf-8"))
 GATE = {"test", "riskTest"}
 SHADOW = ("def Jar = Test", "Jar = Test", "final Copy = Test", "Test as Jar", "val Jar = Test::class.java")
 def shadowed(f):
-    """A prelude shadows Jar or Copy and the block selects that very name: NOT_TEST must not free it."""
+    """A line before the form makes Jar or Copy another type and the block selects that very name: NOT_TEST must not
+    free it (16.11, 16.12). Qualified values (types.Jar) never match the analyzer's NOT_TEST exemption anyway."""
     s = f["form"]
-    jar = ("def Jar = Test" in s or "\nJar = Test" in "\n" + s or "Test as Jar" in s or "val Jar = Test::class.java" in s)
-    copy = "final Copy = Test" in s
-    return (jar and "withType(Jar)" in s) or (copy and "withType(Copy)" in s)
+    first = s.split("\n", 1)[0]
+    jar = first in ("def Jar = Test", "Jar = Test", "import org.gradle.api.tasks.testing.Test as Jar",
+                    "val Jar = Test::class.java", "import my.pkg.Jar")
+    copy = first in ("final Copy = Test", "import my.pkg.Copy")
+    return (jar and ("withType(Jar)" in s or "withType<Jar>" in s)) or (copy and "withType(Copy)" in s)
 PRELUDE = re.compile(r"^(?:def Jar = Test|Jar = Test|final Copy = Test"
-                     r"|import org\.gradle\.api\.tasks\.testing\.Test as Jar|val Jar = Test::class\.java)\n")
+                     r"|import org\.gradle\.api\.tasks\.testing\.Test as Jar|val Jar = Test::class\.java"
+                     r"|def types = \[Jar: Test\]|ext\.Jar = Test|class T \{ static Jar = Test \}|project\.ext\.Copy = Test"
+                     r"|import my\.pkg\.(?:Jar|Copy)|object T \{ val Jar = Test::class\.java \})\n")
 def body(s):
     """The block without a shadowing prelude; shadowed() judges the prelude itself."""
     return PRELUDE.sub("", s, count=1)

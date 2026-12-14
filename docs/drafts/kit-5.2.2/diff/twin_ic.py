@@ -1,5 +1,6 @@
-"""Shadowed type names (contract 5.2.2, 16.11): a form whose script declares or assigns a NOT_TEST name as Test must
-get the same IntegrityCheck verdict as its twin with withType(Test) and no declaration.
+"""Shadowed and unknown type names (contract 5.2.2, 16.11, 16.12): a form whose script declares or assigns a NOT_TEST
+name as Test, selects a qualified value (types.Jar) or a name imported from another package must get the same
+IntegrityCheck verdict as its twin with withType(Test) and no such line.
 Usage: twin_ic.py <out.json of gen_ic.py> <worktree of the head>"""
 import os, sys, json, re, importlib.util
 
@@ -8,21 +9,31 @@ spec = importlib.util.spec_from_file_location("gen_ic", os.path.join(HERE, "gen_
 gen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gen)
 
+GT, KT = ("withType(Test)",), ("withType(Test::class.java)",)
+# (language, the line before the form) -> the selector it makes, and the twin's selector (16.11, 16.12)
 PRELUDES = {
-    "def Jar = Test": "Jar", "Jar = Test": "Jar", "final Copy = Test": "Copy",
-    "import org.gradle.api.tasks.testing.Test as Jar": "Jar", "val Jar = Test::class.java": "Jar",
+    ("groovy", "def Jar = Test"): [("withType(Jar)", GT[0])], ("groovy", "Jar = Test"): [("withType(Jar)", GT[0])],
+    ("groovy", "final Copy = Test"): [("withType(Copy)", GT[0])],
+    ("groovy", "import org.gradle.api.tasks.testing.Test as Jar"): [("withType(Jar)", GT[0])],
+    ("groovy", "def types = [Jar: Test]"): [("withType(types.Jar)", GT[0])],
+    ("groovy", "ext.Jar = Test"): [("withType(ext.Jar)", GT[0])],
+    ("groovy", "class T { static Jar = Test }"): [("withType(T.Jar)", GT[0])],
+    ("groovy", "project.ext.Copy = Test"): [("withType(project.ext.Copy)", GT[0])],
+    ("groovy", "import my.pkg.Jar"): [("withType(Jar)", GT[0])],
+    ("groovy", "import my.pkg.Copy"): [("withType(Copy)", GT[0])],
+    ("kotlin", "val Jar = Test::class.java"): [("withType(Jar)", KT[0])],
+    ("kotlin", "object T { val Jar = Test::class.java }"): [("withType(T.Jar)", KT[0])],
+    ("kotlin", "import my.pkg.Jar"): [("withType(Jar::class.java)", KT[0]), ("withType<Jar>", "withType<Test>")],
 }
 
 
 def twin(row):
-    """The same block with Test in place of the shadowed name, or None when the block does not select that name."""
+    """The same block with Test in place of the shadowed or unknown type, or None when the block does not select it."""
     first, _, rest = row["form"].partition("\n")
-    name = PRELUDES.get(first)
-    call = "withType(%s)" % name if name else None
-    if not name or call not in rest:
-        return None
-    test = "withType(Test::class.java)" if row["lang"] == "kotlin" else "withType(Test)"
-    return dict(row, form=rest.replace(call, test))
+    for call, test in PRELUDES.get((row["lang"], first), ()):
+        if call in rest:
+            return dict(row, form=rest.replace(call, test))
+    return None
 
 
 def main():

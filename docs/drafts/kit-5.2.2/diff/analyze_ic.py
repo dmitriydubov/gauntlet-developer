@@ -22,6 +22,9 @@ def canonical_groovy(f):
                 return True
     if re.search(r"withType\(Jar\)", inner) and "Test" not in inner.split("withType(Jar)")[0]:
         return True
+    mn = re.search(r"\.named\('(\w+)'\)\.configure", inner)
+    if mn and mn.group(1) not in GATE:
+        return True  # 16.3 (#16): a final direct named('L') is judged as tasks.named('L')
     return False
 def canonical_kotlin(f):
     s = f["form"]
@@ -29,6 +32,9 @@ def canonical_kotlin(f):
     if mt and mt.group(1) not in GATE:
         return True
     if re.search(r"withType<Jar>", s):
+        return True
+    mn = re.search(r'\.named\("(\w+)"\)\.configure', s)
+    if mn and mn.group(1) not in GATE:
         return True
     return False
 weaker = [r for r in rows if r["base"] and not r["head"]]

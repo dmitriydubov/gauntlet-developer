@@ -144,7 +144,7 @@ medsi-integration#27).
 | `gauntlet/gradle/risks.gradle` | 26333 | 29967 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
 | `gauntlet/hooks/stop_gate.py` | 119356 | 122351 |
-| `gauntlet/install.sh` | 38521 | 40425 |
+| `gauntlet/install.sh` | 38521 | 41183 |
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 14749 |
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23759 |

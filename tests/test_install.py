@@ -285,8 +285,8 @@ class CodeOwners(InstallCase):
                                                      '".github/workflows/gauntlet-kit.yml", "ci config.yml", '
                                                      '"ci*.yml", ".gitlab-ci.yml", ', 1))
         warning = ("  CODEOWNERS: no line for ci config.yml, ci*.yml of HUMAN_OWNED in gauntlet/hooks/guard.py - "
-                   "CODEOWNERS cannot hold them literally (a space, *, ?, [, ! or a leading #); guard them on GitHub by "
-                   "hand")
+                   "CODEOWNERS cannot hold them literally (a space, a control character, *, ?, [, ! or a leading #); "
+                   "guard them on GitHub by hand")
         for where in ("a new file", "the owner's file"):
             with self.subTest(where=where):
                 p = Project(tempfile.mkdtemp(dir=self.tmp.name))
@@ -300,6 +300,41 @@ class CodeOwners(InstallCase):
                 self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", written)
                 self.assertNotIn("/ci config.yml", written)
                 self.assertNotIn("/ci*.yml", written)
+
+    def test_5_2_2_r5_codeowners_gets_its_lines_from_python_and_the_additions_of_human_owned_in_order(self):
+        # contract 15.7 (Astra-2 25 and 26 on PR #39): a path with a line break went through the shell line by line - its
+        # tail "+ci*.yml" became a line of its own (d5561e7); HUMAN_OWNED += (...) of the project went unread
+        def extend(p, text):
+            guard = p.path("gauntlet/hooks/guard.py")
+            source = kit.read(guard)
+            kit.write(guard, source.replace("\nPROPERTIES = ", "\n" + text + "PROPERTIES = ", 1))
+        cases = {
+            "a computed HUMAN_OWNED": (
+                'HUMAN_OWNED = HUMAN_OWNED[:3] + ("ci config\\n+ci*.yml",) + HUMAN_OWNED[3:]\n',
+                "  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:", None),
+            "the additions in order": (
+                'HUMAN_OWNED += (".gitlab-ci.yml", "ci config.yml", "ci*.yml")\nHUMAN_OWNED += ("ci\\n+ci*.yml",)\n',
+                "  CODEOWNERS: no line for ci config.yml, ci*.yml, ci\\n+ci*.yml of HUMAN_OWNED in "
+                "gauntlet/hooks/guard.py - CODEOWNERS cannot hold them literally", "\n/.gitlab-ci.yml @octo-owner\n"),
+            "an expression the install cannot read": (
+                'HUMAN_OWNED += tuple([".gitlab-ci.yml"])\n',
+                "  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:", None),
+        }
+        for what, (text, line, written_line) in cases.items():
+            for where in ("a new file", "the owner's file"):
+                with self.subTest(what=what, where=where):
+                    p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                    extend(p, text)
+                    if where == "the owner's file":
+                        kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                    r = self.install(p)
+                    self.assertEqual(r.code, 0, r)
+                    self.assertIn(line, r.out)
+                    written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                    self.assertNotIn("/ci*.yml", written)
+                    self.assertNotIn("+ci", written)
+                    if written_line:
+                        self.assertIn(written_line, written)
 
     def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
         p = self.project()

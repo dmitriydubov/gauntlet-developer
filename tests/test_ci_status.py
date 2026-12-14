@@ -1011,10 +1011,10 @@ class CiStatusTests(unittest.TestCase):
                 ("a job of run 100", self.job(1, "gauntlet", 100, "success"),
                  "gauntlet: pending (принадлежность PR не подтверждена: прогон 100 из URL задания нет среди прогонов "
                  "головы)"),
-                # a check no run tells belongs to the head commit: its state shows, but no required check comes of it
+                # 16.2 (Astra-3 10): the job `gauntlet` of GitHub Actions no run tells is pending with the reason
                 ("no details_url", {k: v for k, v in self.job(1, "gauntlet", 100, "success").items()
                                     if k != "details_url"},
-                 "gauntlet: pending (обязательная проверка ещё не создана)")):
+                 "gauntlet: pending (принадлежность PR не подтверждена: у проверки нет ссылки на прогон)")):
             with self.subTest(gauntlet=name):
                 r = self.run_cli(self.routes_522(pr, branch_prs, [gauntlet, kit_ok], runs))
                 self.assertEqual(r.code, 4, r)
@@ -1187,6 +1187,117 @@ class CiStatusTests(unittest.TestCase):
                 r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
                 self.assertNotEqual(r.code, 0, r)
                 self.assertNotIn("ci_status: passed", r.out)
+
+    def test_5_2_2_r6_a_run_that_skipped_its_required_job_gives_way_with_that_job_only(self):
+        # contract 16.2 (Astra-3 5 on PR #39): run 102 of PR 7 skipped its required job while 100 and 101 ran theirs;
+        # 53643aa set the whole run aside, and with it the failure of another job or the cancel: passed, exit 0
+        pr, branch_prs = self.one_pr()
+        green = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                 self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                  self.kit_check(2, "success", rid=101, pr=7)]
+        for what, run, jobs, line in (
+                ("a failure of another job",
+                 self.wf_run(102, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+                 [self.job(4, "kit files", 102, "skipped"), self.job(5, "notes", 102, "failure")], "notes: failed"),
+                ("a cancel", self.wf_run(102, "gauntlet", "pull_request", "cancelled", pr=7, base="main"),
+                 [self.job(4, "plan", 102, "cancelled"), self.job(5, "gauntlet", 102, "skipped")], "plan: failed")):
+            with self.subTest(what):
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks + jobs, green + [run]))
+                self.assertEqual(r.code, 1, r)
+                self.assertIn(line, r.out)
+                self.assertIn("ci_status: failed", r.out)
+        # the run of `edited` that skipped `kit files` and passed the rest gives way: the check of 101 stands
+        run = dict(self.wf_run(102, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"))
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks + [self.job(4, "kit files", 102, "skipped"),
+                                                                   self.job(5, "notes", 102, "success")], green + [run]))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("gauntlet kit unchanged: passed", r.out)
+        self.assertNotIn("kit files: passed (skipped)", r.out)
+
+    def test_5_2_2_r6_the_attempts_of_a_required_job_are_the_github_actions_checks_of_its_run(self):
+        # contract 16.2 (Astra-3 6): a later check of another app with the name of the job and the URL of the run was
+        # taken for its last attempt. A skipped one hid the red run 102 (53643aa: passed, exit 0; edafee0: failed); a
+        # green one hid the skip of `kit files` in run 102, which then set the check of 101 aside (53643aa: "не создана")
+        pr, branch_prs = self.one_pr()
+        green = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                 self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                  self.kit_check(2, "success", rid=101, pr=7)]
+        third_party = {"slug": "third-party"}
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks + [
+            self.job(4, "gauntlet", 102, "failure"), dict(self.job(5, "gauntlet", 102, "skipped"), app=third_party)],
+            green + [self.wf_run(102, "gauntlet", "pull_request", "failure", pr=7, base="main")]))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet: failed", r.out)
+        other_app = dict(self.job(6, "kit files", 102, "success"), app=third_party,
+                         details_url="https://github.com/owner/repo/actions/runs/102")
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks + [
+            self.job(4, "kit files", 102, "skipped"), self.job(5, "notes", 102, "success"), other_app],
+            green + [self.wf_run(102, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("gauntlet kit unchanged: passed (success)", r.out)
+
+    def test_5_2_2_r6_a_required_check_without_a_link_to_its_run_is_pending(self):
+        # contract 16.2 (Astra-3 10): the job `gauntlet` of GitHub Actions with no details_url and no html_url, next to
+        # the PR's green runs. 53643aa took it for a check of the head and added "не создана": failed, exit 1. A failure
+        # of another job stays
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                  self.kit_check(2, "success", rid=101, pr=7)]
+        for what, extra, code in (("alone", [], 4), ("with a failure of another job",
+                                                     [self.job(4, "notes", 100, "failure")], 1)):
+            with self.subTest(what):
+                routes = self.routes_522(pr, branch_prs, checks + extra, runs)
+                # as GitHub may give it: no link at all (the stub would find the run of the job's suite)
+                for check in routes[f"repos/owner/repo/commits/{self.SHA}/check-runs?filter=all"]["check_runs"]:
+                    if check["id"] == 1:
+                        check["details_url"] = None
+                r = self.run_cli(routes)
+                self.assertEqual(r.code, code, r)
+                self.assertIn("gauntlet: pending (принадлежность PR не подтверждена: у проверки нет ссылки на прогон)",
+                              r.out)
+                self.assertNotIn("не создана", r.out)
+                if extra:
+                    self.assertIn("notes: failed", r.out)
+
+    def test_5_2_2_r6_a_kit_mark_of_the_pr_on_a_run_marked_for_another_is_pending(self):
+        # contract 16.2 (Astra-3 11): external_id names PR 7 and main, and its run 102 is marked for PR 8 into release.
+        # 53643aa set the check aside with the other PR's run before it compared the marks: "не создана", exit 1
+        pr, branch_prs = self.two_prs()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                self.wf_run(102, "gauntlet kit", "pull_request_target", "success", pr=8, base="release")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                  self.kit_check(2, "success", rid=102, pr=7)]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn("gauntlet kit unchanged: pending (принадлежность PR не подтверждена: external_id называет этот "
+                      "PR, а прогон 102 помечен для другого PR или головы)", r.out)
+        self.assertNotIn("не создана", r.out)
+
+    def test_5_2_2_r6_external_id_around_a_mark_and_without_one(self):
+        # contract 16.2 (Astra-3 43): a right mark in blanks does not parse - pending, the blanks kept; no field, null
+        # and "" for the only PR of the branch are the rule of 5.2.1
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        green = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success")]
+        mark = " gauntlet-kit #7 main (101) "
+        r = self.run_cli(self.routes_522(pr, branch_prs, green + [dict(self.kit_check(2, "success"), external_id=mark)],
+                                         runs))
+        self.assertEqual(r.code, 4, r)
+        self.assertIn(f"external_id {mark!r} не разобран", r.out)
+        for what in ("no field", None, ""):
+            with self.subTest(external_id=what):
+                kit_check = self.kit_check(2, "success")
+                if what != "no field":
+                    kit_check["external_id"] = what
+                r = self.run_cli(self.routes_522(pr, branch_prs, green + [kit_check], runs))
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("gauntlet kit unchanged: passed (success)", r.out)
 
     def test_5_2_2_the_gauntlet_workflow_marks_its_pull_request_runs(self):
         text = kit.read(os.path.join(kit.kit(), ".github", "workflows", "gauntlet.yml"))

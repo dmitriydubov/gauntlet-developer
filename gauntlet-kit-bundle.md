@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (225310 байт)
+- `gauntlet/README.md` (225646 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (90537 байт)
+- `gauntlet/REFERENCE.md` (90873 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84951 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84950 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (44895 байт)
@@ -3612,7 +3612,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в
   нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический
   — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
-  выбирает. Так же — в `REFERENCE.md`, раздел 3.
+  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
+  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
@@ -4605,7 +4607,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в
   нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический
   — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
-  выбирает. Так же — в разделе 9 `gauntlet/README.md`.
+  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
+  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33634,7 +33638,7 @@ public class IntegrityCheck {
     static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
             + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
     static final Pattern IF = Pattern.compile("\\s*if\\s*\\((.*)\\)\\s*", Pattern.DOTALL);
-    /** 15.3: task types outside Test's hierarchy; withType of another (Task, DefaultTask) may hold Test tasks. */
+    /** 15.3: task types outside Test's hierarchy - withType of any other may hold Test tasks. */
     static final Pattern NOT_TEST = Pattern.compile("withType\\W+(?:[\\w$]+\\.)*(?:(?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
             + "|JacocoReport|AbstractArchiveTask)(?![\\w$])");
@@ -34233,10 +34237,9 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the condition of the control block at {@code control} chooses which testTask of the suites' block
-         * {@code several} a statement configures (SEVERAL_TASKS go by chosen()): the task's own name, bare or behind
-         * the block's parameter, Groovy's it and delegate, Kotlin's this - not Groovy's this, Kotlin's it, a block of
-         * one named task, project.name, a string, a loop variable or catch parameter called name.
+         * True when the condition at {@code control} chooses which testTask of the suites' block {@code several} a
+         * statement configures (SEVERAL_TASKS go by chosen()): the task's own name - bare, behind the parameter,
+         * delegate, Groovy's implicit it, Kotlin's this; not Groovy's this, project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
@@ -34249,7 +34252,7 @@ public class IntegrityCheck {
             while (name.find()) {
                 String receiver = name.group(1);
                 if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") && lang != Lang.KOTLIN
-                        || receiver.equals(self) || receiver.equals(several.parameter()))) {
+                        && !several.ownParameters() || receiver.equals(self) || receiver.equals(several.parameter()))) {
                     return true;
                 }
             }
@@ -34257,9 +34260,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * 5.2.2 (contract 15.3): a block of SEVERAL_TASKS names one task only by its whole matching { } predicate or,
-         * not in Kotlin (the task is this, it an outer lambda's), a body that is one if without else (CANONICAL).
-         * Else names null: every task, the gate's Test tasks too unless withType names a type of NOT_TEST.
+         * 15.3: a block of SEVERAL_TASKS names one task only by its whole matching { } predicate or, not in Kotlin, a
+         * body that is one if without else (CANONICAL); else null - all tasks, Test ones unless withType is NOT_TEST.
          */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
@@ -34286,7 +34288,7 @@ public class IntegrityCheck {
             return new Chosen(owner, names.isEmpty() ? null : names, !NOT_TEST.matcher(head).find());
         }
 
-        /** The task a canonical condition names (t.name with the parameter t, else it.name) or null, as for "$x". */
+        /** The task a canonical condition names (t.name with the parameter t, else it.name), else null ("$x"). */
         static String canonical(String text, String parameter) {
             Matcher m = CANONICAL.matcher(text);
             boolean first = m.matches() && m.group(2) != null;
@@ -34323,9 +34325,11 @@ public class IntegrityCheck {
             return owner;
         }
 
+        /** One parameter; "->" for none or several ({ -> }: no implicit it); null for no list. */
         String parameterOf(int brace) {
             Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
-            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null;
+            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1)
+                    : CLOSURE_HEAD.matcher(code).region(brace + 1, code.length()).lookingAt() ? "->" : null;
         }
 
         /** True when the chain names several Test tasks: {@code tasks.withType(Test)} or the testTask of suites. */

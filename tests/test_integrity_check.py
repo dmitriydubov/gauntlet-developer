@@ -307,6 +307,25 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
+        # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
+        # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name
+        # in the condition of a testTask for a choice. An explicit { it -> } is the block's parameter
+        suite = ("testing { suites { configureEach { targets.all { testTask.configure { %s "
+                 "if (it.name == 'integrationTest') { include '**/*IT*' } } } } } }")
+        for line, rules in (
+                ("[tasks.jar].each { tasks.configureEach { -> if (it.name == 'jar') { enabled = false } } }", ["B1"]),
+                ("[tasks.jar].each { tasks.all { -> if (it.name == 'jar') { enabled = false } } }", ["B1"]),
+                ("[tasks.jar].each { tasks.withType(Test).configureEach { -> if (it.name == 'jar') { exclude 'x' } } }",
+                 ["B2"]),
+                ("[tasks.test].each { " + suite % "->" + " }", ["B2"]),
+                ("tasks.configureEach { it -> if (it.name == 'jar') { enabled = false } }", []),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } }", []),
+                (suite % "it ->", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_a_property_named_by_a_string_is_a_finding(self):
         # Groovy reaches a property through a string as well, so the build rules read strings too; a string that only
         # mentions the words is reported as well - the safe direction, the human allowlists it

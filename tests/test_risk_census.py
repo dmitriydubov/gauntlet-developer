@@ -158,6 +158,38 @@ class Census(CensusCase):
                                                       "risk-time; тесты шли параллельно в одной JVM: строка, выполненная "
                                                       "при тестах разных классов сразу, не засчитана ни одному")
 
+    def test_5_2_2_r6_tests_that_ran_in_parallel_fail_the_census(self):
+        # 5.2.2, contract 16.1 (Astra-3 1 on PR #39): _JAVA_OPTIONS or a doFirst of the project put parallel back in
+        # the test JVM after the kit's -D, and the work of one test closed another's line. The listener
+        # notes each switch in effect there ("parallel <key>"): the census fails with it, whatever the table says, and
+        # a run over all the code leaves no debt list
+        self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()",
+                 "SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
+        every = {"risk-time": {NOW: 3}, "risk-atomicity": {KEEP + 1: 2}}
+        debt = os.path.join(os.path.dirname(self.report), "risk-debt.txt")
+        for key in ("junit.jupiter.execution.parallel.enabled", "cucumber.execution.parallel.enabled"):
+            with self.subTest(key=key):
+                kit.write(os.path.join(self.records, "coverage", "notes-1.txt"), f"parallel {key}\n")
+                r, rows = self.census(by=every)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertEqual(rows[("risk-time", NOW)], ("`com.example.app.StampsTest#now`", "закрыт"))
+                self.assertIn(f"riskCensus: FAILED - the risk-* tests of records ran in parallel ({key}=true in the "
+                              "test JVM): the work of one test closes another's line. The kit's -D sets it to false; "
+                              "_JAVA_OPTIONS or a doFirst of the project put it back: leave riskTest and "
+                              "riskAcceptanceTest out of it.", r.stdout)
+                self.assertNotIn("riskCensus: OK", r.stdout)
+                kit.write(debt, "# riskCensus scope=all head=0 module=\n")
+                r, _ = self.repo.map("--census", "--all", "--results", self.records, "--coverage", self.coverage_dir,
+                                     "--waivers", self.waivers, "--report", self.report)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertFalse(os.path.exists(debt), r.stdout)
+        # without the note the same records close the line
+        os.remove(os.path.join(self.records, "coverage", "notes-1.txt"))
+        r, rows = self.census(by=every)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertRegex(r.stdout, r"riskCensus: OK - 3 triggers in 2 classes closed")
+        self.assertEqual(rows[("risk-time", NOW)], ("`com.example.app.StampsTest#now`", "закрыт"))
+
     def test_tests_that_ran_without_the_jacoco_agent_are_named(self):
         self.ran("SUCCESSFUL\trisk-time\tcom.example.app.StampsTest#now\tnow()")
         kit.write(os.path.join(self.records, "coverage", "notes-1.txt"), "no-agent java.lang.ClassNotFoundException\n")

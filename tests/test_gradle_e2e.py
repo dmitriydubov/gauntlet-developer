@@ -3855,6 +3855,71 @@ RACES = {
         });
     }""",
 }
+# 5.2.2, contract 16.1 (Astra-3 3): a test that marks its start in build/overlap and waits up to 3 s for the other
+# test to start; its interval goes to build/overlap/<name>.interval. One at a time the intervals do not meet.
+OVERLAP = """package com.example.service.domain;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+final class Overlap {
+    static void meet(String me, String other) throws Exception {
+        Path dir = Path.of("build", "overlap");
+        Files.createDirectories(dir);
+        long start = System.currentTimeMillis();
+        Files.writeString(dir.resolve(me + ".started"), "");
+        for (long end = start + 3000; System.currentTimeMillis() < end && !Files.exists(dir.resolve(other + ".started")); ) {
+            Thread.sleep(20);
+        }
+        Files.writeString(dir.resolve(me + ".interval"), start + " " + System.currentTimeMillis());
+    }
+}
+"""
+# 5.2.2, contract 16.1 (Astra-3 42): two scenarios of two risk classes, each meets the other around its call; the waits
+# end after 5 s, so a run one scenario at a time still finishes
+RACE_STEPS = """package com.example.service.acceptance;
+
+import com.example.service.domain.Picks;
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+public class RaceSteps {
+    private static final CountDownLatch STARTED = new CountDownLatch(2);
+    private static final CountDownLatch DONE = new CountDownLatch(2);
+
+    private static void meet(CountDownLatch latch) {
+        latch.countDown();
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Когда("отметка берётся вместе с другим сценарием")
+    public void stamp() {
+        meet(STARTED);
+        new Stamps().now();
+        meet(DONE);
+    }
+
+    @Когда("день разбирается вместе с другим сценарием")
+    public void day() {
+        meet(STARTED);
+        new Picks().day("2000-01-01");
+        meet(DONE);
+    }
+}
+"""
+RACE_FEATURE = ("# language: ru\nФункционал: Два сценария сразу\n\n  @risk-time\n  Сценарий: Отметка вместе с другим\n"
+                "    Когда отметка берётся вместе с другим сценарием\n\n  @risk-input-cost\n"
+                "  Сценарий: День вместе с другим\n    Когда день разбирается вместе с другим сценарием\n")
+CUCUMBER_PARALLEL = ("cucumber.execution.parallel.enabled=true\ncucumber.execution.parallel.config.strategy=fixed\n"
+                     "cucumber.execution.parallel.config.fixed.parallelism=2\n")
+PARALLEL_REFUSED = ("riskCensus: FAILED - the risk-* tests of {task} ran in parallel ({key}=true in the test JVM): the work "
+                    "of one test closes another's line.")
 AROUND = {
     "the body of the test": "    @Test\n    void picks() {\n%s\n    }",
     "@BeforeEach": "    @BeforeEach\n    void before() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
@@ -4024,11 +4089,85 @@ class RiskCensus(GradleCase):
                     self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни "
                                   "один прошедший тест с меткой risk-input-cost", r.out)
 
+    def test_5_2_2_r6_parallel_put_back_by_java_options_fails_the_census(self):
+        # 5.2.2, contract 16.1 (Astra-3 1 on PR #39): HotSpot applies _JAVA_OPTIONS after the command line, so its -D
+        # outranks the kit's: the second instance of PicksDayTest ran while its first test ran, and 53643aa closed the
+        # trigger ("riskCensus: OK - 2 triggers"). The listener notes the switch in effect in the test JVM
+        self.project(build_extra="tasks.withType(Test).configureEach {\n    environment '_JAVA_OPTIONS', "
+                                 "'-Djunit.jupiter.execution.parallel.enabled=true'\n}\n")
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
+        self.file(DOMAIN + "Picks.java", PICKS.replace(PICKS[PICKS.index("\n    public int first"):-2], ""))
+        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % RACES["a second instance of the class"])
+        self.commit("parallel by _JAVA_OPTIONS")
+        r = self.census(False)
+        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
+        self.assertNotIn("riskCensus: OK", r.out)
+
+    def test_5_2_2_r6_a_map_of_system_properties_set_by_the_project_keeps_the_records(self):
+        # 5.2.2, contract 16.1 (Astra-3 2 on PR #39): systemProperties = [...] after apply replaced the map, and with
+        # it the directory of the listener's records: 53643aa found no passing test of the class. The kit passes the
+        # directory with its own argument provider
+        self.project()
+        kit.write(os.path.join(self.lab, "build.gradle"), BUILD.format(junit=JUNIT, extra="") +
+                  "tasks.withType(Test).configureEach {\n    systemProperties = ['junit.jupiter.execution.parallel.enabled': "
+                  "'true', 'cucumber.execution.parallel.enabled': 'true']\n}\n")
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("a map of system properties")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+
+    def test_5_2_2_r6_the_forks_of_the_risk_tests_run_one_after_another_and_a_scenario_once(self):
+        # 5.2.2, contract 16.1 (Astra-3 3 and 4 on PR #39): maxParallelForks = 2 ran PicksDayTest and PicksFirstTest in
+        # two JVMs at once; forkEvery = 1 ran the scenario once per class of steps (StampSteps, DiscountSteps). The
+        # kit sets maxParallelForks = 1 and forkEvery = 0 for riskTest and riskAcceptanceTest
+        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2; forkEvery = 1 }\n")
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "Overlap.java", OVERLAP)
+        for cls, tag, me, other, call in (("PicksDayTest", "risk-input-cost", "day", "first", DAY_CALL),
+                                          ("PicksFirstTest", "risk-order", "first", "day", FIRST_CALL)):
+            self.file(DOMAIN_TEST + f"{cls}.java",
+                      PICKS_TEST % (tag, cls, f'        Overlap.meet("{me}", "{other}");\n' + call))
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("two forks, a fork per class")
+        r = self.gradle("riskCensus")
+        (a, b), (c, d) = (map(int, kit.read(os.path.join(self.lab, "build/overlap", f"{name}.interval")).split())
+                          for name in ("day", "first"))
+        records = os.path.join(self.lab, "build/gauntlet/risk/tests/riskAcceptanceTest")
+        runs = [line for name in os.listdir(records) if name.endswith(".tsv")
+                for line in kit.read(os.path.join(records, name)).splitlines() if "stamps.feature" in line]
+        # PicksDayTest and PicksFirstTest one after the other; the scenario once
+        self.assertEqual((b <= c or d <= a, len(runs)), (True, 1), f"day {a}-{b}, first {c}-{d}; scenario runs {runs}")
+        self.assert_build(r, True)
+        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
+
+    def test_5_2_2_r6_each_scenario_of_a_parallel_cucumber_project_closes_its_own_line(self):
+        # 5.2.2, contract 16.1 (Astra-3 42 on PR #39): the project runs its scenarios in parallel; riskAcceptanceTest
+        # runs them one at a time (-Dcucumber.execution.parallel.enabled=false), so each closes the line of its own
+        # class. In parallel the two met around their calls: neither closed, and the census failed
+        self.project()
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % ("risk-order", "PicksFirstTest", FIRST_CALL))
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(GLUE + "RaceSteps.java", RACE_STEPS)
+        self.file(FEATURES + "race.feature", RACE_FEATURE)
+        self.file("src/acceptanceTest/resources/junit-platform.properties", CUCUMBER_PARALLEL)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("two scenarios of a parallel project")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
+        self.assertRegex(r.out, r"\| `risk-time` \| `[^`]*Stamps\.java:11` [^|]*\| `[^`]*race\.feature:\d+` \| закрыт \|")
+        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| `[^`]*race\.feature:\d+` \| "
+                                r"закрыт \|")
+
     def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
         # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
         # credited to the classes they share - none here - even with the tags right; one class closes in sequence.
         # 15.1: riskTest runs one test at a time; a doFirst registered before apply runs after the kit's and puts
-        # parallel back - what the listener does then is what this scenario checks
+        # parallel back - what the listener does then is what this scenario checks. 16.1 (Astra-3 1): the census
+        # fails with the switch the listener noted; in sequence the project's doFirst is gone
         self.project(build_extra="tasks.withType(Test).configureEach {\n    doFirst { jvmArgumentProviders.add({ "
                                  "['-Djunit.jupiter.execution.parallel.enabled=true'] } as CommandLineArgumentProvider) }"
                                  "\n}\n")
@@ -4041,7 +4180,10 @@ class RiskCensus(GradleCase):
         self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed")
         self.assertIn("строку не выполнил ни один прошедший тест с меткой risk-input-cost; тесты шли параллельно в "
                       "одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана ни одному", r.out)
+        # 16.1: the listener notes the switch in effect, and the census fails with it as well
+        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
         os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=""))
         self.picks("risk-input-cost", "risk-order")
         self.commit("picks in sequence")
         r = self.census(True)

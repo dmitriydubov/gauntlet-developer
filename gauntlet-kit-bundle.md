@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (29967 байт)
+- `gauntlet/gradle/risks.gradle` (29940 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -127,7 +127,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/install.sh` (41183 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
-- `gauntlet/risk/GauntletRiskListener.java` (14749 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
@@ -137,7 +137,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23759 байт)
+- `gauntlet/risks.md` (23777 байт)
 - `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (175278 байт)
+- `gauntlet/tools/risk_map.py` (176626 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -12409,7 +12409,6 @@ def riskRun = { Test task ->
     def records = riskRecords(task.name)
     task.dependsOn 'gauntletScope', 'riskListener'
     task.classpath = task.classpath + files(listenerDir)
-    task.systemProperty 'gauntlet.risk.results', records.absolutePath
     task.outputs.dir(records).withPropertyName('riskRecords')
     task.testLogging { events 'failed'; exceptionFormat = 'full' }
     if (task.hasProperty('failOnNoDiscoveredTests')) {
@@ -12423,11 +12422,14 @@ def riskRun = { Test task ->
         def jacoco = task.extensions.getByType(JacocoTaskExtension)
         jacoco.enabled = true
         jacoco.destinationFile?.delete()
-        // 5.2.2 (contract 15.1): one test at a time, whatever junit-platform.properties says - a -D wins over the file.
-        // In parallel the work of a shared container (a second instance, a lazy @TestFactory) ran inside another
-        // test's window and closed its line.
+        // 5.2.2 (15.1, 16.1): one test at a time in one JVM - in parallel the work of a shared container closed another
+        // test's line. The -D of this provider win over the file and the project's system properties; the listener
+        // notes a switch _JAVA_OPTIONS or a doFirst put back, and riskCensus fails with it
+        task.maxParallelForks = 1
+        task.forkEvery = 0
         task.jvmArgumentProviders.add({ ['-Djunit.jupiter.execution.parallel.enabled=false',
-                                         '-Dcucumber.execution.parallel.enabled=false'] } as CommandLineArgumentProvider)
+                '-Dcucumber.execution.parallel.enabled=false',
+                "-Dgauntlet.risk.results=${records.absolutePath}" as String] } as CommandLineArgumentProvider)
     }
 }
 
@@ -12462,8 +12464,6 @@ tasks.register('riskAcceptanceTest', Test) {
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
     mustRunAfter 'acceptanceTest', 'riskTest'
     doFirst { Test task ->
-        // as acceptanceTest: every fork runs every scenario, and the steps execute
-        task.maxParallelForks = 1
         task.jvmArgumentProviders.add({ cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } }
                 as CommandLineArgumentProvider)
     }
@@ -28609,12 +28609,18 @@ import org.junit.platform.launcher.TestPlan;
  * classes they share. @BeforeEach and @AfterEach run inside their test. The execution data of a class goes to
  * coverage/&lt;class&gt;/*.exec; notes-*.txt says how many windows lost a class that way ("shared N") or that the agent
  * was missing ("no-agent &lt;why&gt;").
+ *
+ * <p>5.2.2 (contract 16.1): the kit runs these tests one at a time, and notes-*.txt names each parallel switch in
+ * effect in the test JVM all the same ("parallel &lt;key&gt;") - the configuration parameters of the test plan, which
+ * the engines read: a -D of _JAVA_OPTIONS or of the project's doFirst outranks the kit's. riskCensus fails with it.
  */
 public final class GauntletRiskListener implements TestExecutionListener {
     static final String RESULTS = "gauntlet.risk.results";
     static final String COVERAGE = "coverage";
     private static final String TAG_PREFIX = "risk-";
     private static final String AGENT = "org.jacoco.agent.rt.RT";
+    private static final String[] PARALLEL = {"junit.jupiter.execution.parallel.enabled",
+            "cucumber.execution.parallel.enabled"};
 
     private TestPlan plan;
     private BufferedWriter out;
@@ -28626,6 +28632,7 @@ public final class GauntletRiskListener implements TestExecutionListener {
     private final Map<String, Boolean> successful = new HashMap<>();
     private final List<Window> pending = new ArrayList<>();
     private final Map<String, OutputStream> data = new TreeMap<>();
+    private final List<String> parallel = new ArrayList<>();
     private int shared;
 
     /** What the agent recorded between two events, and the nodes that ran in that time. */
@@ -28646,6 +28653,11 @@ public final class GauntletRiskListener implements TestExecutionListener {
             return;
         }
         plan = testPlan;
+        for (String key : PARALLEL) {
+            if (testPlan.getConfigurationParameters().getBoolean(key).orElse(false)) {
+                parallel.add(key);
+            }
+        }
         try {
             Path folder = Paths.get(dir);
             Files.createDirectories(folder);
@@ -28707,6 +28719,7 @@ public final class GauntletRiskListener implements TestExecutionListener {
             throw new UncheckedIOException("gauntlet: cannot finish the records of the risk-* tests", e);
         } finally {
             data.clear();
+            parallel.clear();
             pending.clear();
             running.clear();
             successful.clear();
@@ -28840,6 +28853,9 @@ public final class GauntletRiskListener implements TestExecutionListener {
         }
         if (shared > 0) {
             lines.add("shared " + shared);
+        }
+        for (String key : parallel) {
+            lines.add("parallel " + key);
         }
         if (!lines.isEmpty()) {
             Files.write(Files.createTempFile(coverage, "notes-", ".txt"), lines, StandardCharsets.UTF_8);
@@ -31151,7 +31167,7 @@ final class Shapes {
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
   на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. Строку засчитывает прошедший тест с
   меткой её класса, выполнивший её не в `@BeforeAll` и не при создании класса (отчёт `riskCoverage` на класс;
-  тесты рисков набор гонит по одному). При пустой карте оба пропускаются. Таблица переписи — в выводе и
+  тесты по одному в одной JVM; параллель — отказ). При пустой карте оба пропускаются. Таблица переписи — в выводе и
   `build/gauntlet/risk/risk-census.md`.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
@@ -52657,8 +52673,9 @@ def read_coverage(path):
 
 def read_notes(dirs):
     """What the listener noted next to the records (coverage/notes-*.txt): the windows of tests run in parallel whose
-    lines lost a class ("shared N"), and why the JaCoCo agent was missing ("no-agent <why>")."""
-    shared, missing = 0, []
+    lines lost a class ("shared N"), why the JaCoCo agent was missing ("no-agent <why>"), and each parallel switch in
+    effect in a test JVM ("parallel <key>", 5.2.2, contract 16.1) - [(the directory's name, the key)]."""
+    shared, missing, parallel = 0, [], []
     for d in dirs:
         folder = os.path.join(d, "coverage")
         if not os.path.isdir(folder):
@@ -52673,7 +52690,9 @@ def read_notes(dirs):
                         shared += int(value.strip())
                     elif kind == "no-agent" and value.strip() not in missing:
                         missing.append(value.strip())
-    return shared, missing
+                    elif kind == "parallel" and (os.path.basename(os.path.normpath(d)), value.strip()) not in parallel:
+                        parallel.append((os.path.basename(os.path.normpath(d)), value.strip()))
+    return shared, missing, parallel
 
 
 def read_report(path):
@@ -52990,14 +53009,18 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     print_off("riskCensus", off)
     unchecked = print_unchecked(triggers, census)
     checked = [t for t in triggers if t["class"] in census]
-    shared, missing = read_notes(args.results or [])
+    shared, missing, parallel = read_notes(args.results or [])
     for why in missing:
         print(f"riskCensus: warning - the risk-* tests ran without the JaCoCo agent ({why}): no line counts as executed")
     rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers,
                  shared) if checked else []
     shown = project.baseline_name()
     rows, stale = apply_baseline(rows, baseline or [], shown)
-    if args.all:
+    if args.all and parallel:
+        # a line closed by the work of another test is no debt of the old code's: no list from this run
+        if os.path.exists(debt_path(args, project)):
+            os.remove(debt_path(args, project))
+    elif args.all:
         checked_classes = sorted(set(census) - {o["class"] for o in off}, key=CLASS_ORDER.get)
         write_debt(debt_path(args, project), project, rows, checked_classes, args.run)
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
@@ -53010,7 +53033,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         print(f"riskCensus: nothing to check ({where})")
         empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
         write_report(args.report, empty + outside_the_census(unchecked) + note)
-        return 0
+        return refuse_parallel(parallel)
     table = census_table(rows)
     print(table)
     write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
@@ -53021,6 +53044,8 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
     by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
+    if not open_rows and parallel:
+        return refuse_parallel(parallel)
     if not open_rows:
         closed = f"{len(triggers)} triggers" if baseline is None else f"{len(triggers) - debt} of {len(triggers)} triggers"
         print(f"riskCensus: OK - {closed} in {len(classes)} classes closed, {by_waiver} by a waiver" +
@@ -53043,7 +53068,18 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         else:
             print(f"riskCensus: triggers outside {shown} are new debt: close each with a tagged test or a waiver with a "
                   f"reason; adding a trigger to the baseline is the owner's decision (gauntlet/risks.md)")
+    refuse_parallel(parallel)
     return 1
+
+
+def refuse_parallel(parallel):
+    """5.2.2, contract 16.1: the census of tests that ran in parallel in a test JVM fails - the listener noted the switch
+    in effect there (read_notes). 1 with it, 0 without."""
+    for task, key in parallel:
+        print(f"riskCensus: FAILED - the risk-* tests of {task} ran in parallel ({key}=true in the test JVM): the work of "
+              f"one test closes another's line. The kit's -D sets it to false; _JAVA_OPTIONS or a doFirst of the project "
+              f"put it back: leave riskTest and riskAcceptanceTest out of it.")
+    return 1 if parallel else 0
 
 
 def write_report(path, text):

@@ -24,12 +24,18 @@ PRELUDES = {
     ("kotlin", "val Jar = Test::class.java"): [("withType(Jar)", KT[0])],
     ("kotlin", "object T { val Jar = Test::class.java }"): [("withType(T.Jar)", KT[0])],
     ("kotlin", "import my.pkg.Jar"): [("withType(Jar::class.java)", KT[0]), ("withType<Jar>", "withType<Test>")],
+    # a wildcard import of another package frees no body that calls the API of Test alone (16.12)
+    ("groovy", "import my.pkg.*"): [("withType(Jar)", GT[0]), ("withType(Copy)", GT[0])],
+    ("kotlin", "import my.pkg.*"): [("withType(Jar::class.java)", KT[0]), ("withType<Jar>", "withType<Test>")],
 }
+TEST_ONLY = ("useJUnitPlatform", "useJUnit ", "useJUnit(", "useJUnit {", "useTestNG")
 
 
 def twin(row):
     """The same block with Test in place of the shadowed or unknown type, or None when the block does not select it."""
     first, _, rest = row["form"].partition("\n")
+    if first == "import my.pkg.*" and not any(m in rest for m in TEST_ONLY):
+        return None  # with exclude or enabled = false a wildcard import is an old gap of 5.2.1 (16.12)
     for call, test in PRELUDES.get((row["lang"], first), ()):
         if call in rest:
             return dict(row, form=rest.replace(call, test))

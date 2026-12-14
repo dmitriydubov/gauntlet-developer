@@ -547,7 +547,7 @@ SKIPPED`), а `IntegrityCheck` на `d5561e7` и `1b00444` нарушения н
   контракта;
 - тесты и документы.
 
-Старые пробелы 5.2.1 переносятся в 5.3 (план #37). Это 14 замечаний (№1–4 оставлены решением 12):
+Старые пробелы 5.2.1 переносятся в 5.3 (план #37). Это 15 замечаний (№1–4 оставлены решением 12):
 - старые пробелы разбора текста `IntegrityCheck`: №15, 17–21, 23, 24;
 - `ci_status.py`: №7, 8 (`правило`: исключение 5.2.1 при другой ветке на том же SHA) и 9;
 - Stop: №25 (путь в аргументе) и 28 (Gradle старше 8.3);
@@ -705,12 +705,23 @@ Astra (решение 11, `docs/drafts/kit-5.2.2/review-prompt-r4.md`).
 Любой другой квалификатор (`types.`, `ext.`, `T.`, `project.ext.`) и имя из импорта чужого пакета — неизвестный тип. Он
 судится как `withType(Test)`, для B1 и B2.
 
+Тело, которое зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG`, настраивает задачу `Test`, что бы ни стояло в
+`withType`: у других типов этих методов нет, и сборка с ними падает. Исключение «тип вне `Test`» к такому телу не
+применяется — как в 5.2.1. Так закрываются и имена, которых разбор не узнаёт: импорт со звёздочкой чужого пакета, класс
+`buildSrc` с именем `Jar`. На `edafee0` — B2, на `4fa1415` нарушения нет: `import my.pkg.*` с `withType(Jar)` и
+`includeEngines`; `withType(Jar)` с `useJUnit { excludeCategories … }` и с `useTestNG { excludeGroups … }`.
+
+Импорт со звёздочкой не делает имена `NOT_TEST` неизвестными: `import org.apache.tools.ant.filters.*` ради
+`ReplaceTokens` — обычная строка сборки, и `withType(Copy)` с `exclude` после неё ложно стал бы нарушением. Звёздочка
+чужого пакета с `exclude` или `enabled = false` пропускается и на 5.2.1 — старый пробел, в 5.3 (план #37, 2.1).
+
 Тесты:
 - нарушение: пример бота; формы выше с `includeEngines` и с `exclude` — B2; `import my.pkg.Jar` с `enabled = false` —
-  B1;
+  B1; `import my.pkg.*` с `includeEngines`, `withType(Jar)` с `useJUnit` и с `useTestNG` — B2;
 - без нарушения: `withType(org.gradle.api.tasks.bundling.Jar)`, `withType(org.gradle.jvm.tasks.Jar)`,
   `withType(org.gradle.api.tasks.Copy)`, `import org.gradle.api.tasks.bundling.Jar` с `withType(Jar)`, `withType(Jar)`
-  без объявления, Kotlin `withType(Jar::class.java)`.
+  без объявления, Kotlin `withType(Jar::class.java)`, `import org.apache.tools.ant.filters.*` с `withType(Copy)` и
+  `exclude`.
 
 `IntegrityCheck.java` остаётся меньше 85 000 байт: место — за счёт комментариев, смысл тот же. Приёмка —
 `analyze_ic.py` и `twin_ic.py` из `docs/drafts/kit-5.2.2/diff/` на голове: `unexplained 0`, расхождений с двойником 0.

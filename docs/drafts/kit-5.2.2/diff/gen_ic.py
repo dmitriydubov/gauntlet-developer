@@ -38,8 +38,10 @@ def groovy_forms(n, rnd):
     preludes = ["", "", "", "def Jar = Test\n", "Jar = Test\n", "final Copy = Test\n", "import org.gradle.api.tasks.testing.Test as Jar\n"]
     # 16.12: a qualified value or a name imported from another package is no known type (the selector changes with it)
     qualified = {"jar": [("def types = [Jar: Test]\n", "types.Jar"), ("ext.Jar = Test\n", "ext.Jar"),
-                         ("class T { static Jar = Test }\n", "T.Jar"), ("import my.pkg.Jar\n", "Jar")],
-                 "copy": [("project.ext.Copy = Test\n", "project.ext.Copy"), ("import my.pkg.Copy\n", "Copy")]}
+                         ("class T { static Jar = Test }\n", "T.Jar"), ("import my.pkg.Jar\n", "Jar"),
+                         ("import my.pkg.*\n", "Jar")],
+                 "copy": [("project.ext.Copy = Test\n", "project.ext.Copy"), ("import my.pkg.Copy\n", "Copy"),
+                          ("import my.pkg.*\n", "Copy")]}
     out = []
     for _ in range(n):
         c, (s, sk), cf, pm, cd, v, x, y, w = (rnd.choice(conts), rnd.choice(sels), rnd.choice(confs), rnd.choice(params),
@@ -78,7 +80,7 @@ def kotlin_forms(n, rnd):
     wraps = ["NONE", "listOf(tasks.named(\"jar\").get()).forEach { F }", "listOf(tasks.named(\"test\").get()).forEach { F }"]
     preludes = ["", "", "val Jar = Test::class.java\n"]
     qualified = {"jarval": [("object T { val Jar = Test::class.java }\n", "withType(T.Jar)")],
-                 "jar": [("import my.pkg.Jar\n", "withType(Jar::class.java)")]}
+                 "jar": [("import my.pkg.Jar\n", "withType(Jar::class.java)"), ("import my.pkg.*\n", "withType(Jar::class.java)")]}
     out = []
     for _ in range(n):
         (s, sk), cf, cd, v, x, w = rnd.choice(sels), rnd.choice(confs), rnd.choice(conds), rnd.choice(verbs), rnd.choice(xs), rnd.choice(wraps)

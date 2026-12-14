@@ -464,6 +464,48 @@ class VerifyRan(unittest.TestCase):
         self.assertEqual(gate.not_run("gauntletFast", "> Task :lib:test\n> Task :api:test\n"),
                          [n for n in names if n != "test"])
 
+    # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails
+    KIT_ONLY = ("gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
+                "pmdGate", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes", "gherkinMutants",
+                "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate", "gauntletQuick", "gauntletFast",
+                "gauntlet")
+
+    def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
+        # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside
+        # gauntletFast, made :lib guarded on d5561e7 - a refusal for gate tasks :lib never had. A task of the
+        # allowlist printed by :lib makes it guarded; the names a build has without the kit do not
+        gate = kit.stop_gate()
+        for ordinary, task in (("test", "gauntletFast"), ("archTest", "gauntletFast"),
+                               ("acceptanceTest", "gauntletFast"), ("jacocoTestReport", "gauntletFast"),
+                               ("cpdReport", "gauntletFast"), ("pitest", "gauntlet")):
+            with self.subTest(ordinary=ordinary):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{ordinary} NO-SOURCE\n"), [])
+        for name in self.KIT_ONLY:
+            task = "gauntletQuick" if name == "gauntletQuick" else "gauntlet"
+            with self.subTest(kit_task=name):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                missing = gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n")
+                self.assertTrue(missing, name)
+                self.assertTrue(all(m.startswith(":lib:") for m in missing), missing)
+
+    def test_5_2_2_r5_a_project_path_runs_up_to_the_last_colon(self):
+        # contract 15.4 (Astra-2 18 and 17): a project name may hold a space, and the kit's line of an included build
+        # names the task by its path in the tree of builds. d5561e7 read no path with a space: the gate task the build
+        # switched off in "api one" went unseen
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
+        spaced = "> Task :riskProbes\n> Task :api one:riskProbes SKIPPED\n"
+        self.assertEqual(gate.not_run("riskProbes", spaced, excluded=others), [":api one:riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", spaced + "gauntlet: :api one:riskProbes skipped by the kit - x: y\n",
+                                      excluded=others), [])
+        r = self.verify("riskProbes", spaced + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :api one:riskProbes", r.stdout)
+        included = ("> Task :lib:riskProbes SKIPPED\ngauntlet: :lib:riskProbes skipped by the kit - no spring-webmvc on "
+                    "the runtime classpath\n> Task :riskProbes\n")
+        self.assertEqual(gate.not_run("riskProbes", included, excluded=others), [])
+
     def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
         # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
         gate = kit.stop_gate()

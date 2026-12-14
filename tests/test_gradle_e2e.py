@@ -2856,6 +2856,27 @@ class GateRan(GradleCase):
         command, = [h["command"] for entry in settings["hooks"]["Stop"] for h in entry["hooks"]]
         return self.hook({"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False}, command)
 
+    def test_5_2_2_r5_the_kit_names_a_task_of_an_included_build_by_its_path_in_the_tree(self):
+        # contract 15.4 (Astra-2 17 on PR #39): in includeBuild('lib') Gradle prints "> Task :lib:riskAcceptanceTest",
+        # while task.path is :riskAcceptanceTest - the kit's line named that one, and the Stop hook took the skip of
+        # the included build for a task the build switched off (d5561e7)
+        self.project(example=False)
+        lib = os.path.join(self.lab, "lib")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
+        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
+        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
+        self.file("lib/" + DOMAIN_TEST + "OrdersTest.java", ORDERS_TEST)
+        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
+        self.commit("an included build with the kit")
+        r = self.gradle(":lib:riskAcceptanceTest")
+        self.assert_build(r, True)
+        self.assertIn("> Task :lib:riskAcceptanceTest SKIPPED", r.out)
+        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskAcceptanceTest") if n != "riskAcceptanceTest"]
+        self.assertEqual(gate.not_run("riskAcceptanceTest", r.out, excluded=others), [])
+
     def test_a_build_script_that_leaves_gate_tasks_out_of_the_build(self):
         self.start_session()
         build = kit.read(os.path.join(self.lab, "build.gradle"))

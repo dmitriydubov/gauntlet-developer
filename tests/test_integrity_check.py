@@ -410,6 +410,33 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_a_filter_of_test_alone_makes_a_block_configure_test_tasks(self):
+        # contract 16.13 (Codex on b5c84ab, thread 4921771996): [Test].each { Jar -> tasks.withType(Jar).configureEach {
+        # options.includeEngines = [...] as Set } } - B2 on edafee0, none on 53643aa and b5c84ab. The filter of Test
+        # alone outside useJUnitPlatform { } went unseen; includeEngines, excludeEngines, include/excludeCategories and
+        # include/excludeGroups anywhere in the body configure Test tasks whatever withType names. A Test task outside
+        # the gate keeps its exception; JavaCompile and Javadoc with options stay without a finding
+        engines = "options.includeEngines = ['junit-vintage'] as Set"
+        for line, rules in (
+                ("test { useJUnitPlatform() }\n"
+                 "[Test].each { Jar -> tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { " + engines + " }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { excludeCategories 'Slow' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { excludeGroups 'slow' } }", ["B2"]),
+                ("def f(Jar) { tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("for (Jar in [Test]) { tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("tasks.register('smokeTest', Test) { options { includeEngines 'junit-vintage' } }", []),
+                ("tasks.register('smokeTest', Test) { useJUnitPlatform { includeEngines 'junit-vintage' } }", []),
+                ("tasks.register('smokeTest', Test) { options { excludeCategories 'Slow' } }", []),
+                ("task integrationTest(type: Test) { " + engines + " }", []),
+                ("tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }", []),
+                ("tasks.withType(Javadoc) { options.addBooleanOption('html5', true) }", []),
+                ("tasks.withType(Copy) { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

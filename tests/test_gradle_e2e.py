@@ -2183,7 +2183,9 @@ class Census(GradleCase):
         self.census_project()
         self.assert_census_ok(self.gradle("testCensus"))
         slow = {"SlowOrdersTest": DOMAIN_TEST + "SlowOrdersTest.java"}
-        forms = {   # the first five are forms B2 does not read (README section 9); the tag filter is one it does
+        # four of the first five are forms B2 does not read (README section 9); matching { } it reads since 5.2.2
+        # (contract 15.3), and the tag filter is one it does
+        forms = {
             "a variable": "def t = tasks.test\nt.exclude '**/SlowOrdersTest*'",
             "a key of the task container": "tasks['test'].exclude '**/SlowOrdersTest*'",
             "matching { }": "tasks.matching { it.name == 'test' }.all { exclude '**/SlowOrdersTest*' }",

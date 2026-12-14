@@ -133,9 +133,9 @@ class Rules(IntegrityCase):
                 self.assertEqual(sorted(self.rules()), sorted(rules))
 
     def test_5_2_2_a_gate_task_chosen_by_its_name_in_a_block_of_several_is_still_a_gate_task(self):
-        # contract 14.3 (Astra 5 on PR #39): the name compared with a literal chooses the task in tasks.withType(...),
-        # tasks.configureEach and tasks.matching { } - a filter or a switch there is the same finding as on
-        # tasks.named('<task>'); 1285d9b reported none of these forms
+        # contract 14.3 (Astra 5 on PR #39): a gate task chosen by its name in tasks.withType(...), tasks.configureEach
+        # and tasks.matching { } - a filter or a switch there is the same finding as on tasks.named('<task>');
+        # 1285d9b reported none of these forms
         for task in ("riskProbes", "test"):
             cases = {
                 "withType, name == in a condition": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
@@ -155,10 +155,45 @@ class Rules(IntegrityCase):
                 with self.subTest(task=task, form=what):
                     self.file("build.gradle", APPLY + line + "\n")
                     self.assertEqual(sorted(self.rules()), sorted(rules))
-        # contract 14.3, the addition (Codex on PR #39): a name narrows the block only in the then-branch of a positive
-        # comparison, a disjunction of positive comparisons or a conjunction with one; a negation, a disjunction with
-        # another condition, the else-branch or a ternary narrow nothing - the finding of all the container's tasks
+        # contract 15.3 (Astra-2 8-16): the strict scheme. A block of several tasks with a filter or a switch is a
+        # finding for every gate task it may touch; only the canonical form names one task - the body one
+        # if (it.name == 'x') { } without else (t.name with the parameter t), or the matching predicate it.name == 'x'
+        # as a whole, with return or not. The narrowing of round 1 by || and && is gone. d5561e7: no finding on the
+        # forms of Astra-2 8, 9, 10, 12, 13, 14 and 15, and none on the round-1 forms below marked so
         for line, rules in (
+                # Astra-2 8: the predicate goes up to its own closing brace
+                ("tasks.matching { it.name == 'jar' && ['a'].any { true } || it.name == 'test' }.configureEach "
+                 "{ enabled = false }", ["B1"]),
+                # 9: an outer it next to the block's parameter, a local variable called name
+                ("[tasks.jar].each { tasks.configureEach { t -> if (it.name == 'jar') { t.enabled = false } } }", ["B1"]),
+                ("def name = 'jar'\ntasks.configureEach { if (name == 'jar') { enabled = false } }", ["B1"]),
+                # 10: delegate.name and a bare name in the predicate are the project's
+                ("tasks.withType(Test).matching { delegate.name == 'integrationTest' }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.withType(Test).matching { name == 'integrationTest' }.configureEach { exclude '**/Foo.class' }",
+                 ["B2"]),
+                # 11: nested conditions
+                ("tasks.withType(Test).configureEach { if (name == 'test' || name == 'integrationTest') "
+                 "{ if (name == 'integrationTest') { exclude '**/Foo.class' } } }", ["B2"]),
+                # 12: a branch without braces, either way
+                ("tasks.configureEach { if (name == 'test') exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.configureEach { if (it.name == 'jar') enabled false }", ["B1"]),
+                # 13: return in the predicate names the gate task all the same
+                ("tasks.matching { return it.name == 'riskProbes' }.configureEach { exclude '**/Return.class' }",
+                 ["B2"]),
+                # 14: || with a condition of another kind
+                ("tasks.configureEach { if (name == 'test' || project.hasProperty('allTests')) "
+                 "{ exclude '**/Foo.class' } }", ["B2"]),
+                ("tasks.matching { it.name == 'test' || project.hasProperty('allTests') }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                # 15: != with a name of a hyphen
+                ("tasks.register('integration-test', Test)\ntasks.withType(Test).configureEach "
+                 "{ if (name != 'integration-test') { exclude '**/Foo.class' } }", ["B2"]),
+                # a block of several tasks without a name: every gate task it may touch
+                ("tasks.configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.all { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.matching { it.group == 'verification' }.configureEach { exclude '**/Foo.class' }", ["B2"]),
+                # the forms of round 1 and its additions: none is canonical
                 ("tasks.configureEach { if (!(name == 'jar')) { enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if (name == 'jar' || true) { enabled = false } }", ["B1"]),
                 ("tasks.withType(Test).configureEach { if (!(name == 'integrationTest')) { exclude '**/Foo.class' } }",
@@ -167,37 +202,54 @@ class Rules(IntegrityCase):
                  ["B2"]),
                 ("tasks.matching { !(it.name == 'jar') }.configureEach { enabled false }", ["B1"]),
                 ("tasks.configureEach { if (name == 'jar') { } else { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } else { } }", ["B1"]),
                 ("tasks.configureEach { if (name == 'jar' ? true : false) { enabled = false } }", ["B1"]),
-                ("tasks.configureEach { if (name == 'jar' || name == 'bootJar') { enabled = false } }", []),
-                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { enabled = false } }", []),
+                ("tasks.configureEach { if (name == 'jar' || name == 'bootJar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if ((name == 'jar' || name == 'bootJar') && System.getenv('CI')?.size()) {"
-                 " enabled = false } }", []),
-                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI') || true) { enabled = false } }", ["B1"]),
+                 " enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if (Boolean.valueOf(name == 'jar')) { enabled = false } }", ["B1"]),
-                # the literal first: its quote is part of the literal - 04e1149 never took this form and fell back on
-                # 5.2.1, which read any name in the condition as another task's
                 ("tasks.withType(Test).configureEach { if ('test' == name) { include '**/Foo.class' } }", ["B2"]),
-                ("tasks.withType(Test).configureEach { if ('integrationTest' == it.name) { include '**/Foo.class' } }",
-                 []),
-                ("tasks.configureEach { if ('jar' == name) { enabled = false } }", []),
+                ("tasks.configureEach { if ('jar' == name) { enabled = false } }", ["B1"]),
                 ("tasks.matching { 'riskProbes' == it.name }.configureEach { include '**/Foo.class' }", ["B2"]),
                 ("tasks.configureEach { if ('x' + 'jar' == name) { enabled = false } }", ["B1"]),
-                # only the task's own name narrows (Codex on 04e1149): project.name or a flag in the || narrows nothing
                 ("tasks.configureEach { if (name == 'jar' || project.name == 'app') { enabled = false } }", ["B1"]),
                 ("tasks.configureEach { if (it.name == 'jar' || someFlag) { enabled = false } }", ["B1"]),
-                ("tasks.configureEach { if (delegate.name == 'jar') { enabled = false } }", []),
-                ("tasks.configureEach { t -> if (t.name == 'jar' || 'bootJar' == t.name) { t.enabled = false } }", []),
+                ("tasks.configureEach { if (delegate.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { t -> if (t.name == 'jar' || 'bootJar' == t.name) { t.enabled = false } }",
+                 ["B1"]),
                 ("tasks.withType(Test).configureEach { if (name == 'test' && System.getenv('CI')) { exclude 'x' } }",
-                 ["B2"])):
-            with self.subTest(condition=line):
+                 ["B2"]),
+                # Codex on daf45d8 (thread 4910746557): a GString with interpolation is no literal - its value is unknown
+                ("def target = 'test'\ntasks.withType(Test).configureEach { if (name == \"$target\") "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"]),
+                ("def target = 'test'\ntasks.withType(Test).configureEach { if (it.name == \"$target\") "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"]),
+                ("def target = 'test'\ntasks.matching { it.name == \"${target}\" }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                ("def target = 'jar'\ntasks.configureEach { if (\"$target\" == it.name) { enabled = false } }", ["B1"])):
+            with self.subTest(not_canonical=line):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
-        # another task by the same forms is none of the gauntlet's: jar, and a Test task of the project
+        # the canonical form of another task - jar, a Test task of the project (a literal with a hyphen too) - and the
+        # scenarios of rvl-online, medsi and medius: no finding
         for line in ("tasks.matching { it.name == 'jar' }.configureEach { enabled false }",
-                     "tasks.configureEach { if (name == 'jar') { enabled = false } }",
-                     "tasks.withType(Test).configureEach { if (name == 'integrationTest') { include '**/*IT.class' } }",
-                     "tasks.matching { it.name == 'integrationTest' }.configureEach { exclude '**/Slow*' }"):
-            with self.subTest(other=line):
+                     "tasks.matching { return it.name == 'jar' }.configureEach { enabled = false }",
+                     "tasks.matching { t -> t.name == 'jar' }.configureEach { enabled = false }",
+                     "tasks.configureEach { if (it.name == 'jar') { enabled = false } }",
+                     "tasks.configureEach { if (it.name == \"jar\") { enabled = false } }",
+                     "tasks.configureEach { if ('jar' == it.name) { enabled = false } }",
+                     "tasks.configureEach { t -> if (t.name == 'jar') { t.enabled = false } }",
+                     "tasks.withType(Test).configureEach { if (it.name == 'integrationTest') { include '**/*IT.class' } }",
+                     "tasks.withType(Test).configureEach { if ('integrationTest' == it.name) { include '**/Foo.class' } }",
+                     "tasks.withType(Test).configureEach { if (it.name == 'integration-test') { include '**/*IT.class' } }",
+                     "tasks.matching { it.name == 'integrationTest' }.configureEach { exclude '**/Slow*' }",
+                     "tasks.withType(Jar).configureEach { exclude 'META-INF/*.SF' }",
+                     "tasks.named('jar') { enabled = false }",
+                     "tasks.withType(Test).configureEach {\n    useJUnitPlatform()\n    jvmArgs '-Xmx1g', '-XX:+UseG1GC'\n"
+                     "    testLogging { events 'failed'; exceptionFormat 'full' }\n"
+                     "    environment 'SPRING_PROFILES_ACTIVE', 'test'\n}"):
+            with self.subTest(free=line):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), [])
 
@@ -467,6 +519,18 @@ class TestSelection(IntegrityCase):
                                                           "{ exclude '**/OrdersTest*' } }",
         "a catch parameter called name in every Test task": "tasks.withType(Test) { try { file('x').text } "
                                                             "catch (Exception name) { exclude '**/OrdersTest*' } }",
+        # 15.3 (Astra-2 on PR #39): a condition on the name that is no canonical form - 5.2.1 read it as a choice
+        "a condition on the task's name": "tasks.register('integrationTest', Test)\ntasks.withType(Test).configureEach {\n"
+                                          "    if (name == 'integrationTest') {\n        include '**/*IT.class'\n    }\n}",
+        "a condition on the names of tasks": "tasks.withType(Test).configureEach {\n"
+                                             "    if (name in ['integrationTest', 'e2eTest']) { include '**/*IT*' }\n}",
+        "a condition on the parameter's name": "tasks.withType(Test).configureEach { t ->\n"
+                                               "    if (t.name.startsWith('integration')) { t.include '**/*IT*' }\n}",
+        "a condition on delegate.name": "tasks.withType(Test).configureEach { if (delegate.name == 'integrationTest') "
+                                        "{ include '**/*IT*' } }",
+        "a condition on getName()": "tasks.withType(Test) { if (getName() == 'integrationTest') { include '**/*IT*' } }",
+        "a condition on the start of the name": "tasks.withType(Test).configureEach { if (name.startsWith('integration')) "
+                                                "{ include '**/*IT*' } }",
     }
     FREE = {
         "jar": "jar { exclude 'META-INF/*.SF' }",
@@ -504,19 +568,8 @@ class TestSelection(IntegrityCase):
         "jar under a condition": "jar { if (true) { exclude 'META-INF/*.SF' } }",
         "jar with empty parentheses": "tasks.withType(Jar).configureEach() { exclude 'META-INF/*.SF' }",
         "an inner block behind jar": "jar.doFirst { exclude 'META-INF/*.SF' }",
-        # a condition on the task's name chooses the task: integrationTest only
-        "a condition on the task's name": "tasks.register('integrationTest', Test)\ntasks.withType(Test).configureEach {\n"
-                                          "    if (name == 'integrationTest') {\n        include '**/*IT.class'\n    }\n}",
-        "a condition on the names of tasks": "tasks.withType(Test).configureEach {\n"
-                                             "    if (name in ['integrationTest', 'e2eTest']) { include '**/*IT*' }\n}",
-        "a condition on the parameter's name": "tasks.withType(Test).configureEach { t ->\n"
-                                               "    if (t.name.startsWith('integration')) { t.include '**/*IT*' }\n}",
+        # 15.3: a block of several Test tasks names one only in the canonical form - it.name == 'x'
         "a condition on it.name": "tasks.withType(Test).configureEach { if (it.name == 'integrationTest') { include '**/*IT*' } }",
-        "a condition on delegate.name": "tasks.withType(Test).configureEach { if (delegate.name == 'integrationTest') "
-                                        "{ include '**/*IT*' } }",
-        "a condition on getName()": "tasks.withType(Test) { if (getName() == 'integrationTest') { include '**/*IT*' } }",
-        "a condition on the start of the name": "tasks.withType(Test).configureEach { if (name.startsWith('integration')) "
-                                                "{ include '**/*IT*' } }",
         "a condition on the name in the testTask of every suite": "testing { suites { configureEach { targets.all { "
                                                                   "testTask.configure {\n    if (name == 'integrationTest') "
                                                                   "{ include '**/*IT*' }\n} } } } }",
@@ -561,6 +614,11 @@ class TestSelection(IntegrityCase):
                                                   "{ exclude(\"**/OrdersTest*\") } }",
         "os.name in every Test task": "tasks.withType<Test>().configureEach { if (System.getProperty(\"os.name\")"
                                       ".contains(\"Linux\")) { exclude(\"**/OrdersTest*\") } }",
+        # 15.3: a name condition in every Test task is no canonical form
+        "a condition on the task's name with a bare arm": "tasks.withType<Test>().configureEach { when (name) "
+                                                          "{ \"integrationTest\" -> include(\"**/*IT*\") } }",
+        "a condition on this.name": "tasks.withType<Test>().configureEach { if (this.name == \"integrationTest\") "
+                                    "{ include(\"**/*IT*\") } }",
     }
     KOTLIN_FREE = {
         "the jar accessor": "tasks.jar { exclude(\"META-INF/*.SF\") }",
@@ -576,11 +634,7 @@ class TestSelection(IntegrityCase):
                                                   "{ targets.all { testTask.configure { exclude(\"**/X*\") } } }",
         "a condition on the task's name": "tasks.withType<Test>().configureEach { when (name) { \"integrationTest\" -> "
                                           "{ include(\"**/*IT*\") } } }",
-        # a braced arm is a block of its own and never looked through: only a bare arm pins the name condition
-        "a condition on the task's name with a bare arm": "tasks.withType<Test>().configureEach { when (name) "
-                                                          "{ \"integrationTest\" -> include(\"**/*IT*\") } }",
-        "a condition on this.name": "tasks.withType<Test>().configureEach { if (this.name == \"integrationTest\") "
-                                    "{ include(\"**/*IT*\") } }",
+        # a braced arm of when is a block of its own and never looked through - a limit of B2 (README section 9)
         "engines of a registered task under a condition on the project's name":
             "tasks.register<Test>(\"smokeTest\") { if (project.name == \"billing\") "
             "{ useJUnitPlatform { includeEngines(\"junit-jupiter\") } } }",

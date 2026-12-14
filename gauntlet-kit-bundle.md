@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (223218 байт)
+- `gauntlet/README.md` (224200 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (88928 байт)
+- `gauntlet/REFERENCE.md` (89427 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84982 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84777 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (44895 байт)
@@ -3124,7 +3124,7 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | команда, которую guard читал иначе, чем оболочка: апостроф в комментарии или в теле heredoc (`# don't forget` и следующей строкой `git push --force`), перенос строки через `\` (`cp src/A.java \` + `gauntlet/config/`), `<<` в строке или в арифметике, программа через heredoc, here-string или pipe (`bash <<EOF`, `python3 - <<EOF`, `bash <<< '…'`, `echo '…' \| python3`), подстановка в теле heredoc, `find … -exec sed -i` | до правил команда читается одним проходом: комментарии убираются, строки с `\` склеиваются, тело heredoc выносится из командной строки и судится как программа того, кто его читает (для `cat` и `tee` это данные), шаблон `case` не закрывает подоболочку; чтение сверено с настоящим bash; скрипт `sed`, программа `awk` и условия `find` — не пути, а `find` пишет, когда пишет команда его `-exec` |
 | `cd` в каталог, который хук не вычислял (`cd "$(git rev-parse --show-toplevel)" && echo … >> gauntlet/config/gauntlet.properties`, `cd "$CLAUDE_PROJECT_DIR"`, `cd -`, `popd`), и перенаправление, принятое за аргумент (`git push origin 2>&1` на базовой ветке — «refspec» `2>`; `echo '…' \| bash 2>&1`) | каталог после `cd` вычисляется для `~`, `$HOME`, `$PWD`, `$CLAUDE_PROJECT_DIR` и корня git; после `cd -`, `popd` и неизвестной цели команда судится по всем каталогам, где она уже была, и по корню проекта; перенаправления и here-string не входят в аргументы команды |
 | цель перенаправления, склеенная из кусков или собранная глобом (`> 'gauntlet'/config/…`, `> gaunt\let/…`, `> "$CLAUDE_PROJECT_DIR"/gauntlet/…`, `> gauntle?/config/…`), запись через `>&файл` и `>\|` | цель судится как слово, которое из неё делает bash: кавычки и `\` сняты, куски склеены, известные хуку переменные раскрыты, глоб сопоставлен с файлами; `>&` и `1>&` со словом — запись, и с переменной тоже, `>\|` — запись; число и `-` после `>&` и любое слово после другого дескриптора (`2>&"$saved_stderr"`) — дескриптор; экранированный `\>` — символ, и `\|` и `&` после него — конвейер и конец команды; сверено с настоящим bash |
-| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (условие на имя задачи выбирает её, только когда блок настраивает несколько задач `Test`); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
+| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
 | сузить `testClassesDirs` (отфильтрованное дерево файлов, `files()`, `sourceSets.test.output.classesDirs.setFrom(…)`) или оставить тестовый исходник вне компиляции (`sourceSets.test.java.exclude`, `compileTestJava { exclude }`, `srcDirs = []`) | `testCensus`: задача, которая запускает не все классы из каталогов, куда пишут задачи компиляции её source set, — отказ; исходник `.java` из каталогов source set и из `src/<set>/java`, который задача компиляции не получила, — находка T6 «not compiled» |
 | выключить исполнение шагов Cucumber (`cucumber.execution.dry-run`) или его поиск фич (`cucumber.junit-platform.discovery.as-root-engine=false`) | набор сам задаёт `dry-run=false` и `as-root-engine=true` провайдером аргументов `acceptanceTest` и `gherkinMutantsRun` и после прогона сверяет, с чем Gradle их запустил; `-Dcucumber.*` в `_JAVA_OPTIONS` окружения задачи (JVM читает его после командной строки) — отказ |
 | вывести задачу тестов из прогона, пропустить её или выключить её XML-отчёт (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`, `reports.junitXml.required = false`) | `testCensus` отказывается («not part of this build», «switches them off») или при SKIPPED называет каждый класс; результаты прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это результаты этих самых входов, а фильтры — входы |
@@ -3592,10 +3592,21 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   слой в CI, поэтому известные пределы записываются ниже, а не лечатся бесконечными раундами эвристик.
 - `integrityCheck` B2 узнаёт фильтр по тексту скрипта в известных формах, и список ниже не исчерпывающий. Для
   `test` и `archTest` каждую из этих форм ловит `testCensus` по результату, находкой T6: проверено на Gradle
-  на 30 формах Groovy и 9 формах Kotlin, из которых B2 не видит 21 и 4, и на `PostDiscoveryFilter`. У
+  в ревизии 4.4 на 30 формах Groovy и 9 формах Kotlin, из которых B2 тогда не видел 21 и 4, и на `PostDiscoveryFilter`
+  (с 5.2.2 он видит и формы блоков нескольких задач — первый пункт ниже). У
   `acceptanceTest` переписи тестовых классов нет, но `acceptanceCheck` сверяет сценарии с потоком сообщений
   Cucumber: фильтр, убравший сценарии, и там находка F2. `gherkinMutantsRun` судится по порядку и числу попыток в
-  своём потоке. B2 не видит фильтр:
+  своём потоке.
+- `integrityCheck` B1/B2 судит блок нескольких задач (`tasks.withType(…)`, `tasks.configureEach`, `tasks.all`,
+  `tasks.each`, `tasks.matching { … }`) строго: фильтр или выключение в нём — нарушение для всех задач гейта, которых
+  блок может коснуться (`withType(Test)` — всех задач `Test` гейта, `withType` другого типа — ни одной). Задачу
+  называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром
+  `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок
+  судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
+  `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
+  тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. Так же — в `REFERENCE.md`, раздел 3.
+- B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
     `test.setProperty('excludes', …)`);
@@ -3603,13 +3614,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     `named('test', { … })`, `configureEach({ … })`);
   - по ключу контейнера (`tasks['test'].exclude`, `tasks.getAt('test')`) и в Kotlin через приведение
     `(tasks["test"] as Test)`;
-  - в коллекции с предикатом (`tasks.matching { it.name == 'test' }.all { … }`, `tasks.findAll { … }.each { … }`),
-    в `tasks.configureEach { }` и `tasks.all { }` с проверкой типа (`if (it instanceof Test)`);
-  - под условием на имя задачи внутри `withType(Test)` или `tasks.configureEach`: `if (name == 'integrationTest')
-    { include … }` выбирает задачу и находкой не считается, поэтому не считается и
-    `if (name != 'integrationTest') { exclude … }`, хотя оно касается гейта; так же в `testTask` набора `test`, в
-    `withType(Test).each { if (name == …) }` (там `name` — имя проекта), в `for (t in [name])` и при переменной
-    скрипта с именем `name`;
+  - в коллекции, которую строит не контейнер задач (`tasks.findAll { … }.each { … }`);
+  - под условием на имя задачи в `testTask` набора `test` (блок наборов, а не задач);
   - в параметре внутреннего замыкания (`test { doFirst { t -> t.exclude … } }`), за собственным параметром задачи
     (`test { t -> t.doFirst { exclude … } }`), в ветке `case X:`, в ветке Kotlin `when` в фигурных скобках, в
     замыканиях `each`, `with`, `run`, `apply`, `also` и Kotlin `let`/`takeIf` внутри блока задачи.
@@ -4577,12 +4583,15 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
-- `integrityCheck` B1/B2 узнаёт задачу гейта и там, где её выбирает сравнение имени с литералом в блоке нескольких
-  задач (`tasks.withType(Test)`, `tasks.configureEach`, `tasks.matching { it.name == 'riskProbes' }`); имя из
-  переменной, регулярного выражения или `startsWith` он не разбирает — это видят перепись тестов и Stop. Сужает блок
-  до названных задач только ветка `then` положительного сравнения, `||` одних таких сравнений или `&&` с одним из них;
-  отрицание, `!=`, `||` с другим условием, ветка `else` и `?:` не сужают — находка как для всех задач блока, без
-  исключения `jar` и сторонней `Test`.
+- `integrityCheck` B1/B2 судит блок нескольких задач (`tasks.withType(…)`, `tasks.configureEach`, `tasks.all`,
+  `tasks.each`, `tasks.matching { … }`) строго: фильтр или выключение в нём — нарушение для всех задач гейта, которых
+  блок может коснуться (`withType(Test)` — всех задач `Test` гейта, `withType` другого типа — ни одной). Задачу
+  называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром
+  `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок
+  судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
+  `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
+  тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. Так же — в разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33499,9 +33508,9 @@ public class IntegrityCheck {
     record Block(boolean each, String parameter, boolean ownParameters) {
     }
 
-    /** 5.2.2: the tasks a block of several is narrowed to by their names (contract 14.3). */
-    record Chosen(int owner, Set<String> names) {
-        boolean gate() { return names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
+    /** 5.2.2 (contract 15.3): a block of several tasks; names null - all of the container, tests - Test tasks too. */
+    record Chosen(int owner, Set<String> names, boolean tests) {
+        boolean gate() { return names == null ? tests : names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
     }
 
     /** Switching off packaging/doc tasks (e.g. Spring Boot's plain jar) is normal and not a gate. */
@@ -33563,11 +33572,10 @@ public class IntegrityCheck {
     /** A name in a condition: name, getName(), it.name (group 1 the receiver); project.name, a.b.name are others. */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
-    /** 5.2.2: name == 'x', != (receiver, op, name: 1, 2, 4), 'x' == it.name (8, 7, 6). */
-    static final String OWN_NAME = "(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))";
-    static final Pattern NAME_EQUALS = Pattern.compile("(?<![\\w$.])" + OWN_NAME + "\\s*([!=]=)\\s*([\"'])([A-Za-z_$][\\w$]*)\\3"
-            + "|([\"'])([A-Za-z_$][\\w$]*)\\5\\s*([!=]=)\\s*" + OWN_NAME + "(?![\\w$(])");
-    static final Pattern GROUP = Pattern.compile("([\\w$)\\]]?)\\(([^()]*)\\)");
+    /** 5.2.2 (contract 15.3): [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
+    static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
+            + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
+    static final Pattern IF = Pattern.compile("\\s*if\\s*\\((.*)\\)\\s*", Pattern.DOTALL);
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
             + "|each|forEach|matching)(?![\\w$])|$)");
@@ -34164,21 +34172,16 @@ public class IntegrityCheck {
 
         /**
          * True when the condition of the control block at {@code control} chooses which of the Test tasks of the
-         * block {@code several} a statement configures: {@code tasks.withType(Test) { if (name == 'integrationTest')
-         * { include '**}{@code /*IT*' } }}. Only the task's own name chooses: bare or behind the block's parameter,
+         * block {@code several} a statement configures - the testTask of suites; a block of SEVERAL_TASKS goes by
+         * chosen() (5.2.2, contract 15.3). Only the task's own name chooses: bare or behind the block's parameter,
          * Groovy's delegate, Kotlin's this (a Groovy closure's this.name is the project's); not in a block of one named
-         * task, not project.name, a string, a loop variable or catch parameter called name. 5.2.2: compared with a
-         * literal, only where it narrows (compares).
+         * task, not project.name, a string, a loop variable or catch parameter called name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
             // the condition as written: chain() drops the blanks, and "name in [...]" would read "namein[...]"
             if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
                 return false;
-            }
-            Set<String> chosen = new TreeSet<>();
-            if (compares(start, control, several.parameter(), chosen)) {
-                return !chosen.isEmpty();
             }
             String self = lang == Lang.KOTLIN ? "this" : "delegate";
             Matcher name = NAME_CONDITION.matcher(code).region(start, control);
@@ -34192,24 +34195,60 @@ public class IntegrityCheck {
             return false;
         }
 
-        /** 5.2.2: names that choose tasks in a block of several (contract 14.3). */
+        /**
+         * 5.2.2 (contract 15.3): a block of several tasks (SEVERAL_TASKS) names one task only in a canonical form - its
+         * matching { } predicate as a whole, or its body one if without else (CANONICAL; t.name with the parameter t,
+         * else it.name). Else names null: every task of the container, the gate's Test tasks too unless a withType of
+         * another type.
+         */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
             int owner = outward(brace, controls);
-            if (owner < 0 || !SEVERAL_TASKS.matcher(chain(chainStart(owner), owner)).find()) {
+            String chain = owner < 0 ? "" : chain(chainStart(owner), owner);
+            if (owner < 0 || !SEVERAL_TASKS.matcher(chain).find()) {
                 return null;
             }
-            Set<String> names = new TreeSet<>();
-            for (int control : controls) {
-                compares(chainStart(control), control, parameterOf(owner), names);
-            }
+            List<String> found = new ArrayList<>();
             Matcher m = MATCHING.matcher(code).region(chainStart(owner), owner);
             while (m.find()) {
-                if (!literal.get(m.start())) {
-                    compares(m.end(), code.indexOf('}', m.end()), parameterOf(m.end() - 1), names);
+                found.add(literal.get(m.start()) ? null : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
+            }
+            int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
+            Matcher condition = IF.matcher(c < 0 ? "" : code.substring(chainStart(c), c));
+            if (condition.matches() && code.substring(owner + 1, chainStart(c)).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
+                    && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
+                found.add(canonical(condition.group(1), parameterOf(owner)));
+            }
+            Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
+            Matcher how = CONFIGURER.matcher(chain);
+            String head = how.find() ? chain.substring(0, how.start()) : chain;
+            return new Chosen(owner, names.isEmpty() ? null : names, !head.contains("withType") || severalTests(head));
+        }
+
+        /**
+         * The task a canonical condition names (CANONICAL; t.name for the parameter t, else it.name), or null: a
+         * GString with interpolation ("$x") is no literal - its value is unknown.
+         */
+        static String canonical(String text, String parameter) {
+            Matcher m = CANONICAL.matcher(text);
+            boolean first = m.matches() && m.group(2) != null;
+            String own = !m.matches() ? "" : m.group(1) != null ? m.group(1) : parameter != null ? parameter : "it";
+            String name = m.matches() ? m.group(first ? 4 : 6) : null, quote = m.matches() ? m.group(first ? 3 : 5) : "";
+            return name != null && own.equals(m.group(first ? 2 : 7)) && !name.contains(quote) && !name.contains("\\")
+                    && !(quote.equals("\"") && name.contains("$")) ? name : null;
+        }
+
+        /** The '}' that closes the brace at {@code open}; a brace in a string is no brace. */
+        int closing(int open) {
+            int depth = 0;
+            for (int k = open; k < code.length(); k++) {
+                char c = literal.get(k) ? ' ' : code.charAt(k);
+                depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+                if (depth == 0) {
+                    return k;
                 }
             }
-            return names.isEmpty() ? null : new Chosen(owner, names);
+            return code.length();
         }
 
         /** Out past controls (collected) and inner blocks. */
@@ -34229,47 +34268,6 @@ public class IntegrityCheck {
         String parameterOf(int brace) {
             Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
             return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null;
-        }
-
-        /** True when the condition from..to compares the task's name with a literal; adds what it narrows to. */
-        boolean compares(int from, int to, String parameter, Set<String> narrowed) {
-            StringBuilder s = new StringBuilder();
-            Set<String> names = new TreeSet<>();
-            boolean compared = false;
-            Matcher m = NAME_EQUALS.matcher(code).useTransparentBounds(true);
-            for (int i = from; i < to; i++) {
-                boolean found = m.region(i, to).lookingAt(), first = found && m.group(2) != null;
-                String receiver = found ? m.group(first ? 1 : 8) : "";
-                if (found && !literal.get(first ? i : m.end() - 1) && (first || i == 0 || !literal.get(i - 1))
-                        && (receiver == null || receiver.equals(parameter)
-                        || List.of("it", lang == Lang.KOTLIN ? "this" : "delegate").contains(receiver))) {
-                    compared = true;
-                    if (m.group(first ? 2 : 7).equals("==")) {
-                        names.add(m.group(first ? 4 : 6));
-                    }
-                    s.append(m.group(first ? 2 : 7).equals("==") ? '\u0001' : '!');
-                    i = m.end() - 1;
-                } else {
-                    s.append(literal.get(i) ? '_' : code.charAt(i));
-                }
-            }
-            if (narrows(s.toString().replace("?.", ".").replaceAll("\\s", "").replaceFirst("^(if(?=\\()|[^()]*->)", ""))) {
-                narrowed.addAll(names);
-            }
-            return compared;
-        }
-
-        /** True when a condition (\u0001 is name == 'x') narrows: innermost ( ) first, a call's are no comparison. */
-        static boolean narrows(String s) {
-            Matcher m = GROUP.matcher(s);
-            return m.find() ? narrows(s.substring(0, m.start()) + (m.group(1).isEmpty() ? flat(m.group(2)) : m.group(1) + "_")
-                    + s.substring(m.end())) : flat(s).equals("\u0001");
-        }
-
-        static String flat(String s) {
-            List<String> or = List.of(s.split("\\|\\|", -1)), and = List.of(s.split("&&", -1));
-            return s.contains("?") || !(or.size() > 1 ? or.stream().allMatch("\u0001"::equals) : and.contains("\u0001"))
-                    ? "_" : "\u0001";
         }
 
         /** True when the chain names several Test tasks: {@code tasks.withType(Test)} or the testTask of suites. */
@@ -34406,7 +34404,8 @@ public class IntegrityCheck {
             Block block = brace < 0 ? null : taskBlock(brace);
             if (block == null) {
                 Chosen chosen = brace < 0 ? null : chosen(brace);
-                block = chosen == null || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK))
+                block = chosen == null || chosen.names() == null
+                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK))
                         ? null : block(chosen.owner(), chain -> true);
                 if (block == null) {
                     return false;

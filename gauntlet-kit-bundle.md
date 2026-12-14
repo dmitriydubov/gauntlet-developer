@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (225646 байт)
+- `gauntlet/README.md` (226310 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (91629 байт)
+- `gauntlet/REFERENCE.md` (92233 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84950 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84999 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47139 байт)
@@ -3605,18 +3605,22 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   блок может коснуться. `withType` типа задачи вне иерархии `Test` не касается задач `Test` гейта; это `Jar`, `War`,
   `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
   `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
-  `withType` любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
-  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
-  `withType(Test)`. Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без
-  `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без);
-  тогда блок судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
-  `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
-  тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая
-  форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в
-  нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический
-  — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
-  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
-  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  Тип — весь аргумент `withType`: литерал, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
+  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет импортом (`import … as Jar`), — как
+  `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа — надтипа `Test` (`Task`,
+  `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа проекта, типа, не
+  названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Задачу называет только каноническая
+  форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат
+  `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`.
+  Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката
+  ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`,
+  `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные
+  замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL
+  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
+  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
+  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
+  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
+  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
   `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
@@ -3913,10 +3917,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `excludes` (`def includes = getIncludes().join(', ')`) — переименуйте её; выбор с получателем в задаче, которую
   гейт не запускает (`smoke.useJUnitPlatform { includeEngines … }`), — уберите получатель; ветка с условием на
   чужое имя внутри одной задачи гейта, которая никогда не выполняется (`test { if (name == 'integrationTest')
-  { exclude … } }`), — уберите её; `getName ( )` с пробелами, `if` без фигурных скобок, Kotlin `when` без
-  субъекта или получатель, которого B2 не знает (`this@withType.name`, `getDelegate().name`, `it['name']`,
-  `(it as Test).name`, `"$name"`), в условии на имя внутри `withType(Test)` — напишите `getName()`, скобки,
-  `when (name)` или просто `name`.
+  { exclude … } }`), — уберите её; условие на имя внутри `withType(Test)` (`getName()`, голое `name`, `if` без
+  фигурных скобок, Kotlin `when`, `this@withType.name`, `getDelegate().name`, `it['name']`, `(it as Test).name`,
+  `"$name"`) — выберите задачу через `tasks.named('<имя>')` или каноническую форму (`matching { it.name ==
+  '<имя>' }`; в Groovy ещё тело блока из одного `if (it.name == '<имя>') { … }`).
 - Glue (step-классы) — только в `src/acceptanceTest/java`. При правке или добавлении `.java` в этом дереве `gherkinMutants`
   компилирует базовую копию glue из `merge-base`, строит транзитивный граф байткода методов и полей против текущего glue
   и сужает область мутаций до изменённых фич плюс фич, чьи сценарии в потоке `acceptanceTest` вызывали изменённые шаги,
@@ -4605,19 +4609,23 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   блок может коснуться. `withType` типа задачи вне иерархии `Test` не касается задач `Test` гейта; это `Jar`, `War`,
   `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
   `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
-  `withType` любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
-  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
-  `withType(Test)`. Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без
-  `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без);
-  тогда блок судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
-  `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
-  тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая
-  форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в
-  нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический
-  — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
-  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
-  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
-  разделе 9 `gauntlet/README.md`.
+  Тип — весь аргумент `withType`: литерал, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
+  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет импортом (`import … as Jar`), — как
+  `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа — надтипа `Test` (`Task`,
+  `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа проекта, типа, не
+  названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Задачу называет только каноническая
+  форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат
+  `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`.
+  Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката
+  ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`,
+  `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные
+  замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL
+  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
+  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
+  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
+  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
+  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9
+  `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33594,7 +33602,7 @@ public class IntegrityCheck {
     record Block(boolean each, String parameter, boolean ownParameters) {
     }
 
-    /** 15.3: a block of several tasks; names null - all of the container, tests - Test tasks too. */
+    /** 15.3: a block of several tasks; names null - all; tests - Test ones too. */
     record Chosen(int owner, Set<String> names, boolean tests) {
         boolean gate() { return names == null ? tests : names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
     }
@@ -33632,7 +33640,7 @@ public class IntegrityCheck {
             + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
     /** Kotlin's with(...) around the patterns: {@code with(excludes) { add("x") }} changes them as well. */
     static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
-    /** The Test tasks the gauntlet runs (5.2.2: the risk tasks too); testTask is the Test task of a JVM test suite. */
+    /** The Test tasks the gauntlet runs, risk ones too (5.2.2); testTask - a JVM test suite's. */
     static final Pattern GATE_TEST = Pattern.compile(
             "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
     /**
@@ -33655,17 +33663,21 @@ public class IntegrityCheck {
     /** Control blocks run in the block around them: {@code test { if (ci) { exclude 'x' } }} configures test. */
     static final Pattern CONTROL = Pattern.compile(
             "(?:if|for|while|switch|catch|synchronized|when)\\(.*\\)|else|try|finally|do|when");
-    /** A name in a condition: name, getName(), it.name (group 1 the receiver); project.name, a.b.name are others. */
+    /** A name in a condition: name, getName(), it.name (1 - the receiver); project.name, a.b.name are others. */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
     /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
     static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
             + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
     static final Pattern IF = Pattern.compile("\\s*if\\s*\\((.*)\\)\\s*", Pattern.DOTALL);
-    /** 15.3: task types outside Test's hierarchy - withType of any other may hold Test tasks. */
-    static final Pattern NOT_TEST = Pattern.compile("withType\\W+(?:[\\w$]+\\.)*(?:(?:Boot)?(?:Jar|War)|Zip|Tar"
+    /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
+    static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
-            + "|JacocoReport|AbstractArchiveTask)(?![\\w$])");
+            + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
+    /** 16.3: {@code import ...Test as Jar} - a short name of another type. */
+    static final Pattern ALIAS = Pattern.compile("(?m)^\\s*import\\s+[\\w$.]+\\s+as\\s+([\\w$]+)");
+    /** 16.3: {@code withType(Test).named('x')} - a direct choice. */
+    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)\\((['\"])([^'\"$\\\\]*)\\1\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
             + "|each|forEach|matching)(?![\\w$])|$)");
@@ -33724,7 +33736,7 @@ public class IntegrityCheck {
     static final Pattern CLOSURE_PARAM = Pattern.compile("^\\s*(?:final\\s+)?"
             + "(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$.]*(?:\\s*<[^>]*>)?(?:\\[\\])?\\s+)?"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$]*)\\s*->");
-    /** Any parameter list of its own, the empty one too ({@code { -> }}): such a closure has no implicit {@code it}. */
+    /** A parameter list of its own, an empty one too ({@code { -> }}): no implicit {@code it}. */
     static final Pattern CLOSURE_HEAD = Pattern.compile("^[\\w$.<>\\[\\]?,:()\\s]*->");
 
     /** An annotation as javac reads it: '@' and a simple or qualified name, white space allowed between the tokens. */
@@ -34038,6 +34050,7 @@ public class IntegrityCheck {
         final String code;
         final BitSet literal;
         Set<String> declared;
+        final Set<String> aliases = new HashSet<>();
         int[] innermost;
 
         Source(String path, Lang lang, String content) {
@@ -34054,6 +34067,7 @@ public class IntegrityCheck {
             Lexer lexer = new Lexer(lang, text);
             this.code = new String(lexer.code);
             this.literal = lexer.literal;
+            ALIAS.matcher(code).results().forEach(a -> aliases.add(a.group(1)));
         }
 
         /**
@@ -34088,13 +34102,13 @@ public class IntegrityCheck {
 
         boolean fires(Rule r, Kind kind, Matcher m) {
             if (kind != Kind.BUILD) {
-                return r.includeComments() || !literal.get(m.start());   // "@Disabled" in a string is no annotation
+                return r.includeComments() || !literal.get(m.start()); // "@Disabled" in a string is no annotation
             }
             if (r.id().equals("B2") && TEST_PATTERN.matcher(m.group()).matches()) {
                 return filtersGateTests(m.start(), m.end());
             }
             if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
-                return !selectsOtherTests(m.start());      // includeEngines in tasks.register('smokeTest', Test) { }
+                return !selectsOtherTests(m.start()); // includeEngines in tasks.register('smokeTest', Test) { }
             }
             // Only "enabled = false" for a packaging/doc task is exempt - ignoreFailures or onlyIf never are.
             return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
@@ -34111,7 +34125,7 @@ public class IntegrityCheck {
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
             boolean quoted = literal.get(at);
-            if (quoted) {                                  // Groovy calls a method by a string: test."exclude"('x')
+            if (quoted) { // Groovy calls a method by a string: test."exclude"('x')
                 char quote = at > 0 ? code.charAt(at - 1) : ' ';
                 if ("\"'`".indexOf(quote) < 0 || end >= code.length() || code.charAt(end) != quote
                         || at > 1 && literal.get(at - 2)) {
@@ -34125,13 +34139,13 @@ public class IntegrityCheck {
                 after++;
             }
             if (after < code.length() && code.charAt(after) == ':' && !code.startsWith("::", after) && !literal.get(after)) {
-                return false;                              // a named argument: fileTree(dir: d, include: '*.jar')
+                return false; // a named argument: fileTree(dir: d, include: '*.jar')
             }
             Block block = testBlock(enclosingBrace(at));
             int dot = back(at, true);
             char before = dot == 0 || literal.get(dot - 1) ? ' ' : code.charAt(dot - 1);
             if (property && !written(before == '[' && quoted ? behindBracket(end) : end) && !inWith(at)) {
-                return false;                              // read for a log line or a copy: no filter
+                return false; // read for a log line or a copy: no filter
             }
             if (before != '.' && !(before == '[' && quoted)) {
                 // a bare call configures the block's task; test.&exclude and Test::exclude only name the method
@@ -34139,7 +34153,7 @@ public class IntegrityCheck {
             }
             int receiverEnd = back(dot - 1, true);
             if (before == '.' && receiverEnd > 0 && "?*".indexOf(code.charAt(receiverEnd - 1)) >= 0) {
-                receiverEnd--;                             // tasks.findByName("test")?.exclude, tasks.withType(Test)*.exclude
+                receiverEnd--; // tasks.findByName("test")?.exclude, tasks.withType(Test)*.exclude
             } else if (before == '.' && receiverEnd > 1 && code.startsWith("!!", receiverEnd - 2)) {
                 receiverEnd -= 2;
             }
@@ -34148,7 +34162,7 @@ public class IntegrityCheck {
                 if (receiver.equals(block.parameter())) {
                     return true;
                 }
-                if (receiver.equals("it")) {               // as for B1: in Kotlin "it" there is an outer lambda's
+                if (receiver.equals("it")) { // as for B1: in Kotlin "it" there is an outer lambda's
                     return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
                 }
                 if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
@@ -34185,7 +34199,7 @@ public class IntegrityCheck {
             int start = at;
             int dot = back(at, true);
             if (dot > 0 && code.charAt(dot - 1) == '.' && !literal.get(dot - 1)) {
-                start = chainStart(back(dot - 1, true));    // with(test.excludes): the receiver starts the argument
+                start = chainStart(back(dot - 1, true)); // with(test.excludes): the receiver starts the argument
             }
             int open = back(start, true);
             return open > 0 && code.charAt(open - 1) == '(' && !literal.get(open - 1)
@@ -34194,7 +34208,7 @@ public class IntegrityCheck {
 
         /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes'] = [...]. */
         int behindBracket(int k) {
-            k = skipBlanks(k);                             // a line break inside [ ] is no token: test['excludes'\n]
+            k = skipBlanks(k); // a line break inside [ ] is no token: test['excludes'\n]
             return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
         }
 
@@ -34227,13 +34241,13 @@ public class IntegrityCheck {
         boolean selectsOtherTests(int at) {
             int name = at;
             if (literal.get(at) && at > 0 && !literal.get(at - 1) && "\"'`".indexOf(code.charAt(at - 1)) >= 0) {
-                name = at - 1;                             // test.filter."includePatterns": the receiver decides
+                name = at - 1; // test.filter."includePatterns": the receiver decides
             }
             int dot = back(name, true);
             if (dot > 0 && !literal.get(dot - 1) && (code.charAt(dot - 1) == '.' || code.charAt(dot - 1) == '[')) {
                 int end = back(dot - 1, true);
                 if (!OWN_SELECTION.matcher(chain(chainStart(end), end)).matches()) {
-                    return false;                          // smokeTest.filter.includePatterns: not a block of its own
+                    return false; // smokeTest.filter.includePatterns: not a block of its own
                 }
             }
             Chosen chosen = chosen(enclosingBrace(at));
@@ -34261,9 +34275,9 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the condition at {@code control} chooses which testTask of the suites' block {@code several} a
-         * statement configures (SEVERAL_TASKS go by chosen()): the task's own name - bare, behind the parameter,
-         * delegate, Groovy's implicit it, Kotlin's this; not Groovy's this, project.name, a string, a loop/catch name.
+         * True when the condition at {@code control} chooses the testTask of the suites' block {@code several} a
+         * statement configures (SEVERAL_TASKS: chosen()): its name - bare, behind the parameter, delegate, Groovy's
+         * implicit it, Kotlin's this; not Groovy's this, project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
@@ -34284,8 +34298,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * 15.3: a block of SEVERAL_TASKS names one task only by its whole matching { } predicate or, not in Kotlin, a
-         * body that is one if without else (CANONICAL); else null - all tasks, Test ones unless withType is NOT_TEST.
+         * 15.3: a block of SEVERAL_TASKS names a task only by a whole matching { } predicate or, not in Kotlin, a body
+         * of one if without else (CANONICAL), or DIRECT; else all, Test ones unless NOT_TEST.
          */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
@@ -34295,8 +34309,9 @@ public class IntegrityCheck {
                 return null;
             }
             List<String> found = new ArrayList<>();
-            Matcher m = MATCHING.matcher(code).region(chainStart(owner), owner);
-            while (m.find()) {
+            Matcher m = MATCHING.matcher(code);
+            // 16.3: a matching inside a predicate chooses nothing
+            for (int at = chainStart(owner); at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
                 found.add(literal.get(m.start()) ? null : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
             }
             int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
@@ -34309,10 +34324,12 @@ public class IntegrityCheck {
             Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
             Matcher how = CONFIGURER.matcher(chain);
             String head = how.find() ? chain.substring(0, how.start()) : chain;
-            return new Chosen(owner, names.isEmpty() ? null : names, !NOT_TEST.matcher(head).find());
+            DIRECT.matcher(head).results().forEach(d -> names.add(d.group(2)));
+            return new Chosen(owner, names.isEmpty() ? null : names, !NOT_TEST.matcher(head).results()
+                    .anyMatch(t -> !t.group(1).isEmpty() || !aliases.contains(t.group(2))));
         }
 
-        /** The task a canonical condition names (t.name with the parameter t, else it.name), else null ("$x"). */
+        /** The task a canonical condition names (t.name for the parameter t, else it.name), or null. */
         static String canonical(String text, String parameter) {
             Matcher m = CANONICAL.matcher(text);
             boolean first = m.matches() && m.group(2) != null;
@@ -34349,7 +34366,7 @@ public class IntegrityCheck {
             return owner;
         }
 
-        /** One parameter; "->" for none or several ({ -> }: no implicit it); null for no list. */
+        /** One parameter; "->" for none or several ({ -> }); null for no list. */
         String parameterOf(int brace) {
             Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
             return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1)
@@ -34382,7 +34399,7 @@ public class IntegrityCheck {
             if (chain.equals("testTask")) {
                 return otherSuite(brace);
             } else if (call.find()) {
-                name = call.group(3);                      // null: withType(T) names no one task
+                name = call.group(3); // null: withType(T) names no one task
             } else if (TASK_KEYWORD.matcher(ahead).find() && declared.matches()) {
                 name = declared.group(1);
             } else if (declaredCall.find()) {
@@ -34393,7 +34410,7 @@ public class IntegrityCheck {
             } else if (accessor.find()) {
                 name = accessor.group(1);
             } else if (NAME.matcher(chain).matches() && declared().contains(chain)) {
-                name = chain;                              // smokeTest { }: a task this script declares
+                name = chain; // smokeTest { }: a task this script declares
             } else {
                 return false;
             }
@@ -34439,7 +34456,7 @@ public class IntegrityCheck {
                 }
                 int outer = enclosingBrace(b);
                 while (outer >= 0 && CONTROL.matcher(chain(chainStart(outer), outer)).matches()) {
-                    outer = enclosingBrace(outer);          // suites { if (all) { test { } } }: test is still the child
+                    outer = enclosingBrace(outer); // suites { if (all) { test { } } }: test is still the child
                 }
                 if (outer >= 0 && SUITES.matcher(chain(chainStart(outer), outer)).matches()) {
                     return isOtherSuite(suiteName(chain, b));
@@ -34491,7 +34508,7 @@ public class IntegrityCheck {
             if (block == null) {
                 Chosen chosen = brace < 0 ? null : chosen(brace);
                 block = chosen == null || chosen.names() == null
-                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK))
+                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK, aliases))
                         ? null : block(chosen.owner(), chain -> true);
                 if (block == null) {
                     return false;
@@ -34506,20 +34523,20 @@ public class IntegrityCheck {
             end = back(end - 1, true);
             String receiver = chain(chainStart(end), end);
             if (receiver.equals(block.parameter())) {
-                return true;                               // nothing in front of it: tasks.test is not the parameter "test"
+                return true; // nothing in front of it: tasks.test is not the parameter "test"
             }
-            if (receiver.equals("it")) {                   // Kotlin configures with a receiver: "it" there is an outer lambda's
+            if (receiver.equals("it")) { // Kotlin configures with a receiver: "it" there is an outer lambda's
                 return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
             }
             if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
                 return !block.each();
             }
-            return namesHarmlessTask(receiver, LAST_ID);
+            return namesHarmlessTask(receiver, LAST_ID, aliases);
         }
 
         /** The innermost '{' that is open at this offset, or -1. A brace in a comment or a string is no brace. */
         int enclosingBrace(int at) {
-            if (innermost == null) {                        // once per file: the rules ask for it again and again
+            if (innermost == null) { // once per file: the rules ask for it again and again
                 innermost = new int[code.length() + 1];
                 Deque<Integer> open = new ArrayDeque<>();
                 for (int k = 0; k <= code.length(); k++) {
@@ -34543,7 +34560,7 @@ public class IntegrityCheck {
          * A name that is only mentioned - {@code if (project.hasProperty('jar'))} - opens no such block.
          */
         Block taskBlock(int brace) {
-            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK));
+            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
         }
 
         /** The block this brace opens, when the call chain in front of it names tasks that {@code names} accepts. */
@@ -34571,19 +34588,19 @@ public class IntegrityCheck {
             int k = end;
             while (true) {
                 for (int open = opening(back(k, false) - 1); open >= 0; open = opening(back(k, false) - 1)) {
-                    k = open;                              // arguments, type arguments and blocks, right to left
+                    k = open; // arguments, type arguments and blocks, right to left
                 }
                 int name = back(k, false);
                 while (name > 0 && isNameChar(name - 1)) {
                     name--;
                 }
                 if (name == back(k, false)) {
-                    return k;                              // no name here: the chain hangs on what stands in front
+                    return k; // no name here: the chain hangs on what stands in front
                 }
                 int joint = back(name, true);
                 char before = joint == 0 || literal.get(joint - 1) ? ' ' : code.charAt(joint - 1);
                 if ("@&:".indexOf(before) >= 0) {
-                    return joint - 1;                      // x.@name, x.&name, x::name: a member of x, not the name itself
+                    return joint - 1; // x.@name, x.&name, x::name: a member of x, not the name itself
                 }
                 if (before != '.') {
                     return name;
@@ -34631,7 +34648,7 @@ public class IntegrityCheck {
                         return k;
                     }
                 } else if (kind == 2 && !Character.isLetterOrDigit(c) && " \t\n.,?*_$".indexOf(c) < 0) {
-                    return -1;                             // "a > b" or "->", not type arguments
+                    return -1; // "a > b" or "->", not type arguments
                 }
             }
             return -1;
@@ -34680,10 +34697,11 @@ public class IntegrityCheck {
     }
 
     /** True when the call chain names packaging/doc tasks by name or by type, not merely mentions one. */
-    static boolean namesHarmlessTask(String chain, Pattern accessor) {
+    static boolean namesHarmlessTask(String chain, Pattern accessor, Set<String> aliases) {
         Matcher call = TASK_CALL.matcher(chain);
         if (call.find()) {
-            return Stream.of(1, 3, 4, 5).map(call::group).anyMatch(n -> n != null && HARMLESS_NAME.matcher(n).matches());
+            return Stream.of(1, 3, 4, 5).map(call::group).anyMatch(n -> n != null && HARMLESS_NAME.matcher(n).matches()
+                    && !aliases.contains(n));
         }
         Matcher name = accessor.matcher(chain);
         return name.find() && HARMLESS_NAME.matcher(name.group(1)).matches();
@@ -34696,7 +34714,7 @@ public class IntegrityCheck {
      */
     static String asJavacReads(String line) {
         StringBuilder unescaped = new StringBuilder(line.length());
-        int backslashes = 0;                               // a backslash after an odd number of them starts no escape
+        int backslashes = 0; // a backslash after an odd number of them starts no escape
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             int digits = i + 1;
@@ -34706,7 +34724,7 @@ public class IntegrityCheck {
             if (c == '\\' && backslashes % 2 == 0 && digits > i + 1 && digits + 4 <= line.length()
                     && line.substring(digits, digits + 4).matches("[0-9a-fA-F]{4}")) {
                 char escaped = (char) Integer.parseInt(line.substring(digits, digits + 4), 16);
-                unescaped.append(escaped == '\r' ? '\n' : escaped);   // an escaped line end ends a comment as well
+                unescaped.append(escaped == '\r' ? '\n' : escaped); // an escaped line end ends a comment as well
                 i = digits + 3;
                 backslashes = 0;
             } else {
@@ -34750,9 +34768,9 @@ public class IntegrityCheck {
         final String s;
         final char[] code;
         final BitSet literal = new BitSet();
-        final Deque<Character> open = new ArrayDeque<>();  // Groovy: a line break inside ( ) or [ ] is no token
-        boolean regex = true;                              // Groovy: a '/' here starts a slashy string
-        boolean afterTry;                                  // Groovy: "try (" keeps its line breaks
+        final Deque<Character> open = new ArrayDeque<>(); // Groovy: a line break inside ( ) or [ ] is no token
+        boolean regex = true; // Groovy: a '/' here starts a slashy string
+        boolean afterTry; // Groovy: "try (" keeps its line breaks
         int i;
 
         Lexer(Lang lang, String text) {
@@ -34847,9 +34865,9 @@ public class IntegrityCheck {
                 } else if (c == ' ' || c == '\t') {
                     i++;
                 } else if (c == '\\' && next == '\n') {
-                    i += 2;                                // Groovy: an escaped line break is white space
+                    i += 2; // Groovy: an escaped line break is white space
                 } else if ((c == '+' || c == '-') && next == c) {
-                    token(false);                          // after ++ and -- a slash divides
+                    token(false); // after ++ and -- a slash divides
                     i += 2;
                 } else {
                     token(true);
@@ -34881,7 +34899,7 @@ public class IntegrityCheck {
                     depth--;
                     i += 2;
                 } else if (s.startsWith("/*", i) && lang == Lang.KOTLIN) {
-                    depth++;                               // Kotlin comments nest, Java and Groovy end at the first */
+                    depth++; // Kotlin comments nest, Java and Groovy end at the first */
                     i += 2;
                 } else {
                     i++;
@@ -34900,11 +34918,11 @@ public class IntegrityCheck {
             boolean triple = s.startsWith(String.valueOf(quote).repeat(3), i) && (quote == '"' || lang == Lang.GROOVY);
             boolean raw = triple && lang == Lang.KOTLIN;
             boolean templates = quote == '"' && lang != Lang.JAVA;
-            int dollars = 0;                               // Kotlin: $$"..." takes $${ } for a template
+            int dollars = 0; // Kotlin: $$"..." takes $${ } for a template
             while (lang == Lang.KOTLIN && from > dollars && s.charAt(from - dollars - 1) == '$') {
                 dollars++;
             }
-            boolean gstring = false;                       // Groovy: a string with a $ ends at the first three quotes
+            boolean gstring = false; // Groovy: a string with a $ ends at the first three quotes
             i += triple ? 3 : 1;
             while (i < s.length()) {
                 char c = s.charAt(i);
@@ -34913,9 +34931,9 @@ public class IntegrityCheck {
                     run++;
                 }
                 if (c == '\\' && !raw) {
-                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2;   // only Groovy escapes a line break
+                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2; // only Groovy escapes a line break
                 } else if (c == '\n' && !triple) {
-                    break;                                 // unterminated: the literal ends with its line
+                    break; // unterminated: the literal ends with its line
                 } else if (c == quote && !triple) {
                     i++;
                     break;
@@ -34932,7 +34950,7 @@ public class IntegrityCheck {
                     i++;
                 } else if (c == '$' && templates) {
                     if (at(i + run) == '`' && lineEnd(i) > s.indexOf('`', i + run + 1) && s.indexOf('`', i + run + 1) > i + run + 1) {
-                        i = s.indexOf('`', i + run + 1);   // $`a name`: its quotes and braces are part of the name
+                        i = s.indexOf('`', i + run + 1); // $`a name`: its quotes and braces are part of the name
                     } else if (at(i + run) == '{' && run >= Math.max(dollars, 1)) {
                         from = template(from, i + run + 1);
                     } else {
@@ -34989,7 +35007,7 @@ public class IntegrityCheck {
                 }
             }
             if (end < 0) {
-                return false;                              // no closing slash: a division
+                return false; // no closing slash: a division
             }
             literal.set(i, end);
             i = end;

@@ -307,6 +307,43 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_the_regressions_of_the_strict_scheme_are_b2_again(self):
+        # contract 16.3 (Astra-3 12, 13, 14, 16 on PR #39): each case is checked in Gradle 8.14.3 by Astra. 12-14 gave B2
+        # on edafee0, d5561e7 and 1285d9b and none on 53643aa; 16 gave B2 on 53643aa and none before
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        alias = "import org.gradle.api.tasks.testing.Test as Jar\n"
+        for line, rules in (
+                # 12: a matching inside the predicate chooses nothing of these tasks
+                ("tasks.withType(Test).matching { !configurations.matching { it.name == 'runtimeClasspath' }.isEmpty() }"
+                 ".configureEach { exclude '**/Foo.class' }", ["B2"]),
+                # 13: withType's whole argument is the type; an expression is as withType(Test)
+                ("tasks.withType([Jar, Test].last()).configureEach " + engines, ["B2"]),
+                # 14: a short name the script imports under another type frees no task, for B2 and B1
+                (alias + "tasks.withType(Jar).configureEach " + engines, ["B2"]),
+                (alias + "tasks.withType(Jar) { enabled = false }", ["B1"]),
+                (alias + "tasks.withType(Jar).configureEach { enabled = false }", ["B1"]),
+                # 16: a last named('<literal>') after withType is the direct form of that literal
+                ("tasks.register('integrationTest', Test)\ntasks.withType(Test).named('integrationTest').configure "
+                 "{ exclude '**/Foo.class' }", []),
+                ("tasks.withType(Test).named('test').configure { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.withType(Test).getByName('test') { exclude '**/Foo.class' }", ["B2"]),
+                # the forms that stay free
+                ("tasks.withType(Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(org.gradle.api.tasks.bundling.Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(Jar) { enabled = false }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude 'x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('tasks.withType<Jar>().configureEach { exclude("META-INF/*.SF") }', []),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', []),
+                            ('import org.gradle.api.tasks.testing.Test as Jar\n'
+                             'tasks.withType<Jar>().configureEach { exclude("**/Foo.class") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

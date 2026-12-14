@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (29485 байт)
+- `gauntlet/gradle/risks.gradle` (29981 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -137,7 +137,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
 - `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23779 байт)
+- `gauntlet/risks.md` (23759 байт)
 - `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -12366,6 +12366,11 @@ def riskRun = { Test task ->
         def jacoco = task.extensions.getByType(JacocoTaskExtension)
         jacoco.enabled = true
         jacoco.destinationFile?.delete()
+        // 5.2.2 (contract 15.1): one test at a time, whatever junit-platform.properties says - a -D wins over the file.
+        // In parallel the work of a shared container (a second instance, a lazy @TestFactory) ran inside another
+        // test's window and closed its line.
+        task.jvmArgumentProviders.add({ ['-Djunit.jupiter.execution.parallel.enabled=false',
+                                         '-Dcucumber.execution.parallel.enabled=false'] } as CommandLineArgumentProvider)
     }
 }
 
@@ -31070,7 +31075,7 @@ final class Shapes {
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
   на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. Строку засчитывает прошедший тест с
   меткой её класса, выполнивший её не в `@BeforeAll` и не при создании класса (отчёт `riskCoverage` на класс;
-  параллельные тесты одной JVM — по общим меткам). При пустой карте оба пропускаются. Таблица переписи — в выводе и
+  тесты рисков набор гонит по одному). При пустой карте оба пропускаются. Таблица переписи — в выводе и
   `build/gauntlet/risk/risk-census.md`.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для

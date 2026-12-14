@@ -3765,6 +3765,78 @@ JUPITER_PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
                     "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
                     "junit.jupiter.execution.parallel.config.strategy=fixed\n"
                     "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
+# 5.2.2, contract 15.1 (Astra-2 1): work of the class container while another test of it runs. The second instance of
+# PicksDayTest waits for the first test, then calls; the factory's lazy second element does the same. The waits end
+# after 5 s, so a run one test at a time still finishes.
+LATCHES = """    private static final java.util.concurrent.CountDownLatch START = new java.util.concurrent.CountDownLatch(1);
+    private static final java.util.concurrent.CountDownLatch DONE = new java.util.concurrent.CountDownLatch(1);
+
+    private static void await(java.util.concurrent.CountDownLatch latch) {
+        try {
+            latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void waitForTheOther() {
+        START.countDown();
+        await(DONE);
+    }
+
+    private static void callAfterTheOtherStarted() {
+        await(START);
+        assertEquals(2000, new Picks().day("2000-01-01").getYear());
+        DONE.countDown();
+    }
+"""
+PICKS_RACE = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.stream.Stream;
+import org.junit.jupiter.api.*;
+
+@Tag("risk-input-cost")
+class PicksDayTest {
+""" + LATCHES + """
+%s
+}
+"""
+RACES = {
+    "a second instance of the class": """    private static final java.util.concurrent.atomic.AtomicInteger CREATED =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    PicksDayTest() {
+        if (CREATED.incrementAndGet() == 2) {
+            callAfterTheOtherStarted();
+        }
+    }
+
+    @Test
+    void one() {
+        waitForTheOther();
+    }
+
+    @Test
+    void two() {
+        waitForTheOther();
+    }""",
+    "the lazy second element of a @TestFactory": """    @TestFactory
+    Stream<DynamicTest> picks() {
+        return Stream.of(1, 2).map(i -> {
+            if (i == 2) {
+                callAfterTheOtherStarted();
+            }
+            return DynamicTest.dynamicTest("d" + i, PicksDayTest::waitForTheOther);
+        });
+    }""",
+}
+AROUND = {
+    "the body of the test": "    @Test\n    void picks() {\n%s\n    }",
+    "@BeforeEach": "    @BeforeEach\n    void before() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
+    "@AfterEach": "    @AfterEach\n    void after() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
+}
 
 
 class RiskCensus(GradleCase):
@@ -3885,10 +3957,38 @@ class RiskCensus(GradleCase):
         r = self.census(True)
         self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
 
+    def test_5_2_2_r5_the_work_of_a_shared_container_closes_nothing_in_a_parallel_project(self):
+        # 5.2.2, contract 15.1 (Astra-2 1 on PR #39): the project runs its tests in parallel (junit-platform.properties).
+        # A second instance of the class or the lazy second element of a @TestFactory, made while the first test ran,
+        # was credited to that test: d5561e7 closed the trigger. riskTest runs one test at a time (-D wins over the
+        # file): that work falls into the window of the container, and the body, @BeforeEach and @AfterEach still close
+        self.project()
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
+        self.picks("risk-input-cost", "risk-order")
+        path = DOMAIN + "Picks.java"
+        for race, body in RACES.items():
+            with self.subTest(race=race):
+                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
+                self.commit(race)
+                r = self.census(False)
+                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
+                              "прошедший тест с меткой risk-input-cost", r.out)
+        for place, body in AROUND.items():
+            with self.subTest(closes=place):
+                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % (body % DAY_CALL))
+                self.commit(place)
+                r = self.census(True)
+                self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+
     def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
         # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
-        # credited to the classes they share - none here - even with the tags right; one class closes in sequence
-        self.project()
+        # credited to the classes they share - none here - even with the tags right; one class closes in sequence.
+        # 15.1: riskTest runs one test at a time; a doFirst registered before apply runs after the kit's and puts
+        # parallel back - what the listener does then is what this scenario checks
+        self.project(build_extra="tasks.withType(Test).configureEach {\n    doFirst { jvmArgumentProviders.add({ "
+                                 "['-Djunit.jupiter.execution.parallel.enabled=true'] } as CommandLineArgumentProvider) }"
+                                 "\n}\n")
         self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
         self.file(DOMAIN_TEST + "Together.java", TOGETHER)
         self.picks("risk-input-cost", "risk-order",

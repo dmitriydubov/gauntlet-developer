@@ -3961,7 +3961,9 @@ class RiskCensus(GradleCase):
         # 5.2.2, contract 15.1 (Astra-2 1 on PR #39): the project runs its tests in parallel (junit-platform.properties).
         # A second instance of the class or the lazy second element of a @TestFactory, made while the first test ran,
         # was credited to that test: d5561e7 closed the trigger. riskTest runs one test at a time (-D wins over the
-        # file): that work falls into the window of the container, and the body, @BeforeEach and @AfterEach still close
+        # file): that work falls into the window of the container, and the body, @BeforeEach and @AfterEach still close.
+        # The coordinator's remark on 234a6dc: the same switch set by the project for every Test task - as a system
+        # property, a -D of jvmArgs or an argument provider - is outranked by the kit's provider added in doFirst
         self.project()
         self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
         self.picks("risk-input-cost", "risk-order")
@@ -3980,6 +3982,24 @@ class RiskCensus(GradleCase):
                 self.commit(place)
                 r = self.census(True)
                 self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        switches = [line.split("=", 1) for line in JUPITER_PARALLEL.splitlines()]
+        arguments = ", ".join(f"'-D{key}={value}'" for key, value in switches)
+        forms = {"systemProperty": "".join(f"    systemProperty '{key}', '{value}'\n" for key, value in switches),
+                 "jvmArgs": f"    jvmArgs {arguments}\n",
+                 "jvmArgumentProviders": f"    jvmArgumentProviders.add({{ [{arguments}] }} "
+                                         "as CommandLineArgumentProvider)\n"}
+        for form, lines in forms.items():
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra="tasks.withType(Test).configureEach {\n" + lines
+                                                                        + "}\n"))
+            for race, body in RACES.items():
+                with self.subTest(race=race, parallel=form):
+                    self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
+                    self.commit(f"{race}, parallel by {form}")
+                    r = self.census(False)
+                    self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                    self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни "
+                                  "один прошедший тест с меткой risk-input-cost", r.out)
 
     def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
         # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is

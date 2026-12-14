@@ -368,6 +368,48 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_a_qualified_or_imported_type_name_frees_no_task(self):
+        # contract 16.12 (Codex on 4fa1415, thread 4920258363): def types = [Jar: Test], then withType(types.Jar) with
+        # includeEngines - B2 on edafee0 and d5561e7, none from 187c29c on. A type outside Test frees a block only as a
+        # simple name of NOT_TEST the script does not declare, assign or import from another package, a full name of
+        # Gradle, the Spring Boot plugin or Kotlin, or a Kotlin class literal of these; else it is as withType(Test).
+        # A body that calls useJUnitPlatform, useJUnit or useTestNG configures a Test task whatever withType names
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        exclude = "{ exclude '**/Foo.class' }"
+        for line, rules in (
+                ("def types = [Jar: Test]\ntasks.withType(types.Jar).configureEach " + engines, ["B2"]),
+                ("ext.Jar = Test\ntasks.withType(ext.Jar).configureEach " + engines, ["B2"]),
+                ("ext.Jar = Test\ntasks.withType(ext.Jar).configureEach " + exclude, ["B2"]),
+                ("class T { static Jar = Test }\ntasks.withType(T.Jar).configureEach " + engines, ["B2"]),
+                ("class T { static Jar = Test }\ntasks.withType(T.Jar).configureEach " + exclude, ["B2"]),
+                ("project.ext.Copy = Test\ntasks.withType(project.ext.Copy).configureEach " + engines, ["B2"]),
+                ("project.ext.Copy = Test\ntasks.withType(project.ext.Copy).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Copy\ntasks.withType(Copy).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar) { enabled = false }", ["B1"]),
+                ("import my.pkg.*\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("tasks.withType(Jar).configureEach { useJUnit { excludeCategories 'Slow' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { useTestNG { excludeGroups 'slow' } }", ["B2"]),
+                ("import org.apache.tools.ant.filters.*\ntasks.withType(Copy).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.api.tasks.bundling.Jar).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.jvm.tasks.Jar).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.api.tasks.Copy).configureEach " + exclude, []),
+                ("import org.gradle.api.tasks.bundling.Jar\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("tasks.withType(Jar).configureEach " + exclude, [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('object T { val Jar = Test::class.java }\n'
+                             'tasks.withType(T.Jar).configureEach { exclude("**/Foo.class") }', ["B2"]),
+                            ('import my.pkg.Jar\n'
+                             'tasks.withType(Jar::class.java).configureEach { exclude("**/Foo.class") }', ["B2"]),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

@@ -1090,6 +1090,104 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("gauntlet kit unchanged: passed", r.out)
         self.assertIn("ci_status: passed", r.out)
 
+    def test_5_2_2_r5_a_marked_check_of_the_pr_is_seen_before_superseded_checks_are_set_aside(self):
+        # contract 15.2 (Astra-2 2 on PR #39): kit runs 90, 101 and 102 of PR 7; the unmarked green check 903, the marked
+        # red 1013 of run 101, and run 102 that created no check. d5561e7 looked for a marked check of the PR after the
+        # checks of superseded runs were set aside and counted 903 by the rule of 5.2.1: passed, exit 0
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(90, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "failure", pr=7, base="main"),
+                self.wf_run(102, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(901, "kit files", 90, "success"),
+                  self.kit_check(903, "success"), self.job(1011, "kit files", 101, "success"),
+                  self.kit_check(1013, "failure", rid=101, pr=7), self.job(1021, "kit files", 102, "success")]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("gauntlet kit unchanged: failed (обязательная проверка gauntlet kit unchanged не создана)", r.out)
+
+    def test_5_2_2_r5_the_last_attempt_of_a_run_decides_whether_it_skipped_its_job(self):
+        # contract 15.2 (Astra-2 3): run 102 of gauntlet.yml skipped its job in attempt 1 and ran it in attempt 2. Any
+        # skipped check of the run made d5561e7 take the run for one that skipped the job, and the green run 100 hid the
+        # red attempt: passed, exit 0
+        pr, branch_prs = self.one_pr()
+        for conclusion, code, line in (("failure", 1, "gauntlet: failed"), ("success", 0, "ci_status: passed")):
+            with self.subTest(attempt_2=conclusion):
+                runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                        self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                        dict(self.wf_run(102, "gauntlet", "pull_request", conclusion, pr=7, base="main"), run_attempt=2)]
+                checks = [self.job(1, "gauntlet", 100, "success"), self.kit_check(2, "success", rid=101, pr=7),
+                          self.job(3, "kit files", 101, "success"), self.job(4, "gauntlet", 102, "skipped"),
+                          self.job(5, "gauntlet", 102, conclusion)]
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertEqual(r.code, code, r)
+                self.assertIn(line, r.out)
+
+    def test_5_2_2_r5_an_external_id_of_blanks_is_a_mark_that_does_not_parse(self):
+        # contract 15.2 (Astra-2 4): d5561e7 stripped external_id, and " " or a tab read as no mark - the rule of 5.2.1
+        # took the check for the only PR of the branch: passed, exit 0
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main")]
+        for blank in (" ", "\t"):
+            with self.subTest(external_id=blank):
+                checks = [self.job(1, "gauntlet", 100, "success"), dict(self.kit_check(2, "success"), external_id=blank)]
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertEqual(r.code, 4, r)
+                self.assertIn(f"external_id {blank!r} не разобран", r.out)
+
+    def test_5_2_2_r5_a_mark_that_does_not_parse_keeps_its_pending_next_to_an_unmarked_check(self):
+        # contract 15.2 (Astra-2 5): the check with external_id 'broken' and the unmarked check of 5.2.1 shared a group
+        # key, and the newer one won - with the unmarked one newer, passed, exit 0; both orders of the ids now
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        for broken, unmarked in ((2, 4), (4, 2)):
+            with self.subTest(broken=broken, unmarked=unmarked):
+                checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                          dict(self.kit_check(broken, "success"), external_id="broken"),
+                          self.kit_check(unmarked, "success")]
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertEqual(r.code, 4, r)
+                self.assertIn("external_id 'broken' не разобран", r.out)
+
+    def test_5_2_2_r5_a_required_check_of_an_unconfirmed_owner_is_pending_not_missing(self):
+        # contract 15.2 (Astra-2 6): the PR's green runs 100 and 101, and its required check that cannot be tied to them -
+        # a job URL of run 500, or external_id 'broken'. d5561e7 added "не создана" next to the pending: failed, exit 1
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")]
+        kit_ok = [self.job(3, "kit files", 101, "success"), self.kit_check(2, "success", rid=101, pr=7)]
+        for what, checks, name in (
+                ("a job of run 500", [self.job(1, "gauntlet", 500, "success")] + kit_ok, "gauntlet"),
+                ("external_id 'broken'", [self.job(1, "gauntlet", 100, "success"), kit_ok[0],
+                                          dict(self.kit_check(2, "success"), external_id="broken")],
+                 "gauntlet kit unchanged")):
+            with self.subTest(what):
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertEqual(r.code, 4, r)
+                self.assertIn(f"{name}: pending (принадлежность PR не подтверждена", r.out)
+                self.assertNotIn("не создана", r.out)
+
+    def test_5_2_2_r5_the_path_the_event_and_the_run_mark_each_keep_a_run_from_giving_the_required_check(self):
+        # contract 15.2 (Astra-2 7): one field of the passing fixture changed at a time - the path of the workflow, the
+        # event, the run-name mark of the kit's run. Before, one negative changed the path and the event at once
+        pr, branch_prs = self.one_pr()
+        gauntlet = self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main")
+        kit_run = self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main")
+        checks = [self.job(1, "gauntlet", 100, "success"), self.job(3, "kit files", 101, "success"),
+                  self.kit_check(2, "success", rid=101, pr=7)]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, [gauntlet, kit_run]))
+        self.assertEqual(r.code, 0, r)
+        for what, runs in (
+                ("the path", [dict(gauntlet, path=".github/workflows/other.yml"), kit_run]),
+                ("the event", [dict(gauntlet, event="pull_request_target"), kit_run]),
+                ("the mark of the kit's run", [gauntlet, self.wf_run(101, "gauntlet kit", "pull_request_target",
+                                                                     "success")])):
+            with self.subTest(changed=what):
+                r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+                self.assertNotEqual(r.code, 0, r)
+                self.assertNotIn("ci_status: passed", r.out)
+
     def test_5_2_2_the_gauntlet_workflow_marks_its_pull_request_runs(self):
         text = kit.read(os.path.join(kit.kit(), ".github", "workflows", "gauntlet.yml"))
         self.assertIn("\nrun-name: \"${{ github.event_name == 'pull_request' && format('#{0} {1} ({2}): {3}', "

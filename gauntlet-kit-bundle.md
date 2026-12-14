@@ -67,13 +67,13 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (55843 байт)
+- `.github/workflows/gauntlet.yml` (56118 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (225646 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (90873 байт)
+- `gauntlet/REFERENCE.md` (91138 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -1052,7 +1052,8 @@ jobs:
     steps:
       # 5.2.2: Sunday's run (17 1 * * 0) also needs its own green `gauntlet parity` on the head to skip - a green
       # `gauntlet (scope=all)` alone left the weekly parity skipped whenever Saturday's nightly closed the head. The
-      # parity compares with the authoritative run's verdicts, so a Sunday without it runs both.
+      # parity compares with the authoritative run's verdicts, so a Sunday without it runs both. Its verdict is its
+      # latest check that is not skipped: a weekday skips the job by its if, and that check hid last Sunday's parity.
       - name: Check whether main already passed scope=all
         id: nightly
         if: github.event_name == 'schedule'
@@ -1080,15 +1081,17 @@ jobs:
               doc, idx = dec.raw_decode(raw, idx)
               if isinstance(doc, dict) and isinstance(doc.get("check_runs"), list):
                   runs.extend(doc["check_runs"])
-          def green(name):
+          def green(name, verdicts=False):
               latest = None
               for idx, cr in enumerate(runs):
+                  if verdicts and (cr.get("conclusion") or "").lower() == "skipped":
+                      continue
                   if cr.get("name") == name and (cr.get("app") or {}).get("slug") == "github-actions":
                       rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
                       if latest is None or rank > latest[0]:
                           latest = (rank, cr)
               return latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
-          print(("true" if green("gauntlet (scope=all)") else "false") + " " + ("true" if green("gauntlet parity") else "false"))
+          print(("true" if green("gauntlet (scope=all)") else "false") + " " + ("true" if green("gauntlet parity", True) else "false"))
           PY
               ) || verified="false false"
               read -r full parity <<< "$verified"
@@ -4540,7 +4543,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `gauntlet (scope=all)` от GitHub Actions, ночной прогон пропускается; парная сверка ускорителей (`gauntlet parity`)
   идёт по воскресному расписанию (`17 1 * * 0`) или при ручном запуске с `parity=true`. Воскресенье пропускается, только
   если на голове уже есть успешная `gauntlet parity` от GitHub Actions; зелёный `gauntlet (scope=all)` её не заменяет, и
-  без сверки воскресенье гонит и полный прогон, и сверку.
+  без сверки воскресенье гонит и полный прогон, и сверку. Вердикт сверки — её последняя проверка с исходом не
+  `skipped`: в будни задание сверки пропускается условием, и такой пропуск вердиктом не является.
 - **Выпуск без минут Actions**: правило выката прежнее — в прод и в закрытый рабочий контур переносится и выкатывается
   **только тот коммит основной ветки, на котором зелёный check run `gauntlet (scope=all)` от GitHub Actions**; локальный
   прогон `gauntlet` его не заменяет. Когда бесплатные минуты Actions исчерпаны, выпуск ждёт минут следующего месяца.

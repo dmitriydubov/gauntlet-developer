@@ -136,10 +136,10 @@ medsi-integration#27).
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
-| `.github/workflows/gauntlet.yml` | 54046 | 55843 |
+| `.github/workflows/gauntlet.yml` | 54046 | 56118 |
 | `gauntlet/INSTALL.md` | 42197 | 44980 |
 | `gauntlet/README.md` | 221946 | 225646 |
-| `gauntlet/REFERENCE.md` | 85765 | 90873 |
+| `gauntlet/REFERENCE.md` | 85765 | 91138 |
 | `gauntlet/gauntlet.gradle` | 25243 | 26420 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29967 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |

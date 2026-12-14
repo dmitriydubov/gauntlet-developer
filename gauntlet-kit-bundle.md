@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (224200 байт)
+- `gauntlet/README.md` (224724 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (89427 байт)
+- `gauntlet/REFERENCE.md` (89951 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84777 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84970 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (44895 байт)
@@ -3605,7 +3605,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
   `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
   тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
-  каноническая форма: нарушение. Так же — в `REFERENCE.md`, раздел 3.
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. Так же — в `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
@@ -4591,7 +4594,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   судится, как `tasks.named('<литерал>')`. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое
   `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`,
   тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
-  каноническая форма: нарушение. Так же — в разделе 9 `gauntlet/README.md`.
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. Так же — в разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -34205,8 +34211,9 @@ public class IntegrityCheck {
          * True when the condition of the control block at {@code control} chooses which of the Test tasks of the
          * block {@code several} a statement configures - the testTask of suites; a block of SEVERAL_TASKS goes by
          * chosen() (5.2.2, contract 15.3). Only the task's own name chooses: bare or behind the block's parameter,
-         * Groovy's delegate, Kotlin's this (a Groovy closure's this.name is the project's); not in a block of one named
-         * task, not project.name, a string, a loop variable or catch parameter called name.
+         * Groovy's it and delegate, Kotlin's this (a Groovy closure's this.name is the project's, Kotlin's it an outer
+         * lambda's); not in a block of one named task, not project.name, a string, a loop variable or catch parameter
+         * called name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
@@ -34218,8 +34225,8 @@ public class IntegrityCheck {
             Matcher name = NAME_CONDITION.matcher(code).region(start, control);
             while (name.find()) {
                 String receiver = name.group(1);
-                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") || receiver.equals(self)
-                        || receiver.equals(several.parameter()))) {
+                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") && lang != Lang.KOTLIN
+                        || receiver.equals(self) || receiver.equals(several.parameter()))) {
                     return true;
                 }
             }
@@ -34229,8 +34236,8 @@ public class IntegrityCheck {
         /**
          * 5.2.2 (contract 15.3): a block of several tasks (SEVERAL_TASKS) names one task only in a canonical form - its
          * matching { } predicate as a whole, or its body one if without else (CANONICAL; t.name with the parameter t,
-         * else it.name). Else names null: every task of the container, the gate's Test tasks too unless a withType of
-         * another type.
+         * else it.name) - not in Kotlin, whose block takes the task as this and it of an outer lambda. Else names null:
+         * every task of the container, the gate's Test tasks too unless a withType of another type.
          */
         Chosen chosen(int brace) {
             List<Integer> controls = new ArrayList<>();
@@ -34246,7 +34253,8 @@ public class IntegrityCheck {
             }
             int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
             Matcher condition = IF.matcher(c < 0 ? "" : code.substring(chainStart(c), c));
-            if (condition.matches() && code.substring(owner + 1, chainStart(c)).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
+            if (lang != Lang.KOTLIN && condition.matches()
+                    && code.substring(owner + 1, chainStart(c)).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
                     && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
                 found.add(canonical(condition.group(1), parameterOf(owner)));
             }

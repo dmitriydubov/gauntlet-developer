@@ -253,6 +253,33 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), [])
 
+    def test_5_2_2_r5_a_kotlin_block_of_several_tasks_names_one_only_by_its_matching_predicate(self):
+        # contract 15.3, addendum (Codex on 1b00444, thread 4911779865): in Kotlin DSL configureEach, all and
+        # withType<...> { } take a lambda with a receiver - the task is this, and it is an outer lambda's parameter.
+        # The body if is no canonical form there; matching { it.name == "x" } is (a Spec's it is the task). it.name in
+        # the condition of a suite's testTask chooses no task; a bare name and this.name do, as in 5.2.1. 1b00444 took
+        # the body if and it.name for a choice: no finding on the first five
+        os.remove(os.path.join(self.root, "build.gradle"))
+        suites = ('testing { suites { configureEach { targets.all { testTask.configure { if (%s == "integrationTest") '
+                  '{ include("**/*IT*") } } } } } }')
+        for script, rules in (
+                ('listOf(tasks.named("jar").get()).forEach { tasks.configureEach { if (it.name == "jar") '
+                 '{ enabled = false } } }', ["B1"]),
+                ('listOf(tasks.named("jar").get()).forEach { tasks.all { if (it.name == "jar") { enabled = false } } }',
+                 ["B1"]),
+                ('listOf(tasks.named("test").get()).forEach { tasks.withType<Test>().configureEach '
+                 '{ if (it.name == "integrationTest") { exclude("**/Foo.class") } } }', ["B2"]),
+                ('listOf(tasks.named("test").get()).forEach { tasks.withType<Test> '
+                 '{ if (it.name == "integrationTest") { exclude("**/Foo.class") } } }', ["B2"]),
+                ('listOf(tasks.named("test").get()).forEach { ' + suites % "it.name" + ' }', ["B2"]),
+                ('tasks.matching { it.name == "test" }.configureEach { enabled = false }', ["B1"]),
+                ('tasks.matching { it.name == "jar" }.configureEach { enabled = false }', []),
+                (suites % "name", []),
+                (suites % "this.name", [])):
+            with self.subTest(script):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + script + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_a_property_named_by_a_string_is_a_finding(self):
         # Groovy reaches a property through a string as well, so the build rules read strings too; a string that only
         # mentions the words is reported as well - the safe direction, the human allowlists it

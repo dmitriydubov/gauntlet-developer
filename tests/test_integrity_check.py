@@ -280,6 +280,33 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + script + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r5_with_type_of_a_supertype_of_test_holds_the_gate_test_tasks(self):
+        # contract 15.3, addendum (Codex on 8e8e021, thread 4912437212): since 39ad74c withType of a type other than
+        # Test was a block without the gate's Test tasks, yet a supertype of Test holds them - the example of Codex gave
+        # B2 on edafee0 and d5561e7 and none on 8e8e021; exclude in withType(Task) gave none on all five. Only a task
+        # type known outside the hierarchy of Test is free (NOT_TEST, README section 9); a type of the project is not
+        cases = [("tasks.withType(DefaultTask).configureEach { if (it instanceof Test) "
+                  "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"])]
+        for kind in ("Task", "DefaultTask", "AbstractTestTask", "PatternFilterable", "VerificationTask", "Object",
+                     "SlowTests"):
+            cases += [(f"tasks.withType({kind}).configureEach {{ if (it instanceof Test) {{ exclude '**/Foo.class' }} }}",
+                       ["B2"]),
+                      (f"tasks.withType({kind}).configureEach {{ useJUnitPlatform {{ includeEngines 'junit-vintage' }} }}",
+                       ["B2"])]
+        cases += [(f"tasks.withType({kind}).configureEach {{ exclude '**/Foo.class' }}", [])
+                  for kind in ("Jar", "Copy", "JavaCompile")]
+        for line, rules in cases:
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('tasks.withType<DefaultTask>().configureEach { if (this is Test) { exclude("**/Foo.class") } }',
+                             ["B2"]),
+                            ('tasks.withType<Jar>().configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_a_property_named_by_a_string_is_a_finding(self):
         # Groovy reaches a property through a string as well, so the build rules read strings too; a string that only
         # mentions the words is reported as well - the safe direction, the human allowlists it

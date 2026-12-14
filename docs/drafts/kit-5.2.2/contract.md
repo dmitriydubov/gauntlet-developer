@@ -430,6 +430,33 @@ SKIPPED`), а `IntegrityCheck` на `d5561e7` и `1b00444` нарушения н
   — без нарушения; `tasks.matching { it.name == "test" }…` — B1; блок `testTask` набора тестов в Kotlin с внешним
   `it` — нарушение. `REFERENCE.md` и раздел 9 `gauntlet/README.md` называют правило Kotlin одинаково.
 
+Дополнение к 15.3 (бот Codex к `8e8e021`, надтипы `Test`). С `39ad74c` блок `withType(<тип>)`, где тип не `Test`,
+считается не касающимся задач `Test` гейта («`withType` другого типа — ни одной» в `REFERENCE.md`). Но `withType`
+надтипа `Test` их содержит. По Javadoc Gradle 8.14.3 (`org/gradle/api/tasks/testing/Test.html`) это классы `Object`,
+`AbstractTask`, `DefaultTask`, `ConventionTask`, `AbstractTestTask` и интерфейсы `Comparable`, `DynamicObjectAware`,
+`IConventionAware`, `TaskInternal`, `Named`, `ExtensionAware`, `Reporting`, `Task`, `PatternFilterable`,
+`VerificationTask`, `JavaForkOptions`, `ProcessForkOptions`, `Configurable`.
+
+Координатор проверил на пяти ревизиях:
+- пример бота `tasks.withType(DefaultTask).configureEach { if (it instanceof Test) { useJUnitPlatform {
+  includeEngines 'junit-vintage' } } }` даёт B2 на `edafee0` и `d5561e7`, а на `1b00444`, `ecbe43b` и `8e8e021`
+  проходит;
+- `exclude` во `withType(Task)`, `withType(PatternFilterable)` и `withType(Object)` проходит на всех пяти.
+
+Решение:
+- Блок `withType(<тип>)` не касается задач `Test` гейта, только если тип — известный набору тип задачи вне
+  иерархии `Test`: `JavaCompile`, `Jar`, `Copy`, `Javadoc` и подобные. Список — в `IntegrityCheck` и `REFERENCE.md`.
+- Любой другой тип — надтип `Test`, тип проекта, тип, не названный литералом, — как `withType(Test)`: фильтр или
+  выбор тестов в блоке — B2.
+- Тесты:
+  - пример бота — B2;
+  - `exclude` или `includeEngines` во `withType(Task)`, `withType(DefaultTask)`, `withType(AbstractTestTask)`,
+    `withType(PatternFilterable)`, `withType(VerificationTask)`, `withType(Object)` и Kotlin
+    `withType<DefaultTask>()` — B2;
+  - `exclude` во `withType(Jar)`, `withType(Copy)` и `withType(JavaCompile)` — без нарушения;
+  - `exclude` во `withType(<тип проекта>)` — B2.
+- `REFERENCE.md` и раздел 9 `gauntlet/README.md` называют правило одинаково.
+
 ### 15.4. Stop: пути и охраняемые проекты (№17–20)
 
 - Путь проекта в строках `> Task` и строке пропуска — до последнего двоеточия, пробелы внутри имени допустимы (№18).

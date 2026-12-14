@@ -336,6 +336,53 @@ class CodeOwners(InstallCase):
                     if written_line:
                         self.assertIn(written_line, written)
 
+    def test_5_2_2_r6_control_characters_annotated_and_nested_changes_of_human_owned(self):
+        # contract 16.7 (Astra-3 38, 39, 44 on PR #39): U+0080, U+0085 and U+009B (category Cc) got a line of CODEOWNERS,
+        # U+0085 split the warning; HUMAN_OWNED: tuple[...] = (...) and an addition under an if went unread without a
+        # word (53643aa: exit 0, no path, no warning). The warning names the line of guard.py
+        def extend(p, text, where="\nPROPERTIES = "):
+            guard = p.path("gauntlet/hooks/guard.py")
+            source = kit.read(guard)
+            kit.write(guard, source.replace(where, "\n" + text + where.lstrip("\n"), 1))
+            lines = kit.read(guard).splitlines()
+            return {n + 1 for n, line in enumerate(lines) if "HUMAN_OWNED" in line and line.lstrip().startswith(
+                ("HUMAN_OWNED +=", "HUMAN_OWNED:", "HUMAN_OWNED ="))}
+        controls = ("ci\x80.yml", "ci\x85.yml", "ci\x9b.yml", "ci\x1b.yml", "ci\x7f.yml")
+        source = "HUMAN_OWNED += (" + ", ".join('"' + c.encode("unicode_escape").decode() + '"' for c in controls) + ")\n"
+        for where in ("a new file", "the owner's file"):
+            with self.subTest(controls=where):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                extend(p, source)
+                if where == "the owner's file":
+                    kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                self.assertNotIn("/ci", written)
+                self.assertIn("  CODEOWNERS: no line for ci\\x80.yml, ci\\x85.yml, ci\\x9b.yml, ci\\x1b.yml, "
+                              "ci\\x7f.yml of HUMAN_OWNED", r.out)
+                self.assertFalse(any(c in r.out for c in "\x80\x85\x9b\x1b\x7f"), repr(r.out))
+        # an annotated assignment is read; an addition under an if is named with its line
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        guard = p.path("gauntlet/hooks/guard.py")
+        kit.write(guard, kit.read(guard).replace('HUMAN_OWNED = ("gauntlet/", ',
+                                                 'HUMAN_OWNED: tuple[str, ...] = (".gitlab-ci.yml", "gauntlet/", ', 1))
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", kit.read(p.path(".github/CODEOWNERS")))
+        for what, text, says in (
+                ("an addition under an if", 'if HUMAN_OWNED:\n    HUMAN_OWNED += (".gitlab-ci.yml",)\n',
+                 "changes below the top level - its paths are not read"),
+                ("a computed HUMAN_OWNED", 'HUMAN_OWNED = HUMAN_OWNED[:3] + ("ci.yml",) + HUMAN_OWNED[3:]\n',
+                 "is no literal tuple - its paths are not read")):
+            with self.subTest(what):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                line = max(extend(p, text))
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn(f"  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:{line} {says}", r.out)
+                self.assertNotIn(".gitlab-ci.yml", kit.read(p.path(".github/CODEOWNERS")))
+
     def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
         p = self.project()
         r = self.install(p)
@@ -550,6 +597,22 @@ class KitUpdate(InstallCase):
         # the root CLAUDE.md is a file of the kit: install.sh rewrites its import line
         self.assertNotIn("referred to in AGENTS.md, CLAUDE.md", r.out)
         self.assertNotIn("docs/notes.md", r.out)
+
+    def test_5_2_2_r6_stage_names_the_references_to_every_file_the_new_kit_lacks(self):
+        # contract 16.7 (Astra-3 40 on PR #39): 53643aa looked for references only to the files of gauntlet/ the project
+        # still had - gauntlet/CLAUDE.md deleted already, a role of the old kit in .claude/ left in place: no line
+        kit.write(os.path.join(self.old, ".claude/agents/legacy.md"), "# a role of the old kit\n")
+        kit.write(self.path(".claude/agents/legacy.md"), "# a role of the old kit\n")
+        os.remove(self.path("gauntlet/CLAUDE.md"))
+        kit.write(self.path("orders/CLAUDE.md"), "# orders\n\n@../gauntlet/CLAUDE.md\nSee .claude/agents/legacy.md.\n")
+        for args in (("init", "-q"), ("add", "-A"),
+                     ("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "4.22")):
+            self.assertEqual(kit.run(["git", *args], cwd=self.root).code, 0)
+        r = self.stage()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Not in the new kit, still referred to:\n", r.out)
+        self.assertIn("  .claude/agents/legacy.md (left in place)\n    referred to in orders/CLAUDE.md\n", r.out)
+        self.assertIn("  gauntlet/CLAUDE.md (not in the project)\n    referred to in orders/CLAUDE.md\n", r.out)
 
     def test_the_update_keeps_what_the_project_made_its_own(self):
         update = self.update()

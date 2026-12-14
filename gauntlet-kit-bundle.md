@@ -124,7 +124,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
 - `gauntlet/hooks/stop_gate.py` (122500 байт)
-- `gauntlet/install.sh` (41183 байт)
+- `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
 - `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
@@ -167,7 +167,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (35332 байт)
+- `gauntlet/tools/kit_update.py` (35969 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
@@ -28197,14 +28197,23 @@ fi
 # CODEOWNERS cannot hold literally gets no line and is named (contract 14.7): GitHub's docs ("About code owners",
 # CODEOWNERS syntax) confirm no escape of a space, * or ? and say the escape of a leading #, ! and [ ] do not work.
 # Python writes the lines itself - a path is never split on its line breaks (contract 15.7) - and reads the literal
-# additions HUMAN_OWNED += (...) in order; an expression it cannot read is named with its line.
+# additions HUMAN_OWNED += (...) in order; an expression it cannot read is named with its line, and so is a change of
+# HUMAN_OWNED below the top level of the module (16.7). A path with a control character of Unicode gets no line.
 python3 -I - gauntlet/hooks/guard.py gauntlet/templates/CODEOWNERS "$rendered" "${codeowner:-@<owner>}" <<'PY' || true
-import ast, re, sys
+import ast, re, sys, unicodedata
 guard, template, rendered, owner = sys.argv[1:5]
 owned = []
-for node in ast.parse(open(guard, encoding="utf-8").read()).body:
-    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AugAssign) else []
-    if not any(getattr(t, "id", None) == "HUMAN_OWNED" for t in targets):
+tree = ast.parse(open(guard, encoding="utf-8").read())
+def changes(node):
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
+        node, (ast.AugAssign, ast.AnnAssign)) and getattr(node, "value", None) is not None else []
+    return any(getattr(t, "id", None) == "HUMAN_OWNED" for t in targets)
+for node in ast.walk(tree):
+    if changes(node) and node not in tree.body:
+        print(f"  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:{node.lineno} changes below the top level - its "
+              "paths are not read; guard them on GitHub by hand")
+for node in tree.body:
+    if not changes(node):
         continue
     try:
         value = list(ast.literal_eval(node.value))
@@ -28219,8 +28228,8 @@ named, unwritten = [], []
 for path in dict.fromkeys(p for p in owned if isinstance(p, str)):
     if path == ".git/" or "/" + path in listed:
         continue
-    if re.search(r"[\s*?\[\\!\x00-\x1f\x7f]", path) or path.startswith("#"):
-        unwritten.append("".join(c if " " <= c != "\x7f" else repr(c)[1:-1] for c in path))
+    if re.search(r"[\s*?\[\\!]", path) or path.startswith("#") or any(unicodedata.category(c) == "Cc" for c in path):
+        unwritten.append("".join(c if c.isprintable() else repr(c)[1:-1] for c in path))
     else:
         named.append(path)
 if named:
@@ -44386,22 +44395,31 @@ def stage(args):
         return 1
     notes = rules_notes(project, new, old)
     renamed_from = set(RENAMED.values())
-    plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
-                    and os.path.lexists(os.path.join(project, rel))]
+    dropped = [rel for rel in files(old) if not os.path.exists(os.path.join(new, rel))]
+    plan["gone"] = [rel for rel in dropped if rel.startswith("gauntlet/") and os.path.lexists(os.path.join(project, rel))]
     os.makedirs(stage_dir, exist_ok=True)
     with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8", errors="surrogateescape") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
         f.write("\n")
     for line in report:
         print(line)
+    kit_files = set(files(new))
     if plan["gone"]:
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
-        kit_files = set(files(new))
         for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
             found = referrers(project, rel, kit_files)
             if found:
                 print(f"    referred to in {', '.join(found)}")
+    # 5.2.2 (contract 16.7): the references go by the files of the old kit the new one lacks, wherever they lie and
+    # whether or not the project still has them
+    referred = [(rel, referrers(project, rel, kit_files)) for rel in dropped if rel not in plan["gone"]]
+    if any(found for _, found in referred):
+        print("Not in the new kit, still referred to:")
+        for rel, found in referred:
+            if found:
+                there = "left in place" if os.path.lexists(os.path.join(project, rel)) else "not in the project"
+                print(f"  {rel} ({there})\n    referred to in {', '.join(found)}")
     for line in notes:
         print(line)
     apply_cmd = (

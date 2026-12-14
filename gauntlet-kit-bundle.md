@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (174990 байт)
+- `gauntlet/tools/risk_map.py` (175278 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -53307,6 +53307,9 @@ def same_run_probes(args, project, head):
     if not probes:
         shown = "--debt" if args.debt else os.path.relpath(files[1], project.root).replace(os.sep, "/")
         raise UsageError(f"{shown}: no report of riskProbes over all the code - {PROBE_BASE_HINT}")
+    if args.debt and not any(m.group(1) == "riskCensus" for _, m in headers):
+        # 5.2.2 (contract 15.6): the probe alone is no list - without --debt owner_debt asks for the census's file
+        raise UsageError(f"--debt: no debt of riskCensus over all the code - {RUN_ALL} first")
     if any(m.group(3) != head for _, m in headers):
         return                                  # read_debt names the file written at another HEAD
     if len({(m.group(4), m.group(5)) for _, m in headers}) > 1:

@@ -151,7 +151,7 @@ medsi-integration#27).
 | `gauntlet/tools/IntegrityCheck.java` | 80959 | 84970 |
 | `gauntlet/tools/ci_status.py` | 24334 | 44895 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35332 |
-| `gauntlet/tools/risk_map.py` | 165310 | 174990 |
+| `gauntlet/tools/risk_map.py` | 165310 | 175278 |
 
 ## Ревизия 5.2.1 — 2026-12-11
 

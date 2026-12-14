@@ -263,6 +263,25 @@ class TheOwnerWritesTheList(BaselineCase):
                 if code:
                     self.assertIn("of another Gradle run than the debt of riskCensus", r.stdout)
 
+    def test_5_2_2_r5_the_probe_alone_writes_no_list(self):
+        # contract 15.6 (Astra-2 24 on PR #39): --debt with the probe's file only passed the check of one run and wrote a
+        # list without the debt of riskCensus - "0 entries", exit 0, the entries of the census gone (d5561e7)
+        head = self.repo.git("rev-parse", "HEAD")
+        self.census_all()
+        census = kit.read(self.debt)
+        kit.write(self.debt, census.replace(f"head={head} module=", f"head={head} run=run-1 module=", 1))
+        probe = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        kit.write(probe, f"# riskProbes scope=all head={head} run=run-1 module=\n"
+                         f"# riskProbes skipped - no spring-webmvc on the runtime classpath\n")
+        r = self.baseline(probes=False)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("triggers of riskCensus", r.stdout)
+        listed = kit.read(os.path.join(self.repo.dir, BASELINE))
+        r = self.baseline("--debt", probe, probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("--debt: no debt of riskCensus over all the code", r.stdout)
+        self.assertEqual(kit.read(os.path.join(self.repo.dir, BASELINE)), listed)
+
     def test_5_2_2_the_census_writes_the_id_of_its_gradle_run_into_the_debt(self):
         head = self.repo.git("rev-parse", "HEAD")
         r, _ = self.repo.map("--census", "--all", "--run", "run-7", "--report", self.report, "--waivers", self.waivers)

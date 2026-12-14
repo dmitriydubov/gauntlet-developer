@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (226310 байт)
+- `gauntlet/README.md` (226391 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (92233 байт)
+- `gauntlet/REFERENCE.md` (92314 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84999 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84991 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47139 байт)
@@ -3606,22 +3606,22 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
   `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
   Тип — весь аргумент `withType`: литерал, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
-  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет импортом (`import … as Jar`), — как
-  `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа — надтипа `Test` (`Task`,
-  `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа проекта, типа, не
-  названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Задачу называет только каноническая
-  форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат
-  `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`.
-  Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката
-  ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`,
-  `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные
-  замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL
-  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
-  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
-  `REFERENCE.md`, раздел 3.
+  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет — импортом (`import … as Jar`), объявлением или
+  присваиванием (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого
+  другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`,
+  `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`.
+  Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с
+  параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда
+  блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')`
+  после `withType(…)`; `matching` внутри предиката ничего не сужает. Литерал — строка в одинарных кавычках или в двойных
+  без `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`,
+  `!=`, `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
+  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
+  параметр блока. Так же — в `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
@@ -4610,22 +4610,22 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
   `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
   Тип — весь аргумент `withType`: литерал, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
-  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет импортом (`import … as Jar`), — как
-  `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа — надтипа `Test` (`Task`,
-  `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа проекта, типа, не
-  названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Задачу называет только каноническая
-  форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат
-  `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`.
-  Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката
-  ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`,
-  `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные
-  замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL
-  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
-  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9
-  `gauntlet/README.md`.
+  (`[Jar, Test].last()`) и короткое имя, которое скрипт переопределяет — импортом (`import … as Jar`), объявлением или
+  присваиванием (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого
+  другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`,
+  `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`.
+  Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }` без `else` (с
+  параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без); тогда
+  блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или `.getByName('<литерал>')`
+  после `withType(…)`; `matching` внутри предиката ничего не сужает. Литерал — строка в одинарных кавычках или в двойных
+  без `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`,
+  `!=`, `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
+  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
+  параметр блока. Так же — в разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33676,9 +33676,10 @@ public class IntegrityCheck {
     static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
             + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
-    /** 16.3: {@code import ...Test as Jar} - a short name of another type. */
-    static final Pattern ALIAS = Pattern.compile("(?m)^\\s*import\\s+[\\w$.]+\\s+as\\s+([\\w$]+)");
-    /** 16.3: {@code withType(Test).named('x')} - a direct choice. */
+    /** 16.3, 16.11: a name the script imports as, declares or assigns: def Jar = Test. */
+    static final Pattern ALIAS = Pattern.compile("(?m)(?:^\\s*import\\s+[\\w$.]+\\s+as\\s+|(?<![\\w$.])(?:(?:class"
+            + "|typealias)\\s+|(?:def|var|val|final)\\s+(?:[\\w$.<>\\[\\]]+\\s+)?|(?=[\\w$]+\\s*=(?![=~]))))([\\w$]+)");
+    /** 16.3: withType(Test).named('x') - a direct choice. */
     static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)\\((['\"])([^'\"$\\\\]*)\\1\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
@@ -34118,11 +34119,11 @@ public class IntegrityCheck {
 
         /**
          * True when the exclude or include at {@code at} narrows the classes of a Test task the gauntlet runs, called
-         * bare in a block that configures such tasks ({@code test { }}, {@code tasks.withType(Test).configureEach { }})
-         * or on one ({@code test.exclude}, {@code it.exclude} there, {@code test."exclude"(...)}), and written, not
-         * only read ({@code logger.info("${test.includes}")}). Not: {@code jar { exclude }}, a named argument
-         * ({@code fileTree(dir: d, include: '*.jar')}), {@code configurations.all { exclude group: }},
-         * {@code sourceSets.main.java.exclude}, {@code test { jacoco { excludes = [...] } }}, a string.
+         * bare in a block that configures such tasks (test { }, tasks.withType(Test).configureEach { }) or on one
+         * (test.exclude, it.exclude there, test."exclude"(...)), and written, not only read
+         * (logger.info("${test.includes}")). Not: jar { exclude }, a named argument (fileTree(dir: d, include:
+         * '*.jar')), configurations.all { exclude group: }, sourceSets.main.java.exclude, test { jacoco { excludes =
+         * [...] } }, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
@@ -34235,10 +34236,10 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the test selection at {@code at} (includeEngines, a filter pattern, a JUnit 4 category) sits in
-         * the block of a Test task the gauntlet does not run, named as such: {@code tasks.register('smokeTest', Test)
-         * { useJUnitPlatform { includeEngines 'junit-jupiter' } }}, {@code task integrationTest(type: Test)},
-         * {@code tasks.named('integrationTest')}, a suite's testTask other than test's. Anything else is a finding.
+         * True when the test selection at {@code at} (includeEngines, a filter pattern, a JUnit 4 category) sits in the
+         * block of a Test task the gauntlet does not run, named as such: tasks.register('smokeTest', Test) {
+         * useJUnitPlatform { includeEngines 'junit-jupiter' } }, task integrationTest(type: Test),
+         * tasks.named('integrationTest'), a suite's testTask other than test's. Anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
@@ -34386,9 +34387,9 @@ public class IntegrityCheck {
 
         /**
          * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
-         * {@code tasks.register('x', Test)}, {@code tasks.named('x')}, {@code tasks.x}, {@code task x(type: Test)},
-         * {@code task('x', type: Test)}, Kotlin's {@code val x by tasks.registering(Test::class)}, a bare task or
-         * suite this script declares, a suite's testTask other than test's.
+         * tasks.register('x', Test), tasks.named('x'), tasks.x, task x(type: Test), task('x', type: Test), Kotlin's val
+         * x by tasks.registering(Test::class), a bare task or suite this script declares, a suite's testTask other than
+         * test's.
          */
         boolean namesOtherTest(String chain, int brace) {
             int start = chainStart(brace);
@@ -34702,8 +34703,8 @@ public class IntegrityCheck {
     static boolean namesHarmlessTask(String chain, Pattern accessor, Set<String> aliases) {
         Matcher call = TASK_CALL.matcher(chain);
         if (call.find()) {
-            return Stream.of(1, 3, 4, 5).map(call::group).anyMatch(n -> n != null && HARMLESS_NAME.matcher(n).matches()
-                    && !aliases.contains(n));
+            return Stream.of(1, 3, 4, 5).anyMatch(g -> HARMLESS_NAME.matcher("" + call.group(g)).matches()
+                    && (g == 3 || !aliases.contains(call.group(g))));
         }
         Matcher name = accessor.matcher(chain);
         return name.find() && HARMLESS_NAME.matcher(name.group(1)).matches();

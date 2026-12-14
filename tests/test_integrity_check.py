@@ -344,6 +344,30 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_a_type_name_the_script_declares_frees_no_task(self):
+        # contract 16.11 (Codex on a84105a, thread 4918670323): def Jar = Test, then withType(Jar) with includeEngines -
+        # Gradle sets the engines of the task test; B2 on edafee0 and d5561e7, none on a84105a. A name of NOT_TEST the
+        # script declares or assigns itself frees no task, for B2 and B1; the type of the kit's list does
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        for line, rules in (
+                ("def Jar = Test\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("Jar = Test\ntasks.withType(Jar).configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("final Copy = Test\ntasks.withType(Copy).configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("def Jar = Test\ntasks.withType(Jar) { enabled = false }", ["B1"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(Jar) { enabled = false }", []),
+                ("version = '1.0'\ndef jar = 1\ntasks.named('jar') { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('val Jar = Test::class.java\ntasks.withType(Jar).configureEach { exclude("**/Foo.class") }',
+                             ["B2"]),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

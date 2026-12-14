@@ -729,3 +729,35 @@ Astra (решение 11, `docs/drafts/kit-5.2.2/review-prompt-r4.md`).
 
 `IntegrityCheck.java` остаётся меньше 85 000 байт: место — за счёт комментариев, смысл тот же. Приёмка —
 `analyze_ic.py` и `twin_ic.py` из `docs/drafts/kit-5.2.2/diff/` на голове: `unexplained 0`, расхождений с двойником 0.
+
+### 16.13. Находка бота Codex к `b5c84ab`
+
+Регрессия к 5.2.1 (тред 4921771996), внесена во втором раунде: на `edafee0` — B2, на `53643aa` и `b5c84ab` нарушения
+нет. Пример бота: `test { useJUnitPlatform() }`, затем
+`[Test].each { Jar -> tasks.withType(Jar).configureEach { options.includeEngines = ['junit-vintage'] as Set } }`.
+Причина — не параметр замыкания, а тело блока: фильтр одной `Test` задан не через `useJUnitPlatform { }`, и `TEST_API`
+его не видит. Координатор проверил на трёх ревизиях: тот же исход даёт `withType(Jar)` вовсе без объявления — с
+`options.includeEngines = …`, `options { includeEngines … }`, `options { excludeCategories … }`,
+`options { excludeGroups … }`. Параметр метода и переменная цикла с этими телами — так же. `excludeTags`, `includeTags`,
+`excludeEngines` и `…TestsMatching` голова ловит где угодно (`SELECTION_ANYWHERE`).
+
+Решение. `TEST_API` узнаёт и сами фильтры одной `Test`: `includeEngines`, `excludeEngines`, `includeCategories`,
+`excludeCategories`, `includeGroups`, `excludeGroups` — где бы они ни стояли в теле блока: в `useJUnitPlatform { }`, в
+`options { }` или в `options.<имя> = …`. Такой блок настраивает задачи `Test`, что бы ни стояло в `withType`, как в
+5.2.1. Исключение для задачи `Test` вне гейта остаётся: `tasks.register('smokeTest', Test) { … includeEngines … }` —
+без нарушения.
+
+Параметр замыкания, метода или цикла с именем из `NOT_TEST` при `exclude` или `enabled = false` пропускается и на 5.2.1
+— старый пробел, в 5.3 (план #37, 2.1).
+
+Тесты:
+- нарушение, B2: пример бота; `withType(Jar)` без объявления с `options.includeEngines = …`,
+  `options { includeEngines … }`, `options { excludeCategories … }`, `options { excludeGroups … }`; `def f(Jar)` и
+  `for (Jar in [Test])` с `options.includeEngines = …`;
+- без нарушения: `tasks.register('smokeTest', Test)` с `options { includeEngines … }`, с
+  `useJUnitPlatform { includeEngines … }` и с `options { excludeCategories … }`; `task integrationTest(type: Test)` с
+  `options.includeEngines = …`; `withType(JavaCompile) { options.encoding = 'UTF-8' }`;
+  `withType(Javadoc) { options.addBooleanOption('html5', true) }`; `withType(Copy) { exclude '**/x' }`.
+
+`IntegrityCheck.java` остаётся меньше 85 000 байт. Приёмка — тесты выше, `analyze_ic.py` и `twin_ic.py` на голове без
+расхождений, как для 16.12.

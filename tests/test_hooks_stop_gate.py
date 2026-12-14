@@ -464,11 +464,12 @@ class VerifyRan(unittest.TestCase):
         self.assertEqual(gate.not_run("gauntletFast", "> Task :lib:test\n> Task :api:test\n"),
                          [n for n in names if n != "test"])
 
-    # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails
+    # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails;
+    # 16.4 (Astra-3 27): riskListener, riskProbeClasses, gauntletPitImpact and gauntletInfo as well
     KIT_ONLY = ("gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-                "pmdGate", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes", "gherkinMutants",
-                "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate", "gauntletQuick", "gauntletFast",
-                "gauntlet")
+                "pmdGate", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus",
+                "riskProbeClasses", "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary",
+                "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet")
 
     def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
         # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside
@@ -488,6 +489,27 @@ class VerifyRan(unittest.TestCase):
                 missing = gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n")
                 self.assertTrue(missing, name)
                 self.assertTrue(all(m.startswith(":lib:") for m in missing), missing)
+
+    def test_5_2_2_r6_a_project_is_guarded_by_any_task_only_the_kit_creates(self):
+        # contract 16.4 (Astra-3 26, 27 on PR #39): 53643aa made a project guarded by a kit task of the gate asked for
+        # only, and KIT_TASKS lacked riskListener and riskProbeClasses - each of Astra's logs gave exit 0
+        gate = kit.stop_gate()
+        for what, task, log, missing in (
+                ("26: a kit task outside the gate", "riskProbes", "> Task :api:gauntletScope\n> Task :lib:riskProbes\n",
+                 ":api:riskProbes"),
+                ("27: riskProbeClasses", "riskProbes", "> Task :api:riskProbeClasses\n> Task :lib:riskProbes\n",
+                 ":api:riskProbes")):
+            with self.subTest(what):
+                r = self.verify(task, log + "BUILD SUCCESSFUL in 1s\n")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(f"without running {missing}", r.stdout)
+        # each task only the kit creates guards its project, in a graph where the gate asked for does not hold it
+        for name in self.KIT_ONLY:
+            task = next(t for t in ("riskProbes", "integrityCheck") if name not in gate.gate_tasks(t))
+            with self.subTest(kit_task=name, gate=task):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n"),
+                                 [f":lib:{n}" for n in gate.gate_tasks(task)])
 
     def test_5_2_2_r5_a_project_path_runs_up_to_the_last_colon(self):
         # contract 15.4 (Astra-2 18 and 17): a project name may hold a space, and the kit's line of an included build
@@ -549,6 +571,12 @@ class GateTasksOfTheKit(unittest.TestCase):
                 names = {n for found in lists for n in re.findall(r"'(\w+)'", found)}
                 self.assertTrue(names, f"{task} depends on nothing in gauntlet.gradle")
                 self.assertLessEqual(names, set(self.gate.gate_tasks(task)))
+
+    def test_5_2_2_r6_kit_tasks_are_the_tasks_the_kit_registers(self):
+        # contract 16.4 (Astra-3 27): KIT_TASKS against the kit's tasks.register; acceptanceTest, archTest and cpdReport
+        # are names a build has of its own (15.4) and guard no project
+        registered = set(re.findall(r"(?<![\w$.])tasks\.register\('(\w+)'", self.gradle))
+        self.assertEqual(self.gate.KIT_TASKS, registered - {"acceptanceTest", "archTest", "cpdReport"})
 
     def test_every_demanded_task_is_one_the_kit_registers_or_configures(self):
         kit_tasks = set(re.findall(r"tasks\.(?:register|named)\('(\w+)'", self.gradle))

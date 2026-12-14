@@ -123,7 +123,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/hooks/mode.sh` (1093 байт)
 - `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (122351 байт)
+- `gauntlet/hooks/stop_gate.py` (122500 байт)
 - `gauntlet/install.sh` (41183 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
@@ -25318,9 +25318,9 @@ KIT_SKIP_PATH_LINE = re.compile(r"^gauntlet: ((?:[^:\r\n]*:)*)([^\s:]+) skipped 
 # 5.2.2 (contract 15.4): the gate tasks only the kit creates - a project that printed one of them is guarded. test,
 # archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
 KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
-             "pmdGate", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbes", "gherkinMutants",
-             "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate", "gauntletQuick", "gauntletFast",
-             "gauntlet"}
+             "pmdGate", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses",
+             "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
+             "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
@@ -26211,16 +26211,18 @@ def not_run(task, output, excluded=()):
     whose outcome says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS).
 
     5.2.2 (contract 14.4): a task line and the kit's line of a skip go by the task's full path. Every project that
-    printed a task only the kit creates (KIT_TASKS) runs every gate task in it - the kit's line or a run of
-    another project counts for none of its own. One such project (the root ":" or one module) gives the names, several
-    give the paths (:api:riskProbes); none - the gate did not run, and the names any project ran count as before."""
+    printed a task only the kit creates (KIT_TASKS), in the gate asked for or not (contract 16.4), runs every gate task
+    in it - the kit's line or a run of another project counts for none of its own. One such project (the root ":" or one
+    module) gives the names, several give the paths (:api:riskProbes); none - the gate did not run, and the names any
+    project ran count as before."""
     names = gate_tasks(task)
     kit_skipped = set(KIT_SKIP_PATH_LINE.findall(output))
     ran, guarded = {}, set()
     for project, name, outcome in TASK_PATH_LINE.findall(output):
         project = project or ":"
-        if name in names and name in KIT_TASKS:
+        if name in KIT_TASKS:
             guarded.add(project)
+            ran.setdefault(project, set())
         done = ran.setdefault(project, set()) if name in names else set()
         if name in MUST_EXECUTE and outcome:
             continue

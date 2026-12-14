@@ -414,6 +414,22 @@ the same time»): по одному тест проходит на голове 
 medsi, medius) — без нарушения. `REFERENCE.md` и раздел 9 `gauntlet/README.md` описывают эту схему одинаково (№16).
 Тесты — формы №8–15, формы раунда 1, сценарии проектов.
 
+Дополнение к 15.3 (бот Codex к `1b00444`, Kotlin DSL). В Kotlin DSL блок `Action` (`configureEach`, `all`,
+`withType(…) { }`, `withType<…> { }`, `configure { }`) — лямбда с получателем: задача — `this`, а `it` — параметр
+внешней лямбды. Координатор проверил на Gradle 8.14.3: `listOf(tasks.named("jar").get()).forEach {
+tasks.configureEach { if (it.name == "jar") { enabled = false } } }` выключает все задачи (`> Task :compileJava
+SKIPPED`), а `IntegrityCheck` на `d5561e7` и `1b00444` нарушения не видит (на `edafee0` — B1). Тот же обход с
+`exclude` в `tasks.withType<Test>().configureEach { … }` и `tasks.withType<Test> { … }` не виден и на `edafee0`.
+- В Kotlin форма `if` в теле блока нескольких задач не каноническая: нарушение для всех задач гейта, которых блок
+  может коснуться. Каноническим в Kotlin остаётся предикат `matching { it.name == "<литерал>" }` (у `Spec` `it` —
+  сама задача) и прямые формы (`tasks.named("<литерал>")`).
+- В Kotlin `it.name` в условии блока `testTask` наборов тестов (`selectsTask`) задачу не выбирает; голое `name` и
+  `this.name` — как в 5.2.1.
+- Тесты: пример бота (B1); то же с `all` (B1); `exclude` под `if (it.name == …)` во `withType<Test>().configureEach`
+  и `withType<Test> { }` при внешнем `it` (B2); `tasks.matching { it.name == "jar" }.configureEach { enabled = false }`
+  — без нарушения; `tasks.matching { it.name == "test" }…` — B1; блок `testTask` набора тестов в Kotlin с внешним
+  `it` — нарушение. `REFERENCE.md` и раздел 9 `gauntlet/README.md` называют правило Kotlin одинаково.
+
 ### 15.4. Stop: пути и охраняемые проекты (№17–20)
 
 - Путь проекта в строках `> Task` и строке пропуска — до последнего двоеточия, пробелы внутри имени допустимы (№18).

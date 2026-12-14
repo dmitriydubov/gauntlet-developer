@@ -204,7 +204,7 @@ medsi-integration#27).
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
 |---|---:|---:|
 | `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
-| `.github/workflows/gauntlet.yml` | 54046 | 56118 |
+| `.github/workflows/gauntlet.yml` | 54046 | 56349 |
 | `gauntlet/INSTALL.md` | 42197 | 44980 |
 | `gauntlet/README.md` | 221946 | 226919 |
 | `gauntlet/REFERENCE.md` | 85765 | 92909 |

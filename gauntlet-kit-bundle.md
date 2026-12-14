@@ -67,7 +67,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
-- `.github/workflows/gauntlet.yml` (56118 байт)
+- `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
@@ -1067,7 +1067,10 @@ jobs:
           parity=false
           if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${COMMIT_SHA:-}" ] && command -v gh > /dev/null; then
             raw_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-check-runs.XXXXXX")
-            if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs" > "$raw_file" 2>/dev/null; then
+            # 5.2.2 (contract 16.8): every check of the commit - the default filter=latest gives one per name, and a
+            # weekday's skipped parity would hide the verdict before it
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs?filter=all&per_page=100" \
+                > "$raw_file" 2>/dev/null; then
               verified=$(python3 -I - "$raw_file" <<'PY'
           import json, sys
           raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()

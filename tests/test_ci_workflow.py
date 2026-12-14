@@ -1001,6 +1001,38 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 outs = self.output_map(ws)
                 self.assertEqual(outs.get("run_parity"), "false" if want == "true" else "true", outs)
 
+    def test_5_2_2_r6_the_nightly_step_reads_every_check_of_the_head(self):
+        # contract 16.8 (Astra-3 41 on PR #39): GitHub's default filter=latest gives one check per name - after a green
+        # Sunday and a skipped weekday only the skipped parity, and 53643aa ran both on an unchanged head. The stub tells
+        # the two requests apart; weekdays go by gauntlet (scope=all), as in 5.2.1
+        ws = Workspace(os.path.join(self.tmp.name, "every-check"))
+        gh_bin = os.path.join(self.tmp.name, "gh-every-check")
+        os.makedirs(gh_bin, exist_ok=True)
+        os.chmod(kit.write(os.path.join(gh_bin, "gh"), '#!/usr/bin/env bash\n'
+                                                        'case "$*" in *filter=all*) cat "$GH_RESP_ALL" ;; '
+                                                        '*) cat "$GH_RESP" ;; esac\n'), 0o755)
+        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
+
+        def check(cid, name, conclusion):
+            return {"id": cid, "name": name, "app": {"slug": "github-actions"}, "status": "completed",
+                    "conclusion": conclusion}
+
+        full = check(10, "gauntlet (scope=all)", "success")
+        latest, every = os.path.join(self.tmp.name, "latest.json"), os.path.join(self.tmp.name, "all.json")
+        kit.write(latest, json.dumps({"check_runs": [full, check(21, "gauntlet parity", "skipped")]}))
+        kit.write(every, json.dumps({"check_runs": [full, check(20, "gauntlet parity", "success"),
+                                                    check(21, "gauntlet parity", "skipped")]}))
+        for schedule, want in (("17 1 * * 0", ("true", "true")), ("17 1 * * 1-6", ("true", "true"))):
+            with self.subTest(schedule=schedule):
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
+                            GAUNTLET_EVENT_SCHEDULE=schedule, GH_RESP=latest, GH_RESP_ALL=every, PATH=stub_path)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual((outs.get("skip"), outs.get("parity_verified")), want, outs)
+        self.assertIn('check-runs?filter=all&per_page=100"', step_block(workflow(), NIGHTLY_CHECK))
+
     def test_5_2_2_the_plan_step_reads_the_parity_of_the_nightly_check(self):
         text = workflow()
         self.assertIn("GAUNTLET_PARITY_VERIFIED: ${{ steps.nightly.outputs.parity_verified }}", text)

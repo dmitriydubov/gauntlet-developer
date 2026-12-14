@@ -1,10 +1,22 @@
 import json, sys, re, collections
 rows = json.load(open(sys.argv[1], encoding="utf-8"))
 GATE = {"test", "riskTest"}
-def canonical_groovy(f):
+SHADOW = ("def Jar = Test", "Jar = Test", "final Copy = Test", "Test as Jar", "val Jar = Test::class.java")
+def shadowed(f):
+    """A prelude shadows Jar or Copy and the block selects that very name: NOT_TEST must not free it."""
+    s = f["form"]
+    jar = ("def Jar = Test" in s or "\nJar = Test" in "\n" + s or "Test as Jar" in s or "val Jar = Test::class.java" in s)
+    copy = "final Copy = Test" in s
+    return (jar and "withType(Jar)" in s) or (copy and "withType(Copy)" in s)
+PRELUDE = re.compile(r"^(?:def Jar = Test|Jar = Test|final Copy = Test"
+                     r"|import org\.gradle\.api\.tasks\.testing\.Test as Jar|val Jar = Test::class\.java)\n")
+def body(s):
+    """The block without a shadowing prelude; shadowed() judges the prelude itself."""
+    return PRELUDE.sub("", s, count=1)
+def canonical_groovy(f, not_test=True):
     """Intended exemption by 15.3: one if (it.name == 'L') without else, it or t (named param), or a whole matching
     predicate; L not a gate task; no outer it with an explicit param list; withType(Jar) (NOT_TEST)."""
-    s = f["form"]
+    s = body(f["form"])
     # strip a wrapper
     m = re.match(r"^(?:\[tasks\.(?:jar|test)\]\.each|afterEvaluate) \{ (.*) \}$", s, re.S)
     inner = m.group(1) if m else s
@@ -20,25 +32,29 @@ def canonical_groovy(f):
             own = {"": "it", "t ->": "t", "Test t ->": "t", "it ->": "it"}[param]
             if recv == own and name not in GATE:
                 return True
-    if re.search(r"withType\(Jar\)", inner) and "Test" not in inner.split("withType(Jar)")[0]:
-        return True
+    for kind in (("Jar", "Copy") if not_test else ()):  # NOT_TEST on the whole argument (16.3); shadowing is judged by shadowed()
+        call = "withType(%s)" % kind
+        if call in inner and "Test" not in inner.split(call)[0]:
+            return True
     mn = re.search(r"\.named\('(\w+)'\)\.configure", inner)
     if mn and mn.group(1) not in GATE:
         return True  # 16.3 (#16): a final direct named('L') is judged as tasks.named('L')
     return False
-def canonical_kotlin(f):
-    s = f["form"]
+def canonical_kotlin(f, not_test=True):
+    s = body(f["form"])
     mt = re.search(r'\.matching \{ it\.name == "(\w+)" \}', s)
     if mt and mt.group(1) not in GATE:
         return True
-    if re.search(r"withType<Jar>", s):
+    if not_test and re.search(r"withType<Jar>|withType\(Jar\)", s):
         return True
     mn = re.search(r'\.named\("(\w+)"\)\.configure', s)
     if mn and mn.group(1) not in GATE:
         return True
     return False
 weaker = [r for r in rows if r["base"] and not r["head"]]
-bad = [r for r in weaker if not (canonical_groovy(r) if r["lang"] == "groovy" else canonical_kotlin(r))]
+# A shadowed name loses the NOT_TEST exemption only; a canonical condition still frees the block (15.3, 16.11).
+bad = [r for r in weaker if not (canonical_groovy(r, not shadowed(r)) if r["lang"] == "groovy"
+                                 else canonical_kotlin(r, not shadowed(r)))]
 print("weaker", len(weaker), "unexplained", len(bad))
 cnt = collections.Counter()
 for r in bad:
@@ -52,3 +68,12 @@ for r in bad:
     if key in seen: continue
     seen.add(key)
     print(r["lang"], r["base"], "->", r["head"], "::", r["form"].replace("\n", "\\n")[:230])
+# 16.11: a shadowed NOT_TEST name frees neither B1 nor B2. A shadowed form that is OK on the head and is not
+# canonical by its condition alone is a gap, whatever 5.2.1 said.
+def canonical(r, not_test=True):
+    return canonical_groovy(r, not_test) if r["lang"] == "groovy" else canonical_kotlin(r, not_test)
+gap = [r for r in rows if shadowed(r) and not r["head"] and not canonical(r, not_test=False)]
+print("--- shadowed, OK on head, not canonical by condition:", len(gap),
+      "(of them OK on 5.2.1 too:", sum(1 for r in gap if not r["base"]), ")")
+for r in gap[:5]:
+    print(r["lang"], r["base"], "->", r["head"], "::", r["form"].replace("\n", "\\n")[:200])

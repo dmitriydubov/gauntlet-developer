@@ -18,7 +18,7 @@ GATE = {"test", "riskTest", "acceptanceTest", "riskAcceptanceTest"}
 
 def groovy_forms(n, rnd):
     conts = ["tasks", "project.tasks"]
-    sels = [("withType(Test)", "test"), ("withType(DefaultTask)", "super"), ("withType(Task)", "super"),
+    sels = [("withType(Test)", "test"), ("withType(DefaultTask)", "super"), ("withType(Task)", "super"), ("withType(Copy)", "copy"),
             ("withType(Jar)", "jar"), ("", "all"), ("matching { it.name == 'X' }", "m"),
             ("withType(Test).matching { it.name == 'X' }", "tm"), ("matching { t -> t.name == 'X' }", "m"),
             ("matching { it.name != 'X' }", "mneg"), ("withType(Test).matching { !configurations.matching { it.name == 'X' }.isEmpty() }", "nested"),
@@ -35,6 +35,7 @@ def groovy_forms(n, rnd):
              "t.exclude '**/Foo.class'"]
     xs = ["test", "riskTest", "jar", "integrationTest"]
     wraps = ["NONE", "[tasks.jar].each { F }", "[tasks.test].each { F }", "afterEvaluate { F }"]
+    preludes = ["", "", "", "def Jar = Test\n", "Jar = Test\n", "final Copy = Test\n", "import org.gradle.api.tasks.testing.Test as Jar\n"]
     out = []
     for _ in range(n):
         c, (s, sk), cf, pm, cd, v, x, y, w = (rnd.choice(conts), rnd.choice(sels), rnd.choice(confs), rnd.choice(params),
@@ -51,12 +52,14 @@ def groovy_forms(n, rnd):
         else:
             block = f"{head}.{cf} {{ {pm}{body} }}"
         form = block if w == "NONE" else w.replace("F", block)
-        out.append({"lang": "groovy", "form": form, "dims": [c, sk, cf, pm.strip(), cd.split('{')[0].strip(), v, x, w]})
+        pre = rnd.choice(preludes)
+        form = pre + form
+        out.append({"lang": "groovy", "form": form, "dims": [c, sk, cf, pm.strip(), cd.split('{')[0].strip(), v, x, w, pre.strip()]})
     return out
 
 def kotlin_forms(n, rnd):
     sels = [("withType<Test>()", "test"), ("withType(Test::class.java)", "test"), ("withType<DefaultTask>()", "super"),
-            ("withType<Jar>()", "jar"), ("", "all"), ("matching { it.name == \"X\" }", "m"),
+            ("withType<Jar>()", "jar"), ("withType(Jar)", "jarval"), ("", "all"), ("matching { it.name == \"X\" }", "m"),
             ("withType<Test>().matching { it.name == \"X\" }", "tm"), ("withType<Test>().named(\"X\")", "named")]
     confs = ["configureEach", "all", "forEach", "DIRECT"]
     conds = ["NONE", "if (name == \"X\") { V }", "if (this.name == \"X\") { V }", "if (it.name == \"X\") { V }",
@@ -66,6 +69,7 @@ def kotlin_forms(n, rnd):
              "enabled = false", "onlyIf { false }", "ignoreFailures = true", "it.exclude(\"**/Foo.class\")"]
     xs = ["test", "riskTest", "jar", "integrationTest"]
     wraps = ["NONE", "listOf(tasks.named(\"jar\").get()).forEach { F }", "listOf(tasks.named(\"test\").get()).forEach { F }"]
+    preludes = ["", "", "val Jar = Test::class.java\n"]
     out = []
     for _ in range(n):
         (s, sk), cf, cd, v, x, w = rnd.choice(sels), rnd.choice(confs), rnd.choice(conds), rnd.choice(verbs), rnd.choice(xs), rnd.choice(wraps)
@@ -80,7 +84,9 @@ def kotlin_forms(n, rnd):
             cf = "configureEach" if cf == "DIRECT" else cf
             block = f"{head}.{cf} {{ {body} }}"
         form = block if w == "NONE" else w.replace("F", block)
-        out.append({"lang": "kotlin", "form": form, "dims": [sk, cf, cd.split('{')[0].strip(), v, x, w]})
+        pre = rnd.choice(preludes)
+        form = pre + form
+        out.append({"lang": "kotlin", "form": form, "dims": [sk, cf, cd.split('{')[0].strip(), v, x, w, pre.strip()]})
     return out
 
 def run(kitmod, wt, forms, batch=250):

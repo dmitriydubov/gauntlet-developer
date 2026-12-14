@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (177462 байт)
+- `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -53417,7 +53417,8 @@ def same_run_probes(args, project, head):
     """5.2.2: --baseline takes riskProbes of the same Gradle run as riskCensus: its report over all the code, or the
     kit's skip of the probe. Without one - the probe test failed before the probe, or riskProbes was left out - the
     list would lose the debt of the endpoints without a word. The headers of every debt file chosen decide, given with
-    --debt or not (contract 14.6): one run (run=), one HEAD and one module for the census and the probe."""
+    --debt or not (contract 14.6): one run (run=), one HEAD and one module for the census and the probe; the census
+    always, and a run= that is not empty (16.6) - a debt file of risk_map.py without --run is no Gradle run."""
     risk = os.path.join(project.dir, "build", "gauntlet", "risk")
     files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
     headers = []
@@ -53431,11 +53432,17 @@ def same_run_probes(args, project, head):
     if not probes:
         shown = "--debt" if args.debt else os.path.relpath(files[1], project.root).replace(os.sep, "/")
         raise UsageError(f"{shown}: no report of riskProbes over all the code - {PROBE_BASE_HINT}")
-    if args.debt and not any(m.group(1) == "riskCensus" for _, m in headers):
-        # 5.2.2 (contract 15.6): the probe alone is no list - without --debt owner_debt asks for the census's file
-        raise UsageError(f"--debt: no debt of riskCensus over all the code - {RUN_ALL} first")
+    if not any(m.group(1) == "riskCensus" for _, m in headers):
+        # 5.2.2 (contract 15.6, 16.6): the probe alone is no list, whatever file holds it
+        if not args.debt and not os.path.isfile(files[0]):
+            raise UsageError(f"{files[0]}: no such file - {RUN_ALL} first")
+        shown = "--debt" if args.debt else os.path.relpath(files[0], project.root).replace(os.sep, "/")
+        raise UsageError(f"{shown}: no debt of riskCensus over all the code - {RUN_ALL} first")
     if any(m.group(3) != head for _, m in headers):
         return                                  # read_debt names the file written at another HEAD
+    if any(not m.group(4) for _, m in headers):
+        raise UsageError(f"{next(shown for shown, m in headers if not m.group(4))}: no Gradle run (run=) in its header - "
+                         f"the list takes riskCensus and riskProbes of one Gradle run: {RUN_ALL}")
     if len({(m.group(4), m.group(5)) for _, m in headers}) > 1:
         raise UsageError(f"{probes[0]}: of another Gradle run than the debt of riskCensus (a report or a skip left by an "
                          f"earlier run) - {RUN_ALL} first")

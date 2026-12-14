@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (25591 байт)
+- `gauntlet/gauntlet.gradle` (26420 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -114,7 +114,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (29981 байт)
+- `gauntlet/gradle/risks.gradle` (29967 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
@@ -172,7 +172,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (174366 байт)
+- `gauntlet/tools/risk_map.py` (174990 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -9021,6 +9021,26 @@ def skippedByTheKit = { Task task, String reason ->
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
+// 5.2.2 (contract 15.5): Spring MVC is DispatcherServlet on the classpath - its class in a directory or an archive,
+// whatever the file is called (a jar without a version, a repackaged one); a look-alike name without it is none
+def hasDispatcherServlet = { Collection<File> classpath ->
+    def entry = 'org/springframework/web/servlet/DispatcherServlet.class'
+    classpath.any { File file ->
+        if (file.isDirectory()) {
+            return new File(file, entry).isFile()
+        }
+        try {
+            def zip = new java.util.zip.ZipFile(file)
+            try {
+                return zip.getEntry(entry) != null
+            } finally {
+                zip.close()
+            }
+        } catch (IOException ignored) {
+            return false
+        }
+    }
+}
 
 def compiledGauntletTools = { String javaExecPath ->
     def binDir = new File(javaExecPath).parentFile
@@ -9147,6 +9167,7 @@ def g = [
         tools                : tools,
         sourceUtf8           : sourceUtf8,
         skippedByTheKit      : skippedByTheKit,
+        hasDispatcherServlet : hasDispatcherServlet,
         buildDirFile         : buildDirFile,
         compiledGauntletTools: compiledGauntletTools,
 ]
@@ -12215,6 +12236,7 @@ def scope = g.scope
 def mergeBase = g.mergeBase
 def featuresDir = g.featuresDir
 def skippedByTheKit = g.skippedByTheKit
+def hasDispatcherServlet = g.hasDispatcherServlet
 def buildDirFile = g.buildDirFile
 def gateJavaBin = g.gateJavaBin
 def configureCucumber = g.configureCucumber
@@ -12397,8 +12419,8 @@ tasks.register('riskTest', Test) {
     declareEnvInputs(it, testEnvKeys, 'testEnv')
     riskRun(it)
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
-    // 5.2.2: a build without unit tests says so - the Stop hook and CI count a NO-SOURCE riskTest without the kit's
-    // line as not run, since a filter on the task leaves it NO-SOURCE as well (gauntlet/hooks/stop_gate.py)
+    // 5.2.2: a build without unit tests says so - a NO-SOURCE riskTest without the kit's line is no run (a filter
+    // leaves it NO-SOURCE too; gauntlet/hooks/stop_gate.py)
     def testClasses = sourceSets.test.output.classesDirs
     onlyIf { task -> !testClasses.asFileTree.matching { include '**/*.class' }.isEmpty() ||
             skipBecause(task, 'no test class in src/test') }
@@ -12536,15 +12558,12 @@ def probeSkip = { ->
     if (!probe.application) {
         return 'no @SpringBootApplication class in src/main/java'
     }
-    // 5.2.2 (contract 14.5): handlers come from dependencies too - only a build without DispatcherServlet has none
-    if (!sourceSets.main.runtimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
+    // 5.2.2 (contract 14.5): handlers come from dependencies too - none without DispatcherServlet
+    if (!hasDispatcherServlet(sourceSets.main.runtimeClasspath.files)) {
         return 'no spring-webmvc on the runtime classpath'
     }
     if (!(probe.scope as List)) {
         return 'the change touches no controller method and no request body type'
-    }
-    if (!configurations.testRuntimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
-        return 'no Spring MVC (spring-webmvc) on the test runtime classpath'
     }
     return null
 }.memoize()
@@ -12712,6 +12731,10 @@ tasks.register('riskProbeClasses') {
                     "spring-boot-test on the test runtime classpath: add testImplementation " +
                     "'org.springframework.boot:spring-boot-starter-test'.")
         }
+        if (!hasDispatcherServlet(classpath)) {
+            throw new GradleException("gauntlet: riskProbes: main has DispatcherServlet, the tests do not - let " +
+                    "spring-webmvc reach them or, as the owner, risk.probes=off.")
+        }
         def fixtures = sourceSets.test.output.classesDirs.files.findAll { it.isDirectory() }.collectMany { dir ->
             fileTree(dir).matching { include '**/RiskProbeFixtures.class' }.files.collect { found ->
                 dir.toPath().relativize(found.toPath()).toString().replace(File.separatorChar, '.' as char) - ~/\.class$/
@@ -12758,7 +12781,7 @@ tasks.register('riskProbes', Test) {
         if (lines.isFile()) {
             lines.eachLine('UTF-8') { logger.lifecycle(it) }
         } else {
-            // 5.2.2 (contract 14.5): the map found no handler here - they come from a dependency, or there are none
+            // 5.2.2 (contract 14.5): the map found no handler here
             def none = riskMap().probe.handlers == false ? 'no Spring MVC handler in src/main/java of the build; ' : ''
             logger.lifecycle("riskProbes: the probe test failed before the probe - ${none}see the failure above. Tests that " +
                     'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
@@ -52461,21 +52484,32 @@ def has_handlers(java_files, ctx):
     main = [jf for rel, jf in java_files.items() if rel.startswith(JAVA_ROOT)]
     if any(ROUTER_FUNCTION.search(jf.masked) for jf in main):
         return True
-    types = {t["simple"]: (jf, t) for jf in main for t in jf.types}
+    types = {}                                  # 5.2.2 (contract 15.5): a simple name may stand for several types
+    for jf in main:
+        for t in jf.types:
+            types.setdefault(t["simple"], []).append((jf, t))
     declared = {t["simple"] for jf in java_files.values() for t in jf.types if t["annotation_type"]}
 
-    def mapped(name, seen):
-        jf, t = types.get(name, (None, None))
-        if t is None or name in seen:
+    def resolve(jf, name):
+        """The types of src/main/java a name in jf may mean: by its import or its qualified name, else of jf's package,
+        else any of that simple name (a wildcard import)."""
+        found = types.get(name.split(".")[-1], [])
+        full = name if "." in name else jf.imports.get(name, "")
+        if full:
+            return [c for c in found if c[1]["binary"].replace("$", ".") == full]
+        return [c for c in found if c[0].package == jf.package] or found
+
+    def mapped(jf, t, seen):
+        if t["binary"] in seen:
             return False
-        seen.add(name)
+        seen.add(t["binary"])
         if any(m["type"] is t and ctx["mapping"].search(m.get("header", "")) for m in jf.methods) or any(
                 st["type"] is t and ctx["mapping"].search(jf.masked[st["start"]:st["end"]]) for st in jf.statements):
             return True                         # a method with a body, or an abstract one (an interface's)
         heads = TYPE_RE.split(t["header"], maxsplit=1)
         supers = SUPERTYPES.findall(heads[-1].strip()) if len(heads) > 1 else []
-        return any(mapped(re.sub(r"<.*", "", s).strip().split(".")[-1], seen)
-                   for group in supers for s in re.sub(r"<[^<>]*>", "", group).split(","))
+        return any(mapped(sjf, st, seen) for group in supers for s in re.sub(r"<[^<>]*>", "", group).split(",")
+                   for sjf, st in resolve(jf, re.sub(r"<.*", "", s).strip()))
 
     for jf in main:
         for t in jf.types:
@@ -52484,7 +52518,7 @@ def has_handlers(java_files, ctx):
             prefix = TYPE_RE.split(t["header"], maxsplit=1)[0]
             unknown = [a for a in (q.split(".")[-1].strip() for q in CLASS_ANNOTATION.findall(prefix))
                        if a not in NOT_CONTROLLER and a not in declared]
-            if (ctx["controller"].search(t["header"]) or unknown) and mapped(t["simple"], set()):
+            if (ctx["controller"].search(t["header"]) or unknown) and mapped(jf, t, set()):
                 return True
     return False
 

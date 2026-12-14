@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 
 import kit
 from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION, census_lines
@@ -191,6 +192,39 @@ class TheProbePartOfTheMap(Case):
                 }
             }
             """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+
+    def test_5_2_2_r5_a_type_of_the_same_simple_name_does_not_hide_a_controller(self):
+        # contract 15.5 (Astra-2 23 on PR #39): has_handlers kept one type per simple name - the record Ping of another
+        # package took the place of the controller Ping, and the hint said "no Spring MVC handler" (d5561e7: False)
+        self.repo.java("DemoApplication", APP)
+        self.repo.java("Ping", """
+            @org.springframework.web.bind.annotation.RestController
+            class Ping {
+                @org.springframework.web.bind.annotation.GetMapping("/api/ping")
+                String ping() {
+                    return "pong";
+                }
+            }
+            """, pkg="com.example.app.api")
+        self.repo.java("Ping", "public record Ping(String value) {}\n", pkg="com.example.app.model")
+        self.assertIs(self.probe("--all")["handlers"], True)
+        # a controller extends a base class of its own package, a same-named one elsewhere has no mapping
+        self.repo.java("Base", """
+            abstract class Base {
+                @org.springframework.web.bind.annotation.GetMapping("/api/base")
+                String base() {
+                    return "base";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("Base", "public class Base {}\n", pkg="com.example.app.model")
+        self.repo.java("Ping", "public record Ping(String value) {}\n", pkg="com.example.app.api")
+        self.repo.java("Child", """
+            @org.springframework.web.bind.annotation.RestController
+            class Child extends Base {
+            }
+            """, pkg="com.example.app.web")
         self.assertIs(self.probe("--all")["handlers"], True)
 
     def test_5_2_2_r4_a_handler_is_a_mapped_method_of_a_controller_class(self):
@@ -1147,6 +1181,43 @@ class ProbesOfAService(GradleCase):
         r = self.probes(False, "-Pgauntlet.scope=all")
         self.assertIn("riskProbes: the probe test failed before the probe - see the failure above", r.out)
         self.assertNotIn("no Spring MVC handler", r.out)
+
+    def test_5_2_2_r5_spring_mvc_is_dispatcher_servlet_on_the_classpath_not_a_file_name(self):
+        # contract 15.5 (Astra-2 21 and 22 on PR #39): d5561e7 went by the name spring-webmvc-* - the very jar under
+        # the name spring-webmvc.jar left the probe skipped, a look-alike name without DispatcherServlet ran it; and a
+        # test classpath without Spring MVC next to a main with it was a skip, not a failure
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        renamed = (SERVICE_BUILD % "") + (
+            "def mvc = configurations.runtimeClasspath.find { it.name ==~ /spring-webmvc-[0-9].*\\.jar/ }\n"
+            "copy { from mvc; into projectDir; rename { 'spring-webmvc.jar' } }\n"
+            "sourceSets.main.runtimeClasspath = sourceSets.main.runtimeClasspath.filter "
+            "{ !(it.name ==~ /spring-webmvc-[0-9].*\\.jar/) } + files('spring-webmvc.jar')\n")
+        self.file("build.gradle", renamed)
+        self.file(".gitignore", "build/\n.gradle/\nspring-webmvc.jar\n")
+        self.commit("spring-webmvc under another name")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
+        # a jar called spring-webmvc-* without DispatcherServlet, and no Spring MVC: the kit's skip
+        os.makedirs(os.path.join(self.lab, "libs"), exist_ok=True)
+        with zipfile.ZipFile(os.path.join(self.lab, "libs", "spring-webmvc-0.0.1.jar"), "w") as jar:
+            jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/Ping.java"))
+        self.file("build.gradle", (SERVICE_BUILD % "    runtimeOnly files('libs/spring-webmvc-0.0.1.jar')\n").replace(
+            "spring-boot-starter-web'", "spring-boot-starter'"))
+        self.commit("a look-alike jar, no Spring MVC")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertIn("gauntlet: :riskProbes skipped by the kit - no spring-webmvc on the runtime classpath", r.out)
+        # Spring MVC in main, none in the tests: the probe is due and cannot run - a failure that says why
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.file("build.gradle", (SERVICE_BUILD % "") + "configurations.testRuntimeClasspath { exclude group: "
+                                  "'org.springframework', module: 'spring-webmvc' }\n")
+        self.commit("Spring MVC in main only")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertIn("gauntlet: riskProbes: main has DispatcherServlet, the tests do not - let spring-webmvc reach "
+                      "them or, as the owner, risk.probes=off.", r.out)
 
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers

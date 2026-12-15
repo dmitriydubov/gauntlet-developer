@@ -56,3 +56,7 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 
 На `cb3a561` `names_ic.py`: 152 формы, 54 регрессии — `includeTest`/`excludeTest`, `include`/`excludePatterns` и сеттеры
 `setInclude…`/`setExclude…` (16.14).
+
+На `9e6e074` (правка 16.14): `names_ic.py` — 152 формы, мягче 5.2.1 — 0 (было 54); `analyze_ic.py` и `twin_ic.py` — 0 и 0.
+Сеттеры, `includeTest` и `includePatterns` дают B2; `smokeTest` с сеттером и `JavaCompile` с `setEncoding` — без
+нарушения. Копии проектов — 0 замечаний.

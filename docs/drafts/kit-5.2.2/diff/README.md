@@ -60,3 +60,7 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 На `9e6e074` (правка 16.14): `names_ic.py` — 152 формы, мягче 5.2.1 — 0 (было 54); `analyze_ic.py` и `twin_ic.py` — 0 и 0.
 Сеттеры, `includeTest` и `includePatterns` дают B2; `smokeTest` с сеттером и `JavaCompile` с `setEncoding` — без
 нарушения. Копии проектов — 0 замечаний.
+
+На `b411d9d` (правка 16.15): `names_ic.py` — 0; `analyze_ic.py` и `twin_ic.py` — 0 и 0. `matching` в `tap`, `also` и в
+аргументе `withType(Test, { })` блок не сужает — B1 и B2, как на 5.2.1; каноническая форма 15.3 — без нарушения.
+Совпадение `ALIAS` в строке больше не даёт ложного B2. Копии проектов — 0 замечаний.

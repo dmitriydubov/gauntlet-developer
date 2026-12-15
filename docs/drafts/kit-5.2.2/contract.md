@@ -761,3 +761,33 @@ Astra (решение 11, `docs/drafts/kit-5.2.2/review-prompt-r4.md`).
 
 `IntegrityCheck.java` остаётся меньше 85 000 байт. Приёмка — тесты выше, `analyze_ic.py` и `twin_ic.py` на голове без
 расхождений, как для 16.12.
+
+### 16.14. Находка бота Codex к `cb3a561` и перебор имён фильтров
+
+Регрессия к 5.2.1 (тред 4922684312): `[Test].each { Jar -> tasks.withType(Jar).configureEach {
+options.setIncludeEngines(['junit-vintage'] as Set) } }` — на `edafee0` B2, на `53643aa` и `cb3a561` нарушения нет.
+Сеттер не совпадает с `TEST_API` 16.13. Координатор перебрал все имена фильтров одной `Test` из правила B2
+(`docs/drafts/kit-5.2.2/diff/names_ic.py`): суффиксы `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`,
+`Categories`, `Groups`, глаголы `include` и `exclude`, формы `owner { имя … }`, `owner.имя = …`, `owner.setИмя(…)`, блоки
+`withType(Jar)`, параметр замыкания `Jar`, `def Jar = Test`, `withType(Copy)`. Из 152 форм 54 на `edafee0` дают B2, а на
+`cb3a561` нарушения нет:
+- `includeTest` и `excludeTest` — во всех формах;
+- `includePatterns` и `excludePatterns` — во всех формах;
+- сеттеры `setIncludeTags`, `setExcludeTags`, `setIncludeEngines`, `setExcludeEngines`, `setIncludeCategories`,
+  `setExcludeCategories`, `setIncludeGroups`, `setExcludeGroups`.
+
+Решение. `TEST_API` узнаёт всё семейство имён фильтров одной `Test` из правила B2, с префиксом `set` и без:
+`(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags|Engines|Categories|Groups)`,
+`(?:set)?[Tt]estNameIncludePatterns`, `failOnNoDiscoveredTests` — вместе с `useJUnitPlatform`, `useJUnit`, `useTestNG`.
+Блок с таким именем настраивает задачи `Test`, что бы ни стояло в `withType`, как в 5.2.1. Обычные `include` и `exclude`
+с шаблоном пути есть и у копирующих задач и в семейство не входят. Исключение для задачи `Test` вне гейта остаётся.
+
+Старым пробелом остаются формы, которые и 5.2.1 не ловил: геттер (`options.getIncludeEngines().add(…)`) и параметр с
+именем из `NOT_TEST` при `exclude` или `enabled = false` — в 5.3 (план #37, 2.1).
+
+Тесты: пример бота; по одной форме на каждое имя из трёх групп выше — B2. Без нарушения: `tasks.register('smokeTest',
+Test)` с `options.setIncludeEngines(…)`; `withType(JavaCompile) { options.setEncoding('UTF-8') }`;
+`withType(Copy) { exclude '**/x' }`; `withType(Jar) { setIncludes(['**/x']) }`.
+
+Приёмка: `names_ic.py <worktree edafee0> <worktree головы>` — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и
+`twin_ic.py` — 0 и 0. `IntegrityCheck.java` остаётся меньше 85 000 байт.

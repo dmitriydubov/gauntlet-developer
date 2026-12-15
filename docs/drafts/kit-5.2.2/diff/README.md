@@ -75,3 +75,7 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 
 С `79b766f` `names_ic.py` добавляет имена в кавычках (`owner."имя" = …`, `owner.'setИмя'(…)`): 384 формы, на
 `79b766f` 57 регрессий (16.17).
+
+На `1b8332e` (правка 16.17): `names_ic.py` — 384 формы, мягче 5.2.1 — 0 (было 57); `analyze_ic.py` и `twin_ic.py` — 0 и
+0. Имена в кавычках дают B2; строка `description = 'includes engines'`, шаблон пути `exclude` в `withType(Jar)` и
+`smokeTest` типа `Test` — без нарушения. Копии проектов — 0 замечаний. `IntegrityCheck.java` — 84 982 байта.

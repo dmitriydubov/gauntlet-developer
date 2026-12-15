@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84989 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84984 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33692,7 +33692,7 @@ public class IntegrityCheck {
     /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
     static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
             + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
-    static final Pattern IF = Pattern.compile("\\s*if\\s*\\((.*)\\)\\s*", Pattern.DOTALL);
+    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|return\\b).)*)\\)\\s*"); // 17.7: a bare ==
     /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
     static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
@@ -34624,7 +34624,7 @@ public class IntegrityCheck {
 
         /**
          * Where the call chain that ends at {@code end} starts: names joined by dots, each with its arguments and
-         * blocks. A chain that hangs on something else (a string, a bracket, {@code .@}) starts at that joint.
+         * blocks. A chain that hangs on something else (a string, a bracket, .@) starts at that joint.
          */
         int chainStart(int end) {
             int k = end;
@@ -34790,10 +34790,10 @@ public class IntegrityCheck {
     }
 
     /**
-     * Reads a source the way its compiler does, as far as the rules need it (Source); a template's {@code ${...}} is
-     * code again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only, a Groovy {@code /} starts a
-     * slashy string only where a regular expression may follow, {@code $/.../$} is a string, a text block or raw
-     * string ends at its own three quotes.
+     * Reads a source the way its compiler does, as far as the rules need it (Source); a template's ${...} is code
+     * again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only, a Groovy / starts a slashy string only
+     * where a regular expression may follow, $/.../$ is a string, a text block or raw string ends at its own three
+     * quotes.
      */
     static final class Lexer {
         /** After a Groovy keyword a slash starts a string; after a name, a literal or this/null/true/false it divides. */

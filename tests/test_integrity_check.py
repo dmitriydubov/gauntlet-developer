@@ -631,6 +631,27 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r7_an_if_condition_with_a_lambda_or_return_names_no_task(self):
+        # contract 17.7 (Codex on 7a0b1ac, thread 4928414876): canonical() of 15.3 takes a parameter list x -> in
+        # front of the comparison - the closure parameter of a matching predicate; in an if condition x -> is a lambda,
+        # true for Groovy, and the block configures every task: B1/B2 on edafee0, none from 53643aa on; the same for
+        # return with enabled = false (canon_ic.py), while with exclude in withType(Test) 5.2.1 gave none as well - an
+        # old gap this closes. An if condition is canonical only as a bare comparison, without -> or return;
+        # matching { x -> x.name == 'jar' } and matching { return it.name == 'jar' } stay canonical
+        for line, rules in (
+                ("tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (x -> x.name == 'jar') { exclude '**/x' } }", ["B2"]),
+                ("tasks.configureEach { t -> if (t -> t.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (return it.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (return it.name == 'jar') { exclude '**/x' } }", ["B2"]),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } }", []),
+                ("tasks.configureEach { t -> if (t.name == 'jar') { enabled = false } }", []),
+                ("tasks.matching { x -> x.name == 'jar' }.configureEach { enabled = false }", []),
+                ("tasks.matching { return it.name == 'jar' }.configureEach { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

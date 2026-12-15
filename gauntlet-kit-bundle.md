@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84805 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84914 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33715,8 +33715,9 @@ public class IntegrityCheck {
     /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
     static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
             + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
-    /** 16.3: withType(Test).named('x') - a direct choice. */
-    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)\\((['\"])([^'\"$\\\\]*)\\1\\)$");
+    /** 16.3, 18.4: withType(Test).named('x'), typed too - a direct choice. */
+    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<(?:[\\w$]+\\.)*Test>)?\\((['\"])"
+            + "([^'\"$\\\\]*)\\1(?:,(?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?)?)?\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
             + "|each|forEach|matching)(?![\\w$])|$)");

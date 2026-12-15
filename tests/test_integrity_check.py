@@ -713,6 +713,30 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r8_a_typed_named_after_with_type_is_a_direct_choice(self):
+        # contract 18.4 (the coordinator, round 5; Carbon left it out of the round): DIRECT of 16.3 took named('x') and
+        # getByName('x') without a type only, so withType(Test).named('integrationTest', Test) and Kotlin
+        # named<Test>("integrationTest") were a false B2 from 53643aa on (none on edafee0). The type is taken as a
+        # type argument (a package too) and as a second argument (Test, Test::class.java, Test::class)
+        for line, rules in (
+                ("tasks.withType(Test).named('integrationTest', Test).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('test', Test).configure { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Test>().named<Test>("integrationTest") { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named<org.gradle.api.tasks.testing.Test>("integrationTest") '
+                 '{ exclude("**/x") }', []),
+                ('tasks.withType<Test>().named("integrationTest", Test::class.java) { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named("integrationTest", Test::class) { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named<Test>("test") { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<Test>().named("test", Test::class.java) { exclude("**/x") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

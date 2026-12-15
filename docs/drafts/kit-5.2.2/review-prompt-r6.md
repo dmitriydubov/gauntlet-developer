@@ -116,7 +116,7 @@
 
 ## Что ревьюишь
 
-- Репозиторий `dmitriydubov/gauntlet-developer`, PR #39 из `kit/release-5.2.2` в `main`. Голова — `HEAD_SHA_R6`:
+- Репозиторий `dmitriydubov/gauntlet-developer`, PR #39 из `kit/release-5.2.2` в `main`. Голова — `ac4b44f574802d4c91ec4cd12e87c019642f0ad8`:
   `git rev-parse HEAD` в своей копии должен совпасть с `gh api repos/dmitriydubov/gauntlet-developer/pulls/39 --jq
   .head.sha`; если голова новее — ревьюй её и назови SHA в итоге.
 - Требования — контракт: `git show origin/claude/focused-bohr-ufeymy:docs/drafts/kit-5.2.2/contract.md`, раздел 18 и
@@ -197,7 +197,7 @@
    точным местом в тексте:
 
    ```bash
-   gh api repos/dmitriydubov/gauntlet-developer/pulls/39/comments -f commit_id=HEAD_SHA_R6 -f path=<файл> -f subject_type=file -F body=@/tmp/review-522-r6-carbon/finding-<N>.md
+   gh api repos/dmitriydubov/gauntlet-developer/pulls/39/comments -f commit_id=ac4b44f574802d4c91ec4cd12e87c019642f0ad8 -f path=<файл> -f subject_type=file -F body=@/tmp/review-522-r6-carbon/finding-<N>.md
    ```
 3. Итог (`body` ревью):
    - `[Carbon, раунд 6] SHA: <голова>`, вердикт `APPROVED` или `CHANGES REQUESTED`;

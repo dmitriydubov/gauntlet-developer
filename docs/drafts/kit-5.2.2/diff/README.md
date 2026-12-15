@@ -72,3 +72,6 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 На `79b766f` (правка 16.16): `names_ic.py` — 240 форм, мягче 5.2.1 — 0; `analyze_ic.py` и `twin_ic.py` — 0 и 0. Пример
 бота — B2; `tasks.withType(Jar).withType(Test)` с `exclude` (оба звена верхнего уровня) — без нарушения. Копии
 проектов — 0 замечаний.
+
+С `79b766f` `names_ic.py` добавляет имена в кавычках (`owner."имя" = …`, `owner.'setИмя'(…)`): 384 формы, на
+`79b766f` 57 регрессий (16.17).

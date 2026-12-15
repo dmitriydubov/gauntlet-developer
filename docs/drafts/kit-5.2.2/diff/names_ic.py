@@ -25,6 +25,11 @@ def bodies():
             yield f"{owner}.{name} {value}" if suffix in ("TestsMatching", "Test") else f"{owner}.{name} = {collection}"
             if suffix not in ("TestsMatching", "Test"):
                 yield f"{owner}.{setter}({collection})"
+                # 16.17: a quoted name is the same property or method
+                yield f'{owner}."{name}" = {collection}'
+                yield f"{owner}.'{setter}'({collection})"
+            else:
+                yield f'{owner}."{name}"({value})'
     # path patterns are shared with copy tasks: 5.2.1 judged them by the selected collection (16.16)
     yield "exclude '**/HiddenTest*'"
     yield "include '**/Fast*'"

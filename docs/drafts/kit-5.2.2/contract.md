@@ -850,3 +850,29 @@ B2 на `cb3a561`, на 5.2.1 нарушения нет. Решение: сов�
 
 Приёмка: `names_ic.py` из этого коммита — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и `twin_ic.py` — 0 и 0.
 `IntegrityCheck.java` остаётся меньше 85 000 байт.
+
+### 16.17. Находка бота Codex к `79b766f`: исключение не трогает имена фильтров одной `Test`
+
+Регрессия к 5.2.1 (тред 4923547698): `[Test].each { Jar -> tasks.withType(Jar).configureEach {
+options."includeEngines" = ['junit-vintage'] as Set } }` — на `edafee0` B2, на `53643aa`, `b411d9d` и `79b766f`
+нарушения нет. Правило B2 срабатывает и на имени в кавычках, а `TEST_API` совпадение внутри литерала отбрасывает, и
+исключение «тип вне `Test`» освобождает блок. `names_ic.py` с формами в кавычках (`owner."имя" = …`,
+`owner.'setИмя'(…)`, `filter."includeTest"(…)`): 384 формы, на `79b766f` 57 регрессий.
+
+Это седьмая находка подряд в одном классе (16.11–16.17): исключение для типов вне `Test`, которое ввёл второй раунд,
+пропускает очередное написание имени фильтра. Поэтому решение — правило, а не ещё одно написание.
+
+Решение. Если правило B2 сработало на имени из семейства фильтров одной `Test` (`TEST_FILTERS`), исключение «тип вне
+`Test`» к этому совпадению не применяется — в любом написании, которое ловит само правило B2: в кавычках, сеттером, через
+`options` или `filter`, в любом блоке. Так же было в 5.2.1. Исключение «тип вне `Test`» остаётся только для шаблонов
+пути `include` и `exclude`: они есть и у копирующих задач, ради них исключение и вводилось. Исключение для задачи `Test`
+вне гейта (`tasks.register('smokeTest', Test)`) остаётся.
+
+Тесты:
+- нарушение, B2: пример бота; `withType(Jar)` с `options."includeEngines" = …`, `options."setIncludeEngines"(…)`,
+  `filter."includeTest"(…)`, `filter."excludePatterns" = …`;
+- без нарушения: `withType(Jar) { description = 'includes engines' }`; `withType(Jar) { exclude '**/x' }`;
+  `tasks.register('smokeTest', Test)` с `options."includeEngines" = …`.
+
+Приёмка: `names_ic.py` из этого коммита — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и `twin_ic.py` — 0 и 0.
+`IntegrityCheck.java` остаётся меньше 85 000 байт.

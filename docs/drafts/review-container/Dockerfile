@@ -36,9 +36,10 @@ RUN chmod 0755 /usr/local/bin/review-entrypoint && useradd -m -s /bin/bash revie
 
 USER reviewer
 WORKDIR /home/reviewer
+# ORG_GRADLE_PROJECT_publicRepositories здесь не задаётся: хук SessionStart набора пишет его сам, и тест test_modes
+# это проверяет
 ENV PATH=/home/reviewer/.local/bin:${PATH} \
-    AGY_CLI_DISABLE_AUTO_UPDATE=true AGY_CLI_AUTO_COMPACT_OVERRIDE=80% \
-    ORG_GRADLE_PROJECT_publicRepositories=true PYTHONDONTWRITEBYTECODE=1
+    AGY_CLI_DISABLE_AUTO_UPDATE=true AGY_CLI_AUTO_COMPACT_OVERRIDE=80% PYTHONDONTWRITEBYTECODE=1
 
 # каталоги томов создаются заранее: пустой именованный том получает их владельца из образа
 RUN mkdir -p .gemini .local/share/keyrings .gradle .config/gh && chmod 0700 .local/share/keyrings

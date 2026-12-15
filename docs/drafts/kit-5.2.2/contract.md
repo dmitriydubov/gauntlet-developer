@@ -914,6 +914,20 @@ options."includeEngines" = ['junit-vintage'] as Set } }` — на `edafee0` B2, 
 B2 (уточнение по вопросу исполнителя). После любого другого звена верхнего уровня коллекция неизвестна — блок не сужен
 и не освобождён.
 
+Цена строгости (проверка координатора на `2827361`, `ic_probe28.py`). После звена вне списка блок судится как блок
+задач `Test`, поэтому честная цепочка с типом вне `Test` и нетерпеливым звеном получает ложный B2 на `exclude`: Groovy
+`tasks.withType(Jar).findAll { … }.each { it.exclude … }`, так же `toList()`, `sort { }`, `collect { }`,
+`whenTaskAdded { }`, `whenObjectAdded { }`; Kotlin `filter { }`, `toList()`, `sortedBy { }`, `whenTaskAdded { }`. На
+`edafee0` и `06ba805` — без нарушения. Отказ принят:
+- это нетерпеливые API, которые руководство Gradle велит заменять на `matching { }` и `configureEach` (таблица «Eager
+  APIs to avoid», https://docs.gradle.org/current/userguide/task_configuration_avoidance.html; та же рекомендация — с
+  версии 4.9);
+- в проектах владельца (rvl-online, medius, medsi-integration, quorum-code, gauntlet-bench) таких цепочек нет;
+- ложный отказ виден и снимается строкой allowlist у владельца, а ложный успех не виден никому.
+
+В `gauntlet/README.md` (раздел 9) и `REFERENCE.md` (раздел 3) — одна фраза: такую цепочку пиши через `matching { }` и
+`configureEach`. Список звеньев, которые сохраняют элементы коллекции, — в 5.3 вместе с проверкой задач Gradle.
+
 ### 17.3. `ci_status`: два новых пропущенных прогона одного ключа (находка 3, тред 4926776915)
 
 `partition_workflow_runs()` добавляет `gave_way` целиком, без `latest_by_key`. После зелёного прогона 101

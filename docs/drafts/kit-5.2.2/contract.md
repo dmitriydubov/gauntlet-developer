@@ -988,3 +988,19 @@ B2 (уточнение по вопросу исполнителя). После �
 `{ Jar -> tasks.withType(Jar).withType(Test).matching { it.name == 'integrationTest' } }` с `exclude` (каноническое
 сужение). Приёмка: `param_ic.py` — регрессий 0; `ic_probe29.py` — формы с затенением и звеном `Test` дают B2,
 контроли без изменений; `names_ic.py`, `fmt_ic.py`, `analyze_ic.py` и `twin_ic.py` — как в 17.4 и 17.5.
+
+### 17.7. Лямбда в условии `if` (бот Codex на `7a0b1ac`, тред 4928414876)
+
+`canonical()` 15.3 допускает перед сравнением список параметров `x ->`: в предикате `matching { x -> x.name == 'jar' }`
+это параметр замыкания. `chosen()` применяет тот же шаблон к условию `if` в теле блока, а там `x -> x.name == 'jar'` —
+лямбда: Groovy считает её истиной, и блок настраивает все задачи. Форма
+`tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }` выключает `test` (бот проверил на Gradle
+8.14.4): `edafee0`, `1285d9b` и `d5561e7` — B1, с `53643aa` по голову — без нарушения. Так же
+`tasks.withType(Test).configureEach { if (x -> x.name == 'jar') { exclude … } }` — было B2 (`ic_probe30.py`).
+
+Решение: условие `if` канонично только без списка параметров — `it.name == '<литерал>'` или `t.name == '<литерал>'` для
+параметра блока `t`, как в 15.3; условие с `->` в любом месте — не каноническая форма. Предикат `matching { x -> … }`
+остаётся каноническим. Тест — две формы выше (B1, B2); без нарушения — `if (it.name == 'jar')`,
+`configureEach { t -> if (t.name == 'jar') { … } }` и `matching { x -> x.name == 'jar' }`. Приёмка: `ic_probe30.py` —
+формы с лямбдой как на `edafee0`, канонические — без нарушения; `names_ic.py`, `fmt_ic.py`, `param_ic.py`,
+`analyze_ic.py` и `twin_ic.py` — как в 17.6.

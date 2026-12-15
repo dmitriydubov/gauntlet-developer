@@ -64,3 +64,7 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 На `b411d9d` (правка 16.15): `names_ic.py` — 0; `analyze_ic.py` и `twin_ic.py` — 0 и 0. `matching` в `tap`, `also` и в
 аргументе `withType(Test, { })` блок не сужает — B1 и B2, как на 5.2.1; каноническая форма 15.3 — без нарушения.
 Совпадение `ALIAS` в строке больше не даёт ложного B2. Копии проектов — 0 замечаний.
+
+С `b411d9d` `names_ic.py` добавляет шаблоны пути (`exclude`, `include`) и селекторы с известным типом внутри аргумента
+(`withType(pick(tasks.withType(Jar)))`): 240 форм, на `b411d9d` 2 регрессии — цепочка с `.withType(Test)` после такого
+аргумента (16.16).

@@ -827,3 +827,26 @@ B2 на `cb3a561`, на 5.2.1 нарушения нет. Решение: сов�
 
 Приёмка — тесты выше; `names_ic.py`, `analyze_ic.py` и `twin_ic.py` на голове — 0, 0 и 0. `IntegrityCheck.java`
 остаётся меньше 85 000 байт.
+
+### 16.16. Находка бота Codex к `b411d9d`
+
+Регрессия к 5.2.1 (тред 4923245231), внесена во втором раунде: на `edafee0` и `d5561e7` — B2, на `53643aa` и `b411d9d`
+нарушения нет. Пример бота: `def selectType(ignored) { Test }`, затем
+`tasks.withType(selectType(tasks.withType(Jar))).withType(Test).configureEach { exclude '**/HiddenTest*' }`. Gradle
+8.14.4 выставляет `exclude` задаче `test`. Причина: `NOT_TEST` ищется во всём тексте цепочки, и `withType(Jar)` из
+аргумента вызова-помощника освобождает блок, хотя коллекцию сужает только `withType(Test)` верхнего уровня.
+`names_ic.py` с селекторами «известный тип внутри аргумента» (в `e86f061` их не было): 240 форм, регрессий 2 — эта
+цепочка с `exclude` и с `include` шаблона пути.
+
+Решение. `NOT_TEST` освобождает блок, только если `withType(<известный тип>)` — звено верхнего уровня цепочки, по тому
+же правилу, что `matching` в 16.15: без открытой скобки между началом цепочки и звеном. `withType` внутри аргумента или
+тела другого звена блок не освобождает.
+
+Тесты:
+- нарушение, B2: пример бота; та же цепочка с `include '**/Fast*'`;
+- без нарушения: `withType(Jar).configureEach { exclude … }`, `withType(Jar).matching { … }.configureEach { exclude … }`,
+  `project.tasks.withType(Copy).configureEach { exclude … }`, `tasks.withType(Jar).withType(Test).configureEach {
+  exclude … }` — оба звена верхнего уровня, пересечение типов пусто.
+
+Приёмка: `names_ic.py` из этого коммита — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и `twin_ic.py` — 0 и 0.
+`IntegrityCheck.java` остаётся меньше 85 000 байт.

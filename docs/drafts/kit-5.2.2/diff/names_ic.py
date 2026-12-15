@@ -1,4 +1,5 @@
-"""Every name of the B2 family of Test filters (contract 5.2.2, 16.13, 16.14) in blocks that select a NOT_TEST name:
+"""Every name of the B2 family of Test filters and path patterns (contract 5.2.2, 16.13, 16.14, 16.16) in blocks that
+select a NOT_TEST name, directly or only inside an argument:
 5.2.1 judged them by the name, so a head that frees one of them is a regression.
 Usage: names_ic.py <worktree 5.2.1> <worktree of the head> [out.json]"""
 import os, sys, json, importlib.util
@@ -24,12 +25,18 @@ def bodies():
             yield f"{owner}.{name} {value}" if suffix in ("TestsMatching", "Test") else f"{owner}.{name} = {collection}"
             if suffix not in ("TestsMatching", "Test"):
                 yield f"{owner}.{setter}({collection})"
+    # path patterns are shared with copy tasks: 5.2.1 judged them by the selected collection (16.16)
+    yield "exclude '**/HiddenTest*'"
+    yield "include '**/Fast*'"
 
 
 SELECTORS = [("", "tasks.withType(Jar).configureEach { BODY }"),
              ("", "[Test].each { Jar -> tasks.withType(Jar).configureEach { BODY } }"),
              ("def Jar = Test\n", "tasks.withType(Jar).configureEach { BODY }"),
-             ("", "tasks.withType(Copy).configureEach { BODY }")]
+             ("", "tasks.withType(Copy).configureEach { BODY }"),
+             # 16.16: a known type inside an argument of the link restricts nothing
+             ("def pick(x) { Test }\n", "tasks.withType(pick(tasks.withType(Jar))).configureEach { BODY }"),
+             ("def pick(x) { Test }\n", "tasks.withType(pick(tasks.withType(Jar))).withType(Test).configureEach { BODY }")]
 
 
 def forms():

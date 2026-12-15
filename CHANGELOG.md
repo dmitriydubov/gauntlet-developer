@@ -6,7 +6,7 @@
 ## Ревизия 5.2.2 — 2026-12-13
 
 Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 6; решения владельца и координатора — раздел 13,
-правки по ревью PR #39 — разделы 14–16): ложные успехи
+правки по ревью PR #39 — разделы 14–17): ложные успехи
 гейтов 5.1–5.2.1 и находки раскатки 5.2.1 (ревью Codex Astra на rvl-online#359 и medius#89, бот на
 medsi-integration#27).
 
@@ -313,6 +313,76 @@ medsi-integration#27).
   вне гейта — без нарушения. Перебор `names_ic.py` с формами в кавычках: 384 формы, мягче 5.2.1 ни одной (на `79b766f` —
   57); двойники — 0 и 0.
 
+### Правки по четвёртому раунду ревью PR #39 (контракт, раздел 17)
+
+Ревью Carbon к `06ba805`: три регрессии к 5.2.1; координатор воспроизвёл все три на `edafee0`, `53643aa` и `06ba805`. По
+правилу выхода (раздел 13, п. 11) они исправлены, затем — узкий пятый раунд по диффу `06ba805..HEAD`. Пункт 17.5 —
+проверка координатора к `9a65262`, пп. 17.6 и 17.7 — находки бота Codex к `bdf9d9e` и `7a0b1ac`. Старые пробелы 5.2.1,
+которые Carbon назвал «для 5.3» (есть и на `edafee0`), — в план 5.3 (#37, 2.1): `def Jar` без `=` перед переводом
+строки, Kotlin `val Jar by lazy { … }`, `import static … as Jar`, параметр замыкания `{ Jar -> … }`, звёздочка чужого
+пакета с `exclude`, геттер `options.getIncludeEngines().add(…)`.
+
+- **17.1. Скобки и имена внутри строки (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 1).** Было (регрессия к 5.2.1 в коде 16.15 и 16.16): скобки звеньев считались
+  по сырому тексту цепочки, и `NOT_TEST` искался в нём же. `'}'` или `'))'` в строке закрывали скобку чужого звена:
+  вложенный `matching` снова сужал блок, а `withType(Jar)` во вложенном вызове освобождал его —
+  `tasks.withType(Test).tap { def s = '}'; tasks.matching { it.name == 'jar' } }.configureEach { enabled = false }` и
+  `withType(selectType('))', tasks.withType(Jar))).withType(Test)` с `exclude` давали B1 и B2 на `edafee0` и ничего на
+  `06ba805`. Стало: цепочка читается с замаскированными литералами (комментарии вычищены и раньше) — скобки и совпадения
+  `NOT_TEST` и `matching` внутри строк не считаются; так же — API `Test` в теле блока.
+- **17.2. Звено, которое подменяет коллекцию (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 2).** Было (регрессия к 5.2.1): сужение `matching` и освобождение типом вне
+  `Test` проходили через любые звенья верхнего уровня, а Groovy `.with { }`, Kotlin `.let { }` и `.run { }` возвращают
+  результат замыкания:
+  `tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }` выключает `test`
+  (на `edafee0` B1, на `06ba805` — нет); так же Kotlin `tasks.withType<Jar>().let { tasks }.withType<Test>()` с
+  `exclude` (B2). Стало: сужение и освобождение доходят до блока только через звенья, которые сохраняют коллекцию:
+  `matching`, `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`,
+  `apply`; после другого звена блок не сужен и не освобождён. `configure` — `TaskProvider.configure { }` после `named`,
+  прямой выбор 16.3. Цена строгости: после нетерпеливого звена (`findAll`, `toList`, `sort`, `collect`, `whenTaskAdded`,
+  Kotlin `filter`, `sortedBy`) блок тоже не сужен и не освобождён, и честная цепочка с типом вне `Test` получает B2 на
+  `exclude` (на `edafee0` и `06ba805` — без нарушения); отказ принят: руководство Gradle велит заменять эти API на
+  `matching { }` и `configureEach`, так советуют и `gauntlet/README.md` и `REFERENCE.md`, а ложный отказ снимается
+  строкой allowlist. Перебор `names_ic.py` с формами находок 1 и 2: 640 форм, мягче 5.2.1 ни одной (на `06ba805` — 51);
+  двойники — 0 и 0.
+- **17.3. `ci_status.py`: два новых пропущенных прогона одного ключа (`gauntlet/tools/ci_status.py`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 3).** Было (регрессия к 5.2.1 в коде 16.2): в итоге оставался каждый прогон,
+  уступивший обязательное задание. После зелёного прогона 101 `gauntlet-kit.yml` два прогона того же ключа пропустили
+  `kit files` — 102 отменён, 103 штатно; оба уступали задание, и отменённый 102 навсегда держал `failed` (на `edafee0` и
+  `53643aa` — `passed`). Стало: из прогонов одного ключа, уступивших задание, остаётся только самый новый, более старые
+  вытесняются целиком. Случаи 16.2 и 16.11 — как были.
+- **17.5. Пробел внутри `withType( … )` (`gauntlet/tools/IntegrityCheck.java`; проверка координатора к `9a65262`).**
+  Было (дефект 17.1): `NOT_TEST` искался в замаскированном тексте цепочки с пробелами, переводами строк и вычищенными
+  комментариями, а шаблон их не допускает: `exclude` в `tasks.withType( Jar ).configureEach { }`, `withType (Jar)`,
+  `withType(` с переводом строки, `withType(/* archives */ Jar)`, Kotlin `withType< Jar >()` и
+  `withType( Jar::class.java )` давали B2 (на `edafee0` и `06ba805` — без нарушения). Стало: `NOT_TEST` ищется в
+  замаскированном тексте цепочки без пробельных символов, как прежде. Проба `ic_probe27.py` — 16 строк, как на
+  `06ba805`; `fmt_ic.py` — 898 форм, 3772 варианта записи, вердикт другой ни у одного (на `9a65262` — 24); перебор
+  `names_ic.py` — 640 форм, 0; двойники — 0 и 0.
+- **17.6. Затенённое имя и звено `withType(Test)` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; бот Codex к `bdf9d9e`).** Было (регрессия к 5.2.1 с `53643aa`, второй раунд): параметр
+  замыкания или метода и переменная цикла с именем `Jar` затеняют тип там, где `ALIAS` их не видит, и
+  `[Test].each { Jar -> tasks.withType(Jar).withType(Test).configureEach { exclude '**/HiddenTest*' } }` задаёт
+  `test.excludes` (бот проверил на Gradle 8.14.4), а звено `withType(Jar)` верхнего уровня освобождало блок; так же
+  `def f(Jar) { … }`, `for (Jar in [Test]) { … }` и Kotlin `fun f(Jar: Class<Test>) { … }`. На `edafee0`, `1285d9b` и
+  `d5561e7` — B2. Стало: звено верхнего уровня, которое выбирает `Test` (`withType(Test)`, `Test.class`,
+  `Test::class.java`, `withType<Test>()`, полное имя), отменяет освобождение типом вне `Test` — блок судится как блок
+  задач `Test`, как в 5.2.1. Каноническое сужение и прямой выбор 16.3 действуют как прежде. Пустое пересечение
+  `withType(Jar).withType(Test)` без затенения — снова B2, как в 5.2.1. Затенение без звена `Test` — старый пробел, в
+  5.3. Перебор `param_ic.py` — 188 вариантов, регрессий 0 (на `bdf9d9e` — 3); `names_ic.py`, `fmt_ic.py` и двойники — 0.
+- **17.7. Лямбда и `return` в условии `if` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; бот Codex к `7a0b1ac`).** Было (регрессия к 5.2.1 с `53643aa`): каноническая форма 15.3
+  допускала перед сравнением список параметров `x ->` — параметр предиката `matching`, а в условии `if` это лямбда,
+  которую Groovy считает истиной: `tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }` выключает
+  `test` (бот проверил на Gradle 8.14.4),
+  `tasks.withType(Test).configureEach { if (x -> x.name == 'jar') { exclude … } }` фильтрует его; на `edafee0`,
+  `1285d9b` и `d5561e7` — B1 и B2. Так же `if (return it.name == 'jar')` (перебор координатора `canon_ic.py`, 160 форм
+  около канонической: на `7a0b1ac` 5 регрессий, все в условии `if`); с `exclude` в `withType(Test)` такая форма была без
+  нарушения и на `edafee0` — старый пробел, закрыт заодно. Стало: условие `if` канонично только как голое сравнение — с
+  `->` или `return` задачу не называет, блок судится строго; `it.name == '<литерал>'`, `t.name == '<литерал>'` для
+  параметра блока и предикаты `matching { x -> … }` и `matching { return … }` — канонические, как прежде. `canon_ic.py`
+  на голове — регрессий 0.
+
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
@@ -320,8 +390,8 @@ medsi-integration#27).
 | `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
 | `.github/workflows/gauntlet.yml` | 54046 | 56349 |
 | `gauntlet/INSTALL.md` | 42197 | 44980 |
-| `gauntlet/README.md` | 221946 | 228037 |
-| `gauntlet/REFERENCE.md` | 85765 | 94194 |
+| `gauntlet/README.md` | 221946 | 228752 |
+| `gauntlet/REFERENCE.md` | 85765 | 94909 |
 | `gauntlet/gauntlet.gradle` | 25243 | 26396 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29968 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |

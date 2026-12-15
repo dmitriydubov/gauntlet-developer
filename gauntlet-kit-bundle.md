@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (228037 байт)
+- `gauntlet/README.md` (228752 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (94194 байт)
+- `gauntlet/REFERENCE.md` (94909 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -3612,29 +3612,33 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `org.jetbrains.kotlin.gradle.`, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
   (`[Jar, Test].last()`), имя за другим квалификатором (`types.Jar`, `ext.Jar`, `T.Jar`) и короткое имя, которое скрипт
   переопределяет — импортом (`import … as Jar`, `import my.pkg.Jar` из чужого пакета), объявлением или присваиванием
-  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа —
-  надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа
-  проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Блок, тело которого
-  зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной `Test` из правила B2 (`include…` и
-  `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`, `Groups`, с префиксом `set` и без;
-  `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`, что бы ни стояло в `withType`: у
-  других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в кавычках, сеттером), и тип вне `Test`
-  его не освобождает. Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }`
-  без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или
-  без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или
-  `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или аргументе другого звена ничего
-  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Сужение и
-  освобождение доходят до блока только через звенья, которые сохраняют коллекцию: `matching`, `withType`, `named`,
-  `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`; после другого звена
-  (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. Литерал — строка в одинарных кавычках или в двойных без
+  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. Звено верхнего уровня, которое
+  выбирает `Test` (`withType(Test)`, `Test.class`, `Test::class.java`, `withType<Test>()`, полное имя), отменяет это
+  исключение, какой бы тип ни стоял в другом звене: `withType(Jar).withType(Test)` — как `withType(Test)`. `withType`
+  любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
+  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
+  `withType(Test)`. Блок, тело которого зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной
+  `Test` из правила B2 (`include…` и `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`,
+  `Groups`, с префиксом `set` и без; `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`,
+  что бы ни стояло в `withType`: у других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в
+  кавычках, сеттером), и тип вне `Test` его не освобождает. Задачу называет только каноническая форма: тело блока — один
+  `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
+  `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или
+  аргументе другого звена ничего не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри
+  строк не считаются. Сужение и освобождение доходят до блока только через звенья, которые сохраняют коллекцию:
+  `matching`, `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`,
+  `apply`; после другого звена (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. После нетерпеливого звена
+  (`findAll`, `toList`, `sort`, `whenTaskAdded`, Kotlin `filter`) блок тоже не сужен и не освобождён: такую цепочку пиши
+  через `matching { }` и `configureEach`, как советует Gradle. Литерал — строка в одинарных кавычках или в двойных без
   `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`,
-  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
-  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
-  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
-  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
-  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
-  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
-  параметр блока. Так же — в `REFERENCE.md`, раздел 3.
+  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith`, регулярные выражения и условие
+  `if` с лямбдой (`x -> …`) или `return` — не каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`,
+  `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в
+  Kotlin форма `if` в теле блока не каноническая, канонический — предикат `matching { it.name == "<литерал>" }`;
+  `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров
+  (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу
+  не выбирает; явный `{ it -> }` — параметр блока. Так же — в `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
@@ -4627,29 +4631,33 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `org.jetbrains.kotlin.gradle.`, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
   (`[Jar, Test].last()`), имя за другим квалификатором (`types.Jar`, `ext.Jar`, `T.Jar`) и короткое имя, которое скрипт
   переопределяет — импортом (`import … as Jar`, `import my.pkg.Jar` из чужого пакета), объявлением или присваиванием
-  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. `withType` любого другого типа —
-  надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`, `VerificationTask`, `Object`), типа
-  проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как `withType(Test)`. Блок, тело которого
-  зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной `Test` из правила B2 (`include…` и
-  `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`, `Groups`, с префиксом `set` и без;
-  `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`, что бы ни стояло в `withType`: у
-  других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в кавычках, сеттером), и тип вне `Test`
-  его не освобождает. Задачу называет только каноническая форма: тело блока — один `if (it.name == '<литерал>') { … }`
-  без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или
-  без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или
-  `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или аргументе другого звена ничего
-  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Сужение и
-  освобождение доходят до блока только через звенья, которые сохраняют коллекцию: `matching`, `withType`, `named`,
-  `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`; после другого звена
-  (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. Литерал — строка в одинарных кавычках или в двойных без
+  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. Звено верхнего уровня, которое
+  выбирает `Test` (`withType(Test)`, `Test.class`, `Test::class.java`, `withType<Test>()`, полное имя), отменяет это
+  исключение, какой бы тип ни стоял в другом звене: `withType(Jar).withType(Test)` — как `withType(Test)`. `withType`
+  любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
+  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
+  `withType(Test)`. Блок, тело которого зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной
+  `Test` из правила B2 (`include…` и `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`,
+  `Groups`, с префиксом `set` и без; `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`,
+  что бы ни стояло в `withType`: у других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в
+  кавычках, сеттером), и тип вне `Test` его не освобождает. Задачу называет только каноническая форма: тело блока — один
+  `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
+  `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или
+  аргументе другого звена ничего не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри
+  строк не считаются. Сужение и освобождение доходят до блока только через звенья, которые сохраняют коллекцию:
+  `matching`, `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`,
+  `apply`; после другого звена (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. После нетерпеливого звена
+  (`findAll`, `toList`, `sort`, `whenTaskAdded`, Kotlin `filter`) блок тоже не сужен и не освобождён: такую цепочку пиши
+  через `matching { }` и `configureEach`, как советует Gradle. Литерал — строка в одинарных кавычках или в двойных без
   `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`,
-  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
-  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
-  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
-  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
-  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
-  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
-  параметр блока. Так же — в разделе 9 `gauntlet/README.md`.
+  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith`, регулярные выражения и условие
+  `if` с лямбдой (`x -> …`) или `return` — не каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`,
+  `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в
+  Kotlin форма `if` в теле блока не каноническая, канонический — предикат `matching { it.name == "<литерал>" }`;
+  `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров
+  (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу
+  не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).

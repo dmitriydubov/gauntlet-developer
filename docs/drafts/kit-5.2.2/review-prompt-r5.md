@@ -93,7 +93,7 @@
 
 ## Что ревьюишь
 
-- Репозиторий `dmitriydubov/gauntlet-developer`, PR #39 из `kit/release-5.2.2` в `main`. Голова — `<SHA>`:
+- Репозиторий `dmitriydubov/gauntlet-developer`, PR #39 из `kit/release-5.2.2` в `main`. Голова — `6ed2346744583d7d6fa5723a4cc79010d164d254`:
   `git rev-parse HEAD` в своей копии должен совпасть с `gh api repos/dmitriydubov/gauntlet-developer/pulls/39 --jq
   .head.sha`; если голова новее — ревьюй её и назови SHA в итоге.
 - Требования — контракт: `git show origin/claude/focused-bohr-ufeymy:docs/drafts/kit-5.2.2/contract.md` (редакция 6),
@@ -126,8 +126,12 @@
 
 Прогоны — со снятыми переменными набора (`env -u GAUNTLET_GUARD -u GAUNTLET_STOP_HOOK …`), из своей копии:
 - `python3 tests/run.py`;
-- `python3 tests/run.py --gradle` — если есть Gradle 8.14+, JDK 21, Docker и доступ к Maven Central, иначе
-  «не проверено» с причиной.
+- `python3 tests/run.py --gradle` — если на PATH есть `gradle` 8.14+ и доступ к Maven Central (в контейнере ревьюера
+  есть оба; Docker не нужен), иначе «не проверено» с причиной.
+
+Вход-пример находки, который меняет настройку задачи Gradle, по возможности проверь настоящим Gradle: что задаёт
+скрипт у задачи `test` (`excludes`, `enabled`, фильтр движков). Без Gradle напиши, какое свойство и какой задачи
+меняется: координатор перепроверит каждую находку на Gradle 8.14.3 до разбора.
 
 Падение, которое тот же прогон даёт на `06ba805` или на `edafee0`, — не находка: проверь прогоном базы. В облачной
 сессии Claude Code `test_install.PublicRepoPolicyNoticeTests` падает и на базе: обёртка `rm` сессии стоит первой в
@@ -170,7 +174,7 @@
    точным местом в тексте:
 
    ```bash
-   gh api repos/dmitriydubov/gauntlet-developer/pulls/39/comments -f commit_id=<SHA> -f path=<файл> -f subject_type=file -F body=@/tmp/review-522-r5-carbon/finding-<N>.md
+   gh api repos/dmitriydubov/gauntlet-developer/pulls/39/comments -f commit_id=6ed2346744583d7d6fa5723a4cc79010d164d254 -f path=<файл> -f subject_type=file -F body=@/tmp/review-522-r5-carbon/finding-<N>.md
    ```
 3. Итог (`body` ревью):
    - `[Carbon, раунд 5] SHA: <голова>`, вердикт `APPROVED` или `CHANGES REQUESTED`;

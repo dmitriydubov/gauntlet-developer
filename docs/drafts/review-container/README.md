@@ -1,0 +1,73 @@
+# Контейнер ревьюера
+
+Замена VM `agy-gauntlet` для внешнего ревью PR набора на Docker этого Mac: Linux, JDK 21 (по умолчанию) и JDK 25,
+Python 3.12, Gradle 8.14.3 на PATH, git, gh и agy. Это инструменты CI набора (`.github/workflows/kit-tests.yml`), так
+что `python3 tests/run.py --gradle` в контейнере идёт так же, как в CI.
+
+Зачем. В четвёртом раунде Carbon работал в agy прямо на macOS: песочница терминала agy закрывает UNIX-сокеты, системный
+Python 3.9 без `tomllib`, Gradle нет, а `/tmp` и `/var` — симлинки. Набор сам требует запускать agy в задаче без
+`--sandbox` в отдельной VM или контейнере: в `--sandbox` нет сети и сокета Docker для Gradle (`gauntlet/REFERENCE.md`,
+таблица адаптера agy). Здесь изоляция — сам контейнер.
+
+## Первый запуск
+
+Из каталога `docs/drafts/review-container` рабочей копии ветки `claude/focused-bohr-ufeymy`:
+
+```bash
+./review-container.sh build
+```
+
+```bash
+./review-container.sh start
+```
+
+```bash
+./review-container.sh shell
+```
+
+В оболочке контейнера один раз войдите в agy: `agy`, вход по ссылке (откройте её на Mac), затем `/exit`. Проверка
+инструментов там же: `java -version`, `gradle --version`, `python3 --version`, `gh auth status`.
+
+`gh` в контейнере берёт токен с Mac (`gh auth token`), если gh на Mac вошёл. Иначе один раз:
+
+```bash
+./review-container.sh gh-login
+```
+
+## Ревью
+
+```bash
+REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy
+```
+
+Откроется agy с Gemini 4 Carbon High в этом каталоге. Вставьте промпт раунда; рабочую копию ревьюер клонирует сам внутри
+контейнера (`gh repo clone dmitriydubov/gauntlet-developer …`). Самоанализ — в ту же сессию:
+
+```bash
+REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy -c
+```
+
+Файлы ревью на Mac:
+
+```bash
+./review-container.sh cp /tmp/review-522-r5-carbon/coverage.md .
+```
+
+После раунда контейнер удаляется, тома со входами остаются (`reset` удаляет и их):
+
+```bash
+./review-container.sh stop
+```
+
+## Что внутри
+
+- Сокет Docker хоста не пробрасывается. Тестам набора демон Docker не нужен (Docker в них — заглушки), а сокет внутри
+  контейнера даёт права root на Mac.
+- agy хранит вход в Secret Service. `entrypoint.sh` поднимает сессионный D-Bus и gnome-keyring с хранилищем в открытом
+  формате, как `agy-unlock-keyring` прежней VM; файл лежит в томе с правами `0600`.
+- Gradle скачивается с проверкой sha256 из gradle.org/release-checksums.
+- Тома: `gauntlet-review-gemini` (agy), `gauntlet-review-keyrings`, `gauntlet-review-gradle` (кэш),
+  `gauntlet-review-gh`. Рабочие копии и `/tmp` живут в контейнере и исчезают с ним.
+- Аргументы сборки: `BASE_IMAGE` (по умолчанию `ubuntu:24.04`), `GRADLE_URL`, `INSTALL_AGY=0` — образ без agy.
+- Тот же образ годится для сравнения ревьюеров (план, 2.6): Claude Code и Grok build добавляются слоем установки
+  своего CLI.

@@ -21,7 +21,7 @@ usage() {
   shell                 bash внутри контейнера
   agy [аргументы agy]   agy с Gemini 4 Carbon High в каталоге REVIEW_DIR (по умолчанию /tmp/review)
   grok [аргументы grok] Grok Build (GROK_MODEL, по умолчанию grok-4.7; GROK_EFFORT, по умолчанию xhigh) в REVIEW_DIR
-  grok-login            вход в Grok внутри контейнера
+  grok-login            вход в Grok внутри контейнера кодом устройства (ссылку открыть на Mac)
   gh-login              вход gh внутри контейнера, если на Mac нет gh
   cp <путь> [куда]      скопировать файл или каталог из контейнера на Mac
   stop                  удалить контейнер (тома с входами остаются)
@@ -75,7 +75,7 @@ case "${1:-}" in
       -m "${GROK_MODEL:-grok-4.7}" --effort "${GROK_EFFORT:-xhigh}" "$@" ;;
   grok-login)
     running || { echo "сначала: $0 start" >&2; exit 1; }
-    docker exec -it "$NAME" review-entrypoint grok login ;;
+    docker exec -it "$NAME" review-entrypoint grok login --device-auth ;;
   gh-login)
     running || { echo "сначала: $0 start" >&2; exit 1; }
     docker exec -it "$NAME" review-entrypoint gh auth login --hostname github.com --git-protocol https ;;

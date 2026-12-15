@@ -1005,5 +1005,5 @@ B2 (уточнение по вопросу исполнителя). После �
 Elvis, сложение строк, slashy-строки, присваивание) на `7a0b1ac`: 5 регрессий — все в условии `if`, с `->` или
 `return`; предикаты `matching` — без регрессий. Тест — две формы выше (B1, B2); без нарушения — `if (it.name == 'jar')`,
 `configureEach { t -> if (t.name == 'jar') { … } }` и `matching { x -> x.name == 'jar' }`. Приёмка: `ic_probe30.py` —
-формы с лямбдой как на `edafee0`, канонические — без нарушения; `canon_ic.py` — регрессий 0; `names_ic.py`, `fmt_ic.py`, `param_ic.py`,
-`analyze_ic.py` и `twin_ic.py` — как в 17.6.
+формы с лямбдой как на `edafee0`, канонические — без нарушения; `canon_ic.py` — регрессий 0; `names_ic.py`,
+`fmt_ic.py`, `param_ic.py`, `analyze_ic.py` и `twin_ic.py` — как в 17.6.

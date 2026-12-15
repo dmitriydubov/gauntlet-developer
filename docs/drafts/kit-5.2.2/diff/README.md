@@ -212,3 +212,18 @@ Test::class.java)` без `withType` — без нарушения на всех
 - `ac4b44f` (остаток 18.4 и документы): `Test.class` без нарушения, с `'test'` — B2; `ic_probe32.py` — всё по 18.5;
   `lit_ic.py` 0, `typearg_ic.py` без новых против `06ba805`, `link_ic.py` как на `41beea6`, `names_ic.py` 0, `gen_ic.py`
   от `6ed2346` — 0 и 0. `IntegrityCheck.java` — 84 923 байта.
+
+Раздел 19 (шестой раунд). `ic_probe33.py <worktree>` — находки Carbon с различающими контролями, ловушки T1–T6
+(сравнение в незакрытом блоке перед `matching` или `withType` в нём), группа E (своё звено, 19.6) и двойники W через
+`withType`. `named_ic.py` — прямой выбор по имени: контейнер × имя × тип × запятая, 324 формы. `comma_ic.py` —
+хвостовая запятая в аргументах звеньев форм `gen_ic.py` и прямого выбора, 729 вариантов.
+
+На `ac4b44f`: `named_ic.py` — 162 ложных отказа (на `edafee0` 0; там же старый ложный успех Kotlin
+`named<MyTest<String>>("test")` — 18 форм); `comma_ic.py` — 13 (все в `named`/`getByName`; на `edafee0` 9 других — старый
+ложный успех `withType(Test,)`).
+
+На `f1b4d88` (19.1–19.3; 19.6 по решению 18 — в бэклог): `ic_probe33.py` — 1a–1e без нарушения, контроли B2; 2a и 2b
+B2, 2c без нарушения; 3a и 3b без нарушения; T1–T6 B2; W2a B2, W2c и W3b без нарушения; группа E без нарушения, как
+на `ac4b44f` (бэклог). `named_ic.py` и `comma_ic.py` — 0; `lit_ic.py`, `fmt_ic.py`, `names_ic.py`, `param_ic.py`,
+`canon_ic.py`, `twin_ic.py` — 0; `typearg_ic.py` — без новых против `06ba805`; `link_ic.py` — `keep` 0, `replace` только
+18.6; `gen_ic.py` от `ac4b44f` — 0 и 0; пробы 26–32 — как прежде. `IntegrityCheck.java` — 84 958 байт.

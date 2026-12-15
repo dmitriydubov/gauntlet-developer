@@ -652,6 +652,49 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r8_a_chain_keeps_its_narrowing_only_through_links_the_parse_knows(self):
+        # contract 18.1 and 18.3 (Carbon, round 5, threads 4931515908 and 4931515941): LINK of 17.2 searched for a link
+        # outside the list and let every link it did not know through - .tasks { } mid-chain, an invoke ( ... ) after a
+        # block, a non-ASCII name (B1/B2 on edafee0, none on 6ed2346) - and took the dots of a Kotlin type argument
+        # with a package for links (a false B2 on 6ed2346). A chain keeps its narrowing and freeing only when its
+        # skeleton - each group and a type argument behind a name emptied - is all links of 17.2
+        for line, rules in (
+                ("tasks.matching { it.name == 'jar' }.tasks { tasks.withType(Test) }.configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.matching { it.name == 'jar' }({ tasks.withType(Test) }).configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.withType(Jar).matching { it.name.length() < 9 }.with { tasks.withType(Test) }"
+                 ".configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Jar).tasks { tasks.withType(Test) }.configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Jar).findAll { true }.each { it.exclude '**/x' }", ["B2"]),
+                ("project.tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Jar).tap { }.configureEach { exclude '**/x' }", []),
+                ("tasks.matching { it.name == 'jar' }.matching { true }.configureEach { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('fun <T : Task> TaskCollection<T>.tasks(f: () -> TaskCollection<Test>) = f()\n'
+                 'tasks.matching { it.name == "jar" }.tasks { tasks.withType<Test>() }'
+                 '.configureEach { isEnabled = false }', ["B1"]),
+                ('operator fun <T : Task> TaskCollection<T>.invoke(f: () -> TaskCollection<Test>) = f()\n'
+                 'tasks.matching { it.name == "jar" }({ tasks.withType<Test>() }).configureEach { isEnabled = false }',
+                 ["B1"]),
+                ('fun <T, R> T.выбрать(f: (T) -> R): R = f(this)\ntasks.matching { it.name == "integrationTest" }'
+                 '.выбрать { tasks.withType<Test>() }'
+                 '.configureEach { useJUnitPlatform { includeEngines("junit-vintage") } }', ["B2"]),
+                ('tasks.withType<com.acme.Jar>().configureEach { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<org.gradle.api.tasks.bundling.Jar>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('tasks.withType<org.gradle.api.tasks.Copy>().configureEach { exclude("**/*.tmp") }', []),
+                ('tasks.withType< org.gradle.api.tasks.bundling.Jar >().configureEach { exclude("**/x") }', []),
+                ('tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('tasks.withType<Jar>().also { }.configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84984 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84674 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33584,13 +33584,9 @@ import java.util.stream.Stream;
 /**
  * Integrity check: finds the usual ways to turn a red gauntlet green without fixing anything.
  *
- * <p>If nobody reads the code, the gates must not be quietly bypassable. This scans tests,
- * production code, feature files and build scripts for skip/suppress/exclude tricks. A finding
- * can be accepted only by the human, in gauntlet/config/integrity-allowlist.txt:
- * <pre>
- *   &lt;path glob relative to the project root&gt; &lt;RULE-ID&gt;   # reason
- *   src/test/java/**&#47;LegacyReportIT.java T4               # needs a real Oracle, runs in CI only
- * </pre>
+ * <p>If nobody reads the code, the gates must not be quietly bypassable. This scans tests, production code, feature
+ * files and build scripts for skip/suppress/exclude tricks. A finding can be accepted only by the human, in
+ * gauntlet/config/integrity-allowlist.txt, a line {@code <path glob relative to the project root> <RULE-ID>  # reason}.
  * Usage: {@code java IntegrityCheck.java --root . [--features <dir>] [--allowlist <file>] [--encoding <charset>]
  * [--test-encoding <charset>] [--acceptance-encoding <charset>]}
  * --encoding is the charset of src/main/java (default UTF-8); src/test/java and src/acceptanceTest/java, compiled by
@@ -33598,8 +33594,8 @@ import java.util.stream.Stream;
  * valid text in its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist
  * are read as UTF-8, and a byte that is not UTF-8 never stops the scan there.
  *
- * <p>Before a rule looks at a Java source or a build script the file is read the way its compiler reads it
- * (see {@link Lexer}): comments are no code, a brace in a string is no brace.
+ * <p>Before a rule looks at a Java source or a build script the file is read as its compiler reads it ({@link Lexer}):
+ * comments are no code, a brace in a string is no brace.
  * Exit codes: 0 = clean, 1 = findings, 2 = usage or IO error.
  */
 public class IntegrityCheck {
@@ -33675,18 +33671,15 @@ public class IntegrityCheck {
     /** The Test tasks the gauntlet runs, risk ones too (5.2.2); testTask - a JVM test suite's. */
     static final Pattern GATE_TEST = Pattern.compile(
             "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
-    /**
-     * Test tasks by their type: withType(Test), withType<Test>(), withType(Test::class.java);
-     * in Kotlin also val test by tasks.getting(Test::class).
-     */
+    /** Test tasks by type: withType(Test), withType<Test>(), withType(Test::class.java), tasks.getting(Test::class). */
     static final Pattern TEST_TYPE = Pattern.compile("(?<![\\w$])(?:withType(?:<(?:[\\w$]+\\.)*Test>(?:\\(\\))?"
             + "|\\((?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?|\\.class)?\\))"
             + "|(?:getting|existing)\\((?:[\\w$]+\\.)*Test::class(?:\\.java)?(?:,[^()]*)?\\))$");
     /** The task behind a provider: tasks.named("test").get(). */
     static final Pattern PROVIDED = Pattern.compile("(?:\\?|!!)?\\.get\\(\\)$");
     /**
-     * Blocks whose bare calls still reach the Test task they sit in: test { filter { exclude 'x' } }, with empty
-     * parentheses too (doFirst() { }). Behind a receiver they configure the task it names: test.doFirst { }.
+     * Blocks whose bare calls still reach the Test task they sit in: test { filter { exclude 'x' } }, doFirst() { }
+     * too; behind a receiver they configure the task it names: test.doFirst { }.
      */
     static final String TEST_INNERS = "(?:filter|useJUnitPlatform|useJUnit|useTestNG|options|doFirst|doLast)(?:\\(\\))?";
     static final Pattern TEST_INNER = Pattern.compile(TEST_INNERS);
@@ -33718,9 +33711,9 @@ public class IntegrityCheck {
             + "|Engines|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests";
     /** 16.12-16.14: only a Test task has them, whatever withType names. */
     static final Pattern TEST_API = Pattern.compile("(?<![\\w$])use(?:JUnitPlatform|JUnit|TestNG)(?![\\w$])|" + TEST_FILTERS);
-    /** 17.2: a link that may replace the collection (with, let, run): any but these. */
-    static final Pattern LINK = Pattern.compile("\\.\\s*(?!(?:tasks|matching|withType|named|getByName"
-            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?![\\w$]))[\\w$]+");
+    /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
+    static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
+            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
     /** 16.3: withType(Test).named('x') - a direct choice. */
     static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)\\((['\"])([^'\"$\\\\]*)\\1\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
@@ -34030,9 +34023,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source the rules cannot read is finding E1. Text not valid in javac's charset is another text for javac:
-     * a UTF-16 test read as UTF-8 matches no rule. Where the charset decodes any byte, such a file turns into U+0000 -
-     * and javac skips it in a name.
+     * A Java source the rules cannot read is finding E1. Text not valid in javac's charset is another text for javac: a
+     * UTF-16 test read as UTF-8 matches no rule; where the charset decodes any byte, it holds U+0000, which javac skips
+     * in a name.
      */
     static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
         int line = undecodableLine(bytes, encoding);
@@ -34072,9 +34065,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * A file as the rules see it. {@code text} is the file the way its compiler reads it, {@code code} the same
-     * text with every comment blanked, {@code literal} the characters of its literals. Both keep the lines: an offset
-     * is a place in a line.
+     * A file as the rules see it: {@code text} as its compiler reads it, {@code code} the same with every comment
+     * blanked, {@code literal} the characters of its literals. Both keep the lines: an offset is a place in a line.
      */
     static final class Source {
         final String path;
@@ -34106,8 +34098,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * A rule is searched in the whole source - a statement or an annotation may be split over lines - and line
-         * by line in a feature or properties file. One finding per rule and line, in line order.
+         * A rule is searched in the whole source (a statement or an annotation may span lines), in a feature or
+         * properties file line by line; one finding per rule and line, in line order.
          */
         void scan(Kind kind, List<Finding> findings) {
             List<Finding> found = new ArrayList<>();
@@ -34150,10 +34142,10 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: called bare in
-         * a block that configures such tasks or on one (test.exclude, it.exclude there, test."exclude"(...)), and
-         * written, not only read. Not: jar { exclude }, a named argument, a dependency's exclude group:,
-         * sourceSets.main.java.exclude, test { jacoco { excludes = [...] } }, a string.
+         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: called bare in a
+         * block that configures such tasks or on one (test.exclude, it.exclude, test."exclude"(...)), and written, not
+         * only read. Not: jar { exclude }, a named argument, exclude group:, sourceSets.main.java.exclude, a jacoco
+         * excludes, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
@@ -34207,7 +34199,7 @@ public class IntegrityCheck {
 
         /**
          * True when the property that ends at {@code k} is written, not only read: assigned, added to ({@code <<}) or
-         * changed by a call (ASSIGNED, MUTATED); Groovy takes them from the next line too.
+         * changed by a call (ASSIGNED, MUTATED); Groovy also from the next line.
          */
         boolean written(int k) {
             k = skipBlanks(k);
@@ -34216,8 +34208,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The first offset from {@code k} on that is no white space (comments are blank already); a Groovy backslash at
-         * a line's end is white space too.
+         * The first offset from {@code k} on that is no white space (a blanked comment is, and a Groovy backslash
+         * ending a line).
          */
         int skipBlanks(int k) {
             while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
@@ -34247,7 +34239,7 @@ public class IntegrityCheck {
 
         /**
          * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. Inner blocks whose
-         * bare calls reach the task (filter, doFirst) are looked through, other blocks are not.
+         * bare calls reach the task (filter, doFirst) are looked through, no others.
          */
         Block testBlock(int brace) {
             Chosen chosen = chosen(brace);
@@ -34266,8 +34258,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the test selection at {@code at} (includeEngines, a filter pattern) sits in the block of a Test
-         * task the gauntlet does not run, named as such (namesOtherTest). Anything else is a finding.
+         * True when the test selection at {@code at} (includeEngines, a filter pattern) is in a Test task the gauntlet
+         * does not run, as namesOtherTest names it; anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
@@ -34307,8 +34299,8 @@ public class IntegrityCheck {
 
         /**
          * True when the condition at {@code control} chooses the testTask of the suites' block {@code several} a
-         * statement configures: its name - bare, behind the parameter, delegate, Groovy's implicit it, Kotlin's this;
-         * not Groovy's this, project.name, a string, a loop/catch name.
+         * statement configures, by its name - bare, behind the parameter, delegate, Groovy's implicit it, Kotlin's
+         * this; not Groovy's this, project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
@@ -34343,9 +34335,8 @@ public class IntegrityCheck {
             Matcher m = MATCHING.matcher(code);
             // 16.3, 16.15: matching in a predicate or in another link's block or argument chooses nothing
             int from = chainStart(owner);
-            String bare = bare(from, owner);
-            // 17.2: no narrowing or freeing past a link that may replace the collection
-            boolean kept = LINK.matcher(bare).results().allMatch(l -> opens(bare.substring(0, l.start())));
+            String bare = bare(from, owner), flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
+            boolean kept = KEPT.matcher(skeleton(flat)).matches(); // 17.2, 18.3: no narrowing or freeing else
             for (int at = from; kept && at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
                 found.add(literal.get(m.start()) || opens(bare.substring(0, m.start() - from)) ? null
                         : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
@@ -34361,7 +34352,6 @@ public class IntegrityCheck {
             Matcher how = CONFIGURER.matcher(chain);
             String head = how.find() ? chain.substring(0, how.start()) : chain;
             DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
-            String flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
             boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
                     .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
                     ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")))
@@ -34384,6 +34374,16 @@ public class IntegrityCheck {
             char[] c = code.substring(from, to).toCharArray();
             literal.get(from, to).stream().forEach(k -> c[k] = '_');
             return new String(c);
+        }
+
+        /** 18.3: the chain's top level, each ( ), [ ], { } and a type argument behind a name emptied: a<>(){}. */
+        static String skeleton(String s) {
+            for (String was = ""; !s.equals(was); ) {
+                was = s;
+                s = s.replaceAll("([(\\[{])(?:[^(){}\\[\\]]|\\(\\)|\\[]|\\{})*([)\\]}])", "$1$2")
+                        .replaceAll("(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>");
+            }
+            return s;
         }
 
         /** 16.15, 16.16: a bracket left open: what follows is in another link. */
@@ -34436,9 +34436,8 @@ public class IntegrityCheck {
 
         /**
          * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
-         * tasks.register('x', Test), tasks.named('x'), tasks.x, task x(type: Test), task('x', type: Test), Kotlin's val
-         * x by tasks.registering(Test::class), a bare task or suite this script declares, a suite's testTask other than
-         * test's.
+         * register('x', Test), named('x'), tasks.x, task x(type: Test) or task('x', type: Test), val x by
+         * tasks.registering(Test::class), a task or suite the script declares, a suite's testTask other than test's.
          */
         boolean namesOtherTest(String chain, int brace) {
             int start = chainStart(brace);
@@ -34492,9 +34491,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such:
-         * suites { x(JvmTestSuite) { } }, suites.named('x'),
-         * Kotlin's val x by registering(JvmTestSuite::class); not every suite, not one that is unknown.
+         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such: x(JvmTestSuite)
+         * { }, suites.named('x'), val x by registering(JvmTestSuite::class); not every suite, not an unknown one.
          */
         boolean otherSuite(int brace) {
             for (int b = brace; b >= 0; b = enclosingBrace(b)) {
@@ -34518,8 +34516,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The name a block in suites { } gives its suite - test, x(JvmTestSuite), register('x'),
-         * Kotlin's val x by registering(JvmTestSuite::class) - or null when it names none (named(unit), if (x)).
+         * The name a block in suites { } gives its suite - test, x(JvmTestSuite), register('x'), val x by
+         * registering(JvmTestSuite::class) - or null for none (named(unit), if (x)).
          */
         String suiteName(String chain, int brace) {
             Matcher call = TASK_CALL.matcher(chain);
@@ -34550,8 +34548,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the statement at this offset sits in a block that configures a packaging/doc task and switches off
-         * that task itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
+         * True when the statement here sits in a block that configures a packaging/doc task and switches off that task
+         * itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
          */
         boolean switchesOffOwnTask(int at) {
             int brace = enclosingBrace(at);
@@ -34606,8 +34604,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The block this brace opens, when the chain right in front of it names packaging/doc tasks: jar,
-         * tasks.named("jar"), tasks.withType(Jar). A name only mentioned (project.hasProperty('jar')) opens none.
+         * The block this brace opens, when the chain in front names packaging/doc tasks: jar, tasks.named("jar"),
+         * tasks.withType(Jar); a name only mentioned (project.hasProperty('jar')) opens none.
          */
         Block taskBlock(int brace) {
             return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
@@ -34631,8 +34629,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * Where the call chain that ends at {@code end} starts: names joined by dots, each with its arguments and
-         * blocks. A chain that hangs on something else (a string, a bracket, .@) starts at that joint.
+         * Where the chain ending at {@code end} starts: dotted names with their arguments and blocks; a chain hanging
+         * on something else (a string, a bracket, .@) starts at that joint.
          */
         int chainStart(int end) {
             int k = end;
@@ -34729,8 +34727,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * True when the call chain names gate Test tasks: by type (tasks.withType(Test)), by name (tasks.named("test")) or
-     * by accessor (test, tasks.test), the provider of one (tasks.named("test").get()) too.
+     * True when the chain names gate Test tasks by type (withType(Test)), name (named("test")), accessor (test,
+     * tasks.test) or provider (named("test").get()).
      */
     static boolean namesGateTest(String chain, Pattern accessor) {
         chain = PROVIDED.matcher(chain).replaceFirst("");
@@ -34757,9 +34755,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source line as javac reads it (JLS 3.3, 3.8). Unicode escapes are resolved first, and a character
-     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count inside one:
-     * {@code @Dis&#92;u0061bled} and {@code @Dis<U+00AD>abled} both compile as {@code @Disabled}.
+     * A Java source line as javac reads it (JLS 3.3, 3.8): Unicode escapes are resolved first, and a character
+     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count in one: @Dis&#92;u0061bled
+     * and @Dis<U+00AD>abled compile as @Disabled.
      */
     static String asJavacReads(String line) {
         StringBuilder unescaped = new StringBuilder(line.length());
@@ -34798,13 +34796,12 @@ public class IntegrityCheck {
     }
 
     /**
-     * Reads a source the way its compiler does, as far as the rules need it (Source); a template's ${...} is code
-     * again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only, a Groovy / starts a slashy string only
-     * where a regular expression may follow, $/.../$ is a string, a text block or raw string ends at its own three
-     * quotes.
+     * Reads a source as its compiler does, as far as the rules need it (Source); a template's ${...} is code again.
+     * Block comments nest in Kotlin only, a Groovy / starts a slashy string only where a regular expression may follow,
+     * $/.../$ is a string, a text block or raw string ends at its own three quotes.
      */
     static final class Lexer {
-        /** After a Groovy keyword a slash starts a string; after a name, a literal or this/null/true/false it divides. */
+        /** After a Groovy keyword a slash starts a string; after a name, literal or this/null/true/false it divides. */
         static final Set<String> GROOVY_KEYWORDS = Set.of("as", "def", "in", "trait", "threadsafe", "var", "boolean",
                 "char", "byte", "short", "int", "long", "float", "double", "abstract", "assert", "break", "case", "catch",
                 "class", "const", "continue", "default", "do", "else", "enum", "extends", "final", "finally", "for", "if",
@@ -34846,7 +34843,7 @@ public class IntegrityCheck {
             }
         }
 
-        /** "#!" lines at the very start of a script are a comment (Groovy: after blanks too, and line after line). */
+        /** "#!" lines at a script's very start are a comment (Groovy: after blanks too, line after line). */
         void scriptHeader() {
             int start = 0;
             while (lang == Lang.GROOVY && (at(start) == ' ' || at(start) == '\t')) {
@@ -35023,8 +35020,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The code of a template that starts behind "${": the string so far is literal, the code is not. Returns
-         * its closing brace, where the string goes on.
+         * The code of a template behind "${" - the string so far is literal, the code is not; returns the closing
+         * brace, where the string goes on.
          */
         int template(int from, int codeStart) {
             literal.set(from, codeStart);
@@ -35064,8 +35061,7 @@ public class IntegrityCheck {
 
         /**
          * Groovy $/.../$. "$/" and "$$" are escapes - or a lone dollar and what follows it - so every reading is
-         * followed and the longest literal wins, as in the lexer; a $name or ${ that is reached first makes it a
-         * GString.
+         * followed and the longest literal wins, as in the lexer; a $name or ${ reached first makes it a GString.
          */
         boolean dollarSlashy() {
             int end = -1;
@@ -35184,9 +35180,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z]
-     * and digits) is the rule id and all before it the glob, so a path may hold spaces; else the first two tokens.
-     * Null with fewer than two tokens.
+     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z],
+     * digits) is the rule id, all before it the glob, so a path may hold spaces; else the first two tokens; null with
+     * fewer.
      */
     static String[] allowEntry(String line) {
         String[] parts = line.split("\\s+");

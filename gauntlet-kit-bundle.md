@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84937 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -34392,7 +34392,7 @@ public class IntegrityCheck {
             for (String was = ""; !s.equals(was); ) {
                 was = s;
                 s = s.replaceAll("([(\\[{])(?:[^(){}\\[\\]]|\\(\\)|\\[]|\\{})*([)\\]}])", "$1$2")
-                        .replaceAll("(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>");
+                        .replaceAll("(?U)(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>"); // 19.3: Unicode
             }
             return s;
         }

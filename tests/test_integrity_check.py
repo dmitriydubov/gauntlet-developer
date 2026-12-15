@@ -807,6 +807,26 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r9_a_type_argument_behind_a_name_outside_ascii_folds(self):
+        # contract 19.3 (Carbon, round 6, thread 4934981558): skeleton() folded a type argument only behind an ASCII
+        # name ((?<=[\\w$]) without (?U)), so withType<МойТест<String>>() left an unfolded <String>, KEPT failed and the
+        # canonical narrowing was lost - B2 on ac4b44f, none on edafee0 and 6ed2346. The name class is now as
+        # isNameChar(): letters and digits of Unicode, _ and $; the ASCII controls stay as they were
+        for line, rules in (
+                ('abstract class МойТест<T> : Test()\ntasks.register<МойТест<String>>("integrationTest")\n'
+                 'tasks.withType<МойТест<String>>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('class МойТип<T>\nfun <T : Task, U> TaskCollection<T>.tap() = this\n'
+                 'tasks.withType<Jar>().tap<Jar, МойТип<String>>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('abstract class MyTest<T> : Test()\ntasks.register<MyTest<String>>("integrationTest")\n'
+                 'tasks.withType<MyTest<String>>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('class MyType<T>\nfun <T : Task, U> TaskCollection<T>.tap() = this\n'
+                 'tasks.withType<Jar>().tap<Jar, MyType<String>>().configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

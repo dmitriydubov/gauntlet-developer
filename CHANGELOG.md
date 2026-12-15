@@ -6,7 +6,7 @@
 ## Ревизия 5.2.2 — 2026-12-13
 
 Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 6; решения владельца и координатора — раздел 13,
-правки по ревью PR #39 — разделы 14–17): ложные успехи
+правки по ревью PR #39 — разделы 14–18): ложные успехи
 гейтов 5.1–5.2.1 и находки раскатки 5.2.1 (ревью Codex Astra на rvl-online#359 и medius#89, бот на
 medsi-integration#27).
 
@@ -383,6 +383,48 @@ medsi-integration#27).
   параметра блока и предикаты `matching { x -> … }` и `matching { return … }` — канонические, как прежде. `canon_ic.py`
   на голове — регрессий 0.
 
+### Правки по пятому раунду ревью PR #39 (контракт, раздел 18)
+
+Ревью Carbon к `6ed2346`: три регрессии к 5.2.1; координатор воспроизвёл все три на `edafee0`, `53643aa`, `06ba805` и
+`6ed2346` и прогнал входы через Gradle 8.14.3; четвёртую, типизированный `named` после `withType`, Carbon отбросил как
+вне рамок раунда — она в п. 18.4. У трёх находок один корень: разбор цепочки не до конца, а 17.2 искал «плохое» звено по
+шаблону, и каждое незнакомое звено проходило. Пункт 18.3 меняет умолчание. Старые пробелы, которые одинаково плохо
+ловятся на `edafee0`, `06ba805` и `6ed2346`, — в план 5.3 (#37, 2.1; контракт, 18.6).
+
+- **18.1 и 18.3. Цепочка сохраняет сужение, только если разбор узнал каждое звено (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/README.md`, `gauntlet/REFERENCE.md`; Carbon, находки 1 и 3).** Было (регрессия к 5.2.1 в коде 17.2): шаблон
+  `LINK` искал звено вне списка как `.имя` из букв ASCII и пропускал всё, чего не знал: `.tasks { }` посреди цепочки,
+  вызов `( … )` сразу после блока, имя не из ASCII (`.выбрать { }`) —
+  `tasks.matching { it.name == "jar" }.tasks { tasks.withType<Test>() }.configureEach { isEnabled = false }` выключает
+  `test` (на `edafee0` B1, с `53643aa` по `6ed2346` — нет); а точки в аргументе типа Kotlin с пакетом он принимал за
+  звенья: `withType<org.gradle.api.tasks.bundling.Jar>()` с `exclude` — ложный B2, каноническое
+  `withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "integrationTest" }` перестало сужать. Стало: в
+  сомнении строже — шаблон `LINK` заменён списком. Скелет цепочки (замаскированный текст без пробелов, каждая группа
+  `( … )`, `[ … ]`, `{ … }` и аргумент типа за именем — пустая пара) должен быть `tasks` или `project.tasks` и звенья
+  17.2, каждое `.имя` или `?.имя` и по порядку `<>`, `()`, `{}`; иначе коллекция неизвестна. Аргумент типа за именем
+  звена — часть этого звена (18.1); `<` и `>` внутри `( … )` и `{ … }` — операторы. Перебор `link_ic.py` — `keep` без
+  расхождений, в `replace` пропущены только получатели, которых цепочка не читает (кавычки, обратные кавычки, индекс,
+  инфиксный вызов — 18.6); `typearg_ic.py` — ни одного расхождения, которого нет на `06ba805` (на `6ed2346` — 44).
+- **18.2. Литерал в условии `if` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`;
+  Carbon, находка 2).** Было (дефект 17.7): `->` и `return` искались в незамаскированном условии и `return` без левой
+  границы слова, и литерал канонического условия выключал сужение: `if (it.name == 'return-test')` и `'autoreturn'` с
+  `include` — B2, `if (it.name == 'generate_return')` с `enabled = false` — B1 (на `06ba805` — без нарушения). Стало:
+  условие проверяется в замаскированном тексте, `return` — только целым словом; формы 17.7 — как были. Перебор
+  `lit_ic.py` — 746 форм, расхождений 0 (на `6ed2346` — 42).
+- **18.4. Типизированный `named` после `withType` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; проверка координатора).** Было (регрессия к 5.2.1 с `53643aa`): прямой выбор 16.3 принимал
+  `named('x')` и `getByName('x')` только без типа, и
+  `tasks.withType(Test).named('integrationTest', Test).configure { exclude … }` и Kotlin
+  `named<Test>("integrationTest")` давали ложный B2. Стало: тип — аргументом типа (с пакетом тоже) или вторым аргументом
+  (`Test`, `Test.class`, `Test::class.java`, `Test::class`; `Test.class` — по проверке координатора к `3c93984`); те же
+  формы с `'test'` — B2.
+
+Приёмка на голове: `ic_probe32.py` — 1a–1c, 2a–2c, 4a, 4b без нарушения, 3a–3c — B1, B1, B2, контроли как на `6ed2346`;
+`ic_probe26.py`–`ic_probe31.py` — как на `6ed2346`; `names_ic.py`, `fmt_ic.py`, `param_ic.py`, `canon_ic.py`,
+`twin_ic.py` — 0; `gen_ic.py` против `edafee0` — мягче 43, необъяснённых 0; `gen_ic.py` от `6ed2346` к голове — смен
+вердикта нет в обе стороны. `IntegrityCheck.java` — 84 923 байта: место дали замена `LINK` и сжатие 26 javadoc без потери
+смысла.
+
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
@@ -390,8 +432,8 @@ medsi-integration#27).
 | `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
 | `.github/workflows/gauntlet.yml` | 54046 | 56349 |
 | `gauntlet/INSTALL.md` | 42197 | 44980 |
-| `gauntlet/README.md` | 221946 | 228752 |
-| `gauntlet/REFERENCE.md` | 85765 | 94909 |
+| `gauntlet/README.md` | 221946 | 229585 |
+| `gauntlet/REFERENCE.md` | 85765 | 95742 |
 | `gauntlet/gauntlet.gradle` | 25243 | 26396 |
 | `gauntlet/gradle/risks.gradle` | 26333 | 29968 |
 | `gauntlet/hooks/selftest.py` | 304504 | 306608 |
@@ -400,7 +442,7 @@ medsi-integration#27).
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 15610 |
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23777 |
-| `gauntlet/tools/IntegrityCheck.java` | 80959 | 84914 |
+| `gauntlet/tools/IntegrityCheck.java` | 80959 | 84923 |
 | `gauntlet/tools/ci_status.py` | 24334 | 47784 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35969 |
 | `gauntlet/tools/risk_map.py` | 165310 | 178053 |

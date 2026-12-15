@@ -717,10 +717,12 @@ class Rules(IntegrityCase):
         # contract 18.4 (the coordinator, round 5; Carbon left it out of the round): DIRECT of 16.3 took named('x') and
         # getByName('x') without a type only, so withType(Test).named('integrationTest', Test) and Kotlin
         # named<Test>("integrationTest") were a false B2 from 53643aa on (none on edafee0). The type is taken as a
-        # type argument (a package too) and as a second argument (Test, Test::class.java, Test::class)
+        # type argument (a package too) and as a second argument (Test, Test.class, Test::class.java, Test::class)
         for line, rules in (
                 ("tasks.withType(Test).named('integrationTest', Test).configure { exclude '**/x' }", []),
-                ("tasks.withType(Test).named('test', Test).configure { exclude '**/x' }", ["B2"])):
+                ("tasks.withType(Test).named('integrationTest', Test.class).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('test', Test).configure { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).named('test', Test.class).configure { exclude '**/x' }", ["B2"])):
             with self.subTest(line):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)

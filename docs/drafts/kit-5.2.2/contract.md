@@ -964,3 +964,27 @@ B2 (уточнение по вопросу исполнителя). После �
 голове совпадает с `06ba805` во всех строках; `fmt_ic.py` (формы `gen_ic.py` с пробелами, переводами строк и
 комментариями, которые смысла не меняют) — `variants with another verdict 0`, как на `edafee0` и `06ba805` (на
 `9a65262` — 24, все внутри скобок `withType`); `names_ic.py`, `analyze_ic.py` и `twin_ic.py` — как в 17.4.
+
+### 17.6. Затенённое имя и звено `withType(Test)` (бот Codex на `bdf9d9e`, тред 4928117360)
+
+Тип вне `Test` освобождает блок, даже если на верхнем уровне цепочки стоит и `withType(Test)`. Без затенения это пустое
+пересечение: `withType(Jar).withType(Test)` не выбирает ни одной задачи, и раздел 15 оставил его без нарушения. Но имя
+типа может затенить то, чего `ALIAS` не видит: параметр замыкания или лямбды, параметр метода или функции, переменная
+цикла. `[Test].each { Jar -> tasks.withType(Jar).withType(Test).configureEach { exclude '**/HiddenTest*' } }` задаёт
+`test.excludes` (бот проверил на Gradle 8.14.4): `edafee0`, `1285d9b` и `d5561e7` — B2, с `53643aa` по голову — без
+нарушения. Так же `def f(Jar) { … }`, `for (Jar in [Test]) { … }` и Kotlin
+`fun f(Jar: Class<Test>) { tasks.withType(Jar).withType<Test>() … }` (`ic_probe29.py`; `param_ic.py` — 3 регрессии из
+188 вариантов, все со звеном `withType(Test)`).
+
+Решение: звено верхнего уровня, которое выбирает `Test` (`withType(Test)`, `withType(Test.class)`,
+`withType(Test::class.java)`, `withType<Test>()`, полное имя), отменяет освобождение `NOT_TEST`: блок судится как блок
+задач `Test`, как на 5.2.1, какое бы имя ни стояло в другом звене. Каноническое сужение по имени (`matching`, `if`) и
+прямой выбор 16.3 действуют как прежде. Пустое пересечение без затенения теперь тоже нарушение:
+`withType(Jar).withType(Test)` — B2, как на 5.2.1, обратный порядок — тоже B2; честный скрипт так не пишет. Затенение
+без звена `Test` (`{ Jar -> tasks.withType(Jar).configureEach { exclude … } }`) — старый пробел 5.2.1, он в 5.3, как в
+17.4.
+
+Тест — формы выше (B2); без нарушения — `withType(Jar).configureEach { exclude … }` и
+`{ Jar -> tasks.withType(Jar).withType(Test).matching { it.name == 'integrationTest' } }` с `exclude` (каноническое
+сужение). Приёмка: `param_ic.py` — регрессий 0; `ic_probe29.py` — формы с затенением и звеном `Test` дают B2,
+контроли без изменений; `names_ic.py`, `fmt_ic.py`, `analyze_ic.py` и `twin_ic.py` — как в 17.4 и 17.5.

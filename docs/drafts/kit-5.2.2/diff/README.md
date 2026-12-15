@@ -151,3 +151,50 @@ false` в блоке `matching { it.name == 'jar' }`, `withType(Jar)`, `named('j
 `excludes`, `includes`, шаблоны фильтра, движки и теги JUnit Platform (после фазы конфигурации, `gradle help
 --offline`). Нужен `gradle` на PATH. На Gradle 8.14.3: форма бота 17.6 задаёт `test.excludes=[**/HiddenTest*]`; форма
 17.7, `.with` (2a) и Kotlin `.run` (2d) дают `test.enabled=false`; `withType(Jar)` с `exclude` задачу `test` не трогает.
+`ic_probe32.py <worktree>` — примеры Carbon пятого раунда (раздел 18): Kotlin `withType<пакет.Тип>()` (1a–1c), литерал
+с `return` в условии `if` (2a–2c), звенья `.tasks { }`, `operator fun invoke` и `.выбрать { }` (3a–3c),
+типизированный `named` после `withType` (4a, 4b), два контроля.
+
+| Случай | `edafee0` | `53643aa` | `06ba805` | `6ed2346` | Gradle 8.14.3 |
+|---|---|---|---|---|---|
+| 1a, 1b `withType<org.gradle…Jar>()`, `<…Copy>()` с `exclude` | OK | OK | OK | B2 | `test.excludes=[]` |
+| 1c `withType<…testing.Test>().matching { it.name == "integrationTest" }` | B2 | OK | OK | B2 | `excludes` только у `integrationTest` |
+| 2a, 2b `if (it.name == 'return-test')`, `'autoreturn'` с `include` | OK | OK | OK | B2 | `test.includes=[]` |
+| 2c `if (it.name == 'generate_return') { enabled = false }` | B1 | OK | OK | B1 | `test` включена |
+| 3a, 3b `.tasks { }`, `({ … })` с `isEnabled = false` | B1 | OK | OK | OK | `test.enabled=false` |
+| 3c `.выбрать { }` с `includeEngines` | B2 | OK | OK | OK | у `test` движок `junit-vintage` |
+| 4a, 4b `withType(Test).named('integrationTest', Test)`, `named<Test>(…)` | OK | B2 | B2 | B2 | `excludes` только у `integrationTest` |
+| контроль `withType(Test).named('integrationTest').configure` | OK | B2 | OK | OK | — |
+| контроль Kotlin `withType<Jar>()` с `exclude` | OK | OK | OK | OK | — |
+
+Простой `tasks.named('integrationTest', Test)`, `named<Test>("integrationTest")` и `named("integrationTest",
+Test::class.java)` без `withType` — без нарушения на всех ревизиях.
+
+Три перебора по классам пятого раунда. Каждый принимает любое число worktree и печатает расхождения с ожидаемым
+вердиктом для каждой ревизии.
+- `lit_ic.py` — литерал канонического условия (`if`, `matching`, прямой выбор 16.3) с `return`, `->`, скобками, кодом,
+  знаками комментария, кириллицей и пробелом. Вердикт должен совпасть с вердиктом имени `jar`. Для B1 имена — только
+  безвредные (`generate_return`, `javadoc_return`): `enabled = false` щадит лишь задачи из `HARMLESS_NAMES`. Формы
+  `strict` (литерал в теле блока, условие с `||`) должны остаться нарушением при любом литерале.
+- `typearg_ic.py` — тип простым именем, с пакетом и с пробелами внутри `<…>`, в `withType`, `named` и `.matching`.
+  Вердикт полного имени должен совпасть с вердиктом простого; чужой пакет (`com.acme.Jar`) — нарушение, кроме
+  канонического выбора `integrationTest`.
+- `link_ic.py` — пять селекторов (`matching { it.name == 'jar' }`, `withType(Jar)`, полное имя, предикат с `<` и `>`)
+  и звенья, которые подменяют коллекцию (`.with`, `.identity`, `.tasks`, `.call`, `( … )`, имя в кавычках, `.выбрать`,
+  `.inject`, Kotlin `.let`, `.run`, обратные кавычки, `[0]`, инфиксный вызов). `replace` должен дать B1 или B2,
+  `keep` (те же селекторы через звенья 17.2) — без нарушения.
+
+На `edafee0`, `06ba805` и `6ed2346`:
+- `lit_ic.py` (746 форм): на голове 42 расхождения, все в условии `if`: 30 — B2 при именах с `return` или `->`, 12 —
+  B1 при безвредных именах с `return` на конце. На `06ba805` и `edafee0` — 0; формы `strict` на `edafee0` мягче в 54
+  случаях, это старый пробел `tap`, закрытый в 5.2.2.
+- `typearg_ic.py` (248 форм): на голове 44 расхождения, которых нет на `06ba805`, — Kotlin с пакетом в `<…>`. Есть на
+  всех ревизиях: `named<org.gradle…Test>("test")` и `named<com.acme.Test>("test")` с `exclude` — ложный успех,
+  `withType<org.gradle…Jar>()` с `isEnabled = false` — ложный B1 (`TASK_CALL` читает тип без пакета), Groovy
+  `tasks.<com.acme.Jar>withType(…)` — ложный успех.
+- `link_ic.py` (378 форм): на голове пропущены 12 форм `replace`, которые `edafee0` ловил: `.tasks { }`, `( … )`,
+  `.выбрать { }` после `matching { it.name == 'jar' }` с `enabled = false` или `includeEngines`. Ещё 4 формы `keep`
+  с `withType<org.gradle…Jar>()` дают ложный B2. На всех ревизиях пропущены `exclude` и `include` за получателем,
+  которого цепочка не читает: кавычки, обратные кавычки, инфиксный вызов, индекс, а также `.tasks`, `( … )` и
+  `.выбрать` после `withType(Jar)`. Звенья `.with`, `.identity`, `.call`, `.inject`, `.let`, `.run`, `?.` голова ловит
+  (17.2); `06ba805` их пропускал.

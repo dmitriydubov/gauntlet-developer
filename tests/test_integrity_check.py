@@ -502,6 +502,25 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_a_type_outside_test_frees_no_filter_of_test_alone_in_any_spelling(self):
+        # contract 16.17 (Codex on 79b766f, thread 4923547698): options."includeEngines" = [...] in withType(Jar) -
+        # B2 on edafee0, none from 53643aa on: B2 fires on a quoted name, TEST_API skipped the literal and the type
+        # outside Test freed the block. A match of B2 on the family of Test filters is freed by no such type, in any
+        # spelling; the paths of include/exclude keep the exception, and so does a Test task outside the gate
+        for line, rules in (
+                ("[Test].each { Jar -> tasks.withType(Jar).configureEach { "
+                 "options.\"includeEngines\" = ['junit-vintage'] as Set } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options.\"includeEngines\" = ['x'] as Set }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options.\"setIncludeEngines\"(['x'] as Set) }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { filter.\"includeTest\"('a.B', 'm') }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { filter.\"excludePatterns\" = ['*Fast*'] as Set }", ["B2"]),
+                ("tasks.withType(Jar) { description = 'includes engines' }", []),
+                ("tasks.withType(Jar) { exclude '**/x' }", []),
+                ("tasks.register('smokeTest', Test) { options.\"includeEngines\" = ['x'] as Set }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

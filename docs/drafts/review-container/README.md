@@ -65,6 +65,10 @@ REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy -c
   контейнера даёт права root на Mac.
 - agy хранит вход в Secret Service. `entrypoint.sh` поднимает сессионный D-Bus и gnome-keyring с хранилищем в открытом
   формате, как `agy-unlock-keyring` прежней VM; файл лежит в томе с правами `0600`.
+- Настройки agy (`~/.gemini/antigravity-cli/settings.json`) `entrypoint.sh` сливает при каждом входе, как генератор
+  прежней VM: `toolPermission: always-proceed`, `enableTerminalSandbox: false`, `agentMode: accept-edits` — agy не
+  спрашивает разрешения на команды, изоляция — сам контейнер; запрещены `git push`, `gh pr merge` и `gh pr review`.
+  Песочница терминала agy в Docker не поднимается: ей нужны непривилегированные пространства имён.
 - Gradle скачивается с проверкой sha256 из gradle.org/release-checksums.
 - Тома: `gauntlet-review-gemini` (agy), `gauntlet-review-keyrings`, `gauntlet-review-gradle` (кэш),
   `gauntlet-review-gh`. Рабочие копии и `/tmp` живут в контейнере и исчезают с ним.

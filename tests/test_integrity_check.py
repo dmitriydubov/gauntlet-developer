@@ -437,6 +437,28 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_every_name_of_the_filters_of_test_alone_makes_a_block_configure_test_tasks(self):
+        # contract 16.14 (Codex on cb3a561, thread 4922684312, and the coordinator's sweep names_ic.py): a setter
+        # (options.setIncludeEngines), includeTest/excludeTest and include/excludePatterns in withType(Jar) - B2 on
+        # edafee0, none on cb3a561. Every name of the B2 family, with set or without, makes the block one of Test
+        # tasks; plain include/exclude (a copy has them) and setIncludes do not, a Test task outside the gate keeps its
+        # exception
+        bodies = ["filter { includeTest 'a.B', 'm' }", "filter { excludeTest 'a.B', 'm' }",
+                  "filter.includePatterns = ['*Fast*'] as Set", "filter.excludePatterns = ['*Fast*'] as Set"]
+        bodies += ["options.set%s%s(['x'] as Set)" % (verb, suffix)
+                   for suffix in ("Tags", "Engines", "Categories", "Groups") for verb in ("Include", "Exclude")]
+        cases = [("test { useJUnitPlatform() }\n[Test].each { Jar -> tasks.withType(Jar).configureEach { "
+                  "options.setIncludeEngines(['junit-vintage'] as Set) } }", ["B2"])]
+        cases += [("tasks.withType(Jar).configureEach { " + body + " }", ["B2"]) for body in bodies]
+        cases += [("tasks.register('smokeTest', Test) { options.setIncludeEngines(['junit-vintage'] as Set) }", []),
+                  ("tasks.withType(JavaCompile) { options.setEncoding('UTF-8') }", []),
+                  ("tasks.withType(Copy) { exclude '**/x' }", []),
+                  ("tasks.withType(Jar) { setIncludes(['**/x']) }", [])]
+        for line, rules in cases:
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

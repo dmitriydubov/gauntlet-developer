@@ -484,6 +484,24 @@ class Rules(IntegrityCase):
             self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
             self.assertEqual(self.rules(), ["B1"])
 
+    def test_5_2_2_r6_a_known_type_frees_a_block_only_as_a_link_of_the_top_level(self):
+        # contract 16.16 (Codex on b411d9d, thread 4923245231): withType(Jar) in the argument of a helper freed the
+        # block tasks.withType(selectType(tasks.withType(Jar))).withType(Test) - B2 on edafee0 and d5561e7, none on
+        # 53643aa and b411d9d. Only a withType of the chain's top level frees it, as a matching narrows only there
+        # (16.15)
+        helper = "def selectType(ignored) { Test }\ntasks.withType(selectType(tasks.withType(Jar))).withType(Test)"
+        exclude = ".configureEach { exclude '**/x' }"
+        for line, rules in (
+                (helper + ".configureEach { exclude '**/HiddenTest*' }", ["B2"]),
+                (helper + ".configureEach { include '**/Fast*' }", ["B2"]),
+                ("tasks.withType(Jar)" + exclude, []),
+                ("tasks.withType(Jar).matching { it.name == 'jar' }" + exclude, []),
+                ("project.tasks.withType(Copy)" + exclude, []),
+                ("tasks.withType(Jar).withType(Test)" + exclude, [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

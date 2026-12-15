@@ -8,6 +8,8 @@ import unittest
 
 import kit
 
+FEATURES = "src/acceptanceTest/resources/features"
+
 
 @unittest.skipIf(os.environ.get("GAUNTLET_SKIP_SELFTEST"), "skipped by --fast")
 class HooksSelftest(unittest.TestCase):
@@ -74,3 +76,45 @@ class SelftestOfABrokenGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkflowPathsOfADirectory(unittest.TestCase):
+    """5.2.2, contract section 9 (rollout: 2 FAIL in rvl-online, 1 in medsi-integration): a `paths:` filter of the
+    installed CI workflow lists every input the Stop hook watches after the '!' patterns. A GitHub filter matches files,
+    so an input directory - acceptance.features - is listed as `<dir>/**`: its bare name matches no file inside it."""
+
+    def selftest_of(self, paths):
+        """workflow_paths_tests of the kit's selftest on a project whose gauntlet.yml filters by these paths."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet", "hooks"), os.path.join(tmp, "gauntlet", "hooks"))
+        shutil.copytree(os.path.join(kit.kit(), "gauntlet", "config"), os.path.join(tmp, "gauntlet", "config"))
+        os.makedirs(os.path.join(tmp, FEATURES))
+        items = "".join(f"      - '{p}'\n" for p in paths)
+        kit.write(os.path.join(tmp, ".github", "workflows", "gauntlet.yml"),
+                  f"name: gauntlet\non:\n  pull_request:\n    paths:\n{items}  workflow_dispatch:\n")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("selftest_of_a_project",
+                                                      os.path.join(tmp, "gauntlet", "hooks", "selftest.py"))
+        module = importlib.util.module_from_spec(spec)
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            spec.loader.exec_module(module)
+            module.workflow_paths_tests()
+        finally:
+            sys.dont_write_bytecode = saved
+        return [f for f in module.failures if f.startswith("CI paths")]
+
+    def test_a_directory_input_is_listed_with_its_files(self):
+        self.assertEqual(self.selftest_of(["**", "!docs/**", f"{FEATURES}/**", "risk-waivers.txt"]), [])
+
+    def test_the_bare_name_of_a_directory_input_fails_with_the_pattern_to_write(self):
+        failures = self.selftest_of(["**", "!docs/**", FEATURES, "risk-waivers.txt"])
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(f"CI paths list {FEATURES}/** after the '!' patterns", failures[0])
+        self.assertIn(f"{FEATURES}/** (a directory: its bare name matches no file in it)", failures[0])
+
+    def test_a_file_input_is_listed_as_it_is(self):
+        failures = self.selftest_of(["**", "!docs/**", f"{FEATURES}/**"])
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("CI paths list risk-waivers.txt after the '!' patterns", failures[0])

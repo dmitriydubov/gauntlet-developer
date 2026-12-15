@@ -111,7 +111,7 @@ class Origin:
         git(self.work, "push", "-q", self.bare, f"HEAD:refs/pull/{number}/head")
         return number, shas
 
-    def run(self, number, head_sha, base="main", report=False):
+    def run(self, number, head_sha, base="main", report=False, run_id=""):
         """The step in a fresh clone of the default branch: what actions/checkout leaves with fetch-depth: 0, no ref.
         With report, a stand-in gh records how the step creates the check run (r.reported: its arguments)."""
         root = tempfile.mkdtemp(dir=self.tmp)
@@ -121,7 +121,8 @@ class Origin:
         summary = os.path.join(root, "summary.md")
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(PR_NUMBER=str(number), BASE_BRANCH=base, DEFAULT_BRANCH="main", HEAD_SHA=head_sha, FETCH_TOKEN="",
-                   GITHUB_STEP_SUMMARY=summary, RUNNER_TEMP=root, REPORT_TOKEN="", GITHUB_REPOSITORY="owner/repo")
+                   GITHUB_STEP_SUMMARY=summary, RUNNER_TEMP=root, REPORT_TOKEN="", GITHUB_REPOSITORY="owner/repo",
+                   RUN_ID=run_id)
         calls = os.path.join(root, "gh-calls")
         if report:
             stub = os.path.join(root, "bin")
@@ -409,6 +410,19 @@ class KitCheck(unittest.TestCase):
         self.assert_reported(r, "failure", shas[-1], name="gauntlet kit unchanged (release)")
         self.assertNotIn("name=gauntlet kit unchanged", r.reported)
 
+    def test_5_2_2_the_check_run_carries_the_mark_of_its_run_in_external_id(self):
+        # 5.2.2, contract section 4: GitHub keeps external_id of a check run the workflow token creates (it drops a
+        # details_url and files the check in the first check suite of the commit) - ci_status.py ties the check to
+        # this run and this PR by it
+        number, shas = self.origin.pull_request(edit("src/main/java/B.java", "class B { int y; }\n"))
+        r = self.origin.run(number, shas[-1], report=True, run_id="49119326769")
+        self.assertEqual(r.code, 0, r)
+        self.assert_reported(r, "success", shas[-1])
+        self.assertIn(f"external_id=gauntlet-kit #{number} main (49119326769)", r.reported)
+        self.assertFalse([a for a in r.reported if a.startswith("details_url=")], r.reported)
+        r = self.origin.run(number, shas[-1], base="notes", report=True, run_id="7")
+        self.assertIn(f"external_id=gauntlet-kit #{number} notes (7)", r.reported)
+
     def test_without_a_token_the_check_run_is_not_created_and_the_job_still_judges(self):
         number, shas = self.origin.pull_request(edit("gauntlet/config/gauntlet.properties", "crap.threshold=98\n"))
         r = self.origin.run(number, shas[-1])
@@ -460,6 +474,12 @@ class WorkflowText(unittest.TestCase):
         self.assertRegex(self.text, r"\n    name: kit files +#")      # the required check is the check run it creates
         self.assertIn('-f name="$check" -f head_sha="$sha"', self.script)
         self.assertIn('check="gauntlet kit unchanged"', self.script)
+
+    def test_5_2_2_run_name_marks_the_pull_request_its_base_and_the_run(self):
+        # quoted: a plain YAML scalar cannot hold ": " (the bench, a workflow file error on push)
+        self.assertIn("\nrun-name: \"${{ format('#{0} {1} ({2}): {3}', github.event.pull_request.number, "
+                      "github.event.pull_request.base.ref, github.run_id, github.event.pull_request.title) }}\"\n",
+                      self.text)
 
     def test_edited_without_base_change_skips_the_job(self):
         # 5.2.1, contract section 4: editing PR title/body must not consume a runner minute;

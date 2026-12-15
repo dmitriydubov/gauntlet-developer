@@ -51,6 +51,19 @@ def green_gradlew(prefix=":"):
     return "\n".join(lines)
 
 
+# The tasks of gauntletFast that enter Gradle's graph only through another: left out with it, Gradle drops them too
+ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
+
+
+def graph_gradlew():
+    """green_gradlew, and a task that enters the graph only through one left out with -x is dropped as Gradle drops it
+    (5.2.2: green_gradlew printed it, and no test saw that a pending spec left riskTest out)."""
+    lines = green_gradlew().split("\n")
+    at = lines.index('for a in "$@"; do [ "$prev" != -x ] || excluded[$a]=1; prev=$a; done') + 1
+    return "\n".join(lines[:at] + [f'[ -z "${{excluded[{via}]}}" ] || excluded[{name}]=1'
+                                   for name, via in ONLY_THROUGH] + lines[at:])
+
+
 def load_guard():
     """guard.py of the unpacked kit as a module (no bytecode is left behind in the kit)."""
     spec = importlib.util.spec_from_file_location("gauntlet_guard_under_test",
@@ -210,6 +223,21 @@ class GreenExitWithoutTheGates(HookCase):
         self.assertIn("-x riskAcceptanceTest -x riskCoverage -x riskCensus", kit.read(p.path("gradle-calls")))
         self.assertIn("Acceptance tests were left out, and the risk census with them", json.loads(r.stdout)["systemMessage"])
 
+    def test_5_2_2_a_pending_spec_does_not_ask_for_the_risk_test_gradle_drops_with_the_census(self):
+        # 5.2.2, contract section 5 (Astra on medius#89, rvl-online#359, medsi-integration#27): the hook leaves out
+        # riskCoverage and riskCensus while a spec waits for the human, and riskTest enters the graph of gauntletFast
+        # only through them - Gradle drops it (gauntletFast --dry-run), and the hook still asked for it: "without
+        # running riskTest", exit 2. The stand-in below drops it as Gradle does (test_gradle_e2e checks the stand-in
+        # against a real dry run)
+        p = self.project()
+        p.gradlew(graph_gradlew())
+        kit.write(p.path("src/acceptanceTest/resources/features/orders.feature"), "Feature: Orders\n")
+        r = p.stop(first=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("without running riskTest", r.stderr)
+        self.assertIn("-x riskTest", kit.read(p.path("gradle-calls")))
+        self.assertIn("riskTest", kit.stop_gate().SPEC_DEPENDENT_TASKS)
+
     def test_a_committed_spec_with_no_code_yet_runs_the_full_gate_and_holds_on_red(self):
         # Step 3 -> Step 4: while the spec is an uncommitted draft, Stop exits 0 without running Gradle; once the human
         # approves and the agent commits `spec:` with no implementation yet, Stop runs full gauntletFast (including
@@ -351,6 +379,168 @@ class VerifyRan(unittest.TestCase):
             r = self.verify(":app:gauntletFast", executed.replace("> Task :", "> Task :app:"))
             self.assertEqual((r.returncode, r.stdout), (0, ""))
 
+    # 5.2.2, contract section 5: what an outcome of a risk task means without and with the kit's own skip line.
+    # riskProbes has no output the gates read (outputs.upToDateWhen { false }): any outcome but a run counts only with
+    # the kit's line. riskTest, riskAcceptanceTest and riskCoverage leave this build's data on disk when UP-TO-DATE or
+    # FROM-CACHE (ranInThisBuild in risks.gradle) - a run; NO-SOURCE and SKIPPED count only with the kit's line.
+    # Astra on rvl-online#359: `tasks.named('riskProbes') { include '**/*IntegrationTest.class' }` gave
+    # "> Task :riskProbes NO-SOURCE", and 5.2.1 counted it as run.
+    RISK_OUTCOMES = (
+        # task, outcome, the kit's line, counts as run
+        ("riskProbes", "NO-SOURCE", False, False), ("riskProbes", "UP-TO-DATE", False, False),
+        ("riskProbes", "FROM-CACHE", False, False), ("riskProbes", "SKIPPED", False, False),
+        ("riskProbes", "SKIPPED", True, True), ("riskProbes", "", False, True),
+        ("riskTest", "NO-SOURCE", False, False), ("riskTest", "SKIPPED", False, False),
+        ("riskTest", "SKIPPED", True, True), ("riskTest", "UP-TO-DATE", False, True),
+        ("riskTest", "FROM-CACHE", False, True), ("riskTest", "", False, True),
+        ("riskAcceptanceTest", "NO-SOURCE", False, False), ("riskAcceptanceTest", "SKIPPED", False, False),
+        ("riskAcceptanceTest", "SKIPPED", True, True), ("riskAcceptanceTest", "UP-TO-DATE", False, True),
+        ("riskAcceptanceTest", "FROM-CACHE", False, True),
+        ("riskCoverage", "NO-SOURCE", False, False), ("riskCoverage", "SKIPPED", False, False),
+        ("riskCoverage", "SKIPPED", True, True), ("riskCoverage", "UP-TO-DATE", False, True),
+        ("riskCoverage", "FROM-CACHE", False, True),
+        # the other tasks the kit skips itself keep the rule of 5.2.1: SKIPPED only with the kit's line
+        ("pitest", "UP-TO-DATE", False, True), ("acceptanceTest", "NO-SOURCE", False, True),
+        ("checkstyleGate", "SKIPPED", False, False),
+    )
+
+    def test_5_2_2_an_outcome_of_a_risk_task_counts_as_run_by_the_kit_s_line(self):
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntlet")
+        for task, outcome, kit_line, ran in self.RISK_OUTCOMES:
+            with self.subTest(task=task, outcome=outcome, kit_line=kit_line):
+                lines = [f"> Task :{n}" for n in names if n != task]
+                if kit_line:
+                    lines.append(f"gauntlet: :{task} skipped by the kit - nothing to probe")
+                lines.append(f"> Task :{task}{' ' + outcome if outcome else ''}")
+                output = "\n".join(lines) + "\nBUILD SUCCESSFUL in 9s\n"
+                self.assertEqual(gate.not_run("gauntlet", output), [] if ran else [task])
+                r = self.verify("gauntlet", output)
+                self.assertEqual(r.returncode, 0 if ran else 1, r.stdout)
+
+    def test_5_2_2_a_task_and_its_kit_line_go_by_the_project_path(self):
+        # contract 14.4 (Astra 6 on PR #39): both patterns kept only the name after the last ':', so the kit's line of
+        # :lib excused the NO-SOURCE of :api, and a task :lib ran stood for the one :api did not; 1285d9b: []
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
+        astra = "> Task :api:riskProbes NO-SOURCE\ngauntlet: :lib:riskProbes skipped by the kit - no handler\n"
+        self.assertEqual(gate.not_run(":api:riskProbes", astra, excluded=others), ["riskProbes"])
+        two = "> Task :api:riskProbes NO-SOURCE\n> Task :lib:riskProbes\n"
+        self.assertEqual(gate.not_run("riskProbes", two, excluded=others), [":api:riskProbes"])
+        # every project that printed a gate task runs every gate task in it
+        names = gate.gate_tasks("gauntletFast")
+        full = "".join(f"> Task :{p}:{n}\n" for p in ("api", "lib") for n in names)
+        self.assertEqual(gate.not_run("gauntletFast", full), [])
+        short = full.replace("> Task :lib:riskCensus\n", "")
+        self.assertEqual(gate.not_run("gauntletFast", short), [":lib:riskCensus"])
+        r = self.verify("gauntletFast", short + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :lib:riskCensus", r.stdout)
+        # one build at the root (path ":") and one module build stay as in 5.2.2
+        self.assertEqual(gate.not_run("riskProbes", "gauntlet: :riskProbes skipped by the kit - no handler\n"
+                                                    "> Task :riskProbes SKIPPED\n", excluded=others), [])
+        self.assertEqual(gate.not_run("riskProbes", "> Task :core:riskProbes NO-SOURCE\n", excluded=others),
+                         ["riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", "> Task :riskProbes\n", excluded=others), [])
+
+    def test_5_2_2_r4_only_a_project_that_printed_a_task_of_the_kit_is_guarded(self):
+        # contract 14.4, the addition (Codex on PR #39): :lib:test of a dependency made :lib a guarded project, and the
+        # gate of :app was refused for the 18 gate tasks :lib never had - 04e1149. A project is guarded by a task of the
+        # kit; one that printed a task of the kit runs all of them; none printed - the gate did not run
+        gate = kit.stop_gate()
+        names = gate.gate_tasks("gauntletFast")
+        app = "".join(f"> Task :app:{n}\n" for n in names)
+        for ordinary in ("test", "jacocoTestReport", "acceptanceTest"):
+            with self.subTest(ordinary=ordinary):
+                self.assertEqual(gate.not_run(":app:gauntletFast", app + f"> Task :lib:{ordinary}\n"), [])
+        r = self.verify("gauntletFast", app + "> Task :lib:test\nBUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        lib = app + "> Task :lib:gauntletScope\n> Task :lib:test\n"
+        self.assertEqual(gate.not_run(":app:gauntletFast", lib),
+                         [f":lib:{n}" for n in names if n not in ("gauntletScope", "test")])
+        r = self.verify("gauntletFast", lib + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(":lib:integrityCheck", r.stdout)
+        self.assertEqual(gate.not_run("gauntletFast", "> Task :lib:test\n> Task :api:test\n"),
+                         [n for n in names if n != "test"])
+
+    # 5.2.2, contract 15.4: the gate tasks only the kit creates, spelled out here - leaving one out of KIT_TASKS fails;
+    # 16.4 (Astra-3 27): riskListener, riskProbeClasses, gauntletPitImpact and gauntletInfo as well
+    KIT_ONLY = ("gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
+                "pmdGate", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus",
+                "riskProbeClasses", "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary",
+                "mutationGate", "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet")
+
+    def test_5_2_2_r5_a_project_is_guarded_by_a_task_only_the_kit_creates(self):
+        # contract 15.4 (Astra-2 19 and 20 on PR #39): a dependency's own JVM test suite archTest, or its pitest outside
+        # gauntletFast, made :lib guarded on d5561e7 - a refusal for gate tasks :lib never had. A task of the
+        # allowlist printed by :lib makes it guarded; the names a build has without the kit do not
+        gate = kit.stop_gate()
+        for ordinary, task in (("test", "gauntletFast"), ("archTest", "gauntletFast"),
+                               ("acceptanceTest", "gauntletFast"), ("jacocoTestReport", "gauntletFast"),
+                               ("cpdReport", "gauntletFast"), ("pitest", "gauntlet")):
+            with self.subTest(ordinary=ordinary):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{ordinary} NO-SOURCE\n"), [])
+        for name in self.KIT_ONLY:
+            task = "gauntletQuick" if name == "gauntletQuick" else "gauntlet"
+            with self.subTest(kit_task=name):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                missing = gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n")
+                self.assertTrue(missing, name)
+                self.assertTrue(all(m.startswith(":lib:") for m in missing), missing)
+
+    def test_5_2_2_r6_a_project_is_guarded_by_any_task_only_the_kit_creates(self):
+        # contract 16.4 (Astra-3 26, 27 on PR #39): 53643aa made a project guarded by a kit task of the gate asked for
+        # only, and KIT_TASKS lacked riskListener and riskProbeClasses - each of Astra's logs gave exit 0
+        gate = kit.stop_gate()
+        for what, task, log, missing in (
+                ("26: a kit task outside the gate", "riskProbes", "> Task :api:gauntletScope\n> Task :lib:riskProbes\n",
+                 ":api:riskProbes"),
+                ("27: riskProbeClasses", "riskProbes", "> Task :api:riskProbeClasses\n> Task :lib:riskProbes\n",
+                 ":api:riskProbes")):
+            with self.subTest(what):
+                r = self.verify(task, log + "BUILD SUCCESSFUL in 1s\n")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn(f"without running {missing}", r.stdout)
+        # each task only the kit creates guards its project, in a graph where the gate asked for does not hold it
+        for name in self.KIT_ONLY:
+            task = next(t for t in ("riskProbes", "integrityCheck") if name not in gate.gate_tasks(t))
+            with self.subTest(kit_task=name, gate=task):
+                app = "".join(f"> Task :app:{n}\n" for n in gate.gate_tasks(task))
+                self.assertEqual(gate.not_run(f":app:{task}", app + f"> Task :lib:{name}\n"),
+                                 [f":lib:{n}" for n in gate.gate_tasks(task)])
+
+    def test_5_2_2_r5_a_project_path_runs_up_to_the_last_colon(self):
+        # contract 15.4 (Astra-2 18 and 17): a project name may hold a space, and the kit's line of an included build
+        # names the task by its path in the tree of builds. d5561e7 read no path with a space: the gate task the build
+        # switched off in "api one" went unseen
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskProbes") if n != "riskProbes"]
+        spaced = "> Task :riskProbes\n> Task :api one:riskProbes SKIPPED\n"
+        self.assertEqual(gate.not_run("riskProbes", spaced, excluded=others), [":api one:riskProbes"])
+        self.assertEqual(gate.not_run("riskProbes", spaced + "gauntlet: :api one:riskProbes skipped by the kit - x: y\n",
+                                      excluded=others), [])
+        r = self.verify("riskProbes", spaced + "BUILD SUCCESSFUL in 9s\n")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("without running :api one:riskProbes", r.stdout)
+        included = ("> Task :lib:riskProbes SKIPPED\ngauntlet: :lib:riskProbes skipped by the kit - no spring-webmvc on "
+                    "the runtime classpath\n> Task :riskProbes\n")
+        self.assertEqual(gate.not_run("riskProbes", included, excluded=others), [])
+
+    def test_5_2_2_classify_run_of_a_green_build_with_risk_probes_no_source_is_no_pass(self):
+        # Astra: --classify-run said "pass" on BUILD SUCCESSFUL with "> Task :riskProbes NO-SOURCE"
+        gate = kit.stop_gate()
+        output = "".join(f"> Task :{n}\n" for n in gate.gate_tasks("gauntletFast") if n != "riskProbes")
+        output += "> Task :riskProbes NO-SOURCE\nBUILD SUCCESSFUL in 9s\n"
+        with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
+            f.write(output)
+        self.addCleanup(os.remove, f.name)
+        r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
+                            "--classify-run", "gauntletFast", "--exit-code", "0", "--log", f.name],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.assertEqual(r.stdout.strip(), "infra_error", r.stdout + r.stderr)
+
     def test_an_unreadable_log_is_no_verdict(self):
         r = subprocess.run([sys.executable, os.path.join(kit.kit(), "gauntlet", "hooks", "stop_gate.py"),
                             "--verify-ran", "gauntlet", "--log", os.path.join(tempfile.gettempdir(), "no-such-log")],
@@ -381,6 +571,12 @@ class GateTasksOfTheKit(unittest.TestCase):
                 names = {n for found in lists for n in re.findall(r"'(\w+)'", found)}
                 self.assertTrue(names, f"{task} depends on nothing in gauntlet.gradle")
                 self.assertLessEqual(names, set(self.gate.gate_tasks(task)))
+
+    def test_5_2_2_r6_kit_tasks_are_the_tasks_the_kit_registers(self):
+        # contract 16.4 (Astra-3 27): KIT_TASKS against the kit's tasks.register; acceptanceTest, archTest and cpdReport
+        # are names a build has of its own (15.4) and guard no project
+        registered = set(re.findall(r"(?<![\w$.])tasks\.register\('(\w+)'", self.gradle))
+        self.assertEqual(self.gate.KIT_TASKS, registered - {"acceptanceTest", "archTest", "cpdReport"})
 
     def test_every_demanded_task_is_one_the_kit_registers_or_configures(self):
         kit_tasks = set(re.findall(r"tasks\.(?:register|named)\('(\w+)'", self.gradle))

@@ -931,6 +931,14 @@ class RevisionMarks(unittest.TestCase):
         for num in range(1, 19):
             self.assertIn(f"**5.2.{num}.", sec_dec)
 
+    def test_5_2_2_r6_the_decisions_of_5_2_2_name_the_contract_as_it_stands(self):
+        # contract 16.9 (Astra-3 46 on PR #39): the opening line of the decisions of 5.2.2 named edition 3 and the
+        # owner's decisions only, while README.md and CHANGELOG.md named edition 5 and the coordinator's decisions
+        decisions = kit.read(os.path.join(kit.REPO, "docs", "decisions.md"))
+        intro = re.sub(r"\s+", " ", decisions.split("## Ревизия 5.2.2:", 1)[1].split("\n- **", 1)[0])
+        self.assertIn("(редакция 6, решения владельца и координатора 13.1–13.12)", intro)
+        self.assertNotIn("редакция 3", intro)
+
     def test_5_2_1_release_rule_without_actions_minutes_in_reference(self):
         # 5.2.1, contract section 5 & decision 11.1: release rule unchanged, wait for next month's minutes when out,
         # manual workflow_dispatch scope=all command on the main branch, plus nightly skip / weekly Sunday parity.
@@ -978,6 +986,44 @@ class RevisionMarks(unittest.TestCase):
                        "python3 gauntlet/tools/risk_map.py --baseline",
                        "gauntlet/config/risk-baseline.txt", "файл владельца"):
             self.assertIn(needle, upgrade)
+
+    def test_5_2_2_install_guide_probe_base_branch_protection_and_frozen_vendor_files(self):
+        # 5.2.2, contract section 8: what the rollout of 5.2.1 found out by hand
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        flat = lambda text: re.sub(r"\s+", " ", text)
+        step6 = flat(install.split("\n## 6. ", 1)[1].split("\n## 7. ", 1)[0])
+        upgrade = flat(install.split("\n## Обновление набора", 1)[1])
+        for section in (step6, upgrade):
+            for needle in ("riskProbes: the probe test failed before the probe", "risk.probe.base", "risk.probes=off",
+                           "risk.probes.reason"):
+                self.assertIn(needle, section)
+        step8 = flat(install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        sec5 = flat(guide.split("\n## 5. ", 1)[1].split("\n## 6. ", 1)[0])
+        for section in (step8, sec5):
+            for needle in ("GitHub Pro", "403", "Upgrade to GitHub Pro or make this repository public",
+                           "python3 gauntlet/tools/ci_status.py --pr"):
+                self.assertIn(needle, section)
+        for needle in ("AGENTS.md", ".codex/", ".grok/", "gauntlet/adapters/{codex,grok,kimi,qwen}/", "GEMINI.md",
+                       "referred to in"):
+            self.assertIn(needle, upgrade)
+
+    def test_5_2_2_r4_a_private_repository_on_github_free_has_no_code_owners(self):
+        # contract 14.8 (Astra 11 on PR #39): code owners need GitHub Pro on a private repository - GitHub Docs, "About
+        # code owners" (the plan note of its HTML page): nobody is requested for review; and a change of the base leaves
+        # the PR pending until gauntlet.yml runs again
+        install = kit.read(os.path.join(kit.kit(), "gauntlet", "INSTALL.md"))
+        guide = kit.read(os.path.join(kit.kit(), "gauntlet", "README.md"))
+        reference = kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md"))
+        flat = lambda text: re.sub(r"\s+", " ", text)
+        step8 = flat(install.split("\n## 8. ", 1)[1].split("\n## Обновление набора", 1)[0])
+        sec5 = flat(guide.split("\n## 5. ", 1)[1].split("\n## 6. ", 1)[0])
+        for section in (step8, sec5):
+            self.assertNotIn("только назначает ревьюера", section)
+            for needle in ("код-владельцы не работают вовсе", "ревьюера не назначает", "About code owners"):
+                self.assertIn(needle, section)
+        self.assertIn("`gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — "
+                      "`pending`", flat(reference))
 
     def test_5_2_1_antigravity_adapter_table_records_agy_1_5_29(self):
         # 5.2.1, contract section 1.8 & section 2 item 6: adapter table records agy 1.5.29 (daily hooks verified

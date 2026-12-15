@@ -5,10 +5,12 @@ Central plus the Gradle plugin portal. Every scenario here is a defect that a re
 reviews missed - reproduced against a real build rather than a stub.
 """
 import glob
+import importlib.util
 import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -2181,7 +2183,9 @@ class Census(GradleCase):
         self.census_project()
         self.assert_census_ok(self.gradle("testCensus"))
         slow = {"SlowOrdersTest": DOMAIN_TEST + "SlowOrdersTest.java"}
-        forms = {   # the first five are forms B2 does not read (README section 9); the tag filter is one it does
+        # four of the first five are forms B2 does not read (README section 9); matching { } it reads since 5.2.2
+        # (contract 15.3), and the tag filter is one it does
+        forms = {
             "a variable": "def t = tasks.test\nt.exclude '**/SlowOrdersTest*'",
             "a key of the task container": "tasks['test'].exclude '**/SlowOrdersTest*'",
             "matching { }": "tasks.matching { it.name == 'test' }.all { exclude '**/SlowOrdersTest*' }",
@@ -2852,6 +2856,27 @@ class GateRan(GradleCase):
         command, = [h["command"] for entry in settings["hooks"]["Stop"] for h in entry["hooks"]]
         return self.hook({"session_id": "s1", "hook_event_name": "Stop", "stop_hook_active": False}, command)
 
+    def test_5_2_2_r5_the_kit_names_a_task_of_an_included_build_by_its_path_in_the_tree(self):
+        # contract 15.4 (Astra-2 17 on PR #39): in includeBuild('lib') Gradle prints "> Task :lib:riskAcceptanceTest",
+        # while task.path is :riskAcceptanceTest - the kit's line named that one, and the Stop hook took the skip of
+        # the included build for a task the build switched off (d5561e7)
+        self.project(example=False)
+        lib = os.path.join(self.lab, "lib")
+        shutil.copytree(os.path.join(self.lab, "gauntlet"), os.path.join(lib, "gauntlet"))
+        self.file("lib/settings.gradle", "rootProject.name = 'lib'\n")
+        self.file("lib/build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.file("lib/" + DOMAIN + "Orders.java", ORDERS)
+        self.file("lib/" + DOMAIN_TEST + "OrdersTest.java", ORDERS_TEST)
+        self.file("settings.gradle", "rootProject.name = 'lab'\nincludeBuild('lib')\n")
+        self.commit("an included build with the kit")
+        r = self.gradle(":lib:riskAcceptanceTest")
+        self.assert_build(r, True)
+        self.assertIn("> Task :lib:riskAcceptanceTest SKIPPED", r.out)
+        self.assertIn("gauntlet: :lib:riskAcceptanceTest skipped by the kit - no feature file", r.out)
+        gate = kit.stop_gate()
+        others = [n for n in gate.gate_tasks("riskAcceptanceTest") if n != "riskAcceptanceTest"]
+        self.assertEqual(gate.not_run("riskAcceptanceTest", r.out, excluded=others), [])
+
     def test_a_build_script_that_leaves_gate_tasks_out_of_the_build(self):
         self.start_session()
         build = kit.read(os.path.join(self.lab, "build.gradle"))
@@ -2878,8 +2903,9 @@ class GateRan(GradleCase):
                  "without running integrityCheck - no"),
                 ("integrityCheck skipped by an onlyIf of the project's", "",
                  "tasks.named('integrityCheck') { onlyIf { false } }\n", True, "without running integrityCheck - no"),
+                # 5.2.2 (contract 14.3): B1 reads Groovy's `enabled false` now - the form it does not read is another
                 ("crapGate switched off in a form B1 does not read",
-                 "tasks.configureEach { if (name == 'crapGate') { enabled false } }\n", "", False,
+                 "tasks.configureEach { if (name == 'crapGate') { enabled = !true } }\n", "", False,
                  "without running crapGate - no"),
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):
@@ -2895,6 +2921,36 @@ class GateRan(GradleCase):
                 r = self.stops()
                 self.assertEqual(r.code, 2, r)
                 self.assertIn(named, r.out)
+
+    def test_5_2_2_what_a_pending_spec_leaves_out_is_what_gradle_drops_with_it(self):
+        # 5.2.2, contract section 5: the hook's exclusions for a pending spec against the real graph of gauntletFast
+        # (--dry-run), not against a stand-in: riskTest enters it only through riskCoverage and riskCensus, and the
+        # hook asked for it (Astra on medius#89). The selftest's stand-in drops the same gate tasks as the real graph.
+        gate = kit.stop_gate()
+        self.project()
+        spec = [a for t in gate.SPEC_DEPENDENT_TASKS for a in ("-x", t)]
+        planned = lambda out: set(re.findall(r"(?m)^:(\w+) SKIPPED$", out))
+        r = self.gradle("gauntletFast", "--dry-run")
+        self.assert_build(r, True)
+        self.assertLessEqual(set(gate.gate_tasks("gauntletFast")), planned(r.out))
+        r = self.gradle("gauntletFast", "--dry-run", *spec)
+        self.assert_build(r, True)
+        graph = planned(r.out)
+        self.assertNotIn("riskTest", graph)
+        log = "".join(f"> Task :{n}\n" for n in sorted(graph)) + "BUILD SUCCESSFUL in 1s\n"
+        self.assertEqual(gate.not_run("gauntletFast", log, excluded=gate.SPEC_DEPENDENT_TASKS), [])
+        # contract 14.8 (Astra 12 on PR #39): with every task of the spec left out explicitly the stand-in matched the
+        # graph without ONLY_THROUGH too; -x riskCensus alone, and the spec's tasks without an explicit -x riskTest,
+        # leave riskCoverage, riskTest and riskAcceptanceTest to what Gradle drops with them
+        alone = ["-x", "riskCensus"]
+        implicit = [a for t in gate.SPEC_DEPENDENT_TASKS if t != "riskTest" for a in ("-x", t)]
+        for args in (spec, alone, implicit):
+            with self.subTest(excluded=" ".join(args)):
+                r = self.gradle("gauntletFast", "--dry-run", *args)
+                self.assert_build(r, True)
+                graph = planned(r.out) & set(gate.gate_tasks("gauntletFast"))
+                self.assertNotIn("riskTest", graph)
+                self.assertEqual(selftest_stand_in(self.tmp, "gauntletFast", *args), graph)
 
     def test_the_whole_fast_gate_is_green_for_the_stop_hook(self):
         self.start_session()
@@ -2938,6 +2994,22 @@ class GateRan(GradleCase):
         r_ver = kit.run([kit.sys.executable, "-B", os.path.join(self.lab, "gauntlet/hooks/stop_gate.py"),
                          "--verify-green", "gauntletFast"], cwd=self.lab, env=kit.java_env())
         self.assertEqual(r_ver.code, 0, r_ver)
+
+
+def selftest_stand_in(tmp, *args):
+    """The gate tasks the stand-in gradlew of gauntlet/hooks/selftest.py prints for these arguments."""
+    spec = importlib.util.spec_from_file_location("selftest_stand_in",
+                                                  os.path.join(kit.kit(), "gauntlet", "hooks", "selftest.py"))
+    module = importlib.util.module_from_spec(spec)
+    saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = saved
+    script = kit.write(os.path.join(tmp, "stand-in", "gradlew"), module.FAKE_GRADLEW)
+    os.chmod(script, 0o755)
+    out = kit.run([script, *args], cwd=os.path.dirname(script)).out
+    return set(re.findall(r"(?m)^> Task :(\w+)$", out))
 
 
 class PairedEquivalenceAndGaps(GradleCase):
@@ -3642,6 +3714,219 @@ def census_lines(out):
     return [line for line in out.splitlines() if line.startswith(("riskCensus:", "  risk-", "| `risk-"))]
 
 
+PICKS = """package com.example.service.domain;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public class Picks {
+    public LocalDate day(String text) {
+        return LocalDate.parse(text);
+    }
+
+    public int first(List<Integer> values) {
+        return values.stream().findFirst().orElse(-1);
+    }
+}
+"""
+PICKS_DAY, PICKS_FIRST = 8, 12      # LocalDate.parse( - risk-input-cost; .findFirst() - risk-order
+# a tagged test class that calls one method of Picks; %s: the class, the tag, the body of the test
+PICKS_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("%s")
+class %s {
+    @Test
+    void picks() throws Exception {
+%s
+    }
+}
+"""
+DAY_CALL = '        assertEquals(2000, new Picks().day("2000-01-01").getYear());'
+FIRST_CALL = "        assertEquals(1, new Picks().first(List.of(1, 2)));"
+# a tagged test class whose call runs outside its test - in @BeforeAll or a static block - and an empty test
+PICKS_OUTSIDE_TEST = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("%s")
+class %s {
+%s
+
+    @Test
+    void picks() throws Exception {
+    }
+}
+"""
+BEFORE_ALL = "    @BeforeAll\n    static void setup() throws Exception {\n%s\n    }"
+STATIC_BLOCK = "    static {\n%s\n    }"
+# both tests wait for each other around their call: the calls run while both tests run
+TOGETHER = """package com.example.service.domain;
+
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+
+final class Together {
+    private static final CyclicBarrier BARRIER = new CyclicBarrier(2);
+
+    static void meet() throws Exception {
+        BARRIER.await(60, TimeUnit.SECONDS);
+    }
+}
+"""
+JUPITER_PARALLEL = ("junit.jupiter.execution.parallel.enabled=true\n"
+                    "junit.jupiter.execution.parallel.mode.default=concurrent\n"
+                    "junit.jupiter.execution.parallel.mode.classes.default=concurrent\n"
+                    "junit.jupiter.execution.parallel.config.strategy=fixed\n"
+                    "junit.jupiter.execution.parallel.config.fixed.parallelism=2\n")
+# 5.2.2, contract 15.1 (Astra-2 1): work of the class container while another test of it runs. The second instance of
+# PicksDayTest waits for the first test, then calls; the factory's lazy second element does the same. The waits end
+# after 5 s, so a run one test at a time still finishes.
+LATCHES = """    private static final java.util.concurrent.CountDownLatch START = new java.util.concurrent.CountDownLatch(1);
+    private static final java.util.concurrent.CountDownLatch DONE = new java.util.concurrent.CountDownLatch(1);
+
+    private static void await(java.util.concurrent.CountDownLatch latch) {
+        try {
+            latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void waitForTheOther() {
+        START.countDown();
+        await(DONE);
+    }
+
+    private static void callAfterTheOtherStarted() {
+        await(START);
+        assertEquals(2000, new Picks().day("2000-01-01").getYear());
+        DONE.countDown();
+    }
+"""
+PICKS_RACE = """package com.example.service.domain;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.stream.Stream;
+import org.junit.jupiter.api.*;
+
+@Tag("risk-input-cost")
+class PicksDayTest {
+""" + LATCHES + """
+%s
+}
+"""
+RACES = {
+    "a second instance of the class": """    private static final java.util.concurrent.atomic.AtomicInteger CREATED =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    PicksDayTest() {
+        if (CREATED.incrementAndGet() == 2) {
+            callAfterTheOtherStarted();
+        }
+    }
+
+    @Test
+    void one() {
+        waitForTheOther();
+    }
+
+    @Test
+    void two() {
+        waitForTheOther();
+    }""",
+    "the lazy second element of a @TestFactory": """    @TestFactory
+    Stream<DynamicTest> picks() {
+        return Stream.of(1, 2).map(i -> {
+            if (i == 2) {
+                callAfterTheOtherStarted();
+            }
+            return DynamicTest.dynamicTest("d" + i, PicksDayTest::waitForTheOther);
+        });
+    }""",
+}
+# 5.2.2, contract 16.1 (Astra-3 3): a test that marks its start in build/overlap and waits up to 3 s for the other
+# test to start; its interval goes to build/overlap/<name>.interval. One at a time the intervals do not meet.
+OVERLAP = """package com.example.service.domain;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+final class Overlap {
+    static void meet(String me, String other) throws Exception {
+        Path dir = Path.of("build", "overlap");
+        Files.createDirectories(dir);
+        long start = System.currentTimeMillis();
+        Files.writeString(dir.resolve(me + ".started"), "");
+        for (long end = start + 3000; System.currentTimeMillis() < end && !Files.exists(dir.resolve(other + ".started")); ) {
+            Thread.sleep(20);
+        }
+        Files.writeString(dir.resolve(me + ".interval"), start + " " + System.currentTimeMillis());
+    }
+}
+"""
+# 5.2.2, contract 16.1 (Astra-3 42): two scenarios of two risk classes, each meets the other around its call; the waits
+# end after 5 s, so a run one scenario at a time still finishes
+RACE_STEPS = """package com.example.service.acceptance;
+
+import com.example.service.domain.Picks;
+import com.example.service.domain.Stamps;
+import io.cucumber.java.ru.Когда;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+public class RaceSteps {
+    private static final CountDownLatch STARTED = new CountDownLatch(2);
+    private static final CountDownLatch DONE = new CountDownLatch(2);
+
+    private static void meet(CountDownLatch latch) {
+        latch.countDown();
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Когда("отметка берётся вместе с другим сценарием")
+    public void stamp() {
+        meet(STARTED);
+        new Stamps().now();
+        meet(DONE);
+    }
+
+    @Когда("день разбирается вместе с другим сценарием")
+    public void day() {
+        meet(STARTED);
+        new Picks().day("2000-01-01");
+        meet(DONE);
+    }
+}
+"""
+RACE_FEATURE = ("# language: ru\nФункционал: Два сценария сразу\n\n  @risk-time\n  Сценарий: Отметка вместе с другим\n"
+                "    Когда отметка берётся вместе с другим сценарием\n\n  @risk-input-cost\n"
+                "  Сценарий: День вместе с другим\n    Когда день разбирается вместе с другим сценарием\n")
+CUCUMBER_PARALLEL = ("cucumber.execution.parallel.enabled=true\ncucumber.execution.parallel.config.strategy=fixed\n"
+                     "cucumber.execution.parallel.config.fixed.parallelism=2\n")
+PARALLEL_REFUSED = ("riskCensus: FAILED - the risk-* tests of {task} ran in parallel ({key}=true in the test JVM): the work "
+                    "of one test closes another's line.")
+AROUND = {
+    "the body of the test": "    @Test\n    void picks() {\n%s\n    }",
+    "@BeforeEach": "    @BeforeEach\n    void before() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
+    "@AfterEach": "    @AfterEach\n    void after() {\n%s\n    }\n\n    @Test\n    void picks() {\n    }",
+}
+
+
 class RiskCensus(GradleCase):
     """5.1.0, contract item 3: riskCensus judges the risk map of the change (gauntlet/tools/risk_map.py) against the
     risk-* tests that riskTest and riskAcceptanceTest ran with JaCoCo and against risk-waivers.txt. The trigger of
@@ -3693,7 +3978,7 @@ class RiskCensus(GradleCase):
         self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
         self.commit("a tagged test of another line")
         r = self.census(False)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
 
         self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
         self.commit("a tagged test of the line")
@@ -3709,6 +3994,200 @@ class RiskCensus(GradleCase):
         r = self.census(True)
         self.assertRegex(r.out, r"riskCensus: OK - 1 triggers in 1 classes closed, 1 by a waiver")
         self.assertIn("| отказ: the stamp only labels a log line | отказ |", r.out)
+
+    def picks(self, day_tag, first_tag, call=lambda body: body):
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_TEST % (day_tag, "PicksDayTest", call(DAY_CALL)))
+        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % (first_tag, "PicksFirstTest", call(FIRST_CALL)))
+
+    def test_a_line_executed_only_by_a_test_tagged_with_another_class_stays_open(self):
+        # 5.2.2, contract item 1 (Astra on rvl-online#359 and medius#89): two passing tests in one build, each tagged
+        # with the class of the trigger it does NOT execute. 5.2.1 merged the coverage of every risk-* test and closed
+        # both: "riskCensus: OK - 2 triggers in 2 classes closed"
+        self.project()
+        self.picks("risk-order", "risk-input-cost")
+        self.commit("picks, tags swapped")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed \(changed since \w{12}\)")
+        path = DOMAIN + "Picks.java"
+        self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один прошедший "
+                      "тест с меткой risk-input-cost", r.out)
+        self.assertIn(f"  risk-order {path}:{PICKS_FIRST} .findFirst() - строку не выполнил ни один прошедший тест с "
+                      "меткой risk-order", r.out)
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("picks, each test tagged with the class of its line")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed, 0 by a waiver \(changed since")
+        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| "
+                                r"`com\.example\.service\.domain\.PicksDayTest#picks` \| закрыт \|")
+        self.assertRegex(r.out, r"\| `risk-order` \| `[^`]*Picks\.java:12` [^|]*\| "
+                                r"`com\.example\.service\.domain\.PicksFirstTest#picks` \| закрыт \|")
+
+    def test_5_2_2_a_line_executed_outside_the_test_closes_nothing(self):
+        # 5.2.2, contract 14.1 (Astra 1 on PR #39): a passing test closes only what ran inside it. The call in @BeforeAll
+        # of its class with an empty test, or in a static block with maxParallelForks=2 (a JVM per class), ran in a
+        # window of the class container alone: 1285d9b closed the trigger with PicksDayTest#picks
+        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2 }\n")
+        self.picks("risk-input-cost", "risk-order")
+        path = DOMAIN + "Picks.java"
+        for name, block in (("@BeforeAll", BEFORE_ALL), ("a static block", STATIC_BLOCK)):
+            with self.subTest(outside=name):
+                self.file(DOMAIN_TEST + "PicksDayTest.java",
+                          PICKS_OUTSIDE_TEST % ("risk-input-cost", "PicksDayTest", block % DAY_CALL))
+                self.commit(f"the call of PicksDayTest in {name}")
+                r = self.census(False)
+                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
+                              "прошедший тест с меткой risk-input-cost", r.out)
+        # the same call in the body of the test closes it
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("the call of PicksDayTest in its test")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+
+    def test_5_2_2_r5_the_work_of_a_shared_container_closes_nothing_in_a_parallel_project(self):
+        # 5.2.2, contract 15.1 (Astra-2 1 on PR #39): the project runs its tests in parallel (junit-platform.properties).
+        # A second instance of the class or the lazy second element of a @TestFactory, made while the first test ran,
+        # was credited to that test: d5561e7 closed the trigger. riskTest runs one test at a time (-D wins over the
+        # file): that work falls into the window of the container, and the body, @BeforeEach and @AfterEach still close.
+        # The coordinator's remark on 234a6dc: the same switch set by the project for every Test task - as a system
+        # property, a -D of jvmArgs or an argument provider - is outranked by the kit's provider added in doFirst
+        self.project()
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
+        self.picks("risk-input-cost", "risk-order")
+        path = DOMAIN + "Picks.java"
+        for race, body in RACES.items():
+            with self.subTest(race=race):
+                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
+                self.commit(race)
+                r = self.census(False)
+                self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни один "
+                              "прошедший тест с меткой risk-input-cost", r.out)
+        for place, body in AROUND.items():
+            with self.subTest(closes=place):
+                self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % (body % DAY_CALL))
+                self.commit(place)
+                r = self.census(True)
+                self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        switches = [line.split("=", 1) for line in JUPITER_PARALLEL.splitlines()]
+        arguments = ", ".join(f"'-D{key}={value}'" for key, value in switches)
+        forms = {"systemProperty": "".join(f"    systemProperty '{key}', '{value}'\n" for key, value in switches),
+                 "jvmArgs": f"    jvmArgs {arguments}\n",
+                 "jvmArgumentProviders": f"    jvmArgumentProviders.add({{ [{arguments}] }} "
+                                         "as CommandLineArgumentProvider)\n"}
+        for form, lines in forms.items():
+            self.file("build.gradle", BUILD.format(junit=JUNIT, extra="tasks.withType(Test).configureEach {\n" + lines
+                                                                        + "}\n"))
+            for race, body in RACES.items():
+                with self.subTest(race=race, parallel=form):
+                    self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % body)
+                    self.commit(f"{race}, parallel by {form}")
+                    r = self.census(False)
+                    self.assertRegex(r.out, r"riskCensus: FAILED - 1 of 2 triggers are not closed")
+                    self.assertIn(f"  risk-input-cost {path}:{PICKS_DAY} LocalDate.parse( - строку не выполнил ни "
+                                  "один прошедший тест с меткой risk-input-cost", r.out)
+
+    def test_5_2_2_r6_parallel_put_back_by_java_options_fails_the_census(self):
+        # 5.2.2, contract 16.1 (Astra-3 1 on PR #39): HotSpot applies _JAVA_OPTIONS after the command line, so its -D
+        # outranks the kit's: the second instance of PicksDayTest ran while its first test ran, and 53643aa closed the
+        # trigger ("riskCensus: OK - 2 triggers"). The listener notes the switch in effect in the test JVM
+        self.project(build_extra="tasks.withType(Test).configureEach {\n    environment '_JAVA_OPTIONS', "
+                                 "'-Djunit.jupiter.execution.parallel.enabled=true'\n}\n")
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
+        self.file(DOMAIN + "Picks.java", PICKS.replace(PICKS[PICKS.index("\n    public int first"):-2], ""))
+        self.file(DOMAIN_TEST + "PicksDayTest.java", PICKS_RACE % RACES["a second instance of the class"])
+        self.commit("parallel by _JAVA_OPTIONS")
+        r = self.census(False)
+        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
+        self.assertNotIn("riskCensus: OK", r.out)
+
+    def test_5_2_2_r6_a_map_of_system_properties_set_by_the_project_keeps_the_records(self):
+        # 5.2.2, contract 16.1 (Astra-3 2 on PR #39): systemProperties = [...] after apply replaced the map, and with
+        # it the directory of the listener's records: 53643aa found no passing test of the class. The kit passes the
+        # directory with its own argument provider
+        self.project()
+        kit.write(os.path.join(self.lab, "build.gradle"), BUILD.format(junit=JUNIT, extra="") +
+                  "tasks.withType(Test).configureEach {\n    systemProperties = ['junit.jupiter.execution.parallel.enabled': "
+                  "'true', 'cucumber.execution.parallel.enabled': 'true']\n}\n")
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("a map of system properties")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
+
+    def test_5_2_2_r6_the_forks_of_the_risk_tests_run_one_after_another_and_a_scenario_once(self):
+        # 5.2.2, contract 16.1 (Astra-3 3 and 4 on PR #39): maxParallelForks = 2 ran PicksDayTest and PicksFirstTest in
+        # two JVMs at once; forkEvery = 1 ran the scenario once per class of steps (StampSteps, DiscountSteps). The
+        # kit sets maxParallelForks = 1 and forkEvery = 0 for riskTest and riskAcceptanceTest
+        self.project(build_extra="tasks.withType(Test).configureEach { maxParallelForks = 2; forkEvery = 1 }\n")
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "Overlap.java", OVERLAP)
+        for cls, tag, me, other, call in (("PicksDayTest", "risk-input-cost", "day", "first", DAY_CALL),
+                                          ("PicksFirstTest", "risk-order", "first", "day", FIRST_CALL)):
+            self.file(DOMAIN_TEST + f"{cls}.java",
+                      PICKS_TEST % (tag, cls, f'        Overlap.meet("{me}", "{other}");\n' + call))
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("two forks, a fork per class")
+        r = self.gradle("riskCensus")
+        (a, b), (c, d) = (map(int, kit.read(os.path.join(self.lab, "build/overlap", f"{name}.interval")).split())
+                          for name in ("day", "first"))
+        records = os.path.join(self.lab, "build/gauntlet/risk/tests/riskAcceptanceTest")
+        runs = [line for name in os.listdir(records) if name.endswith(".tsv")
+                for line in kit.read(os.path.join(records, name)).splitlines() if "stamps.feature" in line]
+        # PicksDayTest and PicksFirstTest one after the other; the scenario once
+        self.assertEqual((b <= c or d <= a, len(runs)), (True, 1), f"day {a}-{b}, first {c}-{d}; scenario runs {runs}")
+        self.assert_build(r, True)
+        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
+
+    def test_5_2_2_r6_each_scenario_of_a_parallel_cucumber_project_closes_its_own_line(self):
+        # 5.2.2, contract 16.1 (Astra-3 42 on PR #39): the project runs its scenarios in parallel; riskAcceptanceTest
+        # runs them one at a time (-Dcucumber.execution.parallel.enabled=false), so each closes the line of its own
+        # class. In parallel the two met around their calls: neither closed, and the census failed
+        self.project()
+        self.file(DOMAIN + "Picks.java", PICKS)
+        self.file(DOMAIN_TEST + "PicksFirstTest.java", PICKS_TEST % ("risk-order", "PicksFirstTest", FIRST_CALL))
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(GLUE + "RaceSteps.java", RACE_STEPS)
+        self.file(FEATURES + "race.feature", RACE_FEATURE)
+        self.file("src/acceptanceTest/resources/junit-platform.properties", CUCUMBER_PARALLEL)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("two scenarios of a parallel project")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 3 triggers in 3 classes closed")
+        self.assertRegex(r.out, r"\| `risk-time` \| `[^`]*Stamps\.java:11` [^|]*\| `[^`]*race\.feature:\d+` \| закрыт \|")
+        self.assertRegex(r.out, r"\| `risk-input-cost` \| `[^`]*Picks\.java:8` [^|]*\| `[^`]*race\.feature:\d+` \| "
+                                r"закрыт \|")
+
+    def test_lines_executed_while_tests_of_two_classes_run_at_once_close_neither(self):
+        # 5.2.2, contract item 1: in parallel within one JVM a line executed while tests of different classes ran is
+        # credited to the classes they share - none here - even with the tags right; one class closes in sequence.
+        # 15.1: riskTest runs one test at a time; a doFirst registered before apply runs after the kit's and puts
+        # parallel back - what the listener does then is what this scenario checks. 16.1 (Astra-3 1): the census
+        # fails with the switch the listener noted; in sequence the project's doFirst is gone
+        self.project(build_extra="tasks.withType(Test).configureEach {\n    doFirst { jvmArgumentProviders.add({ "
+                                 "['-Djunit.jupiter.execution.parallel.enabled=true'] } as CommandLineArgumentProvider) }"
+                                 "\n}\n")
+        self.file("src/test/resources/junit-platform.properties", JUPITER_PARALLEL)
+        self.file(DOMAIN_TEST + "Together.java", TOGETHER)
+        self.picks("risk-input-cost", "risk-order",
+                   call=lambda body: "        Together.meet();\n" + body + "\n        Together.meet();")
+        self.commit("picks in parallel")
+        r = self.census(False)
+        self.assertRegex(r.out, r"riskCensus: FAILED - 2 of 2 triggers are not closed")
+        self.assertIn("строку не выполнил ни один прошедший тест с меткой risk-input-cost; тесты шли параллельно в "
+                      "одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана ни одному", r.out)
+        # 16.1: the listener notes the switch in effect, and the census fails with it as well
+        self.assertIn(PARALLEL_REFUSED.format(task="riskTest", key="junit.jupiter.execution.parallel.enabled"), r.out)
+        os.remove(os.path.join(self.lab, "src/test/resources/junit-platform.properties"))
+        self.file("build.gradle", BUILD.format(junit=JUNIT, extra=""))
+        self.picks("risk-input-cost", "risk-order")
+        self.commit("picks in sequence")
+        r = self.census(True)
+        self.assertRegex(r.out, r"riskCensus: OK - 2 triggers in 2 classes closed")
 
     def test_a_build_directory_other_than_build_stops_the_risk_gates(self):
         # contract 17.1: risk_map.py writes under build/ of the build only, and the risk gates name another
@@ -3736,6 +4215,20 @@ class RiskCensus(GradleCase):
                                 r"Instant\.now\( \| `[^`]*stamps\.feature:\d+` \| закрыт \|")
         self.assertEqual(kit.stop_gate().not_run("gauntletFast", r.out), [])
 
+    def test_a_scenario_tagged_with_another_class_closes_nothing(self):
+        # 5.2.2, contract item 1: the scenario executes Instant.now() and passes, but its tag is risk-order; the unit
+        # test tagged risk-time executes another line. 5.2.1 closed the trigger
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsTest.java", STAMPS_TEST % '@Tag("risk-time")')
+        self.file(GLUE + "StampSteps.java", STAMP_STEPS)
+        self.file(FEATURES + "stamps.feature", STAMPS_FEATURE.replace("@risk-time", "@risk-order"))
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("stamps with a scenario of another class")
+        r = self.census(False, "gauntletFast", "--continue")
+        self.assertRegex(r.out, self.FAILED)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
+
     def test_the_execution_data_of_a_deleted_scenario_closes_nothing(self):
         # contract 18.1: the scenario closed the trigger; once it is deleted riskAcceptanceTest is skipped by the kit,
         # and its execution data of the earlier run stays on disk - it must not close the line, whether the tagged
@@ -3754,18 +4247,18 @@ class RiskCensus(GradleCase):
         r = self.census(False)
         self.assertIn("gauntlet: :riskAcceptanceTest skipped by the kit - no feature file", r.out)
         self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
         self.file(DOMAIN_TEST + "StampsTest.java", (STAMPS_TEST % '@Tag("risk-time")').replace(
             "class StampsTest {", "class StampsTest {\n    // the unit test changes after the scenario is gone"))
         self.commit("the tagged unit test of another line changes")
         r = self.census(False)
         self.assertRegex(r.out, self.FAILED)
-        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один тест с меткой risk-*", r.out)
+        self.assertIn(f"  risk-time {self.TRIGGER} - строку не выполнил ни один прошедший тест с меткой risk-time", r.out)
 
     def test_the_last_unit_test_that_closed_the_line_is_deleted(self):
-        # contract 18.1: the only test class of src/test closed the line. Without it Gradle cleans the outputs of riskTest
-        # (the task shows as executed and runs no test), and the run without a change finds it NO-SOURCE: neither
-        # closes the line
+        # contract 18.1: the only test class of src/test closed the line. Without it the kit skips riskTest with its own
+        # line (5.2.2: a NO-SOURCE riskTest without it is no run for the Stop hook), and the records of the earlier run
+        # on disk close nothing - in the run without a change neither
         self.scripts_only()
         self.file(FEATURES + ".gitkeep", "")
         self.file(DOMAIN + "Stamps.java", STAMPS)
@@ -3776,13 +4269,14 @@ class RiskCensus(GradleCase):
         os.remove(os.path.join(self.lab, DOMAIN_TEST, "StampsNowTest.java"))
         self.commit("the unit test is gone")
         r = self.census(False)
-        self.assertIn("> Task :riskTest NO-SOURCE", r.again.out)
+        for out in (r.out, r.again.out):
+            self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", out)
         self.assertRegex(r.out, self.FAILED)
         self.assertIn(f"  risk-time {self.TRIGGER} - нет прошедшего теста с меткой risk-time", r.out)
 
     def test_a_build_without_unit_tests_closes_a_trigger_by_a_scenario_or_by_a_waiver(self):
-        # contract 18.1: riskTest is NO-SOURCE - zero results of that task, and the census goes on to the scenarios and
-        # the waivers
+        # contract 18.1: riskTest has no test class - zero results of that task (5.2.2: skipped by the kit with its own
+        # line), and the census goes on to the scenarios and the waivers
         self.scripts_only()
         self.file(DOMAIN + "Stamps.java", STAMPS)
         self.file(GLUE + "StampSteps.java", STAMP_STEPS)
@@ -3790,7 +4284,7 @@ class RiskCensus(GradleCase):
         self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
         self.commit("closed by the scenario")
         r = self.census(True)
-        self.assertIn("> Task :riskTest NO-SOURCE", r.out)
+        self.assertIn("gauntlet: :riskTest skipped by the kit - no test class in src/test", r.out)
         self.assertRegex(r.out, self.OK)
         os.remove(os.path.join(self.lab, FEATURES, "stamps.feature"))
         self.file(FEATURES + ".gitkeep", "")
@@ -3804,6 +4298,49 @@ class RiskCensus(GradleCase):
         self.commit("no waiver")
         r = self.census(False)
         self.assertRegex(r.out, self.FAILED)
+
+    def outcome(self, out, task):
+        """The outcome Gradle printed for a task ('' - it ran) and whether the kit printed its own skip line."""
+        m = re.search(rf"(?m)^> Task :{task}(?: ([A-Z-]+))?$", out)
+        self.assertIsNotNone(m, f"no line of {task}: " + out[-3000:])
+        return m.group(1) or "", f"gauntlet: :{task} skipped by the kit - " in out
+
+    def test_5_2_2_what_gradle_prints_for_the_risk_tasks_and_what_the_stop_hook_counts(self):
+        # 5.2.2, contract section 5: the table "task x outcome x the kit's line -> run" on real Gradle. Every skip of
+        # the kit carries its line, a run without a change finds riskTest and riskCoverage UP-TO-DATE (this build's
+        # data, a run), and the Stop hook counts each as run: not_run is empty
+        gate = kit.stop_gate()
+        self.project()
+        table = []
+
+        def fast(label, expected):
+            r = self.gradle("gauntletFast", "--continue")
+            self.assert_build(r, True)
+            for task, want in expected.items():
+                got = self.outcome(r.out, task)
+                table.append((label, task) + got)
+                self.assertEqual(got, want, (label, task))
+            self.assertEqual(gate.not_run("gauntletFast", r.out), [], label)
+            return r
+
+        fast("empty map", {"riskTest": ("SKIPPED", True), "riskAcceptanceTest": ("SKIPPED", True),
+                           "riskCoverage": ("SKIPPED", True), "riskProbes": ("SKIPPED", True)})
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file(DOMAIN_TEST + "StampsNowTest.java", STAMPS_NOW_TEST)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("a trigger and a tagged test of its line")
+        fast("a trigger and its tagged test", {"riskTest": ("", False), "riskAcceptanceTest": ("", False),
+                                                "riskCoverage": ("", False), "riskProbes": ("SKIPPED", True)})
+        fast("again without a change", {"riskTest": ("UP-TO-DATE", False), "riskCoverage": ("UP-TO-DATE", False),
+                                         "riskProbes": ("SKIPPED", True)})
+        for name in ("OrdersTest.java", "StampsNowTest.java"):
+            os.remove(os.path.join(self.lab, DOMAIN_TEST, name))
+        self.file("risk-waivers.txt", f"risk-time src/main/java/com/example/service/domain/Stamps.java:{STAMPS_LINE}"
+                                      " # the stamp only labels a log line\n")
+        self.commit("no unit test, a waiver")
+        fast("no unit test", {"riskTest": ("SKIPPED", True)})
+        print("\n".join(f"5.2.2 outcome: {label} | {task} | {outcome or 'ran'} | kit line {line}"
+                         for label, task, outcome, line in table))
 
     def test_risk_test_reruns_when_test_inputs_or_test_env_changes(self):
         # 5.1.0 review #4861376983: riskTest must declare test.inputs and test.env like test does
@@ -3928,6 +4465,33 @@ public class StampSteps {
         self.assertNotIn("> Task :riskAcceptanceTest UP-TO-DATE", r.out)
         self.assertNotIn("> Task :riskCoverage UP-TO-DATE", r.out)
         self.assertRegex(r.out, self.FAILED)
+
+    def test_5_2_2_the_baseline_takes_the_probe_only_from_the_gradle_run_of_the_census(self):
+        # 5.2.2, contract section 8 and the coordinator's edition 2: the kit's skip of riskProbes is written by the task
+        # and stays on disk; a later run of riskCensus alone at the same HEAD left the earlier skip standing for it, and
+        # without any report of riskProbes --baseline warned and exited 0 (5.2.1)
+        self.project()
+        self.file(DOMAIN + "Stamps.java", STAMPS)
+        self.file("gauntlet/config/risks.properties", RISK_TIME_ON)
+        self.commit("a trigger of the old code")
+        owner = lambda: kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
+        r = self.gradle("riskCensus", "riskProbes", "-Pgauntlet.scope=all", "--continue")
+        self.assert_build(r, False)
+        self.assertIn("gauntlet: :riskProbes skipped by the kit - no @SpringBootApplication class in src/main/java", r.out)
+        r = owner()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("riskProbes skipped over all the code at this HEAD - no @SpringBootApplication class", r.out)
+        # the census alone, at the same HEAD: the skip on disk is the earlier run's
+        r = self.gradle("riskCensus", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)        # the list of the first run holds the trigger
+        r = owner()
+        self.assertEqual(r.code, 2, r)
+        self.assertIn("of another Gradle run than the debt of riskCensus", r.out)
+        # no report of riskProbes at all
+        shutil.rmtree(os.path.join(self.lab, "build", "gauntlet", "risk", "probe"))
+        r = owner()
+        self.assertEqual(r.code, 2, r)
+        self.assertIn('read the output of riskProbes: "riskProbes: the probe test failed before the probe"', r.out)
 
 
 

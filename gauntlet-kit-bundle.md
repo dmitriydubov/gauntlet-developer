@@ -1,11 +1,11 @@
-# Бандл эталонного набора gauntlet (ревизия 5.2.1 от 2026-12-11)
+# Бандл эталонного набора gauntlet (ревизия 5.2.2 от 2026-12-13)
 
 Этот файл — самодостаточный источник эталона для протокола `start` из инструкции «Метод Gauntlet». Он
 содержит файлы набора после очистки от имён и примеров эталонного проекта (раздел 8.4 инструкции): хуки
 Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES.md`, CI-workflow, конфиги гейтов, инструменты (Java, включая SPI пометодного сужения мутаций PIT `tools/pit/*.java`; сверка
 отчётов сабагентов и хук `SubagentStop` роли `checker` `tools/report_check.py`, проверка документации контура `tools/prose_check.py`, индекс символов `tools/symbol_map.py`, верифицированный реестр фактов документации `tools/docs_registry.py`, режим Турбо `tools/turbo.py`, карта рисков `tools/risk_map.py` и статус CI `tools/ci_status.py` — Python 3), каталог классов риска `risks.md` с движком проб `risk/`, адаптер Google Antigravity (`gauntlet/adapters/antigravity/`), ArchUnit-тест, шаблоны, установку и документацию. Стек
 эталона: Java 21, Gradle, Spring Boot 4. Предметную область, модули и пакеты нового проекта `start` определяет по
-его репозиторию. Полная история ревизий 1 … 5.2.1 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
+его репозиторию. Полная история ревизий 1 … 5.2.2 вынесена в `CHANGELOG.md` репозитория дистрибутива, разбор решений —
 в `docs/decisions.md`.
 
 **Что с чем делать при `start`.**
@@ -66,14 +66,14 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.claude/agents/reviewer.md` (19203 байт)
 - `.claude/agents/specifier.md` (7639 байт)
 - `.claude/settings.json` (4735 байт)
-- `.github/workflows/gauntlet-kit.yml` (11102 байт)
-- `.github/workflows/gauntlet.yml` (54046 байт)
+- `.github/workflows/gauntlet-kit.yml` (11925 байт)
+- `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (42197 байт)
+- `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (221946 байт)
+- `gauntlet/README.md` (230062 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (85765 байт)
+- `gauntlet/REFERENCE.md` (96219 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -105,7 +105,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/config/pmd-ruleset.xml` (11443 байт)
 - `gauntlet/config/risk-baseline.txt` (878 байт)
 - `gauntlet/config/risks.properties` (2114 байт)
-- `gauntlet/gauntlet.gradle` (25243 байт)
+- `gauntlet/gauntlet.gradle` (26396 байт)
 - `gauntlet/gradle/checks.gradle` (17145 байт)
 - `gauntlet/gradle/gherkin-env.gradle` (18921 байт)
 - `gauntlet/gradle/gherkin-tasks.gradle` (23361 байт)
@@ -114,20 +114,20 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/metrics.gradle` (4638 байт)
 - `gauntlet/gradle/pit-impact.gradle` (21259 байт)
 - `gauntlet/gradle/pit.gradle` (29062 байт)
-- `gauntlet/gradle/risks.gradle` (26333 байт)
+- `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
 - `gauntlet/gradle/tests.gradle` (18824 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
 - `gauntlet/hooks/mode.sh` (1093 байт)
-- `gauntlet/hooks/selftest.py` (304504 байт)
+- `gauntlet/hooks/selftest.py` (306608 байт)
 - `gauntlet/hooks/session_start.sh` (12523 байт)
-- `gauntlet/hooks/stop_gate.py` (119356 байт)
-- `gauntlet/install.sh` (38521 байт)
+- `gauntlet/hooks/stop_gate.py` (122500 байт)
+- `gauntlet/install.sh` (41757 байт)
 - `gauntlet/prompts/review.md` (6344 байт)
 - `gauntlet/prompts/task-card.md` (4540 байт)
-- `gauntlet/risk/GauntletRiskListener.java` (5851 байт)
+- `gauntlet/risk/GauntletRiskListener.java` (15610 байт)
 - `gauntlet/risk/probe/Endpoints.java` (13618 байт)
 - `gauntlet/risk/probe/Fixtures.java` (4191 байт)
 - `gauntlet/risk/probe/HandlerProbe.java` (9953 байт)
@@ -135,9 +135,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/risk/probe/Prober.java` (17566 байт)
 - `gauntlet/risk/probe/Report.java` (11887 байт)
 - `gauntlet/risk/probe/RequestThreads.java` (3049 байт)
-- `gauntlet/risk/probe/RiskProbes.java` (4334 байт)
+- `gauntlet/risk/probe/RiskProbes.java` (4639 байт)
 - `gauntlet/risk/probe/Shapes.java` (22639 байт)
-- `gauntlet/risks.md` (23542 байт)
+- `gauntlet/risks.md` (23777 байт)
 - `gauntlet/subagents.md` (98425 байт)
 - `gauntlet/templates/CODEOWNERS` (1088 байт)
 - `gauntlet/templates/acceptanceTest/java/com/example/service/acceptance/CucumberSpringConfiguration.java` (615 байт)
@@ -147,10 +147,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (80959 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
-- `gauntlet/tools/ci_status.py` (24334 байт)
+- `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -167,12 +167,12 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/gherkin/GherkinStreams.java` (33660 байт)
 - `gauntlet/tools/gherkin/GherkinValues.java` (8514 байт)
 - `gauntlet/tools/gherkin/GherkinVerdict.java` (33089 байт)
-- `gauntlet/tools/kit_update.py` (34370 байт)
+- `gauntlet/tools/kit_update.py` (35969 байт)
 - `gauntlet/tools/pit/GauntletPitImpactInterceptorFactory.java` (4625 байт)
 - `gauntlet/tools/pit/PitImpact.java` (78409 байт)
 - `gauntlet/tools/prose_check.py` (48310 байт)
 - `gauntlet/tools/report_check.py` (138038 байт)
-- `gauntlet/tools/risk_map.py` (165310 байт)
+- `gauntlet/tools/risk_map.py` (178053 байт)
 - `gauntlet/tools/symbol_map.py` (61461 байт)
 - `gauntlet/tools/turbo.py` (72898 байт)
 
@@ -823,6 +823,9 @@ before any code is written; the coder must then make your scenarios pass without
 # A pull request into another branch reports "gauntlet kit unchanged (<branch>)": a second pull request of the same
 # head into a branch without the kit must not post a later "success" under the name the default branch requires.
 name: gauntlet kit
+# 5.2.2: the mark of gauntlet/tools/ci_status.py - the PR, its base and the run's own id before the title (see
+# gauntlet.yml). This file runs as the default branch has it, so a pull request cannot change the mark of its runs.
+run-name: "${{ format('#{0} {1} ({2}): {3}', github.event.pull_request.number, github.event.pull_request.base.ref, github.run_id, github.event.pull_request.title) }}"
 
 on:
   pull_request_target:
@@ -856,6 +859,7 @@ jobs:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_ID: ${{ github.run_id }}
           FETCH_TOKEN: ${{ github.token }}
           REPORT_TOKEN: ${{ github.token }}
         run: |
@@ -885,7 +889,9 @@ jobs:
           }
           # The verdict as the check run "gauntlet kit unchanged" on the head commit of the pull request: $2 is its
           # title, the file $3 its summary. Without a token or gh it only warns: the required check then never
-          # reports, which blocks a merge where the check is required instead of passing it.
+          # reports, which blocks a merge where the check is required instead of passing it. 5.2.2: external_id
+          # carries the PR, the base and this run - GitHub keeps it, while it drops a details_url given to a check of
+          # the workflow token and files the check in the first check suite of the commit, not in this run's.
           check="gauntlet kit unchanged"
           [ "$BASE_BRANCH" = "$DEFAULT_BRANCH" ] || check="$check ($BASE_BRANCH)"
           report() {
@@ -895,8 +901,10 @@ jobs:
               echo "::warning title=gauntlet kit::no token or no gh: the check run was not created on the pull request"
               return 0
             fi
+            local mark=()
+            [ -z "$RUN_ID" ] || mark=(-f external_id="gauntlet-kit #$PR_NUMBER $BASE_BRANCH ($RUN_ID)")
             GH_TOKEN=$REPORT_TOKEN gh api --silent -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
-              -f name="$check" -f head_sha="$sha" -f status=completed -f conclusion="$1" \
+              -f name="$check" -f head_sha="$sha" -f status=completed -f conclusion="$1" "${mark[@]}" \
               -f "output[title]=$2" -F "output[summary]=@$3"
           }
           verdict=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-kit-verdict.XXXXXX")
@@ -991,6 +999,10 @@ jobs:
 # `gauntlet (scope=all)` on the commit SHA, while `parity-run` + `parity` verify accelerated modes in isolated git
 # worktrees without sharing timeouts or build directories with the authoritative run.
 name: gauntlet
+# 5.2.2: the PR, its base and the run's own id before the title - gauntlet/tools/ci_status.py tells this PR's runs from
+# another PR's of the same head commit by it (a title cannot know the id of a run that does not exist yet). Empty on
+# schedule and workflow_dispatch: GitHub names those runs itself. Quoted: a plain YAML scalar cannot hold ": ".
+run-name: "${{ github.event_name == 'pull_request' && format('#{0} {1} ({2}): {3}', github.event.pull_request.number, github.event.pull_request.base.ref, github.run_id, github.event.pull_request.title) || '' }}"
 
 on:
   pull_request:
@@ -1038,6 +1050,10 @@ jobs:
       build_timeout: ${{ steps.plan.outputs.build_timeout }}
       run_parity: ${{ steps.plan.outputs.run_parity }}
     steps:
+      # 5.2.2: Sunday's run (17 1 * * 0) also needs its own green `gauntlet parity` on the head to skip - a green
+      # `gauntlet (scope=all)` alone left the weekly parity skipped whenever Saturday's nightly closed the head. The
+      # parity compares with the authoritative run's verdicts, so a Sunday without it runs both. Its verdict is its
+      # latest check that is not skipped: a weekday skips the job by its if, and that check hid last Sunday's parity.
       - name: Check whether main already passed scope=all
         id: nightly
         if: github.event_name == 'schedule'
@@ -1045,12 +1061,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           COMMIT_SHA: ${{ github.sha }}
+          GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
-          skip=false
+          full=false
+          parity=false
           if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${COMMIT_SHA:-}" ] && command -v gh > /dev/null; then
             raw_file=$(mktemp "${RUNNER_TEMP:-/tmp}/gauntlet-check-runs.XXXXXX")
-            if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs" > "$raw_file" 2>/dev/null; then
-              skip=$(python3 -I - "$raw_file" <<'PY'
+            # 5.2.2 (contract 16.8): every check of the commit - the default filter=latest gives one per name, and a
+            # weekday's skipped parity would hide the verdict before it
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs?filter=all&per_page=100" \
+                > "$raw_file" 2>/dev/null; then
+              verified=$(python3 -I - "$raw_file" <<'PY'
           import json, sys
           raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
           dec = json.JSONDecoder()
@@ -1063,23 +1084,35 @@ jobs:
               doc, idx = dec.raw_decode(raw, idx)
               if isinstance(doc, dict) and isinstance(doc.get("check_runs"), list):
                   runs.extend(doc["check_runs"])
-          latest = None
-          for idx, cr in enumerate(runs):
-              if cr.get("name") == "gauntlet (scope=all)" and (cr.get("app") or {}).get("slug") == "github-actions":
-                  rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
-                  if latest is None or rank > latest[0]:
-                      latest = (rank, cr)
-          ok = latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
-          print("true" if ok else "false")
+          def green(name, verdicts=False):
+              latest = None
+              for idx, cr in enumerate(runs):
+                  if verdicts and (cr.get("conclusion") or "").lower() == "skipped":
+                      continue
+                  if cr.get("name") == name and (cr.get("app") or {}).get("slug") == "github-actions":
+                      rank = (int(cr["id"]), idx) if isinstance(cr.get("id"), int) else (-1, idx)
+                      if latest is None or rank > latest[0]:
+                          latest = (rank, cr)
+              return latest is not None and (latest[1].get("status") or "").lower() == "completed" and (latest[1].get("conclusion") or "").lower() == "success"
+          print(("true" if green("gauntlet (scope=all)") else "false") + " " + ("true" if green("gauntlet parity", True) else "false"))
           PY
-              ) || skip=false
+              ) || verified="false false"
+              read -r full parity <<< "$verified"
             fi
             rm -f "$raw_file"
           fi
-          [ "$skip" = "true" ] || skip=false
+          [ "$full" = "true" ] || full=false
+          [ "$parity" = "true" ] || parity=false
+          skip=$full
+          if [ "${GAUNTLET_EVENT_SCHEDULE:-}" = "17 1 * * 0" ] && [ "$parity" != "true" ]; then
+            skip=false
+          fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "parity_verified=$parity" >> "$GITHUB_OUTPUT"
           if [ "$skip" = "true" ]; then
             echo "Head commit $COMMIT_SHA already has a successful gauntlet (scope=all) check run; skipping scheduled run."
+          elif [ "$full" = "true" ]; then
+            echo "Head commit $COMMIT_SHA has a successful gauntlet (scope=all) but no successful gauntlet parity: Sunday runs both."
           fi
 
       - uses: actions/checkout@v5
@@ -1109,6 +1142,7 @@ jobs:
           GAUNTLET_INPUT_SCOPE: ${{ inputs.scope }}
           GAUNTLET_INPUT_PARITY: ${{ inputs.parity }}
           GAUNTLET_NIGHTLY_SKIP: ${{ steps.nightly.outputs.skip }}
+          GAUNTLET_PARITY_VERIFIED: ${{ steps.nightly.outputs.parity_verified }}
         run: |
           if [ "${GAUNTLET_NIGHTLY_SKIP:-false}" = "true" ]; then
             {
@@ -1373,11 +1407,12 @@ jobs:
           event = os.environ.get("GAUNTLET_EVENT_NAME", "")
           sched = os.environ.get("GAUNTLET_EVENT_SCHEDULE", "")
           in_parity = os.environ.get("GAUNTLET_INPUT_PARITY", "")
+          parity_verified = os.environ.get("GAUNTLET_PARITY_VERIFIED", "") == "true"
           eff_scope = resolve_effective_scope()
           build_timeout = "360" if eff_scope == "all" else "120"
           run_builds, skip_reason = "true", ""
           run_parity = "true" if (run_builds == "true" and (
-              (event == "schedule" and sched == "17 1 * * 0")
+              (event == "schedule" and sched == "17 1 * * 0" and not parity_verified)
               or (event == "workflow_dispatch" and in_parity == "true" and eff_scope == "all")
           )) else "false"
           out_path = os.environ.get("GITHUB_OUTPUT", "")
@@ -2272,7 +2307,11 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
 `python3 gauntlet/tools/risk_map.py --baseline` (в монорепо для каждого модуля:
 `python3 gauntlet/tools/risk_map.py --baseline --module <модуль>`). Список пишется в
 `gauntlet/config/risk-baseline.txt` (для модуля — `gauntlet/config/<модуль>/risk-baseline.txt`): это **файл
-владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`).
+владельца**, он коммитится в PR установки (проверить число записей: `./gradlew gauntletInfo`). Перед `--baseline`
+прочитай вывод `riskProbes`: строка `riskProbes: the probe test failed before the probe` значит, что тест пробы не
+поднял контекст (профиль, база, Testcontainers). Задай `risk.probe.base` в `gauntlet/config/risks.properties` — базовый
+класс или аннотацию тестов проекта — или, по решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори
+прогон. Без отчёта `riskProbes` того же прогона Gradle `risk_map.py --baseline` отказывает с этой подсказкой.
 
 ## 7. Правила, документы и подключение — последним
 **Правила ежедневной работы.** Заполни места шаблона `gauntlet/RULES.md` фактами проекта: раздел «Проект» — 2–4 строки о
@@ -2331,7 +2370,12 @@ hardener, reviewer и `checker` — она исполняет карточки �
 - облачные среды для владельца: основная и `<repo> refactor`, их переменные окружения;
 - защита основной ветки для владельца (`gauntlet/README.md`, раздел 5): обязательные проверки `gauntlet` и
   `gauntlet kit unchanged` с источником GitHub Actions, «Require review from Code Owners», без прямых push;
-  владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан;
+  владелец `CODEOWNERS` и слияние `CODEOWNERS.gauntlet.new`, если он создан. Защита веток есть у публичного
+  репозитория на любом тарифе, у приватного — на GitHub Pro, Team и Enterprise. На GitHub Free у приватного
+  репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403 «Upgrade to GitHub Pro
+  or make this repository public»: мерж не блокируется, и код-владельцы не работают вовсе — у приватного репозитория
+  они есть с GitHub Pro (GitHub Docs, «About code owners»), `CODEOWNERS` ревьюера не назначает. Владелец сам смотрит
+  PR и перед мержем — `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог `passed`);
 - что не удалось прогнать и почему.
 
 Человек прочитает отчёт и смержит PR — это и есть утверждение установки. После merge он делает обязательными
@@ -2407,12 +2451,16 @@ PR установки проверки `gauntlet kit unchanged` не показ�
      запись ревизии для следующего обновления) из терминала или из сессии облачной среды с
      `GAUNTLET_GUARD=off` и `GAUNTLET_STOP_HOOK=off`. Скрипт заменяет хуки 4.x командами за проверкой режима без
      второй копии, сохраняя хуки пользователя, строку `@gauntlet/CLAUDE.md` корневого `CLAUDE.md` — строкой
-     `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7).
+     `@gauntlet/RULES.md` (остальные строки файла не меняются), ставит `CODEOWNERS` (шаг 7) с проектными путями
+     `HUMAN_OWNED` из `gauntlet/hooks/guard.py`, которых нет в шаблоне, и называет их.
   6. При обновлении до 5.1+, если базовый список старого долга `gauntlet/config/risk-baseline.txt` (в монорепо —
      `gauntlet/config/<модуль>/risk-baseline.txt`) пуст (`kit_update.py --apply` печатает этот шаг), выполни в
      каталоге сборки `./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue`, затем из корня
      `python3 gauntlet/tools/risk_map.py --baseline` (для модуля — `--module <модуль>`). Список — **файл владельца**,
-     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`).
+     включи его в коммит PR обновления (число записей показывает `./gradlew gauntletInfo`). Строка
+     `riskProbes: the probe test failed before the probe` в выводе — задай `risk.probe.base` по тестам проекта или, по
+     решению владельца, `risk.probes=off` с `risk.probes.reason` и повтори прогон: без отчёта `riskProbes` того же
+     прогона `--baseline` отказывает.
   7. Закоммить и запушь.
 - Дальше — после шага 0, в сессии `daily` (среда без `GAUNTLET_MODE`) по запросу «выполни gauntlet/INSTALL.md»:
   проектные части прежнего `gauntlet/CLAUDE.md` — описание репозитория, таблица источников предметной области, проектные
@@ -2424,7 +2472,12 @@ PR установки проверки `gauntlet kit unchanged` не показ�
   копирует) и проверь `python3 gauntlet/adapters/antigravity/agy_hooks.py verify` — проверяет шаблоны и хуки обоих
   режимов (`daily` и `refactor`; ссылки на полный процесс ведут на `gauntlet/adapters/antigravity/refactor.md` и
   `gauntlet/PROCESS.md`).
-- `CLAUDE.md` модулей не меняются.
+- `CLAUDE.md` модулей не меняются. `kit_update.py --stage` под каждым файлом прежнего набора, которого нет в новом,
+  печатает файлы проекта вне `gauntlet/` со ссылками на него (`referred to in …`): поправь их или удали в коммите
+  обновления.
+- При переходе с 4.x удали замороженную обвязку других агентных инструментов: корневой `AGENTS.md`, `.codex/`, `.grok/`
+  и `gauntlet/adapters/{codex,grok,kimi,qwen}/`. Она читает удалённый `gauntlet/CLAUDE.md`, а agy вместе с `GEMINI.md`
+  загружает и корневой `AGENTS.md` с процессом 4.x.
 - Существующие фичи и glue остаются регрессией (шаг 5): `acceptanceTest` гоняет их в `gauntletFast`.
 - Облачные среды и защита основной ветки — как в шагах 7 и 8.
 - Для публичного репозитория проверь политику Actions из шага 8 для `.github/workflows/gauntlet-kit.yml`
@@ -2730,7 +2783,7 @@ gauntlet/
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
 | `mutationGate` | PIT 1.22 + gradle-pitest-plugin 1.19.0, свои `PitSummary.java` и `tools/pit/*` | **все покрытые мутанты убиты** (test strength 100 %), покрытие мутируемых классов ≥ 80 %, потоки `pit.threads` (`-Pgauntlet.pitThreads`, без инвалидации кэша Gherkin); локальная fail-closed история `build/gauntlet/pit-history/<stamp>.bin` (`pit.history`, `-Pgauntlet.pitHistory`, отключена в CI и при `scope=all`; проектная история по-прежнему запрещена) и пометодное сужение по байткоду через SPI `MutationInterceptorFactory` (`pit.methodImpact`, `-Pgauntlet.pitMethodImpact`, локально вне CI при отсутствии правок `src/test` и `test.inputs`); RUN_ERROR (JVM тестов упала на `redefineClasses`, PIT считает его обнаруженным) **не засчитывается убитым** — только строкой в allowlist, которую человек добавил, прочитав тесты | `pit.*`, `test.env`, локальный `host.properties`, `config/pit-runerror-allowlist.txt` |
 | `riskCensus` | свой (`tools/risk_map.py --census`, слушатель `risk/GauntletRiskListener.java`) по прогону `riskTest` и `riskAcceptanceTest` с JaCoCo | каждый триггер карты рисков закрыт: прошедший тест с меткой класса выполнил строку Java-триггера или его метод (у SQL `risk-order` — при монотонном последнем ключе `ORDER BY`), либо отказ с причиной | `risk-waivers.txt`, `config/risks.properties` |
-| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503 | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
+| `riskProbes` | свой (`risk/probe/*.java`) в `@SpringBootTest` проекта через `MockMvc` | ни одного 5xx на граничных входах эндпоинтов диффа; каждый ответ в бюджете 2000 мс, ответ ждётся не дольше бюджета и 1 с; транзиентные ошибки БД — 409 или 503; сборку без `spring-webmvc` на runtime classpath набор пропускает (`no spring-webmvc on the runtime classpath`); со `spring-webmvc` проба идёт при любом составе `src/main/java` (обработчики приходят и из зависимостей), а если её тест упал до пробы и карта не нашла обработчика в `src/main/java`, подсказка добавляет `no Spring MVC handler in src/main/java of the build` | `config/risks.properties` (`risk.probe.*`, `risk.probes=off`) |
 | `gherkinMutation` | свой (`GherkinMutator.java`) | 0 выживших мутантов значений Examples; мутант убит, когда сценарий упал **в шаге**; контроль — каждая мутируемая строка без изменений в том же прогоне — обязан пройти; взвешенное LPT-шардирование целых фич по JVM (`gherkin.shards`, `-Pgauntlet.gherkinShards`, по истории `build/gauntlet/gherkin-feature-timings.tsv` и `acceptanceTest`), JVM `AOTCache` по JEP 483 на JDK 24+ (`gherkin.aot`, `-Pgauntlet.gherkinAot`, локально) и топ самых медленных сценариев/шагов (`gherkin.slowTop`) | `gherkin.*`, локальный `host.properties`, `config/integrity-allowlist.txt` (правило F3) |
 
 Значения Мартина и их источники — в комментариях `config/gauntlet.properties`
@@ -2950,7 +3003,12 @@ run может только GitHub App, здесь — токен workflow (`che
   списке «Advanced tools and insights in private repositories» тарифов GitHub Pro и GitHub Team; настройка —
   https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners,
   «CODEOWNERS and branch protection»).
-  Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
+  Без защиты веток гейт — ваше правило не мержить красный PR и PR, меняющий файлы набора без вашего решения. На GitHub
+  Free у приватного репозитория `GET repos/<owner>/<repo>/branches/main/protection` и `.../rulesets` отвечают 403
+  «Upgrade to GitHub Pro or make this repository public»: обязательные проверки мерж не блокируют, и код-владельцы не
+  работают вовсе — у приватного репозитория они есть с GitHub Pro (та же страница «About code owners»), `CODEOWNERS`
+  ревьюера не назначает. PR вы смотрите сами, перед мержем — `python3 gauntlet/tools/ci_status.py --pr <номер>` (итог
+  `passed`). Пути `CODEOWNERS` чувствительны к регистру: файл `agents.md` вместо `AGENTS.md` правило
 `CODEOWNERS` не ловит, его ловит только `gauntlet kit unchanged`. PR, открытый от вашего имени (сессия Claude Code
 работает с вашими учётными данными GitHub), вы как кодовладелец подтвердить не можете: правка охраняемых путей в нём
 проходит только обходом администратора — так же, как красный `gauntlet kit unchanged`.
@@ -3031,8 +3089,9 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
    корректными (без открытых дефектов P1).
 2. **Ускорители** — сужение `scope=changed`, байткод-анализ `GlueImpact`, локальный кэш верифицированных мутантов (в CI
    выключен) и параллельные шарды `gherkin.shards`. Обязаны давать тот же вердикт, что полный нешардированный прогон, а при
-   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`, с пропуском при неизменной
-   основной ветке) или по ручному запуску (`parity=true`) отдельное параллельное задание `parity-run` (со своим бюджетом
+   сомнении — проверять всю область (fail-closed); по воскресному расписанию (`17 1 * * 0`; пропуск — только при
+   успешной проверке `gauntlet parity` на голове основной ветки) или по ручному запуску (`parity=true`) отдельное
+   параллельное задание `parity-run` (со своим бюджетом
    времени и чистыми `git worktree` на каждый режим, без трогания эталонного `build/`) и агрегатор `gauntlet parity` сверяют
    ускоренные режимы на том же SHA, отличают инфраструктурные ошибки (`infra_error`) от вердиктов гейтов (`pass`/`fail`),
    фиксируют фактическое число исполненных шардов (`actual_shards`) и состоявшиеся сравнения (`comparisons_exercised`,
@@ -3071,7 +3130,7 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | команда, которую guard читал иначе, чем оболочка: апостроф в комментарии или в теле heredoc (`# don't forget` и следующей строкой `git push --force`), перенос строки через `\` (`cp src/A.java \` + `gauntlet/config/`), `<<` в строке или в арифметике, программа через heredoc, here-string или pipe (`bash <<EOF`, `python3 - <<EOF`, `bash <<< '…'`, `echo '…' \| python3`), подстановка в теле heredoc, `find … -exec sed -i` | до правил команда читается одним проходом: комментарии убираются, строки с `\` склеиваются, тело heredoc выносится из командной строки и судится как программа того, кто его читает (для `cat` и `tee` это данные), шаблон `case` не закрывает подоболочку; чтение сверено с настоящим bash; скрипт `sed`, программа `awk` и условия `find` — не пути, а `find` пишет, когда пишет команда его `-exec` |
 | `cd` в каталог, который хук не вычислял (`cd "$(git rev-parse --show-toplevel)" && echo … >> gauntlet/config/gauntlet.properties`, `cd "$CLAUDE_PROJECT_DIR"`, `cd -`, `popd`), и перенаправление, принятое за аргумент (`git push origin 2>&1` на базовой ветке — «refspec» `2>`; `echo '…' \| bash 2>&1`) | каталог после `cd` вычисляется для `~`, `$HOME`, `$PWD`, `$CLAUDE_PROJECT_DIR` и корня git; после `cd -`, `popd` и неизвестной цели команда судится по всем каталогам, где она уже была, и по корню проекта; перенаправления и here-string не входят в аргументы команды |
 | цель перенаправления, склеенная из кусков или собранная глобом (`> 'gauntlet'/config/…`, `> gaunt\let/…`, `> "$CLAUDE_PROJECT_DIR"/gauntlet/…`, `> gauntle?/config/…`), запись через `>&файл` и `>\|` | цель судится как слово, которое из неё делает bash: кавычки и `\` сняты, куски склеены, известные хуку переменные раскрыты, глоб сопоставлен с файлами; `>&` и `1>&` со словом — запись, и с переменной тоже, `>\|` — запись; число и `-` после `>&` и любое слово после другого дескриптора (`2>&"$saved_stderr"`) — дескриптор; экранированный `\>` — символ, и `\|` и `&` после него — конвейер и конец команды; сверено с настоящим bash |
-| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (условие на имя задачи выбирает её, только когда блок настраивает несколько задач `Test`); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
+| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
 | сузить `testClassesDirs` (отфильтрованное дерево файлов, `files()`, `sourceSets.test.output.classesDirs.setFrom(…)`) или оставить тестовый исходник вне компиляции (`sourceSets.test.java.exclude`, `compileTestJava { exclude }`, `srcDirs = []`) | `testCensus`: задача, которая запускает не все классы из каталогов, куда пишут задачи компиляции её source set, — отказ; исходник `.java` из каталогов source set и из `src/<set>/java`, который задача компиляции не получила, — находка T6 «not compiled» |
 | выключить исполнение шагов Cucumber (`cucumber.execution.dry-run`) или его поиск фич (`cucumber.junit-platform.discovery.as-root-engine=false`) | набор сам задаёт `dry-run=false` и `as-root-engine=true` провайдером аргументов `acceptanceTest` и `gherkinMutantsRun` и после прогона сверяет, с чем Gradle их запустил; `-Dcucumber.*` в `_JAVA_OPTIONS` окружения задачи (JVM читает его после командной строки) — отказ |
 | вывести задачу тестов из прогона, пропустить её или выключить её XML-отчёт (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`, `reports.junitXml.required = false`) | `testCensus` отказывается («not part of this build», «switches them off») или при SKIPPED называет каждый класс; результаты прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это результаты этих самых входов, а фильтры — входы |
@@ -3237,7 +3296,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   `gauntletFast` и вывод полного `gauntlet` с пропусками набора — без ложного красного.
 
 Проверено здесь (Gradle 8.14.3, Java 21):
-- Хуки, `hooks/selftest.py`, 3955 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
+- Хуки, `hooks/selftest.py`, 3958 проверок в трёх раскладках (сборка в корне; модуль `core/`; два модуля
   `core/` + `adapter/` — Gradle только в изменённом модуле, красный модуль блокирует, коммит
   спецификации одного модуля замораживает фичи другого, чужая незакоммиченная работа не считается)
   на временном git-репозитории с фиктивным `origin/main` (с 4.15 guard вызывается в процессе selftest — новое
@@ -3539,10 +3598,56 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   слой в CI, поэтому известные пределы записываются ниже, а не лечатся бесконечными раундами эвристик.
 - `integrityCheck` B2 узнаёт фильтр по тексту скрипта в известных формах, и список ниже не исчерпывающий. Для
   `test` и `archTest` каждую из этих форм ловит `testCensus` по результату, находкой T6: проверено на Gradle
-  на 30 формах Groovy и 9 формах Kotlin, из которых B2 не видит 21 и 4, и на `PostDiscoveryFilter`. У
+  в ревизии 4.4 на 30 формах Groovy и 9 формах Kotlin, из которых B2 тогда не видел 21 и 4, и на `PostDiscoveryFilter`
+  (с 5.2.2 он видит и формы блоков нескольких задач — первый пункт ниже). У
   `acceptanceTest` переписи тестовых классов нет, но `acceptanceCheck` сверяет сценарии с потоком сообщений
   Cucumber: фильтр, убравший сценарии, и там находка F2. `gherkinMutantsRun` судится по порядку и числу попыток в
-  своём потоке. B2 не видит фильтр:
+  своём потоке.
+- `integrityCheck` B1/B2 судит блок нескольких задач (`tasks.withType(…)`, `tasks.configureEach`, `tasks.all`,
+  `tasks.each`, `tasks.matching { … }`) строго: фильтр или выключение в нём — нарушение для всех задач гейта, которых
+  блок может коснуться. `withType` типа задачи вне иерархии `Test` не касается задач `Test` гейта; это `Jar`, `War`,
+  `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
+  `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
+  Тип — весь аргумент `withType`: простое имя или полное с пакетом `org.gradle.`, `org.springframework.boot.gradle.` или
+  `org.jetbrains.kotlin.gradle.`, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
+  (`[Jar, Test].last()`), имя за другим квалификатором (`types.Jar`, `ext.Jar`, `T.Jar`) и короткое имя, которое скрипт
+  переопределяет — импортом (`import … as Jar`, `import my.pkg.Jar` из чужого пакета), объявлением или присваиванием
+  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. Звено верхнего уровня, которое
+  выбирает `Test` (`withType(Test)`, `Test.class`, `Test::class.java`, `withType<Test>()`, полное имя), отменяет это
+  исключение, какой бы тип ни стоял в другом звене: `withType(Jar).withType(Test)` — как `withType(Test)`. `withType`
+  любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
+  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
+  `withType(Test)`. Блок, тело которого зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной
+  `Test` из правила B2 (`include…` и `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`,
+  `Groups`, с префиксом `set` и без; `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`,
+  что бы ни стояло в `withType`: у других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в
+  кавычках, сеттером), и тип вне `Test` его не освобождает. Задачу называет только каноническая форма: тело блока — один
+  `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
+  `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)` с любым типом или без него: аргументом типа
+  (`named<Test>("<литерал>")`, с пакетом, с вложенным `<…>`, с буквами не из ASCII) или вторым аргументом
+  (`named('<литерал>', Test)`, `Test.class`, `Test::class`, `Test::class.java`, подтип `Test` или другой тип), и с
+  хвостовой запятой после имени или типа: задачу выбирает имя; `matching` внутри предиката, в блоке или аргументе
+  другого звена ничего не сужает, `withType` там и в аргументе типа другого звена не освобождает блок и не отменяет
+  освобождения; скобки и имена внутри строк не считаются. Сужение и освобождение доходят до блока, только если весь
+  верхний уровень цепочки от `tasks` или `project.tasks` до блока — звенья, которые сохраняют коллекцию: `matching`,
+  `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`,
+  каждое как `.имя` или `?.имя`, и за ним по порядку аргумент типа `<…>` (с пакетом, с вложенным `<…>`, с буквами не из
+  ASCII), скобки `( … )` и блок `{ … }`. Всё прочее на верхнем уровне — другое имя в любых буквах, в кавычках или
+  обратных кавычках (`with`, Kotlin `let`, `run`, нетерпеливые `findAll`, `toList`, `sort`, `whenTaskAdded`, Kotlin
+  `filter`), `tasks` не в голове цепочки, вызов или индекс после блока или скобок, второй блок подряд, оператор — делает
+  коллекцию неизвестной: блок не сужен и не освобождён. Нетерпеливую цепочку пиши через `matching { }` и
+  `configureEach`, как советует Gradle. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`,
+  `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный
+  оператор, вложенные замыкания, локальные переменные, `startsWith`, регулярные выражения и условие `if` с лямбдой
+  (`x -> …`) или словом `return` (внутри литерала они не считаются) — не каноническая форма: нарушение. В Kotlin DSL
+  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
+  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
+  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
+  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
+  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  `REFERENCE.md`, раздел 3.
+- B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
     `test.setProperty('excludes', …)`);
@@ -3550,13 +3655,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     `named('test', { … })`, `configureEach({ … })`);
   - по ключу контейнера (`tasks['test'].exclude`, `tasks.getAt('test')`) и в Kotlin через приведение
     `(tasks["test"] as Test)`;
-  - в коллекции с предикатом (`tasks.matching { it.name == 'test' }.all { … }`, `tasks.findAll { … }.each { … }`),
-    в `tasks.configureEach { }` и `tasks.all { }` с проверкой типа (`if (it instanceof Test)`);
-  - под условием на имя задачи внутри `withType(Test)` или `tasks.configureEach`: `if (name == 'integrationTest')
-    { include … }` выбирает задачу и находкой не считается, поэтому не считается и
-    `if (name != 'integrationTest') { exclude … }`, хотя оно касается гейта; так же в `testTask` набора `test`, в
-    `withType(Test).each { if (name == …) }` (там `name` — имя проекта), в `for (t in [name])` и при переменной
-    скрипта с именем `name`;
+  - в коллекции, которую строит не контейнер задач (`tasks.findAll { … }.each { … }`);
+  - под условием на имя задачи в `testTask` набора `test` (блок наборов, а не задач);
   - в параметре внутреннего замыкания (`test { doFirst { t -> t.exclude … } }`), за собственным параметром задачи
     (`test { t -> t.doFirst { exclude … } }`), в ветке `case X:`, в ветке Kotlin `when` в фигурных скобках, в
     замыканиях `each`, `with`, `run`, `apply`, `also` и Kotlin `let`/`takeIf` внутри блока задачи.
@@ -3842,10 +3942,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   `excludes` (`def includes = getIncludes().join(', ')`) — переименуйте её; выбор с получателем в задаче, которую
   гейт не запускает (`smoke.useJUnitPlatform { includeEngines … }`), — уберите получатель; ветка с условием на
   чужое имя внутри одной задачи гейта, которая никогда не выполняется (`test { if (name == 'integrationTest')
-  { exclude … } }`), — уберите её; `getName ( )` с пробелами, `if` без фигурных скобок, Kotlin `when` без
-  субъекта или получатель, которого B2 не знает (`this@withType.name`, `getDelegate().name`, `it['name']`,
-  `(it as Test).name`, `"$name"`), в условии на имя внутри `withType(Test)` — напишите `getName()`, скобки,
-  `when (name)` или просто `name`.
+  { exclude … } }`), — уберите её; условие на имя внутри `withType(Test)` (`getName()`, голое `name`, `if` без
+  фигурных скобок, Kotlin `when`, `this@withType.name`, `getDelegate().name`, `it['name']`, `(it as Test).name`,
+  `"$name"`) — выберите задачу через `tasks.named('<имя>')` или каноническую форму (`matching { it.name ==
+  '<имя>' }`; в Groovy ещё тело блока из одного `if (it.name == '<имя>') { … }`).
 - Glue (step-классы) — только в `src/acceptanceTest/java`. При правке или добавлении `.java` в этом дереве `gherkinMutants`
   компилирует базовую копию glue из `merge-base`, строит транзитивный граф байткода методов и полей против текущего glue
   и сужает область мутаций до изменённых фич плюс фич, чьи сценарии в потоке `acceptanceTest` вызывали изменённые шаги,
@@ -4272,13 +4372,28 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   прогон (`cannot write the hook log … The run does not count`). Чтобы вынести сборку на другой диск, держи на нём всю
   рабочую копию.
 - **CI не запустился (`gauntlet/tools/ci_status.py`)**: `python3 gauntlet/tools/ci_status.py --pr <n>` читает через
-  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs`, аннотации заданий и `actions/runs`) и
+  `gh api` проверки и workflow-прогоны головы PR (`commits/{sha}/check-runs?filter=all` — все, не последняя на имя:
+  после перезапуска старого прогона она заслоняет проверку нового; аннотации заданий и `actions/runs`) и
   печатает по строке на проверку и итоговую строку `ci_status: passed | failed | not-started | pending`. Коды выхода:
   `0` — `passed`, `1` — `failed`, `3` — `not-started`, `4` — `pending`, `2` — ошибка аргументов, отсутствия `gh` или
   API. В `not-started` попадают незапущенные задания с аннотацией о биллинге, лимите расходов или минутах Actions
   (текст аннотации приводится дословно) и прогоны с `startup_failure`. При смеси исходов старшинство такое: `failed` →
-  `pending` → `not-started` → `passed`. В `daily` (Claude Code и `agy`) при `failed` исполнитель чинит причину в той же
-  ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
+  `pending` → `not-started` → `passed`. Прогон засчитывается PR, только если он его: метка `run-name`
+  `#<PR> <база> (<run_id>): <заголовок>` называет этот PR и базу и несёт номер самого прогона, а без метки (workflow
+  5.2.1) — если у ветки ровно один PR. `gauntlet` засчитывается только из своего прогона `gauntlet.yml` на
+  `pull_request` (по `details_url` задания и последней попытке задания GitHub Actions в прогоне), `gauntlet kit
+  unchanged` — только по метке в `external_id`; без поля, с `null` или пустой строкой — как в 5.2.1 и только если
+  помеченной проверки этого PR нет ни в одной выдаче коммита; иное значение без метки (и пробелы) — `pending`. Прогон,
+  пропустивший обязательное задание после прогона того же PR, который его выполнил, уступает только это задание:
+  ошибки и отмена прочих в итоге; более старый вытесняется целиком; из нескольких таких прогонов того же PR остаётся
+  самый новый, прежние вытесняются целиком. Прогон другого PR той же головы не учитывается; прогон или проверка,
+  принадлежность которых не подтвердить (у ветки несколько PR и нет метки, PR из форка, прогона из URL задания нет среди
+  прогонов головы, у обязательной проверки нет ссылки на прогон, `external_id` этого PR у прогона, помеченного для
+  другого), — `pending` с причиной.
+  `gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — `pending`, пока новый
+  push или перезапуск не даст прогон с новой базой. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
+  `gh repo view` (GraphQL, в облачной сессии Claude Code закрыт). В `daily` (Claude Code и `agy`) при `failed`
+  исполнитель чинит причину в той же ветке; при `not-started` — запускает полный `gauntlet` на голове PR локально с `--timeout 0` (без флага действует
   ограничение времени `stop_gate.py` по умолчанию — 1500 с из CLI / 1700 с в `run_logged`): для корневой сборки
   `python3 -B "$(git rev-parse --show-toplevel)/gauntlet/hooks/stop_gate.py" --run-logged gauntlet --timeout 0`;
   в монорепозитории (`module=` из нескольких сборок) — отдельно с `--module <каталог>` для каждой изменённой сборки
@@ -4460,8 +4575,10 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   расписанию (`schedule`) и вручную перед релизом (`workflow_dispatch`) — полный прогон всех охраняемых сборок без
   шардов (`-Pgauntlet.scope=all -Pgauntlet.gherkinShards=1`). Если на голове основной ветки уже есть зелёный
   `gauntlet (scope=all)` от GitHub Actions, ночной прогон пропускается; парная сверка ускорителей (`gauntlet parity`)
-  идёт по воскресному расписанию (`17 1 * * 0`, с тем же пропуском без изменений основной ветки) или при ручном запуске
-  с `parity=true`.
+  идёт по воскресному расписанию (`17 1 * * 0`) или при ручном запуске с `parity=true`. Воскресенье пропускается, только
+  если на голове уже есть успешная `gauntlet parity` от GitHub Actions; зелёный `gauntlet (scope=all)` её не заменяет, и
+  без сверки воскресенье гонит и полный прогон, и сверку. Вердикт сверки — её последняя проверка с исходом не
+  `skipped`: в будни задание сверки пропускается условием, и такой пропуск вердиктом не является.
 - **Выпуск без минут Actions**: правило выката прежнее — в прод и в закрытый рабочий контур переносится и выкатывается
   **только тот коммит основной ветки, на котором зелёный check run `gauntlet (scope=all)` от GitHub Actions**; локальный
   прогон `gauntlet` его не заменяет. Когда бесплатные минуты Actions исчерпаны, выпуск ждёт минут следующего месяца.
@@ -4513,6 +4630,50 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 ### Что считается ослаблением проверки (к правилу 2)
 - `@Disabled`/`@Ignore`/assumptions, `@Generated`/`@DoNotMutate`, `CHECKSTYLE:OFF`/`NOPMD`, фильтры тестов,
   `enabled = false`, `onlyIf`, `ignoreExitValue`, `-x`/`excludedTaskNames`, ослабленные assert'ы.
+- `integrityCheck` B1/B2 судит блок нескольких задач (`tasks.withType(…)`, `tasks.configureEach`, `tasks.all`,
+  `tasks.each`, `tasks.matching { … }`) строго: фильтр или выключение в нём — нарушение для всех задач гейта, которых
+  блок может коснуться. `withType` типа задачи вне иерархии `Test` не касается задач `Test` гейта; это `Jar`, `War`,
+  `BootJar`, `BootWar`, `Zip`, `Tar`, `AbstractArchiveTask`, `Copy`, `Sync`, `Delete`, `ProcessResources`,
+  `JavaCompile`, `GroovyCompile`, `KotlinCompile`, `Javadoc`, `Exec`, `JavaExec`, `Checkstyle`, `Pmd`, `JacocoReport`.
+  Тип — весь аргумент `withType`: простое имя или полное с пакетом `org.gradle.`, `org.springframework.boot.gradle.` или
+  `org.jetbrains.kotlin.gradle.`, `.class`, `::class`, `::class.java` или `<…>` Kotlin. Выражение
+  (`[Jar, Test].last()`), имя за другим квалификатором (`types.Jar`, `ext.Jar`, `T.Jar`) и короткое имя, которое скрипт
+  переопределяет — импортом (`import … as Jar`, `import my.pkg.Jar` из чужого пакета), объявлением или присваиванием
+  (`def Jar = Test`), — как `withType(Test)`; выключение задачи по такому имени — B1. Звено верхнего уровня, которое
+  выбирает `Test` (`withType(Test)`, `Test.class`, `Test::class.java`, `withType<Test>()`, полное имя), отменяет это
+  исключение, какой бы тип ни стоял в другом звене: `withType(Jar).withType(Test)` — как `withType(Test)`. `withType`
+  любого другого типа — надтипа `Test` (`Task`, `DefaultTask`, `AbstractTestTask`, `PatternFilterable`,
+  `VerificationTask`, `Object`), типа проекта, типа, не названного литералом, — касается всех задач `Test` гейта, как
+  `withType(Test)`. Блок, тело которого зовёт `useJUnitPlatform`, `useJUnit` или `useTestNG` или задаёт фильтр одной
+  `Test` из правила B2 (`include…` и `exclude…` с `TestsMatching`, `Test`, `Patterns`, `Tags`, `Engines`, `Categories`,
+  `Groups`, с префиксом `set` и без; `testNameIncludePatterns`, `failOnNoDiscoveredTests`), настраивает задачи `Test`,
+  что бы ни стояло в `withType`: у других типов этих методов нет. Само такое имя нарушение B2 в любом написании (в
+  кавычках, сеттером), и тип вне `Test` его не освобождает. Задачу называет только каноническая форма: тело блока — один
+  `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
+  `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)` с любым типом или без него: аргументом типа
+  (`named<Test>("<литерал>")`, с пакетом, с вложенным `<…>`, с буквами не из ASCII) или вторым аргументом
+  (`named('<литерал>', Test)`, `Test.class`, `Test::class`, `Test::class.java`, подтип `Test` или другой тип), и с
+  хвостовой запятой после имени или типа: задачу выбирает имя; `matching` внутри предиката, в блоке или аргументе
+  другого звена ничего не сужает, `withType` там и в аргументе типа другого звена не освобождает блок и не отменяет
+  освобождения; скобки и имена внутри строк не считаются. Сужение и освобождение доходят до блока, только если весь
+  верхний уровень цепочки от `tasks` или `project.tasks` до блока — звенья, которые сохраняют коллекцию: `matching`,
+  `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`,
+  каждое как `.имя` или `?.имя`, и за ним по порядку аргумент типа `<…>` (с пакетом, с вложенным `<…>`, с буквами не из
+  ASCII), скобки `( … )` и блок `{ … }`. Всё прочее на верхнем уровне — другое имя в любых буквах, в кавычках или
+  обратных кавычках (`with`, Kotlin `let`, `run`, нетерпеливые `findAll`, `toList`, `sort`, `whenTaskAdded`, Kotlin
+  `filter`), `tasks` не в голове цепочки, вызов или индекс после блока или скобок, второй блок подряд, оператор — делает
+  коллекцию неизвестной: блок не сужен и не освобождён. Нетерпеливую цепочку пиши через `matching { }` и
+  `configureEach`, как советует Gradle. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`,
+  `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный
+  оператор, вложенные замыкания, локальные переменные, `startsWith`, регулярные выражения и условие `if` с лямбдой
+  (`x -> …`) или словом `return` (внутри литерала они не считаются) — не каноническая форма: нарушение. В Kotlin DSL
+  блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` —
+  параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
+  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
+  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
+  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9
+  `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -8935,10 +9096,25 @@ def sourceUtf8 = '-Dfile.encoding=UTF-8'
 // A gate the kit skips itself says why, in the build's output: the Stop hook and CI count a SKIPPED gate as run only
 // with this line. A project's enabled = false, or an onlyIf of its own, skips the task without one.
 def skippedByTheKit = { Task task, String reason ->
-    task.logger.lifecycle("gauntlet: ${task.path} skipped by the kit - ${reason}")
+    // 5.2.2 (contract 15.4): the task's path in the tree of builds, as "> Task" prints it - :lib:riskProbes of
+    // includeBuild('lib'), where task.path is :riskProbes. Project.buildTreePath came with Gradle 8.3
+    def tree = task.project.hasProperty('buildTreePath') ? task.project.buildTreePath : task.project.path
+    task.logger.lifecycle("gauntlet: ${tree == ':' ? '' : tree}:${task.name} skipped by the kit - ${reason}")
     return false
 }
 def buildDirFile = { String path -> layout.buildDirectory.file(path).get().asFile }
+// 5.2.2 (contract 15.5, 16.5): Spring MVC is DispatcherServlet on the classpath - its class in a directory or an
+// archive, whatever the file is called (a jar without a version, a repackaged one); a look-alike name without it is
+// none. A loader of the files alone, without a parent, finds it as the JVM does: under META-INF/versions of a
+// multi-release jar, in a jar the Class-Path of a manifest names. Nothing is loaded.
+def hasDispatcherServlet = { Collection<File> classpath ->
+    def loader = new URLClassLoader(classpath.collect { it.toURI().toURL() } as URL[], (ClassLoader) null)
+    try {
+        return loader.getResource('org/springframework/web/servlet/DispatcherServlet.class') != null
+    } finally {
+        loader.close()
+    }
+}
 
 def compiledGauntletTools = { String javaExecPath ->
     def binDir = new File(javaExecPath).parentFile
@@ -9065,6 +9241,7 @@ def g = [
         tools                : tools,
         sourceUtf8           : sourceUtf8,
         skippedByTheKit      : skippedByTheKit,
+        hasDispatcherServlet : hasDispatcherServlet,
         buildDirFile         : buildDirFile,
         compiledGauntletTools: compiledGauntletTools,
 ]
@@ -12133,6 +12310,7 @@ def scope = g.scope
 def mergeBase = g.mergeBase
 def featuresDir = g.featuresDir
 def skippedByTheKit = g.skippedByTheKit
+def hasDispatcherServlet = g.hasDispatcherServlet
 def buildDirFile = g.buildDirFile
 def gateJavaBin = g.gateJavaBin
 def configureCucumber = g.configureCucumber
@@ -12149,9 +12327,11 @@ def declareEnvInputs = g.declareEnvInputs
 
 // A trigger of a risk class in the change is closed by a passing test with the class's tag that executes the trigger,
 // or by a waiver (risk-waivers.txt). riskTest and riskAcceptanceTest run only the tests tagged risk-*, with JaCoCo
-// and the kit's JUnit Platform listener, which records each test with its tags and outcome; riskCoverage turns their
-// execution data into XML; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and
-// judges it against both. The tags are the classes of gauntlet/risks.md - risk_map.py names the same twelve.
+// and the kit's JUnit Platform listener, which records each test with its tags and outcome and splits the execution
+// data by the risk classes of the passing tests that executed it; riskCoverage turns each class's data into an XML
+// report of its own; riskCensus (gauntlet/tools/risk_map.py --census) builds the risk map of the change and judges
+// each trigger against the records and the report of its class. The tags are the classes of gauntlet/risks.md -
+// risk_map.py names the same twelve.
 def riskTags = ['risk-storage', 'risk-input-cost', 'risk-order', 'risk-race', 'risk-atomicity', 'risk-replay',
                 'risk-infra-errors', 'risk-time', 'risk-money', 'risk-state', 'risk-volume', 'risk-contract']
 def riskMapScript = gauntletFile('tools/risk_map.py')
@@ -12211,6 +12391,9 @@ def riskMap = { ->
     return new JsonSlurper().parse(riskMapFile)
 }.memoize()
 def riskTriggers = { -> (riskMap().triggers as List).size() }
+// 5.2.2: the id of this Gradle run, in the debt of riskCensus and the report (or skip) of riskProbes over all the code:
+// risk_map.py --baseline takes the probe's part only from the same run - an earlier run's on disk is no evidence
+def riskBuildId = UUID.randomUUID().toString()
 // the tasks the kit skipped itself in this build: riskCensus accepts no other skip
 def kitSkipped = [] as Set
 def skipBecause = { Task task, String reason ->
@@ -12277,7 +12460,6 @@ def riskRun = { Test task ->
     def records = riskRecords(task.name)
     task.dependsOn 'gauntletScope', 'riskListener'
     task.classpath = task.classpath + files(listenerDir)
-    task.systemProperty 'gauntlet.risk.results', records.absolutePath
     task.outputs.dir(records).withPropertyName('riskRecords')
     task.testLogging { events 'failed'; exceptionFormat = 'full' }
     if (task.hasProperty('failOnNoDiscoveredTests')) {
@@ -12286,9 +12468,19 @@ def riskRun = { Test task ->
     task.doFirst {
         records.deleteDir()
         records.mkdirs()
+        // the listener dumps and resets the agent after each test: the coverage is in records/coverage/<class>/, and
+        // the task's own execution data file keeps only what ran after the last test - nothing reads it
         def jacoco = task.extensions.getByType(JacocoTaskExtension)
         jacoco.enabled = true
         jacoco.destinationFile?.delete()
+        // 5.2.2 (15.1, 16.1): one test at a time in one JVM - in parallel a shared container's work closed another
+        // test's line. These -D outrank the file and the project's properties; parallel put back (_JAVA_OPTIONS, a
+        // doFirst) the listener notes; riskCensus fails
+        task.maxParallelForks = 1
+        task.forkEvery = 0
+        task.jvmArgumentProviders.add({ ['-Djunit.jupiter.execution.parallel.enabled=false',
+                '-Dcucumber.execution.parallel.enabled=false',
+                "-Dgauntlet.risk.results=${records.absolutePath}" as String] } as CommandLineArgumentProvider)
     }
 }
 
@@ -12302,6 +12494,11 @@ tasks.register('riskTest', Test) {
     declareEnvInputs(it, testEnvKeys, 'testEnv')
     riskRun(it)
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
+    // 5.2.2: a build without unit tests says so - a NO-SOURCE riskTest without the kit's line is no run (a filter
+    // leaves it NO-SOURCE too; gauntlet/hooks/stop_gate.py)
+    def testClasses = sourceSets.test.output.classesDirs
+    onlyIf { task -> !testClasses.asFileTree.matching { include '**/*.class' }.isEmpty() ||
+            skipBecause(task, 'no test class in src/test') }
     mustRunAfter 'test', 'archTest'
 }
 
@@ -12318,33 +12515,62 @@ tasks.register('riskAcceptanceTest', Test) {
     onlyIf { task -> riskTriggers() > 0 || skipBecause(task, 'the risk map of the change is empty') }
     mustRunAfter 'acceptanceTest', 'riskTest'
     doFirst { Test task ->
-        // as acceptanceTest: every fork runs every scenario, and the steps execute
-        task.maxParallelForks = 1
         task.jvmArgumentProviders.add({ cucumberRun.collect { key, value -> "-D${key}=${value}".toString() } }
                 as CommandLineArgumentProvider)
     }
 }
 
-// the execution data of the risk-* test tasks that ran in this build (ranInThisBuild), none of an earlier run's
-def riskExecutionData = { ->
-    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }
-            .collect { it.extensions.getByType(JacocoTaskExtension).destinationFile }
-}
-tasks.register('riskCoverage', JacocoReport) {
-    group = 'gauntlet'
-    description = 'JaCoCo XML of the risk-* tests alone: the lines riskCensus finds executed.'
-    dependsOn riskTestTasks
-    executionData.setFrom(files({ riskExecutionData().findAll { it != null && it.isFile() } }))
-    classDirectories.setFrom(sourceSets.main.output.classesDirs)
-    sourceDirectories.setFrom(sourceSets.main.java.srcDirs)
-    reports {
-        xml.required = true
-        html.required = false
-        csv.required = false
-        xml.outputLocation = new File(riskDir, 'coverage.xml')
+// The execution data the listener left for each risk class (records/coverage/<class>/*.exec) by the risk-* test tasks
+// that ran in this build (ranInThisBuild), none of an earlier run's: {class: files}
+def riskCoverageDir = new File(riskDir, 'coverage')
+def riskClassData = { ->
+    def byClass = new TreeMap<String, List<File>>()
+    riskTestTasks.collect { tasks.getByName(it) }.findAll { ranInThisBuild(it) }.each { task ->
+        riskTags.each { String cls ->
+            def found = new File(new File(riskRecords(task.name), 'coverage'), cls).listFiles()
+                    ?.findAll { it.isFile() && it.name.endsWith('.exec') }?.sort()
+            if (found) {
+                byClass.computeIfAbsent(cls) { [] }.addAll(found)
+            }
+        }
     }
-    // replaces JacocoReport's own condition, which skips without the kit's reason
-    setOnlyIf { task -> !task.executionData.files.isEmpty() || skipBecause(task, 'no risk-* test ran') }
+    return byClass
+}
+tasks.register('riskCoverage') {
+    group = 'gauntlet'
+    description = 'JaCoCo XML per risk class: the lines the passing risk-* tests of that class executed (riskCensus).'
+    dependsOn riskTestTasks
+    def jacocoAnt = configurations.jacocoAnt
+    def mainClasses = sourceSets.main.output.classesDirs
+    inputs.files({ riskClassData().values().flatten() }).withPropertyName('executionData')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(mainClasses).withPropertyName('classes').withNormalizer(ClasspathNormalizer)
+    outputs.dir(riskCoverageDir).withPropertyName('coverage')
+    onlyIf { task -> riskTestTasks.any { ranInThisBuild(tasks.getByName(it)) } || skipBecause(task, 'no risk-* test ran') }
+    doLast {
+        riskCoverageDir.deleteDir()
+        riskCoverageDir.mkdirs()
+        def byClass = riskClassData()
+        if (byClass.isEmpty()) {
+            return
+        }
+        ant.taskdef(name: 'gauntletRiskReport', classname: 'org.jacoco.ant.ReportTask', classpath: jacocoAnt.asPath)
+        byClass.each { String cls, List<File> found ->
+            ant.gauntletRiskReport {
+                executiondata {
+                    found.groupBy { it.parentFile }.each { File dir, List<File> inDir ->
+                        fileset(dir: dir, includes: inDir*.name.join(','))
+                    }
+                }
+                structure(name: cls) {
+                    classfiles {
+                        mainClasses.files.findAll { it.isDirectory() }.each { fileset(dir: it) }
+                    }
+                }
+                xml(destfile: new File(riskCoverageDir, "${cls}.xml"))
+            }
+        }
+    }
 }
 
 tasks.register('riskCensus', Exec) {
@@ -12355,7 +12581,7 @@ tasks.register('riskCensus', Exec) {
     workingDir projectDir
     doFirst {
         executable python()
-        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(),
+        args '-I', '-B', riskMapScript.absolutePath, '--census', *mapArgs(), '--run', riskBuildId,
                 '--out', new File(riskDir, 'risk-map.json').absolutePath,
                 '--report', new File(riskDir, 'risk-census.md').absolutePath,
                 '--waivers', file(setting('risk.waivers', 'risk-waivers.txt')).absolutePath
@@ -12377,7 +12603,7 @@ tasks.register('riskCensus', Exec) {
             }
         }
         if (ranInThisBuild(tasks.getByName('riskCoverage'))) {
-            args '--coverage', new File(riskDir, 'coverage.xml').absolutePath
+            args '--coverage', riskCoverageDir.absolutePath
         }
     }
 }
@@ -12405,11 +12631,12 @@ def probeSkip = { ->
     if (!probe.application) {
         return 'no @SpringBootApplication class in src/main/java'
     }
+    // 5.2.2 (14.5): handlers come from dependencies too - none without DispatcherServlet
+    if (!hasDispatcherServlet(sourceSets.main.runtimeClasspath.files)) {
+        return 'no spring-webmvc on the runtime classpath'
+    }
     if (!(probe.scope as List)) {
         return 'the change touches no controller method and no request body type'
-    }
-    if (!configurations.testRuntimeClasspath.files.any { it.name.startsWith('spring-webmvc-') }) {
-        return 'no Spring MVC (spring-webmvc) on the test runtime classpath'
     }
     return null
 }.memoize()
@@ -12421,7 +12648,8 @@ def probeSkipped = { Task task, String reason ->
     def map = riskMap()
     if (map.scope == 'all') {
         probeReport.mkdirs()
-        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} module=${map.module}\n" +
+        new File(probeReport, 'risk-debt.txt').setText("# riskProbes scope=all head=${map.head} run=${riskBuildId} " +
+                "module=${map.module}\n" +
                 "# riskProbes skipped - ${reason}\n", 'UTF-8')
     }
     return skipBecause(task, reason)
@@ -12565,7 +12793,8 @@ def probeTestSource = { String pkg, List declaration, String fixtures ->
 tasks.register('riskProbeClasses') {
     group = 'gauntlet'
     description = 'Generates the probe test of riskProbes and compiles it with the probe engine against the tests.'
-    dependsOn 'gauntletScope', 'testClasses'
+    // 5.2.2 (16.5): both classpaths are built before onlyIf reads them
+    dependsOn 'gauntletScope', 'testClasses', { [sourceSets.main.runtimeClasspath, sourceSets.test.runtimeClasspath] }
     onlyIf { probeSkip() == null }
     doLast {
         def probe = riskMap().probe
@@ -12575,6 +12804,10 @@ tasks.register('riskProbeClasses') {
             throw new GradleException("gauntlet: riskProbes runs a @SpringBootTest, which needs spring-test and " +
                     "spring-boot-test on the test runtime classpath: add testImplementation " +
                     "'org.springframework.boot:spring-boot-starter-test'.")
+        }
+        if (!hasDispatcherServlet(classpath)) {
+            throw new GradleException("gauntlet: riskProbes: main has DispatcherServlet, the tests do not - let " +
+                    "spring-webmvc reach them or, as the owner, risk.probes=off.")
         }
         def fixtures = sourceSets.test.output.classesDirs.files.findAll { it.isDirectory() }.collectMany { dir ->
             fileTree(dir).matching { include '**/RiskProbeFixtures.class' }.files.collect { found ->
@@ -12606,6 +12839,7 @@ tasks.register('riskProbes', Test) {
     useJUnitPlatform()
     systemProperty 'gauntlet.risk.map', riskMapFile.absolutePath
     systemProperty 'gauntlet.risk.probe.report', probeReport.absolutePath
+    systemProperty 'gauntlet.risk.run', riskBuildId
     testLogging { events 'failed'; exceptionFormat = 'full' }
     outputs.upToDateWhen { false }
     extensions.getByType(JacocoTaskExtension).enabled = false
@@ -12621,7 +12855,9 @@ tasks.register('riskProbes', Test) {
         if (lines.isFile()) {
             lines.eachLine('UTF-8') { logger.lifecycle(it) }
         } else {
-            logger.lifecycle('riskProbes: the probe test failed before the probe - see the failure above. Tests that ' +
+            // 5.2.2 (14.5): the map found no handler here
+            def none = riskMap().probe.handlers == false ? 'no Spring MVC handler in src/main/java of the build; ' : ''
+            logger.lifecycle("riskProbes: the probe test failed before the probe - ${none}see the failure above. Tests that " +
                     'start with a profile, a database or Testcontainers name their Spring Boot base test class or test ' +
                     'annotation in risk.probe.base of gauntlet/config/risks.properties (gauntlet/risks.md, "Пробы").')
         }
@@ -20711,12 +20947,21 @@ def gate_tasks():
     return {task: sg.gate_tasks(task) for task in sg.GATE_TASKS}
 
 
-# Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>"
+# A task of gauntletFast that enters Gradle's graph only through another: left out with it (-x), Gradle drops it too.
+# 5.2.2: the stand-in below printed every task whatever -x said, so it never showed that a pending spec left riskTest
+# out; the e2e suite (test_gradle_e2e) checks this list against `gauntletFast --dry-run` of a real build
+ONLY_THROUGH = (("riskCoverage", "riskCensus"), ("riskTest", "riskCoverage"), ("riskAcceptanceTest", "riskCoverage"))
+# Green, it names every task it ran the way Gradle does with --console=plain: "> Task :<name>" - but those left out
+# with -x and those that enter the graph only through one of them
 FAKE_GRADLEW = ("#!/bin/sh\ncode=$(cat build/gauntlet/fake-exit 2>/dev/null || echo 0)\n"
                 "echo \"fake gradle $*\"\n"
-                "if [ \"$code\" = 0 ]; then\n  case $1 in\n"
+                "task=$1\nleft=' '\nprev=\n"
+                "for a in \"$@\"; do [ \"$prev\" != -x ] || left=\"$left$a \"; prev=$a; done\n"
+                + "".join(f"case $left in *' {via} '*) left=\"${{left}}{name} \" ;; esac\n" for name, via in ONLY_THROUGH)
+                + "if [ \"$code\" = 0 ]; then\n  case $task in\n"
                 + "".join(f"    {task}) names='{' '.join(names)}' ;;\n" for task, names in gate_tasks().items())
-                + "    *) names=$1 ;;\n  esac\n  for n in $names; do echo \"> Task :$n\"; done\n"
+                + "    *) names=$task ;;\n  esac\n"
+                "  for n in $names; do case $left in *\" $n \"*) ;; *) echo \"> Task :$n\" ;; esac; done\n"
                 "else\n  echo 'CRAP FAIL com.example.X#y'\nfi\nexit $code\n")
 failures = []
 passed = 0
@@ -23884,6 +24129,9 @@ def stop_tests(repo):
     r = stop()
     check("pending spec -> acceptance excluded", r.returncode == 0 and "-x acceptanceTest -x acceptanceCheck" in log(), log())
     check("pending spec -> note to agent", "human's approval" in r.stdout, r.stdout)
+    # 5.2.2 (Astra on medius#89): Gradle drops riskTest with riskCoverage and riskCensus, and the hook asked for it
+    check("pending spec -> riskTest left out with the census, not asked for",
+          r.returncode == 0 and "-x riskTest" in log() and "without running riskTest" not in r.stderr, r.stderr + log())
     # commit the spec: acceptance tasks come back
     git(repo, "add", FEATURES)
     git(repo, "commit", "-q", "-m", "spec: draft2")
@@ -24582,7 +24830,8 @@ def test_inputs_stop_tests(repo, settings, session):
 
 def hook_inputs(root):
     """The test inputs the Stop hook watches in the repository at root (paths from the root), computed by the hook's own
-    code - the same parser and the same overlay of the common settings as the hook uses."""
+    code - the same parser and the same overlay of the common settings as the hook uses - and which of them are
+    directories: the acceptance.features directory of each build, and an input that is a directory on disk."""
     spec = importlib.util.spec_from_file_location("stop_gate_under_test", os.path.join(HOOKS, "stop_gate.py"))
     hook = importlib.util.module_from_spec(spec)
     writes_bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
@@ -24591,7 +24840,11 @@ def hook_inputs(root):
         spec.loader.exec_module(hook)
         os.chdir(root)
         hook.configure_module()
-        return list(hook.INPUTS)
+        builds = hook.MODULES or ["."]
+        features = {hook.module_features_dir(m, hook.module_properties(m) if hook.MODULES else hook.properties())
+                    for m in builds}
+        inputs = list(hook.INPUTS)
+        return inputs, {p for p in inputs if p in features or os.path.isdir(os.path.join(root, p))}
     finally:
         os.chdir(cwd)
         sys.dont_write_bytecode = writes_bytecode
@@ -24599,7 +24852,8 @@ def hook_inputs(root):
 
 def workflow_paths_tests():
     """When the installed CI workflow uses a `paths:` filter: every file the tests read outside the source sets
-    (acceptance.inputs, test.inputs - the list the Stop hook watches) is listed after the '!' patterns."""
+    (acceptance.inputs, test.inputs - the list the Stop hook watches) is listed after the '!' patterns, a directory -
+    acceptance.features - as `<directory>/**`."""
     root = os.path.dirname(KIT)
     workflow = os.path.join(root, ".github", "workflows", "gauntlet.yml")
     if not os.path.isfile(workflow):
@@ -24614,8 +24868,15 @@ def workflow_paths_tests():
           block)
     negatives = [i for i, p in enumerate(patterns) if p.startswith("!")]
     tail = patterns[(negatives[-1] + 1) if negatives else 0:]
-    for path in hook_inputs(root):
-        check(f"CI paths list {path} after the '!' patterns", path in tail, str(patterns))
+    inputs, directories = hook_inputs(root)
+    for path in inputs:
+        if path in directories:
+            # 5.2.2: a GitHub filter matches files - the bare name of a directory matches none of the files in it
+            wanted = path.rstrip("/") + "/**"
+            check(f"CI paths list {wanted} after the '!' patterns", wanted in tail,
+                  f"{wanted} (a directory: its bare name matches no file in it); paths: {patterns}")
+        else:
+            check(f"CI paths list {path} after the '!' patterns", path in tail, str(patterns))
 
 
 def properties_format_tests():
@@ -25045,8 +25306,10 @@ BUILD_FILES = ["src", "gradle", "buildSrc", "build.gradle", "build.gradle.kts", 
 PROPERTIES = "gauntlet/config/gauntlet.properties"
 DEFAULT_FEATURES = "src/acceptanceTest/resources/features"
 # an uncommitted spec draft waits for the human: what runs the feature files waits with it (the risk census judges the
-# tagged scenarios too, so it waits as a whole)
-SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus"]
+# tagged scenarios too, so it waits as a whole). 5.2.2: riskTest enters the graph of gauntletFast only through
+# riskCoverage and riskCensus - left out with them, Gradle drops it, and the hook must not ask for it
+SPEC_DEPENDENT_TASKS = ["acceptanceTest", "acceptanceCheck", "riskAcceptanceTest", "riskCoverage", "riskCensus",
+                        "riskTest"]
 # "module" in gauntlet.properties: the Gradle build directories inside a monorepo, comma-separated
 # ("" = one build at the repository root). Gradle runs in each changed module; every path below is
 # relative to the repository root.
@@ -25085,9 +25348,19 @@ GATE_TASKS = {
     "gauntlet": ["gauntletFast", "mutationGate", "gherkinMutation"],
 }
 # "> Task :core:integrityCheck UP-TO-DATE": the name after the last ':' of the path, and the outcome if there is one
-TASK_LINE = re.compile(r"^> Task (?:\S*:)?([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
+TASK_LINE = re.compile(r"^> Task (?:[^:\r\n]*:)*([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
 # A gate the kit skips itself (no feature file, nothing in scope) says so: gauntlet.gradle, skippedByTheKit
-KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:\S*:)?([^\s:]+) skipped by the kit - ", re.M)
+KIT_SKIP_LINE = re.compile(r"^gauntlet: (?:[^:\r\n]*:)*([^\s:]+) skipped by the kit - ", re.M)
+# 5.2.2 (contract 14.4, 15.4): the same two lines with the project's path, all up to the last ':' - ":api one:" of
+# ":api one:riskProbes" (a project name may hold a space), ":lib:" of an included build, ":" at the root
+TASK_PATH_LINE = re.compile(r"^> Task ((?:[^:\r\n]*:)*)([^\s:]+)(?:[ \t]+([A-Z][A-Z-]*))?[ \t]*\r?$", re.M)
+KIT_SKIP_PATH_LINE = re.compile(r"^gauntlet: ((?:[^:\r\n]*:)*)([^\s:]+) skipped by the kit - ", re.M)
+# 5.2.2 (contract 15.4): the gate tasks only the kit creates - a project that printed one of them is guarded. test,
+# archTest, acceptanceTest, pitest, jacocoTestReport and cpdReport are names a build has without the kit too
+KIT_TASKS = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceCheck", "crapGate", "dryGate", "checkstyleGate",
+             "pmdGate", "riskListener", "riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses",
+             "riskProbes", "gherkinMutants", "gherkinMutantsRun", "gherkinMutation", "pitSummary", "mutationGate",
+             "gauntletPitImpact", "gauntletInfo", "gauntletQuick", "gauntletFast", "gauntlet"}
 # Gates with no onlyIf of the kit's own and no outputs: Gradle executes them on every run. SKIPPED, NO-SOURCE,
 # UP-TO-DATE or FROM-CACHE there means the build switched them off - tasks.named('integrityCheck') { enabled = false }
 # after apply, an onlyIf of its own, an empty input that skips, outputs that are up to date - and the skipped
@@ -25097,6 +25370,13 @@ MUST_EXECUTE = {"gauntletScope", "integrityCheck", "testCensus", "acceptanceChec
 # Gates the kit itself skips when there is nothing to judge: SKIPPED counts as run only with the kit's own line
 KIT_SKIPS = {"checkstyleGate", "pmdGate", "cpdReport", "acceptanceTest", "riskTest", "riskAcceptanceTest", "riskCoverage",
              "riskProbes", "pitest", "pitSummary", "gherkinMutantsRun"}
+# 5.2.2: riskProbes has no output a gate reads (outputs.upToDateWhen { false }): NO-SOURCE (a filter on the task),
+# UP-TO-DATE, FROM-CACHE and SKIPPED count as run only with the kit's own line
+KIT_RUNS_ONLY = {"riskProbes"}
+# 5.2.2: the risk-* tests and their coverage leave this build's data on disk when UP-TO-DATE or FROM-CACHE (ranInThisBuild
+# in gauntlet/gradle/risks.gradle) - a run; NO-SOURCE and SKIPPED count as run only with the kit's own line
+KIT_SKIPS_NO_SOURCE = {"riskTest", "riskAcceptanceTest", "riskCoverage"}
+NOT_A_RUN = {"NO-SOURCE", "UP-TO-DATE", "FROM-CACHE", "SKIPPED"}
 JUDGEMENT_GATES = {"integrityCheck", "checkstyleGate", "pmdGate", "test", "archTest", "testCensus",
                    "acceptanceTest", "acceptanceCheck", "crapGate", "dryGate", "riskTest", "riskAcceptanceTest",
                    "riskCensus", "riskProbes", "pitest", "pitSummary",
@@ -25968,24 +26248,44 @@ def gate_tasks(task):
 
 def not_run(task, output, excluded=()):
     """The gate tasks of `task` that Gradle did not run, except those the hook left out itself: no "> Task" line, or one
-    whose outcome says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS)."""
-    kit_skipped = set(KIT_SKIP_LINE.findall(output))
-    ran = set()
-    for name, outcome in TASK_LINE.findall(output):
+    whose outcome says the build switched the gate off (MUST_EXECUTE, KIT_SKIPS).
+
+    5.2.2 (contract 14.4): a task line and the kit's line of a skip go by the task's full path. Every project that
+    printed a task only the kit creates (KIT_TASKS), in the gate asked for or not (contract 16.4), runs every gate task
+    in it - the kit's line or a run of another project counts for none of its own. One such project (the root ":" or one
+    module) gives the names, several give the paths (:api:riskProbes); none - the gate did not run, and the names any
+    project ran count as before."""
+    names = gate_tasks(task)
+    kit_skipped = set(KIT_SKIP_PATH_LINE.findall(output))
+    ran, guarded = {}, set()
+    for project, name, outcome in TASK_PATH_LINE.findall(output):
+        project = project or ":"
+        if name in KIT_TASKS:
+            guarded.add(project)
+            ran.setdefault(project, set())
+        done = ran.setdefault(project, set()) if name in names else set()
         if name in MUST_EXECUTE and outcome:
             continue
-        if name in KIT_SKIPS and outcome == "SKIPPED" and name not in kit_skipped:
+        if (project, name) not in kit_skipped and (
+            (name in KIT_RUNS_ONLY and outcome in NOT_A_RUN)
+            or (name in KIT_SKIPS_NO_SOURCE and outcome in ("NO-SOURCE", "SKIPPED"))
+            or (name in KIT_SKIPS and outcome == "SKIPPED")
+        ):
             continue
-        ran.add(name)
-    return [n for n in gate_tasks(task) if n not in ran and n not in excluded]
+        done.add(name)
+    if len(guarded) <= 1:
+        done = ran[min(guarded)] if guarded else set().union(*ran.values())
+        return [n for n in names if n not in done and n not in excluded]
+    return [f"{project}{n}" for project in sorted(guarded) for n in names if n not in ran[project] and n not in excluded]
 
 
 def not_run_message(task, missing):
     them = "it" if len(missing) == 1 else "them"
     return (f"gauntlet: Gradle finished {task} without running {', '.join(missing)} - no \"> Task\" line shows "
             f"{them} executed. The build left {them} out (gradle.startParameter.excludedTaskNames in a build script, -x), "
-            f"skipped {them} (enabled = false, an onlyIf of its own: SKIPPED without the kit's own reason, NO-SOURCE, "
-            f"UP-TO-DATE of a gate that always executes) or no longer applies gauntlet/gauntlet.gradle; or the log "
+            f"skipped {them} (enabled = false, an onlyIf of its own: SKIPPED without the kit's own reason, NO-SOURCE - "
+            f"a filter on the task, UP-TO-DATE of a gate that always executes) or no longer applies "
+            f"gauntlet/gauntlet.gradle; or the log "
             f"level hides task lines (org.gradle.logging.level in gradle.properties, -q). The gate is red until Gradle "
             f"runs every one of them.")
 
@@ -27932,6 +28232,56 @@ if [ -n "$codeowner" ]; then
 else
   cp gauntlet/templates/CODEOWNERS "$rendered"
 fi
+# 5.2.2: the paths the owner added to HUMAN_OWNED of gauntlet/hooks/guard.py (a CI file, a workflow of the project) are
+# guarded on GitHub too: each one the template lacks gets a line of its own, and the install names them. A path that
+# CODEOWNERS cannot hold literally gets no line and is named (contract 14.7): GitHub's docs ("About code owners",
+# CODEOWNERS syntax) confirm no escape of a space, * or ? and say the escape of a leading #, ! and [ ] do not work.
+# Python writes the lines itself - a path is never split on its line breaks (contract 15.7) - and reads the literal
+# additions HUMAN_OWNED += (...) in order; an expression it cannot read is named with its line, and so is a change of
+# HUMAN_OWNED below the top level of the module (16.7). A path with a control character of Unicode gets no line.
+python3 -I - gauntlet/hooks/guard.py gauntlet/templates/CODEOWNERS "$rendered" "${codeowner:-@<owner>}" <<'PY' || true
+import ast, re, sys, unicodedata
+guard, template, rendered, owner = sys.argv[1:5]
+owned = []
+tree = ast.parse(open(guard, encoding="utf-8").read())
+def changes(node):
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(
+        node, (ast.AugAssign, ast.AnnAssign)) and getattr(node, "value", None) is not None else []
+    return any(getattr(t, "id", None) == "HUMAN_OWNED" for t in targets)
+for node in ast.walk(tree):
+    if changes(node) and node not in tree.body:
+        print(f"  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:{node.lineno} changes below the top level - its "
+              "paths are not read; guard them on GitHub by hand")
+for node in tree.body:
+    if not changes(node):
+        continue
+    try:
+        value = list(ast.literal_eval(node.value))
+    except (ValueError, TypeError, SyntaxError):
+        print(f"  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:{node.lineno} is no literal tuple - its paths are "
+              "not read; guard them on GitHub by hand")
+        continue
+    owned = owned + value if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add) else value
+listed = {line.split()[0] for line in open(template, encoding="utf-8")
+          if line.strip() and not line.lstrip().startswith("#")}
+named, unwritten = [], []
+for path in dict.fromkeys(p for p in owned if isinstance(p, str)):
+    if path == ".git/" or "/" + path in listed:
+        continue
+    if re.search(r"[\s*?\[\\!]", path) or path.startswith("#") or any(unicodedata.category(c) == "Cc" for c in path):
+        unwritten.append("".join(c if c.isprintable() else repr(c)[1:-1] for c in path))
+    else:
+        named.append(path)
+if named:
+    with open(rendered, "a", encoding="utf-8") as f:
+        f.write("\n# the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py\n")
+        f.writelines(f"/{path} {owner}\n" for path in named)
+    print("  CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - " + ", ".join(named))
+if unwritten:
+    print(f"  CODEOWNERS: no line for {', '.join(unwritten)} of HUMAN_OWNED in gauntlet/hooks/guard.py - CODEOWNERS "
+          "cannot hold them literally (a space, a control character, *, ?, [, ! or a leading #); guard them on GitHub "
+          "by hand")
+PY
 # the real directory of a path (docs/ may be a symbolic link), to delete nothing outside the project
 inside_project() {
   local real
@@ -28269,13 +28619,23 @@ package gauntlet.risk;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.engine.TestSource;
@@ -28291,21 +28651,63 @@ import org.junit.platform.launcher.TestPlan;
 
 /**
  * Records every test that riskTest and riskAcceptanceTest run: its outcome, its risk-* tags (its own and those of
- * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from.
- * riskCensus (gauntlet/tools/risk_map.py --census) reads the records.
+ * its containers - a tagged class tags its methods, a tagged feature its scenarios) and where it comes from, and the
+ * lines each risk class's passing tests executed. riskCoverage and riskCensus (gauntlet/tools/risk_map.py --census)
+ * read what it writes.
  *
  * <p>The kit puts it on the classpath of those two tasks only; the JUnit Platform launcher finds it through
  * ServiceLoader (META-INF/services/org.junit.platform.launcher.TestExecutionListener). Without the system property
  * gauntlet.risk.results - the directory of the records - it records nothing. Each test JVM writes a file of its own,
  * one line per test: status, tags (comma-separated), source, display name, separated by tabs. The source of a test
  * method is class#method, of a scenario its feature file from the project directory with the line.
+ *
+ * <p>The coverage (5.2.2): a line counts for a risk class only when a passing test tagged with that class executed it.
+ * The JaCoCo agent of the test JVM (org.jacoco.agent.rt.RT, on the system class loader with the agent) is dumped and
+ * reset whenever a test or a container starts or finishes, so each dump holds what ran between two events. That
+ * window belongs to the nodes that ran in it: the running tests, or the innermost running container between them (a
+ * class's @BeforeAll and @AfterAll, its static initialisation and the test instance, which JUnit Jupiter creates
+ * before it reports the test started). A window counts only when all its nodes are tests (5.2.2, contract 14.1: a
+ * container's own work is no test's), once all of them finished, for the risk classes all of them carry and only if
+ * all of them were successful: tests that run in parallel in one JVM share a window, and its lines count only for the
+ * classes they share. @BeforeEach and @AfterEach run inside their test. The execution data of a class goes to
+ * coverage/&lt;class&gt;/*.exec; notes-*.txt says how many windows lost a class that way ("shared N") or that the agent
+ * was missing ("no-agent &lt;why&gt;").
+ *
+ * <p>5.2.2 (contract 16.1): the kit runs these tests one at a time, and notes-*.txt names each parallel switch in
+ * effect in the test JVM all the same ("parallel &lt;key&gt;") - the configuration parameters of the test plan, which
+ * the engines read: a -D of _JAVA_OPTIONS or of the project's doFirst outranks the kit's. riskCensus fails with it.
  */
 public final class GauntletRiskListener implements TestExecutionListener {
     static final String RESULTS = "gauntlet.risk.results";
+    static final String COVERAGE = "coverage";
     private static final String TAG_PREFIX = "risk-";
+    private static final String AGENT = "org.jacoco.agent.rt.RT";
+    private static final String[] PARALLEL = {"junit.jupiter.execution.parallel.enabled",
+            "cucumber.execution.parallel.enabled"};
 
     private TestPlan plan;
     private BufferedWriter out;
+    private Path coverage;
+    private Object agent;
+    private Method dump;
+    private String noAgent;
+    private final Map<String, TestIdentifier> running = new LinkedHashMap<>();
+    private final Map<String, Boolean> successful = new HashMap<>();
+    private final List<Window> pending = new ArrayList<>();
+    private final Map<String, OutputStream> data = new TreeMap<>();
+    private final List<String> parallel = new ArrayList<>();
+    private int shared;
+
+    /** What the agent recorded between two events, and the nodes that ran in that time. */
+    private static final class Window {
+        final byte[] executionData;
+        final List<TestIdentifier> nodes;
+
+        Window(byte[] executionData, List<TestIdentifier> nodes) {
+            this.executionData = executionData;
+            this.nodes = nodes;
+        }
+    }
 
     @Override
     public synchronized void testPlanExecutionStarted(TestPlan testPlan) {
@@ -28314,14 +28716,32 @@ public final class GauntletRiskListener implements TestExecutionListener {
             return;
         }
         plan = testPlan;
+        for (String key : PARALLEL) {
+            if (testPlan.getConfigurationParameters().getBoolean(key).orElse(false)) {
+                parallel.add(key);
+            }
+        }
         try {
             Path folder = Paths.get(dir);
             Files.createDirectories(folder);
             out = Files.newBufferedWriter(Files.createTempFile(folder, "tests-", ".tsv"), StandardCharsets.UTF_8);
             out.flush();
+            coverage = Files.createDirectories(folder.resolve(COVERAGE));
         } catch (IOException e) {
             throw new UncheckedIOException("gauntlet: cannot write the records of the risk-* tests into " + dir, e);
         }
+        findAgent();
+        // what ran before the first test - discovery, class initialisation - belongs to no test
+        dump();
+    }
+
+    @Override
+    public synchronized void executionStarted(TestIdentifier node) {
+        if (out == null) {
+            return;
+        }
+        window();
+        running.put(node.getUniqueId(), node);
     }
 
     @Override
@@ -28332,10 +28752,17 @@ public final class GauntletRiskListener implements TestExecutionListener {
     }
 
     @Override
-    public synchronized void executionFinished(TestIdentifier test, TestExecutionResult result) {
-        if (test.isTest()) {
-            record(result.getStatus().name(), test);
+    public synchronized void executionFinished(TestIdentifier node, TestExecutionResult result) {
+        if (out == null) {
+            return;
         }
+        window();
+        running.remove(node.getUniqueId());
+        successful.put(node.getUniqueId(), result.getStatus() == TestExecutionResult.Status.SUCCESSFUL);
+        if (node.isTest()) {
+            record(result.getStatus().name(), node);
+        }
+        settle();
     }
 
     @Override
@@ -28344,30 +28771,181 @@ public final class GauntletRiskListener implements TestExecutionListener {
             return;
         }
         try {
+            window();
+            settle();
+            notes();
+            for (OutputStream stream : data.values()) {
+                stream.close();
+            }
             out.close();
         } catch (IOException e) {
             throw new UncheckedIOException("gauntlet: cannot finish the records of the risk-* tests", e);
         } finally {
+            data.clear();
+            parallel.clear();
+            pending.clear();
+            running.clear();
+            successful.clear();
             out = null;
             plan = null;
         }
     }
 
-    private void record(String status, TestIdentifier test) {
-        if (out == null) {
+    private void findAgent() {
+        try {
+            Class<?> rt = Class.forName(AGENT, true, ClassLoader.getSystemClassLoader());
+            agent = rt.getMethod("getAgent").invoke(null);
+            dump = Class.forName("org.jacoco.agent.rt.IAgent", true, ClassLoader.getSystemClassLoader())
+                    .getMethod("getExecutionData", boolean.class);
+        } catch (InvocationTargetException e) {
+            noAgent = String.valueOf(e.getCause());
+        } catch (ReflectiveOperationException | LinkageError e) {
+            noAgent = e.toString();
+        }
+    }
+
+    /** The execution data since the last dump, and the agent reset; null without the agent. */
+    private byte[] dump() {
+        if (dump == null) {
+            return null;
+        }
+        try {
+            return (byte[]) dump.invoke(agent, true);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("gauntlet: cannot read the JaCoCo agent of the risk-* tests", e);
+        }
+    }
+
+    /**
+     * The window that ends now: what the agent recorded since the last event, and the nodes that ran in it. A window
+     * with a container among them - alone, or next to a test of another class - counts for no class, and is dropped.
+     */
+    private void window() {
+        byte[] executed = dump();
+        if (executed == null || running.isEmpty() || !hasClasses(executed)) {
             return;
         }
+        List<TestIdentifier> nodes = new ArrayList<>();
+        for (TestIdentifier node : running.values()) {
+            if (running.values().stream().noneMatch(other -> other != node && isAncestor(node, other))) {
+                nodes.add(node);
+            }
+        }
+        if (nodes.stream().allMatch(TestIdentifier::isTest)) {
+            pending.add(new Window(executed, nodes));
+        }
+    }
+
+    /** Whether node is a container of other (one of its parents). */
+    private boolean isAncestor(TestIdentifier node, TestIdentifier other) {
+        for (Optional<TestIdentifier> at = plan.getParent(other); at.isPresent(); at = plan.getParent(at.get())) {
+            if (at.get().getUniqueId().equals(node.getUniqueId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a dump holds the data of a class: JaCoCo's exec format starts with a header block (5 bytes) and a session
+     * block (type, id as modified UTF-8 with its length, start and dump time); class blocks follow only for classes
+     * with an executed probe. A dump this reading does not recognise counts as one with classes.
+     */
+    private static boolean hasClasses(byte[] executed) {
+        if (executed.length < 8 || executed[0] != 0x01 || executed[5] != 0x10) {
+            return true;
+        }
+        int session = 5 + 1 + 2 + (((executed[6] & 0xff) << 8) | (executed[7] & 0xff)) + 8 + 8;
+        return executed.length > session;
+    }
+
+    /** The windows whose nodes all finished: to the classes all of them carry, when all of them were successful. */
+    private void settle() {
+        for (Iterator<Window> it = pending.iterator(); it.hasNext(); ) {
+            Window window = it.next();
+            if (!window.nodes.stream().allMatch(node -> successful.containsKey(node.getUniqueId()))) {
+                continue;
+            }
+            it.remove();
+            if (!window.nodes.stream().allMatch(node -> successful.get(node.getUniqueId()))) {
+                continue;
+            }
+            Set<String> classes = null;
+            Set<String> any = new TreeSet<>();
+            for (TestIdentifier node : window.nodes) {
+                Set<String> tags = tags(node);
+                any.addAll(tags);
+                if (classes == null) {
+                    classes = tags;
+                } else {
+                    classes.retainAll(tags);
+                }
+            }
+            if (classes == null) {
+                continue;
+            }
+            if (!any.equals(classes)) {
+                shared++;
+            }
+            for (String cls : classes) {
+                write(cls, window.executionData);
+            }
+        }
+    }
+
+    private void write(String cls, byte[] executed) {
+        try {
+            OutputStream stream = data.get(cls);
+            if (stream == null) {
+                Path folder = Files.createDirectories(coverage.resolve(cls));
+                stream = Files.newOutputStream(Files.createTempFile(folder, "tests-", ".exec"));
+                data.put(cls, stream);
+            }
+            // a dump is a whole exec file with its header: JaCoCo reads dumps written one after another
+            stream.write(executed);
+            stream.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException("gauntlet: cannot write the coverage of the risk-* tests", e);
+        }
+    }
+
+    private void notes() throws IOException {
+        List<String> lines = new ArrayList<>();
+        if (noAgent != null) {
+            lines.add("no-agent " + flat(noAgent));
+        }
+        if (shared > 0) {
+            lines.add("shared " + shared);
+        }
+        for (String key : parallel) {
+            lines.add("parallel " + key);
+        }
+        if (!lines.isEmpty()) {
+            Files.write(Files.createTempFile(coverage, "notes-", ".txt"), lines, StandardCharsets.UTF_8);
+        }
+    }
+
+    /** The risk-* tags of a node: its own and those of its containers. */
+    private Set<String> tags(TestIdentifier node) {
         Set<String> tags = new TreeSet<>();
-        for (Optional<TestIdentifier> at = Optional.of(test); at.isPresent(); at = plan.getParent(at.get())) {
+        for (Optional<TestIdentifier> at = Optional.of(node); at.isPresent(); at = plan.getParent(at.get())) {
             for (TestTag tag : at.get().getTags()) {
                 if (tag.getName().startsWith(TAG_PREFIX)) {
                     tags.add(tag.getName());
                 }
             }
         }
+        return tags;
+    }
+
+    private void record(String status, TestIdentifier test) {
+        if (out == null) {
+            return;
+        }
         String source = test.getSource().map(GauntletRiskListener::describe).orElse(test.getUniqueId());
         try {
-            out.write(String.join("\t", status, String.join(",", tags), flat(source), flat(test.getDisplayName())));
+            out.write(String.join("\t", status, String.join(",", tags(test)), flat(source),
+                    flat(test.getDisplayName())));
             out.newLine();
             out.flush();
         } catch (IOException e) {
@@ -30000,6 +30578,7 @@ import org.springframework.web.context.WebApplicationContext;
 public final class RiskProbes {
     static final String MAP = "gauntlet.risk.map";
     static final String REPORT = "gauntlet.risk.probe.report";
+    static final String RUN = "gauntlet.risk.run";
 
     private RiskProbes() {
     }
@@ -30050,8 +30629,11 @@ public final class RiskProbes {
         }
         report.write(Path.of(property(REPORT)), where, budget, fixtures.present());
         if ("all".equals(map.get("scope"))) {
-            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head") + " module="
-                    + map.get("module"));
+            // the id of the Gradle run (risks.gradle): risk_map.py --baseline takes this report only with the debt of
+            // riskCensus of the same run
+            String run = System.getProperty(RUN, "");
+            report.writeDebt(Path.of(property(REPORT)), "# riskProbes scope=all head=" + map.get("head")
+                    + (run.isBlank() ? "" : " run=" + run) + " module=" + map.get("module"));
         }
         if (report.failed()) {
             throw new AssertionError(report.headline(where) + " - " + Path.of(property(REPORT)).resolve("probes.txt"));
@@ -30646,9 +31228,10 @@ final class Shapes {
   `python3 gauntlet/tools/risk_map.py --baseline` после `riskCensus riskProbes` при `scope=all`; закрытые и
   исчезнувшие записи гейты называют.
 - Прогон переписи. `riskTest` (тесты `src/test` с метками `risk-*`) и `riskAcceptanceTest` (сценарии `@risk-*`) идут
-  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. При пустой карте оба
-  пропускаются. Таблица «класс, триггер, тесты или отказ, статус» — в выводе и в `build/gauntlet/risk/risk-census.md`
-  для описания PR.
+  на JVM гейта с JaCoCo; слушатель набора записывает тест, метки и исход. Строку засчитывает прошедший тест с
+  меткой её класса, выполнивший её не в `@BeforeAll` и не при создании класса (отчёт `riskCoverage` на класс;
+  тесты по одному в одной JVM; параллель — отказ). При пустой карте оба пропускаются. Таблица переписи — в выводе и
+  `build/gauntlet/risk/risk-census.md`.
 - Метрика. `python3 gauntlet/tools/risk_map.py --metric --first <sha головы ветки на первом push>` — доля классов
   финальной карты (дифф к `--head`, по умолчанию `HEAD`), закрытых на первом push тестом с меткой или отказом для
   файла триггера. Строка «Закрыто до ревью, по меткам и отказам» идёт в описание PR; отказ, отклонённый ревьюером,
@@ -33008,6 +33591,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33016,23 +33600,18 @@ import java.util.stream.Stream;
 /**
  * Integrity check: finds the usual ways to turn a red gauntlet green without fixing anything.
  *
- * <p>If nobody reads the code, the gates must not be quietly bypassable. This scans tests,
- * production code, feature files and build scripts for skip/suppress/exclude tricks. A finding
- * can be accepted only by the human, in {@code gauntlet/config/integrity-allowlist.txt}:
- * <pre>
- *   &lt;path glob relative to the project root&gt; &lt;RULE-ID&gt;   # reason
- *   src/test/java/**&#47;LegacyReportIT.java T4               # needs a real Oracle, runs in CI only
- * </pre>
+ * <p>If nobody reads the code, the gates must not be quietly bypassable. This scans tests, production code, feature
+ * files and build scripts for skip/suppress/exclude tricks. A finding can be accepted only by the human, in
+ * gauntlet/config/integrity-allowlist.txt, a line {@code <path glob relative to the project root> <RULE-ID>  # reason}.
  * Usage: {@code java IntegrityCheck.java --root . [--features <dir>] [--allowlist <file>] [--encoding <charset>]
  * [--test-encoding <charset>] [--acceptance-encoding <charset>]}
- * {@code --encoding} is the charset javac reads src/main/java with (default UTF-8); src/test/java and
- * src/acceptanceTest/java are compiled by tasks of their own and take {@code --test-encoding} and
- * {@code --acceptance-encoding}, which default to {@code --encoding}. A Java source that is not valid text in
- * its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist are read
- * as UTF-8, and a byte that is not UTF-8 never stops the scan there.
+ * --encoding is the charset of src/main/java (default UTF-8); src/test/java and src/acceptanceTest/java, compiled by
+ * tasks of their own, take --test-encoding and --acceptance-encoding (default: --encoding). A Java source that is not
+ * valid text in its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist
+ * are read as UTF-8, and a byte that is not UTF-8 never stops the scan there.
  *
- * <p>Before a rule looks at a Java source or a build script the file is read the way its compiler reads it
- * (see {@link Lexer}): comments are no code, a brace in a string is no brace.
+ * <p>Before a rule looks at a Java source or a build script the file is read as its compiler reads it ({@link Lexer}):
+ * comments are no code, a brace in a string is no brace.
  * Exit codes: 0 = clean, 1 = findings, 2 = usage or IO error.
  */
 public class IntegrityCheck {
@@ -33063,10 +33642,15 @@ public class IntegrityCheck {
     }
 
     /**
-     * A block that configures a packaging/doc task. Inside {@code each}/{@code forEach} the task is only the
-     * closure's argument; everywhere else it is also what a bare {@code enabled = false} addresses.
+     * A block that configures a packaging/doc task. Inside each/forEach the task is only the
+     * closure's argument; everywhere else it is also what a bare enabled = false addresses.
      */
     record Block(boolean each, String parameter, boolean ownParameters) {
+    }
+
+    /** 15.3: a block of several tasks; names null - all; tests - Test ones too. */
+    record Chosen(int owner, Set<String> names, boolean tests) {
+        boolean gate() { return names == null ? tests : names.stream().anyMatch(n -> GATE_TEST.matcher(n).matches()); }
     }
 
     /** Switching off packaging/doc tasks (e.g. Spring Boot's plain jar) is normal and not a gate. */
@@ -33075,119 +33659,139 @@ public class IntegrityCheck {
     static final Pattern HARMLESS_NAME = Pattern.compile("(?i)^(?:" + HARMLESS_NAMES + ")$");
     static final Pattern ALLOW_LINE_SUFFIX = Pattern.compile("^(.+):(\\d+)$");
     static final Pattern ALLOW_RULE = Pattern.compile("[A-Z]\\d+");
-    static final Pattern DISABLED = Pattern.compile("\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false");
+    static final String OFF = "\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false"
+            + "|(?<![\\w$])enabled(?:\\s+|\\s*\\(\\s*)false(?![\\w$])";
+    static final Pattern DISABLED = Pattern.compile(OFF);
     /**
-     * The end of a call chain that names tasks: {@code named("x")}, {@code getByName<T>("x")},
-     * {@code register("x", T)} (groups 1 and 3: type and name) or {@code withType<T>()}, {@code withType(T)}
-     * (groups 4 and 5). The name is a plain literal - {@code "${x}jar"} names nothing.
+     * The end of a call chain that names tasks: named("x"), getByName<T>("x"), register("x", T) (groups 1, 3: type,
+     * name) or withType<T>(), withType(T) (groups 4, 5). The name is a plain literal - "${x}jar" names nothing.
      */
     static final Pattern TASK_CALL = Pattern.compile("(?<![\\w$])(?:(?:named|getByName|findByName|register|create"
             + "|maybeCreate)(?:<(\\w+)>)?\\(([\"'])([^\"'$\\\\]*)\\2(?:,[^()]*)?\\)"
             + "|withType(?:<(\\w+)>(?:\\(\\))?|\\((\\w+)\\)))$");
-    /** A task named by its accessor. In front of a block: {@code jar} or {@code tasks.jar}; as a receiver: any last name. */
+    /** A task named by its accessor. In front of a block: jar or tasks.jar; as a receiver: any last name. */
     static final Pattern OWN_TASK = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)([A-Za-z_$][\\w$]*)$");
     static final Pattern LAST_ID = Pattern.compile("(?:^|\\.)([A-Za-z_$][\\w$]*)$");
     /**
-     * The include and exclude patterns of a Test task ({@code test { exclude 'com/acme/OrdersTest.class' }}). The
-     * same words mean something else for jar, a copy, a source set or a dependency, so B2 reports them only where
-     * they configure a Test task the gauntlet runs.
+     * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean other things for jar,
+     * a copy, a source set, a dependency, so B2 reports them only in a gate Test task.
      */
     static final String TEST_PATTERNS = "(?<![\\w$])(?:exclude|include|excludes|includes|setExcludes|setIncludes)(?![\\w$])";
     static final Pattern TEST_PATTERN = Pattern.compile(TEST_PATTERNS);
-    /** What writes the patterns behind {@code includes}/{@code excludes}: an assignment, {@code <<}, a changing call. */
+    /** What writes the patterns behind includes/excludes: an assignment, <<, a changing call. */
     static final Pattern ASSIGNED = Pattern.compile("(?:[-+*/%&|^?]|<<|>>>?|\\*\\*)?=(?![=~])|<<");
     static final Pattern MUTATED = Pattern.compile("(?:\\?|!!)?\\.\\s*(?:add|addAll|clear|remove|removeAll|removeIf|retainAll"
             + "|leftShift|plusAssign|minusAssign|apply|also|run|let|with|tap)(?![\\w$])");
-    /** Kotlin's with(...) around the patterns: {@code with(excludes) { add("x") }} changes them as well. */
+    /** Kotlin's with(...) around the patterns: with(excludes) { add("x") } changes them as well. */
     static final Pattern WITH_CALL = Pattern.compile("(?<![\\w$.])with\\s*$");
-    /** The Test tasks the gauntlet runs; testTask is the Test task of a JVM test suite (testing.suites.test). */
-    static final Pattern GATE_TEST = Pattern.compile("test|archTest|acceptanceTest|gherkinMutantsRun|testTask");
-    /**
-     * Test tasks by their type: {@code withType(Test)}, {@code withType<Test>()}, {@code withType(Test::class.java)};
-     * in Kotlin also a delegate of a task that exists already, {@code val test by tasks.getting(Test::class)}.
-     */
+    /** The Test tasks the gauntlet runs, risk ones too (5.2.2); testTask - a JVM test suite's. */
+    static final Pattern GATE_TEST = Pattern.compile(
+            "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
+    /** Test tasks by type: withType(Test), withType<Test>(), withType(Test::class.java), tasks.getting(Test::class). */
     static final Pattern TEST_TYPE = Pattern.compile("(?<![\\w$])(?:withType(?:<(?:[\\w$]+\\.)*Test>(?:\\(\\))?"
             + "|\\((?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?|\\.class)?\\))"
             + "|(?:getting|existing)\\((?:[\\w$]+\\.)*Test::class(?:\\.java)?(?:,[^()]*)?\\))$");
-    /** The task behind a provider: {@code tasks.named("test").get()}. */
+    /** The task behind a provider: tasks.named("test").get(). */
     static final Pattern PROVIDED = Pattern.compile("(?:\\?|!!)?\\.get\\(\\)$");
     /**
-     * Blocks whose bare calls still reach the Test task they sit in: {@code test { filter { exclude 'x' } }}, with
-     * empty parentheses too ({@code doFirst() { }}). Behind a receiver they configure the task it names:
-     * {@code test.doFirst { setExcludes([...]) }}.
+     * Blocks whose bare calls still reach the Test task they sit in: test { filter { exclude 'x' } }, doFirst() { }
+     * too; behind a receiver they configure the task it names: test.doFirst { }.
      */
     static final String TEST_INNERS = "(?:filter|useJUnitPlatform|useJUnit|useTestNG|options|doFirst|doLast)(?:\\(\\))?";
     static final Pattern TEST_INNER = Pattern.compile(TEST_INNERS);
     static final Pattern TEST_INNER_OF = Pattern.compile("(.+)\\." + TEST_INNERS);
-    /** Control blocks run in the block around them: {@code test { if (ci) { exclude 'x' } }} configures test. */
+    /** Control blocks run in the block around them: test { if (ci) { exclude 'x' } } configures test. */
     static final Pattern CONTROL = Pattern.compile(
             "(?:if|for|while|switch|catch|synchronized|when)\\(.*\\)|else|try|finally|do|when");
-    /**
-     * A name in a condition: {@code name}, {@code getName()}, {@code it.name} (group 1 is the receiver). Only the
-     * task's own name chooses which of the Test tasks around it a statement configures (see selectsTask);
-     * {@code project.name}, {@code file('x').name} or {@code a.b.name} is some other name.
-     */
+    /** A name in a condition: name, getName(), it.name (1 - the receiver); project.name, a.b.name are others. */
     static final Pattern NAME_CONDITION = Pattern.compile(
             "(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)\\s*\\??\\.\\s*)?(?:name|getName\\(\\))(?![\\w$(])");
-    /** A loop variable or a catch parameter called name: {@code for (name in [...])} declares a name, it tests none. */
+    /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
+    static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
+            + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
+    /** 17.7, 18.2: a bare ==, literals masked: no -> and no word return. */
+    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|(?<![\\w$])return(?![\\w$])).)*)\\)\\s*");
+    /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
+    static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
+            + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
+            + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
+    /** 17.6: withType(Test); on the top level it vetoes the exemption of NOT_TEST. */
+    static final Pattern TEST_LINK = Pattern.compile("(?<![\\w$])withType[<(](?:[\\w$]+\\.)*Test(?:>|(?:\\.class"
+            + "|::class(?:\\.java)?)?[,)])");
+    static final String KNOWN = "org\\.(?:gradle|springframework\\.boot\\.gradle|jetbrains\\.kotlin\\.gradle)\\.";
+    /** 16.3, 16.11, 16.12: a name the script imports as or from another package, declares or assigns. */
+    static final Pattern ALIAS = Pattern.compile("(?m)(?:^\\s*import\\s+[\\w$.]+\\s+as\\s+|^\\s*import\\s+(?:static\\s+)?(?!"
+            + KNOWN + ")(?:[\\w$]+\\.)+(?=[\\w$]+\\s*;?[ \\t]*$)|(?<![\\w$.])(?:(?:class"
+            + "|typealias)\\s+|(?:def|var|val|final)\\s+(?:[\\w$.<>\\[\\]]+\\s+)?|(?=[\\w$]+\\s*=(?![=~]))))([\\w$]+)");
+    /** The filters of Test alone (B2). */
+    static final String TEST_FILTERS = "(?<![\\w$])(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags"
+            + "|Engines|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests";
+    /** 16.12-16.14: only a Test task has them, whatever withType names. */
+    static final Pattern TEST_API = Pattern.compile("(?<![\\w$])use(?:JUnitPlatform|JUnit|TestNG)(?![\\w$])|" + TEST_FILTERS);
+    /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
+    static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
+            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
+    /** 16.3, 18.4, 19.1: withType(Test).named('x') with any type or none, a trailing comma too - a direct choice. */
+    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<[^()]*>)?\\((['\"])([^'\"$\\\\]*)\\1"
+            + "(?:,[^,()'\"]*)?,?\\)$");
+    static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
+    static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
+            + "|each|forEach|matching)(?![\\w$])|$)");
+    /** A loop variable or a catch parameter called name: for (name in [...]) declares a name, it tests none. */
     static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
             + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
-    /**
-     * A name with its arguments: the suite in {@code suites { integrationTest(JvmTestSuite) { } }}, the task after
-     * the keyword in {@code task smokeTest(type: Test) { }}.
-     */
+    /** A name with its arguments: x in suites { x(JvmTestSuite) { } } and in task x(type: Test) { }. */
     static final Pattern DECLARED = Pattern.compile("^([A-Za-z_$][\\w$]*)(?:\\(.*\\))?$");
-    /** Kotlin's delegated task or suite, named by its val: {@code val smokeTest by tasks.registering(Test::class)}. */
+    /** Kotlin's delegated task or suite, named by its val: val x by tasks.registering(Test::class). */
     static final Pattern DELEGATED = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)(?:registering|creating|getting|existing)"
             + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
     static final Pattern VAL_BY = Pattern.compile("(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)(?:\\s*:[^=\\n]*?)?\\s+by\\s*$");
-    /** The JVM test suites ({@code testing { suites { } }}) and a suite on the way: {@code testing.suites.integrationTest}. */
+    /** The JVM test suites (testing { suites { } }) and a suite on the way: testing.suites.x. */
     static final Pattern SUITES = Pattern.compile("(?:testing\\.)?suites");
     static final Pattern SUITE_PATH = Pattern.compile("(?<![\\w$])suites\\.(?:(?:named|getByName|findByName|getAt|register|create"
             + "|maybeCreate)(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1|([A-Za-z_$][\\w$]*)(?=[.{]|$))");
-    /** Kotlin's delegate of a suite, named by its val: {@code val integrationTest by testing.suites.registering(...)}. */
+    /** Kotlin's delegate of a suite, named by its val: val x by testing.suites.registering(...). */
     static final Pattern SUITE_DELEGATE = Pattern.compile("(?<![\\w$])suites\\.(?:registering|creating|getting|existing)"
             + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
-    /** A block in suites { } that names its suite: {@code test { }}, {@code integrationTest(JvmTestSuite) { }}. */
+    /** A block in suites { } that names its suite: test { }, x(JvmTestSuite) { }. */
     static final Pattern SUITE_BLOCK = Pattern.compile(
             "^([A-Za-z_$][\\w$]*)(?:\\((?:(?:[\\w$]+\\.)*JvmTestSuite(?:::class(?:\\.java)?|\\.class)?)?\\))?$");
     /**
      * Words of the suite container, not names of suites: every suite, an opaque choice of them, a lookup whose name is
-     * an expression ({@code named(unit)}, {@code findByName(...)}, {@code named { it == 'test' }}).
+     * an expression (named(unit), named { it == 'test' }).
      */
     static final Pattern EVERY_SUITE = Pattern.compile("configureEach|configure|all|each|forEach|withType|matching|findAll"
             + "|find|named|getByName|findByName|getAt|register|create|maybeCreate|registering|creating|getting|existing");
     /** The test selection names B2 reported before 4.3: still a finding wherever they stand. */
     static final Pattern SELECTION_ANYWHERE = Pattern.compile(
             "(?:exclude|include)TestsMatching|(?:exclude|include)Tags|excludeEngines|failOnNoDiscoveredTests");
-    /** What a selection call may hang on and still configure its block's task: {@code filter.includePatterns = [...]}. */
+    /** What a selection call may hang on and still configure its block's task: filter.includePatterns. */
     static final Pattern OWN_SELECTION = Pattern.compile("(?:(?:it|this|delegate)\\.)?(?:filter|options)|it|this|delegate");
-    /** A task by its accessor on the container: {@code tasks.smokeTest}. */
+    /** A task by its accessor on the container: tasks.smokeTest. */
     static final Pattern TASKS_ACCESSOR = Pattern.compile("(?<![\\w$])tasks\\.([A-Za-z_$][\\w$]*)$");
-    /** A task the script declares: after the keyword ({@code task smokeTest(type: Test)}) or {@code task('smokeTest', type: Test)}. */
+    /** A task the script declares: task x(type: Test) or task('x', type: Test). */
     static final Pattern TASK_KEYWORD = Pattern.compile("(?<![\\w$.])task\\s+$");
     static final Pattern DECLARED_CALL = Pattern.compile("(?<![\\w$.])task(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1[^()]*\\)$");
     /**
-     * Where a script declares a task or a JVM test suite by name - what a bare {@code smokeTest { }} then names:
-     * {@code task smokeTest(type: Test)}, {@code register('smokeTest', Test)}, {@code val smokeTest by tasks.registering},
-     * {@code integrationTest(JvmTestSuite)}.
+     * Where a script declares a task or a JVM test suite by name - what a bare x { } then names: task x(type: Test),
+     * register('x', Test), val x by tasks.registering, x(JvmTestSuite).
      */
     static final Pattern DECLARATION = Pattern.compile("(?<![\\w$.])task\\s+([A-Za-z_$][\\w$]*)"
             + "|(?<![\\w$])(?:register|create|maybeCreate|task)(?:<[\\w$.]+>)?\\(\\s*([\"'])([A-Za-z_$][\\w$]*)\\2"
             + "|(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)[^=\\n]*?\\s+by\\s+(?:tasks\\.)?(?:registering|creating)"
             + "|(?<![\\w$.])([A-Za-z_$][\\w$]*)\\s*\\(\\s*JvmTestSuite\\s*\\)");
     static final Pattern NAME = Pattern.compile("[A-Za-z_$][\\w$]*");
-    /** What may stand between the tasks and their block: {@code tasks.withType(Jar).matching { }.configureEach { }}. */
+    /** What may stand between the tasks and their block: tasks.withType(Jar).matching { }.configureEach { }. */
     static final Pattern CONFIGURER = Pattern.compile(
             "(?:(?:\\?|!!)?\\.matching\\{\\})*(?:(?:\\?|!!)?\\.(configure|configureEach|all|each|forEach)(?:\\(\\))?)?$");
-    /** Single named parameter of a task-configuration closure: {@code jar { t -> }} / {@code jar { Task t -> }}. */
+    /** Single named parameter of a task-configuration closure: jar { t -> } / jar { Task t -> }. */
     static final Pattern CLOSURE_PARAM = Pattern.compile("^\\s*(?:final\\s+)?"
             + "(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$.]*(?:\\s*<[^>]*>)?(?:\\[\\])?\\s+)?"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}$]*)\\s*->");
-    /** Any parameter list of its own, the empty one too ({@code { -> }}): such a closure has no implicit {@code it}. */
+    /** A parameter list of its own, an empty one too ({ -> }): no implicit {@code it}. */
     static final Pattern CLOSURE_HEAD = Pattern.compile("^[\\w$.<>\\[\\]?,:()\\s]*->");
 
-    /** An annotation as javac reads it: '@' and a simple or qualified name, white space allowed between the tokens. */
+    /** An annotation as javac reads it: '@' and a simple or qualified name, with white space between. */
     static final String AT = "@\\s*(?:[\\w$]+\\s*\\.\\s*)*";
 
     static final List<Rule> RULES = List.of(
@@ -33207,23 +33811,21 @@ public class IntegrityCheck {
             rule("F1", Kind.FEATURE,
                     "^\\s*(?:@\\S+\\s+)*@(ignore|ignored|disabled|skip|skipped|wip|pending|manual)(?![\\w-])", true,
                     "tag commonly used to exclude a scenario"),
-            rule("B1", Kind.BUILD, "ignoreFailures|\\b(is)?[eE]nabled\\s*=\\s*false|setEnabled\\s*\\(\\s*false|onlyIf\\s*[({]",
+            rule("B1", Kind.BUILD, "ignoreFailures|" + OFF + "|onlyIf\\s*[({]",
                     false, "build script switches a check off"),
-            rule("B2", Kind.BUILD, "(?<![\\w$])(?:set)?(?:[Ee]xclude|[Ii]nclude)(?:TestsMatching|Test|Patterns|Tags|Engines"
-                    + "|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests|"
-                    + TEST_PATTERNS, false, "build script filters which tests run"),
+            rule("B2", Kind.BUILD, TEST_FILTERS + "|" + TEST_PATTERNS, false, "build script filters which tests run"),
             rule("B3", Kind.BUILD, "maxSurviving|mutationThreshold|coverageThreshold|testStrengthThreshold"
                     + "|excludedClasses|excludedMethods|excludedTestClasses|excludedGroups|avoidCallsTo|targetClasses"
                     + "|targetTests|classDirectories|cucumber\\.(filter|features|glue)|junit\\.platform\\.execution\\.dryRun",
                     false, "build script reconfigures a gate (gates live in gauntlet/gauntlet.gradle)"),
             rule("B4", Kind.BUILD, "tasks\\s*\\.\\s*(named|getByName|register)\\s*(<[^>]*>)?\\s*\\(\\s*[\"'](gauntlet\\w*"
                     + "|crapGate|dryGate|integrityCheck|testCensus|archTest|acceptanceTest|acceptanceCheck|gherkin\\w+"
-                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyleGate|pmdGate|cpdReport)[\"']", false,
+                    + "|mutationGate|pitest|pitSummary|jacocoTestReport|checkstyleGate|pmdGate|cpdReport"
+                    + "|riskTest|riskAcceptanceTest|riskCoverage|riskCensus|riskProbeClasses|riskProbes)[\"']", false,
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
-            // a dry run of the JUnit Platform reports every test as skipped and runs none: the census counts a skipped
-            // test as run, the build stays green
+            // a dry run of the JUnit Platform runs no test, and the census counts a skipped test as run
             rule("P1", Kind.PROPS, "cucumber\\.(filter|features)|junit\\.platform\\.execution\\.dryRun", false,
                     "test properties filter scenarios or run no test (dry run)"));
 
@@ -33345,10 +33947,7 @@ public class IntegrityCheck {
         return scripts;
     }
 
-    /**
-     * Build scripts of the builds this one includes (settings.gradle: includeBuild("../lib")): they run inside
-     * this build too, so they are scanned with the same rules (reported as ../lib/build.gradle).
-     */
+    /** Build scripts of included builds: they run inside this build too, so the same rules scan them. */
     static List<Path> includedBuilds(Path root) throws IOException {
         List<Path> scripts = new ArrayList<>();
         Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
@@ -33433,7 +34032,7 @@ public class IntegrityCheck {
         }
         String rel = root.relativize(norm).toString().replace('\\', '/');
         byte[] bytes = bytes(file);
-        // Lenient on purpose: a byte that is not valid in the charset becomes U+FFFD and the scan goes on.
+        // lenient: a byte not valid in the charset becomes U+FFFD, the scan goes on
         String content = new String(bytes, encoding);
         if (kind == Kind.TEST || kind == Kind.MAIN) {
             unreadable(rel, kind, bytes, encoding, content, findings);
@@ -33442,9 +34041,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source the rules cannot read is a finding of its own (E1). Text that is not valid in the charset
-     * javac compiles it with is a different text for javac: a UTF-16 test read as UTF-8 matches no rule at all.
-     * U+0000 is what such a file turns into when the charset can decode any byte - and javac skips it in a name.
+     * A Java source the rules cannot read is finding E1: text not valid in javac's charset is other text to javac - a
+     * UTF-16 test read as UTF-8 matches no rule; a charset decoding any byte gives U+0000, skipped in names.
      */
     static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
         int line = undecodableLine(bytes, encoding);
@@ -33478,15 +34076,14 @@ public class IntegrityCheck {
         }
     }
 
-    /** Build scripts, settings and the allowlist: no javac decides their charset, so a stray byte is not an error. */
+    /** Build scripts, settings and the allowlist: no javac decides their charset; a stray byte is no error. */
     static String read(Path file, Charset encoding) throws IOException {
         return new String(bytes(file), encoding);
     }
 
     /**
-     * A file as the rules see it. {@code text} is the file the way its compiler reads it, {@code code} the same
-     * text with every comment blanked, {@code literal} the characters of its string and character literals.
-     * Both keep the line structure, so an offset is a place in a line of the file.
+     * A file as the rules see it: {@code text} as its compiler reads it, {@code code} the same with every comment
+     * blanked, {@code literal} the characters of its literals. Both keep the lines: an offset is a place in a line.
      */
     static final class Source {
         final String path;
@@ -33497,6 +34094,7 @@ public class IntegrityCheck {
         final String code;
         final BitSet literal;
         Set<String> declared;
+        final Set<String> aliases = new HashSet<>();
         int[] innermost;
 
         Source(String path, Lang lang, String content) {
@@ -33513,11 +34111,12 @@ public class IntegrityCheck {
             Lexer lexer = new Lexer(lang, text);
             this.code = new String(lexer.code);
             this.literal = lexer.literal;
+            ALIAS.matcher(code).results().filter(a -> !literal.get(a.start(1))).forEach(a -> aliases.add(a.group(1)));
         }
 
         /**
-         * A rule is searched in the whole source - a statement or an annotation may be split over lines - and line
-         * by line in a feature or properties file. One finding per rule and line, in the order of the lines.
+         * A rule is searched in the whole source (a statement or an annotation may span lines), in a feature or
+         * properties file line by line; one finding per rule and line, in line order.
          */
         void scan(Kind kind, List<Finding> findings) {
             List<Finding> found = new ArrayList<>();
@@ -33547,32 +34146,27 @@ public class IntegrityCheck {
 
         boolean fires(Rule r, Kind kind, Matcher m) {
             if (kind != Kind.BUILD) {
-                return r.includeComments() || !literal.get(m.start());   // "@Disabled" in a string is no annotation
+                return r.includeComments() || !literal.get(m.start()); // "@Disabled" in a string is no annotation
             }
             if (r.id().equals("B2") && TEST_PATTERN.matcher(m.group()).matches()) {
                 return filtersGateTests(m.start(), m.end());
             }
             if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
-                return !selectsOtherTests(m.start());      // includeEngines in tasks.register('smokeTest', Test) { }
+                return !selectsOtherTests(m.start()); // includeEngines in tasks.register('smokeTest', Test) { }
             }
-            // Only "enabled = false" for a packaging/doc task is exempt - ignoreFailures or onlyIf never are.
+            // only enabled = false of a packaging/doc task is exempt, never ignoreFailures or onlyIf
             return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
         }
 
         /**
-         * True when the exclude or include at {@code at} narrows the classes of a Test task the gauntlet runs:
-         * called bare in a block that configures such tasks - {@code test { }}, {@code tasks.named('test') { }},
-         * {@code tasks.withType(Test).configureEach { }} - or on one: {@code test.exclude}, {@code tasks.test.exclude},
-         * {@code it.exclude} in such a block, {@code test."exclude"(...)}. The words are not a finding for anything
-         * else: {@code jar { exclude }}, {@code configurations.all { exclude group: }},
-         * {@code sourceSets.main.java.exclude}, a named argument ({@code fileTree(dir: d, include: '*.jar')}), the
-         * coverage exclusions of {@code test { jacoco { excludes = [...] } }}, or a string that only mentions them.
-         * The patterns read ({@code logger.info("${test.includes}")}) narrow nothing either: only written they count.
+         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: bare in a block
+         * configuring such tasks or on one (test.exclude, it.exclude, test."exclude"(...)), written, not only read; not
+         * jar { exclude }, a named argument, exclude group:, sourceSets.main.java.exclude, jacoco excludes, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
             boolean quoted = literal.get(at);
-            if (quoted) {                                  // Groovy calls a method by a string: test."exclude"('x')
+            if (quoted) { // Groovy calls a method by a string: test."exclude"('x')
                 char quote = at > 0 ? code.charAt(at - 1) : ' ';
                 if ("\"'`".indexOf(quote) < 0 || end >= code.length() || code.charAt(end) != quote
                         || at > 1 && literal.get(at - 2)) {
@@ -33586,13 +34180,13 @@ public class IntegrityCheck {
                 after++;
             }
             if (after < code.length() && code.charAt(after) == ':' && !code.startsWith("::", after) && !literal.get(after)) {
-                return false;                              // a named argument: fileTree(dir: d, include: '*.jar')
+                return false; // a named argument: fileTree(dir: d, include: '*.jar')
             }
             Block block = testBlock(enclosingBrace(at));
             int dot = back(at, true);
             char before = dot == 0 || literal.get(dot - 1) ? ' ' : code.charAt(dot - 1);
             if (property && !written(before == '[' && quoted ? behindBracket(end) : end) && !inWith(at)) {
-                return false;                              // read for a log line or a copy: no filter
+                return false; // read for a log line or a copy: no filter
             }
             if (before != '.' && !(before == '[' && quoted)) {
                 // a bare call configures the block's task; test.&exclude and Test::exclude only name the method
@@ -33600,7 +34194,7 @@ public class IntegrityCheck {
             }
             int receiverEnd = back(dot - 1, true);
             if (before == '.' && receiverEnd > 0 && "?*".indexOf(code.charAt(receiverEnd - 1)) >= 0) {
-                receiverEnd--;                             // tasks.findByName("test")?.exclude, tasks.withType(Test)*.exclude
+                receiverEnd--; // tasks.findByName("test")?.exclude, tasks.withType(Test)*.exclude
             } else if (before == '.' && receiverEnd > 1 && code.startsWith("!!", receiverEnd - 2)) {
                 receiverEnd -= 2;
             }
@@ -33609,7 +34203,7 @@ public class IntegrityCheck {
                 if (receiver.equals(block.parameter())) {
                     return true;
                 }
-                if (receiver.equals("it")) {               // as for B1: in Kotlin "it" there is an outer lambda's
+                if (receiver.equals("it")) { // as for B1: in Kotlin "it" there is an outer lambda's
                     return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
                 }
                 if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
@@ -33620,10 +34214,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the property that ends at {@code k} is written - assigned ({@code =}, {@code +=}), added to
-         * ({@code <<}) or changed by a call ({@code .add}, {@code .addAll}, {@code .clear}, {@code .remove},
-         * {@code .removeAll}, {@code .removeIf}, {@code .retainAll}) - and not only read. Groovy takes the operator
-         * and the call from the next line as well: {@code excludes\n    = ['x']}, {@code excludes\n    .add('x')}.
+         * True when the property that ends at {@code k} is written, not only read: assigned, added to ({@code <<}) or
+         * changed by a call (ASSIGNED, MUTATED); Groovy also from the next line.
          */
         boolean written(int k) {
             k = skipBlanks(k);
@@ -33632,8 +34224,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The first offset from {@code k} on that is no white space: comments are blank in {@code code} already,
-         * and a Groovy backslash at the end of a line is white space too.
+         * The first offset from {@code k} on that is no white space (a blanked comment is, and a Groovy backslash
+         * ending a line).
          */
         int skipBlanks(int k) {
             while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
@@ -33643,81 +34235,75 @@ public class IntegrityCheck {
             return k;
         }
 
-        /** True when the patterns at {@code at} are the argument of Kotlin's with: {@code with(test.excludes) { }}. */
+        /** True when the patterns at {@code at} are the argument of Kotlin's with: with(test.excludes) { }. */
         boolean inWith(int at) {
             int start = at;
             int dot = back(at, true);
             if (dot > 0 && code.charAt(dot - 1) == '.' && !literal.get(dot - 1)) {
-                start = chainStart(back(dot - 1, true));    // with(test.excludes): the receiver starts the argument
+                start = chainStart(back(dot - 1, true)); // with(test.excludes): the receiver starts the argument
             }
             int open = back(start, true);
             return open > 0 && code.charAt(open - 1) == '(' && !literal.get(open - 1)
                     && WITH_CALL.matcher(code.substring(Math.max(0, open - 41), open - 1)).find();
         }
 
-        /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes'] = [...]. */
+        /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes']. */
         int behindBracket(int k) {
-            k = skipBlanks(k);                             // a line break inside [ ] is no token: test['excludes'\n]
+            k = skipBlanks(k); // a line break inside [ ] is no token: test['excludes'\n]
             return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
         }
 
         /**
-         * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. A block in
-         * between whose bare calls still reach the task ({@code filter}, {@code useJUnitPlatform}, {@code doFirst})
-         * is looked through; any other block is the one the call belongs to.
+         * The block a brace opens, when it configures Test tasks the gauntlet runs; -1 is no brace. Inner blocks whose
+         * bare calls reach the task (filter, doFirst) are looked through, no others.
          */
         Block testBlock(int brace) {
+            Chosen chosen = chosen(brace);
+            if (chosen != null) {
+                return chosen.gate() ? block(chosen.owner(), chain -> true) : null;
+            }
             int owner = ownBrace(brace);
             return owner < 0 ? null : block(owner, chain -> namesGateTest(chain, OWN_TASK) && !namesOtherTest(chain, owner)
                     || innerOfGateTest(chain, owner));
         }
 
-        /** True when the chain is an inner block behind a receiver that names a gate task: test.doFirst, tasks.test.filter. */
+        /** True when the chain is an inner block behind a receiver that names a gate task: test.doFirst. */
         boolean innerOfGateTest(String chain, int brace) {
             Matcher inner = TEST_INNER_OF.matcher(chain);
             return inner.matches() && namesGateTest(inner.group(1), LAST_ID) && !otherSuiteTask(inner.group(1), brace);
         }
 
         /**
-         * True when the test selection at {@code at} (includeEngines, a filter pattern, a JUnit 4 category) sits in
-         * the block of a Test task the gauntlet does not run, named as such: {@code tasks.register('smokeTest', Test)
-         * { useJUnitPlatform { includeEngines 'junit-jupiter' } }}, {@code task integrationTest(type: Test)},
-         * {@code tasks.named('integrationTest')}, the testTask of a suite other than test. These names mean nothing
-         * but test selection, so anything else - a gate task, every Test task, a receiver or a block that names no
-         * such task - stays a finding.
+         * True when the test selection at {@code at} (includeEngines, a filter pattern) is in a Test task the gauntlet
+         * does not run, as namesOtherTest names it; anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
             if (literal.get(at) && at > 0 && !literal.get(at - 1) && "\"'`".indexOf(code.charAt(at - 1)) >= 0) {
-                name = at - 1;                             // test.filter."includePatterns": the receiver decides
+                name = at - 1; // test.filter."includePatterns": the receiver decides
             }
             int dot = back(name, true);
             if (dot > 0 && !literal.get(dot - 1) && (code.charAt(dot - 1) == '.' || code.charAt(dot - 1) == '[')) {
                 int end = back(dot - 1, true);
                 if (!OWN_SELECTION.matcher(chain(chainStart(end), end)).matches()) {
-                    return false;                          // smokeTest.filter.includePatterns: not a block of its own
+                    return false; // smokeTest.filter.includePatterns: not a block of its own
                 }
+            }
+            Chosen chosen = chosen(enclosingBrace(at));
+            if (chosen != null) { // 16.17: a type outside Test frees no filter of Test alone
+                return chosen.names() != null && !chosen.gate();
             }
             int owner = ownBrace(enclosingBrace(at));
             return owner >= 0 && block(owner, chain -> namesOtherTest(chain, owner)) != null;
         }
 
         /**
-         * The block a call in the block at {@code brace} configures: an inner block ({@code filter},
-         * {@code doFirst}) and a control block ({@code if (ci) { }}, {@code else}, {@code for}) are looked through -
-         * up to a condition that chooses among the Test tasks of a block of several (see selectsTask), which is not.
+         * The block a call in the block at {@code brace} configures: inner blocks (filter) and control blocks
+         * (if (ci) { }, else) are looked through, up to a condition that selectsTask, which is not.
          */
         int ownBrace(int brace) {
             List<Integer> controls = new ArrayList<>();
-            int owner = brace;
-            for (; owner >= 0; owner = enclosingBrace(owner)) {
-                String chain = chain(chainStart(owner), owner);
-                if (CONTROL.matcher(chain).matches()) {
-                    controls.add(owner);
-                } else if (!TEST_INNER.matcher(chain).matches()) {
-                    break;
-                }
-            }
+            int owner = outward(brace, controls);
             Block several = controls.isEmpty() || owner < 0 ? null : block(owner, Source::severalTests);
             for (int control : controls) {
                 if (several != null && selectsTask(control, several)) {
@@ -33728,17 +34314,13 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the condition of the control block at {@code control} chooses which of the Test tasks of the
-         * block {@code several} a statement configures: {@code tasks.withType(Test) { if (name == 'integrationTest')
-         * { include '**}{@code /*IT*' } }} configures integrationTest only. That takes the task's own name: bare, or
-         * behind it, the block's parameter, Groovy's delegate or Kotlin's this - a Groovy closure's this is the
-         * script, and this.name the project's. A block of one named task is never several - its one name chooses
-         * nothing, {@code test { if (name == 'test') { } }} is looked through - and project.name, a string that holds
-         * 'name', a loop variable or a catch parameter called name choose no task.
+         * True when the condition at {@code control} names the testTask of suites' block {@code several} a statement
+         * configures: bare, behind the parameter, delegate, Groovy's it, Kotlin's this; not Groovy's this,
+         * project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
-            // the condition as written: chain() drops the blanks, and "name in [...]" would read "namein[...]"
+            // as written: chain() drops the blanks of "name in [...]"
             if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
                 return false;
             }
@@ -33746,15 +34328,126 @@ public class IntegrityCheck {
             Matcher name = NAME_CONDITION.matcher(code).region(start, control);
             while (name.find()) {
                 String receiver = name.group(1);
-                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") || receiver.equals(self)
-                        || receiver.equals(several.parameter()))) {
+                if (!literal.get(name.start()) && (receiver == null || receiver.equals("it") && lang != Lang.KOTLIN
+                        && !several.ownParameters() || receiver.equals(self) || receiver.equals(several.parameter()))) {
                     return true;
                 }
             }
             return false;
         }
 
-        /** True when the chain names several Test tasks: {@code tasks.withType(Test)} or the testTask of suites. */
+        /**
+         * 15.3: a block of SEVERAL_TASKS names a task only by a whole matching { } predicate or, not in Kotlin, a body
+         * of one if without else (CANONICAL), or DIRECT; else all, Test ones unless NOT_TEST.
+         */
+        Chosen chosen(int brace) {
+            List<Integer> controls = new ArrayList<>();
+            int owner = outward(brace, controls);
+            String chain = owner < 0 ? "" : chain(chainStart(owner), owner);
+            if (owner < 0 || !SEVERAL_TASKS.matcher(chain).find()) {
+                return null;
+            }
+            List<String> found = new ArrayList<>();
+            Matcher m = MATCHING.matcher(code);
+            // 16.3, 16.15: matching in a predicate or in another link's block or argument chooses nothing
+            int from = chainStart(owner);
+            String bare = bare(from, owner), flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
+            boolean kept = KEPT.matcher(skeleton(flat)).matches(); // 17.2, 18.3: no narrowing or freeing else
+            for (int at = from; kept && at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
+                found.add(literal.get(m.start()) || opens(bare.substring(0, m.start() - from)) ? null
+                        : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
+            }
+            int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
+            int k = c < 0 ? 0 : chainStart(c);
+            Matcher condition = IF.matcher(c < 0 ? "" : bare(k, c));
+            if (lang != Lang.KOTLIN && condition.matches()
+                    && code.substring(owner + 1, k).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
+                    && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
+                found.add(canonical(code.substring(k + condition.start(1), k + condition.end(1)), parameterOf(owner)));
+            }
+            Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
+            Matcher how = CONFIGURER.matcher(chain);
+            String head = how.find() ? chain.substring(0, how.start()) : chain;
+            DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
+            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
+                    .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
+                    ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")))
+                    || TEST_LINK.matcher(flat).results().anyMatch(t -> !opens(flat.substring(0, t.start())));
+            return new Chosen(owner, names.isEmpty() ? null : names, tests);
+        }
+
+        /** The task a canonical condition names (t.name for the parameter t, else it.name), or null. */
+        static String canonical(String text, String parameter) {
+            Matcher m = CANONICAL.matcher(text);
+            boolean first = m.matches() && m.group(2) != null;
+            String own = !m.matches() ? "" : m.group(1) != null ? m.group(1) : parameter != null ? parameter : "it";
+            String name = m.matches() ? m.group(first ? 4 : 6) : null, quote = m.matches() ? m.group(first ? 3 : 5) : "";
+            return name != null && own.equals(m.group(first ? 2 : 7)) && !name.contains(quote) && !name.contains("\\")
+                    && !(quote.equals("\"") && name.contains("$")) ? name : null;
+        }
+
+        /** 17.1: the code from from to to, a literal's characters '_': no bracket or name in a string counts. */
+        String bare(int from, int to) {
+            char[] c = code.substring(from, to).toCharArray();
+            literal.get(from, to).stream().forEach(k -> c[k] = '_');
+            return new String(c);
+        }
+
+        /** 18.3: the chain's top level, each ( ), [ ], { } and a type argument behind a name emptied: a<>(){}. */
+        static String skeleton(String s) {
+            for (String was = ""; !s.equals(was); ) {
+                was = s;
+                s = s.replaceAll("([(\\[{])(?:[^(){}\\[\\]]|\\(\\)|\\[]|\\{})*([)\\]}])", "$1$2")
+                        .replaceAll("(?U)(?<=[\\w$])<(?:[^<>(){}\\[\\]]|<>)*>", "<>"); // 19.3: Unicode
+            }
+            return s;
+        }
+
+        /** 16.15, 16.16, 19.2: a bracket left open - ( [ { or, outside them, the < of a type argument. */
+        static boolean opens(String s) {
+            int depth = 0, angle = 0;
+            for (char c : s.toCharArray()) {
+                depth += "([{".indexOf(c) >= 0 ? 1 : ")]}".indexOf(c) >= 0 ? -1 : 0;
+                angle += depth != 0 ? 0 : c == '<' ? 1 : c == '>' ? -1 : 0;
+            }
+            return (depth | angle) != 0;
+        }
+
+        /** The '}' that closes the brace at {@code open}; a brace in a string is no brace. */
+        int closing(int open) {
+            int depth = 0;
+            for (int k = open; k < code.length(); k++) {
+                char c = literal.get(k) ? ' ' : code.charAt(k);
+                depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+                if (depth == 0) {
+                    return k;
+                }
+            }
+            return code.length();
+        }
+
+        /** Out past controls (collected) and inner blocks. */
+        int outward(int brace, List<Integer> controls) {
+            int owner = brace;
+            for (; owner >= 0; owner = enclosingBrace(owner)) {
+                String chain = chain(chainStart(owner), owner);
+                if (CONTROL.matcher(chain).matches()) {
+                    controls.add(owner);
+                } else if (!TEST_INNER.matcher(chain).matches()) {
+                    break;
+                }
+            }
+            return owner;
+        }
+
+        /** One parameter; "->" for none or several ({ -> }); null for no list. */
+        String parameterOf(int brace) {
+            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
+            return parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1)
+                    : CLOSURE_HEAD.matcher(code).region(brace + 1, code.length()).lookingAt() ? "->" : null;
+        }
+
+        /** True when the chain names several Test tasks: tasks.withType(Test) or the testTask of suites. */
         static boolean severalTests(String chain) {
             chain = PROVIDED.matcher(chain).replaceFirst("");
             Matcher type = TEST_TYPE.matcher(chain);
@@ -33765,10 +34458,8 @@ public class IntegrityCheck {
 
         /**
          * True when the chain in front of the block at {@code brace} names one Test task the gauntlet does not run:
-         * {@code tasks.register('smokeTest', Test)}, {@code tasks.named('integrationTest')}, {@code tasks.smokeTest},
-         * {@code task smokeTest(type: Test)}, {@code task('smokeTest', type: Test)}, Kotlin's
-         * {@code val integrationTest by tasks.registering(Test::class)}, a bare {@code smokeTest} that this script
-         * declares as a task or suite, or the testTask of a suite other than test.
+         * register('x', Test), named('x'), tasks.x, task x(type: Test) or task('x', type: Test), val x by
+         * tasks.registering(Test::class), a task or suite the script declares, a suite's testTask other than test's.
          */
         boolean namesOtherTest(String chain, int brace) {
             int start = chainStart(brace);
@@ -33781,7 +34472,7 @@ public class IntegrityCheck {
             if (chain.equals("testTask")) {
                 return otherSuite(brace);
             } else if (call.find()) {
-                name = call.group(3);                      // null: withType(T) names no one task
+                name = call.group(3); // null: withType(T) names no one task
             } else if (TASK_KEYWORD.matcher(ahead).find() && declared.matches()) {
                 name = declared.group(1);
             } else if (declaredCall.find()) {
@@ -33792,7 +34483,7 @@ public class IntegrityCheck {
             } else if (accessor.find()) {
                 name = accessor.group(1);
             } else if (NAME.matcher(chain).matches() && declared().contains(chain)) {
-                name = chain;                              // smokeTest { }: a task this script declares
+                name = chain; // smokeTest { }: a task this script declares
             } else {
                 return false;
             }
@@ -33822,10 +34513,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such:
-         * {@code suites { integrationTest(JvmTestSuite) { } }}, {@code testing.suites.integrationTest.targets.all { }},
-         * {@code suites.named('integrationTest')}, Kotlin's {@code val integrationTest by registering(JvmTestSuite::class)}.
-         * Every suite ({@code configureEach}, {@code withType(JvmTestSuite)}), or none that is known, is no other suite.
+         * True when the block at {@code brace} sits in a JVM test suite other than test, named as such: x(JvmTestSuite)
+         * { }, suites.named('x'), val x by registering(JvmTestSuite::class); not every suite, not an unknown one.
          */
         boolean otherSuite(int brace) {
             for (int b = brace; b >= 0; b = enclosingBrace(b)) {
@@ -33839,7 +34528,7 @@ public class IntegrityCheck {
                 }
                 int outer = enclosingBrace(b);
                 while (outer >= 0 && CONTROL.matcher(chain(chainStart(outer), outer)).matches()) {
-                    outer = enclosingBrace(outer);          // suites { if (all) { test { } } }: test is still the child
+                    outer = enclosingBrace(outer); // suites { if (all) { test { } } }: test is still the child
                 }
                 if (outer >= 0 && SUITES.matcher(chain(chainStart(outer), outer)).matches()) {
                     return isOtherSuite(suiteName(chain, b));
@@ -33849,8 +34538,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The name a block in {@code suites { }} gives its suite - test, integrationTest(JvmTestSuite), register('x'),
-         * Kotlin's {@code val x by registering(JvmTestSuite::class)} - or null when it names none (named(unit), if (x)).
+         * The name a block in suites { } gives its suite - test, x(JvmTestSuite), register('x'), val x by
+         * registering(JvmTestSuite::class) - or null for none (named(unit), if (x)).
          */
         String suiteName(String chain, int brace) {
             Matcher call = TASK_CALL.matcher(chain);
@@ -33864,7 +34553,7 @@ public class IntegrityCheck {
             return block.matches() ? block.group(1) : null;
         }
 
-        /** The name of the val a Kotlin delegate in front of this block declares: {@code val x by ...}. */
+        /** The name of the val a Kotlin delegate in front of this block declares: val x by .... */
         String valName(int brace) {
             int start = chainStart(brace);
             Matcher val = VAL_BY.matcher(code.substring(Math.max(0, start - 200), start));
@@ -33881,39 +34570,44 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the statement at this offset sits in a block that configures a packaging/doc task (e.g.
-         * Spring Boot's plain jar) and switches off that task itself. The block is the innermost one really open
-         * here; {@code jar { test.enabled = false }} disables a gate and is not exempt.
+         * True when the statement here sits in a block that configures a packaging/doc task and switches off that task
+         * itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
          */
         boolean switchesOffOwnTask(int at) {
             int brace = enclosingBrace(at);
             Block block = brace < 0 ? null : taskBlock(brace);
             if (block == null) {
-                return false;
+                Chosen chosen = brace < 0 ? null : chosen(brace);
+                block = chosen == null || chosen.names() == null
+                        || !chosen.names().stream().allMatch(n -> namesHarmlessTask(n, OWN_TASK, aliases))
+                        ? null : block(chosen.owner(), chain -> true);
+                if (block == null) {
+                    return false;
+                }
             }
             int end = back(at, true);
             char before = end == 0 ? ' ' : code.charAt(end - 1);
             if (before != '.' || literal.get(end - 1)) {
-                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled, test::setEnabled do not
+                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled do not
                 return "@&:".indexOf(before) < 0 && !block.each();
             }
             end = back(end - 1, true);
             String receiver = chain(chainStart(end), end);
             if (receiver.equals(block.parameter())) {
-                return true;                               // nothing in front of it: tasks.test is not the parameter "test"
+                return true; // nothing in front of it: tasks.test is not the parameter "test"
             }
-            if (receiver.equals("it")) {                   // Kotlin configures with a receiver: "it" there is an outer lambda's
+            if (receiver.equals("it")) { // Kotlin configures with a receiver: "it" there is an outer lambda's
                 return !block.ownParameters() && (lang != Lang.KOTLIN || block.each());
             }
             if (receiver.equals("this") || receiver.equals("delegate") && lang != Lang.KOTLIN) {
                 return !block.each();
             }
-            return namesHarmlessTask(receiver, LAST_ID);
+            return namesHarmlessTask(receiver, LAST_ID, aliases);
         }
 
-        /** The innermost '{' that is open at this offset, or -1. A brace in a comment or a string is no brace. */
+        /** The innermost '{' that is open at this offset, or -1; a brace in a comment or a string is none. */
         int enclosingBrace(int at) {
-            if (innermost == null) {                        // once per file: the rules ask for it again and again
+            if (innermost == null) { // once per file: the rules ask for it again and again
                 innermost = new int[code.length() + 1];
                 Deque<Integer> open = new ArrayDeque<>();
                 for (int k = 0; k <= code.length(); k++) {
@@ -33932,25 +34626,22 @@ public class IntegrityCheck {
         }
 
         /**
-         * The block this brace opens, when the call chain right in front of it names packaging/doc tasks:
-         * {@code jar}, {@code tasks.jar}, {@code tasks.named("jar")}, {@code tasks.withType(Jar).configureEach}.
-         * A name that is only mentioned - {@code if (project.hasProperty('jar'))} - opens no such block.
+         * The block this brace opens, when the chain in front names packaging/doc tasks: jar, tasks.named("jar"),
+         * tasks.withType(Jar); a name only mentioned (project.hasProperty('jar')) opens none.
          */
         Block taskBlock(int brace) {
-            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK));
+            return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
         }
 
-        /** The block this brace opens, when the call chain in front of it names tasks that {@code names} accepts. */
+        /** The block this brace opens, when the chain in front of it names tasks that {@code names} accepts. */
         Block block(int brace, Predicate<String> names) {
             String chain = chain(chainStart(brace), brace);
             Matcher how = CONFIGURER.matcher(chain);
             if (!how.find() || !names.test(chain.substring(0, how.start()))) {
                 return null;
             }
-            Matcher parameter = CLOSURE_PARAM.matcher(code).region(brace + 1, code.length());
             Matcher head = CLOSURE_HEAD.matcher(code).region(brace + 1, code.length());
-            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)),
-                    parameter.lookingAt() && isCode(brace + 1, parameter.end()) ? parameter.group(1) : null,
+            return new Block("each".equals(how.group(1)) || "forEach".equals(how.group(1)), parameterOf(brace),
                     head.lookingAt() && isCode(brace + 1, head.end()));
         }
 
@@ -33960,26 +34651,26 @@ public class IntegrityCheck {
         }
 
         /**
-         * Where the call chain that ends at {@code end} starts: names joined by dots, each with its arguments and
-         * blocks. A chain that hangs on something else (a string, a bracket, {@code .@}) starts at that joint.
+         * Where the chain ending at {@code end} starts: dotted names with their arguments and blocks; a chain hanging
+         * on something else (a string, a bracket, .@) starts at that joint.
          */
         int chainStart(int end) {
             int k = end;
             while (true) {
                 for (int open = opening(back(k, false) - 1); open >= 0; open = opening(back(k, false) - 1)) {
-                    k = open;                              // arguments, type arguments and blocks, right to left
+                    k = open; // arguments, type arguments and blocks, right to left
                 }
                 int name = back(k, false);
                 while (name > 0 && isNameChar(name - 1)) {
                     name--;
                 }
                 if (name == back(k, false)) {
-                    return k;                              // no name here: the chain hangs on what stands in front
+                    return k; // no name here: the chain hangs on what stands in front
                 }
                 int joint = back(name, true);
                 char before = joint == 0 || literal.get(joint - 1) ? ' ' : code.charAt(joint - 1);
                 if ("@&:".indexOf(before) >= 0) {
-                    return joint - 1;                      // x.@name, x.&name, x::name: a member of x, not the name itself
+                    return joint - 1; // x.@name, x.&name, x::name: a member of x, not the name itself
                 }
                 if (before != '.') {
                     return name;
@@ -34008,7 +34699,7 @@ public class IntegrityCheck {
             return k;
         }
 
-        /** The bracket that the closing bracket at {@code close} matches: ( ), { } or the < > of type arguments; else -1. */
+        /** The bracket that the one at {@code close} closes: ( ), { } or the < > of type arguments; else -1. */
         int opening(int close) {
             int kind = close < 0 || literal.get(close) ? -1 : ")}>".indexOf(code.charAt(close));
             if (kind < 0) {
@@ -34027,7 +34718,7 @@ public class IntegrityCheck {
                         return k;
                     }
                 } else if (kind == 2 && !Character.isLetterOrDigit(c) && " \t\n.,?*_$".indexOf(c) < 0) {
-                    return -1;                             // "a > b" or "->", not type arguments
+                    return -1; // "a > b" or "->", not type arguments
                 }
             }
             return -1;
@@ -34058,9 +34749,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * True when the call chain names Test tasks the gauntlet runs: by type ({@code tasks.withType(Test)}), by name
-     * ({@code tasks.named("test")}, {@code tasks.getByName('acceptanceTest')}) or by accessor ({@code test},
-     * {@code tasks.test}), the provider of one ({@code tasks.named("test").get()}) too.
+     * True when the chain names gate Test tasks by type (withType(Test)), name (named("test")), accessor (test,
+     * tasks.test) or provider (named("test").get()).
      */
     static boolean namesGateTest(String chain, Pattern accessor) {
         chain = PROVIDED.matcher(chain).replaceFirst("");
@@ -34076,23 +34766,24 @@ public class IntegrityCheck {
     }
 
     /** True when the call chain names packaging/doc tasks by name or by type, not merely mentions one. */
-    static boolean namesHarmlessTask(String chain, Pattern accessor) {
+    static boolean namesHarmlessTask(String chain, Pattern accessor, Set<String> aliases) {
         Matcher call = TASK_CALL.matcher(chain);
         if (call.find()) {
-            return Stream.of(1, 3, 4, 5).map(call::group).anyMatch(n -> n != null && HARMLESS_NAME.matcher(n).matches());
+            return Stream.of(1, 3, 4, 5).anyMatch(g -> HARMLESS_NAME.matcher("" + call.group(g)).matches()
+                    && (g == 3 || !aliases.contains(call.group(g))));
         }
         Matcher name = accessor.matcher(chain);
         return name.find() && HARMLESS_NAME.matcher(name.group(1)).matches();
     }
 
     /**
-     * A Java source line as javac reads it (JLS 3.3, 3.8). Unicode escapes are resolved before anything else and
-     * a character that is ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count
-     * inside one: {@code @Dis&#92;u0061bled} and {@code @Dis<U+00AD>abled} both compile as {@code @Disabled}.
+     * A Java source line as javac reads it (JLS 3.3, 3.8): Unicode escapes are resolved first, and a character
+     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count in one: @Dis&#92;u0061bled
+     * and @Dis<U+00AD>abled compile as @Disabled.
      */
     static String asJavacReads(String line) {
         StringBuilder unescaped = new StringBuilder(line.length());
-        int backslashes = 0;                               // a backslash after an odd number of them starts no escape
+        int backslashes = 0; // a backslash after an odd number of them starts no escape
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             int digits = i + 1;
@@ -34102,7 +34793,7 @@ public class IntegrityCheck {
             if (c == '\\' && backslashes % 2 == 0 && digits > i + 1 && digits + 4 <= line.length()
                     && line.substring(digits, digits + 4).matches("[0-9a-fA-F]{4}")) {
                 char escaped = (char) Integer.parseInt(line.substring(digits, digits + 4), 16);
-                unescaped.append(escaped == '\r' ? '\n' : escaped);   // an escaped line end ends a comment as well
+                unescaped.append(escaped == '\r' ? '\n' : escaped); // an escaped line end ends a comment as well
                 i = digits + 3;
                 backslashes = 0;
             } else {
@@ -34127,16 +34818,12 @@ public class IntegrityCheck {
     }
 
     /**
-     * Reads a source the way its compiler does, as far as the rules need it: what is a comment, what is a string
-     * and what is code. Comments are blanked in {@code code}; the characters of string and character literals
-     * are set in {@code literal} and keep their text (a rule needs the 'jar' of tasks.named('jar')); the code
-     * inside a string template {@code ${...}} is code again. Follows the lexers of javac, Groovy and Kotlin:
-     * block comments nest in Kotlin only, a Groovy {@code /} starts a slashy string only where the previous
-     * token allows a regular expression, {@code $/.../$} is a string, a text block or raw string ends at its
-     * own three quotes.
+     * Reads a source as its compiler does, as far as the rules need it (Source); a template's ${...} is code again.
+     * Block comments nest in Kotlin only, a Groovy / starts a slashy string only where a regular expression may follow,
+     * $/.../$ is a string, a text block or raw string ends at its own three quotes.
      */
     static final class Lexer {
-        /** After a Groovy keyword a slash starts a string; after a name, a literal or this/null/true/false it divides. */
+        /** After a Groovy keyword a slash starts a string; after a name, literal or this/null/true/false it divides. */
         static final Set<String> GROOVY_KEYWORDS = Set.of("as", "def", "in", "trait", "threadsafe", "var", "boolean",
                 "char", "byte", "short", "int", "long", "float", "double", "abstract", "assert", "break", "case", "catch",
                 "class", "const", "continue", "default", "do", "else", "enum", "extends", "final", "finally", "for", "if",
@@ -34148,9 +34835,9 @@ public class IntegrityCheck {
         final String s;
         final char[] code;
         final BitSet literal = new BitSet();
-        final Deque<Character> open = new ArrayDeque<>();  // Groovy: a line break inside ( ) or [ ] is no token
-        boolean regex = true;                              // Groovy: a '/' here starts a slashy string
-        boolean afterTry;                                  // Groovy: "try (" keeps its line breaks
+        final Deque<Character> open = new ArrayDeque<>(); // Groovy: a line break inside ( ) or [ ] is no token
+        boolean regex = true; // Groovy: a '/' here starts a slashy string
+        boolean afterTry; // Groovy: "try (" keeps its line breaks
         int i;
 
         Lexer(Lang lang, String text) {
@@ -34178,7 +34865,7 @@ public class IntegrityCheck {
             }
         }
 
-        /** "#!" lines at the very start of a script are a comment (Groovy: after blanks too, and line after line). */
+        /** "#!" lines at a script's very start are a comment (Groovy: after blanks too, line after line). */
         void scriptHeader() {
             int start = 0;
             while (lang == Lang.GROOVY && (at(start) == ' ' || at(start) == '\t')) {
@@ -34191,7 +34878,7 @@ public class IntegrityCheck {
             }
         }
 
-        /** Code up to the end of the text or, in a string template, up to the brace that closes the template. */
+        /** Code up to the end of the text or, in a string template, to the brace that closes it. */
         void code(boolean template) {
             int depth = 0;
             while (i < s.length()) {
@@ -34245,9 +34932,9 @@ public class IntegrityCheck {
                 } else if (c == ' ' || c == '\t') {
                     i++;
                 } else if (c == '\\' && next == '\n') {
-                    i += 2;                                // Groovy: an escaped line break is white space
+                    i += 2; // Groovy: an escaped line break is white space
                 } else if ((c == '+' || c == '-') && next == c) {
-                    token(false);                          // after ++ and -- a slash divides
+                    token(false); // after ++ and -- a slash divides
                     i += 2;
                 } else {
                     token(true);
@@ -34279,7 +34966,7 @@ public class IntegrityCheck {
                     depth--;
                     i += 2;
                 } else if (s.startsWith("/*", i) && lang == Lang.KOTLIN) {
-                    depth++;                               // Kotlin comments nest, Java and Groovy end at the first */
+                    depth++; // Kotlin comments nest, Java and Groovy end at the first */
                     i += 2;
                 } else {
                     i++;
@@ -34298,11 +34985,11 @@ public class IntegrityCheck {
             boolean triple = s.startsWith(String.valueOf(quote).repeat(3), i) && (quote == '"' || lang == Lang.GROOVY);
             boolean raw = triple && lang == Lang.KOTLIN;
             boolean templates = quote == '"' && lang != Lang.JAVA;
-            int dollars = 0;                               // Kotlin: $$"..." takes $${ } for a template
+            int dollars = 0; // Kotlin: $$"..." takes $${ } for a template
             while (lang == Lang.KOTLIN && from > dollars && s.charAt(from - dollars - 1) == '$') {
                 dollars++;
             }
-            boolean gstring = false;                       // Groovy: a string with a $ ends at the first three quotes
+            boolean gstring = false; // Groovy: a string with a $ ends at the first three quotes
             i += triple ? 3 : 1;
             while (i < s.length()) {
                 char c = s.charAt(i);
@@ -34311,9 +34998,9 @@ public class IntegrityCheck {
                     run++;
                 }
                 if (c == '\\' && !raw) {
-                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2;   // only Groovy escapes a line break
+                    i += at(i + 1) == '\n' && !triple && lang != Lang.GROOVY ? 1 : 2; // only Groovy escapes a line break
                 } else if (c == '\n' && !triple) {
-                    break;                                 // unterminated: the literal ends with its line
+                    break; // unterminated: the literal ends with its line
                 } else if (c == quote && !triple) {
                     i++;
                     break;
@@ -34330,7 +35017,7 @@ public class IntegrityCheck {
                     i++;
                 } else if (c == '$' && templates) {
                     if (at(i + run) == '`' && lineEnd(i) > s.indexOf('`', i + run + 1) && s.indexOf('`', i + run + 1) > i + run + 1) {
-                        i = s.indexOf('`', i + run + 1);   // $`a name`: its quotes and braces are part of the name
+                        i = s.indexOf('`', i + run + 1); // $`a name`: its quotes and braces are part of the name
                     } else if (at(i + run) == '{' && run >= Math.max(dollars, 1)) {
                         from = template(from, i + run + 1);
                     } else {
@@ -34354,10 +35041,7 @@ public class IntegrityCheck {
             i++;
         }
 
-        /**
-         * The code of a template that starts behind "${": the string so far is literal, the code is not. Returns
-         * the place of the closing brace, where the string goes on.
-         */
+        /** The code of a template behind "${" (the string so far is literal): returns the brace that closes it. */
         int template(int from, int codeStart) {
             literal.set(from, codeStart);
             i = codeStart;
@@ -34387,7 +35071,7 @@ public class IntegrityCheck {
                 }
             }
             if (end < 0) {
-                return false;                              // no closing slash: a division
+                return false; // no closing slash: a division
             }
             literal.set(i, end);
             i = end;
@@ -34396,8 +35080,7 @@ public class IntegrityCheck {
 
         /**
          * Groovy $/.../$. "$/" and "$$" are escapes - or a lone dollar and what follows it - so every reading is
-         * followed and the longest literal wins, as in the lexer; a $name or ${ that is reached first makes it a
-         * GString.
+         * followed and the longest literal wins, as in the lexer; a $name or ${ reached first makes it a GString.
          */
         boolean dollarSlashy() {
             int end = -1;
@@ -34516,10 +35199,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * One allowlist line without its comment as {glob, rule id}, read from its end: the last token is the rule id when
-     * it looks like one ([A-Z] and digits) and the glob is all before it, so a path may hold spaces; otherwise the
-     * first token is the glob and the second the rule id, as before. Null with fewer than two tokens. TestCensus and
-     * GherkinIo read a line the same way.
+     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z],
+     * digits) is the rule id, all before it the glob (it may hold spaces); else the first two tokens; null with fewer.
      */
     static String[] allowEntry(String line) {
         String[] parts = line.split("\\s+");
@@ -35626,8 +36307,16 @@ public class TestCensus {
 Usage:
     python3 gauntlet/tools/ci_status.py --pr <number> [--repo <owner/repo>]
 
+The repository: --repo, else GH_REPO, else the GitHub address of the `origin` remote, else `gh repo view` (GraphQL,
+which a Claude Code cloud session refuses).
+
 Prints one line per check on the PR head commit and a final summary line:
     ci_status: passed | failed | not-started | pending
+
+A run counts for the PR only when it is the PR's own (5.2.2): its run-name mark `#<PR> <base> (<run_id>): <title>`
+names this PR and base and carries the run's own id, or - without a mark - the head branch has exactly one PR. A run
+of another PR on the same head commit is left out; a run that cannot be tied to the PR (several PRs of the branch and
+no mark, a PR from a fork) is pending, never passed. The required checks count only from the PR's own runs.
 
 Exit codes distinguish all four outcomes (plus 2 for CLI/API errors):
     0  passed       all checks completed successfully (or skipped optional jobs)
@@ -35639,10 +36328,12 @@ Exit codes distinguish all four outcomes (plus 2 for CLI/API errors):
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.parse
 
 EXIT_CODES = {"passed": 0, "failed": 1, "not-started": 3, "pending": 4}
 PASS_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
@@ -35654,6 +36345,23 @@ PENDING_STATUSES = frozenset({"queued", "in_progress", "waiting", "pending", "re
 NOT_STARTED_ANNOTATION_RE = re.compile(r"\bthe job was not started because\b", re.I)
 RUN_URL_RE = re.compile(r"/actions/runs/(\d+)(?:/|$)")
 KIT_CHECK_BRANCH_RE = re.compile(r"^gauntlet kit unchanged \((.+)\)$")
+# the mark run-name of gauntlet.yml and gauntlet-kit.yml puts before the title of the PR: number, base, the run's own id
+MARK_RE = re.compile(r"^#(\d+) (\S+) \((\d+)\): ")
+# the same mark in external_id of the check run `gauntlet kit unchanged` that gauntlet-kit.yml creates
+KIT_EXTERNAL_RE = re.compile(r"^gauntlet-kit #(\d+) (\S+) \((\d+)\)$")
+PR_EVENTS = frozenset({"pull_request", "pull_request_target"})
+# the job of each kit workflow whose check is (or creates) a required check: a run that skipped it by a condition
+# (`edited` without a change of the base) does not replace the PR's earlier run on the same commit
+REQUIRED_JOBS = {".github/workflows/gauntlet.yml": "gauntlet", ".github/workflows/gauntlet-kit.yml": "kit files"}
+REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+KIT_WORKFLOW_NAMES = {".github/workflows/gauntlet.yml": "gauntlet", ".github/workflows/gauntlet-kit.yml": "gauntlet kit"}
+# the GitHub address of `origin`: https://github.com/o/r(.git), git@github.com:o/r(.git), ssh://git@github.com/o/r,
+# and the git proxy of a cloud session, http://…/git/o/r
+ORIGIN_RES = (
+    re.compile(r"^https?://(?:[^@/]+@)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"),
+    re.compile(r"^(?:ssh://)?git@github\.com[:/]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"),
+    re.compile(r"^https?://[^/]+/git/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"),
+)
 
 KIT_STARTUP_HINT = (
     "startup_failure - GitHub restricts pull_request_target on public repositories by default; "
@@ -35711,15 +36419,46 @@ def gh_api_json(endpoint, paginate=False):
     return docs
 
 
-def resolve_repo(explicit):
-    """Returns `owner/repo` from --repo, `gh repo view`, or origin remote URL."""
+def repo_from_origin_url(url):
+    """owner/repo of a GitHub address of `origin` (ORIGIN_RES), or None."""
+    for pattern in ORIGIN_RES:
+        match = pattern.match((url or "").strip())
+        if match:
+            return f"{match.group(1)}/{match.group(2)}"
+    return None
+
+
+def origin_url():
+    """The URL of the `origin` remote of the current directory's repository, or None."""
+    if shutil.which("git") is None:
+        return None
+    proc = subprocess.run(["git", "remote", "get-url", "origin"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return proc.stdout.decode("utf-8", "replace").strip() if proc.returncode == 0 else None
+
+
+def resolve_repo(explicit, env=None):
+    """owner/repo: --repo, GH_REPO ([github.com/]owner/repo), the GitHub address of `origin`, and only then
+    `gh repo view` - GraphQL, which the git proxy of a Claude Code cloud session refuses."""
     if explicit:
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", explicit):
+        if not REPO_RE.fullmatch(explicit):
             raise ApiError(f"invalid --repo '{explicit}' (expected owner/repo)")
         return explicit
-    out = run_gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", out):
-        raise ApiError(f"could not determine owner/repo from gh repo view: {out!r}")
+    env = os.environ if env is None else env
+    gh_repo = (env.get("GH_REPO") or "").strip()
+    if gh_repo:
+        name = gh_repo[len("github.com/"):] if gh_repo.startswith("github.com/") else gh_repo
+        if REPO_RE.fullmatch(name):
+            return name
+    from_origin = repo_from_origin_url(origin_url())
+    if from_origin:
+        return from_origin
+    try:
+        out = run_gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
+    except ApiError as exc:
+        raise ApiError(f"cannot tell the repository (no --repo, no GH_REPO, no GitHub address of origin; {exc}) - "
+                       f"pass --repo <owner/repo>")
+    if not REPO_RE.fullmatch(out):
+        raise ApiError(f"cannot tell the repository from gh repo view: {out!r} - pass --repo <owner/repo>")
     return out
 
 
@@ -35752,44 +36491,63 @@ def latest_by_key(items, key_fn):
 
 
 def workflow_run_key(run):
-    """Groups completed workflow runs by (workflow identity, event); runs across events are never collapsed."""
-    wf = run.get("workflow_id") or run.get("path") or run.get("name") or str(run.get("id") or "")
+    """Groups completed workflow runs by (workflow identity, event); runs across events are never collapsed. The name of
+    a run is no identity: run-name (5.2.2) puts the PR and the run's own id into it."""
+    wf = run.get("workflow_id") or run.get("path") or str(run.get("id") or "")
     event = (run.get("event") or "").strip().lower()
     return (str(wf), event)
 
 
-def partition_workflow_runs(workflow_runs):
-    """Splits runs into (selected_runs, superseded_run_ids).
+def run_mark(run):
+    """(PR number, base) of a run's run-name mark, or None. A mark counts only with the run's own id: the title of a
+    pull request cannot know the id of a run before the run exists, so a title that looks like a mark is no mark."""
+    match = MARK_RE.match(run.get("display_title") or "")
+    if match and run.get("id") is not None and match.group(3) == str(run.get("id")):
+        return int(match.group(1)), match.group(2)
+    return None
 
-    Keeps every active (non-completed) run and only the newest completed run per (workflow, event).
-    Earlier completed runs replaced by a newer completed run on the same (workflow, event) are returned
-    as superseded_run_ids so their stale job checks can be ignored before annotation fetches and aggregation.
-    """
-    active = []
-    completed = []
+
+def attribute_runs(workflow_runs, pr):
+    """{run id: (owner, reason)} for the runs on the PR's head commit. owner: "own" - this PR's run; "other" - a run of
+    another PR or of another head on the same commit, left out; "unconfirmed" - a PR's run that cannot be tied to this
+    PR (pending, never passed); "branch" - a run of an event without a PR (push, workflow_dispatch) on this head.
+
+    pr: number, base, head_ref, head_repo, fork and branch_prs - the numbers of every PR of the head branch, closed
+    ones too. GitHub's pull_requests of a run proves nothing here: it is empty for a closed PR and for a fork."""
+    owners = {}
+    branch_prs = list(pr.get("branch_prs") or [])
     for run in workflow_runs:
-        if (run.get("status") or "").lower() != "completed":
-            active.append(run)
+        rid = str(run.get("id"))
+        head_repo = ((run.get("head_repository") or {}).get("full_name") or "").lower()
+        head_branch = run.get("head_branch")
+        event = (run.get("event") or "").strip().lower()
+        mark = run_mark(run)
+        if (head_repo and pr.get("head_repo") and head_repo != pr["head_repo"].lower()) or (
+            head_branch and pr.get("head_ref") and head_branch != pr["head_ref"]
+        ):
+            owners[rid] = ("other", "другая голова")
+        elif event not in PR_EVENTS:
+            owners[rid] = ("branch", event)
+        elif pr.get("fork"):
+            owners[rid] = ("unconfirmed", "PR из форка: прогон с этим PR не связать")
+        elif mark is not None:
+            owners[rid] = ("own", "") if mark == (pr["number"], pr["base"]) else ("other", "метка другого PR или базы")
+        elif branch_prs == [pr["number"]]:
+            owners[rid] = ("own", "")
         else:
-            completed.append(run)
-    selected = active + latest_by_key(completed, workflow_run_key)
-    selected_obj_ids = {id(r) for r in selected}
-    selected_run_ids = {str(r.get("id")) for r in selected if r.get("id") is not None}
-    superseded_ids = set()
-    for run in completed:
-        rid = run.get("id")
-        if id(run) not in selected_obj_ids and rid is not None and str(rid) not in selected_run_ids:
-            superseded_ids.add(str(rid))
-    return selected, superseded_ids
+            owners[rid] = ("unconfirmed", f"у ветки {pr.get('head_ref')} {len(branch_prs)} PR, прогон {rid} без метки")
+    return owners
 
 
-def select_workflow_runs(workflow_runs):
-    """Keeps every active (non-completed) run and only the newest completed run per (workflow, event)."""
-    return partition_workflow_runs(workflow_runs)[0]
+def owner_of(owners, run_id):
+    """The owner of a run (attribute_runs); without owners - a direct call of the classifier - every run is the PR's."""
+    if owners is None:
+        return "own"
+    return owners.get(str(run_id), ("unconfirmed", ""))[0] if run_id is not None else None
 
 
 def check_workflow_run_id(check):
-    """Extracts the Actions workflow run ID from a job check's details_url/html_url, or None for API checks."""
+    """Extracts the Actions workflow run ID from a check's details_url/html_url, or None."""
     for field in ("details_url", "html_url"):
         url = check.get(field)
         if isinstance(url, str) and url:
@@ -35799,17 +36557,136 @@ def check_workflow_run_id(check):
     return None
 
 
-def filter_superseded_checks(check_runs, superseded_run_ids):
-    """Drops job checks that belong to a superseded workflow run without dropping API-created checks."""
-    if not superseded_run_ids:
-        return list(check_runs)
-    kept = []
+def kit_mark(check):
+    """(PR number, base, run id) of the external_id mark gauntlet-kit.yml of 5.2.2 puts on `gauntlet kit unchanged`,
+    or None."""
+    external_id = check.get("external_id")
+    match = KIT_EXTERNAL_RE.fullmatch(external_id) if isinstance(external_id, str) else None
+    return (int(match.group(1)), match.group(2), match.group(3)) if match else None
+
+
+def has_external_id(check):
+    """5.2.2 (contract 15.2): any external_id but a missing one, null or "" - blanks are a mark that does not parse."""
+    return check.get("external_id") not in (None, "")
+
+
+def marked_kit_names(check_runs, pr=None):
+    """The names of the kit's checks marked for this PR and base - over every check of the commit, before the checks
+    of superseded runs are set aside (contract 15.2): a marked check of the PR keeps the unmarked one of 5.2.1 out."""
+    return {c.get("name") for c in check_runs if is_kit_check(c) and kit_mark(c) is not None
+            and (pr is None or kit_mark(c)[:2] == (pr["number"], pr["base"]))}
+
+
+def is_kit_check(check):
+    """Whether a check bears the name of the kit's check: `gauntlet kit unchanged` or `gauntlet kit unchanged (<base>)`."""
+    name = check.get("name") or ""
+    return name == "gauntlet kit unchanged" or bool(KIT_CHECK_BRANCH_RE.match(name))
+
+
+def check_run_id(check):
+    """The id of the workflow run a check belongs to. `gauntlet kit unchanged` goes by its external_id mark only (5.2.2,
+    contract 14.2): a check a workflow creates through the API keeps no details_url it is given (GitHub stores
+    .../runs/<check id>) and lands in the first check suite of github-actions on the commit, not in its run's (the
+    bench, PR 7 and 8), so neither its URL nor its suite tells its run. Any other check: the run of its details_url (a
+    job's check: .../actions/runs/<run>/job/<id>). None: no run tells."""
+    if is_kit_check(check):
+        mark = kit_mark(check)
+        return mark[2] if mark else None
+    return check_workflow_run_id(check)
+
+
+def skipped_required_job(run, checks_by_run):
+    """Whether a completed run skipped every job, or the job of its workflow whose check is or makes a required check
+    (REQUIRED_JOBS) - `kit files` of gauntlet-kit.yml on `edited` without a change of the base. Such a run replaces no
+    earlier run of the PR on the commit: the job decides, not the run as a whole."""
+    if (run.get("conclusion") or "").lower() == "skipped":
+        return True
+    # 5.2.2 (contract 15.2): the job's last attempt in the run - a skip of an earlier attempt is not the run's
+    attempts = required_attempts(run, checks_by_run)
+    last = max(attempts, key=lambda c: c.get("id") if isinstance(c.get("id"), int) else -1, default=None)
+    return last is not None and (last.get("conclusion") or "").lower() == "skipped"
+
+
+def required_attempts(run, checks_by_run):
+    """The attempts of a run's required job (REQUIRED_JOBS): the checks of that name GitHub Actions made for the run -
+    a check of another app with the run's URL is none (5.2.2, contract 16.2)."""
+    job = REQUIRED_JOBS.get((run.get("path") or "").strip())
+    return [c for c in checks_by_run.get(str(run.get("id")), []) if c.get("name") == job and is_actions_check(c)]
+
+
+def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
+    """Splits runs into (selected_runs, superseded_run_ids, set_aside_check_ids).
+
+    Runs of another PR or head (owners: "other") are set aside whole. Keeps every active run and, per (workflow, event,
+    owner), only the newest completed run that ran its workflow's required job; earlier completed runs are returned as
+    superseded_run_ids so their stale checks are ignored before annotation fetches and aggregation. A run that skipped
+    that job by a condition after a run of the same key ran it gives way with that job only (5.2.2, contract 16.2): its
+    attempts of the job are set_aside_check_ids, its other jobs and its own conclusion stay. One older than the run that
+    ran the job is superseded whole (16.11), and so is one older than another that gave way (17.3). A run that skipped
+    the job with no run of its key that ran it stays whole: its skipped required check is no pass.
+    """
+    checks_by_run = {}
     for check in check_runs:
-        run_id = check_workflow_run_id(check)
-        if run_id is not None and run_id in superseded_run_ids:
-            continue
-        kept.append(check)
-    return kept
+        rid = check_run_id(check)
+        if rid is not None:
+            checks_by_run.setdefault(rid, []).append(check)
+    active, completed, skipped, superseded_ids, gave_way, set_aside = [], [], [], set(), [], set()
+    for run in workflow_runs:
+        rid = run.get("id")
+        if owner_of(owners, rid) == "other":
+            if rid is not None:
+                superseded_ids.add(str(rid))
+        elif (run.get("status") or "").lower() != "completed":
+            active.append(run)
+        elif skipped_required_job(run, checks_by_run):
+            skipped.append(run)
+        else:
+            completed.append(run)
+    key = lambda r: workflow_run_key(r) + (owner_of(owners, r.get("id")),)
+    ran = {}
+    for r in completed:
+        ran[key(r)] = max(ran.get(key(r), -1), r["id"] if isinstance(r.get("id"), int) else -1)
+    for run in skipped:
+        # a run that skipped the job gives way to a run of the same PR that ran it; alone, it is the run of its key
+        if key(run) in ran and isinstance(run.get("id"), int) and run["id"] < ran[key(run)]:
+            superseded_ids.add(str(run["id"]))
+        elif key(run) in ran:
+            gave_way.append(run)
+        else:
+            completed.append(run)
+    newest = latest_by_key(gave_way, key)
+    for run in gave_way:
+        if any(run is n for n in newest):
+            set_aside.update(c.get("id") for c in required_attempts(run, checks_by_run))
+        elif run.get("id") is not None:
+            superseded_ids.add(str(run["id"]))  # 17.3: of the runs of a key that gave way, the newest stays
+    gave_way = newest
+    latest = latest_by_key(completed, key)
+    selected = active + latest + gave_way
+    selected_obj_ids = {id(r) for r in selected}
+    selected_run_ids = {str(r.get("id")) for r in selected if r.get("id") is not None}
+    for run in completed:
+        rid = run.get("id")
+        if id(run) not in selected_obj_ids and rid is not None and str(rid) not in selected_run_ids:
+            superseded_ids.add(str(rid))
+    return selected, superseded_ids - selected_run_ids, set_aside
+
+
+def select_workflow_runs(workflow_runs):
+    """Keeps every active (non-completed) run and only the newest completed run per (workflow, event)."""
+    return partition_workflow_runs(workflow_runs)[0]
+
+
+def filter_superseded_checks(check_runs, superseded_run_ids, set_aside=(), owners=None, pr=None):
+    """Drops the checks that belong to a superseded or another PR's workflow run (check_run_id) and the checks set aside
+    (partition_workflow_runs). A kit check marked for this PR and base stays when its run is another PR's: the mark
+    and the run contradict each other, and attributed_checks makes it pending (5.2.2, contract 16.2)."""
+    def contradicts(check):
+        mark = kit_mark(check) if is_kit_check(check) else None
+        return (mark is not None and pr is not None and mark[:2] == (pr["number"], pr["base"])
+                and owner_of(owners, mark[2]) == "other")
+    return [c for c in check_runs if c.get("id") not in set_aside
+            and (check_run_id(c) not in superseded_run_ids or contradicts(c))]
 
 
 def workflow_runs_snapshot(workflow_runs):
@@ -35828,21 +36705,34 @@ def workflow_runs_snapshot(workflow_runs):
 
 
 def check_group_key(check):
-    """Groups reruns of the same logical check by (app, check_suite, name)."""
+    """Groups reruns of the same logical check by (app, workflow run, name): the run the check belongs to
+    (check_run_id), or - a check no run tells - its check suite. A check of the kit's own name without a run (the API
+    check of gauntlet-kit.yml of 5.2.1) lands in whatever suite comes first on the commit: the newest of its name wins."""
     app = check.get("app") if isinstance(check.get("app"), dict) else {}
     app_key = app.get("slug") or app.get("id") or ""
-    suite = check.get("check_suite") if isinstance(check.get("check_suite"), dict) else {}
-    suite_id = suite.get("id")
     name = check.get("name") or str(check.get("id") or "")
-    return (str(app_key), suite_id, name)
+    rid = check_run_id(check)
+    if rid is not None:
+        return (str(app_key), "run", rid, name)
+    if is_kit_check(check):
+        # 5.2.2 (contract 15.2): a mark that does not parse and the unmarked check of 5.2.1 are two groups
+        return (str(app_key), "kit", "unparsed" if has_external_id(check) else None, name)
+    suite = check.get("check_suite") if isinstance(check.get("check_suite"), dict) else {}
+    return (str(app_key), "suite", suite.get("id"), name)
 
 
 def is_gauntlet_workflow(run):
-    """True when a workflow run belongs to .github/workflows/gauntlet.yml."""
+    """True only when a workflow run's path is .github/workflows/gauntlet.yml: run-name changes the name of the run."""
+    return (run.get("path") or "").strip() == ".github/workflows/gauntlet.yml"
+
+
+def run_label(run):
+    """The workflow of a run as the output names it: run-name (5.2.2) puts the mark and the PR's title into the run's
+    name, so the kit's workflows go by their path."""
     path = (run.get("path") or "").strip()
-    if path:
-        return path == ".github/workflows/gauntlet.yml"
-    return (run.get("name") or "").strip() == "gauntlet"
+    if path in KIT_WORKFLOW_NAMES:
+        return KIT_WORKFLOW_NAMES[path]
+    return run.get("name") or path or "(unnamed workflow)"
 
 
 def is_kit_workflow(run):
@@ -35922,6 +36812,90 @@ def first_failure_detail(annotations, output):
     return ""
 
 
+def unlinked_owner(pr):
+    """The owner of `gauntlet kit unchanged` without external_id (gauntlet-kit.yml of 5.2.1): the PR's when its branch
+    has this PR alone and it comes from no fork; else pending with the reason. Without pr (a direct call): the PR's."""
+    if pr is None:
+        return "own", ""
+    if pr.get("fork"):
+        return "unconfirmed", "PR из форка: проверку с этим PR не связать"
+    if list(pr.get("branch_prs") or []) == [pr["number"]]:
+        return "own", ""
+    return "unconfirmed", (f"у ветки {pr.get('head_ref')} {len(pr.get('branch_prs') or [])} PR, проверка без метки "
+                           f"прогона")
+
+
+def attributed_checks(check_runs, runs_by_id, owners=None, pr=None, marked=()):
+    """The checks of the PR with their owner (_owner: own, branch or unconfirmed; _reason) and the run they belong to
+    (_run, or None); the checks of another PR or head are left out (5.2.2, contract 14.2).
+
+    `gauntlet kit unchanged` goes by its external_id only, never by its details_url: with the mark of gauntlet-kit.yml
+    5.2.2 it counts only when the mark names this PR and base, its run is on this commit, is a run of gauntlet-kit.yml
+    and that run's run-name mark names the same PR and base; a mark of another PR or base is left out; an external_id
+    that does not parse, or a run that does not fit, is pending with the reason. Without external_id (gauntlet-kit.yml of
+    5.2.1) it counts only when the PR has no marked check of that name (unlinked_owner).
+
+    Any other check goes by the run of its details_url: a run that is not among the runs of the head commit is pending
+    with the reason. A check no run tells belongs to the head commit (owner "branch"): its state counts - red is red for
+    every PR of the head - but it gives no required check, which comes from the PR's own run only (classify_entries); a
+    required check of GitHub Actions no run tells (_unlinked) leaves it pending with the reason, not "не создана"
+    (5.2.2, contract 16.2).
+    Without owners (a direct call) every check given is the PR's. marked: the names marked_kit_names found over every
+    check of the commit."""
+    out, unlinked, marked = [], [], set(marked)
+    for check in check_runs:
+        if is_kit_check(check):
+            external_id = check.get("external_id")
+            mark = kit_mark(check)
+            if not has_external_id(check):
+                unlinked.append(check)
+                continue
+            if mark is None:
+                out.append(dict(check, _owner="unconfirmed", _run=None,
+                                _reason=f"external_id {external_id!r} не разобран"))
+                continue
+            if pr is not None and mark[:2] != (pr["number"], pr["base"]):
+                continue
+            run = runs_by_id.get(mark[2])
+            if run is None:
+                reason = f"прогон {mark[2]} из external_id нет среди прогонов головы"
+            elif not is_kit_workflow(run):
+                reason = f"прогон {mark[2]} из external_id - не прогон gauntlet-kit.yml"
+            elif owner_of(owners, mark[2]) == "other":
+                reason = f"external_id называет этот PR, а прогон {mark[2]} помечен для другого PR или головы"
+            elif owner_of(owners, mark[2]) != "own" or (owners is not None and run_mark(run) != mark[:2]):
+                reason = f"метка прогона {mark[2]} не совпадает с external_id"
+            else:
+                marked.add(check.get("name"))
+                out.append(dict(check, _owner="own", _run=run, _reason=""))
+                continue
+            out.append(dict(check, _owner="unconfirmed", _run=None, _reason=reason))
+            continue
+        job_run = check_workflow_run_id(check)
+        if job_run is not None:
+            run = runs_by_id.get(job_run)
+            if run is None and owners is not None:
+                out.append(dict(check, _owner="unconfirmed", _run=None,
+                                _reason=f"прогон {job_run} из URL задания нет среди прогонов головы"))
+                continue
+            owner = owner_of(owners, job_run)
+            if owner != "other":
+                out.append(dict(check, _owner=owner, _run=run, _reason=((owners or {}).get(job_run) or ("", ""))[1]))
+            continue
+        out.append(dict(check, _owner="own" if owners is None else "branch", _run=None, _reason="",
+                        _unlinked=owners is not None and is_actions_check(check)))
+    owner, reason = unlinked_owner(pr)
+    out += [dict(check, _owner=owner, _run=None, _reason=reason) for check in unlinked
+            if check.get("name") not in marked]
+    return out
+
+
+def is_required_gauntlet_run(run):
+    """Whether a run gives the required check `gauntlet`: a run of .github/workflows/gauntlet.yml on pull_request (a job
+    of that name in another workflow does not)."""
+    return run is not None and is_gauntlet_workflow(run) and (run.get("event") or "").strip().lower() == "pull_request"
+
+
 def classify_entries(
     check_runs,
     workflow_runs,
@@ -35932,21 +36906,33 @@ def classify_entries(
     mergeable=None,
     base_ref=None,
     default_branch=None,
+    owners=None,
+    pr=None,
 ):
-    """Classifies latest check runs, workflow runs, and required kit checks into entries and verdict."""
+    """Classifies latest check runs, workflow runs, and required kit checks into entries and verdict.
+
+    owners: {run id: (owner, reason)} of attribute_runs - which runs are the PR's own; pr: the PR (pr_context). Without
+    them (a direct call) every run and check given is the PR's. A required check counts only from the PR's own run; a
+    check or run that cannot be tied to the PR is pending with the reason."""
     if head_changed:
         return [{"name": "pull request", "state": "pending", "detail": "голова PR изменилась во время чтения"}], "pending"
     if state_changed:
         return [{"name": "workflow runs", "state": "pending", "detail": "состояние изменилось во время чтения"}], "pending"
 
-    selected_runs, superseded_run_ids = partition_workflow_runs(workflow_runs)
-    active_checks = filter_superseded_checks(check_runs, superseded_run_ids)
-    latest_checks = latest_by_key(active_checks, check_group_key)
+    selected_runs, superseded_run_ids, set_aside = partition_workflow_runs(workflow_runs, check_runs, owners)
+    active_checks = filter_superseded_checks(check_runs, superseded_run_ids, set_aside, owners, pr)
+    runs_by_id = {str(r.get("id")): r for r in workflow_runs if r.get("id") is not None}
+    latest_checks = latest_by_key(attributed_checks(active_checks, runs_by_id, owners, pr,
+                                                    marked_kit_names(check_runs, pr)), check_group_key)
+
+    def reason_of(run_id):
+        return ((owners or {}).get(str(run_id)) or ("", ""))[1]
 
     kit_display_name, kit_name_matches = kit_check_spec(base_ref=base_ref, default_branch=default_branch)
+    # (name, name matcher, workflow of the required check, whether the check's own run may give it)
     required_specs = (
-        ("gauntlet", lambda n: n == "gauntlet", is_gauntlet_workflow),
-        (kit_display_name, kit_name_matches, is_kit_workflow),
+        ("gauntlet", lambda n: n == "gauntlet", is_gauntlet_workflow, lambda c: is_required_gauntlet_run(c.get("_run"))),
+        (kit_display_name, kit_name_matches, is_kit_workflow, is_kit_check),
     )
 
     entries = []
@@ -35954,6 +36940,8 @@ def classify_entries(
     suite_ids_not_started = set()
     has_active_pending = False
     found_required = [False, False]
+    unconfirmed_required = [False, False]
+    unlinked_required = [False, False]
 
     if mergeable is False:
         entries.append(
@@ -35971,11 +36959,24 @@ def classify_entries(
         suite_id = (check.get("check_suite") or {}).get("id") if isinstance(check.get("check_suite"), dict) else None
         anns = annotations_by_id.get(check.get("id"), [])
         output = check.get("output") or {}
+        owner = check["_owner"]
 
+        if owner == "unconfirmed":
+            entries.append({"name": name, "state": "pending",
+                            "detail": f"принадлежность PR не подтверждена: {check['_reason']}"})
+            has_active_pending = True
+            # 5.2.2 (contract 15.2): the pending of a required check that cannot be tied to the PR is its verdict - no
+            # "не создана" next to it
+            for idx, (_, name_matches, _, _) in enumerate(required_specs):
+                unconfirmed_required[idx] = unconfirmed_required[idx] or name_matches(name)
+            continue
+
+        for idx, (_, name_matches, _, _) in enumerate(required_specs):
+            unlinked_required[idx] = unlinked_required[idx] or (check.get("_unlinked") and name_matches(name))
         matched_req = False
-        if is_actions_check(check):
-            for idx, (_, name_matches, _) in enumerate(required_specs):
-                if name_matches(name):
+        if is_actions_check(check) and owner == "own":
+            for idx, (_, name_matches, _, gives) in enumerate(required_specs):
+                if name_matches(name) and gives(check):
                     found_required[idx] = True
                     matched_req = True
 
@@ -36018,12 +37019,16 @@ def classify_entries(
                 if suite_id is not None:
                     suite_ids_failed.add(suite_id)
 
-    for run in sorted(selected_runs, key=lambda r: (r.get("name") or "", r.get("event") or "", r.get("id") or 0)):
-        name = run.get("name") or run.get("path") or "(unnamed workflow)"
+    for run in sorted(selected_runs, key=lambda r: (run_label(r), r.get("event") or "", r.get("id") or 0)):
+        name = run_label(run)
         status = (run.get("status") or "").lower()
         conclusion = (run.get("conclusion") or "").lower()
         suite_id = run.get("check_suite_id")
-        if status != "completed":
+        if owner_of(owners, run.get("id")) == "unconfirmed":
+            entries.append({"name": name, "state": "pending",
+                            "detail": f"принадлежность PR не подтверждена: {reason_of(run.get('id'))}"})
+            has_active_pending = True
+        elif status != "completed":
             entries.append({"name": name, "state": "pending", "detail": status or "pending"})
             has_active_pending = True
         elif conclusion == "startup_failure":
@@ -36039,10 +37044,17 @@ def classify_entries(
             entries.append({"name": name, "state": "failed", "detail": conclusion})
 
     has_missing_pending = False
-    for idx, (req_name, _, is_req_wf) in enumerate(required_specs):
-        if found_required[idx]:
+    for idx, (req_name, _, is_req_wf, _) in enumerate(required_specs):
+        if found_required[idx] or unconfirmed_required[idx]:
             continue
-        req_runs = [r for r in selected_runs if is_req_wf(r)]
+        if unlinked_required[idx]:
+            # its state is in the entries already; the required check stays pending, after a failure and not-started
+            entries.append({"name": req_name, "state": "pending",
+                            "detail": "принадлежность PR не подтверждена: у проверки нет ссылки на прогон"})
+            has_missing_pending = True
+            continue
+        req_runs = [r for r in selected_runs if is_req_wf(r) and owner_of(owners, r.get("id")) == "own"]
+        unconfirmed = [r for r in selected_runs if is_req_wf(r) and owner_of(owners, r.get("id")) == "unconfirmed"]
         if any((r.get("status") or "").lower() != "completed" for r in req_runs):
             if not any(e["name"] == req_name and e["state"] == "pending" for e in entries):
                 entries.append({"name": req_name, "state": "pending", "detail": "обязательная проверка ещё не создана"})
@@ -36067,6 +37079,11 @@ def classify_entries(
                     "detail": f"обязательная проверка {req_name} не создана",
                 }
             )
+        elif unconfirmed:
+            entries.append({"name": req_name, "state": "pending",
+                            "detail": "обязательная проверка - только из прогона, принадлежность которого PR не "
+                                      f"подтверждена: {reason_of(unconfirmed[0].get('id'))}"})
+            has_active_pending = True
         else:
             entries.append({"name": req_name, "state": "pending", "detail": "обязательная проверка ещё не создана"})
             has_missing_pending = True
@@ -36087,20 +37104,56 @@ def classify_entries(
     return entries, verdict
 
 
+def pr_context(repo, pr_doc, branch_prs):
+    """What attribute_runs needs to know of the PR: its number and base, its head branch and repository, whether it
+    comes from a fork, and the numbers of every PR of its head branch."""
+    head = pr_doc.get("head") or {}
+    head_repo = (head.get("repo") or {}).get("full_name") if isinstance(head.get("repo"), dict) else None
+    return {
+        "number": int(pr_doc.get("number")),
+        "base": ((pr_doc.get("base") or {}).get("ref") or "").strip(),
+        "head_ref": (head.get("ref") or "").strip() or None,
+        "head_repo": head_repo,
+        "fork": not head_repo or head_repo.lower() != repo.lower(),
+        "branch_prs": sorted({int(p.get("number")) for p in branch_prs if p.get("number") is not None}),
+    }
+
+
+def branch_pulls(repo, pr_doc):
+    """Every PR of the PR's head branch, closed ones too (GET pulls?head=<owner>:<branch>&state=all)."""
+    head = pr_doc.get("head") or {}
+    head_repo = head.get("repo") if isinstance(head.get("repo"), dict) else {}
+    owner = ((head_repo or {}).get("owner") or {}).get("login") or (head.get("user") or {}).get("login") \
+        or repo.split("/")[0]
+    ref = (head.get("ref") or "").strip()
+    if not ref:
+        return []
+    head_filter = urllib.parse.quote(f"{owner}:{ref}", safe=":/")
+    docs = gh_api_json(f"repos/{repo}/pulls?head={head_filter}&state=all&per_page=100", paginate=True)
+    return collect_paged_list(docs, "pulls")
+
+
 def fetch_pr_ci(repo, pr_number):
-    """Fetches PR metadata (before and after checks), workflow runs, check runs, annotations, and job steps."""
+    """Fetches PR metadata (before and after checks), the PRs of its head branch, workflow runs, check runs,
+    annotations, and job steps."""
     pr_before = gh_api_json(f"repos/{repo}/pulls/{pr_number}")[0]
     head_sha = ((pr_before.get("head") or {}).get("sha") or "").strip()
     if not head_sha:
         raise ApiError(f"PR #{pr_number} in {repo} returned no head.sha")
+    pr = pr_context(repo, pr_before, branch_pulls(repo, pr_before))
     runs_before = collect_paged_list(
         gh_api_json(f"repos/{repo}/actions/runs?head_sha={head_sha}", paginate=True), "workflow_runs"
     )
-    _, superseded_before = partition_workflow_runs(runs_before)
-    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs", paginate=True)
+    # 5.2.2 (contract 14.2): every check of the commit - the default filter=latest keeps one check per name, and after a
+    # re-run of an older run its check stood in for the one of the newer run this script selects
+    check_docs = gh_api_json(f"repos/{repo}/commits/{head_sha}/check-runs?filter=all", paginate=True)
     check_runs = collect_paged_list(check_docs, "check_runs")
-    active_checks = filter_superseded_checks(check_runs, superseded_before)
-    latest_checks = latest_by_key(active_checks, check_group_key)
+    owners_before = attribute_runs(runs_before, pr)
+    _, superseded_before, set_aside_before = partition_workflow_runs(runs_before, check_runs, owners_before)
+    active_checks = filter_superseded_checks(check_runs, superseded_before, set_aside_before, owners_before, pr)
+    runs_by_id = {str(r.get("id")): r for r in runs_before if r.get("id") is not None}
+    latest_checks = latest_by_key(attributed_checks(active_checks, runs_by_id, owners_before, pr,
+                                                    marked_kit_names(check_runs, pr)), check_group_key)
     annotations_by_id = {}
     jobs_by_id = {}
     for check in latest_checks:
@@ -36144,6 +37197,8 @@ def fetch_pr_ci(repo, pr_number):
         "mergeable": mergeable,
         "base_ref": base_ref,
         "default_branch": default_branch,
+        "owners": attribute_runs(runs_after, pr),
+        "pr": pr,
     }
 
 
@@ -36153,7 +37208,8 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="surrogateescape")
     ap = argparse.ArgumentParser(description="Classify CI checks on a PR head commit via gh api.")
     ap.add_argument("--pr", required=True, type=int, help="Pull request number.")
-    ap.add_argument("--repo", help="GitHub repository in owner/repo form (default: current gh repo).")
+    ap.add_argument("--repo", help="GitHub repository in owner/repo form (default: GH_REPO, the GitHub address of "
+                                   "origin, then gh repo view).")
     args = ap.parse_args(argv)
     if args.pr < 1:
         sys.stderr.write(f"ci_status: --pr must be a positive integer, got {args.pr}\n")
@@ -36174,8 +37230,13 @@ def main(argv=None):
         mergeable=pr_ci["mergeable"],
         base_ref=pr_ci["base_ref"],
         default_branch=pr_ci["default_branch"],
+        owners=pr_ci["owners"],
+        pr=pr_ci["pr"],
     )
     print(f"PR #{args.pr} ({repo} @ {pr_ci['head_sha'][:12]}):")
+    others = sorted(rid for rid, (owner, _) in pr_ci["owners"].items() if owner == "other")
+    if others:
+        print(f"  (runs of another PR or head on this commit, left out: {', '.join(others)})")
     if not entries:
         print("  (no checks or workflow runs reported yet)")
     for entry in entries:
@@ -43383,18 +44444,31 @@ def stage(args):
         return 1
     notes = rules_notes(project, new, old)
     renamed_from = set(RENAMED.values())
-    plan["gone"] = [rel for rel in files(old) if rel.startswith("gauntlet/") and not os.path.exists(os.path.join(new, rel))
-                    and os.path.lexists(os.path.join(project, rel))]
+    dropped = [rel for rel in files(old) if not os.path.exists(os.path.join(new, rel))]
+    plan["gone"] = [rel for rel in dropped if rel.startswith("gauntlet/") and os.path.lexists(os.path.join(project, rel))]
     os.makedirs(stage_dir, exist_ok=True)
     with open(os.path.join(stage_dir, PLAN), "w", encoding="utf-8", errors="surrogateescape") as f:
         json.dump(plan, f, indent=2, ensure_ascii=False)
         f.write("\n")
     for line in report:
         print(line)
+    kit_files = set(files(new))
     if plan["gone"]:
         print("Not in the new kit, left in place (delete them in the update's commit once nothing refers to them):")
         for rel in plan["gone"]:
             print(f"  {rel}" + (" (renamed in the new kit)" if rel in renamed_from else ""))
+            found = referrers(project, rel, kit_files)
+            if found:
+                print(f"    referred to in {', '.join(found)}")
+    # 5.2.2 (contract 16.7): the references go by the files of the old kit the new one lacks, wherever they lie and
+    # whether or not the project still has them
+    referred = [(rel, referrers(project, rel, kit_files)) for rel in dropped if rel not in plan["gone"]]
+    if any(found for _, found in referred):
+        print("Not in the new kit, still referred to:")
+        for rel, found in referred:
+            if found:
+                there = "left in place" if os.path.lexists(os.path.join(project, rel)) else "not in the project"
+                print(f"  {rel} ({there})\n    referred to in {', '.join(found)}")
     for line in notes:
         print(line)
     apply_cmd = (
@@ -43410,6 +44484,18 @@ def stage(args):
         return 1
     print(f"Staged in {stage_dir}; the project was not changed. Next: {apply_cmd}")
     return 0
+
+
+def referrers(project, rel, kit_files):
+    """The project's files outside gauntlet/ that name rel (git grep, untracked files too), the kit's own files left
+    out: what still reads a file the new kit no longer has - a module's CLAUDE.md, the frozen files of other agent
+    tools of 4.x (AGENTS.md, .codex/, .grok/). Outside a git repository: nothing to tell."""
+    proc = subprocess.run(["git", "-C", project, "grep", "-l", "-z", "--untracked", "-F", "-e", rel, "--", ".",
+                           ":(exclude)gauntlet/"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if proc.returncode not in (0, 1):
+        return []
+    names = [n.decode("utf-8", "surrogateescape") for n in proc.stdout.split(b"\0") if n]
+    return sorted(n for n in names if n not in kit_files)
 
 
 def apply(args):
@@ -51463,7 +52549,7 @@ def build_map(project, base=None, head=None, everything=False):
                     for cls in sorted(off, key=CLASS_ORDER.get)]
     ordered = [t for t in ordered if t["class"] not in off]
     scope = probe_scope(java_files, ctx, changes)
-    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope), switched_off
+    return ordered, scope, probe_settings(project, java_files, ctx["columns"], scope, ctx), switched_off
 
 
 def mark_overloads(found):
@@ -51553,9 +52639,87 @@ def long_number_digits(columns, java_files):
     return min(max([low] + [w + 1 for w in widest]), high)
 
 
-def probe_settings(project, java_files, columns, scope):
+ROUTER_FUNCTION = re.compile(r"\bRouterFunctions?\b")
+# annotations of a class that make it no controller: Spring's other stereotypes and configuration, Lombok, Java's own
+NOT_CONTROLLER = frozenset({
+    "Component", "Service", "Repository", "Configuration", "ConfigurationProperties", "SpringBootApplication",
+    "Profile", "Primary", "Lazy", "Scope", "Order", "DependsOn", "Validated", "Transactional", "Import",
+    "Slf4j", "Log", "Log4j2", "CommonsLog", "Getter", "Setter", "Data", "Value", "Builder", "SuperBuilder",
+    "NoArgsConstructor", "AllArgsConstructor", "RequiredArgsConstructor", "ToString", "EqualsAndHashCode",
+    "Deprecated", "SuppressWarnings", "FunctionalInterface",
+})
+CLASS_ANNOTATION = re.compile(r"@\s*((?:[\w$]+\s*\.\s*)*[\w$]+)")
+SUPERTYPES = re.compile(r"\b(?:extends|implements)\s+([^{]+?)(?=\s+(?:extends|implements|permits)\b|\s*$)")
+
+
+def has_handlers(java_files, ctx):
+    """Whether src/main/java of the build has a Spring MVC handler for riskProbes to probe (5.2.2, contract 14.5): a
+    method with a mapping in a class - not an interface - that is a controller, or a functional route (RouterFunction).
+    The mapping may sit on the class, on a class it extends or on an interface it implements; the class is a controller
+    by a known stereotype (composed in this build too) or by an annotation this build does not declare and that is no
+    known other stereotype - a composed one of another module or a dependency: unknown, so the probe runs. An empty
+    controller has no handler, nor has an interface of a client (@FeignClient) without a class of its own. A build
+    without any - a library or a worker module - started the application over all the code and failed before the
+    probe."""
+    main = [jf for rel, jf in java_files.items() if rel.startswith(JAVA_ROOT)]
+    if any(ROUTER_FUNCTION.search(jf.masked) for jf in main):
+        return True
+    types = {}                                  # 5.2.2 (contract 15.5): a simple name may stand for several types
+    for jf in main:
+        for t in jf.types:
+            types.setdefault(t["simple"], []).append((jf, t))
+    declared = {t["binary"].replace("$", ".") for jf in java_files.values() for t in jf.types if t["annotation_type"]}
+
+    def full_names(jf, name):
+        """The qualified names a name in jf may stand for, in Java's order (5.2.2, contract 16.5): its first part a type
+        of jf, an import, else of jf's package or of a package of a wildcard import - then the rest, a nested type
+        (Api.Ping); a qualified name stays as it is."""
+        first, _, rest = name.partition(".")
+        tail = f".{rest}" if rest else ""
+        local = [t["binary"].replace("$", ".") for t in jf.types if t["simple"] == first]
+        if local or first in jf.imports:
+            return [f + tail for f in local] or [jf.imports[first] + tail]
+        return [f"{p}.{name}" if p else name for p in (jf.package, *jf.wildcard_imports)] + ([name] if rest else [])
+
+    def resolve(jf, name):
+        """The types of src/main/java a name in jf means: the first of full_names that is one - none of another
+        package that no import names (15.5, 16.5)."""
+        found = types.get(name.split(".")[-1], [])
+        for full in full_names(jf, name):
+            hit = [c for c in found if c[1]["binary"].replace("$", ".") == full]
+            if hit:
+                return hit
+        return []
+
+    def mapped(jf, t, seen):
+        if t["binary"] in seen:
+            return False
+        seen.add(t["binary"])
+        if any(m["type"] is t and ctx["mapping"].search(m.get("header", "")) for m in jf.methods) or any(
+                st["type"] is t and ctx["mapping"].search(jf.masked[st["start"]:st["end"]]) for st in jf.statements):
+            return True                         # a method with a body, or an abstract one (an interface's)
+        heads = TYPE_RE.split(t["header"], maxsplit=1)
+        supers = SUPERTYPES.findall(heads[-1].strip()) if len(heads) > 1 else []
+        return any(mapped(sjf, st, seen) for group in supers for s in re.sub(r"<[^<>]*>", "", group).split(",")
+                   for sjf, st in resolve(jf, re.sub(r"<.*", "", s).strip()))
+
+    for jf in main:
+        for t in jf.types:
+            if t["annotation_type"] or t["keyword"] not in ("class", "record"):
+                continue
+            prefix = TYPE_RE.split(t["header"], maxsplit=1)[0]
+            # an annotation declared in this build by its full name (16.5): a same-named one elsewhere stays unknown
+            unknown = [q for q in (re.sub(r"\s", "", a) for a in CLASS_ANNOTATION.findall(prefix))
+                       if q.split(".")[-1] not in NOT_CONTROLLER and declared.isdisjoint(full_names(jf, q))]
+            if (ctx["controller"].search(t["header"]) or unknown) and mapped(jf, t, set()):
+                return True
+    return False
+
+
+def probe_settings(project, java_files, columns, scope, ctx=None):
     """What riskProbes needs (gauntlet/risks.md, "Пробы"): the owner's switches and exclusions of
-    gauntlet/config/risks.properties, checked here once for every risk gate, and the application to start."""
+    gauntlet/config/risks.properties, checked here once for every risk gate, the application to start and whether the
+    build has a handler to probe."""
     risks = project.risks
     switch, reason = risks.get("risk.probes", "").strip(), risks.get("risk.probes.reason", "").strip()
     if switch not in ("", "on", "off"):
@@ -51583,6 +52747,7 @@ def probe_settings(project, java_files, columns, scope):
     return {"off": reason if switch == "off" else None, "budgetMs": int(budget), "exclude": excluded,
             "application": application, "applications": applications, "package": package,
             "base": risks.get("risk.probe.base", "").strip() or None, "scope": scope,
+            "handlers": True if ctx is None else has_handlers(java_files, ctx),
             "digits": long_number_digits(columns, java_files)}
 
 
@@ -51636,11 +52801,46 @@ def read_records(dirs):
 
 
 def read_coverage(path):
+    """{class: {source file under its package (com/example/Foo.java): {line: covered instructions}}} of the JaCoCo XML
+    reports riskCoverage writes per risk class (<path>/<class>.xml): the lines the passing tests tagged with that class
+    executed. A class without a report executed nothing."""
+    if not path or not os.path.exists(path):
+        return {}
+    if not os.path.isdir(path):
+        raise UsageError(f"--coverage {path}: a directory of the JaCoCo reports per risk class (riskCoverage, "
+                         f"<class>.xml), not one report - a report of all the risk-* tests cannot tell whose line it is")
+    return {cls: read_report(os.path.join(path, f"{cls}.xml")) for cls in CLASSES
+            if os.path.isfile(os.path.join(path, f"{cls}.xml"))}
+
+
+def read_notes(dirs):
+    """What the listener noted next to the records (coverage/notes-*.txt): the windows of tests run in parallel whose
+    lines lost a class ("shared N"), why the JaCoCo agent was missing ("no-agent <why>"), and each parallel switch in
+    effect in a test JVM ("parallel <key>", 5.2.2, contract 16.1) - [(the directory's name, the key)]."""
+    shared, missing, parallel = 0, [], []
+    for d in dirs:
+        folder = os.path.join(d, "coverage")
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            if not (name.startswith("notes-") and name.endswith(".txt")):
+                continue
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                for line in f.read().splitlines():
+                    kind, _, value = line.partition(" ")
+                    if kind == "shared" and value.strip().isdigit():
+                        shared += int(value.strip())
+                    elif kind == "no-agent" and value.strip() not in missing:
+                        missing.append(value.strip())
+                    elif kind == "parallel" and (os.path.basename(os.path.normpath(d)), value.strip()) not in parallel:
+                        parallel.append((os.path.basename(os.path.normpath(d)), value.strip()))
+    return shared, missing, parallel
+
+
+def read_report(path):
     """{source file under its package (com/example/Foo.java): {line: covered instructions}} of a JaCoCo XML report."""
     import xml.etree.ElementTree as ElementTree
     lines = {}
-    if not path or not os.path.isfile(path):
-        return lines
     for _, package in ElementTree.iterparse(path):
         if package.tag != "package":
             continue
@@ -51829,8 +53029,9 @@ def closures():
 
 
 def executed(t, coverage):
-    """Whether the risk-* run executed a Java trigger: its line, or - for a line without code of its own (a part of a
-    statement, an annotation, a header) and for a method trigger - any line of its method's body."""
+    """Whether the passing tests of the trigger's class (coverage: the lines of their report) executed a Java trigger:
+    its line, or - for a line without code of its own (a part of a statement, an annotation, a header) and for a method
+    trigger - any line of its method's body."""
     lines = coverage.get(t["path"][len(JAVA_ROOT):], {})
     if t["kind"] == JAVA and t["line"] in lines:
         return lines[t["line"]] > 0
@@ -51838,8 +53039,13 @@ def executed(t, coverage):
     return any(lines.get(n, 0) > 0 for n in range(first, last + 1))
 
 
-def judge(triggers, tests, coverage, waivers):
-    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason."""
+SHARED_NOTE = ("тесты шли параллельно в одной JVM: строка, выполненная при тестах разных классов сразу, не засчитана "
+               "ни одному")
+
+
+def judge(triggers, tests, coverage, waivers, shared=0):
+    """Each trigger with its verdict: closed by tests, by a waiver, or open with the reason. coverage is the lines each
+    class's passing tests executed (read_coverage): a line counts only for the class of the test that executed it."""
     passed = {}
     for test in tests:
         if test["status"] == PASSED:
@@ -51856,8 +53062,9 @@ def judge(triggers, tests, coverage, waivers):
             reason = f"{t['note']} - тест не закрывает: выполнение строки не доказывает порядок"
         elif not by:
             reason = f"нет прошедшего теста с меткой {t['class']}"
-        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage):
-            reason = f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один тест с меткой risk-*"
+        elif t["kind"] in (JAVA, METHOD) and not executed(t, coverage.get(t["class"], {})):
+            reason = (f"{'строку' if t['kind'] == JAVA else 'метод'} не выполнил ни один прошедший тест с меткой "
+                      f"{t['class']}" + (f"; {SHARED_NOTE}" if shared else ""))
         else:
             rows.append((t, "tests", ", ".join(f"`{s}`" for s in by[:3]) + (f" и ещё {len(by) - 3}" if len(by) > 3 else "")))
             continue
@@ -51944,12 +53151,20 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     print_off("riskCensus", off)
     unchecked = print_unchecked(triggers, census)
     checked = [t for t in triggers if t["class"] in census]
-    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers) if checked else []
+    shared, missing, parallel = read_notes(args.results or [])
+    for why in missing:
+        print(f"riskCensus: warning - the risk-* tests ran without the JaCoCo agent ({why}): no line counts as executed")
+    rows = judge(checked, read_records(args.results or []), read_coverage(args.coverage), waivers,
+                 shared) if checked else []
     shown = project.baseline_name()
     rows, stale = apply_baseline(rows, baseline or [], shown)
-    if args.all:
+    if args.all and parallel:
+        # a line closed by the work of another test is no debt of the old code's: no list from this run
+        if os.path.exists(debt_path(args, project)):
+            os.remove(debt_path(args, project))
+    elif args.all:
         checked_classes = sorted(set(census) - {o["class"] for o in off}, key=CLASS_ORDER.get)
-        write_debt(debt_path(args, project), project, rows, checked_classes)
+        write_debt(debt_path(args, project), project, rows, checked_classes, args.run)
     debt = sum(1 for _, verdict, _ in rows if verdict == "baseline")
     note = "" if baseline is None else (f"\nБазовый список `{shown}`: записей — {len(baseline)}, открытых триггеров карты "
                                         f"в нём — {debt}, закрыто или нет в коде — {len(stale)}.\n")
@@ -51960,7 +53175,7 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         print(f"riskCensus: nothing to check ({where})")
         empty = f"Триггеров классов переписи нет ({where}).\n" if unchecked else f"Карта рисков пуста ({where}).\n"
         write_report(args.report, empty + outside_the_census(unchecked) + note)
-        return 0
+        return refuse_parallel(parallel)
     table = census_table(rows)
     print(table)
     write_report(args.report, table + "\n" + outside_the_census(unchecked) + note)
@@ -51971,6 +53186,8 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
     open_rows = [(t, detail) for t, verdict, detail in rows if verdict == "open"]
     classes = sorted({t["class"] for t in triggers}, key=CLASS_ORDER.get)
     by_waiver = sum(1 for _, verdict, _ in rows if verdict == "waiver")
+    if not open_rows and parallel:
+        return refuse_parallel(parallel)
     if not open_rows:
         closed = f"{len(triggers)} triggers" if baseline is None else f"{len(triggers) - debt} of {len(triggers)} triggers"
         print(f"riskCensus: OK - {closed} in {len(classes)} classes closed, {by_waiver} by a waiver" +
@@ -51993,7 +53210,18 @@ def run_census(args, project, triggers, where, off=(), census=CENSUS_CLASSES, ba
         else:
             print(f"riskCensus: triggers outside {shown} are new debt: close each with a tagged test or a waiver with a "
                   f"reason; adding a trigger to the baseline is the owner's decision (gauntlet/risks.md)")
+    refuse_parallel(parallel)
     return 1
+
+
+def refuse_parallel(parallel):
+    """5.2.2, contract 16.1: the census of tests that ran in parallel in a test JVM fails - the listener noted the switch
+    in effect there (read_notes). 1 with it, 0 without."""
+    for task, key in parallel:
+        print(f"riskCensus: FAILED - the risk-* tests of {task} ran in parallel ({key}=true in the test JVM): the work of "
+              f"one test closes another's line. The kit's -D sets it to false; _JAVA_OPTIONS or a doFirst of the project "
+              f"put it back: leave riskTest and riskAcceptanceTest out of it.")
+    return 1 if parallel else 0
 
 
 def write_report(path, text):
@@ -52019,7 +53247,9 @@ BASELINE_HEADER = """\
 # A closed trigger leaves the list: the gates name the entries that are closed or gone, --baseline-prune drops them
 # and --baseline writes the list anew.
 """
-DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+) module=(.*)")
+# 5.2.2: run= is the id of the Gradle run that wrote it (risks.gradle): the debt of riskCensus and the report of
+# riskProbes are one run's only with the same id
+DEBT_HEADER = re.compile(r"# (riskCensus|riskProbes) scope=(\S+) head=(\S+)(?: run=(\S+))? module=(.*)")
 # the second line of the debt riskCensus leaves: the classes checked in that run over all the code
 DEBT_CLASSES = re.compile(r"# classes=(.*)")
 # comment lines of riskProbes debt naming excluded routes / handlers or a skipped HandlerProbe
@@ -52118,9 +53348,10 @@ def debt_path(args, project):
     return os.path.join(project.dir, "build", "gauntlet", "risk", DEBT)
 
 
-def write_debt(path, project, rows, classes=None):
-    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune."""
-    lines = [f"# riskCensus scope=all head={head_of(project)} module={project.module}"]
+def write_debt(path, project, rows, classes=None, run=None):
+    """The open triggers of a run over all the code, the baseline's included, for --baseline and --baseline-prune;
+    run - the id of the Gradle run (--run)."""
+    lines = [f"# riskCensus scope=all head={head_of(project)}{f' run={run}' if run else ''} module={project.module}"]
     if classes is not None:
         lines.append(f"# classes={','.join(sorted(classes, key=CLASS_ORDER.get))}")
     lines += [entry_line("trigger", (t["class"], t["path"], t["text"])) for t, verdict, _ in rows
@@ -52134,7 +53365,7 @@ def read_debt(path, project, head):
     with open(path, encoding="utf-8") as f:
         first = (f.readline() or "").rstrip("\r\n")
     m = DEBT_HEADER.fullmatch(first)
-    if not m or m.group(2) != "all" or m.group(4) != project.module:
+    if not m or m.group(2) != "all" or m.group(5) != project.module:
         raise UsageError(f"{shown}: not the debt of a run over all the code of this build - {RUN_ALL} first")
     if m.group(3) != head:
         raise UsageError(f"{shown}: written at {m.group(3)[:12]}, HEAD is {head[:12]} - {RUN_ALL} first")
@@ -52145,6 +53376,12 @@ def debt_gate(path):
     """The gate that wrote a debt file, riskCensus or riskProbes: its first line, which read_debt checked."""
     with open(path, encoding="utf-8") as f:
         return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(1)
+
+
+def debt_run(path):
+    """The id of the Gradle run that wrote a debt file (None: the file names none)."""
+    with open(path, encoding="utf-8") as f:
+        return DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n")).group(4)
 
 
 def debt_classes(path, shown):
@@ -52251,9 +53488,51 @@ def owner_debt(args, project, head, effect):
     return entries, gates, (None if missing_classes else saved_classes), missing_classes, excluded_units, handler_skipped
 
 
+PROBE_BASE_HINT = ("read the output of riskProbes: \"riskProbes: the probe test failed before the probe\" - set "
+                   "risk.probe.base in gauntlet/config/risks.properties to the Spring Boot base test class or test "
+                   "annotation of the project's tests, or (the owner's decision) risk.probes=off with "
+                   "risk.probes.reason=<why>; then " + RUN_ALL + " again (gauntlet/INSTALL.md)")
+
+
+def same_run_probes(args, project, head):
+    """5.2.2: --baseline takes riskProbes of the same Gradle run as riskCensus: its report over all the code, or the
+    kit's skip of the probe. Without one - the probe test failed before the probe, or riskProbes was left out - the
+    list would lose the debt of the endpoints without a word. The headers of every debt file chosen decide, given with
+    --debt or not (contract 14.6): one run (run=), one HEAD and one module for the census and the probe; the census
+    always, and a run= that is not empty (16.6) - a debt file of risk_map.py without --run is no Gradle run."""
+    risk = os.path.join(project.dir, "build", "gauntlet", "risk")
+    files = args.debt or [os.path.join(risk, DEBT), os.path.join(risk, "probe", "report", DEBT)]
+    headers = []
+    for path in files:
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                match = DEBT_HEADER.fullmatch((f.readline() or "").rstrip("\r\n"))
+            if match:
+                headers.append((os.path.relpath(os.path.abspath(path), project.root).replace(os.sep, "/"), match))
+    probes = [shown for shown, m in headers if m.group(1) == "riskProbes"]
+    if not probes:
+        shown = "--debt" if args.debt else os.path.relpath(files[1], project.root).replace(os.sep, "/")
+        raise UsageError(f"{shown}: no report of riskProbes over all the code - {PROBE_BASE_HINT}")
+    if not any(m.group(1) == "riskCensus" for _, m in headers):
+        # 5.2.2 (contract 15.6, 16.6): the probe alone is no list, whatever file holds it
+        if not args.debt and not os.path.isfile(files[0]):
+            raise UsageError(f"{files[0]}: no such file - {RUN_ALL} first")
+        shown = "--debt" if args.debt else os.path.relpath(files[0], project.root).replace(os.sep, "/")
+        raise UsageError(f"{shown}: no debt of riskCensus over all the code - {RUN_ALL} first")
+    if any(m.group(3) != head for _, m in headers):
+        return                                  # read_debt names the file written at another HEAD
+    if any(not m.group(4) for _, m in headers):
+        raise UsageError(f"{next(shown for shown, m in headers if not m.group(4))}: no Gradle run (run=) in its header - "
+                         f"the list takes riskCensus and riskProbes of one Gradle run: {RUN_ALL}")
+    if len({(m.group(4), m.group(5)) for _, m in headers}) > 1:
+        raise UsageError(f"{probes[0]}: of another Gradle run than the debt of riskCensus (a report or a skip left by an "
+                         f"earlier run) - {RUN_ALL} first")
+
+
 def run_baseline(args, project):
     """--baseline: the owner's list from the debt files of a run over all the code at the current HEAD."""
     head = head_of(project)
+    same_run_probes(args, project, head)
     entries, _, _, _, _, _ = owner_debt(args, project, head, "the list gets no entry of riskProbes")
     lines = sorted((entry_line(e["kind"], e["key"]) for e in entries),
                    key=lambda s: (CLASS_ORDER[s.split("\t")[0]], s))
@@ -52579,7 +53858,7 @@ def main(argv=None):
     ap.add_argument("--declarations", help="where the probe scope goes (riskProbes)")
     ap.add_argument("--census", action="store_true", help="riskCensus: judge the map against the risk-* tests run")
     ap.add_argument("--results", action="append", help="--census: a directory of the risk-* test records (repeatable)")
-    ap.add_argument("--coverage", help="--census: the JaCoCo XML report of the risk-* tests run")
+    ap.add_argument("--coverage", help="--census: the directory of the JaCoCo XML reports per risk class (riskCoverage)")
     ap.add_argument("--waivers", help="--census: the waivers file (risk.waivers of gauntlet.properties)")
     ap.add_argument("--report", help="--census: where the census table goes (Markdown, for the PR description)")
     ap.add_argument("--metric", action="store_true", help="the share of the classes of the final map closed at the "
@@ -52594,6 +53873,8 @@ def main(argv=None):
                     "the run over all the code at HEAD closed or no longer has; it adds none")
     ap.add_argument("--debt", action="append", help="--baseline, --baseline-prune: a debt file of riskCensus or "
                     "riskProbes (repeatable; default: both of build/gauntlet/risk)")
+    ap.add_argument("--run", help="--census: the id of the Gradle run, written into the debt of a run over all the code "
+                    "(risks.gradle)")
     args = ap.parse_args(argv)
     try:
         return run(args)
@@ -52617,6 +53898,8 @@ def run(args):
                          "--baseline, --all, --base, --census and --metric")
     if args.debt and not (args.baseline or args.baseline_prune):
         raise UsageError("--debt goes with --baseline or --baseline-prune")
+    if args.run and not args.census:
+        raise UsageError("--run goes with --census")
     if args.baseline:
         return run_baseline(args, writes_under_build(args, Project(args.module)))
     if args.baseline_prune:

@@ -3,6 +3,492 @@
 История ревизий метода Gauntlet и бандла эталонного набора. Документы в репозитории версионируются вместе:
 ревизия инструкции `gauntlet-method-universal.md` и ревизия бандла `gauntlet-kit-bundle.md` совпадают.
 
+## Ревизия 5.2.2 — 2026-12-13
+
+Правки по контракту `docs/drafts/kit-5.2.2/contract.md` (редакция 6; решения владельца и координатора — раздел 13,
+правки по ревью PR #39 — разделы 14–19): ложные успехи
+гейтов 5.1–5.2.1 и находки раскатки 5.2.1 (ревью Codex Astra на rvl-online#359 и medius#89, бот на
+medsi-integration#27).
+
+### Что изменилось
+
+- **`riskCensus` по метке (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/risk_map.py`, `gauntlet/risks.md`; контракт, п. 1, раздел 3).** Было: `riskCoverage` сливал покрытие
+  всех тестов `risk-*` в один `coverage.xml`, а перепись отдельно проверяла, что прошедший тест несёт метку класса и
+  что строку выполнил какой-нибудь тест `risk-*`: тест с меткой `risk-order`, выполнивший `LocalDate.parse`, закрывал
+  триггер `risk-input-cost`. Стало: слушатель набора снимает и сбрасывает данные агента JaCoCo тестовой JVM на каждом
+  начале и конце теста и контейнера; окно засчитывается классам риска, общим для всех тестов окна, и только если все
+  они прошли (тесты, шедшие параллельно в одной JVM, делят окно). `riskCoverage` строит отчёт JaCoCo на каждый класс
+  (`build/gauntlet/risk/coverage/<класс>.xml`), `risk_map.py --census --coverage <каталог>` судит триггер по отчёту
+  его класса; слитый отчёт как `--coverage` — отказ. Граф задач, имена задач и одна тестовая JVM — как в 5.2.1.
+- **Задачи рисков в Stop и `IntegrityCheck` (`gauntlet/hooks/stop_gate.py`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/IntegrityCheck.java`; п. 3, раздел 5).** Было: фильтр `include` на `riskProbes` давал
+  `> Task :riskProbes NO-SOURCE` и зелёную сборку без пробы, и Stop, `--classify-run` и `integrityCheck` её
+  принимали. Стало: `riskProbes` при `NO-SOURCE`, `UP-TO-DATE`, `FROM-CACHE` и `SKIPPED`, а `riskTest`,
+  `riskAcceptanceTest` и `riskCoverage` при `NO-SOURCE` и `SKIPPED` считаются запущенными только со строкой набора
+  `gauntlet: :<задача> skipped by the kit - <причина>`; `riskTest` без тестовых классов печатает свою строку
+  («no test class in src/test»); фильтры и выключатели задач `riskTest`, `riskAcceptanceTest`, `riskCoverage`,
+  `riskCensus`, `riskProbeClasses`, `riskProbes` в скриптах сборки — нарушения B2/B4.
+- **Черновик фичи и `riskTest` (`gauntlet/hooks/stop_gate.py`, `gauntlet/hooks/selftest.py`, `gauntlet/README.md`;
+  п. 4, раздел 5).** Было: при спецификации в ожидании Stop исключал `riskCoverage` и `riskCensus`, Gradle выбрасывал
+  с ними `riskTest`, и хук отказывал «without running riskTest». Стало: `riskTest` — в `SPEC_DEPENDENT_TASKS`; заглушка
+  `gradlew` самопроверки учитывает `-x` и задачи, которые входят в граф только через исключённые (`ONLY_THROUGH`), а
+  Gradle-тест сверяет её с графом `gauntletFast --dry-run` настоящей сборки; `selftest.py`: 3955 → 3958 проверок.
+- **Воскресная сверка (`.github/workflows/gauntlet.yml`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`,
+  `gauntlet-method-universal.md`; п. 5, раздел 6).** Было: воскресный `schedule` (`17 1 * * 0`) пропускал сборку и
+  сверку при зелёном `gauntlet (scope=all)` на голове основной ветки, и если голову закрыл субботний ночной прогон,
+  `gauntlet parity` не шла, пока основная ветка не менялась. Стало: шаг ночного пропуска читает обе проверки от
+  GitHub Actions; в воскресенье пропуск — только при успешной `gauntlet parity` на голове, без неё воскресенье гонит
+  полный прогон и сверку; `plan` получает `parity_verified` и не запускает сверку, уже успешную на голове. Будни — как
+  в 5.2.1.
+- **`riskProbes` без Spring MVC (`gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`,
+  `gauntlet/README.md`; п. 6, раздел 7, заменён п. 14.5).** Было: сборка без `spring-webmvc` пропускалась только по
+  test runtime classpath после проверки области, а у сборки без контроллеров (`core` и `infoclinica-adapter` в
+  medius) при `scope=all` тест пробы поднимал приложение и падал до пробы. Стало: набор пропускает `riskProbes`, если
+  на `sourceSets.main.runtimeClasspath` нет `spring-webmvc`, со строкой «no spring-webmvc on the runtime classpath» при
+  `scope=changed` и `scope=all`; долг прогона по всему коду несёт эту причину. Со `spring-webmvc` проба идёт при любом
+  составе `src/main/java`, как в 5.2.1: обработчики приходят и из зависимостей (`@Import`, сканирование,
+  автоконфигурация). Карта сообщает `handlers` — метод с маппингом в классе контроллера или `RouterFunction` в
+  `src/main/java`; если тест пробы упал до пробы, а `handlers` ложен, строка добавляет «no Spring MVC handler in
+  src/main/java of the build». medius оставляет `risk.probes=off` с причиной: в `core` и `infoclinica-adapter` есть
+  `spring-webmvc`.
+- **Установка и обновление (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/install.sh`,
+  `gauntlet/tools/kit_update.py`, `gauntlet/tools/risk_map.py`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/risk/probe/RiskProbes.java`; п. 7, раздел 8).** Было: если тест пробы падал до пробы, `--baseline`
+  предупреждал и выходил с `0`, а пропуск пробы, оставшийся на диске от прежнего прогона на той же голове, принимался
+  за пропуск этого прогона; `install.sh` ставил `CODEOWNERS` только из шаблона; `kit_update.py --stage` перечислял
+  выбывшие файлы без файлов проекта, которые на них ссылаются; о защите веток на GitHub Free документы молчали.
+  Стало: долг `riskCensus` и отчёт или пропуск `riskProbes` по всему коду несут `run=<id прогона Gradle>`;
+  `risk_map.py --baseline` без отчёта `riskProbes` того же прогона отказывает (код 2) с подсказкой про строку «the probe
+  test failed before the probe», `risk.probe.base` и `risk.probes=off`; `install.sh` дописывает в отрисованный
+  `CODEOWNERS` пути `HUMAN_OWNED` из `gauntlet/hooks/guard.py`, которых нет в шаблоне, и называет их;
+  `kit_update.py --stage` под выбывшим файлом печатает `referred to in …` (`git grep` вне `gauntlet/`, кроме файлов
+  набора); `INSTALL.md` (шаги 6 и 8, «Обновление набора») и `README.md` (раздел 5) — база теста пробы до базового
+  списка, 403 защиты веток у приватного репозитория на GitHub Free и проверка `ci_status.py` перед мержем, удаление
+  замороженной обвязки вендоров 4.x (`AGENTS.md`, `.codex/`, `.grok/`, `gauntlet/adapters/{codex,grok,kimi,qwen}/`).
+- **Самопроверка `paths` (`gauntlet/hooks/selftest.py`; п. 8, раздел 9).** Было: самопроверка сравнивала каждый вход
+  Stop-хука с элементами `paths` workflow строкой и для каталога `acceptance.features` требовала голое имя, а фильтр
+  путей GitHub сравнивает шаблон с файлами, и голое имя каталога не совпадает ни с одним файлом в нём (2 FAIL в
+  rvl-online, 1 — в medsi). Стало: для входа-каталога (`acceptance.features` каждой сборки или каталог на диске)
+  требуется `<каталог>/**` после шаблонов `'!'`; голое имя — FAIL с подсказкой `<каталог>/**`; для файлов — как в 5.2.1.
+- **`ci_status.py`: прогоны своего PR (`gauntlet/tools/ci_status.py`, `.github/workflows/gauntlet.yml`,
+  `.github/workflows/gauntlet-kit.yml`, `gauntlet/REFERENCE.md`; п. 2, раздел 4, редакции 2 и 3).** Было: прогоны
+  головы PR группировались по паре (workflow, событие), и последний завершённый вытеснял прежние: успешный прогон
+  второго PR из той же ветки в другую базу делал красный первый PR `passed` (код 0); прогон `gauntlet kit` на `edited`
+  с заданием `kit files`, пропущенным условием, вытеснял прежний, и `gauntlet kit unchanged` пропадала (`failed`, код
+  1); без `--repo` скрипт звал `gh repo view` (GraphQL), а в облачной сессии Claude Code GraphQL закрыт (код 2).
+  Стало: `gauntlet.yml` и `gauntlet-kit.yml` задают `run-name` с меткой `#<PR> <база> (<run_id>): <заголовок>`, и
+  прогон засчитывается PR, только если метка называет этот PR и базу, а `run_id` в ней равен номеру самого прогона;
+  прогон без метки (workflow 5.2.1) — только если у ветки ровно один PR (`pulls?head=<owner>:<ветка>&state=all`) и он
+  не из форка; `gauntlet-kit.yml` ставит проверке `gauntlet kit unchanged` `external_id`
+  `gauntlet-kit #<PR> <база> (<run_id>)`, и проверка засчитывается по прогону, который он называет (прогон есть, он на
+  этом SHA, это `gauntlet-kit.yml`, его метка — тот же PR и база); проверка без `external_id` — только если помеченных
+  проверок PR нет, у ветки один PR и он не из форка; принадлежность не подтвердить — `pending` с причиной. Прогон, где
+  задание с обязательной проверкой пропущено условием, не вытесняет прежний прогон того же PR и SHA, в котором оно
+  выполнялось. Workflow узнаётся по `path`. Репозиторий — `--repo`, `GH_REPO`, адрес `origin` (`https://github.com/o/r`,
+  `git@github.com:o/r`, адрес прокси `http://…/git/o/r`), затем `gh repo view`; ошибка — с подсказкой `--repo`, код 2.
+
+### Правки по ревью PR #39 (контракт, раздел 14)
+
+- **14.1. Окно контейнера (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/risks.md`; Astra 1).** Было: окно
+  контейнера класса засчитывалось классам риска этого класса, и строка, выполненная в `@BeforeAll`, в статическом блоке
+  или при создании экземпляра теста, закрывала триггер вместе с пустым прошедшим тестом. Стало: окно засчитывается,
+  только если все его узлы — тесты; `@BeforeEach` и `@AfterEach` идут внутри своего теста.
+- **14.2. `ci_status.py`: проверки своего прогона (`gauntlet/tools/ci_status.py`, `gauntlet/REFERENCE.md`; Astra 2,
+  3, 4, 13, бот Codex).** Было: задание `gauntlet`, чей прогон не среди прогонов головы, и задание `gauntlet` другого
+  workflow давали обязательную проверку; `gauntlet kit unchanged` шла сначала по URL задания, и метка другого PR с URL
+  своего задания проходила; проверки коммита читались с `filter=latest`, и после перезапуска старого прогона набора
+  проверка нового пропадала (`failed` при двух зелёных прогонах). Стало: `gauntlet` — только из своего прогона
+  `.github/workflows/gauntlet.yml` на `pull_request`; задание, чей прогон из `details_url` не среди прогонов головы, —
+  `pending` с причиной; `gauntlet kit unchanged` — только по `external_id` (пустой — правило 5.2.1, метка другого PR
+  или базы — не учитывается, неразобранная — `pending`); прогон, пропустивший задание условием, уступает только
+  прогону того же workflow, события и PR, где оно выполнялось; проверки коммита — `check-runs?filter=all`.
+- **14.3. `integrityCheck`: задача, выбранная по имени (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/REFERENCE.md`; Astra 5, бот Codex; заменён п. 15.3).** Было: фильтр или выключатель в `tasks.withType(...)`,
+  `tasks.configureEach` и `tasks.matching { }`, где задачу гейта выбирает сравнение имени, находкой не был, а B1 не
+  читал Groovy `enabled false`. Стало: сравнение собственного имени задачи (`name`, `it.name`, `delegate.name`,
+  параметр замыкания) с литералом сужает ветку `then` до названных задач, если условие — положительное сравнение,
+  `||` одних таких или `&&` с таким; тогда задача гейта даёт B1/B2/B4, как при `tasks.named`, а `jar` и сторонняя
+  `Test` — нет. Отрицание, `!=`, `||` с другим условием, `else`, `?:` и сравнение внутри вызова не сужают — находка
+  как для всех задач блока. B1 читает `enabled false` и `enabled(false)`.
+- **14.4. Stop по пути задачи (`gauntlet/hooks/stop_gate.py`; Astra 6, бот Codex).** Было: строки `> Task` и пропуска
+  набора сопоставлялись по имени после последнего `:`, и строка пропуска `:lib` или выполненная `:lib:riskProbes`
+  закрывали `NO-SOURCE` у `:api`. Стало: по полному пути; каждый проект, напечатавший задачу набора, выполняет у себя
+  все задачи гейта; проект только с `test`, `jacocoTestReport`, `pitest` или `acceptanceTest` (`WITHOUT_THE_KIT`)
+  охраняемым не становится.
+- **14.5. Пропуск пробы (`gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`, `gauntlet/README.md`; Astra 7,
+  8, бот Codex).** Правило п. 6 заменено: обработчики приходят и из зависимостей, и пропуск по `src/main/java` давал
+  ложный успех. Пропуск — только без `spring-webmvc` на runtime classpath (выше, п. 6); признак `handlers` карты — для
+  подсказки.
+- **14.6. `--baseline` и `--debt` (`gauntlet/tools/risk_map.py`; Astra 9).** Было: с `--debt` проба того же прогона не
+  проверялась, и долг одной переписи писал список. Стало: заголовки всех выбранных файлов долга — по умолчанию или из
+  `--debt`: нужен отчёт или пропуск `riskProbes`, перепись и проба — одного прогона (`run=`) и модуля.
+- **14.7. `CODEOWNERS` (`gauntlet/install.sh`; Astra 10).** Было: путь `HUMAN_OWNED` с пробелом пропадал молча, а
+  `ci*.yml` записывался шаблоном шире пути. Стало: путь с пробелом, `*`, `?`, `[`, `!`, `\` или ведущим `#` строки не
+  получает, и установка его называет («guard them on GitHub by hand»).
+- **14.8. Документы (`gauntlet/INSTALL.md`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`; Astra 11, 12).** На
+  приватном репозитории на GitHub Free код-владельцы не работают вовсе (GitHub Docs, «About code owners»);
+  `gauntlet.yml` не идёт на `edited`, и после смены базы PR итог — `pending` до нового push или перезапуска. Тест
+  заглушки самопроверки сверяет и исключения, которые Gradle выбрасывает без явного `-x`.
+
+### Правки по второму раунду ревью PR #39 (контракт, раздел 15)
+
+Пункты 15.1–15.7 уточняют пункты 14.1–14.7; п. 15.3 заменяет правило 14.3 (решение координатора, раздел 13, п. 8).
+Дополнение к разделу 6 — вердикт воскресной сверки.
+
+- **15.1. Тесты рисков по одному (`gauntlet/gradle/risks.gradle`, `gauntlet/risks.md`; Astra-2 1).** Было: в проекте с
+  параллельными тестами (`junit-platform.properties`) второй экземпляр тестового класса и ленивый второй элемент
+  `@TestFactory` создавались, пока шёл первый тест класса, и эта работа контейнера засчитывалась шедшему тесту: триггер
+  закрывался. Стало: `riskTest` и `riskAcceptanceTest` получают `-Djunit.jupiter.execution.parallel.enabled=false` и
+  `-Dcucumber.execution.parallel.enabled=false` провайдером аргументов JVM, добавленным в `doFirst`. Его `-D` идут после
+  системных свойств задачи и после провайдеров, добавленных проектом при конфигурации, и перекрывают все три формы,
+  которыми проект включает параллельность в `configureEach`: `systemProperty`, `jvmArgs`, провайдер. Правило окон 14.1
+  не изменилось.
+- **15.2. `ci_status.py` (`gauntlet/tools/ci_status.py`, `gauntlet/REFERENCE.md`; Astra-2 2–7).** Было: проверка 5.2.1
+  без метки засчитывалась, когда помеченная проверка набора была в вытесненном прогоне; `skipped` прежней попытки
+  задания делал прогон пропустившим его; `external_id` из пробелов обрезался и шёл по правилу 5.2.1; неразобранная метка
+  и проверка без метки делили ключ группы, и `pending` терялся; обязательная проверка с неподтверждённой принадлежностью
+  давала синтетический `failed` «не создана». Стало: помеченная проверка ищется по всем проверкам коммита до отсева
+  вытесненных; пропуск задания решает его последняя попытка в прогоне (проверка с наибольшим id); правило 5.2.1 — только
+  при отсутствующем поле, `null` и `""`, метка сравнивается целиком, прочее без метки — `pending`; неразобранная метка —
+  отдельный ключ; неподтверждённая проверка — `pending` без синтетического `failed`. Отрицательные примеры по одному
+  полю: путь workflow, событие, метка прогона.
+- **15.3. `integrityCheck`: строгая схема (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/REFERENCE.md`,
+  `gauntlet/README.md`; Astra-2 8–16, бот Codex; заменяет 14.3).** Было: сужение раунда 1 разбирало условие (`||`, `&&`,
+  отрицание), и обходы находились: предикат `matching`, прочитанный не до своей скобки, внешний `it`, локальная `name`,
+  `delegate.name`, ветка без фигурных скобок, `return` в предикате, `||` с условием другого рода, `"$target"` как
+  литерал. Стало: блок нескольких задач (`tasks.withType(…)`, `tasks.configureEach`, `tasks.all`, `tasks.each`,
+  `tasks.matching { … }`) с фильтром или выключением — нарушение для всех задач гейта, которых он может коснуться;
+  `withType` не касается задач `Test` гейта, только если тип — известный набору тип задачи вне иерархии `Test` (`Jar`,
+  `Copy`, `JavaCompile`, `Javadoc` и другие — список в `REFERENCE.md`), а надтип `Test` (`Task`, `DefaultTask`,
+  `AbstractTestTask`, `PatternFilterable`, `Object`), тип проекта и тип, не названный литералом, судятся как
+  `withType(Test)` (бот Codex к `8e8e021`); замыкание Groovy со своим списком параметров (`{ -> }`) неявного `it` не
+  имеет, и `if (it.name == …)` в нём не каноническая форма (бот Codex к `58bc6ed`). Задачу называет только каноническая
+  форма: тело блока — целиком один `if (it.name == '<литерал>') { … }` без `else` (`t.name` при параметре `t`) или
+  предикат `matching` целиком `it.name == '<литерал>'` (с `return` или без); литерал — строка в одинарных кавычках или в
+  двойных без `$`. Блок тогда судится, как `tasks.named('<литерал>')`. В Kotlin DSL блок задач — лямбда с получателем
+  (задача — `this`, `it` — параметр внешней лямбды): форма `if` там не каноническая, канонический — предикат
+  `matching { it.name == "<литерал>" }`; `it.name` в условии `testTask` набора тестов задачу не выбирает (бот Codex к
+  `1b00444`). `REFERENCE.md` (раздел 3) и раздел 9 README набора описывают схему одним текстом; числа README о формах,
+  которых B2 не видел, названы замером 4.4. Случаи 5.2.1, где условие на имени внутри `withType(Test)` считалось выбором
+  задачи (голое `name`, `in [...]`, `startsWith`, `delegate.name`, `getName()`, Kotlin `this.name` и голая ветка
+  `when`), — теперь B2; ветка `when` в фигурных скобках Kotlin не читается (предел, раздел 9 README).
+- **15.4. Stop: пути и охраняемые проекты (`gauntlet/hooks/stop_gate.py`, `gauntlet/gauntlet.gradle`; Astra-2 17–20).**
+  Было: строка пропуска называла задачу включённой сборки путём внутри неё (`:riskAcceptanceTest` вместо
+  `:lib:riskAcceptanceTest`); путь проекта с пробелом не читал ни один шаблон; охраняемым проект делала любая задача,
+  кроме четырёх из `WITHOUT_THE_KIT`, и `:lib:archTest` или `:lib:cpdReport` зависимости давали отказ. Стало: строка
+  пропуска несёт путь задачи в дереве сборок (`buildTreePath`; путь проекта на Gradle старше 8.3); путь проекта — всё до
+  последнего двоеточия; охраняемый проект — тот, что напечатал задачу, которую создаёт только набор (`KIT_TASKS`, 21
+  имя, `gauntletQuick` в их числе); `WITHOUT_THE_KIT` убран.
+- **15.5. Проба (`gauntlet/gauntlet.gradle`, `gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`; Astra-2
+  21–23).** Было: Spring MVC узнавался по имени файла `spring-webmvc-*`: `spring-webmvc.jar` без версии давал пропуск,
+  похожее имя без классов — пробу; при Spring MVC в `main` тестовый classpath без него давал штатный пропуск;
+  `has_handlers` держал один тип на простое имя, и record `Ping` другого пакета скрывал контроллер `Ping`. Стало:
+  признак — `org/springframework/web/servlet/DispatcherServlet.class` в каталогах и архивах
+  `sourceSets.main.runtimeClasspath`; при Spring MVC в `main` и без него в тестах `riskProbeClasses` падает с причиной;
+  `has_handlers` различает типы по полному имени.
+- **15.6. `--baseline --debt` (`gauntlet/tools/risk_map.py`; Astra-2 24).** Было: `--debt` с одним файлом пробы писал
+  список без долга переписи. Стало: с `--debt` нужен долг переписи по всему коду; без него — код 2 «--debt: no debt of
+  riskCensus over all the code», список не меняется.
+- **15.7. `CODEOWNERS` (`gauntlet/install.sh`; Astra-2 25–26).** Было: пути `HUMAN_OWNED` шли в shell построчно, и путь
+  с переводом строки давал лишнюю запись `CODEOWNERS`; дополнения `HUMAN_OWNED += (…)` не читались. Стало: записи
+  собирает и пишет Python; путь с управляющим символом строки не получает и называется экранированным; литеральные
+  дополнения учитываются по порядку; выражение, которое не прочесть литералом, называется с местом в `guard.py`.
+- **Раздел 6, дополнение. Вердикт сверки (`.github/workflows/gauntlet.yml`, `gauntlet/REFERENCE.md`; бот Codex к
+  `58bc6ed`).** Было: задание `gauntlet parity` в будни пропускается условием и оставляет на голове проверку с исходом
+  `skipped`; шаг `nightly` брал последнюю проверку по `id`, и воскресенье на неизменной голове каждую неделю гоняло и
+  `scope=all`, и сверку. Стало: вердикт сверки — её последняя проверка от GitHub Actions с исходом не `skipped`.
+
+### Правки по третьему раунду ревью PR #39 (контракт, раздел 16)
+
+По решению владельца (раздел 13, п. 10) в 5.2.2 исправлены регрессии к 5.2.1 и дефекты нового кода 5.2.2. Старые пробелы
+5.2.1 — замечания Astra-3 №7–9, 15, 17–21, 23–25, 28, 31, 37 — перенесены в план 5.3 (#37). Коммит `663199b` (п. 16.1)
+оставлен решением 12. Пункты 16.11–16.14, 16.16 и 16.17 — находки бота Codex к `a84105a`, `4fa1415`, `b5c84ab`,
+`cb3a561`, `b411d9d` и `79b766f`, п. 16.15 — дополнительное ревью координатора к `cb3a561` (решение 14).
+
+- **16.1. Тесты рисков по одному (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/gradle/risks.gradle`,
+  `gauntlet/tools/risk_map.py`, `gauntlet/risks.md`; Astra-3 1–4, 42).** Было: `_JAVA_OPTIONS` (HotSpot применяет их
+  после командной строки) и `doFirst` проекта возвращали параллельность после `-D` набора, и перепись засчитывала
+  строки; `systemProperties = [...]` проекта стирал каталог записей; `maxParallelForks` и `forkEvery` проекта запускали
+  тесты рисков в нескольких JVM. Стало: слушатель отмечает включённый переключатель параллельности, прочитанный из
+  параметров плана тестов (`parallel <ключ>` в `coverage/notes-*.txt`); `riskCensus` с такой отметкой падает, прогон по
+  всему коду не пишет список долга и удаляет прежний. Каталог записей передаёт провайдер аргументов набора. `doFirst`
+  задач рисков ставит `maxParallelForks = 1` и `forkEvery = 0`.
+- **16.2. `ci_status.py` (`gauntlet/tools/ci_status.py`, `gauntlet/REFERENCE.md`; Astra-3 5, 6, 10, 11, 43).** Было:
+  прогон, пропустивший обязательное задание, вытеснялся прогоном того же PR целиком, и ошибка или отмена прочих его
+  заданий пропадала. Попыткой задания считалась любая проверка с URL прогона, в том числе проверка другого приложения.
+  Обязательная проверка Actions без ссылки на прогон давала «не создана». Проверка набора с меткой этого PR отсеивалась
+  вместе с прогоном, помеченным для другого. Стало: такой прогон уступает только пропущенное задание (если он новее
+  прогона, выполнившего задание, — п. 16.11). Попытки задания — проверки GitHub Actions этого прогона. Проверка без
+  ссылки и проверка с меткой, противоречащей прогону, — `pending` с причиной.
+- **16.3. `integrityCheck` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`; Astra-3
+  12–14, 16, 22).** Было (регрессии строгой схемы к 5.2.1): `matching` внутри предиката другого `matching` сужал блок;
+  `withType` освобождал задачи, если имя из `NOT_TEST` встречалось в аргументе-выражении (`[Jar, Test].last()`);
+  освобождало и короткое имя `import …Test as Jar`. `withType(Test).named('integrationTest')` давал B2 задачам гейта.
+  Нижняя подсказка раздела 9 README предлагала не только `tasks.named(…)` и канонические формы. Стало: блок сужают
+  только звенья верхнего уровня цепочки; `NOT_TEST` сравнивается с целым аргументом `withType`; имя из `import … as` не
+  освобождает ни от B2, ни от B1; последний прямой `named('<литерал>')` или `getByName('<литерал>')` после `withType(…)`
+  — прямая форма этого литерала; подсказка предлагает `tasks.named(…)` и канонические формы.
+- **16.4. Stop (`gauntlet/hooks/stop_gate.py`; Astra-3 26, 27).** Было: проект с задачей из `KIT_TASKS` не охранялся,
+  если запрошенный гейт этой задачи не содержал; в `KIT_TASKS` не было `riskListener`, `riskProbeClasses`,
+  `gauntletPitImpact` и `gauntletInfo`. Стало: охраняемый проект — любой, напечатавший задачу из `KIT_TASKS`, как
+  сказано в п. 15.4; список сверен с `tasks.register` набора.
+- **16.5. Проба (`gauntlet/gauntlet.gradle`, `gauntlet/gradle/risks.gradle`, `gauntlet/tools/risk_map.py`; Astra-3 29,
+  30, 32–34, 45).** Было: `DispatcherServlet` искался записью архива по точному пути, и класс под `META-INF/versions`
+  multi-release JAR или в архиве из `Class-Path` манифеста не находился — проба пропускалась. `onlyIf` задачи
+  `riskProbeClasses` читал classpath до задач, которые его собирают. `has_handlers` не разрешал вложенный тип
+  (`Api.Ping`), импорт со звёздочкой пускал одноимённый тип другого пакета, аннотация сборки сравнивалась по простому
+  имени. Стало: класс ищет загрузчик `URLClassLoader` без родителя по файлам classpath, класс не загружается;
+  `riskProbeClasses` зависит от задач обоих classpath; имя типа разрешается, как в Java.
+- **16.6. `--baseline` (`gauntlet/tools/risk_map.py`; Astra-3 35, 36).** Было: заголовок переписи требовался не при всех
+  способах передать файлы: пропуск пробы на месте долга переписи или два пропуска давали список. Файлы без `run=`
+  (старый формат) считались одним запуском. Стало: заголовок переписи нужен всегда; один запуск — общий непустой `run=`;
+  иначе код 2, список прежний.
+- **16.7. `install.sh` и `kit_update.py` (`gauntlet/install.sh`, `gauntlet/tools/kit_update.py`; Astra-3 38–40, 44).**
+  Было: путь с управляющим символом C1 (U+0080, U+0085, U+009B) получал строку `CODEOWNERS`; аннотированное присваивание
+  `HUMAN_OWNED: … = (…)` не читалось; присваивание или дополнение ниже верхнего уровня модуля пропускалось молча;
+  `kit_update.py --stage` искал ссылки только на выбывшие файлы, оставленные в проекте. Стало: путь с любым символом
+  категории `Cc` строки не получает, предупреждение экранирует каждый непечатаемый символ; аннотированное присваивание
+  читается; изменение ниже верхнего уровня называется с файлом и строкой; `--stage` ищет ссылки на каждый выбывший файл
+  с пометкой «(left in place)» или «(not in the project)».
+- **16.8. Воскресная сверка (`.github/workflows/gauntlet.yml`; Astra-3 41).** Было: шаг `nightly` читал проверки головы
+  с фильтром по умолчанию `filter=latest`, по одной на имя. После зелёного воскресенья и будничного пропуска он видел
+  только пропуск, и в воскресенье неизменная голова гоняла и `scope=all`, и сверку. Стало: шаг читает
+  `check-runs?filter=all&per_page=100` с `--paginate`.
+- **16.11. Находки бота Codex к `a84105a` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/tools/ci_status.py`,
+  `gauntlet/README.md`, `gauntlet/REFERENCE.md`).** Было (регрессии этого раунда): имя из `NOT_TEST`, которое скрипт
+  объявляет или присваивает сам (`def Jar = Test`), освобождало `withType(Jar)` с `includeEngines`. Отменённый прогон,
+  пропустивший обязательное задание, оставался в итоге и после нового зелёного прогона того же ключа (`failed`). Стало:
+  такое имя не освобождает ни от B2, ни от B1 (`def`/`var`/`val`/`final`, `<имя> =`, `class`, `typealias`,
+  `import … as`). Прогон старше прогона, выполнившего задание, вытесняется целиком. Проверка двойниками по `c266e23`:
+  2788 форм, расхождений с двойником `withType(Test)` нет.
+- **16.12. Находка бота Codex к `4fa1415` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): `NOT_TEST` принимал перед именем типа любой квалификатор,
+  и `withType(types.Jar)` при `def types = [Jar: Test]` освобождал задачи; так же `ext.Jar`, `T.Jar`, `project.ext.Copy`
+  и имя из импорта чужого пакета (`import my.pkg.Jar`). Стало: тип вне `Test` освобождает блок, только если набор его
+  узнаёт: простое имя из `NOT_TEST`, которое скрипт не объявляет, не присваивает и не импортирует из чужого пакета;
+  полное имя с пакетом `org.gradle.`, `org.springframework.boot.gradle.` или `org.jetbrains.kotlin.gradle.`; литерал
+  класса Kotlin от них. Прочее — как `withType(Test)`, для B1 и B2. Блок, тело которого зовёт `useJUnitPlatform`,
+  `useJUnit` или `useTestNG`, настраивает задачи `Test`, что бы ни стояло в `withType`, как в 5.2.1: это закрывает и
+  импорт со звёздочкой чужого пакета при фильтре движков, тегов, категорий или групп. Проверка двойниками по `49989eb`:
+  228 форм с затенённым или неизвестным именем, расхождений с двойником нет.
+- **16.13. Находка бота Codex к `b5c84ab` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): фильтр одной `Test` вне `useJUnitPlatform { }` —
+  `options.includeEngines = …`, `options { includeEngines … }`, `options { excludeCategories … }`,
+  `options { excludeGroups … }` — в блоке `withType(Jar)` нарушения не давал. Стало: `includeEngines`, `excludeEngines`,
+  `includeCategories`, `excludeCategories`, `includeGroups` и `excludeGroups` где угодно в теле блока делают его блоком
+  задач `Test`, как в 5.2.1; задача `Test` вне гейта (`smokeTest`, `integrationTest`) с ними остаётся без нарушения.
+  Параметр замыкания, метода или цикла с именем из `NOT_TEST` при `exclude` или `enabled = false` — старый пробел 5.2.1,
+  в 5.3. Проверка двойниками: необъяснённых 0, расхождений с двойником 0.
+- **16.14. Находка бота Codex к `cb3a561` и перебор имён фильтров (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/README.md`, `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): сеттер
+  `options.setIncludeEngines(…)`, `includeTest` и `excludeTest`, `includePatterns` и `excludePatterns` в блоке
+  `withType(Jar)` нарушения не давали; из 152 форм перебора координатора (`names_ic.py`) 54 на `edafee0` давали B2, а на
+  `cb3a561` — нет. Стало: блок с любым именем семейства B2 (`include…` и `exclude…` с `TestsMatching`, `Test`,
+  `Patterns`, `Tags`, `Engines`, `Categories`, `Groups`, с префиксом `set` и без; `testNameIncludePatterns`,
+  `failOnNoDiscoveredTests`) — блок задач `Test`; семейство — одна строка для B2 и для этого правила. Обычные `include`
+  и `exclude` в семейство не входят. Геттер (`options.getIncludeEngines().add(…)`) — старый пробел 5.2.1, в 5.3. Перебор
+  `names_ic.py`: 152 формы, мягче 5.2.1 ни одной (на `cb3a561` — 54); двойники — 0 и 0.
+- **16.15. Дополнительное ревью координатора к `cb3a561` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; решение 14).** Было: `matching` в блоке или аргументе другого звена цепочки сужал блок
+  (регрессия первого раунда): `tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }` с
+  `.configureEach { enabled = false }` считался выбором `jar`, а Gradle выключает `test`; так же
+  `withType(Test, { tasks.matching { … } })` и Kotlin `also { … }`. `ALIAS` читал строковые литералы:
+  `description = 'Jar = the archive'` перед `withType(Jar) { exclude … }` давал ложное B2 (дефект 16.11). Стало: сужает
+  только `matching` верхнего уровня — между началом цепочки и ним нет открытой скобки; совпадение `ALIAS` внутри
+  литерала не считается. Множественное присваивание Groovy, деструктуризация Kotlin и два импорта в одной строке —
+  старые пробелы 5.2.1, в 5.3. Перебор и двойники на голове — 0, 0 и 0.
+- **16.16. Находка бота Codex к `b411d9d` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): `NOT_TEST` искался во всём тексте цепочки, и
+  `withType(Jar)` в аргументе вызова-помощника — `tasks.withType(selectType(tasks.withType(Jar))).withType(Test)` —
+  освобождал блок, хотя коллекцию сужает `withType(Test)` верхнего уровня. Стало: известный тип освобождает блок, только
+  если его `withType` — звено верхнего уровня цепочки, по правилу `matching` из 16.15. Перебор `names_ic.py` с известным
+  типом внутри аргумента: 240 форм, мягче 5.2.1 ни одной (на `b411d9d` — 2); двойники — 0 и 0.
+- **16.17. Находка бота Codex к `79b766f` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): имя фильтра в кавычках — `options."includeEngines" = …` в
+  `withType(Jar)` — B2 находил, но `TEST_API` литерал пропускал, и исключение «тип вне `Test`» блок освобождало; перебор
+  с формами в кавычках — 57 регрессий из 384 форм на `79b766f`. Седьмая находка одного класса (16.11–16.17), поэтому
+  правило: если B2 сработал на имени семейства фильтров одной `Test`, исключение «тип вне `Test`» к нему не применяется
+  — в любом написании, как в 5.2.1. Исключение остаётся только для шаблонов пути `include` и `exclude`; задача `Test`
+  вне гейта — без нарушения. Перебор `names_ic.py` с формами в кавычках: 384 формы, мягче 5.2.1 ни одной (на `79b766f` —
+  57); двойники — 0 и 0.
+
+### Правки по четвёртому раунду ревью PR #39 (контракт, раздел 17)
+
+Ревью Carbon к `06ba805`: три регрессии к 5.2.1; координатор воспроизвёл все три на `edafee0`, `53643aa` и `06ba805`. По
+правилу выхода (раздел 13, п. 11) они исправлены, затем — узкий пятый раунд по диффу `06ba805..HEAD`. Пункт 17.5 —
+проверка координатора к `9a65262`, пп. 17.6 и 17.7 — находки бота Codex к `bdf9d9e` и `7a0b1ac`. Старые пробелы 5.2.1,
+которые Carbon назвал «для 5.3» (есть и на `edafee0`), — в план 5.3 (#37, 2.1): `def Jar` без `=` перед переводом
+строки, Kotlin `val Jar by lazy { … }`, `import static … as Jar`, параметр замыкания `{ Jar -> … }`, звёздочка чужого
+пакета с `exclude`, геттер `options.getIncludeEngines().add(…)`.
+
+- **17.1. Скобки и имена внутри строки (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 1).** Было (регрессия к 5.2.1 в коде 16.15 и 16.16): скобки звеньев считались
+  по сырому тексту цепочки, и `NOT_TEST` искался в нём же. `'}'` или `'))'` в строке закрывали скобку чужого звена:
+  вложенный `matching` снова сужал блок, а `withType(Jar)` во вложенном вызове освобождал его —
+  `tasks.withType(Test).tap { def s = '}'; tasks.matching { it.name == 'jar' } }.configureEach { enabled = false }` и
+  `withType(selectType('))', tasks.withType(Jar))).withType(Test)` с `exclude` давали B1 и B2 на `edafee0` и ничего на
+  `06ba805`. Стало: цепочка читается с замаскированными литералами (комментарии вычищены и раньше) — скобки и совпадения
+  `NOT_TEST` и `matching` внутри строк не считаются; так же — API `Test` в теле блока.
+- **17.2. Звено, которое подменяет коллекцию (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 2).** Было (регрессия к 5.2.1): сужение `matching` и освобождение типом вне
+  `Test` проходили через любые звенья верхнего уровня, а Groovy `.with { }`, Kotlin `.let { }` и `.run { }` возвращают
+  результат замыкания:
+  `tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }` выключает `test`
+  (на `edafee0` B1, на `06ba805` — нет); так же Kotlin `tasks.withType<Jar>().let { tasks }.withType<Test>()` с
+  `exclude` (B2). Стало: сужение и освобождение доходят до блока только через звенья, которые сохраняют коллекцию:
+  `matching`, `withType`, `named`, `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`,
+  `apply`; после другого звена блок не сужен и не освобождён. `configure` — `TaskProvider.configure { }` после `named`,
+  прямой выбор 16.3. Цена строгости: после нетерпеливого звена (`findAll`, `toList`, `sort`, `collect`, `whenTaskAdded`,
+  Kotlin `filter`, `sortedBy`) блок тоже не сужен и не освобождён, и честная цепочка с типом вне `Test` получает B2 на
+  `exclude` (на `edafee0` и `06ba805` — без нарушения); отказ принят: руководство Gradle велит заменять эти API на
+  `matching { }` и `configureEach`, так советуют и `gauntlet/README.md` и `REFERENCE.md`, а ложный отказ снимается
+  строкой allowlist. Перебор `names_ic.py` с формами находок 1 и 2: 640 форм, мягче 5.2.1 ни одной (на `06ba805` — 51);
+  двойники — 0 и 0.
+- **17.3. `ci_status.py`: два новых пропущенных прогона одного ключа (`gauntlet/tools/ci_status.py`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 3).** Было (регрессия к 5.2.1 в коде 16.2): в итоге оставался каждый прогон,
+  уступивший обязательное задание. После зелёного прогона 101 `gauntlet-kit.yml` два прогона того же ключа пропустили
+  `kit files` — 102 отменён, 103 штатно; оба уступали задание, и отменённый 102 навсегда держал `failed` (на `edafee0` и
+  `53643aa` — `passed`). Стало: из прогонов одного ключа, уступивших задание, остаётся только самый новый, более старые
+  вытесняются целиком. Случаи 16.2 и 16.11 — как были.
+- **17.5. Пробел внутри `withType( … )` (`gauntlet/tools/IntegrityCheck.java`; проверка координатора к `9a65262`).**
+  Было (дефект 17.1): `NOT_TEST` искался в замаскированном тексте цепочки с пробелами, переводами строк и вычищенными
+  комментариями, а шаблон их не допускает: `exclude` в `tasks.withType( Jar ).configureEach { }`, `withType (Jar)`,
+  `withType(` с переводом строки, `withType(/* archives */ Jar)`, Kotlin `withType< Jar >()` и
+  `withType( Jar::class.java )` давали B2 (на `edafee0` и `06ba805` — без нарушения). Стало: `NOT_TEST` ищется в
+  замаскированном тексте цепочки без пробельных символов, как прежде. Проба `ic_probe27.py` — 16 строк, как на
+  `06ba805`; `fmt_ic.py` — 898 форм, 3772 варианта записи, вердикт другой ни у одного (на `9a65262` — 24); перебор
+  `names_ic.py` — 640 форм, 0; двойники — 0 и 0.
+- **17.6. Затенённое имя и звено `withType(Test)` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; бот Codex к `bdf9d9e`).** Было (регрессия к 5.2.1 с `53643aa`, второй раунд): параметр
+  замыкания или метода и переменная цикла с именем `Jar` затеняют тип там, где `ALIAS` их не видит, и
+  `[Test].each { Jar -> tasks.withType(Jar).withType(Test).configureEach { exclude '**/HiddenTest*' } }` задаёт
+  `test.excludes` (бот проверил на Gradle 8.14.4), а звено `withType(Jar)` верхнего уровня освобождало блок; так же
+  `def f(Jar) { … }`, `for (Jar in [Test]) { … }` и Kotlin `fun f(Jar: Class<Test>) { … }`. На `edafee0`, `1285d9b` и
+  `d5561e7` — B2. Стало: звено верхнего уровня, которое выбирает `Test` (`withType(Test)`, `Test.class`,
+  `Test::class.java`, `withType<Test>()`, полное имя), отменяет освобождение типом вне `Test` — блок судится как блок
+  задач `Test`, как в 5.2.1. Каноническое сужение и прямой выбор 16.3 действуют как прежде. Пустое пересечение
+  `withType(Jar).withType(Test)` без затенения — снова B2, как в 5.2.1. Затенение без звена `Test` — старый пробел, в
+  5.3. Перебор `param_ic.py` — 188 вариантов, регрессий 0 (на `bdf9d9e` — 3); `names_ic.py`, `fmt_ic.py` и двойники — 0.
+- **17.7. Лямбда и `return` в условии `if` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; бот Codex к `7a0b1ac`).** Было (регрессия к 5.2.1 с `53643aa`): каноническая форма 15.3
+  допускала перед сравнением список параметров `x ->` — параметр предиката `matching`, а в условии `if` это лямбда,
+  которую Groovy считает истиной: `tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }` выключает
+  `test` (бот проверил на Gradle 8.14.4),
+  `tasks.withType(Test).configureEach { if (x -> x.name == 'jar') { exclude … } }` фильтрует его; на `edafee0`,
+  `1285d9b` и `d5561e7` — B1 и B2. Так же `if (return it.name == 'jar')` (перебор координатора `canon_ic.py`, 160 форм
+  около канонической: на `7a0b1ac` 5 регрессий, все в условии `if`); с `exclude` в `withType(Test)` такая форма была без
+  нарушения и на `edafee0` — старый пробел, закрыт заодно. Стало: условие `if` канонично только как голое сравнение — с
+  `->` или `return` задачу не называет, блок судится строго; `it.name == '<литерал>'`, `t.name == '<литерал>'` для
+  параметра блока и предикаты `matching { x -> … }` и `matching { return … }` — канонические, как прежде. `canon_ic.py`
+  на голове — регрессий 0.
+
+### Правки по пятому раунду ревью PR #39 (контракт, раздел 18)
+
+Ревью Carbon к `6ed2346`: три регрессии к 5.2.1; координатор воспроизвёл все три на `edafee0`, `53643aa`, `06ba805` и
+`6ed2346` и прогнал входы через Gradle 8.14.3; четвёртую, типизированный `named` после `withType`, Carbon отбросил как
+вне рамок раунда — она в п. 18.4. У трёх находок один корень: разбор цепочки не до конца, а 17.2 искал «плохое» звено по
+шаблону, и каждое незнакомое звено проходило. Пункт 18.3 меняет умолчание. Старые пробелы, которые одинаково плохо
+ловятся на `edafee0`, `06ba805` и `6ed2346`, — в план 5.3 (#37, 2.1; контракт, 18.6).
+
+- **18.1 и 18.3. Цепочка сохраняет сужение, только если разбор узнал каждое звено (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/README.md`, `gauntlet/REFERENCE.md`; Carbon, находки 1 и 3).** Было (регрессия к 5.2.1 в коде 17.2): шаблон
+  `LINK` искал звено вне списка как `.имя` из букв ASCII и пропускал всё, чего не знал: `.tasks { }` посреди цепочки,
+  вызов `( … )` сразу после блока, имя не из ASCII (`.выбрать { }`) —
+  `tasks.matching { it.name == "jar" }.tasks { tasks.withType<Test>() }.configureEach { isEnabled = false }` выключает
+  `test` (на `edafee0` B1, с `53643aa` по `6ed2346` — нет); а точки в аргументе типа Kotlin с пакетом он принимал за
+  звенья: `withType<org.gradle.api.tasks.bundling.Jar>()` с `exclude` — ложный B2, каноническое
+  `withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "integrationTest" }` перестало сужать. Стало: в
+  сомнении строже — шаблон `LINK` заменён списком. Скелет цепочки (замаскированный текст без пробелов, каждая группа
+  `( … )`, `[ … ]`, `{ … }` и аргумент типа за именем — пустая пара) должен быть `tasks` или `project.tasks` и звенья
+  17.2, каждое `.имя` или `?.имя` и по порядку `<>`, `()`, `{}`; иначе коллекция неизвестна. Аргумент типа за именем
+  звена — часть этого звена (18.1); `<` и `>` внутри `( … )` и `{ … }` — операторы. Перебор `link_ic.py` — `keep` без
+  расхождений, в `replace` пропущены только получатели, которых цепочка не читает (кавычки, обратные кавычки, индекс,
+  инфиксный вызов — 18.6); `typearg_ic.py` — ни одного расхождения, которого нет на `06ba805` (на `6ed2346` — 44).
+- **18.2. Литерал в условии `if` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`, `gauntlet/REFERENCE.md`;
+  Carbon, находка 2).** Было (дефект 17.7): `->` и `return` искались в незамаскированном условии и `return` без левой
+  границы слова, и литерал канонического условия выключал сужение: `if (it.name == 'return-test')` и `'autoreturn'` с
+  `include` — B2, `if (it.name == 'generate_return')` с `enabled = false` — B1 (на `06ba805` — без нарушения). Стало:
+  условие проверяется в замаскированном тексте, `return` — только целым словом; формы 17.7 — как были. Перебор
+  `lit_ic.py` — 746 форм, расхождений 0 (на `6ed2346` — 42).
+- **18.4. Типизированный `named` после `withType` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; проверка координатора).** Было (регрессия к 5.2.1 с `53643aa`): прямой выбор 16.3 принимал
+  `named('x')` и `getByName('x')` только без типа, и
+  `tasks.withType(Test).named('integrationTest', Test).configure { exclude … }` и Kotlin
+  `named<Test>("integrationTest")` давали ложный B2. Стало: тип — аргументом типа (с пакетом тоже) или вторым аргументом
+  (`Test`, `Test.class`, `Test::class.java`, `Test::class`; `Test.class` — по проверке координатора к `3c93984`); те же
+  формы с `'test'` — B2.
+
+Приёмка на голове: `ic_probe32.py` — 1a–1c, 2a–2c, 4a, 4b без нарушения, 3a–3c — B1, B1, B2, контроли как на `6ed2346`;
+`ic_probe26.py`–`ic_probe31.py` — как на `6ed2346`; `names_ic.py`, `fmt_ic.py`, `param_ic.py`, `canon_ic.py`,
+`twin_ic.py` — 0; `gen_ic.py` против `edafee0` — мягче 43, необъяснённых 0; `gen_ic.py` от `6ed2346` к голове — смен
+вердикта нет в обе стороны. `IntegrityCheck.java` — 84 923 байта: место дали замена `LINK` и сжатие 26 javadoc без потери
+смысла.
+
+### Правки по шестому раунду ревью PR #39 (контракт, раздел 19)
+
+Ревью Carbon к `ac4b44f`: три регрессии к 5.2.1; Grok — без находок. Координатор воспроизвёл все три на `edafee0`,
+`6ed2346` и `ac4b44f` (`ic_probe33.py`, у каждого случая различающий контроль) и проверил входы на Gradle 8.14.3. По
+шкале решения 18 владельца (важность — вероятность, что вход встретится в работе) все три — minor: вход редкий или
+враждебный; исправлены, потому что уже были сделаны. Своё расширение с именем звена из самоанализа Carbon (контракт,
+19.6) и старые пробелы (19.5) — в план 5.3 (#37, 2.1).
+
+- **19.1. Прямой выбор с любым типом и хвостовой запятой (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 1).** Было (регрессия к 5.2.1 с `53643aa`; 18.4 закрыл её только для
+  буквального `Test` без запятой): `DIRECT` принимал тип только буквальным `Test` и без запятой перед `)`, и
+  `tasks.withType(Test).named('integrationTest', IntegrationTest)` с подтипом,
+  `withType(DefaultTask).named('jar', Jar)`, `named('integrationTest',)`, `named("integrationTest", Test::class,)` с
+  `exclude` давали ложный B2 (на `edafee0` — без нарушения; Gradle меняет только названную задачу). Стало: прямой выбор
+  читает имя, тип — любой: аргументом типа (с пакетом, с вложенным `<…>`, с буквами не из ASCII) или вторым аргументом
+  (с пакетом, `.class`, `::class`, `::class.java`); хвостовая запятая после имени или типа. Имя `test` — по-прежнему B2,
+  и Kotlin `named<MyTest<String>>("test")` тоже (на `edafee0` — без нарушения, старый пробел). Перебор `named_ic.py` —
+  324 формы, расхождений 0 (на `ac4b44f` — 162); `comma_ic.py` — 0 (на `ac4b44f` — 13).
+- **19.2. `withType` внутри аргумента типа другого звена (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 2).** Было (регрессия к 5.2.1 в коде 18.3): `NOT_TEST` и `TEST_LINK` искались
+  под `opens()`, которая не считала `<`, и `withType<Jar>` в аргументе типа своего расширения
+  (`.tap<a.b.withType<Jar>>()`) освобождал блок: `exclude` в `test` — без нарушения (на `edafee0` — B2), а
+  `withType<Test>` там давал ложный B2. Стало: `withType` считается только на верхнем уровне — вне групп `( )`, `[ ]`,
+  `{ }` и вне аргумента типа другого звена; `<` открывает аргумент типа только там, где все `( [ {` закрыты, поэтому
+  сравнение в незакрытом блоке префикса не уравновешивает `{`: ловушки T1–T6 `ic_probe33.py` — B2.
+- **19.3. Аргумент типа за именем не из ASCII (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; Carbon, находка 3).** Было (регрессия к 5.2.1 в коде 18.1): свёртка аргумента типа в скелете
+  стояла за `(?<=[\w$])`, а это только ASCII, и `withType<МойТест<String>>().matching { it.name == "integrationTest" }`
+  с `exclude` давал B2 (на `edafee0` — без нарушения). Стало: класс символа имени — как у `isNameChar()`: буквы и цифры
+  Unicode, `_`, `$`.
+- Пример Kotlin в разделе 9 `gauntlet/README.md` и разделе 3 `REFERENCE.md` — `named<Test>("<литерал>")` в двойных
+  кавычках (было `'<литерал>'`, для Kotlin это не строка; нашёл координатор).
+
+Приёмка 19.4 на голове: `ic_probe33.py` — 1a–1e без нарушения, их контроли с `'test'` — B2; 2a и 2b — B2, 2c — без
+нарушения, контроли `other` — как на `ac4b44f`; 3a, 3b и ASCII-контроли — без нарушения; T1–T6 — B2; `named_ic.py` — 324
+формы, расхождений 0; `comma_ic.py` — 0; `ic_probe32.py` — как на `ac4b44f`; `lit_ic.py` — 0; `typearg_ic.py` — ни
+одного расхождения, которого нет на `06ba805`; `link_ic.py` — `keep` 0, в `replace` — только получатели 18.6;
+`names_ic.py`, `fmt_ic.py`, `param_ic.py`, `canon_ic.py`, `twin_ic.py` — 0; `gen_ic.py` против `edafee0` — мягче 43,
+необъяснённых 0; `gen_ic.py` от `ac4b44f` к голове — смен вердикта нет в обе стороны (2782 формы); `ic_probe26.py`–
+`ic_probe31.py` — как на `6ed2346`. `IntegrityCheck.java` — 84 958 байт: место дало сжатие восьми javadoc без потери
+смысла.
+
+### Размеры затронутых файлов бандла
+
+| Файл | Было (5.2.1), байт | Стало (5.2.2), байт |
+|---|---:|---:|
+| `.github/workflows/gauntlet-kit.yml` | 11102 | 11925 |
+| `.github/workflows/gauntlet.yml` | 54046 | 56349 |
+| `gauntlet/INSTALL.md` | 42197 | 44980 |
+| `gauntlet/README.md` | 221946 | 230062 |
+| `gauntlet/REFERENCE.md` | 85765 | 96219 |
+| `gauntlet/gauntlet.gradle` | 25243 | 26396 |
+| `gauntlet/gradle/risks.gradle` | 26333 | 29968 |
+| `gauntlet/hooks/selftest.py` | 304504 | 306608 |
+| `gauntlet/hooks/stop_gate.py` | 119356 | 122500 |
+| `gauntlet/install.sh` | 38521 | 41757 |
+| `gauntlet/risk/GauntletRiskListener.java` | 5851 | 15610 |
+| `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
+| `gauntlet/risks.md` | 23542 | 23777 |
+| `gauntlet/tools/IntegrityCheck.java` | 80959 | 84958 |
+| `gauntlet/tools/ci_status.py` | 24334 | 47784 |
+| `gauntlet/tools/kit_update.py` | 34370 | 35969 |
+| `gauntlet/tools/risk_map.py` | 165310 | 178053 |
+
 ## Ревизия 5.2.1 — 2026-12-11
 
 Правки по контракту `docs/drafts/kit-5.2.1/contract.md` (редакция 7, включая раунды 1–3 ревью PR #38 и решение

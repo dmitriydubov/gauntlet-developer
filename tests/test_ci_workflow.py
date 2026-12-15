@@ -58,6 +58,15 @@ def step_script(name, text=None):
     return "\n".join(body).rstrip() + "\n"
 
 
+def step_block(text, name):
+    """The whole step of that name: from its `- name:` line to the next step or job."""
+    lines = text.split("\n")
+    start = lines.index(f"      - name: {name}")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("      - ") or
+                (lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) < 6)), len(lines))
+    return "\n".join(lines[start:end])
+
+
 class Workspace:
     """A checked-out repository as the job sees it."""
 
@@ -884,6 +893,155 @@ class MatrixAndAggregatorTests(unittest.TestCase):
                 self.assertEqual(outs.get("skip_reason"), want_skip_reason, outs)
                 self.assertEqual(outs.get("build_timeout"), want_timeout, outs)
                 self.assertEqual(outs.get("run_parity"), want_parity, outs)
+
+    def test_5_2_2_sunday_skips_the_parity_only_on_its_own_green_check(self):
+        # 5.2.2, contract section 6 (the Codex bot on rvl-online#359 and medius#89): with GAUNTLET_NIGHTLY_SKIP the plan
+        # set run_parity=false by a green `gauntlet (scope=all)` alone - merges on weekdays leave Saturday's nightly on
+        # the head, and Sunday skipped the parity. Sunday skips only on a green `gauntlet parity` of its own; when the
+        # parity needs the authoritative run, Sunday runs both. Weekdays skip by `gauntlet (scope=all)` as in 5.2.1.
+        ws = Workspace(os.path.join(self.tmp.name, "sunday"))
+        gh_bin = os.path.join(self.tmp.name, "gh-sunday")
+        os.makedirs(gh_bin, exist_ok=True)
+        resp_file = os.path.join(self.tmp.name, "gh-sunday.json")
+        os.chmod(kit.write(os.path.join(gh_bin, "gh"), "#!/usr/bin/env bash\ncat \"$GH_RESP\"\n"), 0o755)
+        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
+
+        def check(cid, name, conclusion="success", app="github-actions"):
+            return {"id": cid, "name": name, "app": {"slug": app}, "status": "completed", "conclusion": conclusion}
+
+        full, parity = check(10, "gauntlet (scope=all)"), check(20, "gauntlet parity")
+        sunday, weekday = "17 1 * * 0", "17 1 * * 1-6"
+        cases = (
+            # label, check runs on the head, schedule, skip, parity verified
+            ("sunday: scope=all green, no parity", [full], sunday, "false", "false"),
+            ("sunday: scope=all and parity green", [full, parity], sunday, "true", "true"),
+            ("sunday: parity green, scope=all missing", [parity], sunday, "false", "true"),
+            ("sunday: the latest parity failed", [full, parity, check(21, "gauntlet parity", "failure")], sunday,
+             "false", "false"),
+            ("sunday: a skipped parity is none", [full, check(20, "gauntlet parity", "skipped")], sunday, "false",
+             "false"),
+            ("sunday: a matrix leg is not the parity", [full, check(20, "gauntlet parity (.)")], sunday, "false",
+             "false"),
+            ("sunday: another app's parity is none", [full, check(20, "gauntlet parity", app="third-party-ci")],
+             sunday, "false", "false"),
+            ("weekday: scope=all green skips as in 5.2.1", [full], weekday, "true", "false"),
+            ("weekday: nothing green", [], weekday, "false", "false"),
+        )
+        for label, runs, schedule, want_skip, want_parity in cases:
+            with self.subTest(nightly=label):
+                kit.write(resp_file, json.dumps({"check_runs": runs}))
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
+                            GAUNTLET_EVENT_SCHEDULE=schedule, GH_RESP=resp_file, PATH=stub_path)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual(outs.get("skip"), want_skip, outs)
+                self.assertEqual(outs.get("parity_verified"), want_parity, outs)
+        plan_cases = (
+            # label, environment of the plan step, run_builds, run_parity
+            ("sunday without the parity runs both",
+             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "false",
+              "GAUNTLET_PARITY_VERIFIED": "false"}, "true", "true"),
+            ("sunday with the parity verified runs the builds only",
+             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "false",
+              "GAUNTLET_PARITY_VERIFIED": "true"}, "true", "false"),
+            ("sunday with both green skips",
+             {"GAUNTLET_EVENT_SCHEDULE": sunday, "GAUNTLET_NIGHTLY_SKIP": "true",
+              "GAUNTLET_PARITY_VERIFIED": "true"}, "false", "false"),
+            ("weekday as in 5.2.1", {"GAUNTLET_EVENT_SCHEDULE": weekday, "GAUNTLET_NIGHTLY_SKIP": "false",
+                                     "GAUNTLET_PARITY_VERIFIED": "false"}, "true", "false"),
+        )
+        for label, extra, want_builds, want_parity in plan_cases:
+            with self.subTest(plan=label):
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(PLAN, GAUNTLET_EVENT_NAME="schedule", **extra)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual((outs.get("run_builds"), outs.get("run_parity")), (want_builds, want_parity), outs)
+
+    def test_5_2_2_r5_a_skipped_parity_is_no_verdict(self):
+        # 5.2.2, contract section 6, addendum (Codex on 58bc6ed, thread 4912970247): on weekdays the job `gauntlet
+        # parity` is skipped by its if and leaves a skipped check of that name on the head; the nightly step took the
+        # latest by id, so Saturday's skip hid last Sunday's parity and an unchanged head ran both every Sunday. The
+        # verdict is the latest check of the parity that is not skipped
+        ws = Workspace(os.path.join(self.tmp.name, "verdict"))
+        gh_bin = os.path.join(self.tmp.name, "gh-verdict")
+        os.makedirs(gh_bin, exist_ok=True)
+        resp_file = os.path.join(self.tmp.name, "gh-verdict.json")
+        os.chmod(kit.write(os.path.join(gh_bin, "gh"), "#!/usr/bin/env bash\ncat \"$GH_RESP\"\n"), 0o755)
+        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
+
+        def check(cid, name, conclusion):
+            return {"id": cid, "name": name, "app": {"slug": "github-actions"}, "status": "completed",
+                    "conclusion": conclusion}
+
+        full = check(10, "gauntlet (scope=all)", "success")
+        for label, parity, want in (
+                ("a green parity, then a skipped one: Sunday skips", ["success", "skipped"], "true"),
+                ("a skipped parity alone: the parity runs", ["skipped"], "false"),
+                ("a failed parity, then a skipped one: the parity runs", ["failure", "skipped"], "false"),
+                ("a green parity, then a failed one: the parity runs", ["success", "failure"], "false")):
+            with self.subTest(label):
+                runs = [full] + [check(20 + k, "gauntlet parity", c) for k, c in enumerate(parity)]
+                kit.write(resp_file, json.dumps({"check_runs": runs}))
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
+                            GAUNTLET_EVENT_SCHEDULE="17 1 * * 0", GH_RESP=resp_file, PATH=stub_path)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual((outs.get("skip"), outs.get("parity_verified")), (want, want), outs)
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(PLAN, GAUNTLET_EVENT_NAME="schedule", GAUNTLET_EVENT_SCHEDULE="17 1 * * 0",
+                            GAUNTLET_NIGHTLY_SKIP=want, GAUNTLET_PARITY_VERIFIED=want)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual(outs.get("run_parity"), "false" if want == "true" else "true", outs)
+
+    def test_5_2_2_r6_the_nightly_step_reads_every_check_of_the_head(self):
+        # contract 16.8 (Astra-3 41 on PR #39): GitHub's default filter=latest gives one check per name - after a green
+        # Sunday and a skipped weekday only the skipped parity, and 53643aa ran both on an unchanged head. The stub tells
+        # the two requests apart; weekdays go by gauntlet (scope=all), as in 5.2.1
+        ws = Workspace(os.path.join(self.tmp.name, "every-check"))
+        gh_bin = os.path.join(self.tmp.name, "gh-every-check")
+        os.makedirs(gh_bin, exist_ok=True)
+        os.chmod(kit.write(os.path.join(gh_bin, "gh"), '#!/usr/bin/env bash\n'
+                                                        'case "$*" in *filter=all*) cat "$GH_RESP_ALL" ;; '
+                                                        '*) cat "$GH_RESP" ;; esac\n'), 0o755)
+        stub_path = gh_bin + os.pathsep + ws.env()["PATH"]
+
+        def check(cid, name, conclusion):
+            return {"id": cid, "name": name, "app": {"slug": "github-actions"}, "status": "completed",
+                    "conclusion": conclusion}
+
+        full = check(10, "gauntlet (scope=all)", "success")
+        latest, every = os.path.join(self.tmp.name, "latest.json"), os.path.join(self.tmp.name, "all.json")
+        kit.write(latest, json.dumps({"check_runs": [full, check(21, "gauntlet parity", "skipped")]}))
+        kit.write(every, json.dumps({"check_runs": [full, check(20, "gauntlet parity", "success"),
+                                                    check(21, "gauntlet parity", "skipped")]}))
+        for schedule, want in (("17 1 * * 0", ("true", "true")), ("17 1 * * 1-6", ("true", "true"))):
+            with self.subTest(schedule=schedule):
+                if os.path.exists(ws.output):
+                    os.remove(ws.output)
+                r = ws.step(NIGHTLY_CHECK, GH_TOKEN="tok", GITHUB_REPOSITORY="owner/repo", COMMIT_SHA="deadbeef",
+                            GAUNTLET_EVENT_SCHEDULE=schedule, GH_RESP=latest, GH_RESP_ALL=every, PATH=stub_path)
+                self.assertEqual(r.code, 0, r)
+                outs = self.output_map(ws)
+                self.assertEqual((outs.get("skip"), outs.get("parity_verified")), want, outs)
+        self.assertIn('check-runs?filter=all&per_page=100"', step_block(workflow(), NIGHTLY_CHECK))
+
+    def test_5_2_2_the_plan_step_reads_the_parity_of_the_nightly_check(self):
+        text = workflow()
+        self.assertIn("GAUNTLET_PARITY_VERIFIED: ${{ steps.nightly.outputs.parity_verified }}", text)
+        self.assertIn("GAUNTLET_EVENT_SCHEDULE: ${{ github.event.schedule }}", step_block(text, NIGHTLY_CHECK))
+        reference = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "REFERENCE.md")))
+        self.assertIn("Воскресенье пропускается, только если на голове уже есть успешная `gauntlet parity` от GitHub "
+                      "Actions; зелёный `gauntlet (scope=all)` её не заменяет", reference)
+        self.assertIn("Вердикт сверки — её последняя проверка с исходом не `skipped`", reference)
+        self.assertNotIn("с тем же пропуском без изменений основной ветки", reference)
 
     def test_dedicated_gauntlet_scope_all_status_check_succeeds_only_on_full_runs(self):
         ws = Workspace(self.tmp.name)

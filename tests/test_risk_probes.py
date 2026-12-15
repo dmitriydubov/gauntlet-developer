@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 
 import kit
 from test_gradle_e2e import CUCUMBER, GradleCase, SPRING_APPLICATION, census_lines
@@ -157,6 +158,176 @@ class TheProbePartOfTheMap(Case):
         self.assertEqual((probe["off"], probe["budgetMs"]), (None, 500))
         self.assertEqual(probe["exclude"], [{"name": "export", "method": "GET", "path": "/api/reports/export",
                                              "reason": "a yearly export, 30 s"}])
+
+    def test_5_2_2_the_map_says_whether_the_build_has_a_handler_to_probe(self):
+        # 5.2.2, contract section 7: core and infoclinica-adapter of medius have no controller; over all the code the
+        # probe test started the application and failed before the probe (Connection to localhost:5432 refused). Since
+        # 14.5 the flag skips nothing: it adds "no Spring MVC handler in src/main/java of the build" to that hint
+        self.repo.java("DemoApplication", APP)
+        self.repo.java("Plans", SERVICE)
+        self.assertIs(self.probe("--all")["handlers"], False)
+        self.assertIs(self.probe()["handlers"], False)
+        # a controller whose methods take their mappings from an interface is a handler all the same
+        self.repo.java("PlanApi", """
+            interface PlanApi {
+                @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                java.util.List<String> list();
+            }
+            """)
+        self.repo.java("PlanController", """
+            @org.springframework.web.bind.annotation.RestController
+            class PlanController implements PlanApi {
+                public java.util.List<String> list() { return java.util.List.of(); }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+        # a functional route is one too
+        os.remove(os.path.join(self.repo.dir, "src/main/java/com/example/app/PlanController.java"))
+        self.repo.java("Routes", """
+            @org.springframework.context.annotation.Configuration
+            class Routes {
+                @org.springframework.context.annotation.Bean
+                org.springframework.web.servlet.function.RouterFunction<?> plans() {
+                    return org.springframework.web.servlet.function.RouterFunctions.route().build();
+                }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
+
+    def test_5_2_2_r5_a_type_of_the_same_simple_name_does_not_hide_a_controller(self):
+        # contract 15.5 (Astra-2 23 on PR #39): has_handlers kept one type per simple name - the record Ping of another
+        # package took the place of the controller Ping, and the hint said "no Spring MVC handler" (d5561e7: False)
+        self.repo.java("DemoApplication", APP)
+        self.repo.java("Ping", """
+            @org.springframework.web.bind.annotation.RestController
+            class Ping {
+                @org.springframework.web.bind.annotation.GetMapping("/api/ping")
+                String ping() {
+                    return "pong";
+                }
+            }
+            """, pkg="com.example.app.api")
+        self.repo.java("Ping", "public record Ping(String value) {}\n", pkg="com.example.app.model")
+        self.assertIs(self.probe("--all")["handlers"], True)
+        # a controller extends a base class of its own package, a same-named one elsewhere has no mapping
+        self.repo.java("Base", """
+            abstract class Base {
+                @org.springframework.web.bind.annotation.GetMapping("/api/base")
+                String base() {
+                    return "base";
+                }
+            }
+            """, pkg="com.example.app.web")
+        self.repo.java("Base", "public class Base {}\n", pkg="com.example.app.model")
+        self.repo.java("Ping", "public record Ping(String value) {}\n", pkg="com.example.app.api")
+        self.repo.java("Child", """
+            @org.springframework.web.bind.annotation.RestController
+            class Child extends Base {
+            }
+            """, pkg="com.example.app.web")
+        self.assertIs(self.probe("--all")["handlers"], True)
+
+    def test_5_2_2_r6_a_name_means_the_type_java_resolves_it_to(self):
+        # contract 16.5 (Astra-3 32, 33, 34, 45 on PR #39): a nested type behind its outer one (53643aa: False), a
+        # wildcard import that does not reach a same-named type with a handler (53643aa: True), an annotation of this
+        # build that a same-named one elsewhere does not hide (53643aa: False); the base class of the controller's own
+        # package in both orders of the package names, and the other way round
+        get = "@org.springframework.web.bind.annotation.GetMapping"
+        rest = "@org.springframework.web.bind.annotation.RestController"
+        mapped_api = "public class Api {\n    public interface Ping {\n        %s\n        String ping();\n    }\n}\n" % get
+        controller = rest + "\nclass C implements Api.Ping {\n    public String ping() {\n        return \"pong\";\n    }\n}\n"
+        cases = (
+            ("32: Api.Ping of the package", True, [("Api", mapped_api, "com.example.app.p"),
+                                                   ("C", controller, "com.example.app.p")]),
+            ("32: Api.Ping of an import", True, [("Api", mapped_api, "com.example.app.xy"),
+                                                 ("C", "import com.example.app.xy.Api;\n\n" + controller,
+                                                  "com.example.app.p")]),
+            ("33: a wildcard import", False, [
+                ("Api", "public interface Api {}\n", "com.example.app.good"),
+                ("Api", f"public interface Api {{\n    {get}\n    String ping();\n}}\n", "com.example.app.fake"),
+                ("C", f"import com.example.app.good.*;\n\n{rest}\nclass C implements Api {{\n}}\n",
+                 "com.example.app.p")]),
+            ("34: an annotation of the build", True, [
+                ("Api", "public @interface Api {}\n", "com.example.app.p"),
+                ("C", f"@com.company.web.Api\nclass C {{\n    {get}\n    String ping() {{\n        return \"pong\";\n"
+                      "    }\n}\n", "com.example.app.p")]))
+        base = f"abstract class Base {{\n    {get}(\"/api/base\")\n    String base() {{\n        return \"base\";\n    }}\n}}\n"
+        child = f"{rest}\nclass Child extends Base {{\n}}\n"
+        for other in ("com.example.app.aaa", "com.example.app.zzz"):
+            cases += ((f"45: the own Base, the empty one in {other}", True,
+                       [("Base", base, "com.example.app.web"), ("Base", "public class Base {}\n", other),
+                        ("Child", child, "com.example.app.web")]),
+                      (f"45: the own Base empty, the mapped one in {other}", False,
+                       [("Base", "class Base {}\n", "com.example.app.web"), ("Base", "public " + base, other),
+                        ("Child", child, "com.example.app.web")]))
+        for what, handlers, files in cases:
+            with self.subTest(what):
+                shutil.rmtree(os.path.join(self.repo.dir, "src", "main", "java"), ignore_errors=True)
+                self.repo.java("DemoApplication", APP)
+                for name, text, pkg in files:
+                    self.repo.java(name, text, pkg=pkg)
+                self.assertIs(self.probe("--all")["handlers"], handlers)
+
+    def test_5_2_2_r4_a_handler_is_a_mapped_method_of_a_controller_class(self):
+        # Astra 7 and 8 on PR #39: a controller of a composed annotation from another module or a dependency is a
+        # handler (1285d9b: False); an empty @RestController is none (1285d9b: True); an interface of a client with
+        # @GetMapping and no class of its own is none - what the hint of 14.5 takes for a handler
+        self.repo.java("DemoApplication", APP)
+        cases = (
+            ("a composed annotation from another module", "Empty", """
+                @com.company.web.Api
+                class Empty {
+                    @org.springframework.web.bind.annotation.GetMapping
+                    String ok() {
+                        return "ok";
+                    }
+                }
+                """, True),
+            ("an empty @RestController", "Empty", """
+                @org.springframework.web.bind.annotation.RestController
+                class Empty {
+                }
+                """, False),
+            ("an interface of a client", "Plans", """
+                @org.springframework.cloud.openfeign.FeignClient(name = "plans")
+                interface Plans {
+                    @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                    java.util.List<String> list();
+                }
+                """, False),
+            ("a service with a mapping", "Plans", """
+                @org.springframework.stereotype.Service
+                class Plans {
+                    @org.springframework.web.bind.annotation.GetMapping("/api/plans")
+                    String list() {
+                        return "[]";
+                    }
+                }
+                """, False),
+        )
+        for what, name, text, handlers in cases:
+            with self.subTest(what):
+                self.repo.java(name, text)
+                try:
+                    self.assertIs(self.probe("--all")["handlers"], handlers)
+                finally:
+                    os.remove(os.path.join(self.repo.dir, f"src/main/java/com/example/app/{name}.java"))
+        # the mapping on a base class the controller extends
+        self.repo.java("BaseController", """
+            abstract class BaseController {
+                @org.springframework.web.bind.annotation.GetMapping("/ping")
+                String ping() {
+                    return "pong";
+                }
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], False)
+        self.repo.java("PingController", """
+            @org.springframework.web.bind.annotation.RestController
+            class PingController extends BaseController {
+            }
+            """)
+        self.assertIs(self.probe("--all")["handlers"], True)
 
 
 def spring_jars():
@@ -776,6 +947,23 @@ class ProbesOfAService(GradleCase):
         self.assertNotIn(f"risk-storage {CREDITS_PATH}", r.out)
         self.assertIn("(all the code)", r.out)
 
+    def test_5_2_2_a_filter_on_the_probe_is_a_finding_and_its_no_source_is_no_run(self):
+        # 5.2.2, contract section 5 (Astra on rvl-online#359): with a filter the probe test is NO-SOURCE, the build is
+        # green and no probe ran. 5.2.1: "Integrity check: OK", and --verify-ran / --classify-run counted it as run
+        self.service(credits=CHECK)
+        self.file("build.gradle", kit.read(os.path.join(self.lab, "build.gradle")) +
+                  "tasks.named('riskProbes') { include '**/*IntegrationTest.class' }\n")
+        self.commit("a filter on the probe")
+        r = self.gradle("riskProbes", "-Pgauntlet.scope=all")
+        self.assert_build(r, True)
+        self.assertIn("> Task :riskProbes NO-SOURCE", r.out)
+        self.assertNotIn("riskProbes: OK", r.out)
+        self.assertIn("riskProbes", kit.stop_gate().not_run("gauntletFast", r.out))
+        r = self.gradle("integrityCheck")
+        self.assert_build(r, False)
+        self.assertRegex(r.out, r"INTEGRITY B4 build\.gradle:\d+")
+        self.assertRegex(r.out, r"INTEGRITY B2 build\.gradle:\d+")
+
     def test_an_input_that_costs_more_than_the_budget_ends_the_probe_of_its_endpoint(self):
         self.service(credits=SLOW_CHECK)
         self.file("src/test/java/com/example/service/RiskProbeFixtures.java", FIXTURES)
@@ -975,7 +1163,10 @@ class ProbesOfAService(GradleCase):
         r = self.over_all_the_code(False)
         self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
         head = self.git("rev-parse", "HEAD").strip()
-        self.assertEqual(kit.read(debt), f"# riskProbes scope=all head={head} module=\n# riskProbes skipped - {reason}\n")
+        # 5.2.2: the header names the Gradle run that wrote it (risk_map.py --baseline takes the probe only from the
+        # run of the census)
+        self.assertRegex(kit.read(debt), rf"\A# riskProbes scope=all head={head} run=[0-9a-f-]{{36}} module=\n"
+                                         rf"# riskProbes skipped - {re.escape(reason)}\n\Z")
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(debt), "probes.md")))
         owner = kit.run([sys.executable, "-B", "gauntlet/tools/risk_map.py", "--baseline"], cwd=self.lab)
         self.assertEqual(owner.code, 0, owner.out)
@@ -987,6 +1178,122 @@ class ProbesOfAService(GradleCase):
         # at scope=changed the skip leaves no debt and no earlier report
         self.probes(True)
         self.assertFalse(os.path.exists(debt))
+
+    def test_5_2_2_the_kit_skips_the_probe_only_without_spring_webmvc_on_the_runtime_classpath(self):
+        # contract 14.5 (Astra 7 and 8, Codex on PR #39): handlers come from dependencies too - a controller of a
+        # library through @Import, a scan, an auto-configuration - and the map of src/main/java sees none of them. The
+        # kit skips riskProbes only when the build has no spring-webmvc on its runtime classpath, at either scope; with
+        # it the probe runs whatever src/main/java holds, as in 5.2.1. 04e1149 skipped a build with spring-webmvc and no
+        # controller of its own ("no Spring MVC controller method in src/main/java")
+        self.service(jdbc=False)
+        self.file("build.gradle", (SERVICE_BUILD % "").replace("spring-boot-starter-web'", "spring-boot-starter'"))
+        self.file("src/main/java/com/example/service/Plans.java", PLAIN_SERVICE)
+        self.commit("a service without spring-webmvc")
+        reason = "no spring-webmvc on the runtime classpath"
+        for scope in ("changed", "all"):
+            with self.subTest(scope=scope):
+                r = self.probes(True, f"-Pgauntlet.scope={scope}")
+                self.assertIn(f"gauntlet: :riskProbes skipped by the kit - {reason}", r.out)
+        debt = os.path.join(self.lab, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        self.assertIn(f"\n# riskProbes skipped - {reason}\n", kit.read(debt))
+        # spring-webmvc and no handler in src/main/java: the probe runs; an application that does not start fails it
+        # before the probe, and the hint says the map found no handler of the build's own
+        self.file("build.gradle", SERVICE_BUILD % "")
+        self.file(BROKEN_PATH, BROKEN)
+        self.commit("spring-webmvc, an application that does not start")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertIn("riskProbes: the probe test failed before the probe - no Spring MVC handler in src/main/java of "
+                      "the build; see the failure above", r.out)
+        # the application starts: the probe runs over what it has
+        os.remove(os.path.join(self.lab, BROKEN_PATH))
+        self.commit("the application starts")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertNotIn("the probe test failed before the probe", r.out)
+        self.assertRegex(r.out, PROBE_RAN)
+        # a controller of its own: the probe goes into its endpoint, and a failure before the probe has no such hint
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.commit("ping")
+        r = self.probes(True)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
+        self.file(BROKEN_PATH, BROKEN)
+        self.commit("an application that does not start")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertIn("riskProbes: the probe test failed before the probe - see the failure above", r.out)
+        self.assertNotIn("no Spring MVC handler", r.out)
+
+    def test_5_2_2_r5_spring_mvc_is_dispatcher_servlet_on_the_classpath_not_a_file_name(self):
+        # contract 15.5 (Astra-2 21 and 22 on PR #39): d5561e7 went by the name spring-webmvc-* - the very jar under
+        # the name spring-webmvc.jar left the probe skipped, a look-alike name without DispatcherServlet ran it; and a
+        # test classpath without Spring MVC next to a main with it was a skip, not a failure
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        renamed = (SERVICE_BUILD % "") + (
+            "def mvc = configurations.runtimeClasspath.find { it.name ==~ /spring-webmvc-[0-9].*\\.jar/ }\n"
+            "copy { from mvc; into projectDir; rename { 'spring-webmvc.jar' } }\n"
+            "sourceSets.main.runtimeClasspath = sourceSets.main.runtimeClasspath.filter "
+            "{ !(it.name ==~ /spring-webmvc-[0-9].*\\.jar/) } + files('spring-webmvc.jar')\n")
+        self.file("build.gradle", renamed)
+        self.file(".gitignore", "build/\n.gradle/\nspring-webmvc.jar\n")
+        self.commit("spring-webmvc under another name")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
+        # a jar called spring-webmvc-* without DispatcherServlet, and no Spring MVC: the kit's skip
+        os.makedirs(os.path.join(self.lab, "libs"), exist_ok=True)
+        with zipfile.ZipFile(os.path.join(self.lab, "libs", "spring-webmvc-0.0.1.jar"), "w") as jar:
+            jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+        os.remove(os.path.join(self.lab, "src/main/java/com/example/service/Ping.java"))
+        self.file("build.gradle", (SERVICE_BUILD % "    runtimeOnly files('libs/spring-webmvc-0.0.1.jar')\n").replace(
+            "spring-boot-starter-web'", "spring-boot-starter'"))
+        self.commit("a look-alike jar, no Spring MVC")
+        r = self.probes(True, "-Pgauntlet.scope=all")
+        self.assertIn("gauntlet: :riskProbes skipped by the kit - no spring-webmvc on the runtime classpath", r.out)
+        # Spring MVC in main, none in the tests: the probe is due and cannot run - a failure that says why
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        self.file("build.gradle", (SERVICE_BUILD % "") + "configurations.testRuntimeClasspath { exclude group: "
+                                  "'org.springframework', module: 'spring-webmvc' }\n")
+        self.commit("Spring MVC in main only")
+        r = self.probes(False, "-Pgauntlet.scope=all")
+        self.assertNotIn("skipped by the kit", r.out)
+        self.assertIn("gauntlet: riskProbes: main has DispatcherServlet, the tests do not - let spring-webmvc reach "
+                      "them or, as the owner, risk.probes=off.", r.out)
+
+    def test_5_2_2_r6_dispatcher_servlet_as_the_jvm_finds_it_and_after_what_builds_the_classpath(self):
+        # contract 16.5 (Astra-3 29, 30 on PR #39): DispatcherServlet under META-INF/versions/17 of a multi-release jar,
+        # in a jar named by the Class-Path of a manifest, in a jar a task of the build makes - 53643aa read the root of
+        # the archives on disk before that task ran, and skipped the probe ("no spring-webmvc on the runtime classpath")
+        self.service(jdbc=False)
+        self.file("src/main/java/com/example/service/Ping.java", PING)
+        mvc = "def mvc = configurations.runtimeClasspath.find { it.name ==~ /spring-webmvc-[0-9].*\\.jar/ }\n"
+        without = ("sourceSets.main.runtimeClasspath = sourceSets.main.runtimeClasspath.filter "
+                   "{ !(it.name ==~ /spring-webmvc-[0-9].*\\.jar/) } + ")
+        servlet = "org/springframework/web/servlet/DispatcherServlet.class"
+        for what, build in (
+                ("a multi-release jar", mvc +
+                 "ant.jar(destfile: file('mr-webmvc.jar'), manifest: file('mr.mf')) {\n"
+                 f"    zipfileset(src: mvc, excludes: 'META-INF/MANIFEST.MF,{servlet}')\n"
+                 f"    zipfileset(src: mvc, includes: '{servlet}', prefix: 'META-INF/versions/17')\n"
+                 "}\n" + without + "files('mr-webmvc.jar')\n"),
+                ("the Class-Path of a manifest", mvc +
+                 "copy { from mvc; into projectDir; rename { 'mvc.jar' } }\n"
+                 "ant.jar(destfile: file('cp-webmvc.jar'), manifest: file('cp.mf'), whenmanifestonly: 'create')\n"
+                 + without + "files('cp-webmvc.jar')\n"),
+                ("a jar a task makes", mvc +
+                 "def repack = tasks.register('repack', Copy) { from mvc; into layout.buildDirectory.dir('runtime-mvc') }\n"
+                 + without + "files(layout.buildDirectory.file(\"runtime-mvc/${mvc.name}\")).builtBy(repack)\n")):
+            with self.subTest(what):
+                shutil.rmtree(os.path.join(self.lab, "build"), ignore_errors=True)
+                self.file("mr.mf", "Manifest-Version: 1.0\nMulti-Release: true\n")
+                self.file("cp.mf", "Manifest-Version: 1.0\nClass-Path: mvc.jar\n")
+                self.file("build.gradle", (SERVICE_BUILD % "") + build)
+                self.file(".gitignore", "build/\n.gradle/\n*.jar\n")
+                self.commit(what)
+                for _ in range(2):              # a clean build, then once more
+                    r = self.probes(True, "-Pgauntlet.scope=all")
+                    self.assertNotIn("skipped by the kit", r.out)
+                    self.assertRegex(r.out, r"riskProbes: OK - 1 endpoint\(s\)")
 
     def test_an_entry_of_the_baseline_names_the_controller_of_the_handler_probe(self):
         # contract 19.1: one entry per controller closes the three exceptions of its probe - the debt of two controllers
@@ -1527,6 +1834,27 @@ class GoneController {
         self.assertNotIn("risk-infra-errors\thandler\tcom.example.service.gone.GoneController\n", pruned)
 
 
+PLAIN_SERVICE = """package com.example.service;
+
+public class Plans {
+    public int count() {
+        return 0;
+    }
+}
+"""
+BROKEN_PATH = "src/main/java/com/example/service/Broken.java"
+BROKEN = """package com.example.service;
+
+import org.springframework.stereotype.Component;
+
+@Component
+class Broken {
+    Broken() {
+        throw new IllegalStateException("the application needs a database here");
+    }
+}
+"""
+PROBE_RAN = r"riskProbes: OK - 0 endpoint\(s\), 0 request\(s\)"
 PING = """package com.example.service;
 
 import org.springframework.web.bind.annotation.GetMapping;

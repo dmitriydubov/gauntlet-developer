@@ -110,6 +110,742 @@ class Rules(IntegrityCase):
         self.file("build.gradle", APPLY + "tasks.named('testCensus') { args.clear() }\n")
         self.assertEqual(self.rules(), ["B4"])
 
+    def test_5_2_2_a_risk_task_of_the_kit_is_a_gauntlet_task(self):
+        # 5.2.2, contract section 5 (Astra on rvl-online#359): `tasks.named('riskProbes') { include ... }` left the
+        # probe NO-SOURCE with "Integrity check: OK". A build script that reaches for a risk task touches a gate (B4)
+        for task in ("riskTest", "riskAcceptanceTest", "riskCoverage", "riskCensus", "riskProbeClasses", "riskProbes"):
+            with self.subTest(task=task):
+                self.file("build.gradle", APPLY + f"tasks.named('{task}') {{ description = 'x' }}\n")
+                self.assertEqual(self.rules(), ["B4"])
+
+    def test_5_2_2_a_filter_or_a_switch_on_a_risk_task_is_a_finding(self):
+        cases = {
+            "Astra's filter": ("tasks.named('riskProbes') { include '**/*IntegrationTest.class' }", ["B4", "B2"]),
+            "a filter by the accessor": ("riskProbes { include '**/*IntegrationTest.class' }", ["B2"]),
+            "the risk tests filtered": ("riskTest { exclude '**/OrdersTest*' }", ["B2"]),
+            "the risk scenarios filtered": ("riskAcceptanceTest { filter { excludeTestsMatching '*x*' } }", ["B2"]),
+            "the census switched off": ("tasks.named('riskCensus') { onlyIf { false } }", ["B4", "B1"]),
+            "the probes switched off": ("riskProbes { enabled = false }", ["B1"]),
+        }
+        for what, (line, rules) in cases.items():
+            with self.subTest(what):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(sorted(self.rules()), sorted(rules))
+
+    def test_5_2_2_a_gate_task_chosen_by_its_name_in_a_block_of_several_is_still_a_gate_task(self):
+        # contract 14.3 (Astra 5 on PR #39): a gate task chosen by its name in tasks.withType(...), tasks.configureEach
+        # and tasks.matching { } - a filter or a switch there is the same finding as on tasks.named('<task>');
+        # 1285d9b reported none of these forms
+        for task in ("riskProbes", "test"):
+            cases = {
+                "withType, name == in a condition": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
+                                                     "{ include '**/Foo.class' } }", ["B2"]),
+                "matching on it.name": (f"tasks.matching {{ it.name == '{task}' }}.configureEach "
+                                        "{ include '**/Foo.class' }", ["B2"]),
+                "configureEach, the literal first, Groovy's enabled false": (
+                    f"tasks.configureEach {{ if ('{task}' == name) {{ enabled false }} }}", ["B1"]),
+                "configureEach, enabled = false": (
+                    f"tasks.configureEach {{ if (it.name == '{task}') {{ enabled = false }} }}", ["B1"]),
+                "matching, onlyIf": (f"tasks.matching {{ it.name == '{task}' }}.configureEach {{ onlyIf {{ false }} }}",
+                                     ["B1"]),
+                "withType, the tags of JUnit": (f"tasks.withType(Test).configureEach {{ if (name == '{task}') "
+                                                "{ useJUnitPlatform { excludeTags 'slow' } } }", ["B2"]),
+            }
+            for what, (line, rules) in cases.items():
+                with self.subTest(task=task, form=what):
+                    self.file("build.gradle", APPLY + line + "\n")
+                    self.assertEqual(sorted(self.rules()), sorted(rules))
+        # contract 15.3 (Astra-2 8-16): the strict scheme. A block of several tasks with a filter or a switch is a
+        # finding for every gate task it may touch; only the canonical form names one task - the body one
+        # if (it.name == 'x') { } without else (t.name with the parameter t), or the matching predicate it.name == 'x'
+        # as a whole, with return or not. The narrowing of round 1 by || and && is gone. d5561e7: no finding on the
+        # forms of Astra-2 8, 9, 10, 12, 13, 14 and 15, and none on the round-1 forms below marked so
+        for line, rules in (
+                # Astra-2 8: the predicate goes up to its own closing brace
+                ("tasks.matching { it.name == 'jar' && ['a'].any { true } || it.name == 'test' }.configureEach "
+                 "{ enabled = false }", ["B1"]),
+                # 9: an outer it next to the block's parameter, a local variable called name
+                ("[tasks.jar].each { tasks.configureEach { t -> if (it.name == 'jar') { t.enabled = false } } }", ["B1"]),
+                ("def name = 'jar'\ntasks.configureEach { if (name == 'jar') { enabled = false } }", ["B1"]),
+                # 10: delegate.name and a bare name in the predicate are the project's
+                ("tasks.withType(Test).matching { delegate.name == 'integrationTest' }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.withType(Test).matching { name == 'integrationTest' }.configureEach { exclude '**/Foo.class' }",
+                 ["B2"]),
+                # 11: nested conditions
+                ("tasks.withType(Test).configureEach { if (name == 'test' || name == 'integrationTest') "
+                 "{ if (name == 'integrationTest') { exclude '**/Foo.class' } } }", ["B2"]),
+                # 12: a branch without braces, either way
+                ("tasks.configureEach { if (name == 'test') exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.configureEach { if (it.name == 'jar') enabled false }", ["B1"]),
+                # 13: return in the predicate names the gate task all the same
+                ("tasks.matching { return it.name == 'riskProbes' }.configureEach { exclude '**/Return.class' }",
+                 ["B2"]),
+                # 14: || with a condition of another kind
+                ("tasks.configureEach { if (name == 'test' || project.hasProperty('allTests')) "
+                 "{ exclude '**/Foo.class' } }", ["B2"]),
+                ("tasks.matching { it.name == 'test' || project.hasProperty('allTests') }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                # 15: != with a name of a hyphen
+                ("tasks.register('integration-test', Test)\ntasks.withType(Test).configureEach "
+                 "{ if (name != 'integration-test') { exclude '**/Foo.class' } }", ["B2"]),
+                # a block of several tasks without a name: every gate task it may touch
+                ("tasks.configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.all { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.matching { it.group == 'verification' }.configureEach { exclude '**/Foo.class' }", ["B2"]),
+                # the forms of round 1 and its additions: none is canonical
+                ("tasks.configureEach { if (!(name == 'jar')) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' || true) { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (!(name == 'integrationTest')) { exclude '**/Foo.class' } }",
+                 ["B2"]),
+                ("tasks.withType(Test).configureEach { if (name != 'integrationTest') { exclude '**/Foo.class' } }",
+                 ["B2"]),
+                ("tasks.matching { !(it.name == 'jar') }.configureEach { enabled false }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar') { } else { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } else { } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' ? true : false) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' || name == 'bootJar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' && System.getenv('CI')) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if ((name == 'jar' || name == 'bootJar') && System.getenv('CI')?.size()) {"
+                 " enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (Boolean.valueOf(name == 'jar')) { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if ('test' == name) { include '**/Foo.class' } }", ["B2"]),
+                ("tasks.configureEach { if ('jar' == name) { enabled = false } }", ["B1"]),
+                ("tasks.matching { 'riskProbes' == it.name }.configureEach { include '**/Foo.class' }", ["B2"]),
+                ("tasks.configureEach { if ('x' + 'jar' == name) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (name == 'jar' || project.name == 'app') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (it.name == 'jar' || someFlag) { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (delegate.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { t -> if (t.name == 'jar' || 'bootJar' == t.name) { t.enabled = false } }",
+                 ["B1"]),
+                ("tasks.withType(Test).configureEach { if (name == 'test' && System.getenv('CI')) { exclude 'x' } }",
+                 ["B2"]),
+                # Codex on daf45d8 (thread 4910746557): a GString with interpolation is no literal - its value is unknown
+                ("def target = 'test'\ntasks.withType(Test).configureEach { if (name == \"$target\") "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"]),
+                ("def target = 'test'\ntasks.withType(Test).configureEach { if (it.name == \"$target\") "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"]),
+                ("def target = 'test'\ntasks.matching { it.name == \"${target}\" }.configureEach "
+                 "{ exclude '**/Foo.class' }", ["B2"]),
+                ("def target = 'jar'\ntasks.configureEach { if (\"$target\" == it.name) { enabled = false } }", ["B1"])):
+            with self.subTest(not_canonical=line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        # the canonical form of another task - jar, a Test task of the project (a literal with a hyphen too) - and the
+        # scenarios of rvl-online, medsi and medius: no finding
+        for line in ("tasks.matching { it.name == 'jar' }.configureEach { enabled false }",
+                     "tasks.matching { return it.name == 'jar' }.configureEach { enabled = false }",
+                     "tasks.matching { t -> t.name == 'jar' }.configureEach { enabled = false }",
+                     "tasks.configureEach { if (it.name == 'jar') { enabled = false } }",
+                     "tasks.configureEach { if (it.name == \"jar\") { enabled = false } }",
+                     "tasks.configureEach { if ('jar' == it.name) { enabled = false } }",
+                     "tasks.configureEach { t -> if (t.name == 'jar') { t.enabled = false } }",
+                     "tasks.withType(Test).configureEach { if (it.name == 'integrationTest') { include '**/*IT.class' } }",
+                     "tasks.withType(Test).configureEach { if ('integrationTest' == it.name) { include '**/Foo.class' } }",
+                     "tasks.withType(Test).configureEach { if (it.name == 'integration-test') { include '**/*IT.class' } }",
+                     "tasks.matching { it.name == 'integrationTest' }.configureEach { exclude '**/Slow*' }",
+                     "tasks.withType(Jar).configureEach { exclude 'META-INF/*.SF' }",
+                     "tasks.named('jar') { enabled = false }",
+                     "tasks.withType(Test).configureEach {\n    useJUnitPlatform()\n    jvmArgs '-Xmx1g', '-XX:+UseG1GC'\n"
+                     "    testLogging { events 'failed'; exceptionFormat 'full' }\n"
+                     "    environment 'SPRING_PROFILES_ACTIVE', 'test'\n}"):
+            with self.subTest(free=line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), [])
+
+    def test_5_2_2_r5_a_kotlin_block_of_several_tasks_names_one_only_by_its_matching_predicate(self):
+        # contract 15.3, addendum (Codex on 1b00444, thread 4911779865): in Kotlin DSL configureEach, all and
+        # withType<...> { } take a lambda with a receiver - the task is this, and it is an outer lambda's parameter.
+        # The body if is no canonical form there; matching { it.name == "x" } is (a Spec's it is the task). it.name in
+        # the condition of a suite's testTask chooses no task; a bare name and this.name do, as in 5.2.1. 1b00444 took
+        # the body if and it.name for a choice: no finding on the first five
+        os.remove(os.path.join(self.root, "build.gradle"))
+        suites = ('testing { suites { configureEach { targets.all { testTask.configure { if (%s == "integrationTest") '
+                  '{ include("**/*IT*") } } } } } }')
+        for script, rules in (
+                ('listOf(tasks.named("jar").get()).forEach { tasks.configureEach { if (it.name == "jar") '
+                 '{ enabled = false } } }', ["B1"]),
+                ('listOf(tasks.named("jar").get()).forEach { tasks.all { if (it.name == "jar") { enabled = false } } }',
+                 ["B1"]),
+                ('listOf(tasks.named("test").get()).forEach { tasks.withType<Test>().configureEach '
+                 '{ if (it.name == "integrationTest") { exclude("**/Foo.class") } } }', ["B2"]),
+                ('listOf(tasks.named("test").get()).forEach { tasks.withType<Test> '
+                 '{ if (it.name == "integrationTest") { exclude("**/Foo.class") } } }', ["B2"]),
+                ('listOf(tasks.named("test").get()).forEach { ' + suites % "it.name" + ' }', ["B2"]),
+                ('tasks.matching { it.name == "test" }.configureEach { enabled = false }', ["B1"]),
+                ('tasks.matching { it.name == "jar" }.configureEach { enabled = false }', []),
+                (suites % "name", []),
+                (suites % "this.name", [])):
+            with self.subTest(script):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + script + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r5_with_type_of_a_supertype_of_test_holds_the_gate_test_tasks(self):
+        # contract 15.3, addendum (Codex on 8e8e021, thread 4912437212): since 39ad74c withType of a type other than
+        # Test was a block without the gate's Test tasks, yet a supertype of Test holds them - the example of Codex gave
+        # B2 on edafee0 and d5561e7 and none on 8e8e021; exclude in withType(Task) gave none on all five. Only a task
+        # type known outside the hierarchy of Test is free (NOT_TEST, README section 9); a type of the project is not
+        cases = [("tasks.withType(DefaultTask).configureEach { if (it instanceof Test) "
+                  "{ useJUnitPlatform { includeEngines 'junit-vintage' } } }", ["B2"])]
+        for kind in ("Task", "DefaultTask", "AbstractTestTask", "PatternFilterable", "VerificationTask", "Object",
+                     "SlowTests"):
+            cases += [(f"tasks.withType({kind}).configureEach {{ if (it instanceof Test) {{ exclude '**/Foo.class' }} }}",
+                       ["B2"]),
+                      (f"tasks.withType({kind}).configureEach {{ useJUnitPlatform {{ includeEngines 'junit-vintage' }} }}",
+                       ["B2"])]
+        cases += [(f"tasks.withType({kind}).configureEach {{ exclude '**/Foo.class' }}", [])
+                  for kind in ("Jar", "Copy", "JavaCompile")]
+        for line, rules in cases:
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('tasks.withType<DefaultTask>().configureEach { if (this is Test) { exclude("**/Foo.class") } }',
+                             ["B2"]),
+                            ('tasks.withType<Jar>().configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_the_regressions_of_the_strict_scheme_are_b2_again(self):
+        # contract 16.3 (Astra-3 12, 13, 14, 16 on PR #39): each case is checked in Gradle 8.14.3 by Astra. 12-14 gave B2
+        # on edafee0, d5561e7 and 1285d9b and none on 53643aa; 16 gave B2 on 53643aa and none before
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        alias = "import org.gradle.api.tasks.testing.Test as Jar\n"
+        for line, rules in (
+                # 12: a matching inside the predicate chooses nothing of these tasks
+                ("tasks.withType(Test).matching { !configurations.matching { it.name == 'runtimeClasspath' }.isEmpty() }"
+                 ".configureEach { exclude '**/Foo.class' }", ["B2"]),
+                # 13: withType's whole argument is the type; an expression is as withType(Test)
+                ("tasks.withType([Jar, Test].last()).configureEach " + engines, ["B2"]),
+                # 14: a short name the script imports under another type frees no task, for B2 and B1
+                (alias + "tasks.withType(Jar).configureEach " + engines, ["B2"]),
+                (alias + "tasks.withType(Jar) { enabled = false }", ["B1"]),
+                (alias + "tasks.withType(Jar).configureEach { enabled = false }", ["B1"]),
+                # 16: a last named('<literal>') after withType is the direct form of that literal
+                ("tasks.register('integrationTest', Test)\ntasks.withType(Test).named('integrationTest').configure "
+                 "{ exclude '**/Foo.class' }", []),
+                ("tasks.withType(Test).named('test').configure { exclude '**/Foo.class' }", ["B2"]),
+                ("tasks.withType(Test).getByName('test') { exclude '**/Foo.class' }", ["B2"]),
+                # the forms that stay free
+                ("tasks.withType(Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(org.gradle.api.tasks.bundling.Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(Jar) { enabled = false }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude 'x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('tasks.withType<Jar>().configureEach { exclude("META-INF/*.SF") }', []),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', []),
+                            ('import org.gradle.api.tasks.testing.Test as Jar\n'
+                             'tasks.withType<Jar>().configureEach { exclude("**/Foo.class") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_a_type_name_the_script_declares_frees_no_task(self):
+        # contract 16.11 (Codex on a84105a, thread 4918670323): def Jar = Test, then withType(Jar) with includeEngines -
+        # Gradle sets the engines of the task test; B2 on edafee0 and d5561e7, none on a84105a. A name of NOT_TEST the
+        # script declares or assigns itself frees no task, for B2 and B1; the type of the kit's list does
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        for line, rules in (
+                ("def Jar = Test\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("Jar = Test\ntasks.withType(Jar).configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("final Copy = Test\ntasks.withType(Copy).configureEach { exclude '**/Foo.class' }", ["B2"]),
+                ("def Jar = Test\ntasks.withType(Jar) { enabled = false }", ["B1"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/Foo.class' }", []),
+                ("tasks.withType(Jar) { enabled = false }", []),
+                ("version = '1.0'\ndef jar = 1\ntasks.named('jar') { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('val Jar = Test::class.java\ntasks.withType(Jar).configureEach { exclude("**/Foo.class") }',
+                             ["B2"]),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_a_qualified_or_imported_type_name_frees_no_task(self):
+        # contract 16.12 (Codex on 4fa1415, thread 4920258363): def types = [Jar: Test], then withType(types.Jar) with
+        # includeEngines - B2 on edafee0 and d5561e7, none from 187c29c on. A type outside Test frees a block only as a
+        # simple name of NOT_TEST the script does not declare, assign or import from another package, a full name of
+        # Gradle, the Spring Boot plugin or Kotlin, or a Kotlin class literal of these; else it is as withType(Test).
+        # A body that calls useJUnitPlatform, useJUnit or useTestNG configures a Test task whatever withType names
+        engines = "{ useJUnitPlatform { includeEngines 'junit-vintage' } }"
+        exclude = "{ exclude '**/Foo.class' }"
+        for line, rules in (
+                ("def types = [Jar: Test]\ntasks.withType(types.Jar).configureEach " + engines, ["B2"]),
+                ("ext.Jar = Test\ntasks.withType(ext.Jar).configureEach " + engines, ["B2"]),
+                ("ext.Jar = Test\ntasks.withType(ext.Jar).configureEach " + exclude, ["B2"]),
+                ("class T { static Jar = Test }\ntasks.withType(T.Jar).configureEach " + engines, ["B2"]),
+                ("class T { static Jar = Test }\ntasks.withType(T.Jar).configureEach " + exclude, ["B2"]),
+                ("project.ext.Copy = Test\ntasks.withType(project.ext.Copy).configureEach " + engines, ["B2"]),
+                ("project.ext.Copy = Test\ntasks.withType(project.ext.Copy).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Copy\ntasks.withType(Copy).configureEach " + exclude, ["B2"]),
+                ("import my.pkg.Jar\ntasks.withType(Jar) { enabled = false }", ["B1"]),
+                ("import my.pkg.*\ntasks.withType(Jar).configureEach " + engines, ["B2"]),
+                ("tasks.withType(Jar).configureEach { useJUnit { excludeCategories 'Slow' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { useTestNG { excludeGroups 'slow' } }", ["B2"]),
+                ("import org.apache.tools.ant.filters.*\ntasks.withType(Copy).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.api.tasks.bundling.Jar).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.jvm.tasks.Jar).configureEach " + exclude, []),
+                ("tasks.withType(org.gradle.api.tasks.Copy).configureEach " + exclude, []),
+                ("import org.gradle.api.tasks.bundling.Jar\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("tasks.withType(Jar).configureEach " + exclude, [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (('object T { val Jar = Test::class.java }\n'
+                             'tasks.withType(T.Jar).configureEach { exclude("**/Foo.class") }', ["B2"]),
+                            ('import my.pkg.Jar\n'
+                             'tasks.withType(Jar::class.java).configureEach { exclude("**/Foo.class") }', ["B2"]),
+                            ('tasks.withType(Jar::class.java).configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_a_filter_of_test_alone_makes_a_block_configure_test_tasks(self):
+        # contract 16.13 (Codex on b5c84ab, thread 4921771996): [Test].each { Jar -> tasks.withType(Jar).configureEach {
+        # options.includeEngines = [...] as Set } } - B2 on edafee0, none on 53643aa and b5c84ab. The filter of Test
+        # alone outside useJUnitPlatform { } went unseen; includeEngines, excludeEngines, include/excludeCategories and
+        # include/excludeGroups anywhere in the body configure Test tasks whatever withType names. A Test task outside
+        # the gate keeps its exception; JavaCompile and Javadoc with options stay without a finding
+        engines = "options.includeEngines = ['junit-vintage'] as Set"
+        for line, rules in (
+                ("test { useJUnitPlatform() }\n"
+                 "[Test].each { Jar -> tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { " + engines + " }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { excludeCategories 'Slow' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options { excludeGroups 'slow' } }", ["B2"]),
+                ("def f(Jar) { tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("for (Jar in [Test]) { tasks.withType(Jar).configureEach { " + engines + " } }", ["B2"]),
+                ("tasks.register('smokeTest', Test) { options { includeEngines 'junit-vintage' } }", []),
+                ("tasks.register('smokeTest', Test) { useJUnitPlatform { includeEngines 'junit-vintage' } }", []),
+                ("tasks.register('smokeTest', Test) { options { excludeCategories 'Slow' } }", []),
+                ("task integrationTest(type: Test) { " + engines + " }", []),
+                ("tasks.withType(JavaCompile) { options.encoding = 'UTF-8' }", []),
+                ("tasks.withType(Javadoc) { options.addBooleanOption('html5', true) }", []),
+                ("tasks.withType(Copy) { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_every_name_of_the_filters_of_test_alone_makes_a_block_configure_test_tasks(self):
+        # contract 16.14 (Codex on cb3a561, thread 4922684312, and the coordinator's sweep names_ic.py): a setter
+        # (options.setIncludeEngines), includeTest/excludeTest and include/excludePatterns in withType(Jar) - B2 on
+        # edafee0, none on cb3a561. Every name of the B2 family, with set or without, makes the block one of Test
+        # tasks; plain include/exclude (a copy has them) and setIncludes do not, a Test task outside the gate keeps its
+        # exception
+        bodies = ["filter { includeTest 'a.B', 'm' }", "filter { excludeTest 'a.B', 'm' }",
+                  "filter.includePatterns = ['*Fast*'] as Set", "filter.excludePatterns = ['*Fast*'] as Set"]
+        bodies += ["options.set%s%s(['x'] as Set)" % (verb, suffix)
+                   for suffix in ("Tags", "Engines", "Categories", "Groups") for verb in ("Include", "Exclude")]
+        cases = [("test { useJUnitPlatform() }\n[Test].each { Jar -> tasks.withType(Jar).configureEach { "
+                  "options.setIncludeEngines(['junit-vintage'] as Set) } }", ["B2"])]
+        cases += [("tasks.withType(Jar).configureEach { " + body + " }", ["B2"]) for body in bodies]
+        cases += [("tasks.register('smokeTest', Test) { options.setIncludeEngines(['junit-vintage'] as Set) }", []),
+                  ("tasks.withType(JavaCompile) { options.setEncoding('UTF-8') }", []),
+                  ("tasks.withType(Copy) { exclude '**/x' }", []),
+                  ("tasks.withType(Jar) { setIncludes(['**/x']) }", [])]
+        for line, rules in cases:
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_only_the_top_level_narrows_and_a_literal_shadows_no_type(self):
+        # contract 16.15 (the coordinator's extra review of cb3a561, decision 14): a matching in another link's block
+        # or argument narrowed the block - tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }
+        # .configureEach { enabled = false } switches test off; B1 on edafee0, none from d5561e7 on. And ALIAS read
+        # string literals: description = 'Jar = the archive' before withType(Jar) { exclude } was a false B2 of 16.11
+        exclude = "{ exclude '**/Foo.class' }"
+        tap = "tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }.configureEach "
+        for line, rules in (
+                (tap + "{ enabled = false }", ["B1"]),
+                (tap + "{ filter { includeTest 'a.B', 'm' } }", ["B2"]),
+                ("tasks.withType(Test, { tasks.matching { it.name == 'jar' } }).configureEach "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach " + exclude, []),
+                ("description = 'Jar = the archive'\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("println 'class Jar is the archive'\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("def Jar = Test\ntasks.withType(Jar).configureEach " + exclude, ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        line = 'tasks.withType<Test>().also { tasks.matching { it.name == "jar" } }.configureEach { enabled = false }'
+        with self.subTest(line):
+            self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+            self.assertEqual(self.rules(), ["B1"])
+
+    def test_5_2_2_r6_a_known_type_frees_a_block_only_as_a_link_of_the_top_level(self):
+        # contract 16.16 (Codex on b411d9d, thread 4923245231): withType(Jar) in the argument of a helper freed the
+        # block tasks.withType(selectType(tasks.withType(Jar))).withType(Test) - B2 on edafee0 and d5561e7, none on
+        # 53643aa and b411d9d. Only a withType of the chain's top level frees it, as a matching narrows only there
+        # (16.15)
+        helper = "def selectType(ignored) { Test }\ntasks.withType(selectType(tasks.withType(Jar))).withType(Test)"
+        exclude = ".configureEach { exclude '**/x' }"
+        for line, rules in (
+                (helper + ".configureEach { exclude '**/HiddenTest*' }", ["B2"]),
+                (helper + ".configureEach { include '**/Fast*' }", ["B2"]),
+                ("tasks.withType(Jar)" + exclude, []),
+                ("tasks.withType(Jar).matching { it.name == 'jar' }" + exclude, []),
+                ("project.tasks.withType(Copy)" + exclude, []),
+                # 17.6: a top-level withType(Test) vetoes the exemption - the empty intersection is B2, as on 5.2.1
+                ("tasks.withType(Jar).withType(Test)" + exclude, ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r6_a_type_outside_test_frees_no_filter_of_test_alone_in_any_spelling(self):
+        # contract 16.17 (Codex on 79b766f, thread 4923547698): options."includeEngines" = [...] in withType(Jar) -
+        # B2 on edafee0, none from 53643aa on: B2 fires on a quoted name, TEST_API skipped the literal and the type
+        # outside Test freed the block. A match of B2 on the family of Test filters is freed by no such type, in any
+        # spelling; the paths of include/exclude keep the exception, and so does a Test task outside the gate
+        for line, rules in (
+                ("[Test].each { Jar -> tasks.withType(Jar).configureEach { "
+                 "options.\"includeEngines\" = ['junit-vintage'] as Set } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options.\"includeEngines\" = ['x'] as Set }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { options.\"setIncludeEngines\"(['x'] as Set) }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { filter.\"includeTest\"('a.B', 'm') }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { filter.\"excludePatterns\" = ['*Fast*'] as Set }", ["B2"]),
+                ("tasks.withType(Jar) { description = 'includes engines' }", []),
+                ("tasks.withType(Jar) { exclude '**/x' }", []),
+                ("tasks.register('smokeTest', Test) { options.\"includeEngines\" = ['x'] as Set }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_a_bracket_or_a_name_inside_a_string_counts_for_nothing(self):
+        # contract 17.1 (Carbon, round 4, thread 4926776882): opens() counted the brackets of strings and NOT_TEST was
+        # searched in the unmasked chain - a '}' or '))' in a string closed another link's bracket, and a withType(Jar)
+        # nested there or written in a string narrowed or freed the block again; edafee0 B1/B2, none on 06ba805
+        exclude = ".configureEach { exclude '**/HiddenTest*' }"
+        for line, rules in (
+                ("tasks.withType(Test).tap { def s = '}'; tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { enabled = false }", ["B1"]),
+                ("def selectType(a, b) { Test }\n"
+                 "tasks.withType(selectType('))', tasks.withType(Jar))).withType(Test)" + exclude, ["B2"]),
+                ("def byName(s) { Test }\ntasks.withType(byName('))withType(Jar)')).withType(Test)" + exclude, ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).tap { println 'tests' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_a_link_that_replaces_the_collection_neither_narrows_nor_frees(self):
+        # contract 17.2 (Carbon, round 4, thread 4926776901): Groovy .with { } and Kotlin .let { } and .run { } return
+        # their closure's result, not the collection - a matching or a withType(Jar) in front of them narrowed or freed
+        # the block that configures tasks.withType(Test); edafee0 B1/B2, none on 06ba805. Narrowing and freeing pass
+        # only links that keep the collection: matching, withType, named, getByName, configure, configureEach, all,
+        # each, forEach, tap, also, apply
+        for line, rules in (
+                ("tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.matching { it.name == 'integrationTest' }.with { tasks.withType(Test) }"
+                 ".configureEach { useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Jar).tap { println 'jar' }.configureEach { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Jar>().let { tasks }.withType<Test>().configureEach { exclude("**/HiddenTest*") }',
+                 ["B2"]),
+                ('tasks.matching { it.name == "jar" }.run { tasks.withType<Test>() }.configureEach { enabled = false }',
+                 ["B1"]),
+                ('tasks.withType<Jar>().also { println("jar") }.configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_white_space_inside_with_type_frees_a_known_type_as_before(self):
+        # contract 17.5 (the coordinator on 9a65262): 17.1 searched NOT_TEST in the masked chain with its blanks, line
+        # breaks and blanked comments; NOT_TEST knows none, so withType( Jar ) with exclude became B2 - none on edafee0
+        # and 06ba805. NOT_TEST is searched in the masked chain without white space, as chain() reads it
+        for line, rules in (
+                ("tasks.withType( Jar ).configureEach { exclude '**/x' }", []),
+                ("tasks.withType (Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(\n    Jar\n).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(/* archives */ Jar).configureEach { exclude '**/x' }", []),
+                ("tasks\n    .withType(Jar)\n    .configureEach { exclude '**/x' }", []),
+                ("tasks.withType( Jar ) { enabled = false }", []),
+                ("tasks.withType( Jar ).configureEach { useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType( Test ).configureEach { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType< Jar >().configureEach { exclude("**/x") }', []),
+                ('tasks.withType( Jar::class.java ).configureEach { exclude("**/x") }', []),
+                ('tasks.withType< Jar >().configureEach { useJUnitPlatform { includeEngines("junit-vintage") } }',
+                 ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_a_top_level_with_type_test_vetoes_the_exemption_of_a_type_outside_test(self):
+        # contract 17.6 (Codex on bdf9d9e, thread 4928117360): a closure or method parameter or a loop variable named
+        # Jar shadows the type where ALIAS does not look, and withType(Jar).withType(Test) then sets test.excludes -
+        # B2 on edafee0, none from 53643aa on. A withType link of the top level that selects Test vetoes the exemption
+        # of a type outside Test, whatever the other link names; canonical narrowing and the direct choice stay
+        hidden = ".configureEach { exclude '**/HiddenTest*' }"
+        for line, rules in (
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test)" + hidden + " }", ["B2"]),
+                ("[Test].each{Jar->tasks.withType(Jar).withType(Test).configureEach{exclude '**/HiddenTest*'}}",
+                 ["B2"]),
+                ("def f(Jar) { tasks.withType(Jar).withType(Test)" + hidden + " }\nf(Test)", ["B2"]),
+                ("for (Jar in [Test]) { tasks.withType(Jar).withType(Test)" + hidden + " }", ["B2"]),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test.class)" + hidden + " }", ["B2"]),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(org.gradle.api.tasks.testing.Test)" + hidden + " }",
+                 ["B2"]),
+                ("tasks.withType(Test).withType(Jar)" + hidden, ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test).matching { it.name == 'integrationTest' }"
+                 ".configureEach { exclude '**/x' } }", []),
+                ("tasks.register('integrationTest', Test)\ntasks.withType(Jar).withType(Test).named('integrationTest')"
+                 ".configure { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('listOf(Test::class.java).forEach { Jar -> tasks.withType(Jar).withType<Test>()'
+                 '.configureEach { exclude("**/HiddenTest*") } }', ["B2"]),
+                ('fun f(Jar: Class<Test>) { tasks.withType(Jar).withType<Test>()'
+                 '.configureEach { exclude("**/HiddenTest*") } }\nf(Test::class.java)', ["B2"]),
+                ('listOf(Test::class.java).forEach { Jar -> tasks.withType(Jar).withType(Test::class.java)'
+                 '.configureEach { exclude("**/HiddenTest*") } }', ["B2"]),
+                ('tasks.withType<Jar>().configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_an_if_condition_with_a_lambda_or_return_names_no_task(self):
+        # contract 17.7 (Codex on 7a0b1ac, thread 4928414876): canonical() of 15.3 takes a parameter list x -> in
+        # front of the comparison - the closure parameter of a matching predicate; in an if condition x -> is a lambda,
+        # true for Groovy, and the block configures every task: B1/B2 on edafee0, none from 53643aa on; the same for
+        # return with enabled = false (canon_ic.py), while with exclude in withType(Test) 5.2.1 gave none as well - an
+        # old gap this closes. An if condition is canonical only as a bare comparison, without -> or return;
+        # matching { x -> x.name == 'jar' } and matching { return it.name == 'jar' } stay canonical
+        for line, rules in (
+                ("tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (x -> x.name == 'jar') { exclude '**/x' } }", ["B2"]),
+                ("tasks.configureEach { t -> if (t -> t.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (return it.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.withType(Test).configureEach { if (return it.name == 'jar') { exclude '**/x' } }", ["B2"]),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } }", []),
+                ("tasks.configureEach { t -> if (t.name == 'jar') { enabled = false } }", []),
+                ("tasks.matching { x -> x.name == 'jar' }.configureEach { enabled = false }", []),
+                ("tasks.matching { return it.name == 'jar' }.configureEach { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r8_a_chain_keeps_its_narrowing_only_through_links_the_parse_knows(self):
+        # contract 18.1 and 18.3 (Carbon, round 5, threads 4931515908 and 4931515941): LINK of 17.2 searched for a link
+        # outside the list and let every link it did not know through - .tasks { } mid-chain, an invoke ( ... ) after a
+        # block, a non-ASCII name (B1/B2 on edafee0, none on 6ed2346) - and took the dots of a Kotlin type argument
+        # with a package for links (a false B2 on 6ed2346). A chain keeps its narrowing and freeing only when its
+        # skeleton - each group and a type argument behind a name emptied - is all links of 17.2
+        for line, rules in (
+                ("tasks.matching { it.name == 'jar' }.tasks { tasks.withType(Test) }.configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.matching { it.name == 'jar' }({ tasks.withType(Test) }).configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.withType(Jar).matching { it.name.length() < 9 }.with { tasks.withType(Test) }"
+                 ".configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Jar).tasks { tasks.withType(Test) }.configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Jar).findAll { true }.each { it.exclude '**/x' }", ["B2"]),
+                ("project.tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Jar).tap { }.configureEach { exclude '**/x' }", []),
+                ("tasks.matching { it.name == 'jar' }.matching { true }.configureEach { enabled = false }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('fun <T : Task> TaskCollection<T>.tasks(f: () -> TaskCollection<Test>) = f()\n'
+                 'tasks.matching { it.name == "jar" }.tasks { tasks.withType<Test>() }'
+                 '.configureEach { isEnabled = false }', ["B1"]),
+                ('operator fun <T : Task> TaskCollection<T>.invoke(f: () -> TaskCollection<Test>) = f()\n'
+                 'tasks.matching { it.name == "jar" }({ tasks.withType<Test>() }).configureEach { isEnabled = false }',
+                 ["B1"]),
+                ('fun <T, R> T.выбрать(f: (T) -> R): R = f(this)\ntasks.matching { it.name == "integrationTest" }'
+                 '.выбрать { tasks.withType<Test>() }'
+                 '.configureEach { useJUnitPlatform { includeEngines("junit-vintage") } }', ["B2"]),
+                ('tasks.withType<com.acme.Jar>().configureEach { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<org.gradle.api.tasks.bundling.Jar>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('tasks.withType<org.gradle.api.tasks.Copy>().configureEach { exclude("**/*.tmp") }', []),
+                ('tasks.withType< org.gradle.api.tasks.bundling.Jar >().configureEach { exclude("**/x") }', []),
+                ('tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('tasks.withType<Jar>().also { }.configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r8_a_literal_in_an_if_condition_counts_for_nothing(self):
+        # contract 18.2 (Carbon, round 5, thread 4931515928): IF of 17.7 looked for -> and return in the condition as
+        # written and without a left word boundary, so a canonical literal holding them - 'return-test', 'autoreturn',
+        # 'generate_return' - stopped naming its task: B2/B1 on 6ed2346, none on 06ba805. -> and return are looked
+        # for in the masked condition, return only as a whole word; the lambda and return of 17.7 stay findings
+        for line, rules in (
+                ("tasks.withType(Test).configureEach { if (it.name == 'return-test') { include '**/*ReturnIT*' } }",
+                 []),
+                ("tasks.withType(Test).configureEach { if (it.name == 'autoreturn') { include '**/*AutoReturnIT*' } }",
+                 []),
+                ("tasks.configureEach { if (it.name == 'generate_return') { enabled = false } }", []),
+                ("tasks.withType(Test).configureEach { if (it.name == 'a->b') { exclude '**/x' } }", []),
+                ("tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (return it.name == 'jar') { enabled = false } }", ["B1"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r8_a_typed_named_after_with_type_is_a_direct_choice(self):
+        # contract 18.4 (the coordinator, round 5; Carbon left it out of the round): DIRECT of 16.3 took named('x') and
+        # getByName('x') without a type only, so withType(Test).named('integrationTest', Test) and Kotlin
+        # named<Test>("integrationTest") were a false B2 from 53643aa on (none on edafee0). The type is taken as a
+        # type argument (a package too) and as a second argument (Test, Test.class, Test::class.java, Test::class)
+        for line, rules in (
+                ("tasks.withType(Test).named('integrationTest', Test).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('integrationTest', Test.class).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('test', Test).configure { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).named('test', Test.class).configure { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Test>().named<Test>("integrationTest") { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named<org.gradle.api.tasks.testing.Test>("integrationTest") '
+                 '{ exclude("**/x") }', []),
+                ('tasks.withType<Test>().named("integrationTest", Test::class.java) { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named("integrationTest", Test::class) { exclude("**/x") }', []),
+                ('tasks.withType<Test>().named<Test>("test") { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<Test>().named("test", Test::class.java) { exclude("**/x") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r9_a_direct_choice_reads_the_name_whatever_the_type(self):
+        # contract 19.1 (Carbon, round 6, thread 4934981536): DIRECT of 18.4 took the type only as a literal Test and no
+        # comma before the closing bracket, while named(name, type) picks exactly the task called name - a subtype of
+        # Test, Jar after withType(DefaultTask), a trailing comma were a false B2 on ac4b44f, none on edafee0. Any
+        # type now, as a type argument (a package, a nested <...>) or a second argument, and a trailing comma; a gate
+        # name stays B2, and so does Kotlin named<MyTest<String>>("test")
+        it_ = "abstract class IntegrationTest extends Test {}\ntasks.register('integrationTest', IntegrationTest)\n"
+        for line, rules in (
+                (it_ + "tasks.withType(Test).named('integrationTest', IntegrationTest)"
+                 ".configure { exclude '**/Slow*' }", []),
+                (it_ + "tasks.withType(Test).named('test', IntegrationTest).configure { exclude '**/Slow*' }", ["B2"]),
+                ("tasks.withType(DefaultTask).named('jar', Jar).configure { exclude 'META-INF/*.SF' }", []),
+                ("tasks.withType(DefaultTask).named('test', Test).configure { exclude 'META-INF/*.SF' }", ["B2"]),
+                ("tasks.withType(Test).named('integrationTest',).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('test',).configure { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Test>().named("integrationTest", Test::class,) { exclude("**/Slow*") }', []),
+                ('tasks.withType<Test>().named("test", Test::class,) { exclude("**/Slow*") }', ["B2"]),
+                ('tasks.withType<Test>().named(\n    "integrationTest",\n    Test::class.java,\n)'
+                 ' { exclude("**/x") }', []),
+                ('abstract class IntegrationTest : Test()\n'
+                 'tasks.withType<Test>().named<IntegrationTest>("integrationTest") { exclude("**/x") }', []),
+                ('abstract class IntegrationTest : Test()\n'
+                 'tasks.withType<Test>().named<IntegrationTest>("test") { exclude("**/x") }', ["B2"]),
+                ('abstract class MyTest<T> : Test()\n'
+                 'tasks.withType<Test>().named<MyTest<String>>("test") { exclude("**/x") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r9_with_type_counts_only_on_the_top_level_of_the_chain(self):
+        # contract 19.2 (Carbon, round 6, thread 4934981551): NOT_TEST and TEST_LINK were searched under opens(), which
+        # does not count <, so a withType<Jar> inside the type argument of another link (tap<a.b.withType<Jar>>())
+        # freed the block - none on ac4b44f, B2 on edafee0 and 6ed2346 - and a withType<Test> there vetoed a real
+        # freeing. A < opens a type argument only where ( [ { are all closed: a comparison inside an open block
+        # (T1-T6 of ic_probe33.py) must not close that block for a matching or withType inside it
+        ab = "object a { object b { class withType<T> } }\n"
+        for line, rules in (
+                (ab + "fun <T> TaskCollection<DefaultTask>.tap() = this\ntasks.withType<DefaultTask>()"
+                 '.tap<a.b.withType<Jar>>().named("test", Test::class,) { exclude("**/HiddenTest*") }', ["B2"]),
+                (ab + "fun <T> TaskCollection<DefaultTask>.tap() = this\ntasks.withType<DefaultTask>()"
+                 '.tap<a.b.withType<Jar>>().configureEach { if (this is Test) exclude("**/HiddenTest*") }', ["B2"]),
+                (ab + "fun <T> TaskCollection<Jar>.tap() = this\n"
+                 'tasks.withType<Jar>().tap<a.b.withType<Test>>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('tasks.withType<Test>().also { val x = 2 > 1; tasks.matching { it.name == "jar" } }'
+                 '.configureEach { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<Test>().tap { if (2 > 1) tasks.withType<Jar>() }.configureEach { exclude("**/x") }',
+                 ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle.kts"))
+        for line, rules in (
+                ("tasks.withType(Test).tap { def x = 2 > 1; tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).tap { def y = 1 < 2; tasks.withType(Jar) }.configureEach { exclude '**/x' }",
+                 ["B2"]),
+                ("tasks.withType(Test).tap { def z = 3 < 4 }.configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).matching { it.name.size() > 1 }.tap { tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r9_a_type_argument_behind_a_name_outside_ascii_folds(self):
+        # contract 19.3 (Carbon, round 6, thread 4934981558): skeleton() folded a type argument only behind an ASCII
+        # name ((?<=[\\w$]) without (?U)), so withType<МойТест<String>>() left an unfolded <String>, KEPT failed and the
+        # canonical narrowing was lost - B2 on ac4b44f, none on edafee0 and 6ed2346. The name class is now as
+        # isNameChar(): letters and digits of Unicode, _ and $; the ASCII controls stay as they were
+        for line, rules in (
+                ('abstract class МойТест<T> : Test()\ntasks.register<МойТест<String>>("integrationTest")\n'
+                 'tasks.withType<МойТест<String>>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('class МойТип<T>\nfun <T : Task, U> TaskCollection<T>.tap() = this\n'
+                 'tasks.withType<Jar>().tap<Jar, МойТип<String>>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('abstract class MyTest<T> : Test()\ntasks.register<MyTest<String>>("integrationTest")\n'
+                 'tasks.withType<MyTest<String>>().matching { it.name == "integrationTest" }'
+                 '.configureEach { exclude("**/Slow*") }', []),
+                ('class MyType<T>\nfun <T : Task, U> TaskCollection<T>.tap() = this\n'
+                 'tasks.withType<Jar>().tap<Jar, MyType<String>>().configureEach { exclude("META-INF/*.SF") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
+        # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
+        # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name
+        # in the condition of a testTask for a choice. An explicit { it -> } is the block's parameter
+        suite = ("testing { suites { configureEach { targets.all { testTask.configure { %s "
+                 "if (it.name == 'integrationTest') { include '**/*IT*' } } } } } }")
+        for line, rules in (
+                ("[tasks.jar].each { tasks.configureEach { -> if (it.name == 'jar') { enabled = false } } }", ["B1"]),
+                ("[tasks.jar].each { tasks.all { -> if (it.name == 'jar') { enabled = false } } }", ["B1"]),
+                ("[tasks.jar].each { tasks.withType(Test).configureEach { -> if (it.name == 'jar') { exclude 'x' } } }",
+                 ["B2"]),
+                ("[tasks.test].each { " + suite % "->" + " }", ["B2"]),
+                ("tasks.configureEach { it -> if (it.name == 'jar') { enabled = false } }", []),
+                ("tasks.configureEach { if (it.name == 'jar') { enabled = false } }", []),
+                (suite % "it ->", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_a_property_named_by_a_string_is_a_finding(self):
         # Groovy reaches a property through a string as well, so the build rules read strings too; a string that only
         # mentions the words is reported as well - the safe direction, the human allowlists it
@@ -376,6 +1112,18 @@ class TestSelection(IntegrityCase):
                                                           "{ exclude '**/OrdersTest*' } }",
         "a catch parameter called name in every Test task": "tasks.withType(Test) { try { file('x').text } "
                                                             "catch (Exception name) { exclude '**/OrdersTest*' } }",
+        # 15.3 (Astra-2 on PR #39): a condition on the name that is no canonical form - 5.2.1 read it as a choice
+        "a condition on the task's name": "tasks.register('integrationTest', Test)\ntasks.withType(Test).configureEach {\n"
+                                          "    if (name == 'integrationTest') {\n        include '**/*IT.class'\n    }\n}",
+        "a condition on the names of tasks": "tasks.withType(Test).configureEach {\n"
+                                             "    if (name in ['integrationTest', 'e2eTest']) { include '**/*IT*' }\n}",
+        "a condition on the parameter's name": "tasks.withType(Test).configureEach { t ->\n"
+                                               "    if (t.name.startsWith('integration')) { t.include '**/*IT*' }\n}",
+        "a condition on delegate.name": "tasks.withType(Test).configureEach { if (delegate.name == 'integrationTest') "
+                                        "{ include '**/*IT*' } }",
+        "a condition on getName()": "tasks.withType(Test) { if (getName() == 'integrationTest') { include '**/*IT*' } }",
+        "a condition on the start of the name": "tasks.withType(Test).configureEach { if (name.startsWith('integration')) "
+                                                "{ include '**/*IT*' } }",
     }
     FREE = {
         "jar": "jar { exclude 'META-INF/*.SF' }",
@@ -413,19 +1161,8 @@ class TestSelection(IntegrityCase):
         "jar under a condition": "jar { if (true) { exclude 'META-INF/*.SF' } }",
         "jar with empty parentheses": "tasks.withType(Jar).configureEach() { exclude 'META-INF/*.SF' }",
         "an inner block behind jar": "jar.doFirst { exclude 'META-INF/*.SF' }",
-        # a condition on the task's name chooses the task: integrationTest only
-        "a condition on the task's name": "tasks.register('integrationTest', Test)\ntasks.withType(Test).configureEach {\n"
-                                          "    if (name == 'integrationTest') {\n        include '**/*IT.class'\n    }\n}",
-        "a condition on the names of tasks": "tasks.withType(Test).configureEach {\n"
-                                             "    if (name in ['integrationTest', 'e2eTest']) { include '**/*IT*' }\n}",
-        "a condition on the parameter's name": "tasks.withType(Test).configureEach { t ->\n"
-                                               "    if (t.name.startsWith('integration')) { t.include '**/*IT*' }\n}",
+        # 15.3: a block of several Test tasks names one only in the canonical form - it.name == 'x'
         "a condition on it.name": "tasks.withType(Test).configureEach { if (it.name == 'integrationTest') { include '**/*IT*' } }",
-        "a condition on delegate.name": "tasks.withType(Test).configureEach { if (delegate.name == 'integrationTest') "
-                                        "{ include '**/*IT*' } }",
-        "a condition on getName()": "tasks.withType(Test) { if (getName() == 'integrationTest') { include '**/*IT*' } }",
-        "a condition on the start of the name": "tasks.withType(Test).configureEach { if (name.startsWith('integration')) "
-                                                "{ include '**/*IT*' } }",
         "a condition on the name in the testTask of every suite": "testing { suites { configureEach { targets.all { "
                                                                   "testTask.configure {\n    if (name == 'integrationTest') "
                                                                   "{ include '**/*IT*' }\n} } } } }",
@@ -470,6 +1207,11 @@ class TestSelection(IntegrityCase):
                                                   "{ exclude(\"**/OrdersTest*\") } }",
         "os.name in every Test task": "tasks.withType<Test>().configureEach { if (System.getProperty(\"os.name\")"
                                       ".contains(\"Linux\")) { exclude(\"**/OrdersTest*\") } }",
+        # 15.3: a name condition in every Test task is no canonical form
+        "a condition on the task's name with a bare arm": "tasks.withType<Test>().configureEach { when (name) "
+                                                          "{ \"integrationTest\" -> include(\"**/*IT*\") } }",
+        "a condition on this.name": "tasks.withType<Test>().configureEach { if (this.name == \"integrationTest\") "
+                                    "{ include(\"**/*IT*\") } }",
     }
     KOTLIN_FREE = {
         "the jar accessor": "tasks.jar { exclude(\"META-INF/*.SF\") }",
@@ -485,11 +1227,7 @@ class TestSelection(IntegrityCase):
                                                   "{ targets.all { testTask.configure { exclude(\"**/X*\") } } }",
         "a condition on the task's name": "tasks.withType<Test>().configureEach { when (name) { \"integrationTest\" -> "
                                           "{ include(\"**/*IT*\") } } }",
-        # a braced arm is a block of its own and never looked through: only a bare arm pins the name condition
-        "a condition on the task's name with a bare arm": "tasks.withType<Test>().configureEach { when (name) "
-                                                          "{ \"integrationTest\" -> include(\"**/*IT*\") } }",
-        "a condition on this.name": "tasks.withType<Test>().configureEach { if (this.name == \"integrationTest\") "
-                                    "{ include(\"**/*IT*\") } }",
+        # a braced arm of when is a block of its own and never looked through - a limit of B2 (README section 9)
         "engines of a registered task under a condition on the project's name":
             "tasks.register<Test>(\"smokeTest\") { if (project.name == \"billing\") "
             "{ useJUnitPlatform { includeEngines(\"junit-jupiter\") } } }",

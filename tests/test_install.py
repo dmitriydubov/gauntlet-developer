@@ -242,6 +242,147 @@ class CodeOwners(InstallCase):
         paths = [rule[0] for rule in rules]
         self.assertEqual(sorted(paths), sorted(["/" + path for path in owned if path != ".git/"] + ["/docs/CODEOWNERS"]))
 
+    def test_5_2_2_the_project_s_paths_of_the_guard_go_into_codeowners_too(self):
+        # 5.2.2, contract section 8 (rollout: .gitlab-ci.yml in medsi-integration, two workflows in medius were written
+        # by hand): a path the owner added to HUMAN_OWNED of guard.py and the template lacks is added and named
+        def extend(p):
+            guard = p.path("gauntlet/hooks/guard.py")
+            kit.write(guard, kit.read(guard).replace('".github/workflows/gauntlet-kit.yml", ',
+                                                     '".github/workflows/gauntlet-kit.yml", ".gitlab-ci.yml", '
+                                                     '".github/workflows/worker-patch.yml", ', 1))
+        p = self.project()
+        extend(p)
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        owners = kit.read(p.path(".github/CODEOWNERS"))
+        self.assertTrue(owners.startswith(self.template().replace("@<owner>", "@octo-owner")), owners)
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", owners)
+        self.assertIn("\n/.github/workflows/worker-patch.yml @octo-owner\n", owners)
+        self.assertIn("CODEOWNERS: the project's paths of HUMAN_OWNED in gauntlet/hooks/guard.py - .gitlab-ci.yml, "
+                      ".github/workflows/worker-patch.yml", r.out)
+        # a re-run (the next kit with the same guard) finds the file current; an existing project file gets the paths in
+        # its .gauntlet.new, untouched
+        p.restore_sources()
+        extend(p)
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("kept   .github/CODEOWNERS (already current)", r.out)
+        q = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        extend(q)
+        kit.write(q.path("CODEOWNERS"), "* @team/backend\n")
+        r = self.install(q)
+        self.assertEqual(kit.read(q.path("CODEOWNERS")), "* @team/backend\n")
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", kit.read(q.path("CODEOWNERS.gauntlet.new")))
+
+    def test_5_2_2_r4_a_path_codeowners_cannot_hold_literally_is_named_not_dropped(self):
+        # contract 14.7 (Astra 10 on PR #39): "ci config.yml" went without a word and "ci*.yml" became a pattern that
+        # guards more than the path. GitHub's CODEOWNERS confirms no escape of a space, * or ? (its docs list the
+        # escape of a leading #, ! and [ ] as rules of gitignore that do not work), so such a path gets no line and
+        # the install names it; the other paths keep theirs - on a new file and in the .gauntlet.new of the owner's
+        def extend(p):
+            guard = p.path("gauntlet/hooks/guard.py")
+            kit.write(guard, kit.read(guard).replace('".github/workflows/gauntlet-kit.yml", ',
+                                                     '".github/workflows/gauntlet-kit.yml", "ci config.yml", '
+                                                     '"ci*.yml", ".gitlab-ci.yml", ', 1))
+        warning = ("  CODEOWNERS: no line for ci config.yml, ci*.yml of HUMAN_OWNED in gauntlet/hooks/guard.py - "
+                   "CODEOWNERS cannot hold them literally (a space, a control character, *, ?, [, ! or a leading #); "
+                   "guard them on GitHub by hand")
+        for where in ("a new file", "the owner's file"):
+            with self.subTest(where=where):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                extend(p)
+                if where == "the owner's file":
+                    kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn(warning, r.out)
+                written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", written)
+                self.assertNotIn("/ci config.yml", written)
+                self.assertNotIn("/ci*.yml", written)
+
+    def test_5_2_2_r5_codeowners_gets_its_lines_from_python_and_the_additions_of_human_owned_in_order(self):
+        # contract 15.7 (Astra-2 25 and 26 on PR #39): a path with a line break went through the shell line by line - its
+        # tail "+ci*.yml" became a line of its own (d5561e7); HUMAN_OWNED += (...) of the project went unread
+        def extend(p, text):
+            guard = p.path("gauntlet/hooks/guard.py")
+            source = kit.read(guard)
+            kit.write(guard, source.replace("\nPROPERTIES = ", "\n" + text + "PROPERTIES = ", 1))
+        cases = {
+            "a computed HUMAN_OWNED": (
+                'HUMAN_OWNED = HUMAN_OWNED[:3] + ("ci config\\n+ci*.yml",) + HUMAN_OWNED[3:]\n',
+                "  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:", None),
+            "the additions in order": (
+                'HUMAN_OWNED += (".gitlab-ci.yml", "ci config.yml", "ci*.yml")\nHUMAN_OWNED += ("ci\\n+ci*.yml",)\n',
+                "  CODEOWNERS: no line for ci config.yml, ci*.yml, ci\\n+ci*.yml of HUMAN_OWNED in "
+                "gauntlet/hooks/guard.py - CODEOWNERS cannot hold them literally", "\n/.gitlab-ci.yml @octo-owner\n"),
+            "an expression the install cannot read": (
+                'HUMAN_OWNED += tuple([".gitlab-ci.yml"])\n',
+                "  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:", None),
+        }
+        for what, (text, line, written_line) in cases.items():
+            for where in ("a new file", "the owner's file"):
+                with self.subTest(what=what, where=where):
+                    p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                    extend(p, text)
+                    if where == "the owner's file":
+                        kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                    r = self.install(p)
+                    self.assertEqual(r.code, 0, r)
+                    self.assertIn(line, r.out)
+                    written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                    self.assertNotIn("/ci*.yml", written)
+                    self.assertNotIn("+ci", written)
+                    if written_line:
+                        self.assertIn(written_line, written)
+
+    def test_5_2_2_r6_control_characters_annotated_and_nested_changes_of_human_owned(self):
+        # contract 16.7 (Astra-3 38, 39, 44 on PR #39): U+0080, U+0085 and U+009B (category Cc) got a line of CODEOWNERS,
+        # U+0085 split the warning; HUMAN_OWNED: tuple[...] = (...) and an addition under an if went unread without a
+        # word (53643aa: exit 0, no path, no warning). The warning names the line of guard.py
+        def extend(p, text, where="\nPROPERTIES = "):
+            guard = p.path("gauntlet/hooks/guard.py")
+            source = kit.read(guard)
+            kit.write(guard, source.replace(where, "\n" + text + where.lstrip("\n"), 1))
+            lines = kit.read(guard).splitlines()
+            return {n + 1 for n, line in enumerate(lines) if "HUMAN_OWNED" in line and line.lstrip().startswith(
+                ("HUMAN_OWNED +=", "HUMAN_OWNED:", "HUMAN_OWNED ="))}
+        controls = ("ci\x80.yml", "ci\x85.yml", "ci\x9b.yml", "ci\x1b.yml", "ci\x7f.yml")
+        source = "HUMAN_OWNED += (" + ", ".join('"' + c.encode("unicode_escape").decode() + '"' for c in controls) + ")\n"
+        for where in ("a new file", "the owner's file"):
+            with self.subTest(controls=where):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                extend(p, source)
+                if where == "the owner's file":
+                    kit.write(p.path("CODEOWNERS"), "* @team/backend\n")
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                written = kit.read(p.path(".github/CODEOWNERS" if where == "a new file" else "CODEOWNERS.gauntlet.new"))
+                self.assertNotIn("/ci", written)
+                self.assertIn("  CODEOWNERS: no line for ci\\x80.yml, ci\\x85.yml, ci\\x9b.yml, ci\\x1b.yml, "
+                              "ci\\x7f.yml of HUMAN_OWNED", r.out)
+                self.assertFalse(any(c in r.out for c in "\x80\x85\x9b\x1b\x7f"), repr(r.out))
+        # an annotated assignment is read; an addition under an if is named with its line
+        p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+        guard = p.path("gauntlet/hooks/guard.py")
+        kit.write(guard, kit.read(guard).replace('HUMAN_OWNED = ("gauntlet/", ',
+                                                 'HUMAN_OWNED: tuple[str, ...] = (".gitlab-ci.yml", "gauntlet/", ', 1))
+        r = self.install(p)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("\n/.gitlab-ci.yml @octo-owner\n", kit.read(p.path(".github/CODEOWNERS")))
+        for what, text, says in (
+                ("an addition under an if", 'if HUMAN_OWNED:\n    HUMAN_OWNED += (".gitlab-ci.yml",)\n',
+                 "changes below the top level - its paths are not read"),
+                ("a computed HUMAN_OWNED", 'HUMAN_OWNED = HUMAN_OWNED[:3] + ("ci.yml",) + HUMAN_OWNED[3:]\n',
+                 "is no literal tuple - its paths are not read")):
+            with self.subTest(what):
+                p = Project(tempfile.mkdtemp(dir=self.tmp.name))
+                line = max(extend(p, text))
+                r = self.install(p)
+                self.assertEqual(r.code, 0, r)
+                self.assertIn(f"  CODEOWNERS: HUMAN_OWNED at gauntlet/hooks/guard.py:{line} {says}", r.out)
+                self.assertNotIn(".gitlab-ci.yml", kit.read(p.path(".github/CODEOWNERS")))
+
     def test_without_a_codeowners_file_the_install_creates_the_one_of_github(self):
         p = self.project()
         r = self.install(p)
@@ -438,6 +579,40 @@ class KitUpdate(InstallCase):
                 p = os.path.join(d, n)
                 found[os.path.relpath(p, self.root)] = (kit.read(p, encoding="latin-1"), os.stat(p).st_mode)
         return found
+
+    def test_5_2_2_stage_names_the_project_files_that_refer_to_a_file_gone_from_the_kit(self):
+        # 5.2.2, contract section 8 (rollout from 4.x: module CLAUDE.md files, role-policy, the frozen vendor files
+        # still read gauntlet/CLAUDE.md, and agy loaded the root AGENTS.md of 4.x next to GEMINI.md): --stage names
+        # the project's files outside gauntlet/ that refer to a file of the old kit the new one no longer has
+        kit.write(self.path("orders/CLAUDE.md"), "# orders\n\n@../gauntlet/CLAUDE.md\n")
+        kit.write(self.path("AGENTS.md"), "Read gauntlet/CLAUDE.md before any change.\n")
+        kit.write(self.path("docs/notes.md"), "nothing of the kit here\n")
+        for args in (("init", "-q"), ("add", "-A"),
+                     ("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "4.22")):
+            self.assertEqual(kit.run(["git", *args], cwd=self.root).code, 0)
+        r = self.stage()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("  gauntlet/CLAUDE.md (renamed in the new kit)\n"
+                      "    referred to in AGENTS.md, orders/CLAUDE.md\n", r.out)
+        # the root CLAUDE.md is a file of the kit: install.sh rewrites its import line
+        self.assertNotIn("referred to in AGENTS.md, CLAUDE.md", r.out)
+        self.assertNotIn("docs/notes.md", r.out)
+
+    def test_5_2_2_r6_stage_names_the_references_to_every_file_the_new_kit_lacks(self):
+        # contract 16.7 (Astra-3 40 on PR #39): 53643aa looked for references only to the files of gauntlet/ the project
+        # still had - gauntlet/CLAUDE.md deleted already, a role of the old kit in .claude/ left in place: no line
+        kit.write(os.path.join(self.old, ".claude/agents/legacy.md"), "# a role of the old kit\n")
+        kit.write(self.path(".claude/agents/legacy.md"), "# a role of the old kit\n")
+        os.remove(self.path("gauntlet/CLAUDE.md"))
+        kit.write(self.path("orders/CLAUDE.md"), "# orders\n\n@../gauntlet/CLAUDE.md\nSee .claude/agents/legacy.md.\n")
+        for args in (("init", "-q"), ("add", "-A"),
+                     ("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "4.22")):
+            self.assertEqual(kit.run(["git", *args], cwd=self.root).code, 0)
+        r = self.stage()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Not in the new kit, still referred to:\n", r.out)
+        self.assertIn("  .claude/agents/legacy.md (left in place)\n    referred to in orders/CLAUDE.md\n", r.out)
+        self.assertIn("  gauntlet/CLAUDE.md (not in the project)\n    referred to in orders/CLAUDE.md\n", r.out)
 
     def test_the_update_keeps_what_the_project_made_its_own(self):
         update = self.update()

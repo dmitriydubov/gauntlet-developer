@@ -9,11 +9,22 @@ import tempfile
 import unittest
 
 import kit
-from test_risk_census import KEEP, NOW, PATH, SETTINGS, CensusCase, coverage
+from test_risk_census import KEEP, NOW, PATH, SETTINGS, CensusCase
 from test_risk_map import Repo, tool_constant
 
 BASELINE = "gauntlet/config/risk-baseline.txt"
 NOW_TEXT = "return Instant.now();"
+
+
+NO_APPLICATION = "no @SpringBootApplication class in src/main/java"
+
+
+def probe_skipped(build_dir, head, module="", run=None):
+    """What riskProbes of the same Gradle run leaves when the kit skips it over all the code (risks.gradle): 5.2.2,
+    --baseline takes the probe's part only from the run of the census."""
+    kit.write(os.path.join(build_dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt"),
+              f"# riskProbes scope=all head={head}{f' run={run}' if run else ''} module={module}\n"
+              f"# riskProbes skipped - {NO_APPLICATION}\n")
 
 
 class BaselineCase(CensusCase):
@@ -27,14 +38,24 @@ class BaselineCase(CensusCase):
         self.report = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "risk-census.md")
         self.debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "risk-debt.txt")
 
-    def census_all(self, base=None):
+    def census_all(self, base=None, run="run-1"):
+        """riskCensus as Gradle runs it: the id of its run (--run, 16.6: --baseline takes no debt without one)."""
         scope = ["--all"] if base is None else ["--base", base]
         r, _ = self.repo.map("--census", *scope, "--report", self.report, "--waivers", self.waivers,
-                             "--results", self.records, "--coverage", self.xml)
+                             "--results", self.records, "--coverage", self.coverage_dir, *(["--run", run] if run else []))
         return r
 
-    def baseline(self, *args):
+    def baseline(self, *args, probes=True):
+        """--baseline; with probes, riskProbes of the same run was skipped by the kit (the fixture has no application)
+        unless the case wrote its own report. The skip stands for that run only: it goes once --baseline read it, so
+        the case's next steps see the disk of 5.2.1 (no report of riskProbes)."""
+        report = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        skipped = probes and not os.path.exists(report)
+        if skipped:
+            probe_skipped(self.repo.dir, self.repo.git("rev-parse", "HEAD"), run="run-1")
         r, _ = self.repo.map("--baseline", *args)
+        if skipped:
+            os.remove(report)
         return r
 
     def prune(self, *args):
@@ -61,10 +82,8 @@ class TheCensusOverAllTheCode(BaselineCase):
                       f"{BASELINE}: python3 gauntlet/tools/risk_map.py --baseline after ./gradlew riskCensus riskProbes "
                       "-Pgauntlet.scope=all --continue (gauntlet/risks.md)", r.stdout)
         r = self.baseline()
-        self.assertEqual(r.stdout, "risk_map: warning - no build/gauntlet/risk/probe/report/risk-debt.txt: riskProbes "
-                                   "did not run over all the code at this HEAD (left out of the run or failed before the "
-                                   "probe) "
-                                   "- the list gets no entry of riskProbes\n"
+        self.assertEqual(r.stdout, f"risk_map: riskProbes skipped over all the code at this HEAD - {NO_APPLICATION}: "
+                                   "the list gets no entry of riskProbes\n"
                                    f"risk_map: baseline {BASELINE} - 3 entries: 3 triggers of riskCensus, 0 of riskProbes "
                                    f"(head {self.repo.git('rev-parse', 'HEAD')[:12]})\n")
         # class, path and the trigger's line with its blanks collapsed, separated by a tab - no line number
@@ -150,7 +169,7 @@ class TheCensusOverAllTheCode(BaselineCase):
             "    public Instant again() {\n        return Instant.now();\n    }\n\n", ""))
         self.repo.commit()
         self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
-        kit.write(self.xml, coverage({KEEP + 1: 2}))
+        self.covered({KEEP + 1: 2})
         r = self.census_all()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn(f"riskCensus: baseline {BASELINE} - 4 entries (4 triggers, 0 of riskProbes): 2 open triggers of "
@@ -188,7 +207,7 @@ class TheOwnerWritesTheList(BaselineCase):
         self.assertFalse(os.path.exists(self.debt))
         self.census_all()
         self.assertTrue(kit.read(self.debt).startswith(
-            f"# riskCensus scope=all head={self.repo.git('rev-parse', 'HEAD')} module=\n"))
+            f"# riskCensus scope=all head={self.repo.git('rev-parse', 'HEAD')} run=run-1 module=\n"))
         self.repo.commit("later")
         r = self.baseline()
         self.assertEqual(r.returncode, 2)
@@ -196,11 +215,133 @@ class TheOwnerWritesTheList(BaselineCase):
                                    r"\./gradlew riskCensus riskProbes -Pgauntlet\.scope=all --continue first")
         self.assertFalse(os.path.exists(os.path.join(self.repo.dir, BASELINE)))
 
+    def test_5_2_2_without_the_probe_of_the_same_run_the_list_is_refused_with_the_hint(self):
+        # 5.2.2, contract section 8 (rollout: without risk.probe.base the probe test of rvl-online and medsi failed
+        # before the probe; 5.2.1 warned, wrote no entry of riskProbes and exited 0)
+        self.census_all()
+        r = self.baseline(probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("build/gauntlet/risk/probe/report/risk-debt.txt: no report of riskProbes over all the code - "
+                      "read the output of riskProbes: \"riskProbes: the probe test failed before the probe\" - set "
+                      "risk.probe.base in gauntlet/config/risks.properties", r.stdout)
+        self.assertIn("risk.probes=off with risk.probes.reason=<why>", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.repo.dir, BASELINE)))
+
+    def test_5_2_2_a_probe_report_or_skip_of_another_gradle_run_is_refused(self):
+        # coordinator, edition 2: the kit's skip is written by riskProbes and removed when it starts - one left by an
+        # earlier run at the same HEAD (risk.probes=off taken back, then riskCensus alone) must not stand for this run
+        head = self.repo.git("rev-parse", "HEAD")
+        self.census_all()
+        census = kit.read(self.debt)
+        kit.write(self.debt, census.replace(f"head={head} run=run-1 module=", f"head={head} run=run-2 module=", 1))
+        probe_skipped(self.repo.dir, head, run="run-1")
+        r = self.baseline()
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("build/gauntlet/risk/probe/report/risk-debt.txt: of another Gradle run than the debt of riskCensus",
+                      r.stdout)
+        probe_skipped(self.repo.dir, head, run="run-2")
+        r = self.baseline()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(f"risk_map: riskProbes skipped over all the code at this HEAD - {NO_APPLICATION}", r.stdout)
+
+    def test_5_2_2_r4_the_probe_of_the_same_run_is_checked_with_debt_files_given_too(self):
+        # contract 14.6 (Astra 9 on PR #39): --debt switched the check off - the census's debt alone, or a skip of
+        # another run, wrote the list (1285d9b: exit 0, "3 triggers of riskCensus, 0 of riskProbes")
+        head = self.repo.git("rev-parse", "HEAD")
+        self.census_all()
+        r = self.baseline("--debt", self.debt, probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("no report of riskProbes over all the code - read the output of riskProbes", r.stdout)
+        census = kit.read(self.debt)
+        kit.write(self.debt, census.replace(f"head={head} run=run-1 module=", f"head={head} run=run-2 module=", 1))
+        skip = os.path.join(self.tmp.name, "probe-skip.txt")
+        for run, code in (("run-1", 2), ("run-2", 0)):
+            with self.subTest(run=run):
+                kit.write(skip, f"# riskProbes scope=all head={head} run={run} module=\n"
+                                f"# riskProbes skipped - no @SpringBootApplication class in src/main/java\n")
+                r = self.baseline("--debt", self.debt, "--debt", skip, probes=False)
+                self.assertEqual(r.returncode, code, r.stdout)
+                if code:
+                    self.assertIn("of another Gradle run than the debt of riskCensus", r.stdout)
+
+    def test_5_2_2_r5_the_probe_alone_writes_no_list(self):
+        # contract 15.6 (Astra-2 24 on PR #39): --debt with the probe's file only passed the check of one run and wrote a
+        # list without the debt of riskCensus - "0 entries", exit 0, the entries of the census gone (d5561e7)
+        head = self.repo.git("rev-parse", "HEAD")
+        self.census_all()
+        census = kit.read(self.debt)
+        kit.write(self.debt, census.replace(f"head={head} module=", f"head={head} run=run-1 module=", 1))
+        probe = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        kit.write(probe, f"# riskProbes scope=all head={head} run=run-1 module=\n"
+                         f"# riskProbes skipped - no spring-webmvc on the runtime classpath\n")
+        r = self.baseline(probes=False)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("triggers of riskCensus", r.stdout)
+        listed = kit.read(os.path.join(self.repo.dir, BASELINE))
+        r = self.baseline("--debt", probe, probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("--debt: no debt of riskCensus over all the code", r.stdout)
+        self.assertEqual(kit.read(os.path.join(self.repo.dir, BASELINE)), listed)
+
+    def test_5_2_2_r6_the_list_takes_the_census_of_one_gradle_run(self):
+        # contract 16.6 (Astra-3 35, 36 on PR #39): a skip of the probe where the census's debt goes, and the debt files
+        # of risk_map.py without --run - 53643aa wrote a list each time, exit 0: the owner's entries gone, the old format
+        # taken for one run
+        head = self.repo.git("rev-parse", "HEAD")
+        target = os.path.join(self.repo.dir, BASELINE)
+        listed = f"# the owner's list\nrisk-time\t{PATH}\t{NOW_TEXT}\n"
+        kit.write(target, listed)
+        report = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
+        skip = f"# riskProbes scope=all head={head} run=1 module=\n# riskProbes skipped - {NO_APPLICATION}\n"
+        for what, census, probe, code, line in (
+                ("35: a skip of the probe in place of the census", skip, None, 2,
+                 "build/gauntlet/risk/risk-debt.txt: no debt of riskCensus over all the code"),
+                ("35: the skip twice", skip, skip, 2, "build/gauntlet/risk/risk-debt.txt: no debt of riskCensus over all "
+                                                      "the code"),
+                ("36: no run= in either header", None, skip.replace(" run=1", ""), 2,
+                 "no Gradle run (run=) in its header - the list takes riskCensus and riskProbes of one Gradle run: "
+                 "./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue")):
+            with self.subTest(what):
+                for path in (self.debt, report):
+                    if os.path.exists(path):
+                        os.remove(path)
+                if census is None:
+                    self.census_all(run=None)
+                else:
+                    kit.write(self.debt, census)
+                if probe is not None:
+                    kit.write(report, probe)
+                r = self.baseline(probes=False)
+                self.assertEqual(r.returncode, code, r.stdout)
+                self.assertIn(line, r.stdout)
+                self.assertEqual(kit.read(target), listed)
+        # 36 with the files named; one Gradle run writes the list
+        self.census_all(run=None)
+        kit.write(report, skip.replace(" run=1", ""))
+        r = self.baseline("--debt", self.debt, "--debt", report, probes=False)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("no Gradle run (run=) in its header", r.stdout)
+        self.assertEqual(kit.read(target), listed)
+        self.census_all()
+        kit.write(report, skip.replace(" run=1", " run=run-1"))
+        r = self.baseline("--debt", self.debt, "--debt", report, probes=False)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_5_2_2_the_census_writes_the_id_of_its_gradle_run_into_the_debt(self):
+        head = self.repo.git("rev-parse", "HEAD")
+        r, _ = self.repo.map("--census", "--all", "--run", "run-7", "--report", self.report, "--waivers", self.waivers)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertTrue(kit.read(self.debt).startswith(f"# riskCensus scope=all head={head} run=run-7 module=\n"),
+                        kit.read(self.debt))
+        r, _ = self.repo.map("--run", "x", "--base", "HEAD")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("--run goes with --census", r.stdout)
+
     def test_the_owner_s_comments_stay_and_the_entries_are_sorted_by_class(self):
         kit.write(os.path.join(self.repo.dir, BASELINE), "# the owner's note\n\n# second line\nrisk-replay\tPOST\t/x\n")
         self.census_all()
         probe_debt = os.path.join(self.repo.dir, "build", "gauntlet", "risk", "probe", "report", "risk-debt.txt")
-        kit.write(probe_debt, f"# riskProbes scope=all head={self.repo.git('rev-parse', 'HEAD')} module=\n"
+        kit.write(probe_debt, f"# riskProbes scope=all head={self.repo.git('rev-parse', 'HEAD')} run=run-1 module=\n"
                               "risk-infra-errors\thandler\tcom.example.service.StampController\n"
                               "risk-storage\tPOST\t/api/stamps\n")
         r = self.baseline()
@@ -248,11 +389,13 @@ class TheOwnerWritesTheList(BaselineCase):
         repo.write(".gitignore", "build/\n")
         repo.java("Stamps", kit.read(os.path.join(self.repo.dir, PATH)).split("\n", 2)[2])
         repo.commit()
-        r, _ = repo.map("--census", "--all", "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
+        r, _ = repo.map("--census", "--all", "--run", "run-1",
+                        "--report", os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md"))
         self.assertEqual(r.returncode, 1, r.stdout)
         # the command the owner runs from the repository root names the module
         self.assertIn("baseline gauntlet/config/core/risk-baseline.txt: python3 gauntlet/tools/risk_map.py --baseline "
                       "--module core after ./gradlew riskCensus riskProbes -Pgauntlet.scope=all --continue", r.stdout)
+        probe_skipped(repo.dir, repo.git("rev-parse", "HEAD"), module="core", run="run-1")
         r, _ = repo.map("--baseline")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("risk_map: baseline gauntlet/config/core/risk-baseline.txt - 1 entries", r.stdout)
@@ -298,11 +441,13 @@ class TheOwnerWritesTheList(BaselineCase):
         baseline_file = os.path.join(mono.name, "gauntlet/config/core/risk-baseline.txt")
         head = repo.git("rev-parse", "HEAD")
 
-        r, _ = repo.map("--all", "--census", "--module", "./core", "--report", report, cwd=mono.name)
+        r, _ = repo.map("--all", "--census", "--module", "./core", "--run", "run-1", "--report", report, cwd=mono.name)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("risk-storage src/main/resources/schema.sql:1 VARCHAR(16)", r.stdout)
-        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} module=core\n"), kit.read(debt))
+        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} run=run-1 module=core\n"),
+                        kit.read(debt))
 
+        probe_skipped(repo.dir, head, module="core", run="run-1")
         r, _ = repo.map("--baseline", "--module", "./core", cwd=mono.name)
         self.assertEqual(r.returncode, 0, r.stdout)
         expected_entry = "risk-storage\tsrc/main/resources/schema.sql\tCREATE TABLE items (code VARCHAR(16));\n"
@@ -331,14 +476,16 @@ class TheOwnerWritesTheList(BaselineCase):
         baseline_file = os.path.join(mono.name, "gauntlet/config/Order Service/risk-baseline.txt")
         head = repo.git("rev-parse", "HEAD")
 
-        r, _ = repo.map("--all", "--census", "--module", "Order Service", "--report", report, cwd=mono.name)
+        r, _ = repo.map("--all", "--census", "--module", "Order Service", "--run", "run-1", "--report", report,
+                        cwd=mono.name)
         self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} module=Order Service\n"),
+        self.assertTrue(kit.read(debt).startswith(f"# riskCensus scope=all head={head} run=run-1 module=Order Service\n"),
                         kit.read(debt))
         m = re.search(r"(python3 gauntlet/tools/risk_map\.py --baseline [^\n]+) after", r.stdout)
         self.assertIsNotNone(m, r.stdout)
         self.assertEqual(m.group(1), "python3 gauntlet/tools/risk_map.py --baseline --module 'Order Service'")
         cmd_args = shlex.split(m.group(1))[2:]
+        probe_skipped(repo.dir, head, module="Order Service", run="run-1")
         r, _ = repo.map(*cmd_args, cwd=mono.name)
         self.assertEqual(r.returncode, 0, r.stdout)
         before = kit.read(baseline_file)
@@ -391,7 +538,7 @@ class TheOwnerPrunesTheList(BaselineCase):
             "    public Instant later() {\n        return Instant.now().plusSeconds(1);\n    }\n"))
         self.repo.commit("keep closed, TTL gone, later() new")
         self.ran("SUCCESSFUL\trisk-atomicity\tcom.example.app.StampsTest#keep\tkeep()")
-        kit.write(self.xml, coverage({KEEP + 1: 2}))
+        self.covered({KEEP + 1: 2})
         self.assertEqual(self.census_all().returncode, 1)
         lines = (self.line_of(keep), self.line_of(ttl))
         r = self.prune()
@@ -526,8 +673,10 @@ class TheOwnerPrunesTheList(BaselineCase):
                 repo.commit("schema under src module")
                 report = os.path.join(repo.dir, "build/gauntlet/risk/risk-census.md")
                 baseline_file = os.path.join(mono.name, "gauntlet/config", mod, "risk-baseline.txt")
-                r, _ = repo.map("--all", "--census", "--module", mod, "--report", report, cwd=mono.name)
+                r, _ = repo.map("--all", "--census", "--module", mod, "--run", "run-1", "--report", report,
+                                cwd=mono.name)
                 self.assertEqual(r.returncode, 1, r.stdout)
+                probe_skipped(repo.dir, repo.git("rev-parse", "HEAD"), module=mod, run="run-1")
                 r, _ = repo.map("--baseline", "--module", mod, cwd=mono.name)
                 self.assertEqual(r.returncode, 0, r.stdout)
                 expected_entry = "risk-storage\tsrc/main/resources/db/Test.sql\tCREATE TABLE items (code VARCHAR(16));\n"

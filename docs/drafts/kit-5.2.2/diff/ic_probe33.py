@@ -2,7 +2,7 @@
 Test or a trailing comma (1), withType inside the type argument of another link (2), a nested type argument behind
 a type name outside ASCII (3). Each case has a discriminating control on the same template. T1-T6: a comparison
 inside an open block before a matching or withType inside it; must stay B2 (counting < and > as brackets in opens()
-turns T1 into a false success).
+turns T1 into a false success). E: a link of the list the language lacks or the script declares itself (19.6).
 Usage: ic_probe33.py <worktree>. OK - no rule reported."""
 import os, sys, tempfile, shutil
 wt = sys.argv[1]
@@ -39,6 +39,13 @@ cases = [
  ("T4 tap { 3 < 4 } exclude", "build.gradle", H + "tasks.withType(Test).tap { def z = 3 < 4 }.configureEach { exclude '**/x' }"),
  ("T5 matching { n > 1 }.tap { tasks.matching jar }", "build.gradle", H + "tasks.withType(Test).matching { it.name.size() > 1 }.tap { tasks.matching { it.name == 'jar' } }.configureEach { exclude '**/x' }"),
  ("T6 kts tap { if (2 > 1) withType<Jar>() }", "build.gradle.kts", K + 'tasks.withType<Test>().tap { if (2 > 1) tasks.withType<Jar>() }.configureEach { exclude("**/x") }'),
+] + [(f"E kts own {n} -> all Test tasks", "build.gradle.kts", K + f"fun <T : Task> TaskCollection<T>.{n}(f: () -> TaskCollection<Test>) = f()\n"
+      + f'tasks.matching {{ it.name == "jar" }}.{n} {{ tasks.withType<Test>() }}.configureEach {{ isEnabled = false }}')
+     for n in ("tap", "each", "also", "apply")] + [
+ ("E ctl kts stdlib also { }", "build.gradle.kts", K + 'tasks.matching { it.name == "jar" }.also { }.configureEach { isEnabled = false }'),
+ ("E ctl groovy tap { }", "build.gradle", H + "tasks.matching { it.name == 'jar' }.tap { }.configureEach { enabled = false }"),
+ ("E ctl groovy each { }", "build.gradle", H + "tasks.matching { it.name == 'jar' }.each { }.configureEach { enabled = false }"),
+ ("E groovy also { } (no also in Groovy)", "build.gradle", H + "tasks.matching { it.name == 'jar' }.also { }.configureEach { enabled = false }"),
 ]
 for label, fname, text in cases:
     root = tempfile.mkdtemp()

@@ -543,8 +543,8 @@ class Rules(IntegrityCase):
         # contract 17.2 (Carbon, round 4, thread 4926776901): Groovy .with { } and Kotlin .let { } and .run { } return
         # their closure's result, not the collection - a matching or a withType(Jar) in front of them narrowed or freed
         # the block that configures tasks.withType(Test); edafee0 B1/B2, none on 06ba805. Narrowing and freeing pass
-        # only links that keep the collection: matching, withType, named, getByName, configureEach, all, each, forEach,
-        # tap, also, apply
+        # only links that keep the collection: matching, withType, named, getByName, configure, configureEach, all,
+        # each, forEach, tap, also, apply
         for line, rules in (
                 ("tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }",
                  ["B1"]),
@@ -563,6 +563,32 @@ class Rules(IntegrityCase):
                 ('tasks.matching { it.name == "jar" }.run { tasks.withType<Test>() }.configureEach { enabled = false }',
                  ["B1"]),
                 ('tasks.withType<Jar>().also { println("jar") }.configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_white_space_inside_with_type_frees_a_known_type_as_before(self):
+        # contract 17.5 (the coordinator on 9a65262): 17.1 searched NOT_TEST in the masked chain with its blanks, line
+        # breaks and blanked comments; NOT_TEST knows none, so withType( Jar ) with exclude became B2 - none on edafee0
+        # and 06ba805. NOT_TEST is searched in the masked chain without white space, as chain() reads it
+        for line, rules in (
+                ("tasks.withType( Jar ).configureEach { exclude '**/x' }", []),
+                ("tasks.withType (Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(\n    Jar\n).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(/* archives */ Jar).configureEach { exclude '**/x' }", []),
+                ("tasks\n    .withType(Jar)\n    .configureEach { exclude '**/x' }", []),
+                ("tasks.withType( Jar ) { enabled = false }", []),
+                ("tasks.withType( Jar ).configureEach { useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType( Test ).configureEach { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType< Jar >().configureEach { exclude("**/x") }', []),
+                ('tasks.withType( Jar::class.java ).configureEach { exclude("**/x") }', []),
+                ('tasks.withType< Jar >().configureEach { useJUnitPlatform { includeEngines("junit-vintage") } }',
+                 ["B2"])):
             with self.subTest(line):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)

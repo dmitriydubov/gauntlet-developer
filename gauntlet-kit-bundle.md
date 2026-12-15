@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84978 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84987 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47449 байт)
@@ -33749,7 +33749,7 @@ public class IntegrityCheck {
     static final Pattern OWN_SELECTION = Pattern.compile("(?:(?:it|this|delegate)\\.)?(?:filter|options)|it|this|delegate");
     /** A task by its accessor on the container: tasks.smokeTest. */
     static final Pattern TASKS_ACCESSOR = Pattern.compile("(?<![\\w$])tasks\\.([A-Za-z_$][\\w$]*)$");
-    /** A task the script declares: after the keyword (task smokeTest(type: Test)) or task('smokeTest', type: Test). */
+    /** A task the script declares: task smokeTest(type: Test) or task('smokeTest', type: Test). */
     static final Pattern TASK_KEYWORD = Pattern.compile("(?<![\\w$.])task\\s+$");
     static final Pattern DECLARED_CALL = Pattern.compile("(?<![\\w$.])task(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1[^()]*\\)$");
     /**
@@ -34233,7 +34233,7 @@ public class IntegrityCheck {
                     && WITH_CALL.matcher(code.substring(Math.max(0, open - 41), open - 1)).find();
         }
 
-        /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes'] = [...]. */
+        /** The offset behind the ']' that closes a subscript whose key ends at {@code k}: test['excludes']. */
         int behindBracket(int k) {
             k = skipBlanks(k); // a line break inside [ ] is no token: test['excludes'\n]
             return k < code.length() && code.charAt(k) == ']' && !literal.get(k) ? k + 1 : k;
@@ -34253,7 +34253,7 @@ public class IntegrityCheck {
                     || innerOfGateTest(chain, owner));
         }
 
-        /** True when the chain is an inner block behind a receiver that names a gate task: test.doFirst, tasks.test.filter. */
+        /** True when the chain is an inner block behind a receiver that names a gate task: test.doFirst. */
         boolean innerOfGateTest(String chain, int brace) {
             Matcher inner = TEST_INNER_OF.matcher(chain);
             return inner.matches() && namesGateTest(inner.group(1), LAST_ID) && !otherSuiteTask(inner.group(1), brace);
@@ -34356,8 +34356,9 @@ public class IntegrityCheck {
             Matcher how = CONFIGURER.matcher(chain);
             String head = how.find() ? chain.substring(0, how.start()) : chain;
             DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
-            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(bare)
-                    .results().anyMatch(t -> !opens(bare.substring(0, t.start())) && (t.group(1).isEmpty()
+            String flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
+            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
+                    .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
                     ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")));
             return new Chosen(owner, names.isEmpty() ? null : names, tests);
         }
@@ -34607,7 +34608,7 @@ public class IntegrityCheck {
             return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
         }
 
-        /** The block this brace opens, when the call chain in front of it names tasks that {@code names} accepts. */
+        /** The block this brace opens, when the chain in front of it names tasks that {@code names} accepts. */
         Block block(int brace, Predicate<String> names) {
             String chain = chain(chainStart(brace), brace);
             Matcher how = CONFIGURER.matcher(chain);
@@ -34673,7 +34674,7 @@ public class IntegrityCheck {
             return k;
         }
 
-        /** The bracket that the closing bracket at {@code close} matches: ( ), { } or the < > of type arguments; else -1. */
+        /** The bracket that the one at {@code close} closes: ( ), { } or the < > of type arguments; else -1. */
         int opening(int close) {
             int kind = close < 0 || literal.get(close) ? -1 : ")}>".indexOf(code.charAt(close));
             if (kind < 0) {
@@ -34853,7 +34854,7 @@ public class IntegrityCheck {
             }
         }
 
-        /** Code up to the end of the text or, in a string template, up to the brace that closes the template. */
+        /** Code up to the end of the text or, in a string template, to the brace that closes it. */
         void code(boolean template) {
             int depth = 0;
             while (i < s.length()) {

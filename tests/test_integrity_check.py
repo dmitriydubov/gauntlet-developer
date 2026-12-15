@@ -773,6 +773,40 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r9_with_type_counts_only_on_the_top_level_of_the_chain(self):
+        # contract 19.2 (Carbon, round 6, thread 4934981551): NOT_TEST and TEST_LINK were searched under opens(), which
+        # does not count <, so a withType<Jar> inside the type argument of another link (tap<a.b.withType<Jar>>())
+        # freed the block - none on ac4b44f, B2 on edafee0 and 6ed2346 - and a withType<Test> there vetoed a real
+        # freeing. A < opens a type argument only where ( [ { are all closed: a comparison inside an open block
+        # (T1-T6 of ic_probe33.py) must not close that block for a matching or withType inside it
+        ab = "object a { object b { class withType<T> } }\n"
+        for line, rules in (
+                (ab + "fun <T> TaskCollection<DefaultTask>.tap() = this\ntasks.withType<DefaultTask>()"
+                 '.tap<a.b.withType<Jar>>().named("test", Test::class,) { exclude("**/HiddenTest*") }', ["B2"]),
+                (ab + "fun <T> TaskCollection<DefaultTask>.tap() = this\ntasks.withType<DefaultTask>()"
+                 '.tap<a.b.withType<Jar>>().configureEach { if (this is Test) exclude("**/HiddenTest*") }', ["B2"]),
+                (ab + "fun <T> TaskCollection<Jar>.tap() = this\n"
+                 'tasks.withType<Jar>().tap<a.b.withType<Test>>().configureEach { exclude("META-INF/*.SF") }', []),
+                ('tasks.withType<Test>().also { val x = 2 > 1; tasks.matching { it.name == "jar" } }'
+                 '.configureEach { exclude("**/x") }', ["B2"]),
+                ('tasks.withType<Test>().tap { if (2 > 1) tasks.withType<Jar>() }.configureEach { exclude("**/x") }',
+                 ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle.kts"))
+        for line, rules in (
+                ("tasks.withType(Test).tap { def x = 2 > 1; tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).tap { def y = 1 < 2; tasks.withType(Jar) }.configureEach { exclude '**/x' }",
+                 ["B2"]),
+                ("tasks.withType(Test).tap { def z = 3 < 4 }.configureEach { exclude '**/x' }", ["B2"]),
+                ("tasks.withType(Test).matching { it.name.size() > 1 }.tap { tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

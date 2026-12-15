@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84713 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84937 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -34397,9 +34397,14 @@ public class IntegrityCheck {
             return s;
         }
 
-        /** 16.15, 16.16: a bracket left open: what follows is in another link. */
+        /** 16.15, 16.16, 19.2: a bracket left open - ( [ { or, outside them, the < of a type argument. */
         static boolean opens(String s) {
-            return s.replaceAll("[^({\\[]", "").length() != s.replaceAll("[^)}\\]]", "").length();
+            int depth = 0, angle = 0;
+            for (char c : s.toCharArray()) {
+                depth += "([{".indexOf(c) >= 0 ? 1 : ")]}".indexOf(c) >= 0 ? -1 : 0;
+                angle += depth != 0 ? 0 : c == '<' ? 1 : c == '>' ? -1 : 0;
+            }
+            return (depth | angle) != 0;
         }
 
         /** The '}' that closes the brace at {@code open}; a brace in a string is no brace. */

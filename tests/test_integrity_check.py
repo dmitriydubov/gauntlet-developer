@@ -497,7 +497,8 @@ class Rules(IntegrityCase):
                 ("tasks.withType(Jar)" + exclude, []),
                 ("tasks.withType(Jar).matching { it.name == 'jar' }" + exclude, []),
                 ("project.tasks.withType(Copy)" + exclude, []),
-                ("tasks.withType(Jar).withType(Test)" + exclude, [])):
+                # 17.6: a top-level withType(Test) vetoes the exemption - the empty intersection is B2, as on 5.2.1
+                ("tasks.withType(Jar).withType(Test)" + exclude, ["B2"])):
             with self.subTest(line):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
@@ -589,6 +590,43 @@ class Rules(IntegrityCase):
                 ('tasks.withType( Jar::class.java ).configureEach { exclude("**/x") }', []),
                 ('tasks.withType< Jar >().configureEach { useJUnitPlatform { includeEngines("junit-vintage") } }',
                  ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
+    def test_5_2_2_r7_a_top_level_with_type_test_vetoes_the_exemption_of_a_type_outside_test(self):
+        # contract 17.6 (Codex on bdf9d9e, thread 4928117360): a closure or method parameter or a loop variable named
+        # Jar shadows the type where ALIAS does not look, and withType(Jar).withType(Test) then sets test.excludes -
+        # B2 on edafee0, none from 53643aa on. A withType link of the top level that selects Test vetoes the exemption
+        # of a type outside Test, whatever the other link names; canonical narrowing and the direct choice stay
+        hidden = ".configureEach { exclude '**/HiddenTest*' }"
+        for line, rules in (
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test)" + hidden + " }", ["B2"]),
+                ("[Test].each{Jar->tasks.withType(Jar).withType(Test).configureEach{exclude '**/HiddenTest*'}}",
+                 ["B2"]),
+                ("def f(Jar) { tasks.withType(Jar).withType(Test)" + hidden + " }\nf(Test)", ["B2"]),
+                ("for (Jar in [Test]) { tasks.withType(Jar).withType(Test)" + hidden + " }", ["B2"]),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test.class)" + hidden + " }", ["B2"]),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(org.gradle.api.tasks.testing.Test)" + hidden + " }",
+                 ["B2"]),
+                ("tasks.withType(Test).withType(Jar)" + hidden, ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("[Test].each { Jar -> tasks.withType(Jar).withType(Test).matching { it.name == 'integrationTest' }"
+                 ".configureEach { exclude '**/x' } }", []),
+                ("tasks.register('integrationTest', Test)\ntasks.withType(Jar).withType(Test).named('integrationTest')"
+                 ".configure { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('listOf(Test::class.java).forEach { Jar -> tasks.withType(Jar).withType<Test>()'
+                 '.configureEach { exclude("**/HiddenTest*") } }', ["B2"]),
+                ('fun f(Jar: Class<Test>) { tasks.withType(Jar).withType<Test>()'
+                 '.configureEach { exclude("**/HiddenTest*") } }\nf(Test::class.java)', ["B2"]),
+                ('listOf(Test::class.java).forEach { Jar -> tasks.withType(Jar).withType(Test::class.java)'
+                 '.configureEach { exclude("**/HiddenTest*") } }', ["B2"]),
+                ('tasks.withType<Jar>().configureEach { exclude("**/x") }', [])):
             with self.subTest(line):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)

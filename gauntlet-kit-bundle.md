@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84987 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84989 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33697,6 +33697,9 @@ public class IntegrityCheck {
     static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
             + "|JacocoReport|AbstractArchiveTask)(?:>|(?:\\.class|::class(?:\\.java)?)?[,)])");
+    /** 17.6: withType(Test); on the top level it vetoes the exemption of NOT_TEST. */
+    static final Pattern TEST_LINK = Pattern.compile("(?<![\\w$])withType[<(](?:[\\w$]+\\.)*Test(?:>|(?:\\.class"
+            + "|::class(?:\\.java)?)?[,)])");
     static final String KNOWN = "org\\.(?:gradle|springframework\\.boot\\.gradle|jetbrains\\.kotlin\\.gradle)\\.";
     /** 16.3, 16.11, 16.12: a name the script imports as or from another package, declares or assigns. */
     static final Pattern ALIAS = Pattern.compile("(?m)(?:^\\s*import\\s+[\\w$.]+\\s+as\\s+|^\\s*import\\s+(?:static\\s+)?(?!"
@@ -33718,23 +33721,20 @@ public class IntegrityCheck {
     /** A loop variable or a catch parameter called name: for (name in [...]) declares a name, it tests none. */
     static final Pattern NAME_DECLARED = Pattern.compile("for\\s*\\(\\s*(?:[\\w$.<>\\[\\],?\\s]*\\s)?name\\s*(?::|in(?![\\w$]))"
             + "|catch\\s*\\(\\s*(?:[\\w$.|\\s]*\\s)?name\\s*\\)");
-    /**
-     * A name with its arguments: the suite in suites { x(JvmTestSuite) { } }, the task after the keyword in
-     * task x(type: Test) { }.
-     */
+    /** A name with its arguments: x in suites { x(JvmTestSuite) { } } and in task x(type: Test) { }. */
     static final Pattern DECLARED = Pattern.compile("^([A-Za-z_$][\\w$]*)(?:\\(.*\\))?$");
-    /** Kotlin's delegated task or suite, named by its val: val smokeTest by tasks.registering(Test::class). */
+    /** Kotlin's delegated task or suite, named by its val: val x by tasks.registering(Test::class). */
     static final Pattern DELEGATED = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)(?:registering|creating|getting|existing)"
             + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
     static final Pattern VAL_BY = Pattern.compile("(?<![\\w$])va[lr]\\s+([A-Za-z_$][\\w$]*)(?:\\s*:[^=\\n]*?)?\\s+by\\s*$");
-    /** The JVM test suites (testing { suites { } }) and a suite on the way: testing.suites.integrationTest. */
+    /** The JVM test suites (testing { suites { } }) and a suite on the way: testing.suites.x. */
     static final Pattern SUITES = Pattern.compile("(?:testing\\.)?suites");
     static final Pattern SUITE_PATH = Pattern.compile("(?<![\\w$])suites\\.(?:(?:named|getByName|findByName|getAt|register|create"
             + "|maybeCreate)(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1|([A-Za-z_$][\\w$]*)(?=[.{]|$))");
-    /** Kotlin's delegate of a suite, named by its val: val integrationTest by testing.suites.registering(...). */
+    /** Kotlin's delegate of a suite, named by its val: val x by testing.suites.registering(...). */
     static final Pattern SUITE_DELEGATE = Pattern.compile("(?<![\\w$])suites\\.(?:registering|creating|getting|existing)"
             + "(?:<[\\w$.]+>)?(?:\\([^()]*\\))?$");
-    /** A block in suites { } that names its suite: test { }, integrationTest(JvmTestSuite) { }. */
+    /** A block in suites { } that names its suite: test { }, x(JvmTestSuite) { }. */
     static final Pattern SUITE_BLOCK = Pattern.compile(
             "^([A-Za-z_$][\\w$]*)(?:\\((?:(?:[\\w$]+\\.)*JvmTestSuite(?:::class(?:\\.java)?|\\.class)?)?\\))?$");
     /**
@@ -33746,11 +33746,11 @@ public class IntegrityCheck {
     /** The test selection names B2 reported before 4.3: still a finding wherever they stand. */
     static final Pattern SELECTION_ANYWHERE = Pattern.compile(
             "(?:exclude|include)TestsMatching|(?:exclude|include)Tags|excludeEngines|failOnNoDiscoveredTests");
-    /** What a selection call may hang on and still configure its block's task: filter.includePatterns = [...]. */
+    /** What a selection call may hang on and still configure its block's task: filter.includePatterns. */
     static final Pattern OWN_SELECTION = Pattern.compile("(?:(?:it|this|delegate)\\.)?(?:filter|options)|it|this|delegate");
     /** A task by its accessor on the container: tasks.smokeTest. */
     static final Pattern TASKS_ACCESSOR = Pattern.compile("(?<![\\w$])tasks\\.([A-Za-z_$][\\w$]*)$");
-    /** A task the script declares: task smokeTest(type: Test) or task('smokeTest', type: Test). */
+    /** A task the script declares: task x(type: Test) or task('x', type: Test). */
     static final Pattern TASK_KEYWORD = Pattern.compile("(?<![\\w$.])task\\s+$");
     static final Pattern DECLARED_CALL = Pattern.compile("(?<![\\w$.])task(?:<[\\w$.]+>)?\\(([\"'])([^\"'$\\\\]*)\\1[^()]*\\)$");
     /**
@@ -33928,10 +33928,7 @@ public class IntegrityCheck {
         return scripts;
     }
 
-    /**
-     * Build scripts of the builds this one includes: they run inside this build too, so they are scanned with the
-     * same rules.
-     */
+    /** Build scripts of included builds: they run inside this build too, so the same rules scan them. */
     static List<Path> includedBuilds(Path root) throws IOException {
         List<Path> scripts = new ArrayList<>();
         Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
@@ -34061,7 +34058,7 @@ public class IntegrityCheck {
         }
     }
 
-    /** Build scripts, settings and the allowlist: no javac decides their charset, so a stray byte is not an error. */
+    /** Build scripts, settings and the allowlist: no javac decides their charset; a stray byte is no error. */
     static String read(Path file, Charset encoding) throws IOException {
         return new String(bytes(file), encoding);
     }
@@ -34147,7 +34144,7 @@ public class IntegrityCheck {
         /**
          * True when the exclude or include at {@code at} narrows the classes of a gate Test task: called bare in
          * a block that configures such tasks or on one (test.exclude, it.exclude there, test."exclude"(...)), and
-         * written, not only read. Not: jar { exclude }, a named argument, configurations.all { exclude group: },
+         * written, not only read. Not: jar { exclude }, a named argument, a dependency's exclude group:,
          * sourceSets.main.java.exclude, test { jacoco { excludes = [...] } }, a string.
          */
         boolean filtersGateTests(int at, int end) {
@@ -34261,9 +34258,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the test selection at {@code at} (includeEngines, a filter pattern) sits in the
-         * block of a Test task the gauntlet does not run, named as such: tasks.register('x', Test) { },
-         * task x(type: Test), tasks.named('x'), a suite's testTask other than test's. Anything else is a finding.
+         * True when the test selection at {@code at} (includeEngines, a filter pattern) sits in the block of a Test
+         * task the gauntlet does not run, named as such (namesOtherTest). Anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
@@ -34337,7 +34333,7 @@ public class IntegrityCheck {
             }
             List<String> found = new ArrayList<>();
             Matcher m = MATCHING.matcher(code);
-            // 16.3, 16.15: a matching in a predicate or in another link's block or argument chooses nothing
+            // 16.3, 16.15: matching in a predicate or in another link's block or argument chooses nothing
             int from = chainStart(owner);
             String bare = bare(from, owner);
             // 17.2: no narrowing or freeing past a link that may replace the collection
@@ -34360,7 +34356,8 @@ public class IntegrityCheck {
             String flat = bare.replaceAll("\\s", ""); // 17.5: no blank, as in chain()
             boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(flat)
                     .results().anyMatch(t -> !opens(flat.substring(0, t.start())) && (t.group(1).isEmpty()
-                    ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")));
+                    ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")))
+                    || TEST_LINK.matcher(flat).results().anyMatch(t -> !opens(flat.substring(0, t.start())));
             return new Chosen(owner, names.isEmpty() ? null : names, tests);
         }
 
@@ -34580,7 +34577,7 @@ public class IntegrityCheck {
             return namesHarmlessTask(receiver, LAST_ID, aliases);
         }
 
-        /** The innermost '{' that is open at this offset, or -1. A brace in a comment or a string is no brace. */
+        /** The innermost '{' that is open at this offset, or -1; a brace in a comment or a string is none. */
         int enclosingBrace(int at) {
             if (innermost == null) { // once per file: the rules ask for it again and again
                 innermost = new int[code.length() + 1];
@@ -34601,9 +34598,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The block this brace opens, when the call chain right in front of it names packaging/doc tasks: jar,
-         * tasks.named("jar"), tasks.withType(Jar).configureEach. A name only mentioned, as in
-         * if (project.hasProperty('jar')), opens no such block.
+         * The block this brace opens, when the chain right in front of it names packaging/doc tasks: jar,
+         * tasks.named("jar"), tasks.withType(Jar). A name only mentioned (project.hasProperty('jar')) opens none.
          */
         Block taskBlock(int brace) {
             return block(brace, chain -> namesHarmlessTask(chain, OWN_TASK, aliases));
@@ -34725,8 +34721,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * True when the call chain names gate Test tasks: by type (tasks.withType(Test)), by name
-     * (tasks.named("test")) or by accessor (test, tasks.test), the provider of one (tasks.named("test").get()) too.
+     * True when the call chain names gate Test tasks: by type (tasks.withType(Test)), by name (tasks.named("test")) or
+     * by accessor (test, tasks.test), the provider of one (tasks.named("test").get()) too.
      */
     static boolean namesGateTest(String chain, Pattern accessor) {
         chain = PROVIDED.matcher(chain).replaceFirst("");
@@ -35020,7 +35016,7 @@ public class IntegrityCheck {
 
         /**
          * The code of a template that starts behind "${": the string so far is literal, the code is not. Returns
-         * the place of the closing brace, where the string goes on.
+         * its closing brace, where the string goes on.
          */
         int template(int from, int codeStart) {
             literal.set(from, codeStart);

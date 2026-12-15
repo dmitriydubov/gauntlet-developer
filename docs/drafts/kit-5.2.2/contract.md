@@ -908,9 +908,11 @@ options."includeEngines" = ['junit-vintage'] as Set } }` — на `edafee0` B2, 
 `exclude` (`edafee0` B2).
 
 Решение по правилу «в сомнении — строго»: сужение и освобождение доходят до блока только через звенья, которые
-сохраняют коллекцию и которые разбор знает: `matching`, `withType`, `named`, `getByName`, `configureEach`, `all`,
-`each`, `forEach`, `tap`, `also`, `apply`. После любого другого звена верхнего уровня коллекция неизвестна — блок не
-сужен и не освобождён.
+сохраняют коллекцию и которые разбор знает: `matching`, `withType`, `named`, `getByName`, `configure`, `configureEach`,
+`all`, `each`, `forEach`, `tap`, `also`, `apply`. `configure` — это `TaskProvider.configure { }`: та же задача, что
+выбрал `named`; без него прямой выбор 16.3 (`withType(Test).named('integrationTest').configure { … }`) стал бы ложным
+B2 (уточнение по вопросу исполнителя). После любого другого звена верхнего уровня коллекция неизвестна — блок не сужен
+и не освобождён.
 
 ### 17.3. `ci_status`: два новых пропущенных прогона одного ключа (находка 3, тред 4926776915)
 

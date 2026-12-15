@@ -1166,3 +1166,112 @@ B1, B1, B2; с `53643aa` по голову — без нарушения. `link_
     `taskBlock`);
   - slashy-строка Groovy аргументом вызова без скобок (`f /}/`);
   - инфиксная функция Kotlin внутри `withType( … )`, которую склеивает удаление пробелов 17.5.
+
+## 19. Шестой раунд ревью PR #39 (Carbon решающий, Grok параллельно, `ac4b44f`)
+
+Ревью к `ac4b44f`:
+- Carbon (ревью 6358021233) — `CHANGES REQUESTED`, три регрессии к 5.2.1;
+- Grok (ревью 6357967217) — `APPROVED` без находок. Хвостовую запятую в `named` он нашёл, но отнёс к 5.3.
+
+Координатор воспроизвёл все три находки на `edafee0`, `6ed2346` и `ac4b44f` (`ic_probe33.py`, у каждого случая
+различающий контроль) и проверил входы на Gradle 8.14.3. По правилу выхода (решения 11 и 16) регрессии исправляются,
+затем — седьмой раунд; его формат назначает владелец.
+
+### 19.1. Прямой выбор с любым типом и хвостовой запятой (находка 1, тред 4934981536)
+
+`DIRECT` 18.4 принимает тип только буквальным `Test` и без запятой перед `)`. `named(name, type)` в Gradle выбирает
+ровно одну задачу по имени, какой бы тип ни стоял. Ложный B2 на `ac4b44f` при нарушении 0 на `edafee0`; Gradle
+8.14.3 меняет только названную задачу:
+- подтип `Test`: `abstract class IntegrationTest extends Test {}` и
+  `tasks.withType(Test).named('integrationTest', IntegrationTest).configure { exclude '**/Slow*' }`, Kotlin
+  `named<IntegrationTest>("integrationTest")`;
+- другой тип после `withType(DefaultTask)`:
+  `tasks.withType(DefaultTask).named('jar', Jar).configure { exclude 'META-INF/*.SF' }`;
+- хвостовая запятая Kotlin и Groovy 3: `named("integrationTest", Test::class,)`, `named('integrationTest',)`,
+  многострочный `named(\n "integrationTest",\n Test::class.java,\n)`.
+
+`named_ic.py` (324 формы: контейнер × имя × тип × запятая): на `edafee0` ложных отказов 0, на `6ed2346` — 204, на
+`ac4b44f` — 162. Там же старый ложный успех 5.2.1: Kotlin `named<MyTest<String>>("test")` и
+`named<org.gradle.api.tasks.testing.Test>("test")` с `exclude` — 18 форм без нарушения на `edafee0`.
+
+Решение. Прямой выбор читает имя, а тип — любой:
+- аргумент типа с пакетом, с вложенным `<…>`, с буквами вне ASCII;
+- второй аргумент: имя типа с пакетом, `.class`, `::class`, `::class.java`;
+- хвостовая запятая после имени или после типа.
+
+Имя гейта (`test`) по-прежнему даёт B2. Тесты:
+- без нарушения — формы выше;
+- B2 — те же с `'test'`, а также Kotlin `named<MyTest<String>>("test")`.
+
+### 19.2. `withType` внутри аргумента типа другого звена (находка 2, тред 4934981551)
+
+18.3 сворачивает аргументы типа в скелете, а `NOT_TEST` и `TEST_LINK` ищутся по `flat` под защитой `opens()`, которая
+`<` не считает. `withType<Jar>` внутри аргумента типа другого звена принимается за звено верхнего уровня:
+```kotlin
+object a { object b { class withType<T> } }
+fun <T> TaskCollection<DefaultTask>.tap() = this
+tasks.withType<DefaultTask>().tap<a.b.withType<Jar>>().named("test", Test::class,) { exclude("**/HiddenTest*") }
+```
+- 2a (выше): `edafee0` и `6ed2346` — B2, `ac4b44f` — без нарушения; Gradle — `test.excludes=[**/HiddenTest*]`;
+- 2b, то же с `.configureEach { if (this is Test) exclude(…) }`: `6ed2346` — B2, `ac4b44f` и `edafee0` — без нарушения;
+- 2c, `tasks.withType<Jar>().tap<a.b.withType<Test>>()` с `exclude`: ложный B2 через `TEST_LINK`.
+
+Вход враждебный, но 5.2.1 его ловил: по шкале раунда это major.
+
+Решение: `NOT_TEST` и `TEST_LINK` считаются, только если звено `withType` стоит на верхнем уровне цепочки — вне любой
+группы `( )`, `[ ]`, `{ }` и вне аргумента типа другого звена. Верхний уровень тот же, что у скелета 18.3: при
+`kept` на нём нет ничего, кроме звеньев списка, и `<` там открывает только аргумент типа.
+
+Ловушка. Нельзя просто считать `<` и `>` скобками в `opens()`, даже после `skeleton()`: в незакрытом блоке префикса
+сравнение уравновешивает `{`. Тогда
+`tasks.withType(Test).tap { def x = 2 > 1; tasks.matching { it.name == 'jar' } }.configureEach { exclude '**/x' }`
+станет ложным успехом: внутренний `matching` сузит блок до `jar`. Сейчас эта форма — B2 на `6ed2346` и `ac4b44f`.
+Глубину по `<` считай только там, где глубина по `( [ {` равна нулю.
+
+Тесты: 2a и 2b — B2; 2c — без нарушения; контроли с `a.b.other<…>`; ловушки T1–T6 `ic_probe33.py` — B2.
+
+### 19.3. Аргумент типа за именем не из ASCII (находка 3, тред 4934981558)
+
+Свёртка аргумента типа в `skeleton()` стоит за `(?<=[\w$])`, а без `(?U)` это только ASCII. Разборы `isNameChar()`,
+`opening()` и `Lexer` принимают буквы Unicode. Поэтому вложенный `<String>` за `МойТест` не сворачивается, `KEPT` даёт
+`false`, и сужение пропадает. Карбон отметил: на `edafee0` и `6ed2346` без нарушения, на `ac4b44f` — B2; Gradle
+8.14.3 — `excludes` только у `integrationTest`:
+- `tasks.withType<МойТест<String>>().matching { it.name == "integrationTest" }.configureEach { exclude("**/Slow*") }`;
+- `tasks.withType<Jar>().tap<Jar, МойТип<String>>()` с `exclude`.
+
+Решение: класс символа имени в `skeleton()` — тот же, что у `isNameChar()`: буквы и цифры Unicode, `_`, `$`. Тесты:
+обе формы — без нарушения, ASCII-контроли `MyTest<String>` и `MyType<String>` — как прежде.
+
+### 19.4. Тесты, приёмка, документы
+
+Тест каждого пункта падает на `ac4b44f`; проверяй на отдельном worktree без отката коммитов. Приёмка на голове:
+- `ic_probe33.py`:
+  - 1a–1e — без нарушения, контроли с `'test'` — B2;
+  - 2a и 2b — B2, 2c — без нарушения, контроли `other` — как на `ac4b44f`;
+  - 3a и 3b — без нарушения, ASCII-контроли — без нарушения;
+  - T1–T6 — B2;
+- `named_ic.py` — 0 расхождений (и `other`, и `gate`);
+- `comma_ic.py` — 0 расхождений;
+- `ic_probe32.py` — как на `ac4b44f`;
+- `lit_ic.py` — 0;
+- `typearg_ic.py` — без новых против `06ba805`;
+- `link_ic.py` — `keep` 0, `replace` — только 18.6;
+- `names_ic.py`, `fmt_ic.py`, `param_ic.py`, `canon_ic.py`, `twin_ic.py` — 0;
+- `gen_ic.py` от `ac4b44f` в обе стороны — каждая смена вердикта из класса 19.1–19.3, перечень в описании коммита;
+- пробы 26–31 — как на `6ed2346`.
+
+`IntegrityCheck.java` остаётся меньше 85 000 байт, сейчас 84 923; порог не менять, файл не делить.
+
+Документы:
+- раздел 9 `gauntlet/README.md` и раздел 3 `REFERENCE.md`: прямой выбор принимает любой тип и хвостовую запятую;
+- там же пример Kotlin — `named<Test>("<литерал>")` в двойных кавычках: сейчас стоит `'<литерал>'`, для Kotlin это не
+  строка (minor, нашёл координатор).
+
+### 19.5. Старые пробелы и задуманная строгость — в план #37, 2.1 (5.3)
+
+Ловятся одинаково плохо на `edafee0` и голове, или строгость названа контрактом:
+- Kotlin `tasks.withType<Test>().onEach { it.exclude(…) }`: `CONFIGURER` не знает `onEach` (Carbon);
+- функциональный тип в аргументе типа `withType<MyTask<() -> Unit>>()`: `opening()` его не читает (Carbon);
+- `exclude` за индексом `[0]`, за именем в кавычках или обратных кавычках, за инфиксным вызовом (18.6; Grok, Carbon);
+- `!!` между звеньями — B2 по 18.3; slashy-строка и тройные кавычки в условии `if` — не каноническая форма 15.3
+  (Grok).

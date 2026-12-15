@@ -695,6 +695,24 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r8_a_literal_in_an_if_condition_counts_for_nothing(self):
+        # contract 18.2 (Carbon, round 5, thread 4931515928): IF of 17.7 looked for -> and return in the condition as
+        # written and without a left word boundary, so a canonical literal holding them - 'return-test', 'autoreturn',
+        # 'generate_return' - stopped naming its task: B2/B1 on 6ed2346, none on 06ba805. -> and return are looked
+        # for in the masked condition, return only as a whole word; the lambda and return of 17.7 stay findings
+        for line, rules in (
+                ("tasks.withType(Test).configureEach { if (it.name == 'return-test') { include '**/*ReturnIT*' } }",
+                 []),
+                ("tasks.withType(Test).configureEach { if (it.name == 'autoreturn') { include '**/*AutoReturnIT*' } }",
+                 []),
+                ("tasks.configureEach { if (it.name == 'generate_return') { enabled = false } }", []),
+                ("tasks.withType(Test).configureEach { if (it.name == 'a->b') { exclude '**/x' } }", []),
+                ("tasks.configureEach { if (x -> x.name == 'jar') { enabled = false } }", ["B1"]),
+                ("tasks.configureEach { if (return it.name == 'jar') { enabled = false } }", ["B1"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84674 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84805 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33693,7 +33693,8 @@ public class IntegrityCheck {
     /** 15.3: [t ->] [return] it.name == 'x' or 'x' == it.name - param 1, receiver 2 or 7, literal 4 or 6. */
     static final Pattern CANONICAL = Pattern.compile("\\s*(?:([\\w$]+)\\s*->)?\\s*(?:return\\s+)?(?:([\\w$]+)\\.name\\s*==\\s*"
             + "(['\"])(.*)\\3|(['\"])(.*)\\5\\s*==\\s*([\\w$]+)\\.name)\\s*;?\\s*", Pattern.DOTALL);
-    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|return\\b).)*)\\)\\s*"); // 17.7: a bare ==
+    /** 17.7, 18.2: a bare ==, literals masked: no -> and no word return. */
+    static final Pattern IF = Pattern.compile("(?s)\\s*if\\s*\\(((?:(?!->|(?<![\\w$])return(?![\\w$])).)*)\\)\\s*");
     /** 15.3, 16.3: withType's whole argument, a type outside Test's (2; 1 - qualifier); others may hold Test. */
     static final Pattern NOT_TEST = Pattern.compile("(?<![\\w$])withType[<(]((?:[\\w$]+\\.)*)((?:Boot)?(?:Jar|War)|Zip|Tar"
             + "|Copy|Sync|Delete|ProcessResources|(?:Java|Groovy|Kotlin)Compile|Javadoc|(?:Java)?Exec|Checkstyle|Pmd"
@@ -34342,11 +34343,12 @@ public class IntegrityCheck {
                         : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
             }
             int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
-            Matcher condition = IF.matcher(c < 0 ? "" : code.substring(chainStart(c), c));
+            int k = c < 0 ? 0 : chainStart(c);
+            Matcher condition = IF.matcher(c < 0 ? "" : bare(k, c));
             if (lang != Lang.KOTLIN && condition.matches()
-                    && code.substring(owner + 1, chainStart(c)).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
+                    && code.substring(owner + 1, k).matches("\\s*(?:[\\w$.<>\\[\\]?,:()\\s]*->)?\\s*")
                     && code.substring(closing(c) + 1, closing(owner)).isBlank()) {
-                found.add(canonical(condition.group(1), parameterOf(owner)));
+                found.add(canonical(code.substring(k + condition.start(1), k + condition.end(1)), parameterOf(owner)));
             }
             Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
             Matcher how = CONFIGURER.matcher(chain);

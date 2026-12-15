@@ -400,7 +400,7 @@ medsi-integration#27).
 | `gauntlet/risk/GauntletRiskListener.java` | 5851 | 15610 |
 | `gauntlet/risk/probe/RiskProbes.java` | 4334 | 4639 |
 | `gauntlet/risks.md` | 23542 | 23777 |
-| `gauntlet/tools/IntegrityCheck.java` | 80959 | 84674 |
+| `gauntlet/tools/IntegrityCheck.java` | 80959 | 84805 |
 | `gauntlet/tools/ci_status.py` | 24334 | 47784 |
 | `gauntlet/tools/kit_update.py` | 34370 | 35969 |
 | `gauntlet/tools/risk_map.py` | 165310 | 178053 |

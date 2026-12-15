@@ -148,6 +148,6 @@ false` в блоке `matching { it.name == 'jar' }`, `withType(Jar)`, `named('j
 копии проектов — 0 замечаний.
 
 `gradle_effect.py [--kts] <файл | ->` — что настоящий Gradle задаёт задачам `Test` для фрагмента скрипта: `enabled`,
-`excludes`, `includes`, шаблоны фильтра, движки и теги JUnit Platform (после фазы конфигурации, `gradle help --offline`).
-Нужен `gradle` на PATH. На Gradle 8.14.3: форма бота 17.6 задаёт `test.excludes=[**/HiddenTest*]`; форма 17.7, `.with`
-(2a) и Kotlin `.run` (2d) дают `test.enabled=false`; `withType(Jar)` с `exclude` задачу `test` не трогает.
+`excludes`, `includes`, шаблоны фильтра, движки и теги JUnit Platform (после фазы конфигурации, `gradle help
+--offline`). Нужен `gradle` на PATH. На Gradle 8.14.3: форма бота 17.6 задаёт `test.excludes=[**/HiddenTest*]`; форма
+17.7, `.with` (2a) и Kotlin `.run` (2d) дают `test.enabled=false`; `withType(Jar)` с `exclude` задачу `test` не трогает.

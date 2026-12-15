@@ -79,3 +79,6 @@ Gradle, `import org.apache.tools.ant.filters.*` с `withType(Copy)`. Копии 
 На `1b8332e` (правка 16.17): `names_ic.py` — 384 формы, мягче 5.2.1 — 0 (было 57); `analyze_ic.py` и `twin_ic.py` — 0 и
 0. Имена в кавычках дают B2; строка `description = 'includes engines'`, шаблон пути `exclude` в `withType(Jar)` и
 `smokeTest` типа `Test` — без нарушения. Копии проектов — 0 замечаний. `IntegrityCheck.java` — 84 982 байта.
+
+С `06ba805` `names_ic.py` добавляет скобки внутри строки и звено `.with { }` (раздел 17 контракта): 640 форм, на
+`06ba805` 51 регрессия.

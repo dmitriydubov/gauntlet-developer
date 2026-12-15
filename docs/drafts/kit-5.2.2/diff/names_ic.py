@@ -1,4 +1,4 @@
-"""Every name of the B2 family of Test filters and path patterns (contract 5.2.2, 16.13, 16.14, 16.16) in blocks that
+"""Every name of the B2 family of Test filters and path patterns (contract 5.2.2, 16.13-16.19) in blocks that
 select a NOT_TEST name, directly or only inside an argument:
 5.2.1 judged them by the name, so a head that frees one of them is a regression.
 Usage: names_ic.py <worktree 5.2.1> <worktree of the head> [out.json]"""
@@ -41,7 +41,13 @@ SELECTORS = [("", "tasks.withType(Jar).configureEach { BODY }"),
              ("", "tasks.withType(Copy).configureEach { BODY }"),
              # 16.16: a known type inside an argument of the link restricts nothing
              ("def pick(x) { Test }\n", "tasks.withType(pick(tasks.withType(Jar))).configureEach { BODY }"),
-             ("def pick(x) { Test }\n", "tasks.withType(pick(tasks.withType(Jar))).withType(Test).configureEach { BODY }")]
+             ("def pick(x) { Test }\n", "tasks.withType(pick(tasks.withType(Jar))).withType(Test).configureEach { BODY }"),
+             # 16.18: a bracket inside a string does not close the link around it
+             ("def pick(a, b) { Test }\n", "tasks.withType(pick('))', tasks.withType(Jar))).withType(Test).configureEach { BODY }"),
+             ("def byName(s) { Test }\n", "tasks.withType(byName('))withType(Jar)')).withType(Test).configureEach { BODY }"),
+             # 16.19: a link that replaces the collection carries no narrowing and no exemption
+             ("", "tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { BODY }"),
+             ("", "tasks.withType(Jar).with { tasks.withType(Test) }.configureEach { BODY }")]
 
 
 def forms():

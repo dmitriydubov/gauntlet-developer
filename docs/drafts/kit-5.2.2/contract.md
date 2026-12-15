@@ -876,3 +876,55 @@ options."includeEngines" = ['junit-vintage'] as Set } }` — на `edafee0` B2, 
 
 Приёмка: `names_ic.py` из этого коммита — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и `twin_ic.py` — 0 и 0.
 `IntegrityCheck.java` остаётся меньше 85 000 байт.
+
+## 17. Четвёртый раунд ревью PR #39 (Carbon, `06ba805`)
+
+Ревью Carbon к `06ba805` (ревью 6347673199): `CHANGES REQUESTED`, три регрессии к 5.2.1. Координатор воспроизвёл все
+три на `edafee0`, `53643aa` и `06ba805`. По правилу выхода решения 11 регрессии исправляются, затем — узкий пятый раунд
+по диффу `06ba805..HEAD`. `names_ic.py` с селекторами находок 1 и 2: 640 форм, на `06ba805` 51 регрессия.
+
+### 17.1. Скобки и `withType` внутри строки (находка 1, тред 4926776882)
+
+`opens()` 16.15–16.16 считает скобки по сырому тексту, а `NOT_TEST` ищется в незамаскированном `head`. Скобка внутри
+строки уравновешивает скобку звена, и вложенный `matching` или `withType(Jar)` снова сужает или освобождает блок;
+`withType(Jar)` прямо внутри строки освобождает его тоже. Примеры Carbon:
+`tasks.withType(Test).tap { def s = '}'; tasks.matching { it.name == 'jar' } }.configureEach { enabled = false }` —
+`edafee0` B1, голова — нет; `withType(selectType('))', tasks.withType(Jar))).withType(Test)` и
+`withType(byName('))withType(Jar)')).withType(Test)` с `exclude` — `edafee0` B2, голова — нет.
+
+Решение: `opens()` не считает скобки внутри литералов и комментариев; совпадение `NOT_TEST` и `matching` внутри литерала
+не считается.
+
+### 17.2. Звено, которое подменяет коллекцию (находка 2, тред 4926776901)
+
+`chosen()` переносит сужение `matching` и освобождение `withType(<NOT_TEST>)` через любые звенья верхнего уровня до
+блока. Но `.with { … }` в Groovy, `.let { … }` и `.run { … }` в Kotlin возвращают результат замыкания, а не прежнюю
+коллекцию: `tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }`
+выключает `test` (`edafee0` B1, голова — нет); так же Kotlin `tasks.withType<Jar>().let { tasks }.withType<Test>()` с
+`exclude` (`edafee0` B2).
+
+Решение по правилу «в сомнении — строго»: сужение и освобождение доходят до блока только через звенья, которые
+сохраняют коллекцию и которые разбор знает: `matching`, `withType`, `named`, `getByName`, `configureEach`, `all`,
+`each`, `forEach`, `tap`, `also`, `apply`. После любого другого звена верхнего уровня коллекция неизвестна — блок не
+сужен и не освобождён.
+
+### 17.3. `ci_status`: два новых пропущенных прогона одного ключа (находка 3, тред 4926776915)
+
+`partition_workflow_runs()` добавляет `gave_way` целиком, без `latest_by_key`. После зелёного прогона 101
+`gauntlet-kit.yml` два прогона `edited` того же ключа (102 отменён, 103 штатно пропустил `kit files`) оба уступают
+задание, и 102 навсегда держит `failed`; на `edafee0` и `53643aa` — `passed`. Решение: из прогонов одного ключа,
+уступивших задание, остаётся только самый новый; более старые вытесняются целиком.
+
+### 17.4. Тесты и приёмка
+
+Тесты — примеры Carbon из трёх тредов (`1a`–`1c`, `2a`–`2c`, сценарий 100–103) и формы координатора
+`ic_probe26.py`: Kotlin `.run { tasks.withType<Test>() }` с `enabled = false` — B1. Контроли без нарушения:
+`withType(Jar).configureEach { exclude … }`, `withType(Test).matching { it.name == 'integrationTest' }` (каноническая
+форма 15.3), `tasks.withType(Test).tap { … }` без `matching`. Для 17.3 — случаи 16.2 и 16.11 по-прежнему как были.
+
+Приёмка: `names_ic.py` из этого коммита — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и `twin_ic.py` — 0 и 0;
+сценарий Carbon для `ci_status` — `passed`. `IntegrityCheck.java` остаётся меньше 85 000 байт.
+
+Старые пробелы, которые Carbon назвал «для 5.3» (есть и на `edafee0`), — в план #37, 2.1: `def Jar` без `=` перед
+переводом строки, Kotlin `val Jar by lazy { … }`, `import static … as Jar`, параметр замыкания `{ Jar -> … }`,
+звёздочка чужого пакета с `exclude`, геттер `options.getIncludeEngines().add(…)`.

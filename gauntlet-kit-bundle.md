@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (227619 байт)
+- `gauntlet/README.md` (228037 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (93609 байт)
+- `gauntlet/REFERENCE.md` (94027 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84982 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84978 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47449 байт)
@@ -3623,16 +3623,18 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или
   без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или
   `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или аргументе другого звена ничего
-  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Литерал —
-  строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`, `project.name`, строка с
-  подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные замыкания, локальные
-  переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL блок задач
-  (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней
-  лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
-  `REFERENCE.md`, раздел 3.
+  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Сужение и
+  освобождение доходят до блока только через звенья, которые сохраняют коллекцию: `matching`, `withType`, `named`,
+  `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`; после другого звена
+  (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. Литерал — строка в одинарных кавычках или в двойных без
+  `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`,
+  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
+  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
+  параметр блока. Так же — в `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
     геттер и `setProperty` (`getIncludes().add(…)`, `filter.getIncludePatterns().add(…)`,
@@ -4635,16 +4637,18 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком `it.name == '<литерал>'` (с `return` или
   без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный `.named('<литерал>')` или
   `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или аргументе другого звена ничего
-  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Литерал —
-  строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`, `project.name`, строка с
-  подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные замыкания, локальные
-  переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL блок задач
-  (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней
-  лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9
-  `gauntlet/README.md`.
+  не сужает, `withType` известного типа там блок не освобождает; скобки и имена внутри строк не считаются. Сужение и
+  освобождение доходят до блока только через звенья, которые сохраняют коллекцию: `matching`, `withType`, `named`,
+  `getByName`, `configure`, `configureEach`, `all`, `each`, `forEach`, `tap`, `also`, `apply`; после другого звена
+  (`with`, Kotlin `let`, `run`) блок не сужен и не освобождён. Литерал — строка в одинарных кавычках или в двойных без
+  `$`. Голое `name`, `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`,
+  `else`, тернарный оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не
+  каноническая форма: нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с
+  получателем: задача в нём — `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не
+  каноническая, канонический — предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask`
+  наборов тестов задачу не выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it`
+  не имеет: `it.name` в нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` —
+  параметр блока. Так же — в разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33649,8 +33653,7 @@ public class IntegrityCheck {
     static final Pattern LAST_ID = Pattern.compile("(?:^|\\.)([A-Za-z_$][\\w$]*)$");
     /**
      * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean something else for
-     * jar, a copy, a source set or a dependency, so B2 reports them only where they configure a Test task the gauntlet
-     * runs.
+     * jar, a copy, a source set or a dependency, so B2 reports them only in a gate Test task.
      */
     static final String TEST_PATTERNS = "(?<![\\w$])(?:exclude|include|excludes|includes|setExcludes|setIncludes)(?![\\w$])";
     static final Pattern TEST_PATTERN = Pattern.compile(TEST_PATTERNS);
@@ -33665,7 +33668,7 @@ public class IntegrityCheck {
             "test|archTest|acceptanceTest|gherkinMutantsRun|testTask|riskTest|riskAcceptanceTest|riskProbes");
     /**
      * Test tasks by their type: withType(Test), withType<Test>(), withType(Test::class.java);
-     * in Kotlin also a delegate of a task that exists already, val test by tasks.getting(Test::class).
+     * in Kotlin also val test by tasks.getting(Test::class).
      */
     static final Pattern TEST_TYPE = Pattern.compile("(?<![\\w$])(?:withType(?:<(?:[\\w$]+\\.)*Test>(?:\\(\\))?"
             + "|\\((?:[\\w$]+\\.)*Test(?:::class(?:\\.java)?|\\.class)?\\))"
@@ -33703,6 +33706,9 @@ public class IntegrityCheck {
             + "|Engines|Categories|Groups)(?![\\w$])|(?:set)?[Tt]estNameIncludePatterns|failOnNoDiscoveredTests";
     /** 16.12-16.14: only a Test task has them, whatever withType names. */
     static final Pattern TEST_API = Pattern.compile("(?<![\\w$])use(?:JUnitPlatform|JUnit|TestNG)(?![\\w$])|" + TEST_FILTERS);
+    /** 17.2: a link that may replace the collection (with, let, run): any but these. */
+    static final Pattern LINK = Pattern.compile("\\.\\s*(?!(?:tasks|matching|withType|named|getByName"
+            + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?![\\w$]))[\\w$]+");
     /** 16.3: withType(Test).named('x') - a direct choice. */
     static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)\\((['\"])([^'\"$\\\\]*)\\1\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
@@ -33732,7 +33738,7 @@ public class IntegrityCheck {
             "^([A-Za-z_$][\\w$]*)(?:\\((?:(?:[\\w$]+\\.)*JvmTestSuite(?:::class(?:\\.java)?|\\.class)?)?\\))?$");
     /**
      * Words of the suite container, not names of suites: every suite, an opaque choice of them, a lookup whose name is
-     * an expression (named(unit), findByName(...), named { it == 'test' }).
+     * an expression (named(unit), named { it == 'test' }).
      */
     static final Pattern EVERY_SUITE = Pattern.compile("configureEach|configure|all|each|forEach|withType|matching|findAll"
             + "|find|named|getByName|findByName|getAt|register|create|maybeCreate|registering|creating|getting|existing");
@@ -33799,8 +33805,7 @@ public class IntegrityCheck {
                     "build script touches a gauntlet task"),
             rule("B5", Kind.BUILD, "afterEvaluate|taskGraph|whenReady|beforeTask|projectsEvaluated", false,
                     "late build configuration can override the gauntlet"),
-            // a dry run of the JUnit Platform reports every test as skipped and runs none: the census counts a skipped
-            // test as run, the build stays green
+            // a dry run of the JUnit Platform runs no test, and the census counts a skipped test as run
             rule("P1", Kind.PROPS, "cucumber\\.(filter|features)|junit\\.platform\\.execution\\.dryRun", false,
                     "test properties filter scenarios or run no test (dry run)"));
 
@@ -33923,8 +33928,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * Build scripts of the builds this one includes (settings.gradle: includeBuild("../lib")): they run inside
-     * this build too, so they are scanned with the same rules.
+     * Build scripts of the builds this one includes: they run inside this build too, so they are scanned with the
+     * same rules.
      */
     static List<Path> includedBuilds(Path root) throws IOException {
         List<Path> scripts = new ArrayList<>();
@@ -34010,7 +34015,7 @@ public class IntegrityCheck {
         }
         String rel = root.relativize(norm).toString().replace('\\', '/');
         byte[] bytes = bytes(file);
-        // Lenient on purpose: a byte that is not valid in the charset becomes U+FFFD and the scan goes on.
+        // lenient: a byte not valid in the charset becomes U+FFFD, the scan goes on
         String content = new String(bytes, encoding);
         if (kind == Kind.TEST || kind == Kind.MAIN) {
             unreadable(rel, kind, bytes, encoding, content, findings);
@@ -34062,8 +34067,8 @@ public class IntegrityCheck {
 
     /**
      * A file as the rules see it. {@code text} is the file the way its compiler reads it, {@code code} the same
-     * text with every comment blanked, {@code literal} the characters of its literals. Both keep the line structure,
-     * so an offset is a place in a line of the file.
+     * text with every comment blanked, {@code literal} the characters of its literals. Both keep the lines: an offset
+     * is a place in a line.
      */
     static final class Source {
         final String path;
@@ -34096,7 +34101,7 @@ public class IntegrityCheck {
 
         /**
          * A rule is searched in the whole source - a statement or an annotation may be split over lines - and line
-         * by line in a feature or properties file. One finding per rule and line, in the order of the lines.
+         * by line in a feature or properties file. One finding per rule and line, in line order.
          */
         void scan(Kind kind, List<Finding> findings) {
             List<Finding> found = new ArrayList<>();
@@ -34134,7 +34139,7 @@ public class IntegrityCheck {
             if (r.id().equals("B2") && !SELECTION_ANYWHERE.matcher(m.group()).matches()) {
                 return !selectsOtherTests(m.start()); // includeEngines in tasks.register('smokeTest', Test) { }
             }
-            // Only "enabled = false" for a packaging/doc task is exempt - ignoreFailures or onlyIf never are.
+            // only enabled = false of a packaging/doc task is exempt, never ignoreFailures or onlyIf
             return !(r.id().equals("B1") && DISABLED.matcher(m.group()).matches() && switchesOffOwnTask(m.start()));
         }
 
@@ -34205,8 +34210,8 @@ public class IntegrityCheck {
         }
 
         /**
-         * The first offset from {@code k} on that is no white space: comments are blank in {@code code} already,
-         * and a Groovy backslash at the end of a line is white space too.
+         * The first offset from {@code k} on that is no white space (comments are blank already); a Groovy backslash at
+         * a line's end is white space too.
          */
         int skipBlanks(int k) {
             while (k < code.length() && !literal.get(k) && (Character.isWhitespace(code.charAt(k))
@@ -34297,12 +34302,12 @@ public class IntegrityCheck {
 
         /**
          * True when the condition at {@code control} chooses the testTask of the suites' block {@code several} a
-         * statement configures (SEVERAL_TASKS: chosen()): its name - bare, behind the parameter, delegate, Groovy's
-         * implicit it, Kotlin's this; not Groovy's this, project.name, a string, a loop/catch name.
+         * statement configures: its name - bare, behind the parameter, delegate, Groovy's implicit it, Kotlin's this;
+         * not Groovy's this, project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
-            // the condition as written: chain() drops the blanks, and "name in [...]" would read "namein[...]"
+            // as written: chain() drops the blanks of "name in [...]"
             if (NAME_DECLARED.matcher(code).region(start, control).lookingAt()) {
                 return false;
             }
@@ -34334,7 +34339,9 @@ public class IntegrityCheck {
             // 16.3, 16.15: a matching in a predicate or in another link's block or argument chooses nothing
             int from = chainStart(owner);
             String bare = bare(from, owner);
-            for (int at = from; at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
+            // 17.2: no narrowing or freeing past a link that may replace the collection
+            boolean kept = LINK.matcher(bare).results().allMatch(l -> opens(bare.substring(0, l.start())));
+            for (int at = from; kept && at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
                 found.add(literal.get(m.start()) || opens(bare.substring(0, m.start() - from)) ? null
                         : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
             }
@@ -34348,9 +34355,9 @@ public class IntegrityCheck {
             Set<String> names = new TreeSet<>(found.stream().filter(n -> n != null).toList());
             Matcher how = CONFIGURER.matcher(chain);
             String head = how.find() ? chain.substring(0, how.start()) : chain;
-            DIRECT.matcher(head).results().forEach(d -> names.add(d.group(2)));
-            boolean tests = TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(bare).results()
-                    .anyMatch(t -> !opens(bare.substring(0, t.start())) && (t.group(1).isEmpty()
+            DIRECT.matcher(kept ? head : "").results().forEach(d -> names.add(d.group(2)));
+            boolean tests = !kept || TEST_API.matcher(bare(owner, closing(owner))).find() || !NOT_TEST.matcher(bare)
+                    .results().anyMatch(t -> !opens(bare.substring(0, t.start())) && (t.group(1).isEmpty()
                     ? !aliases.contains(t.group(2)) : t.group(1).matches(KNOWN + ".*")));
             return new Chosen(owner, names.isEmpty() ? null : names, tests);
         }
@@ -34479,7 +34486,7 @@ public class IntegrityCheck {
 
         /**
          * True when the block at {@code brace} sits in a JVM test suite other than test, named as such:
-         * suites { x(JvmTestSuite) { } }, testing.suites.x.targets.all { }, suites.named('x'),
+         * suites { x(JvmTestSuite) { } }, suites.named('x'),
          * Kotlin's val x by registering(JvmTestSuite::class); not every suite, not one that is unknown.
          */
         boolean otherSuite(int brace) {
@@ -34537,8 +34544,7 @@ public class IntegrityCheck {
 
         /**
          * True when the statement at this offset sits in a block that configures a packaging/doc task and switches off
-         * that task itself. The block is the innermost one really open here; jar { test.enabled = false } disables a
-         * gate and is not exempt.
+         * that task itself, in the innermost block open here; jar { test.enabled = false } disables a gate, not exempt.
          */
         boolean switchesOffOwnTask(int at) {
             int brace = enclosingBrace(at);
@@ -34555,7 +34561,7 @@ public class IntegrityCheck {
             int end = back(at, true);
             char before = end == 0 ? ' ' : code.charAt(end - 1);
             if (before != '.' || literal.get(end - 1)) {
-                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled, test::setEnabled do not
+                // a bare assignment configures the block's task; test.@enabled, test.&setEnabled do not
                 return "@&:".indexOf(before) < 0 && !block.each();
             }
             end = back(end - 1, true);
@@ -34717,7 +34723,7 @@ public class IntegrityCheck {
     }
 
     /**
-     * True when the call chain names Test tasks the gauntlet runs: by type (tasks.withType(Test)), by name
+     * True when the call chain names gate Test tasks: by type (tasks.withType(Test)), by name
      * (tasks.named("test")) or by accessor (test, tasks.test), the provider of one (tasks.named("test").get()) too.
      */
     static boolean namesGateTest(String chain, Pattern accessor) {
@@ -35174,7 +35180,7 @@ public class IntegrityCheck {
     /**
      * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z]
      * and digits) is the rule id and all before it the glob, so a path may hold spaces; else the first two tokens.
-     * Null with fewer than two tokens. TestCensus and GherkinIo read a line the same way.
+     * Null with fewer than two tokens.
      */
     static String[] allowEntry(String line) {
         String[] parts = line.split("\\s+");

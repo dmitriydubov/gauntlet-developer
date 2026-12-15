@@ -539,6 +539,34 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r7_a_link_that_replaces_the_collection_neither_narrows_nor_frees(self):
+        # contract 17.2 (Carbon, round 4, thread 4926776901): Groovy .with { } and Kotlin .let { } and .run { } return
+        # their closure's result, not the collection - a matching or a withType(Jar) in front of them narrowed or freed
+        # the block that configures tasks.withType(Test); edafee0 B1/B2, none on 06ba805. Narrowing and freeing pass
+        # only links that keep the collection: matching, withType, named, getByName, configureEach, all, each, forEach,
+        # tap, also, apply
+        for line, rules in (
+                ("tasks.matching { it.name == 'jar' }.with { tasks.withType(Test) }.configureEach { enabled = false }",
+                 ["B1"]),
+                ("tasks.matching { it.name == 'integrationTest' }.with { tasks.withType(Test) }"
+                 ".configureEach { useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Jar).tap { println 'jar' }.configureEach { exclude '**/x' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Jar>().let { tasks }.withType<Test>().configureEach { exclude("**/HiddenTest*") }',
+                 ["B2"]),
+                ('tasks.matching { it.name == "jar" }.run { tasks.withType<Test>() }.configureEach { enabled = false }',
+                 ["B1"]),
+                ('tasks.withType<Jar>().also { println("jar") }.configureEach { exclude("**/x") }', [])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

@@ -1318,3 +1318,18 @@ tasks.matching { it.name == "jar" }.tap { tasks.withType<Test>() }.configureEach
 Приёмка — как в 19.4, плюс:
 - `ic_probe33.py`, группа E — B1, контроли — без нарушения;
 - `link_ic.py`, `keep` — 0 (его контроли — Groovy `tap`/`each`, Kotlin `also`/`apply`).
+
+Поправка к 19.4 после 19.6 (вопрос исполнителя). Входы 2c и 3b и их контроли идут через `.tap<…>()`, объявленный в
+скрипте (`fun <T> TaskCollection<…>.tap() = this`). По 19.6 такое звено неизвестно, поэтому после 19.6 эти четыре
+формы — B2; 19.6 главнее. Смысл 19.2 и 19.3 сохраняют двойники через `withType`, которое Kotlin знает.
+Вспомогательный класс — подтип `Jar`, чтобы скрипт компилировался:
+- `object a { object b { abstract class withType<T> : Jar() } }` и
+  `tasks.withType<Jar>().withType<a.b.withType<Test>>().configureEach { exclude(…) }` — без нарушения (на `ac4b44f` — B2
+  через `TEST_LINK` внутри аргумента типа);
+- `abstract class МойТип<T> : Jar()` и `tasks.withType<Jar>().withType<МойТип<String>>().configureEach { exclude(…) }` —
+  без нарушения (на `ac4b44f` — B2); ASCII-контроль `MyType<String>` — без нарушения.
+
+Двойник 2a только для разбора, в Gradle он ничего не обходит:
+`tasks.withType<DefaultTask>().withType<a.b.withType<Jar>>().configureEach { if (this is Test) exclude(…) }` — B2 (на
+`ac4b44f` — без нарушения: `NOT_TEST` видит `withType<Jar>` внутри аргумента типа). Вспомогательный класс для него —
+подтип `DefaultTask`.

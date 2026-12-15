@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84923 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84713 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
@@ -33657,8 +33657,8 @@ public class IntegrityCheck {
             + "|(?<![\\w$])enabled(?:\\s+|\\s*\\(\\s*)false(?![\\w$])";
     static final Pattern DISABLED = Pattern.compile(OFF);
     /**
-     * The end of a call chain that names tasks: named("x"), getByName<T>("x"), register("x", T) (groups 1 and 3: type
-     * and name) or withType<T>(), withType(T) (groups 4 and 5). The name is a plain literal - "${x}jar" names nothing.
+     * The end of a call chain that names tasks: named("x"), getByName<T>("x"), register("x", T) (groups 1, 3: type,
+     * name) or withType<T>(), withType(T) (groups 4, 5). The name is a plain literal - "${x}jar" names nothing.
      */
     static final Pattern TASK_CALL = Pattern.compile("(?<![\\w$])(?:(?:named|getByName|findByName|register|create"
             + "|maybeCreate)(?:<(\\w+)>)?\\(([\"'])([^\"'$\\\\]*)\\2(?:,[^()]*)?\\)"
@@ -33667,8 +33667,8 @@ public class IntegrityCheck {
     static final Pattern OWN_TASK = Pattern.compile("(?:^|(?<![\\w$])tasks\\.)([A-Za-z_$][\\w$]*)$");
     static final Pattern LAST_ID = Pattern.compile("(?:^|\\.)([A-Za-z_$][\\w$]*)$");
     /**
-     * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean something else for
-     * jar, a copy, a source set or a dependency, so B2 reports them only in a gate Test task.
+     * The include and exclude patterns of a Test task (test { exclude 'x' }). The same words mean other things for jar,
+     * a copy, a source set, a dependency, so B2 reports them only in a gate Test task.
      */
     static final String TEST_PATTERNS = "(?<![\\w$])(?:exclude|include|excludes|includes|setExcludes|setIncludes)(?![\\w$])";
     static final Pattern TEST_PATTERN = Pattern.compile(TEST_PATTERNS);
@@ -33725,9 +33725,9 @@ public class IntegrityCheck {
     /** 17.2, 18.3: a skeleton whose every top-level link keeps the collection. */
     static final Pattern KEPT = Pattern.compile("(?:project\\.)?tasks(?:\\??\\.(?:matching|withType|named|getByName"
             + "|configure(?:Each)?|all|each|forEach|tap|also|apply)(?:<>)?(?:\\(\\))?(?:\\{})?)*");
-    /** 16.3, 18.4: withType(Test).named('x'), typed too - a direct choice. */
-    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<(?:[\\w$]+\\.)*Test>)?\\((['\"])"
-            + "([^'\"$\\\\]*)\\1(?:,(?:[\\w$]+\\.)*Test(?:\\.class|::class(?:\\.java)?)?)?\\)$");
+    /** 16.3, 18.4, 19.1: withType(Test).named('x') with any type or none, a trailing comma too - a direct choice. */
+    static final Pattern DIRECT = Pattern.compile("\\.(?:named|getByName)(?:<[^()]*>)?\\((['\"])([^'\"$\\\\]*)\\1"
+            + "(?:,[^,()'\"]*)?,?\\)$");
     static final Pattern MATCHING = Pattern.compile("(?<![\\w$])matching\\s*\\{");
     static final Pattern SEVERAL_TASKS = Pattern.compile("^(?:project\\.)?tasks(?:\\??\\.(?:withType|configureEach|all"
             + "|each|forEach|matching)(?![\\w$])|$)");
@@ -33785,7 +33785,7 @@ public class IntegrityCheck {
     /** A parameter list of its own, an empty one too ({ -> }): no implicit {@code it}. */
     static final Pattern CLOSURE_HEAD = Pattern.compile("^[\\w$.<>\\[\\]?,:()\\s]*->");
 
-    /** An annotation as javac reads it: '@' and a simple or qualified name, white space allowed between the tokens. */
+    /** An annotation as javac reads it: '@' and a simple or qualified name, with white space between. */
     static final String AT = "@\\s*(?:[\\w$]+\\s*\\.\\s*)*";
 
     static final List<Rule> RULES = List.of(
@@ -34035,9 +34035,8 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source the rules cannot read is finding E1. Text not valid in javac's charset is another text for javac: a
-     * UTF-16 test read as UTF-8 matches no rule; where the charset decodes any byte, it holds U+0000, which javac skips
-     * in a name.
+     * A Java source the rules cannot read is finding E1: text not valid in javac's charset is other text to javac - a
+     * UTF-16 test read as UTF-8 matches no rule; a charset decoding any byte gives U+0000, skipped in names.
      */
     static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
         int line = undecodableLine(bytes, encoding);
@@ -34154,10 +34153,9 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: called bare in a
-         * block that configures such tasks or on one (test.exclude, it.exclude, test."exclude"(...)), and written, not
-         * only read. Not: jar { exclude }, a named argument, exclude group:, sourceSets.main.java.exclude, a jacoco
-         * excludes, a string.
+         * True when the exclude or include at {@code at} narrows the classes of a gate Test task: bare in a block
+         * configuring such tasks or on one (test.exclude, it.exclude, test."exclude"(...)), written, not only read; not
+         * jar { exclude }, a named argument, exclude group:, sourceSets.main.java.exclude, jacoco excludes, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
@@ -34310,9 +34308,9 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the condition at {@code control} chooses the testTask of the suites' block {@code several} a
-         * statement configures, by its name - bare, behind the parameter, delegate, Groovy's implicit it, Kotlin's
-         * this; not Groovy's this, project.name, a string, a loop/catch name.
+         * True when the condition at {@code control} names the testTask of suites' block {@code several} a statement
+         * configures: bare, behind the parameter, delegate, Groovy's it, Kotlin's this; not Groovy's this,
+         * project.name, a string, a loop/catch name.
          */
         boolean selectsTask(int control, Block several) {
             int start = chainStart(control);
@@ -35032,10 +35030,7 @@ public class IntegrityCheck {
             i++;
         }
 
-        /**
-         * The code of a template behind "${" - the string so far is literal, the code is not; returns the closing
-         * brace, where the string goes on.
-         */
+        /** The code of a template behind "${" (the string so far is literal): returns the brace that closes it. */
         int template(int from, int codeStart) {
             literal.set(from, codeStart);
             i = codeStart;
@@ -35194,8 +35189,7 @@ public class IntegrityCheck {
 
     /**
      * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z],
-     * digits) is the rule id, all before it the glob, so a path may hold spaces; else the first two tokens; null with
-     * fewer.
+     * digits) is the rule id, all before it the glob (it may hold spaces); else the first two tokens; null with fewer.
      */
     static String[] allowEntry(String line) {
         String[] parts = line.split("\\s+");

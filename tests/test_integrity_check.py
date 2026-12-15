@@ -739,6 +739,40 @@ class Rules(IntegrityCase):
                 self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r9_a_direct_choice_reads_the_name_whatever_the_type(self):
+        # contract 19.1 (Carbon, round 6, thread 4934981536): DIRECT of 18.4 took the type only as a literal Test and no
+        # comma before the closing bracket, while named(name, type) picks exactly the task called name - a subtype of
+        # Test, Jar after withType(DefaultTask), a trailing comma were a false B2 on ac4b44f, none on edafee0. Any
+        # type now, as a type argument (a package, a nested <...>) or a second argument, and a trailing comma; a gate
+        # name stays B2, and so does Kotlin named<MyTest<String>>("test")
+        it_ = "abstract class IntegrationTest extends Test {}\ntasks.register('integrationTest', IntegrationTest)\n"
+        for line, rules in (
+                (it_ + "tasks.withType(Test).named('integrationTest', IntegrationTest)"
+                 ".configure { exclude '**/Slow*' }", []),
+                (it_ + "tasks.withType(Test).named('test', IntegrationTest).configure { exclude '**/Slow*' }", ["B2"]),
+                ("tasks.withType(DefaultTask).named('jar', Jar).configure { exclude 'META-INF/*.SF' }", []),
+                ("tasks.withType(DefaultTask).named('test', Test).configure { exclude 'META-INF/*.SF' }", ["B2"]),
+                ("tasks.withType(Test).named('integrationTest',).configure { exclude '**/x' }", []),
+                ("tasks.withType(Test).named('test',).configure { exclude '**/x' }", ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        for line, rules in (
+                ('tasks.withType<Test>().named("integrationTest", Test::class,) { exclude("**/Slow*") }', []),
+                ('tasks.withType<Test>().named("test", Test::class,) { exclude("**/Slow*") }', ["B2"]),
+                ('tasks.withType<Test>().named(\n    "integrationTest",\n    Test::class.java,\n)'
+                 ' { exclude("**/x") }', []),
+                ('abstract class IntegrationTest : Test()\n'
+                 'tasks.withType<Test>().named<IntegrationTest>("integrationTest") { exclude("**/x") }', []),
+                ('abstract class IntegrationTest : Test()\n'
+                 'tasks.withType<Test>().named<IntegrationTest>("test") { exclude("**/x") }', ["B2"]),
+                ('abstract class MyTest<T> : Test()\n'
+                 'tasks.withType<Test>().named<MyTest<String>>("test") { exclude("**/x") }', ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

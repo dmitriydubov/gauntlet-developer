@@ -71,9 +71,9 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (44980 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (227203 байт)
+- `gauntlet/README.md` (227270 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (93193 байт)
+- `gauntlet/REFERENCE.md` (93260 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -147,7 +147,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/CrapGate.java` (33988 байт)
 - `gauntlet/tools/DryGate.java` (8887 байт)
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
-- `gauntlet/tools/IntegrityCheck.java` (84999 байт)
+- `gauntlet/tools/IntegrityCheck.java` (84964 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
 - `gauntlet/tools/ci_status.py` (47449 байт)
@@ -3621,15 +3621,15 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   других типов этих методов нет. Задачу называет только каноническая форма: тело блока — один
   `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
   `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
-  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката ничего не сужает.
-  Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`, `project.name`, строка с
-  подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные замыкания, локальные
-  переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL блок задач
-  (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней
-  лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или
+  аргументе другого звена ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`,
+  `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный
+  оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма:
+  нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём —
+  `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический —
+  предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
+  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
+  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
   `REFERENCE.md`, раздел 3.
 - B2 не видит фильтр:
   - через переменную или псевдоним (`def t = tasks.test; t.exclude …`, `def e = test.excludes; e << …`), через
@@ -4631,16 +4631,16 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   других типов этих методов нет. Задачу называет только каноническая форма: тело блока — один
   `if (it.name == '<литерал>') { … }` без `else` (с параметром `t ->` — `t.name`) или предикат `matching` целиком
   `it.name == '<литерал>'` (с `return` или без); тогда блок судится, как `tasks.named('<литерал>')`. Так же — конечный
-  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката ничего не сужает.
-  Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`, `delegate.name`, `project.name`, строка с
-  подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный оператор, вложенные замыкания, локальные
-  переменные, `startsWith` и регулярные выражения — не каноническая форма: нарушение. В Kotlin DSL блок задач
-  (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём — `this`, а `it` — параметр внешней
-  лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический — предикат
-  `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не выбирает. В
-  Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в нём — не
-  каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в разделе 9
-  `gauntlet/README.md`.
+  `.named('<литерал>')` или `.getByName('<литерал>')` после `withType(…)`; `matching` внутри предиката, в блоке или
+  аргументе другого звена ничего не сужает. Литерал — строка в одинарных кавычках или в двойных без `$`. Голое `name`,
+  `delegate.name`, `project.name`, строка с подстановкой (`"$x"`, `"${…}"`), `||`, `&&`, `!`, `!=`, `else`, тернарный
+  оператор, вложенные замыкания, локальные переменные, `startsWith` и регулярные выражения — не каноническая форма:
+  нарушение. В Kotlin DSL блок задач (`configureEach`, `all`, `withType<…> { }`) — лямбда с получателем: задача в нём —
+  `this`, а `it` — параметр внешней лямбды. Поэтому в Kotlin форма `if` в теле блока не каноническая, канонический —
+  предикат `matching { it.name == "<литерал>" }`; `it.name` в условии блока `testTask` наборов тестов задачу не
+  выбирает. В Groovy замыкание со своим списком параметров (`{ -> }`, `{ t -> }`) неявного `it` не имеет: `it.name` в
+  нём — не каноническая форма и в условии `testTask` задачу не выбирает; явный `{ it -> }` — параметр блока. Так же — в
+  разделе 9 `gauntlet/README.md`.
 
 ### Расшифровка диагностик гейтов (к правилу 2)
 - `GHERKIN LOOKUP <фича>:<строка структуры> "<сценарий>" <колонка>: <k> of <k> mutant(s) killed by <тип> thrown in glue code at the step that first uses it (line <n>) - step code rejects the changed value before the service` — каждый убитый мутант колонки упал на первом использующем её шаге `context`/`action` (`Дано`/`Когда`, строка `<n>` в исходном `.feature`) с не-assertion исключением, чей верхний не-JDK кадр лежит в том же каталоге или jar glue, что и класс метода шага: код шага отвергает изменённое значение до сервиса. Два типичных случая: (1) `<случай>` попадает в `switch` или `Map` по имени случая (`default -> throw new IllegalArgumentException(...)`) и выбирает готовые данные в Java; (2) шаг сам разбирает значение колонки до запроса (`URI.create`, `LocalDate.parse`) вместо передачи на границу сервиса. Перенеси в `Examples` реальные отправляемые значения (поле, JSON-фрагмент, сырую строку, сумму) через `specifier` с утверждением человека, передавай их в запрос в шаге и проверяй исход; принять старую колонку может только человек строкой `<путь фичи>:<строка структуры> F4` в `gauntlet/config/integrity-allowlist.txt` (номер строки структуры обязателен, запись `F4` без `:<строка>` не принимается).
@@ -33576,11 +33576,10 @@ import java.util.stream.Stream;
  * </pre>
  * Usage: {@code java IntegrityCheck.java --root . [--features <dir>] [--allowlist <file>] [--encoding <charset>]
  * [--test-encoding <charset>] [--acceptance-encoding <charset>]}
- * --encoding is the charset javac reads src/main/java with (default UTF-8); src/test/java and
- * src/acceptanceTest/java are compiled by tasks of their own and take --test-encoding and
- * --acceptance-encoding, which default to --encoding. A Java source that is not valid text in
- * its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist are read
- * as UTF-8, and a byte that is not UTF-8 never stops the scan there.
+ * --encoding is the charset of src/main/java (default UTF-8); src/test/java and src/acceptanceTest/java, compiled by
+ * tasks of their own, take --test-encoding and --acceptance-encoding (default: --encoding). A Java source that is not
+ * valid text in its charset is finding E1, never silence. Feature files, build scripts, properties and the allowlist
+ * are read as UTF-8, and a byte that is not UTF-8 never stops the scan there.
  *
  * <p>Before a rule looks at a Java source or a build script the file is read the way its compiler reads it
  * (see {@link Lexer}): comments are no code, a brace in a string is no brace.
@@ -34019,9 +34018,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source the rules cannot read is a finding of its own (E1). Text that is not valid in the charset
-     * javac compiles it with is a different text for javac: a UTF-16 test read as UTF-8 matches no rule at all.
-     * U+0000 is what such a file turns into when the charset can decode any byte - and javac skips it in a name.
+     * A Java source the rules cannot read is finding E1. Text not valid in javac's charset is another text for javac:
+     * a UTF-16 test read as UTF-8 matches no rule. Where the charset decodes any byte, such a file turns into U+0000 -
+     * and javac skips it in a name.
      */
     static void unreadable(String rel, Kind kind, byte[] bytes, Charset encoding, String content, List<Finding> findings) {
         int line = undecodableLine(bytes, encoding);
@@ -34091,7 +34090,7 @@ public class IntegrityCheck {
             Lexer lexer = new Lexer(lang, text);
             this.code = new String(lexer.code);
             this.literal = lexer.literal;
-            ALIAS.matcher(code).results().forEach(a -> aliases.add(a.group(1)));
+            ALIAS.matcher(code).results().filter(a -> !literal.get(a.start(1))).forEach(a -> aliases.add(a.group(1)));
         }
 
         /**
@@ -34142,9 +34141,8 @@ public class IntegrityCheck {
          * True when the exclude or include at {@code at} narrows the classes of a Test task the gauntlet runs, called
          * bare in a block that configures such tasks (test { }, tasks.withType(Test).configureEach { }) or on one
          * (test.exclude, it.exclude there, test."exclude"(...)), and written, not only read
-         * (logger.info("${test.includes}")). Not: jar { exclude }, a named argument (fileTree(dir: d, include:
-         * '*.jar')), configurations.all { exclude group: }, sourceSets.main.java.exclude, test { jacoco { excludes =
-         * [...] } }, a string.
+         * (logger.info("${test.includes}")). Not: jar { exclude }, a named argument, configurations.all { exclude
+         * group: }, sourceSets.main.java.exclude, test { jacoco { excludes = [...] } }, a string.
          */
         boolean filtersGateTests(int at, int end) {
             boolean property = code.startsWith("excludes", at) || code.startsWith("includes", at);
@@ -34258,9 +34256,9 @@ public class IntegrityCheck {
 
         /**
          * True when the test selection at {@code at} (includeEngines, a filter pattern, a JUnit 4 category) sits in the
-         * block of a Test task the gauntlet does not run, named as such: tasks.register('smokeTest', Test) {
-         * useJUnitPlatform { includeEngines 'junit-jupiter' } }, task integrationTest(type: Test),
-         * tasks.named('integrationTest'), a suite's testTask other than test's. Anything else is a finding.
+         * block of a Test task the gauntlet does not run, named as such: tasks.register('smokeTest', Test) { },
+         * task integrationTest(type: Test), tasks.named('integrationTest'), a suite's testTask other than test's.
+         * Anything else is a finding.
          */
         boolean selectsOtherTests(int at) {
             int name = at;
@@ -34334,9 +34332,13 @@ public class IntegrityCheck {
             }
             List<String> found = new ArrayList<>();
             Matcher m = MATCHING.matcher(code);
-            // 16.3: a matching inside a predicate chooses nothing
-            for (int at = chainStart(owner); at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
-                found.add(literal.get(m.start()) ? null : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
+            // 16.3, 16.15: a matching in a predicate or in another link's block or argument chooses nothing
+            int from = chainStart(owner);
+            for (int at = from; at < owner && m.region(at, owner).find(); at = closing(m.end() - 1) + 1) {
+                String before = code.substring(from, m.start());
+                found.add(literal.get(m.start()) || before.replaceAll("[^({\\[]", "").length()
+                        != before.replaceAll("[^)}\\]]", "").length() ? null
+                        : canonical(code.substring(m.end(), closing(m.end() - 1)), null));
             }
             int c = controls.isEmpty() ? -1 : controls.get(controls.size() - 1);
             Matcher condition = IF.matcher(c < 0 ? "" : code.substring(chainStart(c), c));
@@ -34523,9 +34525,9 @@ public class IntegrityCheck {
         }
 
         /**
-         * True when the statement at this offset sits in a block that configures a packaging/doc task (e.g.
-         * Spring Boot's plain jar) and switches off that task itself. The block is the innermost one really open
-         * here; jar { test.enabled = false } disables a gate and is not exempt.
+         * True when the statement at this offset sits in a block that configures a packaging/doc task and switches off
+         * that task itself. The block is the innermost one really open here; jar { test.enabled = false } disables a
+         * gate and is not exempt.
          */
         boolean switchesOffOwnTask(int at) {
             int brace = enclosingBrace(at);
@@ -34733,9 +34735,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * A Java source line as javac reads it (JLS 3.3, 3.8). Unicode escapes are resolved before anything else and
-     * a character that is ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count
-     * inside one: {@code @Dis&#92;u0061bled} and {@code @Dis<U+00AD>abled} both compile as {@code @Disabled}.
+     * A Java source line as javac reads it (JLS 3.3, 3.8). Unicode escapes are resolved first, and a character
+     * ignorable in an identifier (U+0000, a soft hyphen, a zero-width space) does not count inside one:
+     * {@code @Dis&#92;u0061bled} and {@code @Dis<U+00AD>abled} both compile as {@code @Disabled}.
      */
     static String asJavacReads(String line) {
         StringBuilder unescaped = new StringBuilder(line.length());
@@ -34775,8 +34777,8 @@ public class IntegrityCheck {
 
     /**
      * Reads a source the way its compiler does, as far as the rules need it. Comments are blanked in {@code code};
-     * string and character literals are set in {@code literal} and keep their text (the 'jar' of tasks.named('jar'));
-     * a template's {@code ${...}} is code again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only,
+     * string and character literals are set in {@code literal} and keep their text; a template's {@code ${...}} is
+     * code again. As javac, Groovy and Kotlin do: block comments nest in Kotlin only,
      * a Groovy {@code /} starts a slashy string only where a regular expression may follow, {@code $/.../$} is a
      * string, a text block or raw string ends at its own three quotes.
      */
@@ -35161,10 +35163,9 @@ public class IntegrityCheck {
     }
 
     /**
-     * One allowlist line without its comment as {glob, rule id}, read from its end: the last token is the rule id when
-     * it looks like one ([A-Z] and digits) and the glob is all before it, so a path may hold spaces; otherwise the
-     * first token is the glob and the second the rule id, as before. Null with fewer than two tokens. TestCensus and
-     * GherkinIo read a line the same way.
+     * One allowlist line without its comment as {glob, rule id}, read from its end: a last token like a rule id ([A-Z]
+     * and digits) is the rule id and all before it the glob, so a path may hold spaces; else the first two tokens.
+     * Null with fewer than two tokens. TestCensus and GherkinIo read a line the same way.
      */
     static String[] allowEntry(String line) {
         String[] parts = line.split("\\s+");

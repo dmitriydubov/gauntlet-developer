@@ -459,6 +459,31 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r6_only_the_top_level_narrows_and_a_literal_shadows_no_type(self):
+        # contract 16.15 (the coordinator's extra review of cb3a561, decision 14): a matching in another link's block
+        # or argument narrowed the block - tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }
+        # .configureEach { enabled = false } switches test off; B1 on edafee0, none from d5561e7 on. And ALIAS read
+        # string literals: description = 'Jar = the archive' before withType(Jar) { exclude } was a false B2 of 16.11
+        exclude = "{ exclude '**/Foo.class' }"
+        tap = "tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }.configureEach "
+        for line, rules in (
+                (tap + "{ enabled = false }", ["B1"]),
+                (tap + "{ filter { includeTest 'a.B', 'm' } }", ["B2"]),
+                ("tasks.withType(Test, { tasks.matching { it.name == 'jar' } }).configureEach "
+                 "{ useJUnitPlatform { includeEngines 'junit-vintage' } }", ["B2"]),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach " + exclude, []),
+                ("description = 'Jar = the archive'\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("println 'class Jar is the archive'\ntasks.withType(Jar).configureEach " + exclude, []),
+                ("def Jar = Test\ntasks.withType(Jar).configureEach " + exclude, ["B2"])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+        os.remove(os.path.join(self.root, "build.gradle"))
+        line = 'tasks.withType<Test>().also { tasks.matching { it.name == "jar" } }.configureEach { enabled = false }'
+        with self.subTest(line):
+            self.file("build.gradle.kts", 'apply(from = "gauntlet/gauntlet.gradle")\n' + line + "\n")
+            self.assertEqual(self.rules(), ["B1"])
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

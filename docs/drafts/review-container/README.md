@@ -59,6 +59,28 @@ REVIEW_DIR=/tmp/review-522-r5-carbon ./review-container.sh agy -c
 ./review-container.sh stop
 ```
 
+## Второй ревьюер: Grok Build
+
+Тот же образ, свой контейнер и свои тома: ревьюеры не видят файлов и входов друг друга. Сборка образа — та же
+(`./review-container.sh build`, слой Grok включён по умолчанию; `INSTALL_GROK=0` — без него).
+
+```bash
+export REVIEW_CONTAINER=gauntlet-review-grok
+```
+
+```bash
+./review-container.sh start && ./review-container.sh grok-login && ./review-container.sh gh-login
+```
+
+```bash
+REVIEW_DIR=/tmp/review-522-r5-grok ./review-container.sh grok
+```
+
+Grok запускается с `--sandbox disabled --permission-mode bypassPermissions --no-memory`: без вопросов на команды, без
+своей песочницы (изоляция — контейнер) и без памяти между сессиями; `git push`, `gh pr merge` и `gh pr review`
+запрещены. Модель и усилие — `GROK_MODEL` (по умолчанию `grok-4.7`) и `GROK_EFFORT` (по умолчанию `xhigh`); список
+моделей после входа — `grok models` в оболочке контейнера. Флаги сверены по `grok --help` версии 1.0.112.
+
 ## Что внутри
 
 - Сокет Docker хоста не пробрасывается. Тестам набора демон Docker не нужен (Docker в них — заглушки), а сокет внутри

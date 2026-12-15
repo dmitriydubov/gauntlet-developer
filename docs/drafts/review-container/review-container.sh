@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Контейнер ревьюера на Docker этого Mac: сборка образа, запуск, вход, agy, выгрузка файлов, остановка.
-# Работает в bash 3.2 macOS. Том хранит вход agy, хранилище ключей, кэш Gradle и вход gh между запусками.
+# Контейнер ревьюера на Docker этого Mac: сборка образа, запуск, вход, agy или Grok, выгрузка файлов, остановка.
+# Работает в bash 3.2 macOS. Тома хранят вход agy, Grok и gh, хранилище ключей и кэш Gradle между запусками.
+# Каждому ревьюеру — свой контейнер (REVIEW_CONTAINER) и свои тома с его именем: ревьюеры не видят файлов друг друга.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 IMAGE="${REVIEW_IMAGE:-gauntlet-review:1}"
 NAME="${REVIEW_CONTAINER:-gauntlet-review}"
-VOLUMES=(-v gauntlet-review-gemini:/home/reviewer/.gemini
-         -v gauntlet-review-keyrings:/home/reviewer/.local/share/keyrings
-         -v gauntlet-review-gradle:/home/reviewer/.gradle
-         -v gauntlet-review-gh:/home/reviewer/.config/gh)
+VOLUMES=(-v "${NAME}-gemini:/home/reviewer/.gemini"
+         -v "${NAME}-keyrings:/home/reviewer/.local/share/keyrings"
+         -v "${NAME}-gradle:/home/reviewer/.gradle"
+         -v "${NAME}-gh:/home/reviewer/.config/gh"
+         -v "${NAME}-grok:/home/reviewer/.grok")
 
 usage() {
   cat <<'USAGE'
@@ -18,10 +20,13 @@ usage() {
   start                 запустить контейнер в фоне (повторный вызов ничего не меняет)
   shell                 bash внутри контейнера
   agy [аргументы agy]   agy с Gemini 4 Carbon High в каталоге REVIEW_DIR (по умолчанию /tmp/review)
+  grok [аргументы grok] Grok Build (GROK_MODEL, по умолчанию grok-4.7; GROK_EFFORT, по умолчанию xhigh) в REVIEW_DIR
+  grok-login            вход в Grok внутри контейнера
   gh-login              вход gh внутри контейнера, если на Mac нет gh
   cp <путь> [куда]      скопировать файл или каталог из контейнера на Mac
   stop                  удалить контейнер (тома с входами остаются)
-  reset                 удалить контейнер и тома (вход agy и gh придётся повторить)
+  reset                 удалить контейнер и тома (вход agy, Grok и gh придётся повторить)
+Контейнер по умолчанию — gauntlet-review; другой ревьюер — свой: REVIEW_CONTAINER=gauntlet-review-grok.
 USAGE
 }
 
@@ -57,6 +62,20 @@ case "${1:-}" in
     # shellcheck disable=SC2046
     docker exec -it $(token_env) -w "$dir" "$NAME" review-entrypoint \
       agy --model gemini-4-carbon --effort high "$@" ;;
+  grok)
+    shift
+    running || { echo "сначала: $0 start" >&2; exit 1; }
+    dir="${REVIEW_DIR:-/tmp/review}"
+    docker exec "$NAME" mkdir -p "$dir"
+    # без вопросов на команды и без песочницы Grok: изоляция — сам контейнер; без памяти между сессиями
+    # shellcheck disable=SC2046
+    docker exec -it $(token_env) -w "$dir" "$NAME" review-entrypoint \
+      grok --sandbox disabled --permission-mode bypassPermissions --no-memory \
+      --deny 'Bash(git push:*)' --deny 'Bash(gh pr merge:*)' --deny 'Bash(gh pr review:*)' \
+      -m "${GROK_MODEL:-grok-4.7}" --effort "${GROK_EFFORT:-xhigh}" "$@" ;;
+  grok-login)
+    running || { echo "сначала: $0 start" >&2; exit 1; }
+    docker exec -it "$NAME" review-entrypoint grok login ;;
   gh-login)
     running || { echo "сначала: $0 start" >&2; exit 1; }
     docker exec -it "$NAME" review-entrypoint gh auth login --hostname github.com --git-protocol https ;;
@@ -68,7 +87,7 @@ case "${1:-}" in
     echo "контейнер $NAME удалён, тома сохранены" ;;
   reset)
     docker rm -f "$NAME" >/dev/null 2>&1 || true
-    docker volume rm gauntlet-review-gemini gauntlet-review-keyrings gauntlet-review-gradle gauntlet-review-gh \
+    docker volume rm "${NAME}-gemini" "${NAME}-keyrings" "${NAME}-gradle" "${NAME}-gh" "${NAME}-grok" \
       >/dev/null 2>&1 || true
     echo "контейнер и тома удалены" ;;
   *)

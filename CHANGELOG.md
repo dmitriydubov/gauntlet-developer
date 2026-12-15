@@ -203,7 +203,8 @@ medsi-integration#27).
 
 По решению владельца (раздел 13, п. 10) в 5.2.2 исправлены регрессии к 5.2.1 и дефекты нового кода 5.2.2. Старые пробелы
 5.2.1 — замечания Astra-3 №7–9, 15, 17–21, 23–25, 28, 31, 37 — перенесены в план 5.3 (#37). Коммит `663199b` (п. 16.1)
-оставлен решением 12. Пункты 16.11–16.13 — находки бота Codex к `a84105a`, `4fa1415` и `b5c84ab`.
+оставлен решением 12. Пункты 16.11–16.14, 16.16 и 16.17 — находки бота Codex к `a84105a`, `4fa1415`, `b5c84ab`,
+`cb3a561`, `b411d9d` и `79b766f`, п. 16.15 — дополнительное ревью координатора к `cb3a561` (решение 14).
 
 - **16.1. Тесты рисков по одному (`gauntlet/risk/GauntletRiskListener.java`, `gauntlet/gradle/risks.gradle`,
   `gauntlet/tools/risk_map.py`, `gauntlet/risks.md`; Astra-3 1–4, 42).** Было: `_JAVA_OPTIONS` (HotSpot применяет их
@@ -279,6 +280,38 @@ medsi-integration#27).
   задач `Test`, как в 5.2.1; задача `Test` вне гейта (`smokeTest`, `integrationTest`) с ними остаётся без нарушения.
   Параметр замыкания, метода или цикла с именем из `NOT_TEST` при `exclude` или `enabled = false` — старый пробел 5.2.1,
   в 5.3. Проверка двойниками: необъяснённых 0, расхождений с двойником 0.
+- **16.14. Находка бота Codex к `cb3a561` и перебор имён фильтров (`gauntlet/tools/IntegrityCheck.java`,
+  `gauntlet/README.md`, `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): сеттер
+  `options.setIncludeEngines(…)`, `includeTest` и `excludeTest`, `includePatterns` и `excludePatterns` в блоке
+  `withType(Jar)` нарушения не давали; из 152 форм перебора координатора (`names_ic.py`) 54 на `edafee0` давали B2, а на
+  `cb3a561` — нет. Стало: блок с любым именем семейства B2 (`include…` и `exclude…` с `TestsMatching`, `Test`,
+  `Patterns`, `Tags`, `Engines`, `Categories`, `Groups`, с префиксом `set` и без; `testNameIncludePatterns`,
+  `failOnNoDiscoveredTests`) — блок задач `Test`; семейство — одна строка для B2 и для этого правила. Обычные `include`
+  и `exclude` в семейство не входят. Геттер (`options.getIncludeEngines().add(…)`) — старый пробел 5.2.1, в 5.3. Перебор
+  `names_ic.py`: 152 формы, мягче 5.2.1 ни одной (на `cb3a561` — 54); двойники — 0 и 0.
+- **16.15. Дополнительное ревью координатора к `cb3a561` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`; решение 14).** Было: `matching` в блоке или аргументе другого звена цепочки сужал блок
+  (регрессия первого раунда): `tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }` с
+  `.configureEach { enabled = false }` считался выбором `jar`, а Gradle выключает `test`; так же
+  `withType(Test, { tasks.matching { … } })` и Kotlin `also { … }`. `ALIAS` читал строковые литералы:
+  `description = 'Jar = the archive'` перед `withType(Jar) { exclude … }` давал ложное B2 (дефект 16.11). Стало: сужает
+  только `matching` верхнего уровня — между началом цепочки и ним нет открытой скобки; совпадение `ALIAS` внутри
+  литерала не считается. Множественное присваивание Groovy, деструктуризация Kotlin и два импорта в одной строке —
+  старые пробелы 5.2.1, в 5.3. Перебор и двойники на голове — 0, 0 и 0.
+- **16.16. Находка бота Codex к `b411d9d` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): `NOT_TEST` искался во всём тексте цепочки, и
+  `withType(Jar)` в аргументе вызова-помощника — `tasks.withType(selectType(tasks.withType(Jar))).withType(Test)` —
+  освобождал блок, хотя коллекцию сужает `withType(Test)` верхнего уровня. Стало: известный тип освобождает блок, только
+  если его `withType` — звено верхнего уровня цепочки, по правилу `matching` из 16.15. Перебор `names_ic.py` с известным
+  типом внутри аргумента: 240 форм, мягче 5.2.1 ни одной (на `b411d9d` — 2); двойники — 0 и 0.
+- **16.17. Находка бота Codex к `79b766f` (`gauntlet/tools/IntegrityCheck.java`, `gauntlet/README.md`,
+  `gauntlet/REFERENCE.md`).** Было (регрессия второго раунда): имя фильтра в кавычках — `options."includeEngines" = …` в
+  `withType(Jar)` — B2 находил, но `TEST_API` литерал пропускал, и исключение «тип вне `Test`» блок освобождало; перебор
+  с формами в кавычках — 57 регрессий из 384 форм на `79b766f`. Седьмая находка одного класса (16.11–16.17), поэтому
+  правило: если B2 сработал на имени семейства фильтров одной `Test`, исключение «тип вне `Test`» к нему не применяется
+  — в любом написании, как в 5.2.1. Исключение остаётся только для шаблонов пути `include` и `exclude`; задача `Test`
+  вне гейта — без нарушения. Перебор `names_ic.py` с формами в кавычках: 384 формы, мягче 5.2.1 ни одной (на `79b766f` —
+  57); двойники — 0 и 0.
 
 ### Размеры затронутых файлов бандла
 

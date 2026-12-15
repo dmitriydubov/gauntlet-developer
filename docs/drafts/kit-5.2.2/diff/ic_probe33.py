@@ -2,7 +2,7 @@
 Test or a trailing comma (1), withType inside the type argument of another link (2), a nested type argument behind
 a type name outside ASCII (3). Each case has a discriminating control on the same template. T1-T6: a comparison
 inside an open block before a matching or withType inside it; must stay B2 (counting < and > as brackets in opens()
-turns T1 into a false success). E: a link of the list the language lacks or the script declares itself (19.6).
+turns T1 into a false success). E: a link of the list the language lacks or the script declares itself (19.6); after 19.6 the forms 2c and 3b, which go through a declared tap, are B2, and W2a, W2c, W3b keep the meaning of 19.2 and 19.3 through withType.
 Usage: ic_probe33.py <worktree>. OK - no rule reported."""
 import os, sys, tempfile, shutil
 wt = sys.argv[1]
@@ -46,6 +46,10 @@ cases = [
  ("E ctl groovy tap { }", "build.gradle", H + "tasks.matching { it.name == 'jar' }.tap { }.configureEach { enabled = false }"),
  ("E ctl groovy each { }", "build.gradle", H + "tasks.matching { it.name == 'jar' }.each { }.configureEach { enabled = false }"),
  ("E groovy also { } (no also in Groovy)", "build.gradle", H + "tasks.matching { it.name == 'jar' }.also { }.configureEach { enabled = false }"),
+ ("W2c withType<Jar>().withType<a.b.withType<Test>>()", "build.gradle.kts", K + "object a { object b { abstract class withType<T> : Jar() } }\n" + 'tasks.withType<Jar>().withType<a.b.withType<Test>>().configureEach { exclude("META-INF/*.SF") }'),
+ ("W2a withType<DefaultTask>().withType<a.b.withType<Jar>>()", "build.gradle.kts", K + "object a { object b { abstract class withType<T> : DefaultTask() } }\n" + 'tasks.withType<DefaultTask>().withType<a.b.withType<Jar>>().configureEach { if (this is Test) exclude("**/HiddenTest*") }'),
+ ("W3b withType<Jar>().withType<МойТип<String>>()", "build.gradle.kts", K + "abstract class МойТип<T> : Jar()\n" + 'tasks.withType<Jar>().withType<МойТип<String>>().configureEach { exclude("META-INF/*.SF") }'),
+ ("W3b ctl withType<Jar>().withType<MyType<String>>()", "build.gradle.kts", K + "abstract class MyType<T> : Jar()\n" + 'tasks.withType<Jar>().withType<MyType<String>>().configureEach { exclude("META-INF/*.SF") }'),
 ]
 for label, fname, text in cases:
     root = tempfile.mkdtemp()

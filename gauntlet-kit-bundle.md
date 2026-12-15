@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (228037 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (94027 байт)
+- `gauntlet/REFERENCE.md` (94194 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/IntegrityCheck.java` (84987 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
 - `gauntlet/tools/TestCensus.java` (38271 байт)
-- `gauntlet/tools/ci_status.py` (47449 байт)
+- `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
 - `gauntlet/tools/gherkin/GherkinCensus.java` (10800 байт)
@@ -4373,10 +4373,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   unchanged` — только по метке в `external_id`; без поля, с `null` или пустой строкой — как в 5.2.1 и только если
   помеченной проверки этого PR нет ни в одной выдаче коммита; иное значение без метки (и пробелы) — `pending`. Прогон,
   пропустивший обязательное задание после прогона того же PR, который его выполнил, уступает только это задание:
-  ошибки и отмена прочих в итоге; более старый вытесняется целиком. Прогон другого PR той же головы не учитывается;
-  прогон или проверка, принадлежность которых не подтвердить (у ветки несколько PR и нет метки, PR из форка, прогона
-  из URL задания нет среди прогонов головы, у обязательной проверки нет ссылки на прогон, `external_id` этого PR у
-  прогона, помеченного для другого), — `pending` с причиной.
+  ошибки и отмена прочих в итоге; более старый вытесняется целиком; из нескольких таких прогонов того же PR остаётся
+  самый новый, прежние вытесняются целиком. Прогон другого PR той же головы не учитывается; прогон или проверка,
+  принадлежность которых не подтвердить (у ветки несколько PR и нет метки, PR из форка, прогона из URL задания нет среди
+  прогонов головы, у обязательной проверки нет ссылки на прогон, `external_id` этого PR у прогона, помеченного для
+  другого), — `pending` с причиной.
   `gauntlet.yml` не идёт на `edited`: после смены базы PR его прогоны несут прежнюю базу, и итог — `pending`, пока новый
   push или перезапуск не даст прогон с новой базой. Репозиторий — `--repo`, иначе `GH_REPO`, адрес `origin` и только потом
   `gh repo view` (GraphQL, в облачной сессии Claude Code закрыт). В `daily` (Claude Code и `agy`) при `failed`
@@ -36603,8 +36604,8 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
     superseded_run_ids so their stale checks are ignored before annotation fetches and aggregation. A run that skipped
     that job by a condition after a run of the same key ran it gives way with that job only (5.2.2, contract 16.2): its
     attempts of the job are set_aside_check_ids, its other jobs and its own conclusion stay. One older than the run that
-    ran the job is superseded whole (16.11). A run that skipped the job with no run of its key that ran it stays whole:
-    its skipped required check is no pass.
+    ran the job is superseded whole (16.11), and so is one older than another that gave way (17.3). A run that skipped
+    the job with no run of its key that ran it stays whole: its skipped required check is no pass.
     """
     checks_by_run = {}
     for check in check_runs:
@@ -36633,9 +36634,15 @@ def partition_workflow_runs(workflow_runs, check_runs=(), owners=None):
             superseded_ids.add(str(run["id"]))
         elif key(run) in ran:
             gave_way.append(run)
-            set_aside.update(c.get("id") for c in required_attempts(run, checks_by_run))
         else:
             completed.append(run)
+    newest = latest_by_key(gave_way, key)
+    for run in gave_way:
+        if any(run is n for n in newest):
+            set_aside.update(c.get("id") for c in required_attempts(run, checks_by_run))
+        elif run.get("id") is not None:
+            superseded_ids.add(str(run["id"]))  # 17.3: of the runs of a key that gave way, the newest stays
+    gave_way = newest
     latest = latest_by_key(completed, key)
     selected = active + latest + gave_way
     selected_obj_ids = {id(r) for r in selected}

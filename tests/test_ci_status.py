@@ -1231,6 +1231,23 @@ class CiStatusTests(unittest.TestCase):
         self.assertIn("ci_status: passed", r.out)
         self.assertNotIn("plan: failed", r.out)
 
+    def test_5_2_2_r7_of_the_runs_of_a_key_that_gave_way_only_the_newest_stays(self):
+        # contract 17.3 (Carbon, round 4, thread 4926776915): after the green kit run 101 two runs of the same key
+        # skipped `kit files` - 102 cancelled, 103 skipped as it should; both gave way with that job and 102 held the PR
+        # failed for good (06ba805: failed, exit 1; 53643aa and edafee0: passed). The newest of them stays, the older
+        # one is superseded whole
+        pr, branch_prs = self.one_pr()
+        runs = [self.wf_run(100, "gauntlet", "pull_request", "success", pr=7, base="main"),
+                self.wf_run(101, "gauntlet kit", "pull_request_target", "success", pr=7, base="main"),
+                self.wf_run(102, "gauntlet kit", "pull_request_target", "cancelled", pr=7, base="main"),
+                self.wf_run(103, "gauntlet kit", "pull_request_target", "skipped", pr=7, base="main")]
+        checks = [self.job(1, "gauntlet", 100, "success"), self.kit_check(2, "success", rid=101, pr=7),
+                  self.job(3, "kit files", 101, "success"), self.job(4, "kit files", 102, "skipped"),
+                  self.job(5, "kit files", 103, "skipped")]
+        r = self.run_cli(self.routes_522(pr, branch_prs, checks, runs))
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("ci_status: passed", r.out)
+
     def test_5_2_2_r6_the_attempts_of_a_required_job_are_the_github_actions_checks_of_its_run(self):
         # contract 16.2 (Astra-3 6): a later check of another app with the name of the job and the URL of the run was
         # taken for its last attempt. A skipped one hid the red run 102 (53643aa: passed, exit 0; edafee0: failed); a

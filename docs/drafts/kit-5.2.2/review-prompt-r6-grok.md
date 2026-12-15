@@ -142,8 +142,8 @@
      должно давать строгий вердикт. Обычные цепочки не должны получить ложный отказ: `withType(Test).matching { … }
      .configureEach`, `named(…).configure`, `withType<Test>().configureEach`, `tasks.withType(Jar) { exclude … }`,
      `withType(Jar).configureEach { exclude … }`;
-   - 18.4, `named` с типом после `withType`: аргумент типа, второй аргумент, `::class`, `::class.java`, полное имя —
-     с именем вне гейта и с именем гейта.
+   - 18.4, `named` с типом после `withType`: аргумент типа и второй аргумент — `Test`, `Test.class`, `::class`,
+     `::class.java`, полное имя — с именем вне гейта и с именем гейта.
 3. Тесты раунда: ловят ли они дефект, ради которого написаны, — упадёт ли тест, если вернуть код `6ed2346`?
 4. Документы раунда и бюджеты: `gauntlet/tools/IntegrityCheck.java` < 85 000 байт; фраза 18.3 в разделе 9
    `gauntlet/README.md` и разделе 3 `gauntlet/REFERENCE.md`.

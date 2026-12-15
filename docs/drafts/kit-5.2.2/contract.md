@@ -1122,6 +1122,12 @@ B1, B1, B2; с `53643aa` по голову — без нарушения. `link_
 `named('x', Test)`, `named("x", Test::class.java)`, `named("x", Test::class)`. Тесты: формы выше — без нарушения; те
 же с `'test'` — B2.
 
+Дополнение (проверка координатора на `3c93984`): второй аргумент записывают и литералом класса Groovy.
+`tasks.withType(Test).named('integrationTest', Test.class).configure { exclude '**/x' }` — на `3c93984` ложный B2,
+`edafee0` — без нарушения; Gradle 8.14.3 — `excludes` только у `integrationTest`. Второй аргумент `DIRECT` принимает
+то же, что `NOT_TEST` и `TEST_LINK`: `Test`, `Test.class`, `Test::class`, `Test::class.java`, с пакетом. Тест — та же
+форма без нарушения, с `'test'` — B2.
+
 ### 18.5. Тесты и приёмка
 
 Тест каждого пункта падает на `6ed2346`; проверь на отдельном worktree без отката коммитов (правило 10). Приёмка на

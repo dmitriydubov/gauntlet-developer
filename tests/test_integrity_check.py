@@ -521,6 +521,24 @@ class Rules(IntegrityCase):
                 self.file("build.gradle", APPLY + line + "\n")
                 self.assertEqual(self.rules(), rules)
 
+    def test_5_2_2_r7_a_bracket_or_a_name_inside_a_string_counts_for_nothing(self):
+        # contract 17.1 (Carbon, round 4, thread 4926776882): opens() counted the brackets of strings and NOT_TEST was
+        # searched in the unmasked chain - a '}' or '))' in a string closed another link's bracket, and a withType(Jar)
+        # nested there or written in a string narrowed or freed the block again; edafee0 B1/B2, none on 06ba805
+        exclude = ".configureEach { exclude '**/HiddenTest*' }"
+        for line, rules in (
+                ("tasks.withType(Test).tap { def s = '}'; tasks.matching { it.name == 'jar' } }"
+                 ".configureEach { enabled = false }", ["B1"]),
+                ("def selectType(a, b) { Test }\n"
+                 "tasks.withType(selectType('))', tasks.withType(Jar))).withType(Test)" + exclude, ["B2"]),
+                ("def byName(s) { Test }\ntasks.withType(byName('))withType(Jar)')).withType(Test)" + exclude, ["B2"]),
+                ("tasks.withType(Jar).configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).matching { it.name == 'integrationTest' }.configureEach { exclude '**/x' }", []),
+                ("tasks.withType(Test).tap { println 'tests' }", [])):
+            with self.subTest(line):
+                self.file("build.gradle", APPLY + line + "\n")
+                self.assertEqual(self.rules(), rules)
+
     def test_5_2_2_r5_a_closure_with_a_parameter_list_of_its_own_has_no_implicit_it(self):
         # contract 15.3, addendum (Codex on 58bc6ed, thread 4912970229): a Groovy closure { -> } has no implicit it -
         # it there is an outer closure's, yet 58bc6ed took if (it.name == 'jar') in it for the canonical form and it.name

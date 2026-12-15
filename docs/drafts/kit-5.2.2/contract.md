@@ -791,3 +791,39 @@ Test)` с `options.setIncludeEngines(…)`; `withType(JavaCompile) { options.set
 
 Приёмка: `names_ic.py <worktree edafee0> <worktree головы>` — `5.2.1 strict -> head OK: 0`; `analyze_ic.py` и
 `twin_ic.py` — 0 и 0. `IntegrityCheck.java` остаётся меньше 85 000 байт.
+
+### 16.15. Дополнительное ревью координатора к `cb3a561` (решение 14)
+
+Независимый ревьюер в свежем контексте по промпту четвёртого раунда, без публикации. Три находки, координатор
+воспроизвёл их на `edafee0`, `d5561e7`, `53643aa` и `cb3a561`:
+- находка 1 — то же, что 16.14 (сеттеры, `includeTest`, `includePatterns`); ревьюер нашёл её независимо, правка — по
+  16.14;
+- находки 2 и 3 — ниже.
+
+**`matching` в теле другого звена цепочки** (регрессия к 5.2.1, внесена в первом раунде: `edafee0` — нарушение,
+`d5561e7`, `53643aa`, `cb3a561` — нет). `chosen()` ищет `matching { … }` во всём тексте цепочки, включая тела замыканий
+других звеньев и замыкания-аргументы. Правка 16.3 (№12) пропускает только тело найденного `matching`, поэтому
+`tasks.withType(Test).tap { tasks.matching { it.name == 'jar' } }.configureEach { enabled = false }` считается суженным
+до `jar`, а Gradle выключает `test`. Так же — `withType(Test, { tasks.matching { … } })` и Kotlin
+`withType<Test>().also { tasks.matching { … } }`. Решение: блок сужают только звенья верхнего уровня цепочки, как и
+обещают 16.3 и CHANGELOG; `matching` внутри тела или аргумента другого звена блок не сужает.
+
+**`ALIAS` читает строковые литералы** (дефект кода 16.11, minor, новое ложное B2):
+`description = 'Jar = the archive'` или `println 'class Jar is the archive'` перед `withType(Jar) { exclude … }` дают
+B2 на `cb3a561`, на 5.2.1 нарушения нет. Решение: совпадение `ALIAS` внутри литерала не считается — как комментарий,
+который уже не считается.
+
+Тесты:
+- нарушение: `tap { tasks.matching { it.name == 'jar' } }` с `enabled = false` — B1; тот же `tap` с
+  `filter { includeTest … }` — B2; `withType(Test, { tasks.matching { … } })` с `includeEngines` — B2; Kotlin
+  `also { tasks.matching { it.name == "jar" } }` с `enabled = false` — B1;
+- без нарушения: `withType(Test).matching { it.name == 'integrationTest' }.configureEach { … }` (каноническая форма
+  15.3); `description = 'Jar = the archive'` и `println 'class Jar is the archive'` с `withType(Jar) { exclude … }`;
+- контроль 16.11: `def Jar = Test` с `withType(Jar) { exclude … }` — B2.
+
+Старые пробелы, которые ревьюер назвал и которые 5.2.1 тоже пропускает, — в 5.3 (план #37, 2.1): множественное
+присваивание Groovy `def (Jar, Copy) = [Test, Test]`, деструктуризация Kotlin `val (Jar) = …`, два импорта в одной
+строке.
+
+Приёмка — тесты выше; `names_ic.py`, `analyze_ic.py` и `twin_ic.py` на голове — 0, 0 и 0. `IntegrityCheck.java`
+остаётся меньше 85 000 байт.

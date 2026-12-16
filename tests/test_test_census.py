@@ -1,9 +1,10 @@
-"""TestCensus.java: every test class a gate's Test task compiled must be in its JUnit XML results (finding T6).
+"""TestCensus.java: every test method a gate's Test task compiled must have an outcome of its own in the records the
+kit's JUnit Platform listener wrote for the task (finding T6; 5.3.0: by method, not by class, and not by JUnit XML).
 
 The fixtures are real class files: javac compiles them against stubs of the JUnit and TestNG annotations (same names,
-runtime retention), so the census reads what a build gives it. Which shapes count as test classes mirrors what Gradle
-8.14.3 ran and wrote into its XML results with Jupiter 5.12, vintage, JUnit 4 under useJUnit() and TestNG 7.10 under
-useTestNG(); tests/test_gradle_e2e.py runs the census on real builds.
+runtime retention), so the census reads what a build gives it. The records are written here in the listener's format
+(gauntlet/census/GauntletCensusListener.java), with the unique ids JUnit Platform 1.12-6.1 gives the nodes - checked on
+Gradle 8.14.3; tests/test_gradle_e2e.py runs the listener and the census on real builds.
 """
 import os
 import shutil
@@ -30,7 +31,7 @@ STUBS = {
     "org/testng/annotations/BeforeMethod.java": "@Target(ElementType.METHOD) public @interface BeforeMethod { }",
 }
 
-# what Jupiter runs and what it does not (Gradle 8.14.3 + Jupiter 5.12: the classes that got a testcase)
+# what Jupiter runs and what it does not (Gradle 8.14.3 + Jupiter 5.12-6.1)
 JUPITER = {
     "PlainTest": "class PlainTest {\n    @Test void works() { }\n}\n",
     "DisabledTest": "@Disabled(\"waits for the tariff\") class DisabledTest {\n    @Test void later() { }\n}\n",
@@ -58,12 +59,48 @@ JUPITER = {
                          "            @Test void never() { }\n        };\n    }\n}\n",
     "Helper": "class Helper {\n    static int twice(int x) { return 2 * x; }\n}\n",
     "OnlyAnEnum": "enum OnlyAnEnum {\n    A;\n    @Test void never() { }\n}\n",
+    # 5.3.0: two methods of one class, overloads, the parameter types as JUnit names them, one name in nested classes
+    "TwoMethodsTest": "class TwoMethodsTest {\n    @Test void fast() { }\n    @Test @Tag(\"slow\") void slow() { }\n}\n",
+    "TypesTest": "class TypesTest {\n    static class Box { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void prim(int i) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void primArray(int[] a) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void array(String[] a) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void varargs(String... a) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void nestedType(Box b) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void generic(java.util.List<String> l) { }\n"
+                 "    @org.junit.jupiter.params.ParameterizedTest void two(long l, java.util.Map<String, Box[][]> m) { }\n"
+                 "    @Test void same() { }\n    @org.junit.jupiter.params.ParameterizedTest void same(int i) { }\n}\n",
+    "SameNameTest": "class SameNameTest {\n    @Test void same() { }\n    @Nested class Inner {\n        @Test void same() { }\n"
+                    "        @Nested class Deeper {\n            @Test void same() { }\n        }\n    }\n}\n",
 }
-JUPITER_TESTS = {"PlainTest", "DisabledTest", "TaggedTest", "InheritsContractTest", "ImplementsContractTest", "OuterTest$Inner",
-                 "OuterTest$Inner$Deeper", "OuterTest$StaticNested", "FactoryTest", "RepeatedTestTest",
-                 "ParameterizedOnlyTest", "TemplateOnlyTest"}
+# test methods by the unique id JUnit Platform gives them: the class path ("a.Outer/Inner" for @Nested) and the
+# last segment
+JUPITER_TESTS = {
+    "PlainTest": [("method", "works()")],
+    "DisabledTest": [("method", "later()")],
+    "TaggedTest": [("method", "slow()")],
+    "InheritsContractTest": [("method", "inherited()")],
+    "ImplementsContractTest": [("method", "fromInterface()")],
+    "OuterTest/Inner": [("method", "inner()")],
+    "OuterTest/Inner/Deeper": [("method", "deeper()")],
+    "OuterTest$StaticNested": [("method", "runs()")],
+    "FactoryTest": [("test-factory", "tests()")],
+    "RepeatedTestTest": [("test-template", "twice()")],
+    "ParameterizedOnlyTest": [("test-template", "each(int)")],
+    "TemplateOnlyTest": [("test-template", "template()")],
+    "TwoMethodsTest": [("method", "fast()"), ("method", "slow()")],
+    "TypesTest": [("test-template", "prim(int)"), ("test-template", "primArray([I)"),
+                  ("test-template", "array([Ljava.lang.String;)"), ("test-template", "varargs([Ljava.lang.String;)"),
+                  ("test-template", "nestedType(jupiter.TypesTest$Box)"), ("test-template", "generic(java.util.List)"),
+                  ("test-template", "two(long, java.util.Map)"), ("method", "same()"), ("test-template", "same(int)")],
+    "SameNameTest": [("method", "same()")],
+    "SameNameTest/Inner": [("method", "same()")],
+    "SameNameTest/Inner/Deeper": [("method", "same()")],
+    "ElsewhereTest": [("method", "works()")],
+    "TwiceTest": [("method", "works()")],
+}
 
-# JUnit 4: vintage discovers public classes only; useJUnit() fails a package-private one with an initializationError
+# JUnit 4: vintage discovers public classes only
 JUNIT4 = {
     "PublicJ4Test": "public class PublicJ4Test {\n    @Test public void works() { }\n}\n",
     "IgnoredJ4Test": "@org.junit.Ignore public class IgnoredJ4Test {\n    @Test public void later() { }\n}\n",
@@ -76,10 +113,10 @@ JUNIT4 = {
     "ImplementsJ4Contract": "public class ImplementsJ4Contract implements J4Contract {\n}\n",
     "StaticJ4Only": "public class StaticJ4Only {\n    @Test public static void never() { }\n}\n",
 }
-JUNIT4_TESTS = {"PublicJ4Test", "IgnoredJ4Test", "J4Holder$NestedJ4Test", "ChildJ4Test"}
+JUNIT4_TESTS = {"PublicJ4Test": ["works"], "IgnoredJ4Test": ["later"], "J4Holder$NestedJ4Test": ["works"],
+                "ChildJ4Test": ["inherited"]}
 
-# TestNG under useTestNG(): its own methods only (Gradle's detection skips the tests of an abstract superclass), and
-# nothing @Ignore takes out - TestNG reports nothing for those, integrityCheck T3 judges them
+# TestNG: its own methods only, and nothing @Ignore takes out
 TESTNG = {
     "NgTest": "public class NgTest {\n    @Test public void works() { }\n}\n",
     "PackagePrivateNgTest": "class PackagePrivateNgTest {\n    @Test void works() { }\n}\n",
@@ -94,15 +131,97 @@ TESTNG = {
     "NonVoidNg": "public class NonVoidNg {\n    @Test public int never() { return 1; }\n}\n",
     "StaticNgOnly": "public class StaticNgOnly {\n    @Test public static void never() { }\n}\n",
 }
-TESTNG_TESTS = {"NgTest", "PackagePrivateNgTest", "ClassLevelNgTest", "DisabledNgTest"}
+TESTNG_TESTS = {"NgTest": ["works"], "PackagePrivateNgTest": ["works"], "ClassLevelNgTest": ["one"],
+                "DisabledNgTest": ["later"]}
 IMPORTS = {"jupiter": "import org.junit.jupiter.api.*;\n\n", "junit4": "import org.junit.Test;\n\n",
            "testng": "import org.testng.annotations.Test;\n\n"}
+ALL = sum(len(v) for v in JUPITER_TESTS.values()) + sum(len(v) for v in JUNIT4_TESTS.values()) + \
+      sum(len(v) for v in TESTNG_TESTS.values())
+CLASSES = len(JUPITER_TESTS) + len(JUNIT4_TESTS) + len(TESTNG_TESTS)     # a @Nested class is a class of its own
 
 
-def results_xml(classes, suite="suite"):
-    cases = "".join(f'  <testcase name="works()" classname="{c}" time="0.001"/>\n' for c in classes)
-    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="{suite}" tests="{len(classes)}" skipped="0" '
-            f'failures="0" errors="0">\n  <properties/>\n{cases}  <system-out><![CDATA[]]></system-out>\n</testsuite>\n')
+def esc(field):
+    return field.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+
+class Records:
+    """A channel file in the listener's format: the plan of one test JVM, its outcomes, its end."""
+
+    def __init__(self, task=":test", worker=1, platform="6.0.3"):
+        self.task, self.worker = task, worker
+        self.lines = [f"START\t{task}\t{platform}\t{worker}"]
+        self.planned = set()
+
+    def node(self, uid, parent, kind="T", source="-", record="PLAN"):
+        if record == "PLAN" and uid in self.planned:
+            return uid
+        self.planned.add(uid)
+        self.lines.append("\t".join(map(esc, (record, kind, uid, parent, source))))
+        return uid
+
+    def finish(self, uid, status="SUCCESSFUL", detail="-"):
+        self.lines.append("\t".join(map(esc, ("FINISHED", uid, status, detail))))
+
+    def skip(self, uid, reason):
+        self.lines.append("\t".join(map(esc, ("SKIPPED", uid, reason))))
+
+    def jupiter(self, cls, segment, *, package="jupiter", status="SUCCESSFUL", calls=1):
+        """Plans and runs one Jupiter method: cls is "Outer/Inner" for @Nested classes; returns its unique id."""
+        root = self.node("[engine:junit-jupiter]", "", "C")
+        parts = cls.split("/")
+        uid = self.node(f"{root}/[class:{package}.{parts[0]}]", root, "C", f"C {package}.{parts[0]}")
+        binary = f"{package}.{parts[0]}"
+        for nested in parts[1:]:
+            binary += "$" + nested
+            uid = self.node(f"{uid}/[nested-class:{nested}]", uid, "C", f"C {binary}")
+        kind, value = segment
+        method = self.node(f"{uid}/[{kind}:{value.replace('[', '%5B')}]", uid, "T" if kind == "method" else "C",
+                           f"M {binary}#{value}")
+        if status is not None:
+            if kind != "method":
+                for call in range(calls):
+                    child = self.node(f"{method}/[test-template-invocation:#{call + 1}]", method, "T",
+                                      f"M {binary}#{value}", record="DYNAMIC")
+                    self.finish(child)
+            self.finish(method, status)
+        return method
+
+    def vintage(self, cls, method, status="SUCCESSFUL", package="junit4"):
+        root = self.node("[engine:junit-vintage]", "", "C")
+        runner = self.node(f"{root}/[runner:{package}.{cls}]", root, "C", f"C {package}.{cls}")
+        uid = self.node(f"{runner}/[test:{method}({package}.{cls})]", runner, "T", f"M {package}.{cls}#{method}()")
+        if status:
+            self.finish(uid, status)
+        return uid
+
+    def testng(self, cls, method, status="SUCCESSFUL", package="testng"):
+        root = self.node("[engine:testng]", "", "C")
+        klass = self.node(f"{root}/[class:{package}.{cls}]", root, "C", f"C {package}.{cls}")
+        uid = self.node(f"{klass}/[method:{method}()]", klass, "T", f"M {package}.{cls}#{method}()")
+        if status:
+            self.finish(uid, status)
+        return uid
+
+    def everything(self, skip=()):
+        """Every test method of the fixture ran, except those named "class#segment value" or "class#method"."""
+        for cls, segments in JUPITER_TESTS.items():
+            for segment in segments:
+                if f"{cls}#{segment[1]}" not in skip:
+                    self.jupiter(cls, segment)
+        for cls, methods in JUNIT4_TESTS.items():
+            for m in methods:
+                if f"{cls}#{m}" not in skip:
+                    self.vintage(cls, m)
+        for cls, methods in TESTNG_TESTS.items():
+            for m in methods:
+                if f"{cls}#{m}" not in skip:
+                    self.testng(cls, m)
+        return self
+
+    def write(self, directory, end=True, name=None):
+        os.makedirs(directory, exist_ok=True)
+        lines = self.lines + (["END"] if end else [])
+        return kit.write(os.path.join(directory, name or f"jvm-{self.worker}.txt"), "\n".join(lines) + "\n")
 
 
 class CensusCase(unittest.TestCase):
@@ -162,193 +281,290 @@ class CensusCase(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.TemporaryDirectory()
         self.addCleanup(self.work.cleanup)
+        self.channel = os.path.join(self.work.name, "census", "test")
 
     def lists(self, name, paths):
         return kit.write(os.path.join(self.work.name, name), "".join(p + "\0" for p in paths))
 
-    def results(self, classes, extra=None):
-        """A results directory whose TEST-*.xml name these classes (binary names)."""
-        directory = os.path.join(self.work.name, "results")
-        os.makedirs(directory, exist_ok=True)
-        for c in classes:
-            kit.write(os.path.join(directory, f"TEST-{c}.xml"), results_xml([c], suite=c))
-        for name, text in (extra or {}).items():
-            kit.write(os.path.join(directory, name), text)
-        return directory
-
-    def census(self, *task_args, allowlist=None, classes=None, sources=None):
+    def census(self, *task_args, allowlist=None, classes=None, sources=None, records=True):
         args = ["--project-dir", self.project]
         if allowlist is not None:
             args += ["--allowlist", kit.write(os.path.join(self.work.name, "allow.txt"), allowlist)]
         args += ["--task", "test", "--classes-file", self.lists("classes", classes or [self.classes]),
-                 "--sources-file", self.lists("sources", sources or [os.path.join(self.project, "src/test/java")]), *task_args]
-        return kit.tool("TestCensus", *args)
+                 "--sources-file", self.lists("sources", sources or [os.path.join(self.project, "src/test/java")])]
+        if records:
+            args += ["--records", self.channel, "--task-path", ":test"]
+        return kit.tool("TestCensus", *args, *task_args)
 
     @staticmethod
-    def t6(result):
-        """{class name: path} of the T6 findings."""
+    def found(result, rule="T6"):
+        """{(path, method or None): why} of the findings of the rule, read from the allowlist line each prints."""
         found = {}
         for line in result.out.splitlines():
-            if line.startswith("INTEGRITY T6 "):
-                head, _, name = line.partition("  |  ")
-                found[name] = head.split()[2]
+            if line.startswith(f"INTEGRITY {rule} "):
+                entry, _, why = line[len(f"INTEGRITY {rule} "):].partition("  # ")
+                target, rule_id = entry.rsplit("  ", 1)
+                assert rule_id == rule, line
+                if target.endswith((".java", ".class", ".kt", ".gradle", ".kts")) or target.startswith("["):
+                    found[(target, None)] = why
+                else:
+                    file, _, method = target.rpartition(":")
+                    found[(file, method)] = why
         return found
 
 
+def path(cls, package="jupiter"):
+    top = cls.split("/")[0].split("$")[0]
+    return {"ElsewhereTest": "src/test/java/misplaced/ElsewhereTest.java",
+            "TwiceTest": "build/classes/java/test/jupiter/TwiceTest.class"}.get(top, f"src/test/java/{package}/{top}.java")
+
+
 class Discovery(CensusCase):
-    """With no results at all, the census names exactly the classes the frameworks would have run."""
+    """The census names exactly the test methods the frameworks would have run, each by its unique id."""
 
-    def test_the_classes_the_frameworks_run_are_the_ones_counted(self):
-        r = self.census("--results", os.path.join(self.work.name, "none"))
+    def test_every_test_method_the_frameworks_run_is_counted(self):
+        Records().write(self.channel)           # a test JVM ran a plan with nothing in it
+        r = self.census()
         self.assertEqual(r.code, 1, r)
-        expected = ({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                    | {"testng." + c for c in TESTNG_TESTS})
-        self.assertEqual(set(self.t6(r)), expected)
-
-    def test_every_counted_class_in_the_results_is_ok(self):
-        ran = ({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-               | {"testng." + c for c in TESTNG_TESTS})
-        r = self.census("--results", self.results(sorted(ran)))
-        self.assertEqual(r.code, 0, r)
-        self.assertIn("Test census: OK - test classes run (ran/compiled): test 22/22", r.out)
-
-    def test_a_class_left_out_of_the_run_is_t6_named_by_its_source(self):
-        ran = ({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-               | {"testng." + c for c in TESTNG_TESTS}) - {"jupiter.TaggedTest", "jupiter.OuterTest$Inner$Deeper"}
-        r = self.census("--results", self.results(sorted(ran)))
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("INTEGRITY T6 src/test/java/jupiter/OuterTest.java  compiled but not run by test  |  "
-                      "jupiter.OuterTest$Inner$Deeper", r.out)
-        self.assertIn("INTEGRITY T6 src/test/java/jupiter/TaggedTest.java  compiled but not run by test  |  jupiter.TaggedTest", r.out)
-        self.assertIn("Test census: FAILED - 2 test class(es) compiled but not run; test classes run (ran/compiled): test 20/22.",
+        expected = set()
+        for cls, segments in JUPITER_TESTS.items():
+            expected |= {(path(cls), value.split("(")[0]) for _, value in segments}
+        expected |= {(path(c, "junit4"), m) for c, ms in JUNIT4_TESTS.items() for m in ms}
+        expected |= {(path(c, "testng"), m) for c, ms in TESTNG_TESTS.items() for m in ms}
+        self.assertEqual(set(self.found(r)), expected)
+        self.assertEqual(set(self.found(r).values()), {"test: not in its test plan"})
+        self.assertIn(f"Test census: FAILED - {ALL} T6; test methods run (ran/compiled): test 0/{ALL} in {CLASSES} classes.",
                       r.out)
-        self.assertIn("gauntlet/config/integrity-allowlist.txt (path-glob T6)", r.out)
+
+    def test_every_counted_method_with_an_outcome_is_ok(self):
+        Records().everything().write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ALL}/{ALL} in {CLASSES} classes", r.out)
+
+    def test_a_method_left_out_of_a_class_that_ran_is_t6(self):
+        # 5.2.2 judged the class: one method kept it in the results, a filter on the other went unseen
+        Records().everything(skip={"TwoMethodsTest#slow()", "OuterTest/Inner/Deeper#deeper()"}).write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(self.found(r), {("src/test/java/jupiter/TwoMethodsTest.java", "slow"): "test: not in its test plan",
+                                         ("src/test/java/jupiter/OuterTest.java", "deeper"): "test: not in its test plan"})
+        self.assertIn("INTEGRITY T6 src/test/java/jupiter/TwoMethodsTest.java:slow  T6  # test: not in its test plan", r.out)
+        self.assertIn(f"test methods run (ran/compiled): test {ALL - 2}/{ALL} in {CLASSES} classes.", r.out)
+        self.assertIn("the text after 'INTEGRITY <rule> ' is the line", r.out)
+
+    def test_each_overload_parameter_type_and_nested_namesake_is_its_own_method(self):
+        for missing, method in (("TypesTest#same(int)", "same"), ("TypesTest#two(long, java.util.Map)", "two"),
+                                ("TypesTest#primArray([I)", "primArray"), ("TypesTest#varargs([Ljava.lang.String;)", "varargs"),
+                                ("TypesTest#nestedType(jupiter.TypesTest$Box)", "nestedType"),
+                                ("SameNameTest/Inner#same()", "same"), ("SameNameTest/Inner/Deeper#same()", "same")):
+            with self.subTest(missing=missing):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                Records().everything(skip={missing}).write(self.channel)
+                r = self.census()
+                self.assertEqual(r.code, 1, r)
+                cls = missing.split("#")[0]
+                self.assertEqual(set(self.found(r)), {(path(cls), method)})
+                self.assertIn(f"test {ALL - 1}/{ALL}", r.out)
+
+    def test_a_dynamic_test_naming_a_method_proves_nothing(self):
+        # the source of a dynamic test is whatever URI the test code gives it (critic of 5.3.0, item 3)
+        records = Records().everything(skip={"TwoMethodsTest#slow()"})
+        factory = "[engine:junit-jupiter]/[class:jupiter.FactoryTest]/[test-factory:tests()]"
+        forged = records.node(factory + "/[dynamic-test:#9]", factory, "T", "M jupiter.TwoMethodsTest#slow()",
+                              record="DYNAMIC")
+        records.finish(forged)
+        records.node("[engine:junit-jupiter]/[class:jupiter.TwoMethodsTest]/[method:slow()]/[dynamic-test:#1]",
+                     "[engine:junit-jupiter]/[class:jupiter.TwoMethodsTest]", "T", "M jupiter.TwoMethodsTest#slow()",
+                     record="DYNAMIC")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(set(self.found(r)), {("src/test/java/jupiter/TwoMethodsTest.java", "slow")})
+
+    def test_a_template_or_factory_without_a_call_is_t6(self):
+        records = Records().everything(skip={"FactoryTest#tests()", "ParameterizedOnlyTest#each(int)"})
+        records.jupiter("FactoryTest", ("test-factory", "tests()"), calls=0)
+        records.jupiter("ParameterizedOnlyTest", ("test-template", "each(int)"), calls=0)
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        zero = "test: 0 calls - the template or factory finished without a single invocation"
+        self.assertEqual(self.found(r), {("src/test/java/jupiter/FactoryTest.java", "tests"): zero,
+                                         ("src/test/java/jupiter/ParameterizedOnlyTest.java", "each"): zero})
+
+    def test_a_method_planned_without_an_outcome_is_t6(self):
+        records = Records().everything(skip={"PlainTest#works()"})
+        records.jupiter("PlainTest", ("method", "works()"), status=None)
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {("src/test/java/jupiter/PlainTest.java", "works"):
+                                         "test: in its test plan, without an outcome"})
+
+    def test_a_skipped_class_stands_for_its_methods(self):
+        records = Records().everything(skip={"DisabledTest#later()"})
+        records.jupiter("DisabledTest", ("method", "later()"), status=None)
+        records.skip("[engine:junit-jupiter]/[class:jupiter.DisabledTest]", "waits for the tariff")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+
+    def test_junit_4_and_testng_methods_are_proved_by_a_test_of_their_engine(self):
+        records = Records().everything(skip={"PublicJ4Test#works", "NgTest#works"})
+        # a Jupiter dynamic test naming them, and a container of their engine, prove nothing
+        factory = "[engine:junit-jupiter]/[class:jupiter.FactoryTest]/[test-factory:tests()]"
+        for n, source in enumerate(("M junit4.PublicJ4Test#works()", "M testng.NgTest#works()")):
+            records.finish(records.node(f"{factory}/[dynamic-test:#{n + 5}]", factory, "T", source, record="DYNAMIC"))
+        records.node("[engine:junit-vintage]/[runner:junit4.PublicJ4Test]", "[engine:junit-vintage]", "C",
+                     "M junit4.PublicJ4Test#works()")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(set(self.found(r)), {("src/test/java/junit4/PublicJ4Test.java", "works"),
+                                              ("src/test/java/testng/NgTest.java", "works")})
+
+
+class Channel(CensusCase):
+    """The channel: one file per test JVM, read in the order the workers started; a record the census cannot trust
+    makes it red without findings."""
+
+    def test_the_plans_of_all_test_jvms_count_together(self):
+        jupiter = Records(worker=3)
+        for cls, segments in JUPITER_TESTS.items():
+            for segment in segments:
+                jupiter.jupiter(cls, segment)
+        jupiter.write(self.channel)
+        others = Records(worker=12)
+        for cls, methods in JUNIT4_TESTS.items():
+            for m in methods:
+                others.vintage(cls, m)
+        for cls, methods in TESTNG_TESTS.items():
+            for m in methods:
+                others.testng(cls, m)
+        others.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 0, r)
+
+    def test_no_file_is_red_without_findings(self):
+        for case, setup in (("no directory", lambda: None), ("an empty directory", lambda: os.makedirs(self.channel)),
+                            ("files of another name", lambda: kit.write(os.path.join(self.channel, "jvm-x.txt"), "END\n"))):
+            with self.subTest(case):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                setup()
+                r = self.census()
+                self.assertEqual(r.code, 1, r)
+                self.assertEqual(self.found(r), {})
+                self.assertIn("gauntlet: testCensus cannot judge test: the census listener wrote nothing for :test", r.out)
+                self.assertIn("Test census: FAILED - 1 task record(s) the census cannot trust;", r.out)
+
+    def test_a_record_cut_off_another_task_s_or_a_broken_listener_is_red(self):
+        cases = {
+            "no END": (lambda: Records().everything().write(self.channel, end=False),
+                       "jvm-1.txt ends before its test plan finished: the test JVM stopped"),
+            "no START": (lambda: kit.write(os.path.join(self.channel, "jvm-1.txt"), ""),
+                         "jvm-1.txt ends before its test plan finished"),
+            "another task": (lambda: Records(task=":archTest").everything().write(self.channel),
+                             "jvm-1.txt holds the records of :archTest, not of :test"),
+            "a broken listener": (lambda: kit.write(os.path.join(self.channel, "jvm-1.txt"),
+                                                    "START\t:test\t6.0.3\t1\nBROKEN\tjava.io.IOException: disk full\n"),
+                                  "the census listener failed in jvm-1.txt: java.io.IOException: disk full"),
+        }
+        for case, (setup, why) in cases.items():
+            with self.subTest(case):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                Records(worker=2).everything().write(self.channel)
+                setup()
+                r = self.census()
+                self.assertEqual(r.code, 1, r)
+                self.assertIn(f"gauntlet: testCensus cannot judge test: {why}", r.out)
+
+    def test_escaped_fields_are_read_back(self):
+        records = Records().everything(skip={"PlainTest#works()"})
+        uid = records.jupiter("PlainTest", ("method", "works()"), status=None)
+        records.finish(uid, "SUCCESSFUL", "a line\nwith\ta tab and a \\ backslash")
+        records.write(self.channel)
+        self.assertEqual(self.census().code, 0)
+
+    def test_no_compiled_test_and_no_record_is_ok(self):
+        empty = os.path.join(self.work.name, "empty")
+        os.makedirs(empty)
+        r = self.census(classes=[empty, os.path.join(self.work.name, "missing")])
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 0/0 in 0 classes", r.out)
+
+    def test_a_task_that_ran_nothing_in_this_build_counts_nothing_on_disk(self):
+        Records().everything().write(self.channel)       # an earlier run's records stay on disk
+        r = self.census("--not-run", "SKIPPED", records=False)
+        self.assertEqual(r.code, 1, r)
+        self.assertIn(f"Test census: test was SKIPPED in this build, so none of its {ALL} test method(s) ran", r.out)
+        self.assertEqual(len(self.found(r)), ALL - 3)      # overloads and nested namesakes share a line
+        self.assertEqual(set(self.found(r).values()), {"test: test was SKIPPED in this build"})
 
 
 class Paths(CensusCase):
 
-    def test_the_source_is_found_outside_its_package_directory_when_its_name_is_unique(self):
-        r = self.census("--results", os.path.join(self.work.name, "none"))
-        found = self.t6(r)
-        self.assertEqual(found.get("jupiter.ElsewhereTest"), "src/test/java/misplaced/ElsewhereTest.java")
+    def test_the_path_is_the_source_of_the_concrete_class_or_its_class_file(self):
+        Records().write(self.channel)
+        found = self.found(self.census())
+        self.assertIn(("src/test/java/misplaced/ElsewhereTest.java", "works"), found)
         # two sources of that name and neither in the package directory: the class file names it
-        self.assertEqual(found.get("jupiter.TwiceTest"), "build/classes/java/test/jupiter/TwiceTest.class")
-        # a nested class lives in its outer class's source
-        self.assertEqual(found.get("junit4.J4Holder$NestedJ4Test"), "src/test/java/junit4/J4Holder.java")
+        self.assertIn(("build/classes/java/test/jupiter/TwiceTest.class", "works"), found)
+        # a nested class lives in its outer class's source, an inherited method in the concrete class's
+        self.assertIn(("src/test/java/junit4/J4Holder.java", "works"), found)
+        self.assertIn(("src/test/java/jupiter/InheritsContractTest.java", "inherited"), found)
+        self.assertIn(("src/test/java/jupiter/ImplementsContractTest.java", "fromInterface"), found)
 
     def test_a_class_without_debug_information_is_named_by_its_class_file(self):
-        r = self.census("--results", os.path.join(self.work.name, "none"), classes=[self.bare])
-        self.assertEqual(self.t6(r), {"bare.BareTest": "build/classes/bare/test/bare/BareTest.class"})
+        Records().write(self.channel)
+        r = self.census(classes=[self.bare])
+        self.assertEqual(set(self.found(r)), {("build/classes/bare/test/bare/BareTest.class", "works")})
 
 
 class Allowlist(CensusCase):
 
     def test_only_a_t6_line_whose_glob_matches_the_path_accepts_a_finding(self):
-        ran = ({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-               | {"testng." + c for c in TESTNG_TESTS}) - {"jupiter.TaggedTest", "testng.DisabledNgTest"}
-        results = self.results(sorted(ran))
+        Records().everything(skip={"TaggedTest#slow()", "DisabledNgTest#later"}).write(self.channel)
         allow = ("# reviewed by the human\nsrc/test/java/**/TaggedTest.java  T6   # runs in the nightly build\n"
                  "src/test/java/**/DisabledNgTest.java  T1   # the wrong rule accepts nothing\n")
-        r = self.census("--results", results, allowlist=allow)
+        r = self.census(allowlist=allow)
         self.assertEqual(r.code, 1, r)
-        self.assertEqual(set(self.t6(r)), {"testng.DisabledNgTest"})
+        self.assertEqual(set(self.found(r)), {("src/test/java/testng/DisabledNgTest.java", "later")})
         self.assertIn("(1 allowlisted)", r.out)
-        r = self.census("--results", results, allowlist=allow.replace("T1 ", "T6 "))
+        r = self.census(allowlist=allow.replace("T1 ", "T6 "))
         self.assertEqual(r.code, 0, r)
-        self.assertIn("Test census: OK - test classes run (ran/compiled): test 20/22 (2 allowlisted)", r.out)
-
-
-class Results(CensusCase):
-
-    def test_the_testcase_classname_counts_not_the_suite_s_display_name(self):
-        ran = sorted({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                     | {"testng." + c for c in TESTNG_TESTS})
-        directory = self.results([c for c in ran if c != "jupiter.PlainTest"],
-                                 {"TEST-jupiter.PlainTest.xml": results_xml(["jupiter.PlainTest"], suite="Plain orders")})
-        self.assertEqual(self.census("--results", directory).code, 0)
-        kit.write(os.path.join(directory, "TEST-jupiter.PlainTest.xml"), results_xml([], suite="jupiter.PlainTest"))
-        r = self.census("--results", directory)
-        self.assertEqual(set(self.t6(r)), {"jupiter.PlainTest"})
-
-    def test_only_gradle_s_own_result_files_count(self):
-        # Gradle deletes the TEST-*.xml of an earlier run when the task runs again, and nothing else it finds there
-        ran = sorted({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                     | {"testng." + c for c in TESTNG_TESTS})
-        directory = self.results([c for c in ran if c != "jupiter.PlainTest"],
-                                 {"planted.xml": results_xml(["jupiter.PlainTest"]),
-                                  "TEST-jupiter.PlainTest.txt": results_xml(["jupiter.PlainTest"]),
-                                  "binary/TEST-jupiter.PlainTest.xml": results_xml(["jupiter.PlainTest"])})
-        r = self.census("--results", directory)
-        self.assertEqual(set(self.t6(r)), {"jupiter.PlainTest"})
-
-    def test_a_result_with_a_doctype_is_refused(self):
-        directory = self.results([], {"TEST-x.xml": '<?xml version="1.0"?>\n<!DOCTYPE testsuite [<!ENTITY x SYSTEM '
-                                                    '"file:///etc/hostname">]>\n<testsuite name="x"><testcase name="a" '
-                                                    'classname="&x;"/></testsuite>\n'})
-        r = self.census("--results", directory)
-        self.assertEqual(r.code, 2, r)
-        self.assertIn("cannot read the test results", r.out)
-
-    def test_a_large_result_file_full_of_escaped_names_is_read_on_the_newest_jdk(self):
-        # JDK 24+ counted every &quot; of a parameterized test's name against jdk.xml.maxGeneralEntitySizeLimit
-        # (100,000 per document): a data-driven class with thousands of green cases stopped the census (review of 4.4)
-        java = kit.newest_java(24)
-        if java is None:
-            self.skipTest("needs a JDK 24 or newer")
-        cases = "".join(f'  <testcase name="[{i}] &quot;customer-{i}&quot;" classname="jupiter.PlainTest" time="0"/>\n'
-                        for i in range(30000))
-        directory = os.path.join(self.work.name, "results")
-        kit.write(os.path.join(directory, "TEST-jupiter.PlainTest.xml"),
-                  '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="jupiter.PlainTest">\n' + cases + "</testsuite>\n")
-        args = ["--project-dir", self.project, "--task", "test", "--classes-file",
-                self.lists("classes", [self.classes]), "--sources-file",
-                self.lists("sources", [os.path.join(self.project, "src/test/java")]), "--results", directory]
-        r = kit.tool("TestCensus", *args, java=java)
-        self.assertNotIn("cannot read the test results", r.out)
-        self.assertNotIn("PlainTest", self.t6(r))
-
-    def test_a_task_that_ran_nothing_in_this_build_counts_nothing_on_disk(self):
-        ran = sorted({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                     | {"testng." + c for c in TESTNG_TESTS})
-        self.results(ran)       # an earlier run's results stay on disk
-        r = self.census("--not-run", "SKIPPED")
-        self.assertEqual(r.code, 1, r)
-        self.assertIn("Test census: test was SKIPPED in this build, so none of its 22 test class(es) ran", r.out)
-        self.assertEqual(len(self.t6(r)), 22)
-
-    def test_no_compiled_test_class_is_ok(self):
-        empty = os.path.join(self.work.name, "empty")
-        os.makedirs(empty)
-        r = self.census("--results", os.path.join(self.work.name, "none"), classes=[empty, os.path.join(self.work.name, "missing")])
-        self.assertEqual(r.code, 0, r)
-        self.assertIn("Test census: OK - test classes run (ran/compiled): test 0/0", r.out)
+        self.assertIn(f"Test census: OK - test methods run (ran/compiled): test {ALL - 2}/{ALL} in {CLASSES} classes "
+                      "(2 allowlisted)", r.out)
 
 
 class Usage(CensusCase):
 
     def test_usage_errors(self):
         none = os.path.join(self.work.name, "none")
-        for args in ([], ["--task", "test", "--results", none],
-                     ["--task", "test", "--classes-file", self.lists("c", [self.classes])],
-                     ["--task", "test", "--classes-file", self.lists("c", [self.classes]), "--results", none, "--not-run", "SKIPPED"],
-                     ["--results", none, "--task", "test"], ["--task"]):
+        classes = self.lists("c", [self.classes])
+        for args in ([], ["--task", "test", "--records", none, "--task-path", ":test"],
+                     ["--task", "test", "--classes-file", classes],
+                     ["--task", "test", "--classes-file", classes, "--records", none, "--task-path", ":test",
+                      "--not-run", "SKIPPED"],
+                     ["--task", "test", "--classes-file", classes, "--records", none],
+                     ["--task", "test", "--classes-file", classes, "--results", none],
+                     ["--records", none, "--task", "test"], ["--task"]):
             with self.subTest(args=args):
                 r = kit.tool("TestCensus", "--project-dir", self.project, *args)
                 self.assertEqual(r.code, 2, r)
                 self.assertIn("usage: java TestCensus.java", r.out)
 
-    def test_two_tasks_are_judged_each_by_its_own_results(self):
-        ran = sorted({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                     | {"testng." + c for c in TESTNG_TESTS})
-        results = self.results(ran)
+    def test_two_tasks_are_judged_each_by_its_own_records(self):
+        Records().everything().write(self.channel)
+        arch = os.path.join(self.work.name, "census", "archTest")
+        Records(task=":archTest", worker=7).write(arch)
         r = kit.tool("TestCensus", "--project-dir", self.project,
-                     "--task", "test", "--classes-file", self.lists("c1", [self.classes]), "--results", results,
-                     "--task", "archTest", "--classes-file", self.lists("c2", [self.bare]), "--results", results)
+                     "--task", "test", "--classes-file", self.lists("c1", [self.classes]), "--records", self.channel,
+                     "--task-path", ":test",
+                     "--task", "archTest", "--classes-file", self.lists("c2", [self.bare]), "--records", arch,
+                     "--task-path", ":archTest")
         self.assertEqual(r.code, 1, r)
-        self.assertIn("INTEGRITY T6 build/classes/bare/test/bare/BareTest.class  compiled but not run by archTest  |  bare.BareTest",
+        self.assertIn("INTEGRITY T6 build/classes/bare/test/bare/BareTest.class:works  T6  # archTest: not in its test plan",
                       r.out)
-        self.assertIn("test classes run (ran/compiled): test 22/22, archTest 0/1", r.out)
-
+        self.assertIn(f"test methods run (ran/compiled): test {ALL}/{ALL} in {CLASSES} classes, archTest 0/1 in 1 class.",
+                      r.out)
 
 
 class NotCompiled(CensusCase):
@@ -356,27 +572,25 @@ class NotCompiled(CensusCase):
     the classes can miss it: gauntlet.gradle hands the census the sources on disk that the task did not compile."""
 
     def test_a_test_source_left_out_of_the_compilation_is_t6(self):
-        ran = sorted({"jupiter." + c for c in JUPITER_TESTS | {"ElsewhereTest", "TwiceTest"}} | {"junit4." + c for c in JUNIT4_TESTS}
-                     | {"testng." + c for c in TESTNG_TESTS})
+        Records().everything().write(self.channel)
         left_out = kit.write(os.path.join(self.project, "src/test/java/jupiter/BrokenTest.java"), "class BrokenTest {\n")
-        args = ["--project-dir", self.project, "--task", "test", "--classes-file", self.lists("c", [self.classes]),
-                "--not-compiled-file", self.lists("n", [left_out]), "--results", self.results(ran)]
-        r = kit.tool("TestCensus", *args)
+        self.addCleanup(os.remove, left_out)
+        r = self.census("--not-compiled-file", self.lists("n", [left_out]))
         self.assertEqual(r.code, 1, r)
-        self.assertIn("INTEGRITY T6 src/test/java/jupiter/BrokenTest.java  not compiled for test  |  the build leaves this "
+        self.assertIn("INTEGRITY T6 src/test/java/jupiter/BrokenTest.java  T6  # test: not compiled - the build leaves this "
                       "test source out of the compilation", r.out)
-        self.assertIn("Test census: FAILED - 0 test class(es) compiled but not run, 1 test source(s) not compiled; "
-                      "test classes run (ran/compiled): test 22/22.", r.out)
-        allow = kit.write(os.path.join(self.work.name, "allow.txt"), "src/test/java/jupiter/BrokenTest.java T6 # wip\n")
-        r = kit.tool("TestCensus", "--allowlist", allow, *args)
+        self.assertIn(f"Test census: FAILED - 1 T6; test methods run (ran/compiled): test {ALL}/{ALL} in {CLASSES} classes.",
+                      r.out)
+        r = self.census("--not-compiled-file", self.lists("n", [left_out]),
+                        allowlist="src/test/java/jupiter/BrokenTest.java T6 # wip\n")
         self.assertEqual(r.code, 0, r)
-        self.assertIn("Test census: OK - test classes run (ran/compiled): test 22/22 (1 allowlisted)", r.out)
+        self.assertIn("(1 allowlisted)", r.out)
 
 
 class AllowlistPathsWithSpaces(CensusCase):
     """Revision 4.21.0, item 10: a line of the allowlist is read from its end - the rule id is the last token and the
-    glob all before it - so a path with spaces can be accepted; the old forms read as before. T6 names no line: an
-    entry with :<line> accepts nothing, as in 4.20.0."""
+    glob all before it - so a path with spaces can be accepted; the old forms read as before. A :<digits> suffix
+    names a line, which a finding of the census never has: such an entry accepts nothing, as in 4.20.0."""
 
     def test_a_path_with_spaces_is_accepted_and_a_line_suffix_accepts_nothing(self):
         project = os.path.join(self.work.name, "project")
@@ -385,22 +599,19 @@ class AllowlistPathsWithSpaces(CensusCase):
                            "    @Test void slow() { }\n}\n")
         classes = os.path.join(project, "build/classes/java/test")
         self.javac(os.path.join(self.tmp, "stubs"), classes, [source])
+        Records().write(self.channel)
 
         def census(allowlist):
             allow = kit.write(os.path.join(self.work.name, "allow.txt"), allowlist)
             return kit.tool("TestCensus", "--project-dir", project, "--allowlist", allow, "--task", "test",
                             "--classes-file", self.lists("classes", [classes]),
                             "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java")]),
-                            "--results", os.path.join(self.work.name, "none"))
-
-        def t6(result):     # the path ends at the two spaces before «compiled»: it holds a space itself
-            return {line.split("  |  ")[1]: line[len("INTEGRITY T6 "):].split("  ")[0]
-                    for line in result.out.splitlines() if line.startswith("INTEGRITY T6 ")}
+                            "--records", self.channel, "--task-path", ":test")
 
         old = "src/main/java/**/entity/*.java M1\n"
         r = census(old)
         self.assertEqual(r.code, 1, r)
-        self.assertEqual(t6(r), {"x.SlowTest": "src/test/java/x/Slow Test.java"})
+        self.assertIn("INTEGRITY T6 src/test/java/x/Slow Test.java:slow  T6  # test: not in its test plan", r.out)
         for accepted in ("src/test/java/x/Slow Test.java T6\n", "src/test/java/x/Slow Test.java  T6   # nightly\n",
                          "src/test/java/**/Slow*.java T6 nightly\n"):
             with self.subTest(accepted=accepted):
@@ -412,7 +623,7 @@ class AllowlistPathsWithSpaces(CensusCase):
             with self.subTest(refused=refused):
                 r = census(old + refused)
                 self.assertEqual(r.code, 1, r)
-                self.assertEqual(t6(r), {"x.SlowTest": "src/test/java/x/Slow Test.java"})
+                self.assertIn("INTEGRITY T6 src/test/java/x/Slow Test.java:slow  T6", r.out)
 
 
 if __name__ == "__main__":

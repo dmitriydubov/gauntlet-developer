@@ -61,6 +61,12 @@
   `apiguardian-api` (модули JUnit объявляют его только для компиляции), и javac писал 34 предупреждения «unknown enum
   constant Status.STABLE»; в проекте с `-Werror` на всех `JavaCompile` задача падала на любой линии JUnit, и `test` не
   шёл. Стало: `classpath` — `testCompileClasspath` и `testRuntimeClasspath`; предупреждений нет.
+- Вызовы шаблона и строка находки без файла (ревью Codex к PR #40). Было: любой динамический узел, и пустой
+  `DynamicContainer` тоже, засчитывал фабрике вызов, а при повторе test-retry у узла оставались вызовы первого раунда;
+  находка движка печаталась как `[engine:junit-jupiter]  T8`, и та же строка в allowlist обрывала перепись
+  `PatternSyntaxException`. Стало: вызов — динамический тест (и во вложенном контейнере), узел, запланированный снова,
+  считает вызовы заново; у пути без файла экранированы знаки glob и `:` (`\[engine\:junit-jupiter\]  T8`), метод
+  отделяет последнее неэкранированное `:`; строка, чей glob не разбирается, — отказ с её номером.
 
 ### Размеры затронутых файлов бандла
 
@@ -69,11 +75,11 @@
 | `gauntlet/INSTALL.md` | 44980 | 45587 |
 | `gauntlet/PROCESS.md` | 21594 | 21597 |
 | `gauntlet/README.md` | 230062 | 232719 |
-| `gauntlet/REFERENCE.md` | 96219 | 98857 |
+| `gauntlet/REFERENCE.md` | 96219 | 99410 |
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
 | `gauntlet/gradle/tests.gradle` | 18824 | 20886 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
-| `gauntlet/tools/TestCensus.java` | 38271 | 64720 |
+| `gauntlet/tools/TestCensus.java` | 38271 | 67101 |
 
 ## Ревизия 5.2.2 — 2026-12-13
 

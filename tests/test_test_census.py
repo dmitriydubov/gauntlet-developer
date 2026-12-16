@@ -305,7 +305,7 @@ class CensusCase(unittest.TestCase):
                 entry, _, why = line[len(f"INTEGRITY {rule} "):].partition("  # ")
                 target, rule_id = entry.rsplit("  ", 1)
                 assert rule_id == rule, line
-                if target.endswith((".java", ".class", ".kt", ".gradle", ".kts")) or target.startswith("["):
+                if target.endswith((".java", ".class", ".kt", ".gradle", ".kts")) or target.startswith("\\["):
                     found[(target, None)] = why
                 else:
                     file, _, method = target.rpartition(":")
@@ -420,6 +420,45 @@ class Discovery(CensusCase):
         r = self.census()
         self.assertEqual(set(self.found(r)), {("src/test/java/junit4/PublicJ4Test.java", "works"),
                                               ("src/test/java/testng/NgTest.java", "works")})
+
+
+class Invocations(CensusCase):
+    """A template or a factory proves its method by a dynamic test it made (contract 4.4) in the last round of a retry
+    (5.2): a dynamic container runs no test of its own, and a later round counts its own invocations. Review of PR #40
+    (Codex): an empty DynamicContainer and the first round's calls each counted the factory as run."""
+
+    ZERO = "test: 0 calls - the template or factory finished without a single invocation"
+
+    @staticmethod
+    def factory(records, tests, box=False):
+        """FactoryTest#tests() planned and finished with this many dynamic tests, in a dynamic container if box."""
+        factory = records.jupiter("FactoryTest", ("test-factory", "tests()"), status=None, calls=0)
+        parent = factory
+        if box:
+            parent = records.node(f"{factory}/[dynamic-container:#1]", factory, "C", "-", record="DYNAMIC")
+        for call in range(tests):
+            records.finish(records.node(f"{parent}/[dynamic-test:#{call + 1}]", parent, "T", "M jupiter.FactoryTest#tests()",
+                                        record="DYNAMIC"))
+        if box:
+            records.finish(parent)
+        records.finish(factory)
+        return records
+
+    def test_a_dynamic_container_without_a_test_is_no_call(self):
+        for tests, found in ((0, {("src/test/java/jupiter/FactoryTest.java", "tests"): self.ZERO}), (1, {})):
+            with self.subTest(tests_in_the_container=tests):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                self.factory(Records().everything(skip={"FactoryTest#tests()"}), tests, box=True).write(self.channel)
+                self.assertEqual(self.found(self.census()), found)
+
+    def test_a_retry_round_counts_its_own_invocations(self):
+        for first, last, found in ((1, 0, {("src/test/java/jupiter/FactoryTest.java", "tests"): self.ZERO}), (0, 1, {}),
+                                   (2, 1, {})):
+            with self.subTest(first=first, last=last):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                self.factory(Records(worker=7).everything(skip={"FactoryTest#tests()"}), first).write(self.channel)
+                self.factory(Records(worker=9), last).write(self.channel)
+                self.assertEqual(self.found(self.census()), found)
 
 
 class Channel(CensusCase):
@@ -694,7 +733,7 @@ class Outcomes(CensusCase):
             ("src/test/java/jupiter/PlainTest.java", "works"): failed + "-",
             ("src/test/java/jupiter/FactoryTest.java", "tests"): failed + "java.lang.AssertionError: expected: <1> but was: <2>",
             ("src/test/java/jupiter/TaggedTest.java", None): failed + "java.lang.IllegalStateException: @AfterAll",
-            ("[engine:junit-jupiter]", None): failed + "org.junit.platform.commons.JUnitException: discovery failed"})
+            ("\\[engine\\:junit-jupiter\\]", None): failed + "org.junit.platform.commons.JUnitException: discovery failed"})
         # a failed test ran: the census counts it
         self.assertIn(f"test methods run (ran/compiled): test {ALL}/{ALL}", r.out)
 
@@ -781,6 +820,28 @@ class AllowlistByMethod(CensusCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("(2 allowlisted)", r.out)
 
+    def test_a_finding_without_a_file_prints_a_line_that_reads_back(self):
+        # review of PR #40 (Codex): "[engine:junit-jupiter]  T8" read as the glob "[engine" and the method
+        # "junit-jupiter]", and the glob threw; the unique id is printed with the glob's characters escaped
+        records = Records().everything()
+        records.finish("[engine:junit-jupiter]", "FAILED", "org.junit.platform.commons.JUnitException: discovery failed")
+        records.write(self.channel)
+        r = self.census()
+        lines = [l[len("INTEGRITY T8 "):] for l in r.out.splitlines() if l.startswith("INTEGRITY T8 ")]
+        self.assertEqual(lines, ["\\[engine\\:junit-jupiter\\]  T8  # test: failed in a task that passed (ignoreFailures?): "
+                                 "org.junit.platform.commons.JUnitException: discovery failed"])
+        r = self.census(allowlist=lines[0] + "\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(1 allowlisted)", r.out)
+
+    def test_an_allowlist_line_that_is_no_glob_is_refused_with_its_reason(self):
+        Records().everything().write(self.channel)
+        r = self.census(allowlist="src/test/java/**/PlainTest.java  T6\nsrc/test/java/{a,b  T7  # an open brace\n")
+        self.assertEqual(r.code, 2, r)
+        self.assertIn(f"TestCensus: line 2 of the allowlist {os.path.join(self.work.name, 'allow.txt')}: ", r.out)
+        self.assertIn("'src/test/java/{a,b' is not a glob", r.out)
+        self.assertNotIn("Exception in thread", r.out)
+
     def test_integrity_check_reads_a_method_line_as_a_glob_that_accepts_none_of_its_findings(self):
         # IntegrityCheck is not changed (contract section 6): "path:method  T6" names no file it scans, and its
         # "path:line" entries read as before
@@ -789,7 +850,7 @@ class AllowlistByMethod(CensusCase):
         kit.write(os.path.join(root, "src/test/java/x/LaterTest.java"),
                   "package x;\n\nclass LaterTest {\n    @org.junit.jupiter.api.Disabled\n    void later() { }\n}\n")
         allow = kit.write(os.path.join(self.work.name, "ic-allow.txt"), "src/test/java/x/LaterTest.java:later  T6\n"
-                          "src/test/java/x/LaterTest.java:later  T1\n")
+                          "src/test/java/x/LaterTest.java:later  T1\n\\[engine\\:junit-jupiter\\]  T8\n")
         r = kit.tool("IntegrityCheck", "--root", root, "--allowlist", allow)
         self.assertIn("INTEGRITY T1 src/test/java/x/LaterTest.java:4", r.out)
         kit.write(allow, "src/test/java/x/LaterTest.java:4  T1\n")

@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21597 байт)
 - `gauntlet/README.md` (232719 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (98857 байт)
+- `gauntlet/REFERENCE.md` (99410 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (64720 байт)
+- `gauntlet/tools/TestCensus.java` (67101 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -4695,7 +4695,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - `INTEGRITY T6 <путь>:<метод>  T6  # test: not in its test plan` — что-то не пускает тестовый метод в прогон: фильтр
   в скрипте сборки (по классу, методу, тегу, движку) или в тестовых ресурсах, движок, которого нет у задачи, TestNG
   `enabled = false`, пропущенная задача тестов (`onlyIf`, `enabled = false`). `0 calls` — шаблон или фабрика без единого
-  вызова. Текст после `INTEGRITY T6 ` — готовая строка allowlist.
+  динамического теста (пустой `DynamicContainer` вызовом не считается, при повторе test-retry считаются вызовы последнего
+  раунда). Текст после `INTEGRITY T6 ` — готовая строка allowlist.
 - `INTEGRITY T6 <путь>  T6  # test: not compiled …` — исходник оставлен вне компиляции (`exclude` у source set или у
   задачи компиляции).
 - `INTEGRITY T7 <путь>[:<метод>]  T7  # test: skipped: <причина>` (или `aborted: …`) — тест или контейнер пропущен или
@@ -4703,15 +4704,17 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   Docker. Находка — на самый верхний такой узел, его методы T6 не получают. Законный пропуск принимают две строки
   allowlist: T1–T5 и T7.
 - `INTEGRITY T8 <путь>[:<метод>]  T8  # test: failed in a task that passed …` — тест, класс (сбой `@AfterAll`) или
-  движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают.
+  движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают. У узла
+  без класса (движок) путь — уникальный идентификатор с экранированными знаками glob и `:` (`\[engine\:junit-jupiter\]`):
+  строка тоже готовая.
 - `INTEGRITY T9 <путь>  T9  # build script: names the census channel …` — скрипт сборки или код тестов называет канал
   записей переписи (`build/gauntlet/census`, свойство `gauntlet.census.*`, класс `GauntletCensusListener`): писать в
   него может только слушатель набора.
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
-  принимает: у находки переписи нет номера строки. `integrityCheck` читает такую строку как glob, его находкам она не
-  отвечает.
+  принимает: у находки переписи нет номера строки. Строка, чей glob не разбирается, — отказ переписи с её номером.
+  `integrityCheck` читает такую строку как glob, его находкам она не отвечает.
 - `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
   `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
 - `gauntlet: :test is not part of this build` — задачу убрали из сборки (`-x`, `excludedTaskNames`).
@@ -35735,6 +35738,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 
 /**
@@ -35922,7 +35926,26 @@ public class TestCensus {
      */
     record Finding(String task, String rule, String path, String method, String why) {
         String line() {
-            return path + (method == null ? "" : ":" + method) + "  " + rule + "  # " + task + ": " + why;
+            return glob(path) + (method == null ? "" : ":" + method) + "  " + rule + "  # " + task + ": " + why;
+        }
+
+        /**
+         * The path as a glob that matches it alone: the glob's own characters and ':' (the method separator) escaped,
+         * '#' (a comment of the allowlist, which no escape stops) as '?'. A unique id has all of them.
+         */
+        static String glob(String path) {
+            StringBuilder glob = new StringBuilder();
+            for (char c : path.toCharArray()) {
+                if (c == '#') {
+                    glob.append('?');
+                    continue;
+                }
+                if ("\\*?[]{}:".indexOf(c) >= 0) {
+                    glob.append('\\');
+                }
+                glob.append(c);
+            }
+            return glob.toString();
         }
     }
 
@@ -36261,6 +36284,7 @@ public class TestCensus {
         String outcome;
         String detail;
         int calls;
+        boolean dynamic;
 
         Node(String id, String parent, String kind, String source) {
             this.id = id;
@@ -36370,14 +36394,32 @@ public class TestCensus {
             }
         }
 
+        /**
+         * A node of a plan. One planned again - a later round of test-retry - counts its invocations anew: the last
+         * round's outcome counts, and so do its calls. A dynamic test is a call of each dynamic container above it and
+         * of the template or factory that made them; a dynamic container is none (an empty one runs no test).
+         */
         void add(Node node, boolean dynamic) {
-            if (nodes.putIfAbsent(node.id, node) != null) {
-                return;
+            Node known = nodes.get(node.id);
+            if (known != null) {
+                known.calls = 0;
+            } else {
+                node.dynamic = dynamic;
+                nodes.put(node.id, node);
+                index(node);
             }
-            Node parent = nodes.get(node.parent);
-            if (dynamic && parent != null) {
-                parent.calls++;
+            if (dynamic && node.isTest()) {
+                Set<String> seen = new HashSet<>();
+                for (Node up = nodes.get(node.parent); up != null && seen.add(up.id); up = nodes.get(up.parent)) {
+                    up.calls++;
+                    if (!up.dynamic) {
+                        break;
+                    }
+                }
             }
+        }
+
+        void index(Node node) {
             if (node.jupiter != null) {
                 jupiter.computeIfAbsent(node.jupiter, k -> new ArrayList<>()).add(node);
             }
@@ -36998,7 +37040,9 @@ public class TestCensus {
         if (file == null || !Files.isRegularFile(file)) {
             return list;
         }
+        int number = 0;
         for (String raw : new String(Files.readAllBytes(file), StandardCharsets.UTF_8).lines().toList()) {
+            number++;
             String line = raw.replaceAll("#.*$", "").trim();
             if (line.isEmpty()) {
                 continue;
@@ -37012,14 +37056,33 @@ public class TestCensus {
             String glob = fromEnd ? line.substring(0, line.length() - last.length()).trim() : parts[0];
             String rule = fromEnd ? last : parts[1];
             String method = null;
-            int colon = glob.lastIndexOf(':');
+            int colon = methodColon(glob);
             if (CENSUS_RULES.contains(rule) && colon >= 0) {
                 method = glob.substring(colon + 1);
                 glob = glob.substring(0, colon);
             }
-            list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), rule, method));
+            try {
+                list.add(new Allow(FileSystems.getDefault().getPathMatcher("glob:" + glob), rule, method));
+            } catch (PatternSyntaxException e) {
+                throw new IOException("line " + number + " of the allowlist " + file + ": '" + glob + "' is not a glob ("
+                        + e.getDescription() + ")");
+            }
         }
         return list;
+    }
+
+    /** The last ':' of a glob that no backslash escapes (a finding's unique id has escaped ones), or -1. */
+    static int methodColon(String glob) {
+        for (int i = glob.length() - 1; i >= 0; i--) {
+            int slashes = 0;
+            while (i - slashes > 0 && glob.charAt(i - slashes - 1) == '\\') {
+                slashes++;
+            }
+            if (glob.charAt(i) == ':' && slashes % 2 == 0) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     static boolean allowed(Finding f, List<Allow> allows) {

@@ -22,3 +22,21 @@
 
 Первый заход упал на `test`: после пересоздания контейнера координатора Docker не был запущен, тест на Testcontainers
 (`DatabaseErrorDetailPostgresTest`) красный — это среда, не набор; после `dockerd` прогон повторён.
+
+## Сверка правок раунда 1 (голова `31fa661`)
+
+Пределы: `TestCensus.java` 74 361 байт (< 85 000), `tests.gradle` 21 128 (< 30 000); `IntegrityCheck.java` 84 958 и
+`risks.gradle` 29 968 не изменились.
+
+Пробы находок Carbon №1–4 — те же классы в клоне medius `core` (JUnit 6.1.2), набор `2c4848d` и `31fa661` через
+`kit_update.py` и `install.sh`, `excludeTags 'probe530x'`, строка `src/test/java/…/probe530/**  T7`:
+
+| Находка | `2c4848d` | `31fa661` |
+|---|---|---|
+| №1 `@ParameterizedClass` | ложная T6 `ParamClassProbeTest.java:acceptsPositive` | находки нет |
+| №2 исключённый package-private `@Test` суперкласса другого пакета, одноимённый метод подкласса | находки нет (ложный успех) | T6 `SubHelperProbeTest.java:check` — верно: метод исключён тегом |
+| №3 T7 в унаследованном `@Nested` | путь `…OrderImplProbeTest$WhenEmpty`, строка по пути не принимает | путь исходника, «1 allowlisted» |
+| №4 тест базового интерфейса, скрытый подинтерфейсом | ложная T6 `ImplBaseFirstProbeTest.java:checkContract` | находки нет |
+
+Итог на `31fa661`: `Test census: FAILED - 1 T6; test methods run (ran/compiled): test 203/204 in 62 classes, archTest 6/6
+in 1 class (1 allowlisted)` — единственная находка ожидаемая.

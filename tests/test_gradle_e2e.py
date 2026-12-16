@@ -3170,7 +3170,7 @@ class GateRan(GradleCase):
         # review of 4.4: a SKIPPED gate counted as run - and a skipped integrityCheck cannot name the line that skipped
         # it; ignoreExitValue on every Exec task let each gate pass on its own findings
         self.start_session()
-        skipped = DOMAIN_TEST + "SkippedTest.java"
+        assuming = DOMAIN_TEST + "AssumingTest.java"
         build = kit.read(os.path.join(self.lab, "build.gradle"))
         for what, before, after, finding, named in (
                 ("integrityCheck disabled after the kit", "", "tasks.named('integrityCheck') { enabled = false }\n", True,
@@ -3184,12 +3184,14 @@ class GateRan(GradleCase):
                 ("every Exec gate ignores its exit value", "tasks.withType(Exec).configureEach { ignoreExitValue = true }\n",
                  "", True, "ended with exit value 1, and the build ignores exit values")):
             with self.subTest(what):
-                if finding:     # a test the agent switched off: finding T1, which only a running integrityCheck reports
-                    self.file(skipped, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Disabled;\n"
-                              "import org.junit.jupiter.api.Test;\n\nclass SkippedTest {\n    @Disabled(\"later\")\n"
-                              "    @Test\n    void later() {\n    }\n}\n")
-                elif os.path.exists(os.path.join(self.lab, skipped)):
-                    os.remove(os.path.join(self.lab, skipped))
+                # an assumption in a test's text: finding T4, which only a running integrityCheck reports - the test
+                # runs, so testCensus has nothing to say (5.3.0: a @Disabled test would be its T7 as well)
+                if finding:
+                    self.file(assuming, "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Assumptions;\n"
+                              "import org.junit.jupiter.api.Test;\n\nclass AssumingTest {\n    @Test\n    void later() {\n"
+                              "        Assumptions.assumeTrue(true, \"later\");\n    }\n}\n")
+                elif os.path.exists(os.path.join(self.lab, assuming)):
+                    os.remove(os.path.join(self.lab, assuming))
                 self.file("build.gradle", build.replace("apply from: 'gauntlet/gauntlet.gradle'\n",
                                                         before + "apply from: 'gauntlet/gauntlet.gradle'\n" + after))
                 r = self.stops()

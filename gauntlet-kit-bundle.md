@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (68212 байт)
+- `gauntlet/tools/TestCensus.java` (70422 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36204,6 +36204,15 @@ public class TestCensus {
             nodes.addAll(channel.bySource(e.framework().engine, e.test().binaryName() + "#" + e.method().name()));
         }
         if (nodes.isEmpty()) {
+            // a class template plans its methods per invocation: a skipped, aborted or failed one plans none of them,
+            // and its own T7 or T8 is the one finding
+            if (e.framework() == Framework.JUPITER) {
+                for (Node c : channel.jupiterClasses.getOrDefault(jupiterClass(e.test(), classes), List.of())) {
+                    if (OUTCOME_FINDINGS.contains(String.valueOf(c.outcome)) || channel.above(c, OUTCOME_FINDINGS) != null) {
+                        return COVERED;
+                    }
+                }
+            }
             return "not in its test plan";
         }
         String why = "in its test plan, without an outcome";
@@ -36255,17 +36264,11 @@ public class TestCensus {
             throws IOException {
         String className = null;
         String method = null;
-        List<String[]> segments = segments(node.id);
-        int start = -1;
-        for (int i = 0; i < segments.size(); i++) {
-            if (segments.get(i)[0].equals("engine") && segments.get(i)[1].equals("junit-jupiter")) {
-                start = i + 1;
-            }
-        }
-        if (start > 0) {
-            for (int i = start; i < segments.size() && method == null; i++) {
-                String type = segments.get(i)[0];
-                String value = segments.get(i)[1];
+        List<String[]> jupiter = jupiterSegments(segments(node.id));
+        if (jupiter != null) {
+            for (int i = 0; i < jupiter.size() && method == null; i++) {
+                String type = jupiter.get(i)[0];
+                String value = jupiter.get(i)[1];
                 if (type.equals("class")) {
                     className = value;
                 } else if (type.equals("nested-class") && className != null) {
@@ -36310,6 +36313,7 @@ public class TestCensus {
         final String source;
         final String engine;
         final String jupiter;
+        final String jupiterClass;
         String outcome;
         String detail;
         int calls;
@@ -36323,6 +36327,7 @@ public class TestCensus {
             List<String[]> segments = segments(id);
             this.engine = segments.isEmpty() || !segments.get(0)[0].equals("engine") ? "" : segments.get(0)[1];
             this.jupiter = jupiterKey(segments);
+            this.jupiterClass = jupiterClassKey(jupiterSegments(segments));
         }
 
         boolean isContainer() {
@@ -36352,6 +36357,7 @@ public class TestCensus {
     static final class Channel {
         final Map<String, Node> nodes = new LinkedHashMap<>();
         final Map<String, List<Node>> jupiter = new HashMap<>();
+        final Map<String, List<Node>> jupiterClasses = new HashMap<>();
         final Map<String, List<Node>> sources = new HashMap<>();
         final List<String> problems = new ArrayList<>();
         int files;
@@ -36452,6 +36458,9 @@ public class TestCensus {
             if (node.jupiter != null) {
                 jupiter.computeIfAbsent(node.jupiter, k -> new ArrayList<>()).add(node);
             }
+            if (node.jupiterClass != null) {
+                jupiterClasses.computeIfAbsent(node.jupiterClass, k -> new ArrayList<>()).add(node);
+            }
             if (node.isTest() && node.source.startsWith("M ")) {
                 String method = node.source.substring(2);
                 int paren = method.lastIndexOf('(');
@@ -36542,29 +36551,62 @@ public class TestCensus {
     }
 
     /**
-     * "a.OuterTest/Inner#m(int)" for a Jupiter node of a test method - from the last junit-jupiter engine segment on
-     * (a suite runs the engine under its own), a class, its @Nested classes and the method - or null for any other node.
+     * The segments of a unique id from the last junit-jupiter engine segment on (a suite runs the engine under its own),
+     * a class template read as its class: Jupiter 5.13+ runs a @ParameterizedClass or @ClassTemplate class as
+     * [class-template:C] or [nested-class-template:N] and its methods once per [class-template-invocation:#n] under it.
+     * Null outside the Jupiter engine.
      */
-    static String jupiterKey(List<String[]> segments) {
+    static List<String[]> jupiterSegments(List<String[]> segments) {
         int start = -1;
         for (int i = 0; i < segments.size(); i++) {
             if (segments.get(i)[0].equals("engine") && segments.get(i)[1].equals("junit-jupiter")) {
                 start = i + 1;
             }
         }
-        int last = segments.size() - 1;
-        if (start < 0 || last < start + 1 || !segments.get(start)[0].equals("class")
-                || !Set.of("method", "test-template", "test-factory").contains(segments.get(last)[0])) {
+        if (start < 0) {
             return null;
         }
-        StringBuilder key = new StringBuilder(segments.get(start)[1]);
-        for (int i = start + 1; i < last; i++) {
-            if (!segments.get(i)[0].equals("nested-class")) {
+        List<String[]> jupiter = new ArrayList<>();
+        for (String[] segment : segments.subList(start, segments.size())) {
+            switch (segment[0]) {
+                case "class-template" -> jupiter.add(new String[] {"class", segment[1]});
+                case "nested-class-template" -> jupiter.add(new String[] {"nested-class", segment[1]});
+                case "class-template-invocation" -> {
+                    // one run of the class's methods: the method counts whichever run ran it
+                }
+                default -> jupiter.add(segment);
+            }
+        }
+        return jupiter;
+    }
+
+    /** "a.OuterTest/Inner" for the Jupiter segments of a class and its @Nested classes, or null for other segments. */
+    static String jupiterClassKey(List<String[]> jupiter) {
+        if (jupiter == null || jupiter.isEmpty() || !jupiter.get(0)[0].equals("class")) {
+            return null;
+        }
+        StringBuilder key = new StringBuilder(jupiter.get(0)[1]);
+        for (String[] segment : jupiter.subList(1, jupiter.size())) {
+            if (!segment[0].equals("nested-class")) {
                 return null;
             }
-            key.append('/').append(segments.get(i)[1]);
+            key.append('/').append(segment[1]);
         }
-        return key.append('#').append(segments.get(last)[1]).toString();
+        return key.toString();
+    }
+
+    /**
+     * "a.OuterTest/Inner#m(int)" for a Jupiter node of a test method - a class, its @Nested classes and the method - or
+     * null for any other node.
+     */
+    static String jupiterKey(List<String[]> segments) {
+        List<String[]> jupiter = jupiterSegments(segments);
+        if (jupiter == null || jupiter.size() < 2
+                || !Set.of("method", "test-template", "test-factory").contains(jupiter.get(jupiter.size() - 1)[0])) {
+            return null;
+        }
+        String classKey = jupiterClassKey(jupiter.subList(0, jupiter.size() - 1));
+        return classKey == null ? null : classKey + "#" + jupiter.get(jupiter.size() - 1)[1];
     }
 
     // ------------------------------------------------------------------------------ what JUnit and TestNG run

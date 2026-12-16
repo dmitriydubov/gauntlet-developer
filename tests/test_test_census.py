@@ -461,6 +461,65 @@ class Invocations(CensusCase):
                 self.assertEqual(self.found(self.census()), found)
 
 
+class ClassTemplates(CensusCase):
+    """Review of PR #40 (Carbon 1): Jupiter 5.13+ runs a @ParameterizedClass or @ClassTemplate class as
+    [class-template:C]/[class-template-invocation:#n]/[method:m()] and a @Nested one as [nested-class-template:N]: the
+    method counts if any invocation ran it, and a T7 or T8 inside names the class's source and the method."""
+
+    ROOT = "[engine:junit-jupiter]"
+
+    def template(self, records, cls, methods, invocations=2, status="SUCCESSFUL", nested=None):
+        """cls as a class template (nested: the outer class runs it as a nested class template); its methods run in
+        each invocation, status[(invocation, method)] overriding an outcome; returns the template's unique id."""
+        status = status if isinstance(status, dict) else {}
+        root = records.node(self.ROOT, "", "C")
+        if nested:
+            outer = records.node(f"{root}/[class:jupiter.{nested}]", root, "C", f"C jupiter.{nested}")
+            top = records.node(f"{outer}/[nested-class-template:{cls}]", outer, "C", f"C jupiter.{nested}${cls}")
+            source = f"jupiter.{nested}${cls}"
+        else:
+            top = records.node(f"{root}/[class-template:jupiter.{cls}]", root, "C", f"C jupiter.{cls}")
+            source = f"jupiter.{cls}"
+        for n in range(1, invocations + 1):
+            call = records.node(f"{top}/[class-template-invocation:#{n}]", top, "C", f"C {source}", record="DYNAMIC")
+            for m in methods:
+                uid = records.node(f"{call}/[method:{m}()]", call, "T", f"M {source}#{m}()", record="DYNAMIC")
+                outcome = status.get((n, m), "SUCCESSFUL")
+                if outcome == "SKIPPED":
+                    records.skip(uid, "later")
+                else:
+                    records.finish(uid, outcome)
+            records.finish(call)
+        return top
+
+    def test_a_method_of_a_class_template_is_proved_by_any_invocation(self):
+        records = Records().everything(skip={"PlainTest#works()", "OuterTest/Inner#inner()"})
+        records.finish(self.template(records, "PlainTest", ["works"]))
+        records.finish(self.template(records, "Inner", ["inner"], invocations=1, nested="OuterTest"))
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn(f"test {ALL}/{ALL} in {CLASSES} classes", r.out)
+
+    def test_a_t7_or_t8_inside_a_class_template_names_the_class_and_the_method(self):
+        records = Records().everything(skip={"PlainTest#works()", "TwoMethodsTest#fast()", "TwoMethodsTest#slow()"})
+        records.finish(self.template(records, "PlainTest", ["works"], status={(1, "works"): "ABORTED"}))
+        records.finish(self.template(records, "TwoMethodsTest", ["fast", "slow"], status={(2, "slow"): "FAILED"}))
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/jupiter/PlainTest.java", "works")})
+        self.assertEqual(set(self.found(r, "T8")), {("src/test/java/jupiter/TwoMethodsTest.java", "slow")})
+
+    def test_a_skipped_class_template_is_one_t7_and_its_methods_no_t6(self):
+        records = Records().everything(skip={"PlainTest#works()"})
+        records.skip(self.template(records, "PlainTest", ["works"], invocations=0), "waits for the tariff")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(self.found(r, "T7"), {("src/test/java/jupiter/PlainTest.java", None): "test: skipped: waits for the tariff"})
+
+
 class Channel(CensusCase):
     """The channel: one file per test JVM, read in the order the workers started; a record the census cannot trust
     makes it red without findings."""

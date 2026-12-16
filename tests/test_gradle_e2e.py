@@ -2221,6 +2221,39 @@ apply(from = "gauntlet/gauntlet.gradle")
 """
 
 
+PARAMETERIZED_CLASS = """package com.example.service.domain;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@ParameterizedClass
+@ValueSource(ints = {1, 2})
+class PerRateOrdersTest {
+    @Parameter
+    int rate;
+
+    @Test
+    void subtracts() {
+    }
+
+    @Nested
+    @ParameterizedClass
+    @ValueSource(strings = {"a", "b"})
+    class PerCode {
+        @Parameter
+        String code;
+
+        @Test
+        void keeps() {
+        }
+    }
+}
+"""
+
+
 class Census(GradleCase):
     """testCensus: every test method test and archTest compiled must have an outcome of its own in what the kit's JUnit
     Platform listener recorded for them (finding T6) - judged by what ran, whatever kept a method out: the build-script
@@ -2334,6 +2367,20 @@ class Census(GradleCase):
         self.file(DOMAIN_TEST + "ContractOrdersTest.java", "package com.example.service.domain;\n\n"
                   "class ContractOrdersTest extends com.example.service.contract.OrdersContract {\n}\n")
         for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
+
+    def test_5_3_0_no_finding_for_a_parameterized_class_on_junit_6(self):
+        # green on 5.2.2 too. Review of PR #40 (Carbon 1): Jupiter 5.13+ runs a @ParameterizedClass as a class template,
+        # [class-template:C]/[class-template-invocation:#n]/[method:m()], a @Nested one as [nested-class-template:N]
+        self.project(example=False)
+        self.file(DOMAIN_TEST + "PerRateOrdersTest.java", PARAMETERIZED_CLASS)
+        for junit in ("6.0.3", "6.1.3"):
             with self.subTest(junit=junit):
                 self.file("build.gradle", BUILD.format(junit=junit, extra=""))
                 r = self.gradle("testCensus")

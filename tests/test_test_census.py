@@ -626,5 +626,121 @@ class AllowlistPathsWithSpaces(CensusCase):
                 self.assertIn("INTEGRITY T6 src/test/java/x/Slow Test.java:slow  T6", r.out)
 
 
+class Outcomes(CensusCase):
+    """5.3.0, contract section 5: a node skipped or aborted is T7 (the topmost such node only), a node that failed in a
+    task that passed is T8 - the effect of T1-T5 and of ignoreFailures in any spelling. One cause, one finding: the
+    methods under such a node are no T6."""
+
+    JUPITER = "[engine:junit-jupiter]"
+
+    def test_a_skipped_or_aborted_class_is_one_t7_and_its_methods_no_t6(self):
+        records = Records().everything(skip={"DisabledTest#later()", "OuterTest/Inner#inner()",
+                                             "OuterTest/Inner/Deeper#deeper()"})
+        records.jupiter("DisabledTest", ("method", "later()"), status=None)
+        records.skip(f"{self.JUPITER}/[class:jupiter.DisabledTest]", "waits for the tariff")
+        records.jupiter("OuterTest/Inner", ("method", "inner()"), status=None)
+        records.jupiter("OuterTest/Inner/Deeper", ("method", "deeper()"), status=None)
+        records.finish(f"{self.JUPITER}/[class:jupiter.OuterTest]/[nested-class:Inner]", "ABORTED",
+                       "org.opentest4j.TestAbortedException: Assumption failed: no stand\n\tat the stack")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(self.found(r, "T7"), {
+            ("src/test/java/jupiter/DisabledTest.java", None): "test: skipped: waits for the tariff",
+            ("src/test/java/jupiter/OuterTest.java", None):
+                "test: aborted: org.opentest4j.TestAbortedException: Assumption failed: no stand at the stack"})
+        self.assertIn(f"Test census: FAILED - 2 T7; test methods run (ran/compiled): test {ALL - 3}/{ALL} in {CLASSES} "
+                      "classes.", r.out)
+        self.assertIn("  T7: a test or a container was skipped or aborted", r.out)
+
+    def test_a_skipped_or_aborted_method_invocation_or_vintage_test_is_t7(self):
+        records = Records().everything(skip={"PlainTest#works()", "TypesTest#prim(int)", "IgnoredJ4Test#later",
+                                             "NgTest#works"})
+        records.skip(records.jupiter("PlainTest", ("method", "works()"), status=None), "a condition of the project's own")
+        template = records.jupiter("TypesTest", ("test-template", "prim(int)"), calls=0, status=None)
+        for call in (1, 2):
+            child = records.node(f"{template}/[test-template-invocation:#{call}]", template, "T", "M jupiter.TypesTest#prim(int)",
+                                 record="DYNAMIC")
+            records.finish(child, "ABORTED", "org.opentest4j.TestAbortedException: Assumption failed")
+        records.finish(template)
+        records.skip(records.vintage("IgnoredJ4Test", "later", status=None), "")
+        records.finish(records.testng("NgTest", "works", status=None), "ABORTED", "org.testng.SkipException: later")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/jupiter/PlainTest.java", "works"),
+                                                    ("src/test/java/jupiter/TypesTest.java", "prim"),
+                                                    ("src/test/java/junit4/IgnoredJ4Test.java", "later"),
+                                                    ("src/test/java/testng/NgTest.java", "works")})
+        # two aborted invocations of one method are one line of the allowlist
+        self.assertEqual(r.out.count("INTEGRITY T7 src/test/java/jupiter/TypesTest.java:prim  T7"), 1)
+
+    def test_a_failure_in_a_task_that_passed_is_t8(self):
+        records = Records().everything(skip={"PlainTest#works()", "FactoryTest#tests()"})
+        records.jupiter("PlainTest", ("method", "works()"), status="FAILED")
+        factory = records.jupiter("FactoryTest", ("test-factory", "tests()"), status=None, calls=0)
+        child = records.node(f"{factory}/[dynamic-test:#1]", factory, "T", "M jupiter.FactoryTest#tests()", record="DYNAMIC")
+        records.finish(child, "FAILED", "java.lang.AssertionError: expected: <1> but was: <2>")
+        records.finish(factory)
+        records.finish(f"{self.JUPITER}/[class:jupiter.TaggedTest]", "FAILED", "java.lang.IllegalStateException: @AfterAll")
+        records.finish(self.JUPITER, "FAILED", "org.junit.platform.commons.JUnitException: discovery failed")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(self.found(r), {})
+        failed = "test: failed in a task that passed (ignoreFailures?): "
+        self.assertEqual(self.found(r, "T8"), {
+            ("src/test/java/jupiter/PlainTest.java", "works"): failed + "-",
+            ("src/test/java/jupiter/FactoryTest.java", "tests"): failed + "java.lang.AssertionError: expected: <1> but was: <2>",
+            ("src/test/java/jupiter/TaggedTest.java", None): failed + "java.lang.IllegalStateException: @AfterAll",
+            ("[engine:junit-jupiter]", None): failed + "org.junit.platform.commons.JUnitException: discovery failed"})
+        # a failed test ran: the census counts it
+        self.assertIn(f"test methods run (ran/compiled): test {ALL}/{ALL}", r.out)
+
+    def test_a_failed_class_is_one_t8_and_its_methods_no_t6(self):
+        # 5.3.0, section 14, item 3: a Spring context that cannot start under PER_CLASS, an exception in @BeforeAll
+        records = Records().everything(skip={"TwoMethodsTest#fast()", "TwoMethodsTest#slow()"})
+        records.jupiter("TwoMethodsTest", ("method", "fast()"), status=None)
+        records.jupiter("TwoMethodsTest", ("method", "slow()"), status=None)
+        records.finish(f"{self.JUPITER}/[class:jupiter.TwoMethodsTest]", "FAILED",
+                       "java.lang.IllegalStateException: Failed to load ApplicationContext")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(set(self.found(r, "T8")), {("src/test/java/jupiter/TwoMethodsTest.java", None)})
+        self.assertIn(f"test {ALL - 2}/{ALL}", r.out)
+
+    def test_a_retry_is_judged_by_the_last_round(self):
+        # the test-retry plugin runs each round in test JVMs of its own; the worker numbers grow within the build
+        def rounds(first, second):
+            shutil.rmtree(self.channel, ignore_errors=True)
+            records = Records(worker=first[0]).everything(skip={"PlainTest#works()"})
+            records.jupiter("PlainTest", ("method", "works()"), status=first[1])
+            records.write(self.channel)
+            retry = Records(worker=second[0])
+            retry.jupiter("PlainTest", ("method", "works()"), status=second[1])
+            retry.write(self.channel)
+            return self.census()
+
+        r = rounds((7, "FAILED"), (9, "SUCCESSFUL"))
+        self.assertEqual(r.code, 0, r)
+        r = rounds((9, "FAILED"), (10, "SUCCESSFUL"))     # 10 after 9, not "10" before "9"
+        self.assertEqual(r.code, 0, r)
+        r = rounds((12, "FAILED"), (7, "SUCCESSFUL"))
+        self.assertEqual(set(self.found(r, "T8")), {("src/test/java/jupiter/PlainTest.java", "works")})
+
+    def test_a_finding_of_an_outcome_is_accepted_by_its_own_rule_only(self):
+        records = Records().everything(skip={"DisabledTest#later()"})
+        records.jupiter("DisabledTest", ("method", "later()"), status=None)
+        records.skip(f"{self.JUPITER}/[class:jupiter.DisabledTest]", "waits for the tariff")
+        records.write(self.channel)
+        for line, code in (("src/test/java/**/DisabledTest.java  T1  # the text rule\n", 1),
+                           ("src/test/java/**/DisabledTest.java  T6  # another rule\n", 1),
+                           ("src/test/java/**/DisabledTest.java  T7  # waits for the tariff, by the owner\n", 0)):
+            with self.subTest(line=line):
+                self.assertEqual(self.census(allowlist=line).code, code)
+
+
 if __name__ == "__main__":
     unittest.main()

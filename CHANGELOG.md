@@ -26,17 +26,24 @@
   удалены (п. 3.8). Записи без файла, без конца плана, чужой задачи или от упавшего слушателя — красная перепись без
   находок (`gauntlet: testCensus cannot judge …`). Строка итога: `test methods run (ran/compiled): test N/N in K classes`.
   Расшифровка T6 — `REFERENCE.md`, раздел 3, и `INSTALL.md`, шаг 6.
+- Исходы, T7 и T8 (п. 3, раздел 5). Было: пропущенный и упавший `testcase` перепись засчитывала как запуск, и
+  пропуск или `ignoreFailures` видел только текст (T1–T5, B1) в известных написаниях. Стало: T7 — пропущенный или
+  прерванный узел (`@Disabled`, своё `ExecutionCondition`, `assume*` в тесте или в `@BeforeAll`, Testcontainers без
+  Docker), находка на самый верхний такой узел; T8 — упавший тест, класс (сбой `@AfterAll`) или движок в задаче,
+  которая прошла. Одна причина — одна находка: методы под пропущенным, прерванным или упавшим контейнером T6 не
+  получают. Повтор test-retry судится по последней записи узла; файлы читаются по возрастанию номера воркера.
+  Законный пропуск принимают две строки allowlist: T1–T5 и T7.
 
 ### Размеры затронутых файлов бандла
 
 | Файл | Было (5.2.2), байт | Стало (5.3.0), байт |
 |---|---:|---:|
-| `gauntlet/INSTALL.md` | 44980 | 45008 |
-| `gauntlet/REFERENCE.md` | 96219 | 96811 |
+| `gauntlet/INSTALL.md` | 44980 | 45572 |
+| `gauntlet/REFERENCE.md` | 96219 | 97684 |
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
 | `gauntlet/gradle/tests.gradle` | 18824 | 20619 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
-| `gauntlet/tools/TestCensus.java` | 38271 | 51814 |
+| `gauntlet/tools/TestCensus.java` | 38271 | 58187 |
 
 ## Ревизия 5.2.2 — 2026-12-13
 

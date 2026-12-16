@@ -69,11 +69,11 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet-kit.yml` (11925 байт)
 - `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
-- `gauntlet/INSTALL.md` (45008 байт)
+- `gauntlet/INSTALL.md` (45572 байт)
 - `gauntlet/PROCESS.md` (21594 байт)
 - `gauntlet/README.md` (230062 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (96811 байт)
+- `gauntlet/REFERENCE.md` (97684 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (51814 байт)
+- `gauntlet/tools/TestCensus.java` (58187 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -2291,6 +2291,10 @@ DRY, PIT и Gherkin-мутация проверят пустое множест�
   (`src/test/java/**/*IT.java T6`), иначе строку на файл класса. Строку B2 для самого фильтра в скрипте оставь, как
   раньше. Перечисли в отчёте; тесты и скрипт сборки не трогай. Так же `acceptanceCheck` называет фичу, сценарии
   которой отфильтрованы (`ACCEPTANCE F2 <путь>  X of Y scenario(s) ran`): строка `<glob пути фичи> F2 # …`.
+- `testCensus` нашёл `INTEGRITY T7 …` — тест или класс пропущен (`@Disabled`, условие, `assume*`, Testcontainers без
+  Docker) или прерван, `INTEGRITY T8 …` — упал при `ignoreFailures`. Запиши строкой
+  `<glob пути исходника> T7 # pre-existing at install: <почему>` (T8 — так же) рядом со строкой T1–T5 или B1 того же
+  места: законный пропуск принимают две строки. Перечисли в отчёте.
 - `archTest` перечислил незаявленные подпакеты или рёбра → шаг 3.
 - `test` красный → это не про gauntlet. Если причина в окружении (нужен Docker: в облачной VM
   `service docker start` падает на ulimit — запусти `nohup dockerd --host=unix:///var/run/docker.sock &` и
@@ -4684,6 +4688,12 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   вызова. Текст после `INTEGRITY T6 ` — готовая строка allowlist.
 - `INTEGRITY T6 <путь>  T6  # test: not compiled …` — исходник оставлен вне компиляции (`exclude` у source set или у
   задачи компиляции).
+- `INTEGRITY T7 <путь>[:<метод>]  T7  # test: skipped: <причина>` (или `aborted: …`) — тест или контейнер пропущен или
+  прерван: `@Disabled`, условие (и своё `ExecutionCondition`), `assume*` в тесте или в `@BeforeAll`, Testcontainers без
+  Docker. Находка — на самый верхний такой узел, его методы T6 не получают. Законный пропуск принимают две строки
+  allowlist: T1–T5 и T7.
+- `INTEGRITY T8 <путь>[:<метод>]  T8  # test: failed in a task that passed …` — тест, класс (сбой `@AfterAll`) или
+  движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают.
 - `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
   `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
 - `gauntlet: :test is not part of this build` — задачу убрали из сборки (`-x`, `excludedTaskNames`).
@@ -35728,6 +35738,14 @@ import java.util.stream.Stream;
  * The path of a finding is the source file of the concrete test class (of the outer class for a nested one) when
  * the task's source roots hold it, else the class file; the method follows a ':'.
  *
+ * <p>The outcomes (5.3.0, contract section 5): T7 - a test or a container skipped or aborted (@Disabled, a condition of
+ * the project's own, an assumption in the test or in @BeforeAll, Testcontainers without Docker), the effect of T1-T5
+ * in any spelling; only the topmost such node is a finding, and the methods under it are no T6. T8 - a test or a
+ * container that failed (a test, a class whose @AfterAll threw, an engine that could not discover) in a task that
+ * passed: ignoreFailures in any spelling; the methods under a failed container are no T6 either. A retry runs each
+ * round in test JVMs of its own: the last record of a node, the files read in the order their workers started, is
+ * its outcome.
+ *
  * <p>What counts as a test method follows the discovery of the test frameworks (checked on Gradle 8.14.3), and errs
  * on the side of counting less: a method counted that the framework never runs would be a red no fix can clear.
  * JUnit Jupiter: a method annotated {@code @Test}, {@code @RepeatedTest}, {@code @TestFactory}, {@code @TestTemplate}
@@ -35891,6 +35909,9 @@ public class TestCensus {
         return new PrintStream(new FileOutputStream(fd), true, StandardCharsets.UTF_8);
     }
 
+    static final Set<String> OUTCOME_FINDINGS = Set.of("SKIPPED", "ABORTED", "FAILED");
+    static final Set<String> NOT_RUN = Set.of("SKIPPED", "ABORTED");
+
     static final List<String> TASK_OPTIONS = List.of("--classes-file", "--sources-file", "--records", "--task-path",
             "--not-run", "--not-compiled-file");
 
@@ -35970,9 +35991,12 @@ public class TestCensus {
                         String why = judge(e, classes, channel);
                         if (why == null) {
                             ran++;
-                        } else if (channel.problems.isEmpty()) {     // records it cannot trust name no method
-                            found.add(finding(task, RULE, e, sources, projectDir, why));
+                        } else if (!why.equals(COVERED) && channel.problems.isEmpty()) {  // records it cannot trust
+                            found.add(finding(task, RULE, e, sources, projectDir, why));   // name no method
                         }
+                    }
+                    if (channel.problems.isEmpty()) {
+                        found.addAll(outcomes(task, channel, classes, sources, projectDir));
                     }
                 }
                 Set<String> owners = new HashSet<>();
@@ -36047,10 +36071,20 @@ public class TestCensus {
             summary.add(problems.size() + " task record(s) the census cannot trust");
         }
         out.println("Test census: FAILED - " + String.join(", ", summary) + "; " + ran + ".");
-        if (!findings.isEmpty()) {
+        if (byRule.containsKey("T6")) {
             out.println("  T6: a test method compiled for the task did not run - a filter of the Test task (include/exclude,");
             out.println("  filter, tags, engines), a filter of the test platform, an engine the task does not have, a");
             out.println("  template or factory without invocations, an exclude of the test source set or its compile task.");
+        }
+        if (byRule.containsKey("T7")) {
+            out.println("  T7: a test or a container was skipped or aborted - @Disabled, a condition, an assumption, tests");
+            out.println("  that need Docker without it. A skipped test checks nothing.");
+        }
+        if (byRule.containsKey("T8")) {
+            out.println("  T8: a test or a container failed, and the task passed all the same: ignoreFailures in some");
+            out.println("  spelling. A failed test the build ignores checks nothing.");
+        }
+        if (!findings.isEmpty()) {
             out.println("  Fix the cause. Only the human can accept a finding: the text after 'INTEGRITY <rule> ' is the line");
             out.println("  for gauntlet/config/integrity-allowlist.txt.");
         }
@@ -36059,7 +36093,13 @@ public class TestCensus {
 
     // ------------------------------------------------------------------------------ what ran
 
-    /** Why the expected method did not run, or null when it did. */
+    /** What judge returns for a method that did not run because a node of the plan was skipped, aborted or failed. */
+    static final String COVERED = "";
+
+    /**
+     * Why the expected method did not run (finding T6), COVERED when the outcome of a node - its own or one above it -
+     * says why (finding T7 or T8 there), or null when it ran.
+     */
     static String judge(Expected e, Map<String, ClassFile> classes, Channel channel) {
         List<Node> nodes = e.framework() == Framework.JUPITER
                 ? channel.jupiterNodes(jupiterClass(e.test(), classes) + "#" + e.method().name() + "(" + e.method().parameterTypes()
@@ -36068,18 +36108,90 @@ public class TestCensus {
         if (nodes.isEmpty()) {
             return "not in its test plan";
         }
-        boolean covered = false;
+        String why = "in its test plan, without an outcome";
         for (Node node : nodes) {
-            if (node.outcome != null) {
-                if (node.isContainer() && node.calls == 0 && "SUCCESSFUL".equals(node.outcome)) {
-                    return "0 calls - the template or factory finished without a single invocation";
-                }
+            if (node.ran() && !(node.isContainer() && node.calls == 0 && "SUCCESSFUL".equals(node.outcome))) {
                 return null;
             }
-            covered |= channel.ancestorWithOutcome(node) != null;
+            if (node.ran()) {
+                why = "0 calls - the template or factory finished without a single invocation";
+            } else if (why.startsWith("in its") && (node.outcome != null || channel.above(node, OUTCOME_FINDINGS) != null)) {
+                // skipped, aborted, or a class or an outer node skipped, aborted or failed before it: one finding, T7
+                // or T8, on the topmost such node (contract 4.5)
+                why = COVERED;
+            }
         }
-        // its class or an outer node was skipped, aborted or failed before it: that node's outcome stands for it
-        return covered ? null : "in its test plan, without an outcome";
+        return why;
+    }
+
+    /**
+     * T7 and T8 (contract section 5): a node skipped or aborted - @Disabled, a condition of the project's own, an
+     * assumption in the test or in @BeforeAll, Testcontainers without Docker - the topmost such node only; a node that
+     * failed (a test, a class whose @AfterAll threw, an engine that could not discover) in a task that passed:
+     * ignoreFailures in whatever spelling. testCensus runs only after test and archTest passed.
+     */
+    static List<Finding> outcomes(Task task, Channel channel, Map<String, ClassFile> classes, Sources sources,
+                                  Path projectDir) throws IOException {
+        List<Finding> found = new ArrayList<>();
+        for (Node node : channel.nodes.values()) {
+            String rule = node.rule();
+            if (rule == null || rule.equals("T7") && channel.above(node, NOT_RUN) != null) {
+                continue;
+            }
+            String detail = node.detail == null ? "" : node.detail.replaceAll("\\s+", " ").trim();
+            detail = detail.length() > 160 ? detail.substring(0, 157) + "..." : detail;
+            String why = (node.outcome.equals("SKIPPED") ? "skipped: " : node.outcome.equals("ABORTED") ? "aborted: "
+                    : "failed in a task that passed (ignoreFailures?): ") + detail;
+            String[] where = where(node, channel, classes, sources, projectDir);
+            found.add(new Finding(task.name(), rule, where[0], where[1], why));
+        }
+        return found;
+    }
+
+    /**
+     * Where a node comes from, as {path, method or null}: for Jupiter by its unique id - the class, its @Nested classes,
+     * the method above any invocation or dynamic test - whatever source the test code gave it; for other engines by
+     * the source of the node or the nearest one above it; the unique id itself when nothing names a class.
+     */
+    static String[] where(Node node, Channel channel, Map<String, ClassFile> classes, Sources sources, Path projectDir)
+            throws IOException {
+        String className = null;
+        String method = null;
+        List<String[]> segments = segments(node.id);
+        int start = -1;
+        for (int i = 0; i < segments.size(); i++) {
+            if (segments.get(i)[0].equals("engine") && segments.get(i)[1].equals("junit-jupiter")) {
+                start = i + 1;
+            }
+        }
+        if (start > 0) {
+            for (int i = start; i < segments.size() && method == null; i++) {
+                String type = segments.get(i)[0];
+                String value = segments.get(i)[1];
+                if (type.equals("class")) {
+                    className = value;
+                } else if (type.equals("nested-class") && className != null) {
+                    className = className + "$" + value;
+                } else if (Set.of("method", "test-template", "test-factory").contains(type)) {
+                    method = value.substring(0, Math.max(0, value.lastIndexOf('(')));
+                }
+            }
+        } else {
+            Set<String> seen = new HashSet<>();
+            for (Node n = node; n != null && className == null && seen.add(n.id); n = channel.nodes.get(n.parent)) {
+                if (n.source.startsWith("M ") || n.source.startsWith("C ")) {
+                    String source = n.source.substring(2);
+                    int hash = source.indexOf('#');
+                    className = hash < 0 ? source : source.substring(0, hash);
+                    method = hash < 0 ? null : source.substring(hash + 1, Math.max(hash + 1, source.lastIndexOf('(')));
+                }
+            }
+        }
+        if (className == null) {
+            return new String[] {node.id, null};
+        }
+        ClassFile c = classes.get(className.replace('.', '/'));
+        return new String[] {c == null ? className : sources.path(c, projectDir), method};
     }
 
     /**
@@ -36119,6 +36231,16 @@ public class TestCensus {
 
         boolean isTest() {
             return kind.contains("T");
+        }
+
+        /** It ran - passed or failed - rather than being skipped or aborted. */
+        boolean ran() {
+            return "SUCCESSFUL".equals(outcome) || "FAILED".equals(outcome);
+        }
+
+        /** T7 for a node skipped or aborted, T8 for one that failed, null otherwise. */
+        String rule() {
+            return outcome == null || outcome.equals("SUCCESSFUL") ? null : outcome.equals("FAILED") ? "T8" : "T7";
         }
     }
 
@@ -36228,11 +36350,11 @@ public class TestCensus {
             return sources.getOrDefault(engine + "|" + method, List.of());
         }
 
-        /** The nearest node above this one that has an outcome of its own, or null. */
-        Node ancestorWithOutcome(Node node) {
+        /** The nearest node above this one whose outcome is one of these, or null. */
+        Node above(Node node, Set<String> outcomes) {
             Set<String> seen = new HashSet<>();
             for (Node n = nodes.get(node.parent); n != null && seen.add(n.id); n = nodes.get(n.parent)) {
-                if (n.outcome != null && !"SUCCESSFUL".equals(n.outcome)) {
+                if (n.outcome != null && outcomes.contains(n.outcome)) {
                     return n;
                 }
             }

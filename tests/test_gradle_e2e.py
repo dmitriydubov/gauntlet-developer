@@ -2596,6 +2596,84 @@ class CensusRecords(GradleCase):
             self.assertIn(wrote_nothing, r.out)
 
 
+# 5.3.0, contract section 5: what 5.2.2 counted as run - a skipped testcase, a failed one in a task that passed
+OUTCOME_TESTS = {
+    "DisabledOrdersTest": '@Disabled("waits for the new tariff")\nclass DisabledOrdersTest {\n    @Test\n    void later() {\n    }\n\n'
+                          "    @Test\n    void later2() {\n    }\n}\n",
+    "WindowsOrdersTest": "@EnabledOnOs(OS.WINDOWS)\nclass WindowsOrdersTest {\n    @Test\n    void onWindows() {\n    }\n}\n",
+    "AssumingOrdersTest": "class AssumingOrdersTest {\n    @BeforeAll\n    static void stand() {\n"
+                          '        Assumptions.assumeTrue(false, "no stand here");\n    }\n\n    @Test\n    void withTheStand() {\n    }\n}\n',
+    "DisabledMethodOrdersTest": "class DisabledMethodOrdersTest {\n    @Test\n    void kept() {\n    }\n\n"
+                                '    @Test\n    @Disabled("flaky")\n    void off() {\n    }\n}\n',
+    "NeverOnCi": "class NeverOnCi implements org.junit.jupiter.api.extension.ExecutionCondition {\n    @Override\n"
+                 "    public org.junit.jupiter.api.extension.ConditionEvaluationResult evaluateExecutionCondition(\n"
+                 "            org.junit.jupiter.api.extension.ExtensionContext context) {\n"
+                 "        return context.getTestMethod().isPresent()\n"
+                 '                ? org.junit.jupiter.api.extension.ConditionEvaluationResult.disabled("not here")\n'
+                 '                : org.junit.jupiter.api.extension.ConditionEvaluationResult.enabled("the class runs");\n    }\n}\n',
+    "ConditionOrdersTest": "@org.junit.jupiter.api.extension.ExtendWith(NeverOnCi.class)\nclass ConditionOrdersTest {\n"
+                           "    @Test\n    void custom() {\n    }\n}\n",
+    "AssumeInTestOrdersTest": "class AssumeInTestOrdersTest {\n    @Test\n    void aborts() {\n"
+                              '        Assumptions.assumeTrue(false, "not today");\n    }\n}\n',
+    "FailingOrdersTest": "class FailingOrdersTest {\n    @Test\n    void fails() {\n        assertEquals(1, new Orders().total(1, 1));\n"
+                         "    }\n}\n",
+    "AfterAllOrdersTest": "class AfterAllOrdersTest {\n    @Test\n    void ok() {\n    }\n\n    @AfterAll\n    static void release() {\n"
+                          '        throw new IllegalStateException("the stand did not stop");\n    }\n}\n',
+}
+
+
+class Outcomes(GradleCase):
+    """testCensus, 5.3.0: a test or a container skipped or aborted is T7 - @Disabled, a condition, an assumption, in any
+    spelling the text rules T1-T5 do not read - and one that failed in a task that passed is T8: ignoreFailures in any
+    spelling B1 does not read. One cause, one finding: no T6 for the methods of a skipped class."""
+
+    def test_5_3_0_skipped_aborted_and_ignored_failures_are_t7_and_t8_once_each(self):
+        self.project(build_extra="def lenient = true\ntest { ignoreFailures = lenient }\n", example=False)
+        for name, body in OUTCOME_TESTS.items():
+            self.file(DOMAIN_TEST + name + ".java", CENSUS_HEAD + body)
+        r = self.gradle("testCensus")
+        self.assert_build(r, False)
+        self.assertEqual(Census.not_run(r), {})
+        self.assertEqual(set(Census.not_run(r, rule="T7")), {
+            ("DisabledOrdersTest.java", None), ("WindowsOrdersTest.java", None), ("AssumingOrdersTest.java", None),
+            ("DisabledMethodOrdersTest.java", "off"), ("ConditionOrdersTest.java", "custom"),
+            ("AssumeInTestOrdersTest.java", "aborts")})
+        self.assertEqual(Census.not_run(r, rule="T7")[("DisabledOrdersTest.java", None)],
+                         "skipped: waits for the new tariff")
+        self.assertEqual(set(Census.not_run(r, rule="T8")), {("FailingOrdersTest.java", "fails"),
+                                                             ("AfterAllOrdersTest.java", None)})
+        self.assertIn("Test census: FAILED - 6 T7, 2 T8; test methods run (ran/compiled): test 4/11 in 9 classes, "
+                      "archTest 6/6 in 1 class.", r.out)
+        with self.subTest("junit.jupiter.conditions.deactivate runs the disabled and the conditional class"):
+            for name in ("FailingOrdersTest", "AfterAllOrdersTest", "AssumingOrdersTest", "AssumeInTestOrdersTest",
+                         "ConditionOrdersTest", "NeverOnCi", "DisabledMethodOrdersTest"):
+                os.remove(os.path.join(self.lab, DOMAIN_TEST + name + ".java"))
+            self.file("src/test/resources/junit-platform.properties", "junit.jupiter.conditions.deactivate=*\n")
+            r = self.gradle("testCensus")
+            self.assert_build(r, True)
+            self.assertIn("Test census: OK - test methods run (ran/compiled): test 4/4 in 3 classes", r.out)
+
+    def test_5_3_0_a_test_that_passed_on_a_retry_is_judged_by_the_last_round(self):
+        # green on 5.2.2 too: the test-retry plugin runs each round in test JVMs of its own, the census reads them in
+        # the order the workers started (contract 5.2)
+        self.project(example=False)
+        build = os.path.join(self.lab, "build.gradle")
+        kit.write(build, kit.read(build).replace("    id 'java'\n", "    id 'java'\n    id 'org.gradle.test-retry' version '1.6.2'\n")
+                  .replace("test { useJUnitPlatform() }", "test {\n    useJUnitPlatform()\n    maxParallelForks = 2\n"
+                           "    retry { maxRetries = 1 }\n    systemProperty 'flaky.marker', file('build/flaky').absolutePath\n}"))
+        self.file(DOMAIN_TEST + "FlakyOrdersTest.java", "package com.example.service.domain;\n\nimport java.io.File;\n"
+                  "import org.junit.jupiter.api.Test;\n\nclass FlakyOrdersTest {\n    @Test\n    void flaky() throws Exception {\n"
+                  "        File marker = new File(System.getProperty(\"flaky.marker\"));\n        marker.getParentFile().mkdirs();\n"
+                  "        if (marker.createNewFile()) {\n            throw new AssertionError(\"the first round fails\");\n"
+                  "        }\n    }\n\n    @Test\n    void steady() {\n    }\n}\n")
+        r = self.gradle("testCensus")
+        # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+        self.assert_build(r, True)
+        self.assertIn("Test census: OK - ", r.out)
+        self.assertNotIn("INTEGRITY", r.out)
+        self.assertIn("FlakyOrdersTest > flaky() FAILED", r.out)       # the first round failed, the retry passed
+
+
 class CiPlan(GradleCase):
     """The workflow's plan step next to the build it plans for: both read gauntlet.properties and must agree."""
 

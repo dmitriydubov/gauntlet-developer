@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (76672 байт)
+- `gauntlet/tools/TestCensus.java` (76681 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -37150,7 +37150,7 @@ public class TestCensus {
         for (String f : List.of("settings.gradle", "settings.gradle.kts")) {
             Path settings = projectDir.resolve(f);
             if (Files.isRegularFile(settings)) {
-                Matcher m = include.matcher(Files.readString(settings, StandardCharsets.ISO_8859_1));
+                Matcher m = include.matcher(new String(Files.readAllBytes(settings), StandardCharsets.UTF_8));
                 while (m.find()) {
                     for (String b : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                             "gradle.properties")) {

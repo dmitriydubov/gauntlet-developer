@@ -1449,6 +1449,21 @@ class ChannelNamed(CensusCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("(5 allowlisted)", r.out)
 
+    def test_an_included_build_in_a_non_ascii_directory_is_read(self):
+        # contract 19.5 (Codex, 4952446942): settings.gradle was read as ISO-8859-1, includeBuild('café') named a
+        # directory that does not exist, and T9 passed over its scripts; read as UTF-8, a byte UTF-8 does not have
+        # refuses nothing
+        project, census = self.project_with({
+            "settings.gradle": "includeBuild('café')\nincludeBuild('plain')\n",
+            "café/build.gradle": "println System.getProperty('gauntlet.census.dir')\n",
+            "plain/build.gradle": "println System.getProperty('gauntlet.census.dir')\n",
+        })
+        with open(os.path.join(project, "settings.gradle"), "ab") as f:
+            f.write(b"// \xff is no byte of UTF-8\n")
+        r = census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(set(self.found(r, "T9")), {("café/build.gradle", None), ("plain/build.gradle", None)})
+
     def test_a_project_that_names_no_channel_has_no_t9(self):
         project, census = self.project_with({
             "build.gradle": "apply from: 'gauntlet/gauntlet.gradle'\ntest { useJUnitPlatform { excludeTags 'census' } }\n",

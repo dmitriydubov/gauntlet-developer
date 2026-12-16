@@ -1097,6 +1097,40 @@ class Hiding(CensusCase):
         self.assertIn("Test census: OK - test methods run (ran/compiled): test 5/5 in 3 classes", r.out)
 
 
+class InheritedNested(CensusCase):
+    """Review of PR #40 (Carbon 3): a @Nested class a concrete test class inherits from its superclass runs as
+    [class:p.OrderImplTest]/[nested-class:WhenEmpty]; no class file p/OrderImplTest$WhenEmpty exists, and a T7 or T8
+    inside names the source of the concrete outer class (contract section 6), as the allowlist matches it."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.work.name, "project")
+        test_java = os.path.join(self.project, "src/test/java")
+        sources = [kit.write(os.path.join(test_java, "p/AbstractOrderContract.java"),
+                             "package p;\n\nimport org.junit.jupiter.api.*;\n\nabstract class AbstractOrderContract {\n"
+                             "    @Nested class WhenEmpty {\n        @Test void abortedNested() { }\n    }\n}\n"),
+                   kit.write(os.path.join(test_java, "p/OrderImplTest.java"),
+                             "package p;\n\nimport org.junit.jupiter.api.Test;\n\nclass OrderImplTest extends AbstractOrderContract {\n"
+                             "    @Test void own() { }\n}\n")]
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
+
+    def test_a_t7_inside_an_inherited_nested_class_names_the_source_of_the_concrete_class(self):
+        records = Records()
+        root = records.node("[engine:junit-jupiter]", "", "C")
+        klass = records.node(f"{root}/[class:p.OrderImplTest]", root, "C", "C p.OrderImplTest")
+        records.finish(records.node(f"{klass}/[method:own()]", klass, "T", "M p.OrderImplTest#own()"))
+        nested = records.node(f"{klass}/[nested-class:WhenEmpty]", klass, "C", "C p.AbstractOrderContract$WhenEmpty")
+        records.finish(records.node(f"{nested}/[method:abortedNested()]", nested, "T", "M p.AbstractOrderContract$WhenEmpty#abortedNested()"),
+                       "ABORTED", "org.opentest4j.TestAbortedException: Assumption failed: no stand")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/p/OrderImplTest.java", "abortedNested")})
+        r = self.census(allowlist="src/test/java/**  T7  # no stand\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(1 allowlisted)", r.out)
+
+
 class ChannelNamed(CensusCase):
     """5.3.0, contract 7.2: T9 - a build script (the files IntegrityCheck reads) or the code of a task's source sets
     names the census channel, which only the kit's listener writes."""

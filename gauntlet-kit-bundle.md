@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (72064 байт)
+- `gauntlet/tools/TestCensus.java` (72128 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36276,9 +36276,9 @@ public class TestCensus {
                 String type = jupiter.get(i)[0];
                 String value = jupiter.get(i)[1];
                 if (type.equals("class")) {
+                    // the path of a @Nested class's node is the source of the concrete outer class (contract section 6):
+                    // an inherited one has no class file of the outer's name
                     className = value;
-                } else if (type.equals("nested-class") && className != null) {
-                    className = className + "$" + value;
                 } else if (Set.of("method", "test-template", "test-factory").contains(type)) {
                     method = value.substring(0, Math.max(0, value.lastIndexOf('(')));
                     method = method.substring(method.lastIndexOf('#') + 1);     // JUnit 6: <declaring class>#<name>

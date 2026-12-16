@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (74072 байт)
+- `gauntlet/tools/TestCensus.java` (74361 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36285,7 +36285,12 @@ public class TestCensus {
                     className = value;
                 } else if (Set.of("method", "test-template", "test-factory").contains(type)) {
                     method = value.substring(0, Math.max(0, value.lastIndexOf('(')));
-                    method = method.substring(method.lastIndexOf('#') + 1);     // JUnit 6: <declaring class>#<name>
+                    // JUnit 6: <declaring class>#<name> - a prefix only when it names a scanned class, since a Kotlin
+                    // name may hold '#' itself
+                    int hash = method.indexOf('#');
+                    if (hash > 0 && classes.containsKey(method.substring(0, hash).replace('.', '/'))) {
+                        method = method.substring(hash + 1);
+                    }
                 }
             }
         } else {

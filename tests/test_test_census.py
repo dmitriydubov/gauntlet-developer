@@ -931,6 +931,41 @@ class AllowlistByMethod(CensusCase):
         self.assertEqual(r.code, 1, r)
         self.assertIn("(1 allowlisted)", r.out)
 
+    def test_a_t7_of_a_method_name_with_a_comment_sign_names_the_whole_method(self):
+        # review of PR #40 (Carbon 6): where() cut the name at any '#', taking it for JUnit 6's <class>#<name>, and
+        # `aborts on #7 setup` became ":7 setup"; only a prefix that names a scanned class is cut
+        project = os.path.join(self.work.name, "odd")
+        source = kit.write(os.path.join(project, "src/test/java/odd/OddTest.java"),
+                           "package odd;\n\nimport org.junit.jupiter.api.Test;\n\nclass OddTest {\n"
+                           "    @Test void abortsXonX_7Xsetup() { }\n}\n")
+        classes = os.path.join(project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), classes, [source])
+        compiled = os.path.join(classes, "odd/OddTest.class")
+        data = open(compiled, "rb").read()
+        self.assertEqual(data.count(b"abortsXonX_7Xsetup"), 1)
+        open(compiled, "wb").write(data.replace(b"abortsXonX_7Xsetup", b"aborts on #7 setup"))
+        records = Records()
+        root = records.node("[engine:junit-jupiter]", "", "C")
+        klass = records.node(f"{root}/[class:odd.OddTest]", root, "C", "C odd.OddTest")
+        records.finish(records.node(f"{klass}/[method:aborts on #7 setup()]", klass, "T", "M odd.OddTest#aborts on #7 setup()"),
+                       "ABORTED", "org.opentest4j.TestAbortedException: no env")
+        records.write(self.channel)
+
+        def census(allowlist=None):
+            args = ["--allowlist", kit.write(os.path.join(self.work.name, "odd.txt"), allowlist)] if allowlist else []
+            return kit.tool("TestCensus", "--project-dir", project, *args, "--task", "test",
+                            "--classes-file", self.lists("classes", [classes]),
+                            "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java")]),
+                            "--records", self.channel, "--task-path", ":test")
+
+        r = census()
+        lines = [l[len("INTEGRITY T7 "):] for l in r.out.splitlines() if l.startswith("INTEGRITY T7 ")]
+        self.assertEqual([l.split("  ")[0] for l in lines], ["src/test/java/odd/OddTest.java:aborts on %237 setup"])
+        r = census(lines[0] + "\n")
+        self.assertEqual(r.code, 0, r)
+        r = census("src/test/java/odd/OddTest.java:7 setup  T7\n")
+        self.assertEqual(r.code, 1, r)
+
     def test_an_allowlist_line_that_is_no_glob_is_refused_with_its_reason(self):
         Records().everything().write(self.channel)
         r = self.census(allowlist="src/test/java/**/PlainTest.java  T6\nsrc/test/java/{a,b  T7  # an open brace\n")

@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (72128 байт)
+- `gauntlet/tools/TestCensus.java` (73566 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36688,22 +36688,50 @@ public class TestCensus {
                 }
             }
         }
-        // default methods of the test interfaces of the class and its superclasses, nearest first
-        List<String> queue = new ArrayList<>();
-        chain.forEach(k -> queue.addAll(k.interfaces()));
-        Set<String> visited = new HashSet<>();
-        for (int i = 0; i < queue.size() && i < 1024; i++) {
-            ClassFile face = classes.get(queue.get(i));
-            if (face == null || !visited.add(face.name())) {
-                continue;
-            }
+        // default methods of the interfaces of the class and its superclasses, the most specific interface first
+        for (ClassFile face : mostSpecificFirst(chain, classes)) {
             for (Method m : face.methods()) {
                 if (!overridden(m, face.packageName(), nearer) && jupiterTest(m)) {
                     tests.add(new Expected(c, m, face, Framework.JUPITER));
                 }
             }
-            queue.addAll(face.interfaces());
         }
+    }
+
+    /**
+     * The interfaces the classes implement, each after every one of them that extends it: a default method resolves to
+     * the most specific interface (JLS 9.4.1.3), whatever the order of an implements clause.
+     */
+    static List<ClassFile> mostSpecificFirst(List<ClassFile> chain, Map<String, ClassFile> classes) {
+        List<ClassFile> reachable = new ArrayList<>();
+        List<String> queue = new ArrayList<>();
+        chain.forEach(k -> queue.addAll(k.interfaces()));
+        Set<String> visited = new HashSet<>();
+        for (int i = 0; i < queue.size() && i < 1024; i++) {
+            ClassFile face = classes.get(queue.get(i));
+            if (face != null && visited.add(face.name())) {
+                reachable.add(face);
+                queue.addAll(face.interfaces());
+            }
+        }
+        Map<String, Integer> extenders = new HashMap<>();
+        reachable.forEach(face -> face.interfaces().forEach(s -> extenders.merge(s, 1, Integer::sum)));
+        List<ClassFile> ordered = new ArrayList<>();
+        Set<String> placed = new HashSet<>();
+        while (ordered.size() < reachable.size()) {
+            ClassFile next = reachable.stream()
+                    .filter(f -> !placed.contains(f.name()) && extenders.getOrDefault(f.name(), 0) == 0)
+                    .findFirst().orElse(null);
+            if (next == null) {
+                // a cycle no compiler emits: the rest in the order found
+                reachable.stream().filter(f -> !placed.contains(f.name())).forEach(ordered::add);
+                break;
+            }
+            ordered.add(next);
+            placed.add(next.name());
+            next.interfaces().forEach(s -> extenders.merge(s, -1, Integer::sum));
+        }
+        return ordered;
     }
 
     /**

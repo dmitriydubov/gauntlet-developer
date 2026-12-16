@@ -85,7 +85,7 @@
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
 | `gauntlet/gradle/tests.gradle` | 18824 | 21128 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
-| `gauntlet/tools/TestCensus.java` | 38271 | 72128 |
+| `gauntlet/tools/TestCensus.java` | 38271 | 73566 |
 
 ## Ревизия 5.2.2 — 2026-12-13
 

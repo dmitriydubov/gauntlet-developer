@@ -1131,6 +1131,43 @@ class InheritedNested(CensusCase):
         self.assertIn("(1 allowlisted)", r.out)
 
 
+class InterfaceDefaults(CensusCase):
+    """Review of PR #40 (Carbon 4): a default method resolves to the most specific interface (JLS 9.4.1.3) - a @Test
+    default of BaseFace that SubFace overrides with a method of its own is no test of a class implementing both,
+    whatever the order of its implements clause or of the superclasses that bring them."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.work.name, "project")
+        test_java = os.path.join(self.project, "src/test/java")
+        head = "package f;\n\nimport org.junit.jupiter.api.Test;\n\n"
+        sources = [kit.write(os.path.join(test_java, "f/BaseFace.java"), head + "interface BaseFace {\n    @Test default void checkContract() { }\n"
+                             "    @Test default void kept() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "f/SubFace.java"), head + "interface SubFace extends BaseFace {\n"
+                             "    @Override default void checkContract() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "f/BaseFirstTest.java"), head + "class BaseFirstTest implements BaseFace, SubFace {\n"
+                             "    @Test void own() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "f/SubFirstTest.java"), head + "class SubFirstTest implements SubFace, BaseFace {\n"
+                             "    @Test void own() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "f/Parent.java"), head + "abstract class Parent implements SubFace {\n}\n"),
+                   kit.write(os.path.join(test_java, "f/ChildTest.java"), head + "class ChildTest extends Parent implements BaseFace {\n"
+                             "    @Test void own() { }\n}\n")]
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
+
+    def test_a_default_the_most_specific_interface_overrides_is_no_test(self):
+        records = Records()
+        root = records.node("[engine:junit-jupiter]", "", "C")
+        for cls in ("BaseFirstTest", "SubFirstTest", "ChildTest"):
+            klass = records.node(f"{root}/[class:f.{cls}]", root, "C", f"C f.{cls}")
+            for m in ("own", "kept"):
+                records.finish(records.node(f"{klass}/[method:{m}()]", klass, "T", f"M f.{cls}#{m}()"))
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 3 classes", r.out)
+
+
 class ChannelNamed(CensusCase):
     """5.3.0, contract 7.2: T9 - a build script (the files IntegrityCheck reads) or the code of a task's source sets
     names the census channel, which only the kit's listener writes."""

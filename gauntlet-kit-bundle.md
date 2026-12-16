@@ -71,7 +71,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
 - `gauntlet/PROCESS.md` (21597 байт)
-- `gauntlet/README.md` (232719 байт)
+- `gauntlet/README.md` (232604 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
 - `gauntlet/REFERENCE.md` (99570 байт)
 - `gauntlet/RULES.md` (9102 байт)
@@ -3297,7 +3297,7 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   и `output.classesDirs`, исходник вне компиляции, Kotlin в сборке модуля. С 5.3.0 — по методам на JUnit 5.12.2, 6.0.3
   и 6.1.3: фильтр по методу, тегу и движку, подделка URI `method:`, шаблон и фабрика без вызова, шесть форм бэклога
   5.2.2 с фильтром по методу, вилки, `@Nested`, типы параметров и перегрузки, package-private метод суперкласса
-  другого пакета; исходы T7 и T8 (пропуск, условие, `assume*` в тесте и в `@BeforeAll`, `ignoreFailures` через
+  другого пакета, шаблон класса (`@ParameterizedClass`); исходы T7 и T8 (пропуск, условие, `assume*` в тесте и в `@BeforeAll`, `ignoreFailures` через
   переменную, сбой `@AfterAll`), повтор test-retry; выключенный слушатель, кэш конфигурации; раннеры `useJUnit()` и
   `useTestNG()` — отказ, их движки на JUnit Platform — по методам; T9. Пробы на настоящем Gradle: падение JVM,
   `failFast`, Testcontainers без Docker, контекст Spring.
@@ -3708,10 +3708,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   - тесты фреймворка или движка, которого у задачи нет (JUnit 4 без vintage);
   - выборочный запуск плагином (Develocity predictive test selection, шардинг).
 
-  `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого класса вне фильтра: запускайте
-  отфильтрованный `test` отдельно. `-x test`, `-x archTest`, `reports.junitXml.required = false` и один каталог
-  JUnit XML у `test` и `archTest` (`tasks.withType(Test) { reports.junitXml.outputLocation = … }`: прогон
-  `archTest` удаляет результаты `test`) — отказ: уберите их или дайте каждой задаче свой каталог.
+  `gradle test --tests X gauntletFast` одним вызовом даёт T6 у каждого метода вне фильтра: запускайте
+  отфильтрованный `test` отдельно. `-x test`, `-x archTest` и раннеры Gradle `useJUnit()` и `useTestNG()` вместо JUnit
+  Platform — отказ: уберите их. JUnit XML перепись не читает, его настройки ей безразличны.
 - Проверка «Gradle выполнил каждую задачу гейта» читает строки `> Task` в выводе Gradle и строки набора
   `skipped by the kit`. Обойти её можно только сознательно, и это видно в diff скрипта сборки: задачи-заглушки с
   именами гейтов в сборке, которая не подключает набор, напечатанные строки `> Task …` или `skipped by the kit`.
@@ -3979,11 +3978,11 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   экосистеме Cucumber такие JAR не встречаются.
 - JVM гейта должна быть не ниже Java, под которую компилируется проект: `archTest`, `acceptanceTest` и PIT
   загружают классы проекта на ней. Gate 17 при проекте на 21 — `UnsupportedClassVersionError` в `archTest`.
-- `PitSummary`, `DryGate`, `TestCensus` и `GherkinMutator` (файл `TEST-*.xml`) не читают отчёт с DOCTYPE — это
+- `PitSummary`, `DryGate` и `GherkinMutator` (файл `TEST-*.xml`) не читают отчёт с DOCTYPE — это
   ошибка, а не вердикт (PIT 1.22.1, PMD 7.27.0 и Gradle его не пишут). `CrapGate` читает DOCTYPE JaCoCo без внешних
   сущностей; внутренняя сущность подложенного отчёта им читается. Лимиты
   размера JAXP в JDK 24+ (каждое `&lt;` или `&quot;` в атрибуте идёт в счёт 100 000 на документ) инструменты
-  снимают: большой отчёт JaCoCo или JUnit XML на JVM гейта 25 читается (проверено на `CrapGate` и `TestCensus`).
+  снимают: большой отчёт JaCoCo на JVM гейта 25 читается (проверено на `CrapGate`).
 - Инструменты запускаются как исходники с `-Dfile.encoding=UTF-8`: Java 17 читает исходник в кодировке платформы,
   и в локали POSIX (как в облачной сессии) `GherkinMutator.java` с кириллицей не компилировался. Запуск
   `java GherkinMutator.java` вручную на Java 17 без UTF-8 локали по-прежнему падает — добавьте тот же флаг.

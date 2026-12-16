@@ -1088,6 +1088,23 @@ class RevisionMarks(unittest.TestCase):
         for needle in ("воскрес", "counts_for_14_nights"):
             self.assertIn(needle, sec7)
 
+    def test_5_3_0_the_method_readme_and_kit_readme_name_what_the_revision_does(self):
+        # review of PR #40 (Carbon 7, Grok 1 and 2): the method named the bundle of 5.2.2 a line after "Ревизия 5.3.0",
+        # README the contract's redaction 5 next to the CHANGELOG's 7, and section 9 of the kit's README refused the
+        # JUnit XML settings the census no longer reads
+        revision = re.search(r"ревизия (\d+\.\d+\.\d+) от", kit.read(kit.BUNDLE).split("\n", 1)[0]).group(1)
+        method = kit.read(kit.METHOD)
+        self.assertEqual(re.search(r"бандл `gauntlet-kit-bundle\.md` ревизии\s+(\d+\.\d+\.\d+)", method).group(1), revision)
+        readme = kit.read(os.path.join(kit.REPO, "README.md"))
+        changelog = kit.read(os.path.join(kit.REPO, "CHANGELOG.md"))
+        entry = re.search(rf"(?m)^- \*\*{re.escape(revision)} \(.*?\n(?=- \*\*|\n)", readme, re.S).group(0)
+        section = changelog.split(f"## Ревизия {revision} ", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(re.search(r"редакция (\d+)", entry).group(1), re.search(r"редакция (\d+)", section).group(1))
+        kit_readme = re.sub(r"\s+", " ", kit.read(os.path.join(kit.kit(), "gauntlet", "README.md")))
+        self.assertNotIn("reports.junitXml.required = false", kit_readme)
+        self.assertNotIn("T6 у каждого класса", kit_readme)
+        self.assertNotIn("`DryGate`, `TestCensus` и `GherkinMutator`", kit_readme)
+
 
 if __name__ == "__main__":
     unittest.main()

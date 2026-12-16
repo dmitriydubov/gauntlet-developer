@@ -877,5 +877,65 @@ class CrossPackageMethod(CensusCase):
         self.assertIn("(2 allowlisted)", r.out)
 
 
+class ChannelNamed(CensusCase):
+    """5.3.0, contract 7.2: T9 - a build script (the files IntegrityCheck reads) or the code of a task's source sets
+    names the census channel, which only the kit's listener writes."""
+
+    def project_with(self, files):
+        project = os.path.join(self.work.name, "named")
+        shutil.copytree(self.classes, os.path.join(project, "build/classes/java/test"))
+        for rel, text in files.items():
+            kit.write(os.path.join(project, rel), text)
+        Records().everything().write(self.channel)
+        return project, lambda allowlist=None: kit.tool(
+            "TestCensus", "--project-dir", project, *(["--allowlist", kit.write(os.path.join(self.work.name, "a.txt"), allowlist)]
+                                                      if allowlist else []),
+            "--task", "test", "--classes-file", self.lists("classes", [os.path.join(project, "build/classes/java/test")]),
+            "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java"), os.path.join(project, "src/test/resources")]),
+            "--records", self.channel, "--task-path", ":test")
+
+    def test_a_build_script_or_test_code_that_names_the_channel_is_t9(self):
+        project, census = self.project_with({
+            "build.gradle": "apply from: 'gauntlet/gauntlet.gradle'\ntest {\n    systemProperty 'gauntlet.census.dir', "
+                            "file('elsewhere').absolutePath\n}\n",
+            "gradle/tests.gradle": "test.doLast { file('build/gauntlet/census/test/jvm-1.txt').text = 'END' }\n",
+            "buildSrc/src/main/kotlin/Census.kt": "object Census { const val listener = \"gauntlet.census.GauntletCensusListener\" }\n",
+            "settings.gradle": "includeBuild 'tools'\n",
+            "tools/build.gradle": "tasks.register('x') { doLast { println System.getProperty('gauntlet.census.task') } }\n",
+            "src/test/java/x/ForgeTest.java": "package x;\n\nclass ForgeTest {\n    // writes into build/gauntlet/census\n}\n",
+            # not judged: the kit itself, build output, resources, another source tree
+            "gauntlet/gradle/tests.gradle": "def censusDir = buildDirFile('gauntlet/census')\n",
+            "buildSrc/build/tmp/Generated.java": "class Generated { String s = \"gauntlet.census.dir\"; }\n",
+            "src/test/resources/notes.txt": "build/gauntlet/census\n",
+            "src/main/java/x/Main.java": "class Main { String s = \"gauntlet.census.dir\"; }\n",
+        })
+        r = census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(self.found(r, "T9"), {
+            ("build.gradle", None): "build script: names the census channel (gauntlet.census., line 3): only the kit's "
+                                    "listener writes the records the census reads",
+            ("gradle/tests.gradle", None): "build script: names the census channel (build/gauntlet/census, line 1): only "
+                                           "the kit's listener writes the records the census reads",
+            ("buildSrc/src/main/kotlin/Census.kt", None): "build script: names the census channel (gauntlet.census., line "
+                                                         "1): only the kit's listener writes the records the census reads",
+            ("tools/build.gradle", None): "build script: names the census channel (gauntlet.census., line 1): only the "
+                                          "kit's listener writes the records the census reads",
+            ("src/test/java/x/ForgeTest.java", None): "test code of test: names the census channel (build/gauntlet/census, "
+                                                      "line 4): only the kit's listener writes the records the census reads"})
+        self.assertIn("  T9: a build script or the test code names the census channel", r.out)
+        r = census("build.gradle  T9  # reviewed\ngradle/*.gradle T9\nbuildSrc/** T9\ntools/build.gradle T9\n"
+                   "src/test/java/x/ForgeTest.java T9\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(5 allowlisted)", r.out)
+
+    def test_a_project_that_names_no_channel_has_no_t9(self):
+        project, census = self.project_with({
+            "build.gradle": "apply from: 'gauntlet/gauntlet.gradle'\ntest { useJUnitPlatform { excludeTags 'census' } }\n",
+            "src/test/java/x/CensusTest.java": "package x;\n\nclass CensusTest {\n    String gauntlet = \"census\";\n}\n"})
+        r = census()
+        self.assertEqual(r.code, 0, r)
+        self.assertEqual(self.found(r, "T9"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

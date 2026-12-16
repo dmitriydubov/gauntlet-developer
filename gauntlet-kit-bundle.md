@@ -70,10 +70,10 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `.github/workflows/gauntlet.yml` (56349 байт)
 - `CLAUDE.md` (278 байт)
 - `gauntlet/INSTALL.md` (45587 байт)
-- `gauntlet/PROCESS.md` (21594 байт)
-- `gauntlet/README.md` (230255 байт)
+- `gauntlet/PROCESS.md` (21597 байт)
+- `gauntlet/README.md` (232719 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (98474 байт)
+- `gauntlet/REFERENCE.md` (98857 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (59729 байт)
+- `gauntlet/tools/TestCensus.java` (64720 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -2603,7 +2603,7 @@ merge PR в GitHub. Работа сделана, только когда `./grad
    `~/.gradle/init.d`, …) — человека; полный перечень — `REFERENCE.md`, 3. Отказ проверки не обходи:
    остановись и объясни.
 2. **Никогда не ослабляй проверку**: никаких `@Disabled`/`@Ignore`, `CHECKSTYLE:OFF`/`NOPMD`, фильтров тестов,
-   `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка `T6` и `without running` —
+   `enabled = false`, `-x` и ослабленных assert'ов (полный перечень, расшифровка T6–T9 и `without running` —
    `REFERENCE.md`, 3).
 3. **Фичи — спецификация** (`<module>/src/acceptanceTest/resources/features/`, `# language: ru`). Пишет только
    `specifier`, утверждает человек в чате; код подстраивается под спецификацию, а не наоборот.
@@ -2742,6 +2742,8 @@ gauntlet/
   archtest/               ArchUnit-тест, читающий config/architecture.properties
   risk/                   GauntletRiskListener.java (слушатель JUnit Platform прогона переписи рисков) и probe/ — движок
                           riskProbes (граничные входы через MockMvc, проба обработчика ошибок БД)
+  census/                 GauntletCensusListener.java (слушатель JUnit Platform задач test и archTest: план и исходы
+                          для testCensus; компилируется на уровне проекта, Java 8)
   hooks/                  guard.py (PreToolUse), stop_gate.py (Stop с двухступенчатым fail-fast gauntletQuick →
                           gauntletFast и дельта-режимом --diff-digest --since; SubagentStop hardener'а — matcher в
                           .claude/settings.json), session_start.sh (SessionStart; в облаке поднимает dockerd),
@@ -2782,7 +2784,7 @@ gauntlet/
 | `pmdGate` | PMD 7.27 (CLI) | 0 антипаттернов: god class, > 12 методов, cognitive complexity ≥ 10, сырые/проглоченные исключения, неиспользуемое, незакрытые ресурсы, потоки, крипто, именование | `config/pmd-ruleset.xml` |
 | `test` | JUnit, как у вас | — | — |
 | `archTest` | ArchUnit 1.5.1 | разрешённые рёбра, без циклов | `config/architecture.properties` |
-| `testCensus` | свой (`TestCensus.java`) по JUnit XML задач `test` и `archTest` | каждый тестовый класс, который они скомпилировали, есть в их результатах (прошёл, упал или пропущен); иначе находка T6 «compiled but not run» | `config/integrity-allowlist.txt`, правило T6 |
+| `testCensus` | свой (`TestCensus.java`) по записям слушателя JUnit Platform набора (`census/GauntletCensusListener.java`) у задач `test` и `archTest` | каждый тестовый метод, который они скомпилировали, выполнен: у его узла есть запись исхода (иначе T6, у шаблона и фабрики без вызова — «0 calls»); ни один узел не пропущен и не прерван (T7) и не упал в прошедшей задаче (T8); скрипт сборки и код тестов не называют канал записей (T9) | `config/integrity-allowlist.txt`, правила T6–T9, строка `<glob>[:<метод>]` |
 | `acceptanceTest` + `acceptanceCheck` | Cucumber 7/8 | всё зелёное, **ни одного skipped**, при наличии фич исполнен хотя бы один сценарий, **исполнен каждый сценарий, который определяют фичи** (перепись по потоку сообщений Cucumber, иначе находка F2); судятся только результаты этого прогона | `config/integrity-allowlist.txt`, правило F2 |
 | `crapGate` | свой (`CrapGate.java`) по JaCoCo XML, формула crap4java | **8**; порог — конечное число ≥ 0, `NaN` и `Infinity` — ошибка, а не выключенный гейт | `crap.threshold`, `config/crap-allowlist.txt` |
 | `dryGate` | PMD CPD 7.27 | 0 дублей ≥ 60 токенов (имена и литералы игнорируются; `dry.exclude` — пути вне поиска, например каталог JPA-сущностей) | `dry.*` |
@@ -3116,8 +3118,9 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | выключить задачу гейта или сделать вид, что она прошла: `tasks.named('integrityCheck') { enabled = false }` после строки `apply` (выключенный `integrityCheck` не назовёт строку, которая его выключила), `onlyIf`, `enabled false`, пустой вход, который пропускает задачу, `ignoreExitValue = true` у задач `Exec` | гейты, которые набор не пропускает сам (`integrityCheck`, `testCensus`, `acceptanceCheck`, `crapGate`, `dryGate`, `gauntletScope`, Gherkin-мутации), засчитываются, только если Gradle их выполнил: SKIPPED, NO-SOURCE, UP-TO-DATE или FROM-CACHE у них — красный. Задача, которую набор пропускает, когда судить нечего, печатает `gauntlet: <задача> skipped by the kit - <причина>`; SKIPPED без этой строки — красный. Код выхода инструмента гейт сверяет после прогона, и `ignoreExitValue` его не скрывает |
 | подогнать спецификацию под код | после коммита спецификации guard отклоняет её правку; `--amend`, `rebase`, `revert`, `reset --hard`, `push --force`/`--mirror`/`--all`, `checkout -B`, `branch -f`/`-D` запрещены: guard ловит их семантически (в т. ч. внутри `bash -c`, `eval`, обёрток `sudo`/`env`, в сокращённой записи длинных опций, которую git принимает, — `commit --amen`, `push --mirro`, `branch --delet`, `switch --force-creat` — и за глобальной опцией вроде `git --namespace x …`), а `permissions.deny` дублирует прямые формы префиксом. Префиксный deny и эвристика guard обходятся хитрой командой — настоящая опора для базовой ветки: GitHub branch protection + CI + diff PR, который читает человек |
 | смержить самому | `gh pr merge` и API-merge запрещены; push в базовую ветку — тоже (и невозможен через GitHub-прокси облака) |
-| `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker` | `integrityCheck` T1–T5 |
-| dry run тестовой платформы (`junit.platform.execution.dryRun.enabled=true`): каждый тест «пропущен», ни один не запускался | `integrityCheck` P1 (`junit-platform.properties`) и B3 (скрипт сборки) |
+| `@Disabled`, `@Ignore`, `assume*`, `disabledWithoutDocker`, своё условие | `integrityCheck` T1–T5 по тексту; для `test` и `archTest` — `testCensus` T7 по исходу в любом написании |
+| пройти с падающими тестами (`ignoreFailures` в любом написании) | `integrityCheck` B1 по тексту; для `test` и `archTest` — `testCensus` T8 по исходу |
+| dry run тестовой платформы (`junit.platform.execution.dryRun.enabled=true`): каждый тест «пропущен», ни один не запускался | `integrityCheck` P1 (`junit-platform.properties`) и B3 (скрипт сборки); `testCensus` — T7 |
 | спрятать код от JaCoCo и PIT через `@Generated` | `integrityCheck` M1 |
 | `CHECKSTYLE:OFF`, `NOPMD`, `@SuppressWarnings("checkstyle…")` | M2–M3; в checkstyle.xml нет фильтров подавления |
 | сценарий «skipped», а сборка зелёная | `acceptanceCheck` |
@@ -3135,10 +3138,10 @@ jar из `~/.gradle/caches`, но не читает веб-страницы по
 | команда, которую guard читал иначе, чем оболочка: апостроф в комментарии или в теле heredoc (`# don't forget` и следующей строкой `git push --force`), перенос строки через `\` (`cp src/A.java \` + `gauntlet/config/`), `<<` в строке или в арифметике, программа через heredoc, here-string или pipe (`bash <<EOF`, `python3 - <<EOF`, `bash <<< '…'`, `echo '…' \| python3`), подстановка в теле heredoc, `find … -exec sed -i` | до правил команда читается одним проходом: комментарии убираются, строки с `\` склеиваются, тело heredoc выносится из командной строки и судится как программа того, кто его читает (для `cat` и `tee` это данные), шаблон `case` не закрывает подоболочку; чтение сверено с настоящим bash; скрипт `sed`, программа `awk` и условия `find` — не пути, а `find` пишет, когда пишет команда его `-exec` |
 | `cd` в каталог, который хук не вычислял (`cd "$(git rev-parse --show-toplevel)" && echo … >> gauntlet/config/gauntlet.properties`, `cd "$CLAUDE_PROJECT_DIR"`, `cd -`, `popd`), и перенаправление, принятое за аргумент (`git push origin 2>&1` на базовой ветке — «refspec» `2>`; `echo '…' \| bash 2>&1`) | каталог после `cd` вычисляется для `~`, `$HOME`, `$PWD`, `$CLAUDE_PROJECT_DIR` и корня git; после `cd -`, `popd` и неизвестной цели команда судится по всем каталогам, где она уже была, и по корню проекта; перенаправления и here-string не входят в аргументы команды |
 | цель перенаправления, склеенная из кусков или собранная глобом (`> 'gauntlet'/config/…`, `> gaunt\let/…`, `> "$CLAUDE_PROJECT_DIR"/gauntlet/…`, `> gauntle?/config/…`), запись через `>&файл` и `>\|` | цель судится как слово, которое из неё делает bash: кавычки и `\` сняты, куски склеены, известные хуку переменные раскрыты, глоб сопоставлен с файлами; `>&` и `1>&` со словом — запись, и с переменной тоже, `>\|` — запись; число и `-` после `>&` и любое слово после другого дескриптора (`2>&"$saved_stderr"`) — дескриптор; экранированный `\>` — символ, и `\|` и `&` после него — конвейер и конец команды; сверено с настоящим bash |
-| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus`: каждый тестовый класс, который задача скомпилировала, обязан быть в её JUnit XML (прошёл, упал или пропущен), иначе находка T6. Так видна любая форма фильтра в скрипте, который убирает класс целиком (фильтр метода — раздел 9), фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
+| не запускать падающий тест фильтром задачи `Test` (`test { exclude '**/OrdersTest*' }`, `test { if (ci) { exclude … } }`, `filter { includePatterns = … }`, `includeEngines`, категории JUnit 4, группы TestNG) | для `test` и `archTest` результат судит `testCensus` (5.3.0 — по методам): каждый тестовый метод, который задача скомпилировала, обязан иметь запись исхода своего узла в канале слушателя набора, иначе находка T6. Так видна любая форма фильтра в скрипте — по классу, методу, тегу, движку, — фильтр тестовой платформы вне скрипта (`PostDiscoveryFilter` через `META-INF/services` в тестовых ресурсах), движок, которого у задачи нет (тесты JUnit 4 без vintage), TestNG `@Test(enabled = false)`, шаблон или фабрика без вызова. Фильтр сценариев `acceptanceTest` ловит перепись сценариев (F2), `gherkinMutantsRun` судится по своему потоку; `integrityCheck` B2 остаётся ранним сигналом по тексту скрипта. B2 знает имена выбора тестов Gradle и узнаёт задачу по тексту скрипта. `exclude` и `include` — находка там, где они настраивают задачу `Test`, которую гоняет гейт (`test`, `archTest`, `acceptanceTest`, `gherkinMutantsRun`, `withType(Test)`), в том числе внутри `filter`, `doFirst`, `if` (в блоке нескольких задач задачу называет только каноническая форма — раздел 9); `includes`/`excludes` — когда их пишут, и со следующей строки тоже. Остальные имена — находка везде, кроме задачи `Test`, которую скрипт называет и гейт не запускает. Те же слова у `jar`, копирования, source set и зависимостей — не находка; чего B2 не видит — раздел 9 |
 | сузить `testClassesDirs` (отфильтрованное дерево файлов, `files()`, `sourceSets.test.output.classesDirs.setFrom(…)`) или оставить тестовый исходник вне компиляции (`sourceSets.test.java.exclude`, `compileTestJava { exclude }`, `srcDirs = []`) | `testCensus`: задача, которая запускает не все классы из каталогов, куда пишут задачи компиляции её source set, — отказ; исходник `.java` из каталогов source set и из `src/<set>/java`, который задача компиляции не получила, — находка T6 «not compiled» |
 | выключить исполнение шагов Cucumber (`cucumber.execution.dry-run`) или его поиск фич (`cucumber.junit-platform.discovery.as-root-engine=false`) | набор сам задаёт `dry-run=false` и `as-root-engine=true` провайдером аргументов `acceptanceTest` и `gherkinMutantsRun` и после прогона сверяет, с чем Gradle их запустил; `-Dcucumber.*` в `_JAVA_OPTIONS` окружения задачи (JVM читает его после командной строки) — отказ |
-| вывести задачу тестов из прогона, пропустить её или выключить её XML-отчёт (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`, `reports.junitXml.required = false`) | `testCensus` отказывается («not part of this build», «switches them off») или при SKIPPED называет каждый класс; результаты прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это результаты этих самых входов, а фильтры — входы |
+| вывести задачу тестов из прогона или пропустить её (`-x test`, `gradle.startParameter.excludedTaskNames`, `onlyIf`, `enabled = false`), убрать слушатель переписи (`junit.platform.execution.listeners.deactivate`, свой `classpath` задачи) | `testCensus` отказывается («not part of this build») или при SKIPPED называет каждый метод; без записей слушателя — красный («cannot judge»); записи прошлого прогона на диске он не судит: выполнена, UP-TO-DATE или FROM-CACHE — это записи этих самых входов, а фильтры — входы |
 | step-определение игнорирует параметр | `gherkinMutation` |
 | мутант «убит» не изменённым значением, а сломанным стендом: упала фикстура, сценарий зависит от соседнего, строку нельзя прогнать дважды на одном стенде, параллельный прогон проекта поставил оба контроля раньше мутанта, значение отверг сам Cucumber | `gherkinMutation`: каждая мутируемая строка «Примеров» прогоняется без изменений дважды — до мутантов (`cN`) и после них (`zN`), оба контроля обязаны пройти; мутанты и контроли идут в одном JVM, по одному сценарию, в порядке имён файлов, как бы проект ни запускал свою приёмку (параллельный Cucumber в `junit-platform.properties` или в `tasks.withType(Test)`, `cucumber.execution.order`, `maxParallelForks`, `forkEvery`), а если `doFirst` проекта всё же перебил это, прогон после себя падает и называет настройку. Как прогон шёл на деле, судится по потоку сообщений Cucumber этого прогона (по файлу на JVM теста, и у каждого раунда повторных попыток свой): у каждой попытки каждого мутанта и контроля есть начало и конец, и их столько же, сколько в JUnit XML; в одном JVM два сценария не идут одновременно; каждый мутант начался после конца `cN` и кончился до начала `zN`, в том же JVM; нет потока, он пуст или не читается — ошибка, а не вердикт. Так закрыты и пути мимо аргументов JVM: `_JAVA_OPTIONS` в окружении задачи, файл аргументов, провайдер, который после прогона отвечает иначе, `doLast` проекта, вернувший настройки. kill — только падение, брошенное step-определением, на первом шаге, который использует мутированную колонку, или позже. Падение раньше этого шага, падение мутанта колонки, которую не использует ни один шаг, значение, которое Cucumber не смог конвертировать или которое отверг transformer (`@ParameterType` и т. п.), неудавшийся glue-объект, неоднозначный шаг, хук или фикстура — ошибка, а не kill |
 | область `changed` молча не увидела изменённый класс (кодировка исходников, второй корень main source set, необычное объявление типа) и гейт прошёл по пустому множеству | область строится по всем корням main source set, и Checkstyle, PMD, CPD получают их все; исходник читается как его читает javac (Unicode-escape, одиночный CR, `options.encoding` прежде `-encoding`); `gauntletScope` падает на изменённом исходнике, не читаемом в этой кодировке; перед PIT и CRAP каждый выведенный тип обязан существовать как класс, исходник с кодом обязан дать тип, а класс, чей атрибут `SourceFile` называет изменённый исходник, — быть среди выведенных |
@@ -3290,9 +3293,14 @@ Cucumber (`testStepFinished` по `pickleStepId`) в `tools/GherkinMutator.java`
   регистр, merge base, PR без merge base, база без набора, PR в другую ветку), шаг workflow — как на раннере;
   сам GitHub (check run, защита ветки) здесь не исполняется.
 - `testCensus` — 30 форм фильтра Groovy и 9 Kotlin (лаборатории ревью), в регрессионном наборе — шесть форм
-  B2 и `PostDiscoveryFilter`, UP-TO-DATE и FROM-CACHE, SKIPPED, `-x`, `excludedTaskNames`, выключенный XML,
-  суженный `testClassesDirs` и `output.classesDirs`, исходник вне компиляции, общий каталог XML, раннеры TestNG
-  и JUnit 4, Kotlin в сборке модуля.
+  B2 и `PostDiscoveryFilter`, UP-TO-DATE и FROM-CACHE, SKIPPED, `-x`, `excludedTaskNames`, суженный `testClassesDirs`
+  и `output.classesDirs`, исходник вне компиляции, Kotlin в сборке модуля. С 5.3.0 — по методам на JUnit 5.12.2, 6.0.3
+  и 6.1.3: фильтр по методу, тегу и движку, подделка URI `method:`, шаблон и фабрика без вызова, шесть форм бэклога
+  5.2.2 с фильтром по методу, вилки, `@Nested`, типы параметров и перегрузки, package-private метод суперкласса
+  другого пакета; исходы T7 и T8 (пропуск, условие, `assume*` в тесте и в `@BeforeAll`, `ignoreFailures` через
+  переменную, сбой `@AfterAll`), повтор test-retry; выключенный слушатель, кэш конфигурации; раннеры `useJUnit()` и
+  `useTestNG()` — отказ, их движки на JUnit Platform — по методам; T9. Пробы на настоящем Gradle: падение JVM,
+  `failFast`, Testcontainers без Docker, контекст Spring.
 - Поток сообщений Cucumber — порядок прогона мутантов против шести путей мимо аргументов JVM, перепись
   сценариев в шести формах фильтра, dry run (скрипт, `junit-platform.properties`, `_JAVA_OPTIONS`), запятая в
   конце списка плагинов, `as-root-engine=false`, повторные попытки test-retry.
@@ -3667,25 +3675,26 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
     замыканиях `each`, `with`, `run`, `apply`, `also` и Kotlin `let`/`takeIf` внутри блока задачи.
 
   Такой фильтр виден в diff скрипта сборки, который читает человек.
-- `testCensus` судит класс, а не метод. Фильтр, после которого у класса запускается хоть один тест
-  (`excludeTestsMatching '*.OrdersTest.slowCase'`, тег на одном методе), он не видит. Исходники вне компиляции он
-  сверяет только для `.java`: тест на Kotlin или Groovy, исключённый из компиляции, не виден.
-- Для `testCensus` пропущенный тест считается запущенным. Класс, все тесты которого пропущены (`@Disabled`,
-  условие, `assume*`), судят только T1–T5, по тексту. Dry run JUnit Platform
-  (`junit.platform.execution.dryRun.enabled=true` в тестовых ресурсах или системным свойством) отчитывается о
-  каждом тесте как о пропущенном, не запустив ни одного (проверено на JUnit 5.12.2). Его ключ
-  `integrityCheck` находит по тексту: P1 в `junit-platform.properties` ресурсов `main`, `test` и `acceptanceTest`,
-  B3 в скрипте сборки; в файле, которого он не читает (свой каталог ресурсов), — нет.
+- `testCensus` с 5.3.0 судит метод по записи слушателя JUnit Platform набора, по эффекту: фильтр по классу, методу,
+  тегу и движку в любом написании (T6), пропуск и прерывание (T7), `ignoreFailures` (T8). Поэтому ложный успех B1, B2 и
+  T1–T5 для `test` и `archTest` — не находка ревью (решение владельца 5.3.0, 13.1), ложный отказ — minor; ошибками
+  `integrityCheck` они остаются. Тексту остаются выключение задач вне `test` и `archTest` и фильтры их задач. Исходники
+  вне компиляции перепись сверяет только для `.java`: тест на Kotlin или Groovy, исключённый из компиляции, не виден.
+  Dry run JUnit Platform (`junit.platform.execution.dryRun.enabled=true`) отчитывается о каждом тесте как о
+  пропущенном — T7 на каждом; его ключ `integrityCheck` находит и по тексту: P1 в `junit-platform.properties` ресурсов
+  `main`, `test` и `acceptanceTest`, B3 в скрипте сборки.
 - `testCensus` не распознаёт, и потому никогда не находка:
-  - свои мета-аннотации (`@MyTest`, помеченная `@Test`);
+  - свои мета-аннотации (`@MyTest`, помеченная `@Test`), движки без правил переписи;
   - классы-наборы JUnit Platform (`@Suite`): классы, которые набор запускает, судятся под своими именами;
   - Spock, JUnit 3 `TestCase`, Cucumber в `test`;
   - тесты TestNG из суперкласса, нестатические внутренние классы под TestNG и JUnit 4;
   - методы из суперкласса вне каталогов тестовых классов (jar тестовых фикстур);
   - методы, которые JUnit не находит (private, static, `@Test` с возвращаемым значением): они не
     запускаются никогда, и об этом не сообщает никто.
-- Пока `test` UP-TO-DATE, `TEST-*.xml`, вписанный в каталог результатов вручную между прогонами, считается
-  результатом: Gradle удаляет такие файлы, только когда выполняет `test` снова. CI начинает с чистой копии.
+- Канал `build/gauntlet/census/<задача>/` пишет только слушатель набора. Скрипт сборки (файлы, которые читает
+  `integrityCheck`) или код исходных наборов задачи, который называет канал — каталог, свойства `gauntlet.census.*`,
+  класс слушателя, — находка T9. Запись в канал из кода теста или задачи сборки по пути, вычисленному без этих слов, —
+  остаточный риск: такой код виден в diff, который читает человек. CI начинает с чистой копии.
 - `testCensus`, как любую задачу гейта, скрипт сборки может перенастроить в формах, которых B4 не читает:
   B4 видит только `tasks.named`, `getByName` и `register('testCensus')`.
 - `testCensus` находит класс и там, где его не запускают нарочно, и тогда помогает строка
@@ -4695,6 +4704,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
   allowlist: T1–T5 и T7.
 - `INTEGRITY T8 <путь>[:<метод>]  T8  # test: failed in a task that passed …` — тест, класс (сбой `@AfterAll`) или
   движок упал, а задача прошла: `ignoreFailures` в любом написании. Методы под упавшим классом T6 не получают.
+- `INTEGRITY T9 <путь>  T9  # build script: names the census channel …` — скрипт сборки или код тестов называет канал
+  записей переписи (`build/gauntlet/census`, свойство `gauntlet.census.*`, класс `GauntletCensusListener`): писать в
+  него может только слушатель набора.
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
@@ -35752,6 +35764,9 @@ import java.util.stream.Stream;
  * round in test JVMs of its own: the last record of a node, the files read in the order their workers started, is
  * its outcome.
  *
+ * <p>T9 (contract 7.2): a build script - the files IntegrityCheck reads - or the code of a task's source sets names the
+ * census channel (its directory, its system properties, the listener's class). Only the kit's listener writes it.
+ *
  * <p>What counts as a test method follows the discovery of the test frameworks (checked on Gradle 8.14.3), and errs
  * on the side of counting less: a method counted that the framework never runs would be a red no fix can clear.
  * JUnit Jupiter: a method annotated {@code @Test}, {@code @RepeatedTest}, {@code @TestFactory}, {@code @TestTemplate}
@@ -36025,6 +36040,13 @@ public class TestCensus {
                     }
                 });
             }
+            for (Finding f : channelNamed(projectDir, tasks)) {
+                if (allowed(f, allows)) {
+                    allowed[0]++;
+                } else {
+                    findings.add(f);
+                }
+            }
             return print(findings, problems, allowed[0], counts, out);
         } catch (IOException | UncheckedIOException e) {
             err.println("TestCensus: " + e.getMessage());
@@ -36091,6 +36113,10 @@ public class TestCensus {
         if (byRule.containsKey("T8")) {
             out.println("  T8: a test or a container failed, and the task passed all the same: ignoreFailures in some");
             out.println("  spelling. A failed test the build ignores checks nothing.");
+        }
+        if (byRule.containsKey("T9")) {
+            out.println("  T9: a build script or the test code names the census channel, which only the kit's listener");
+            out.println("  writes: a record written by anything else would prove a test that never ran.");
         }
         if (!findings.isEmpty()) {
             out.println("  Fix the cause. Only the human can accept a finding: the text after 'INTEGRITY <rule> ' is the line");
@@ -36860,6 +36886,83 @@ public class TestCensus {
                 }
             }
             default -> throw new IOException("unknown element value tag " + tag);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ T9: the channel is the kit's
+
+    /** The words that name the census channel: its directory, its system properties, the listener's class. */
+    static final List<String> CHANNEL_WORDS = List.of("build/gauntlet/census", "gauntlet.census.", "GauntletCensusListener");
+
+    /**
+     * T9 (5.3.0, contract 7.2): a build script - the files IntegrityCheck reads: build.gradle(.kts),
+     * settings.gradle(.kts), gradle.properties, the scripts and code under gradle/ and buildSrc/, the build scripts of
+     * included builds - or the code of a task's source sets names the census channel. Only the kit's listener writes
+     * it; a record written by anything else would prove a test that never ran. A path computed without these words
+     * is a residual risk (README, section 9).
+     */
+    static List<Finding> channelNamed(Path projectDir, List<Task> tasks) throws IOException {
+        Map<Path, String> files = new TreeMap<>();
+        for (String f : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                "gradle.properties")) {
+            files.put(projectDir.resolve(f), "build script");
+        }
+        for (String dir : List.of("gradle", "buildSrc")) {
+            for (Path p : walk(projectDir.resolve(dir), ".*\\.(gradle|gradle\\.kts|kt|groovy|java)$")) {
+                files.put(p, "build script");
+            }
+        }
+        Pattern include = Pattern.compile("includeBuild\\s*\\(?\\s*['\"]([^'\"]+)['\"]");
+        for (String f : List.of("settings.gradle", "settings.gradle.kts")) {
+            Path settings = projectDir.resolve(f);
+            if (Files.isRegularFile(settings)) {
+                Matcher m = include.matcher(Files.readString(settings, StandardCharsets.ISO_8859_1));
+                while (m.find()) {
+                    for (String b : List.of("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+                            "gradle.properties")) {
+                        files.put(projectDir.resolve(m.group(1)).resolve(b).normalize(), "build script");
+                    }
+                }
+            }
+        }
+        for (Task task : tasks) {
+            for (Path root : task.sourceRoots()) {
+                for (Path p : walk(root, ".*\\.(java|kt|kts|groovy|scala)$")) {
+                    files.putIfAbsent(p, "test code of " + task.name());
+                }
+            }
+        }
+        List<Finding> found = new ArrayList<>();
+        for (Map.Entry<Path, String> file : files.entrySet()) {
+            if (!Files.isRegularFile(file.getKey())) {
+                continue;
+            }
+            // lenient: a byte not valid in UTF-8 becomes U+FFFD, the words are ASCII
+            String[] lines = new String(Files.readAllBytes(file.getKey()), StandardCharsets.UTF_8).split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                int n = i;
+                String word = CHANNEL_WORDS.stream().filter(lines[n]::contains).findFirst().orElse(null);
+                if (word != null) {
+                    found.add(new Finding(file.getValue(), "T9", relative(projectDir, file.getKey()), null,
+                            "names the census channel (" + word + ", line " + (i + 1) + "): only the kit's listener "
+                                    + "writes the records the census reads"));
+                    break;
+                }
+            }
+        }
+        return found;
+    }
+
+    /** The regular files under a directory whose path matches, outside build output directories; none if it is none. */
+    static List<Path> walk(Path dir, String pattern) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> s = Files.walk(dir)) {
+            return s.filter(p -> Files.isRegularFile(p) && p.toString().replace('\\', '/').matches(pattern)
+                    && !dir.relativize(p).toString().replace('\\', '/').matches("(.*/)?build/.*")).sorted().toList();
+        } catch (UncheckedIOException e) {
+            throw new IOException("cannot list " + dir + ": " + e.getCause(), e.getCause());
         }
     }
 

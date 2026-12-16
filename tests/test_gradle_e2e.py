@@ -2615,6 +2615,20 @@ class CensusRecords(GradleCase):
             self.assert_build(r, False)
             self.assertIn(wrote_nothing, r.out)
 
+    def test_5_3_0_a_build_script_or_a_test_that_names_the_channel_is_t9(self):
+        # contract 7.2: only the kit's listener writes the records; a script or a test that names the channel could
+        # write a record of a test that never ran
+        self.project(build_extra="test { systemProperty 'gauntlet.census.task', ':test' }\n", example=False)
+        self.file(DOMAIN_TEST + "ForgeTest.java", "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "class ForgeTest {\n    @Test\n    void writes() throws Exception {\n"
+                  "        java.nio.file.Files.createDirectories(java.nio.file.Paths.get(\"build/gauntlet/census/test\"));\n"
+                  "    }\n}\n")
+        r = self.gradle("testCensus")
+        self.assert_build(r, False)
+        self.assertEqual(set(Census.not_run(r, task="build script", rule="T9")), {("build.gradle", None)})
+        self.assertEqual(set(Census.not_run(r, task="test code of test", rule="T9")), {("ForgeTest.java", None)})
+        self.assertIn("Test census: FAILED - 2 T9; test methods run (ran/compiled): test 2/2 in 2 classes", r.out)
+
 
 # 5.3.0, contract section 5: what 5.2.2 counted as run - a skipped testcase, a failed one in a task that passed
 OUTCOME_TESTS = {

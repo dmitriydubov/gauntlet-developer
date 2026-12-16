@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (75153 байт)
+- `gauntlet/tools/TestCensus.java` (75616 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36225,11 +36225,19 @@ public class TestCensus {
                     ? method + "(" + e.method().parameterTypes() + ")" : method));
         }
         if (nodes.isEmpty()) {
-            // a class template plans its methods per invocation, and JUnit 4's runner of a class under @Ignore plans
-            // none: a skipped, aborted or failed class plans no method, and its own T7 or T8 is the one finding
-            List<Node> classNodes = e.framework() == Framework.JUPITER
-                    ? channel.jupiterClasses.getOrDefault(jupiterClass(e.test(), classes), List.of())
-                    : channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(), List.of());
+            // a class template plans its methods - and its @Nested classes - per invocation, and JUnit 4's runner of a
+            // class under @Ignore plans none: a skipped, aborted or failed class, or an enclosing one, plans no method,
+            // and its own T7 or T8 is the one finding
+            List<Node> classNodes = new ArrayList<>();
+            if (e.framework() == Framework.JUPITER) {
+                for (ClassFile k = e.test(); k != null;
+                        k = k.nesting() == Nesting.MEMBER && !k.declared(STATIC) ? classes.get(k.outer()) : null) {
+                    classNodes.addAll(channel.jupiterClasses.getOrDefault(jupiterClass(k, classes), List.of()));
+                }
+            } else {
+                classNodes.addAll(channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(),
+                        List.of()));
+            }
             for (Node c : classNodes) {
                 if (OUTCOME_FINDINGS.contains(String.valueOf(c.outcome)) || channel.above(c, OUTCOME_FINDINGS) != null) {
                     return COVERED;
@@ -36507,7 +36515,8 @@ public class TestCensus {
             if (node.jupiterClass != null) {
                 jupiterClasses.computeIfAbsent(node.jupiterClass, k -> new ArrayList<>()).add(node);
             }
-            if (node.isContainer() && node.source.startsWith("C ")) {
+            // any kind: vintage writes a runner without child descriptions as a test (Description.isTest())
+            if (node.source.startsWith("C ")) {
                 classSources.computeIfAbsent(node.engine + "|" + node.source.substring(2), k -> new ArrayList<>()).add(node);
             }
             if (node.isTest() && node.source.startsWith("M ")) {

@@ -2424,6 +2424,20 @@ class Census(GradleCase):
                 self.assertIn("Test census: OK - ", r.out)
                 self.assertNotIn("INTEGRITY", r.out)
 
+    def test_5_3_0_a_disabled_parameterized_class_with_a_nested_class_is_one_t7(self):
+        # Carbon, round 2, 1 (contract 19.1): the template carries its @Nested class into the prototypes of its
+        # invocations - none ran, PerCode has no node, and its keeps() got a T6 next to the template's T7
+        self.project(example=False)
+        self.file(DOMAIN_TEST + "PerRateOrdersTest.java", PARAMETERIZED_CLASS.replace(
+            "@ParameterizedClass\n@ValueSource(ints", "@org.junit.jupiter.api.Disabled(\"waits for the stand\")\n@ParameterizedClass\n@ValueSource(ints"))
+        for junit in ("6.0.3", "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                self.assert_build(r, False)
+                self.assertEqual(Census.not_run(r), {})
+                self.assertEqual(Census.not_run(r, rule="T7"), {("PerRateOrdersTest.java", None): "skipped: waits for the stand"})
+
     def test_5_3_0_no_refusal_for_a_project_that_compiles_with_werror(self):
         # green on 5.2.2 too (contract section 17): JUnit's modules declare apiguardian for compilation only, and the
         # listener compiled against testRuntimeClasspath alone gave 34 warnings - an error under the project's -Werror

@@ -511,6 +511,45 @@ class ClassTemplates(CensusCase):
         self.assertEqual(set(self.found(r, "T7")), {("src/test/java/jupiter/PlainTest.java", "works")})
         self.assertEqual(set(self.found(r, "T8")), {("src/test/java/jupiter/TwoMethodsTest.java", "slow")})
 
+    def test_the_nested_classes_of_a_class_template_that_did_not_run_get_no_t6(self):
+        # Carbon, round 2, 1: a class template carries its @Nested classes into the prototypes of its invocations - none
+        # ran, and they have no node at all; their methods are covered by the template's own T7 or T8
+        for outcome, rule in (("SKIPPED", "T7"), ("ABORTED", "T7"), ("FAILED", "T8")):
+            for where in ("top", "nested"):
+                with self.subTest(outcome=outcome, template=where):
+                    shutil.rmtree(self.channel, ignore_errors=True)
+                    records = Records().everything(skip={"OuterTest/Inner#inner()", "OuterTest/Inner/Deeper#deeper()"})
+                    root = records.node(self.ROOT, "", "C")
+                    if where == "top":
+                        template = records.node(f"{root}/[class-template:jupiter.OuterTest]", root, "C", "C jupiter.OuterTest")
+                        rules = {("src/test/java/jupiter/OuterTest.java", None)}
+                    else:
+                        outer = records.node(f"{root}/[class:jupiter.OuterTest]", root, "C", "C jupiter.OuterTest")
+                        template = records.node(f"{outer}/[nested-class-template:Inner]", outer, "C", "C jupiter.OuterTest$Inner")
+                        rules = {("src/test/java/jupiter/OuterTest.java", None)}
+                    if outcome == "SKIPPED":
+                        records.skip(template, "waits for the stand")
+                    else:
+                        records.finish(template, outcome, "org.opentest4j.TestAbortedException: Assumption failed: no stand"
+                                       if outcome == "ABORTED" else "java.lang.IllegalStateException: @BeforeAll")
+                    records.write(self.channel)
+                    r = self.census()
+                    self.assertEqual(self.found(r), {})
+                    self.assertEqual(set(self.found(r, rule)), rules)
+
+    def test_a_nested_method_left_out_of_a_class_template_that_ran_stays_t6(self):
+        records = Records().everything(skip={"OuterTest/Inner#inner()", "OuterTest/Inner/Deeper#deeper()"})
+        root = records.node(self.ROOT, "", "C")
+        template = records.node(f"{root}/[class-template:jupiter.OuterTest]", root, "C", "C jupiter.OuterTest")
+        call = records.node(f"{template}/[class-template-invocation:#1]", template, "C", "C jupiter.OuterTest", record="DYNAMIC")
+        inner = records.node(f"{call}/[nested-class:Inner]", call, "C", "C jupiter.OuterTest$Inner", record="DYNAMIC")
+        records.finish(records.node(f"{inner}/[method:inner()]", inner, "T", "M jupiter.OuterTest$Inner#inner()", record="DYNAMIC"))
+        records.finish(inner)
+        records.finish(call)
+        records.finish(template)
+        records.write(self.channel)
+        self.assertEqual(self.found(self.census()), {("src/test/java/jupiter/OuterTest.java", "deeper"): "test: not in its test plan"})
+
     def test_a_skipped_class_template_is_one_t7_and_its_methods_no_t6(self):
         records = Records().everything(skip={"PlainTest#works()"})
         records.skip(self.template(records, "PlainTest", ["works"], invocations=0), "waits for the tariff")
@@ -1257,14 +1296,27 @@ class SuitesAndRunners(CensusCase):
         self.assertIn(f"test {ALL}/{ALL} in {CLASSES} classes", r.out)
 
     def test_a_junit_4_class_under_ignore_is_one_t7(self):
+        # vintage writes a runner without child descriptions as a test node, T (Description.isTest()) - the form of the
+        # real engine (Carbon, round 2, 2; medius core, JUnit 6.1.2) - and one with children as a container, C
+        for kind in ("T", "C"):
+            with self.subTest(runner=kind):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                records = Records().everything(skip={"IgnoredJ4Test#later"})
+                vintage = records.node("[engine:junit-vintage]", "", "C")
+                records.skip(records.node(f"{vintage}/[runner:junit4.IgnoredJ4Test]", vintage, kind, "C junit4.IgnoredJ4Test"),
+                             "waits for the tariff")
+                records.write(self.channel)
+                r = self.census()
+                self.assertEqual(self.found(r), {})
+                self.assertEqual(self.found(r, "T7"),
+                                 {("src/test/java/junit4/IgnoredJ4Test.java", None): "test: skipped: waits for the tariff"})
+
+    def test_a_runner_that_ran_and_planned_no_method_leaves_the_method_t6(self):
         records = Records().everything(skip={"IgnoredJ4Test#later"})
         vintage = records.node("[engine:junit-vintage]", "", "C")
-        records.skip(records.node(f"{vintage}/[runner:junit4.IgnoredJ4Test]", vintage, "C", "C junit4.IgnoredJ4Test"),
-                     "waits for the tariff")
+        records.finish(records.node(f"{vintage}/[runner:junit4.IgnoredJ4Test]", vintage, "T", "C junit4.IgnoredJ4Test"))
         records.write(self.channel)
-        r = self.census()
-        self.assertEqual(self.found(r), {})
-        self.assertEqual(self.found(r, "T7"), {("src/test/java/junit4/IgnoredJ4Test.java", None): "test: skipped: waits for the tariff"})
+        self.assertEqual(self.found(self.census()), {("src/test/java/junit4/IgnoredJ4Test.java", "later"): "test: not in its test plan"})
 
 
 class ChannelNamed(CensusCase):

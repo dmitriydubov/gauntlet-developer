@@ -30,7 +30,7 @@ Claude Code, роли, настройки, `CLAUDE.md`, `REFERENCE.md`, `SOURCES
   `risk/GauntletRiskListener.java`, движок проб `risk/probe/*.java` и `gradle/risks.gradle` — образец для порта на
   раннер тестов и тестовый клиент стека (раздел 8.1 инструкции).
 - Java-часть — образец для порта: `gauntlet.gradle`, `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`,
-  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`,
+  `tools/*.java`, `tools/gherkin/*.java`, `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `census/*.java`,
   `templates/acceptanceTest/java`.
 - Значения `config/gauntlet.properties` (`module`, `basePackage`, `acceptance.glue`, версии инструментов) и
   корневой `CLAUDE.md` — шаблоны, их заполняют по репозиторию.

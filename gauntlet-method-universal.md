@@ -1124,8 +1124,8 @@ Add file → Upload files, каталог `gauntlet-bootstrap/`) и взять �
    Не переносить: значения `module`, `basePackage`, `acceptance.glue` и версии инструментов из
    `gauntlet.properties` (шаблоны), корневой `CLAUDE.md` бандла (шаблон). Java-часть (`gauntlet.gradle`,
    `gradle/*.gradle`, `checkstyle.xml`, `pmd-ruleset.xml`, `archtest/`, `tools/*.java`, `tools/gherkin/*.java`,
-   `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `templates/acceptanceTest/java`) — только образец для
-   порта.
+   `tools/pit/*.java`, `risk/*.java`, `risk/probe/*.java`, `census/*.java`, `templates/acceptanceTest/java`) — только
+   образец для порта.
 2. Написать `gauntlet/run.sh` — единственную точку входа гейтов. Контракт: `run.sh <gauntletFast|mutationGate|
    gherkinMutation|gauntlet> [--continue] [--skip-acceptance]`, прочие аргументы игнорируются. Вызывается из
    каталога модуля по пути `$CLAUDE_PROJECT_DIR/gauntlet/run.sh`. Делает то, что в Java делает

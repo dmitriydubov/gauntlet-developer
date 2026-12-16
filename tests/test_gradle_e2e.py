@@ -2400,12 +2400,15 @@ class Census(GradleCase):
                 r = self.gradle(*before, "testCensus", "--build-cache")
                 self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
                 self.assertEqual(set(self.not_run(r)), {("SlowOrdersTest.java", "slow")})
-        self.build("")
-        for outcome, before in (("", ()), (" FROM-CACHE", ("clean",))):
-            with self.subTest("no filter: " + (outcome or "executed")):
-                r = self.gradle(*before, "testCensus", "--build-cache")
-                self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
-                self.assert_census_ok(r)
+        # contract 5.3.0, section 9: both lines of JUnit, 5.12.x and 6.0-6.1
+        for junit in (JUNIT, "6.1.3"):
+            self.junit = junit
+            self.build("")
+            for outcome, before in (("", ()), (" FROM-CACHE", ("clean",))):
+                with self.subTest("no filter: " + (outcome or "executed"), junit=junit):
+                    r = self.gradle(*before, "testCensus", "--build-cache")
+                    self.assertRegex(r.out, rf"(?m)^> Task :test{outcome}$")
+                    self.assert_census_ok(r)
 
     def test_only_a_test_run_of_this_build_is_judged(self):
         # the channel keeps what an earlier run wrote: a test task that ran nothing in this build must not be judged
@@ -2574,28 +2577,30 @@ class CensusRecords(GradleCase):
     archTest in their channels, an output of each task; both keep the configuration cache."""
 
     def test_5_3_0_each_task_records_its_run_and_keeps_the_configuration_cache(self):
+        # contract 5.3.0, section 9: both lines of JUnit, 5.12.x (JUnit Platform 1.12) and 6.0-6.1
         self.project(example=False)
-        self.file("build.gradle", BUILD.format(junit="6.0.3", extra=""))
         self.file("gradle.properties", "org.gradle.configuration-cache=true\n")
-        r = self.gradle("test", "--configuration-cache")
-        self.assert_build(r, True)
-        self.assertIn("Configuration cache entry stored.", r.out)
-        r = self.gradle("test", "--configuration-cache")
-        self.assert_build(r, True)
-        self.assertIn("Reusing configuration cache.", r.out)
-        self.assertRegex(r.out, r"(?m)^> Task :test UP-TO-DATE$")
-        self.assert_build(self.gradle("archTest", "--rerun"), True)
-        for task, method in (("test", "OrdersTest]/[method:subtractsTheDiscount()]"),
-                             ("archTest", "ArchitectureTest]/[method:noCyclesBetweenComponents()]")):
-            with self.subTest(task):
-                directory = os.path.join(self.lab, "build/gauntlet/census", task)
-                files = os.listdir(directory)
-                self.assertEqual(len(files), 1, files)
-                lines = kit.read(os.path.join(directory, files[0])).splitlines()
-                self.assertRegex(lines[0], rf"^START\t:{task}\t6\.0\.3\t\d+$")
-                self.assertEqual(lines[-1], "END")
-                self.assertTrue(any(l.startswith("FINISHED\t") and method in l and l.endswith("\tSUCCESSFUL\t-")
-                                    for l in lines), lines)
+        for junit, platform in ((JUNIT, "1.12.2"), ("6.0.3", "6.0.3")):
+            self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+            r = self.gradle("test", "--configuration-cache")
+            self.assert_build(r, True)
+            self.assertIn("Configuration cache entry stored.", r.out)
+            r = self.gradle("test", "--configuration-cache")
+            self.assert_build(r, True)
+            self.assertIn("Reusing configuration cache.", r.out)
+            self.assertRegex(r.out, r"(?m)^> Task :test UP-TO-DATE$")
+            self.assert_build(self.gradle("archTest", "--rerun"), True)
+            for task, method in (("test", "OrdersTest]/[method:subtractsTheDiscount()]"),
+                                 ("archTest", "ArchitectureTest]/[method:noCyclesBetweenComponents()]")):
+                with self.subTest(task, junit=junit):
+                    directory = os.path.join(self.lab, "build/gauntlet/census", task)
+                    files = os.listdir(directory)
+                    self.assertEqual(len(files), 1, files)
+                    lines = kit.read(os.path.join(directory, files[0])).splitlines()
+                    self.assertRegex(lines[0], rf"^START\t:{task}\t{re.escape(platform)}\t\d+$")
+                    self.assertEqual(lines[-1], "END")
+                    self.assertTrue(any(l.startswith("FINISHED\t") and method in l and l.endswith("\tSUCCESSFUL\t-")
+                                        for l in lines), lines)
 
     def test_5_3_0_a_listener_switched_off_or_left_off_the_classpath_leaves_the_census_red(self):
         self.project(example=False)

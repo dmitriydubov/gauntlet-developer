@@ -2420,6 +2420,35 @@ class OrdersKtTest {
         self.assert_build(r, True)
         self.assertIn("Test census: OK - test classes run (ran/compiled): test 3/4, archTest 1/1 (1 allowlisted)", r.out)
 
+class CensusRecords(GradleCase):
+    """5.3.0, contract section 3: the kit's JUnit Platform listener records the test plan and the outcomes of test and
+    archTest in their channels, an output of each task; both keep the configuration cache."""
+
+    def test_5_3_0_each_task_records_its_run_and_keeps_the_configuration_cache(self):
+        self.project(example=False)
+        self.file("build.gradle", BUILD.format(junit="6.0.3", extra=""))
+        self.file("gradle.properties", "org.gradle.configuration-cache=true\n")
+        r = self.gradle("test", "--configuration-cache")
+        self.assert_build(r, True)
+        self.assertIn("Configuration cache entry stored.", r.out)
+        r = self.gradle("test", "--configuration-cache")
+        self.assert_build(r, True)
+        self.assertIn("Reusing configuration cache.", r.out)
+        self.assertRegex(r.out, r"(?m)^> Task :test UP-TO-DATE$")
+        self.assert_build(self.gradle("archTest", "--rerun"), True)
+        for task, method in (("test", "OrdersTest]/[method:subtractsTheDiscount()]"),
+                             ("archTest", "ArchitectureTest]/[method:noCyclesBetweenComponents()]")):
+            with self.subTest(task):
+                directory = os.path.join(self.lab, "build/gauntlet/census", task)
+                files = os.listdir(directory)
+                self.assertEqual(len(files), 1, files)
+                lines = kit.read(os.path.join(directory, files[0])).splitlines()
+                self.assertRegex(lines[0], rf"^START\t:{task}\t6\.0\.3\t\d+$")
+                self.assertEqual(lines[-1], "END")
+                self.assertTrue(any(l.startswith("FINISHED\t") and method in l and l.endswith("\tSUCCESSFUL\t-")
+                                    for l in lines), lines)
+
+
 class CiPlan(GradleCase):
     """The workflow's plan step next to the build it plans for: both read gauntlet.properties and must agree."""
 

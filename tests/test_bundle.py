@@ -16,6 +16,28 @@ def manifest(bundle_text):
     return {m.group(1): int(m.group(2)) for m in re.finditer(r"^- `(.+?)` \((\d+) байт\)$", bundle_text, re.M)}
 
 
+def platform_jars(version_prefix):
+    """The jars a JUnit Platform listener compiles against - launcher, engine, commons of one line (1. or 6.), and the
+    annotation and assertion libraries - from the Gradle cache, or none."""
+    root = os.path.join(os.environ.get("GRADLE_USER_HOME") or os.path.expanduser("~/.gradle"), "caches", "modules-2",
+                        "files-2.1")
+    jars = []
+    for group, artifact, prefix in (("org.junit.platform", "junit-platform-launcher", version_prefix),
+                                    ("org.junit.platform", "junit-platform-engine", version_prefix),
+                                    ("org.junit.platform", "junit-platform-commons", version_prefix),
+                                    ("org.opentest4j", "opentest4j", ""), ("org.apiguardian", "apiguardian-api", ""),
+                                    ("org.jspecify", "jspecify", "")):
+        base = os.path.join(root, group, artifact)
+        versions = sorted(v for v in (os.listdir(base) if os.path.isdir(base) else []) if v.startswith(prefix))
+        found = sorted(os.path.join(d, n) for v in versions[-1:] for d, _, names in os.walk(os.path.join(base, v))
+                       for n in names if n.endswith(".jar") and not n.endswith(("-sources.jar", "-javadoc.jar")))
+        if found:
+            jars.append(found[-1])
+        elif artifact != "jspecify":        # JUnit 6 annotates with JSpecify; JUnit 5 has none
+            return []
+    return jars
+
+
 def unpacked_files(root):
     found = {}
     for directory, dirs, names in os.walk(root):
@@ -36,7 +58,7 @@ class BundleContainer(unittest.TestCase):
 
     def test_manifest_lists_exactly_the_unpacked_files(self):
         self.assertEqual(sorted(self.manifest), sorted(self.files))
-        self.assertEqual(len(self.manifest), 114)
+        self.assertEqual(len(self.manifest), 115)
         self.assertIn("gauntlet/tools/ci_status.py", self.manifest)
         self.assertIn("gauntlet/RULES.md", self.manifest)
         # 5.1.0: the risk contour - the catalogue, the map, the Gradle part, the census listener and the probe engine;
@@ -47,6 +69,8 @@ class BundleContainer(unittest.TestCase):
                      "gauntlet/risk/probe/RiskProbes.java", "gauntlet/risk/probe/Prober.java",
                      "gauntlet/risk/probe/RequestThreads.java"):
             self.assertIn(path, self.manifest)
+        # 5.3.0: the listener whose records testCensus reads (contract, section 3)
+        self.assertIn("gauntlet/census/GauntletCensusListener.java", self.manifest)
         for path in ("gauntlet/prompts/task-card.md", "gauntlet/templates/task-card.md", "gauntlet/prompts/review.md",
                      "gauntlet/templates/pr-body.md"):
             self.assertIn(path, self.manifest)
@@ -128,6 +152,22 @@ class BundleContainer(unittest.TestCase):
                     data = f.read()
                 self.assertTrue(data.endswith(b"\n"), "no trailing newline")
                 data.decode("utf-8")
+
+    def test_5_3_0_the_census_listener_compiles_for_java_8_and_17_without_a_warning(self):
+        # contract 5.3.0, section 15: the project's own compiler builds it at the project's level - a project's tests
+        # may run on Java 8 (JUnit 5) - and JUnit 6 needs Java 17; javac with --release stands for both
+        source = self.files["gauntlet/census/GauntletCensusListener.java"]
+        for release, platform in (("8", "1."), ("17", "6.")):
+            with self.subTest(release=release, platform=platform):
+                jars = platform_jars(platform)
+                if not jars:
+                    self.skipTest(f"no JUnit Platform {platform}x jars in the Gradle cache (python3 tests/run.py --gradle "
+                                  "fills it)")
+                with tempfile.TemporaryDirectory() as tmp:
+                    r = subprocess.run(["javac", "--release", release, "-Xlint:all,-options", "-Werror", "-cp",
+                                        os.pathsep.join(jars), "-d", tmp, source], stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, text=True, env=kit.java_env())
+                    self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_java_tools_compile_for_the_oldest_supported_gate_jvm(self):
         # gate JVM requires >= 17 (gauntlet/gradle/jvm.gradle) and 21 is the reference stack

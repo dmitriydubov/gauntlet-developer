@@ -2375,6 +2375,23 @@ class Census(GradleCase):
                 self.assertIn("Test census: OK - ", r.out)
                 self.assertNotIn("INTEGRITY", r.out)
 
+    def test_5_3_0_a_package_private_test_of_a_superclass_left_out_is_t6_whatever_the_subclass_declares(self):
+        # review of PR #40 (Carbon 2): by JLS 8.4.8 the subclass's check() in another package overrides nothing, and
+        # Jupiter runs the superclass's @Test check(); 5.3.0 at 2c4848d took it for overridden and expected nothing
+        self.project(example=False)
+        self.file("src/test/java/com/example/service/contract/TaggedContract.java",
+                  "package com.example.service.contract;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\n\n"
+                  "public abstract class TaggedContract {\n    @Tag(\"excluded\")\n    @Test\n    void check() {\n    }\n}\n")
+        self.file(DOMAIN_TEST + "HelperOrdersTest.java", "package com.example.service.domain;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "class HelperOrdersTest extends com.example.service.contract.TaggedContract {\n    void check() {\n    }\n\n"
+                  "    @Test\n    void other() {\n    }\n}\n")
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra="test { useJUnitPlatform { excludeTags 'excluded' } }\n"))
+                r = self.gradle("testCensus")
+                self.assert_build(r, False)
+                self.assertEqual(Census.not_run(r), {("HelperOrdersTest.java", "check"): "not in its test plan"})
+
     def test_5_3_0_no_finding_for_a_parameterized_class_on_junit_6(self):
         # green on 5.2.2 too. Review of PR #40 (Carbon 1): Jupiter 5.13+ runs a @ParameterizedClass as a class template,
         # [class-template:C]/[class-template-invocation:#n]/[method:m()], a @Nested one as [nested-class-template:N]

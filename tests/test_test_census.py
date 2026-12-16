@@ -978,9 +978,9 @@ class CrossPackageMethod(CensusCase):
         self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
 
     @staticmethod
-    def records(impl, neighbour=("parses()", "guarded()", "open()")):
-        """Both classes ran, each method under the segment value given."""
-        records = Records()
+    def records(impl, neighbour=("parses()", "guarded()", "open()"), platform="6.0.3"):
+        """Both classes ran, each method under the segment value given, on this version of JUnit Platform."""
+        records = Records(platform=platform)
         root = records.node("[engine:junit-jupiter]", "", "C")
         uids = {}
         for cls, segments in (("impl.ImplTest", impl), ("base.NeighbourTest", neighbour)):
@@ -990,21 +990,28 @@ class CrossPackageMethod(CensusCase):
                 uids[(cls, name[:name.index("(")])] = records.node(f"{klass}/[method:{value}]", klass, "T", f"M {cls}#{name}")
         return records, uids
 
-    def test_either_form_of_such_a_method_proves_its_run(self):
-        for parses in ("parses()", "base.Contract#parses()"):
-            with self.subTest(parses=parses):
+    def test_the_form_of_its_line_of_junit_proves_its_run(self):
+        # JUnit 5 (Platform 1.x) writes name(types) only, JUnit 6 <class>#name(types) only (probed on 5.12.2, 5.13.4,
+        # 6.0.3, 6.1.3); a version the listener could not read takes either (review of PR #40, Carbon 2)
+        for platform, parses, code in (("1.12.2", "parses()", 0), ("6.0.3", "base.Contract#parses()", 0),
+                                       ("?", "parses()", 0), ("?", "base.Contract#parses()", 0),
+                                       ("6.0.3", "parses()", 1), ("1.12.2", "base.Contract#parses()", 1)):
+            with self.subTest(platform=platform, parses=parses):
                 shutil.rmtree(self.channel, ignore_errors=True)
-                records, uids = self.records((parses, "guarded()", "open()"))
+                records, uids = self.records((parses, "guarded()", "open()"), platform=platform)
                 for uid in uids.values():
                     records.finish(uid)
                 records.write(self.channel)
                 r = self.census()
-                self.assertEqual(r.code, 0, r)
-                self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 2 classes", r.out)
+                self.assertEqual(r.code, code, r)
+                if code:
+                    self.assertEqual(set(self.found(r)), {("src/test/java/impl/ImplTest.java", "parses")})
+                else:
+                    self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 2 classes", r.out)
 
     def test_the_other_form_of_any_other_method_proves_nothing(self):
         # a public or protected method, or one of a superclass in the same package, JUnit 6 names by its name alone
-        records, uids = self.records(("parses()", "guarded()", "base.Contract#open()"),
+        records, uids = self.records(("base.Contract#parses()", "guarded()", "base.Contract#open()"),
                                      ("base.Contract#parses()", "base.Contract#guarded()", "open()"))
         for uid in uids.values():
             records.finish(uid)
@@ -1033,6 +1040,61 @@ class CrossPackageMethod(CensusCase):
                                   "src/test/java/base/NeighbourTest.java:parses  T8  # known\n")
         self.assertEqual(r.code, 0, r)
         self.assertIn("(2 allowlisted)", r.out)
+
+
+class Hiding(CensusCase):
+    """Review of PR #40 (Carbon 2): by JLS 8.4.8 a subclass method overrides or hides a package-private method of a
+    superclass only in the superclass's own package. Jupiter runs a package-private @Test of a superclass in another
+    package whatever the subclass declares (5.12.2-6.1.3), and JUnit 6 names it <class>#<name>(<types>) next to a
+    subclass method of the same signature; in the superclass's package a method of that signature overrides it."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.work.name, "project")
+        test_java = os.path.join(self.project, "src/test/java")
+        sources = [kit.write(os.path.join(test_java, "base/BaseContract.java"),
+                             "package base;\n\nimport org.junit.jupiter.api.Test;\n\npublic abstract class BaseContract {\n"
+                             "    @Test void check() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "api/HelperTest.java"),
+                             "package api;\n\nimport org.junit.jupiter.api.Test;\n\nclass HelperTest extends base.BaseContract {\n"
+                             "    void check() { }\n    @Test void other() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "api/BothTest.java"),
+                             "package api;\n\nimport org.junit.jupiter.api.Test;\n\nclass BothTest extends base.BaseContract {\n"
+                             "    @Test void check() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "base/SameTest.java"),
+                             "package base;\n\nimport org.junit.jupiter.api.Test;\n\nclass SameTest extends BaseContract {\n"
+                             "    void check() { }\n    @Test void own() { }\n}\n")]
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
+
+    def run_census(self, platform, nodes):
+        """The census of a run on this version of JUnit Platform that recorded these (class, method segment) nodes."""
+        shutil.rmtree(self.channel, ignore_errors=True)
+        records = Records(platform=platform)
+        root = records.node("[engine:junit-jupiter]", "", "C")
+        for cls, segment in nodes:
+            klass = records.node(f"{root}/[class:{cls}]", root, "C", f"C {cls}")
+            records.finish(records.node(f"{klass}/[method:{segment}]", klass, "T", f"M {cls}#{segment.split('#')[-1]}"))
+        records.write(self.channel)
+        return self.census()
+
+    def test_a_package_private_test_of_a_superclass_in_another_package_is_expected_whatever_the_subclass_declares(self):
+        ran = [("api.HelperTest", "base.BaseContract#check()"), ("api.HelperTest", "other()"),
+               ("api.BothTest", "base.BaseContract#check()"), ("api.BothTest", "check()"), ("base.SameTest", "own()")]
+        r = self.run_census("6.0.3", ran)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 5/5 in 3 classes", r.out)
+        # the superclass's method filtered out: the subclass's own check() of BothTest proves nothing for it
+        r = self.run_census("6.0.3", [n for n in ran if not n[1].startswith("base.")])
+        self.assertEqual(set(self.found(r)), {("src/test/java/api/HelperTest.java", "check"),
+                                              ("src/test/java/api/BothTest.java", "check")})
+
+    def test_on_junit_5_one_node_stands_for_both_methods_of_a_signature(self):
+        # JUnit 5 gives both one unique id, [method:check()], and runs one node (probed on 5.12.2 and 5.13.4)
+        r = self.run_census("1.12.2", [("api.HelperTest", "check()"), ("api.HelperTest", "other()"),
+                                       ("api.BothTest", "check()"), ("base.SameTest", "own()")])
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("Test census: OK - test methods run (ran/compiled): test 5/5 in 3 classes", r.out)
 
 
 class ChannelNamed(CensusCase):

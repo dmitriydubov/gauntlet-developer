@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (70422 байт)
+- `gauntlet/tools/TestCensus.java` (72064 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36193,11 +36193,17 @@ public class TestCensus {
         if (e.framework() == Framework.JUPITER) {
             String key = jupiterClass(e.test(), classes) + "#";
             String method = e.method().name() + "(" + e.method().parameterTypes() + ")";
-            nodes.addAll(channel.jupiterNodes(key + method));
             // JUnit 6 names a package-private method of a superclass in another package with the class declaring it,
-            // <class>#<name>(<types>) (MethodSegmentResolver; 5.12 does not)
-            if (!e.method().is(PUBLIC | PROTECTED | PRIVATE)
-                    && !e.declaring().packageName().equals(e.test().packageName())) {
+            // <class>#<name>(<types>), next to a subclass method of the same signature (MethodSegmentResolver); JUnit 5
+            // names it <name>(<types>) - probed on 5.12.2, 5.13.4, 6.0.3, 6.1.3. A version the listener could not
+            // read takes either form.
+            int major = channel.platformMajor();
+            boolean crossPackage = !e.method().is(PUBLIC | PROTECTED | PRIVATE)
+                    && !e.declaring().packageName().equals(e.test().packageName());
+            if (!crossPackage || major < 6) {
+                nodes.addAll(channel.jupiterNodes(key + method));
+            }
+            if (crossPackage && (major < 0 || major >= 6)) {
                 nodes.addAll(channel.jupiterNodes(key + e.declaring().binaryName() + "#" + method));
             }
         } else {
@@ -36361,6 +36367,13 @@ public class TestCensus {
         final Map<String, List<Node>> sources = new HashMap<>();
         final List<String> problems = new ArrayList<>();
         int files;
+        String platform;
+
+        /** The major version of JUnit Platform the listener ran on (1 for JUnit 5), or -1 when it could not read it. */
+        int platformMajor() {
+            String major = platform == null ? "" : platform.replaceAll("\\..*$", "");
+            return major.matches("\\d{1,4}") ? Integer.parseInt(major) : -1;
+        }
 
         static Channel read(Path dir, String taskPath) throws IOException {
             Channel channel = new Channel();
@@ -36400,6 +36413,9 @@ public class TestCensus {
                         }
                         open = true;
                         plans++;
+                        if (platform == null && f.length > 2) {
+                            platform = f[2];
+                        }
                     }
                     case "END" -> open = false;
                     case "BROKEN" -> {
@@ -36663,11 +36679,11 @@ public class TestCensus {
         if (!jupiterContainer(c, classes, 0)) {
             return;
         }
-        Set<String> seen = new HashSet<>();
+        Map<String, Set<String>> nearer = new HashMap<>();
         List<ClassFile> chain = superclasses(c, classes);
         for (ClassFile k : chain) {
             for (Method m : k.methods()) {
-                if (seen.add(m.signature()) && jupiterTest(m)) {
+                if (!overridden(m, k.packageName(), nearer) && jupiterTest(m)) {
                     tests.add(new Expected(c, m, k, Framework.JUPITER));
                 }
             }
@@ -36682,12 +36698,24 @@ public class TestCensus {
                 continue;
             }
             for (Method m : face.methods()) {
-                if (seen.add(m.signature()) && jupiterTest(m)) {
+                if (!overridden(m, face.packageName(), nearer) && jupiterTest(m)) {
                     tests.add(new Expected(c, m, face, Framework.JUPITER));
                 }
             }
             queue.addAll(face.interfaces());
         }
+    }
+
+    /**
+     * Whether a nearer class declares a method that overrides or hides m (JLS 8.4.8): one of its signature anywhere for a
+     * public or protected m, one in m's own package for a package-private m - Jupiter runs a package-private test
+     * method of a superclass in another package whatever its subclasses declare. Records m's declaration.
+     */
+    static boolean overridden(Method m, String packageName, Map<String, Set<String>> nearer) {
+        Set<String> packages = nearer.computeIfAbsent(m.signature(), s -> new HashSet<>());
+        boolean hidden = m.is(PUBLIC | PROTECTED) ? !packages.isEmpty() : packages.contains(packageName);
+        packages.add(packageName);
+        return hidden;
     }
 
     /** JUnit Jupiter's IsTestMethod, IsTestFactoryMethod and IsTestTemplateMethod, by the annotations themselves. */

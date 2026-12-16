@@ -537,6 +537,46 @@ class ClassTemplates(CensusCase):
                     self.assertEqual(self.found(r), {})
                     self.assertEqual(set(self.found(r, rule)), rules)
 
+    def invocations(self, records, cls, calls):
+        """cls as a class template SUCCESSFUL with these invocations: (outcome, [(nested path or "", method)...])."""
+        root = records.node(self.ROOT, "", "C")
+        template = records.node(f"{root}/[class-template:jupiter.{cls}]", root, "C", f"C jupiter.{cls}")
+        for n, (outcome, methods) in enumerate(calls, start=1):
+            call = records.node(f"{template}/[class-template-invocation:#{n}]", template, "C", f"C jupiter.{cls}", record="DYNAMIC")
+            for nested, method in methods:
+                parent, source = call, f"jupiter.{cls}"
+                for name in [p for p in nested.split("/") if p]:
+                    source += "$" + name
+                    parent = records.node(f"{parent}/[nested-class:{name}]", parent, "C", f"C {source}", record="DYNAMIC")
+                    records.finish(parent)
+                records.finish(records.node(f"{parent}/[method:{method}()]", parent, "T", f"M {source}#{method}()", record="DYNAMIC"))
+            records.finish(call, outcome, "-" if outcome == "SUCCESSFUL" else "org.opentest4j.TestAbortedException: second rate")
+        records.finish(template)
+
+    def test_a_method_left_out_of_every_invocation_stays_t6_when_one_invocation_ran(self):
+        # contract 19.3: an aborted invocation planned none of the class's methods, but one that ran did not plan the
+        # method either; only an instance that did not run - class, nested class, invocation, runner - covers it
+        records = Records().everything(skip={"TwoMethodsTest#fast()", "TwoMethodsTest#slow()"})
+        self.invocations(records, "TwoMethodsTest", [("SUCCESSFUL", [("", "fast")]), ("ABORTED", [])])
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {("src/test/java/jupiter/TwoMethodsTest.java", "slow"): "test: not in its test plan"})
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/jupiter/TwoMethodsTest.java", None)})
+
+    def test_every_invocation_aborted_covers_the_methods_by_their_t7(self):
+        records = Records().everything(skip={"TwoMethodsTest#fast()", "TwoMethodsTest#slow()"})
+        self.invocations(records, "TwoMethodsTest", [("ABORTED", []), ("ABORTED", [])])
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/jupiter/TwoMethodsTest.java", None)})
+
+    def test_a_nested_method_left_out_of_an_invocation_that_ran_stays_t6(self):
+        records = Records().everything(skip={"OuterTest/Inner#inner()", "OuterTest/Inner/Deeper#deeper()"})
+        self.invocations(records, "OuterTest", [("SUCCESSFUL", [("Inner/Deeper", "deeper")]), ("ABORTED", [])])
+        records.write(self.channel)
+        self.assertEqual(self.found(self.census()), {("src/test/java/jupiter/OuterTest.java", "inner"): "test: not in its test plan"})
+
     def test_a_nested_method_left_out_of_a_class_template_that_ran_stays_t6(self):
         records = Records().everything(skip={"OuterTest/Inner#inner()", "OuterTest/Inner/Deeper#deeper()"})
         root = records.node(self.ROOT, "", "C")
@@ -1004,6 +1044,45 @@ class AllowlistByMethod(CensusCase):
         self.assertEqual(r.code, 0, r)
         r = census("src/test/java/odd/OddTest.java:7 setup  T7\n")
         self.assertEqual(r.code, 1, r)
+
+    def test_a_method_name_with_a_glob_sign_reads_back_and_integrity_check_reads_its_line(self):
+        # contract 19.4: a Groovy name may hold { } ] and \; IntegrityCheck compiles the whole "path:method" as a glob,
+        # and an open brace or a trailing backslash threw out of it (PatternSyntaxException); the census writes them
+        # as %7B %7D %5B %5D %5C
+        project = os.path.join(self.work.name, "odd")
+        source = kit.write(os.path.join(project, "src/test/java/odd/OddTest.java"),
+                           "package odd;\n\nimport org.junit.jupiter.api.Test;\n\nclass OddTest {\n"
+                           "    @Test void parsesXXjson() { }\n    @Test void endsXbackslashX() { }\n}\n")
+        classes = os.path.join(project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), classes, [source])
+        compiled = os.path.join(classes, "odd/OddTest.class")
+        data = open(compiled, "rb").read()
+        for java, jvm in ((b"parsesXXjson", b"parses {json"), (b"endsXbackslashX", b"ends backslash\\")):
+            self.assertEqual(data.count(java), 1)
+            data = data.replace(java, jvm)
+        open(compiled, "wb").write(data)
+        Records().write(self.channel)
+
+        def census(allowlist=None):
+            args = ["--allowlist", kit.write(os.path.join(self.work.name, "odd.txt"), allowlist)] if allowlist else []
+            return kit.tool("TestCensus", "--project-dir", project, *args, "--task", "test",
+                            "--classes-file", self.lists("classes", [classes]),
+                            "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java")]),
+                            "--records", self.channel, "--task-path", ":test")
+
+        lines = [l[len("INTEGRITY T6 "):] for l in census().out.splitlines() if l.startswith("INTEGRITY T6 ")]
+        self.assertEqual(sorted(l.split("  ")[0] for l in lines),
+                         ["src/test/java/odd/OddTest.java:ends backslash%5C", "src/test/java/odd/OddTest.java:parses %7Bjson"])
+        allowlist = "\n".join(lines) + "\n"
+        r = census(allowlist)
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(2 allowlisted)", r.out)
+        root = os.path.join(self.work.name, "root")
+        kit.write(os.path.join(root, "build.gradle"), "apply from: 'gauntlet/gauntlet.gradle'\n")
+        r = kit.tool("IntegrityCheck", "--root", root, "--allowlist", kit.write(os.path.join(self.work.name, "ic.txt"), allowlist))
+        self.assertIn(r.code, (0, 1), r)
+        self.assertNotIn("Exception", r.out)
+        self.assertIn("Integrity check: ", r.out)
 
     def test_an_allowlist_line_that_is_no_glob_is_refused_with_its_reason(self):
         Records().everything().write(self.channel)

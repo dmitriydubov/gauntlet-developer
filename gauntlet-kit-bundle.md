@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21597 байт)
 - `gauntlet/README.md` (232604 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (99570 байт)
+- `gauntlet/REFERENCE.md` (99706 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (75616 байт)
+- `gauntlet/tools/TestCensus.java` (76672 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -4712,8 +4712,9 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
-  принимает: у находки переписи нет номера строки. В имени метода `%`, `#` и `:` записаны как `%25`, `%23`, `%3A` (имя на
-  Kotlin или Groovy может их содержать). Строка, чей glob не разбирается, — отказ переписи с её номером.
+  принимает: у находки переписи нет номера строки. В имени метода `%`, `#`, `:`, `{`, `}`, `[`, `]` и `\` записаны как
+  `%25`, `%23`, `%3A`, `%7B`, `%7D`, `%5B`, `%5D`, `%5C` (имя на Kotlin или Groovy может их содержать, а
+  `integrityCheck` читает строку целиком как glob). Строка, чей glob не разбирается, — отказ переписи с её номером.
   `integrityCheck` читает такую строку как glob, его находкам она не отвечает.
 - `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
   `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
@@ -35945,22 +35946,31 @@ public class TestCensus {
             return target + "  " + rule + "  # " + task + ": " + why;
         }
 
+        static final String ENCODED = "%#:{}[]\\";
+        static final List<String> CODES = List.of("%25", "%23", "%3A", "%7B", "%7D", "%5B", "%5D", "%5C");
+
         /**
          * A method name as the line carries it: a JVM name may hold '#' (Kotlin in backticks), a comment of the
-         * allowlist, and ':' (Groovy in quotes), the end of the path - both encoded, and '%' with them.
+         * allowlist, ':' (Groovy in quotes), the end of the path, and { } [ ] \, which IntegrityCheck - it reads the
+         * whole "path:method" as a glob - cannot compile; all of them encoded, and '%' with them.
          */
         static String encoded(String method) {
-            return method.replace("%", "%25").replace("#", "%23").replace(":", "%3A");
+            StringBuilder name = new StringBuilder();
+            for (char c : method.toCharArray()) {
+                int code = ENCODED.indexOf(c);
+                name.append(code < 0 ? String.valueOf(c) : CODES.get(code));
+            }
+            return name.toString();
         }
 
-        /** The method name of a line: %25, %23 and %3A decoded in one pass. */
+        /** The method name of a line, its codes decoded in one pass. */
         static String decoded(String method) {
             StringBuilder name = new StringBuilder();
             for (int i = 0; i < method.length(); i++) {
                 String next = method.substring(i, Math.min(i + 3, method.length()));
-                int code = List.of("%25", "%23", "%3A").indexOf(next);
+                int code = CODES.indexOf(next);
                 if (code >= 0) {
-                    name.append("%#:".charAt(code));
+                    name.append(ENCODED.charAt(code));
                     i += 2;
                 } else {
                     name.append(method.charAt(i));
@@ -36238,12 +36248,20 @@ public class TestCensus {
                 classNodes.addAll(channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(),
                         List.of()));
             }
+            // only while no instance ran: an instance - a class, a nested class, an invocation of a template, a
+            // runner, not the template itself - that ran without planning the method left it out (contract 19.3)
+            boolean finding = false;
             for (Node c : classNodes) {
-                if (OUTCOME_FINDINGS.contains(String.valueOf(c.outcome)) || channel.above(c, OUTCOME_FINDINGS) != null) {
-                    return COVERED;
+                boolean failed = OUTCOME_FINDINGS.contains(String.valueOf(c.outcome))
+                        || channel.above(c, OUTCOME_FINDINGS) != null;
+                List<String[]> segments = segments(c.id);
+                String type = segments.isEmpty() ? "" : segments.get(segments.size() - 1)[0];
+                if (!failed && "SUCCESSFUL".equals(c.outcome) && !type.endsWith("class-template")) {
+                    return "not in its test plan";
                 }
+                finding |= failed;
             }
-            return "not in its test plan";
+            return finding ? COVERED : "not in its test plan";
         }
         String why = "in its test plan, without an outcome";
         for (Node node : nodes) {

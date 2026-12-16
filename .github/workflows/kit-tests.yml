@@ -85,3 +85,34 @@ jobs:
           GRADLE
       - name: Regression suite of the distribution
         run: python3 tests/run.py --gradle
+
+  # 5.3.0 (contract section 8): IntegrityCheck reads build scripts by their text, and a change to it can free or flag a
+  # form far from the one it aimed at. tests/diff/compare.py runs every form of the comparison scripts through the
+  # IntegrityCheck of the base and of the head: a verdict the pull request changes without declaring it in
+  # tests/diff/expected.txt, or two spellings of one meaning that split, is red. Only when the bundle's
+  # IntegrityCheck.java changed; the base of a pull request is the bundle of its base branch.
+  integrity-diffs:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The bundles of the base and of the head
+        id: trees
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 tests/diff/trees.py "origin/${BASE_REF:-main}" HEAD "$RUNNER_TEMP/trees" | tee -a "$GITHUB_OUTPUT"
+      - name: IntegrityCheck verdicts of the head against the base
+        if: steps.trees.outputs.changed == 'true'
+        run: python3 tests/diff/compare.py "$RUNNER_TEMP/trees/base" "$RUNNER_TEMP/trees/head" --expected tests/diff/expected.txt

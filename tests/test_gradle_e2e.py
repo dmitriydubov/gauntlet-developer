@@ -2342,6 +2342,19 @@ class Census(GradleCase):
                 self.assertIn("Test census: OK - ", r.out)
                 self.assertNotIn("INTEGRITY", r.out)
 
+    def test_5_3_0_no_refusal_for_a_project_that_compiles_with_werror(self):
+        # green on 5.2.2 too (contract section 17): JUnit's modules declare apiguardian for compilation only, and the
+        # listener compiled against testRuntimeClasspath alone gave 34 warnings - an error under the project's -Werror
+        self.project(example=False)
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra="tasks.withType(JavaCompile).configureEach "
+                                                                         "{ options.compilerArgs << '-Werror' }\n"))
+                r = self.gradle("testCensus")
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
+
     def test_a_test_class_kept_from_the_task_or_from_compilation(self):
         # review of 4.4: the census judged task.testClassesDirs, which the build controls - a narrowed one ran fewer
         # test classes and the census judged only what was left ("test 0/0"); a test source the compile task left out

@@ -117,7 +117,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (20619 байт)
+- `gauntlet/gradle/tests.gradle` (20886 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
@@ -13559,7 +13559,9 @@ def censusListener = tasks.register('censusListener', JavaCompile) {
     group = 'gauntlet'
     description = 'Compiles the JUnit Platform listener that records what test and archTest ran, for testCensus.'
     source = files(gauntletFile('census/GauntletCensusListener.java'))
-    classpath = configurations.testRuntimeClasspath
+    // with the compile classpath of the tests: JUnit's modules declare apiguardian for compilation only, and javac
+    // reading their class files without it warns (unknown enum constant Status.STABLE) - an error under -Werror
+    classpath = configurations.testCompileClasspath + configurations.testRuntimeClasspath
     destinationDirectory = censusListenerDir
     options.encoding = 'UTF-8'
     options.annotationProcessorPath = files()

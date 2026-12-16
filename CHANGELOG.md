@@ -5,8 +5,8 @@
 
 ## Ревизия 5.3.0 — 2026-12-16
 
-Правки по контракту `docs/drafts/kit-5.3/contract.md` (редакция 6; решения владельца — раздел 13, ответы на вопросы
-исполнителя — разделы 14–16): перепись тестов `testCensus` по методам и исходам вместо классов и JUnit XML.
+Правки по контракту `docs/drafts/kit-5.3/contract.md` (редакция 7; решения владельца — раздел 13, ответы на вопросы
+исполнителя — разделы 14–17): перепись тестов `testCensus` по методам и исходам вместо классов и JUnit XML.
 
 - Слушатель переписи (п. 1, раздел 3). Было: `testCensus` читал JUnit XML задач `test` и `archTest`, где тест назван
   отображаемым именем, и сверял классы. Стало: `gauntlet/census/GauntletCensusListener.java` — слушатель JUnit Platform
@@ -57,6 +57,10 @@
   такого метода сегмент `<объявивший класс>#имя(типы)`, JUnit 5.12 — `имя(типы)`. Стало: у package-private метода,
   объявленного в суперклассе другого пакета, ожидается любая из двух форм, у прочих методов — только `имя(типы)`;
   место находки T7 и T8 по такому узлу — имя метода без класса.
+- Classpath слушателя (правка, раздел 17). Было: `censusListener` компилировался против `testRuntimeClasspath`, где нет
+  `apiguardian-api` (модули JUnit объявляют его только для компиляции), и javac писал 34 предупреждения «unknown enum
+  constant Status.STABLE»; в проекте с `-Werror` на всех `JavaCompile` задача падала на любой линии JUnit, и `test` не
+  шёл. Стало: `classpath` — `testCompileClasspath` и `testRuntimeClasspath`; предупреждений нет.
 
 ### Размеры затронутых файлов бандла
 
@@ -67,7 +71,7 @@
 | `gauntlet/README.md` | 230062 | 232719 |
 | `gauntlet/REFERENCE.md` | 96219 | 98857 |
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
-| `gauntlet/gradle/tests.gradle` | 18824 | 20619 |
+| `gauntlet/gradle/tests.gradle` | 18824 | 20886 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
 | `gauntlet/tools/TestCensus.java` | 38271 | 64720 |
 

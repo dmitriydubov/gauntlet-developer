@@ -2066,6 +2066,24 @@ class GateJvm(GradleCase):
         self.assert_ran_on(r, gate, "archTest")
         self.assert_ran_on(r, homes[old], "test")
 
+    def test_5_3_0_the_census_listener_is_compiled_as_the_tests_for_a_test_jvm_older_than_the_build_s(self):
+        # green on 5.2.2 too. Review of PR #40 (Carbon, minor 8): release only on compileJava and compileTestJava and
+        # test on an older JDK through javaLauncher - the listener, compiled for the build's JDK, did not load there
+        # (UnsupportedClassVersionError: class file version 65.0), and test failed
+        homes = jdk_homes()
+        old = min(homes, default=None)
+        if old is None or old >= 17:
+            self.skipTest("needs a JDK older than 17")
+        self.project(example=False, build_extra=(
+            f"tasks.named('compileJava') {{ options.release = {old} }}\n"
+            f"tasks.named('compileTestJava') {{ options.release = {old} }}\n"
+            f"test {{ javaLauncher = javaToolchains.launcherFor {{ languageVersion = JavaLanguageVersion.of({old}) }} }}\n"))
+        self.file("gradle.properties", f"org.gradle.java.installations.paths={homes[old]}\n"
+                                       "org.gradle.java.installations.auto-download=false\n")
+        r = self.gradle("testCensus")
+        self.assert_build(r, True)
+        self.assertIn("Test census: OK - ", r.out)
+
 
 class ArchPolicy(GradleCase):
 

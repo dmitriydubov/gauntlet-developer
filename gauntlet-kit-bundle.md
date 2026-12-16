@@ -117,7 +117,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (21128 байт)
+- `gauntlet/gradle/tests.gradle` (21839 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
@@ -13558,10 +13558,15 @@ def censusTasks = ['test', 'archTest']
 def censusDir = buildDirFile('gauntlet/census')
 def censusListenerDir = new File(censusDir, 'listener')
 def censusChannel = { String name -> new File(censusDir, name) }
+def compileTests = tasks.named(sourceSets.test.compileJavaTaskName, JavaCompile)
 def censusListener = tasks.register('censusListener', JavaCompile) {
     group = 'gauntlet'
     description = 'Compiles the JUnit Platform listener that records what test and archTest ran, for testCensus.'
     source = files(gauntletFile('census/GauntletCensusListener.java'))
+    // compiled as the test source set is - its compiler and release - so the JVM that runs the tests loads it,
+    // whatever the project sets on compileTestJava alone (test on an older JDK through javaLauncher)
+    javaCompiler = compileTests.flatMap { it.javaCompiler }
+    options.release = compileTests.flatMap { it.options.release }
     // with the compile classpath of the tests: JUnit's modules declare apiguardian for compilation only, and javac
     // reading their class files without it warns (unknown enum constant Status.STABLE) - an error under -Werror
     classpath = configurations.testCompileClasspath + configurations.testRuntimeClasspath
@@ -13572,6 +13577,13 @@ def censusListener = tasks.register('censusListener', JavaCompile) {
     doLast {
         service.parentFile.mkdirs()
         service.setText('gauntlet.census.GauntletCensusListener\n', 'UTF-8')
+    }
+}
+// and its source and target levels, no lazy properties: read once the build script has set them
+afterEvaluate {
+    censusListener.configure {
+        sourceCompatibility = compileTests.get().sourceCompatibility
+        targetCompatibility = compileTests.get().targetCompatibility
     }
 }
 censusTasks.each { String name ->

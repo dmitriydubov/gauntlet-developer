@@ -87,6 +87,9 @@
   - `where()` резал имя Kotlin по любому `#`. Теперь срезается только префикс просканированного класса.
   - Раздел 9 `gauntlet/README.md` говорил об отказах по JUnit XML и о T6 «у каждого класса». Теперь отказов по XML
     нет, T6 — «у каждого метода», `TestCensus` убран из читателей XML.
+  - `release` только на `compileJava` и `compileTestJava` и `test` на старом JDK через `javaLauncher`: слушатель,
+    собранный под JDK сборки, на JVM теста не загружался, и `test` падал. Теперь `censusListener` компилируется как
+    тестовый исходный набор: его компилятор, `options.release`, уровни source и target.
 
 ### Размеры затронутых файлов бандла
 
@@ -97,7 +100,7 @@
 | `gauntlet/README.md` | 230062 | 232604 |
 | `gauntlet/REFERENCE.md` | 96219 | 99570 |
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
-| `gauntlet/gradle/tests.gradle` | 18824 | 21128 |
+| `gauntlet/gradle/tests.gradle` | 18824 | 21839 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
 | `gauntlet/tools/TestCensus.java` | 38271 | 74361 |
 

@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (74361 байт)
+- `gauntlet/tools/TestCensus.java` (75153 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -36225,13 +36225,14 @@ public class TestCensus {
                     ? method + "(" + e.method().parameterTypes() + ")" : method));
         }
         if (nodes.isEmpty()) {
-            // a class template plans its methods per invocation: a skipped, aborted or failed one plans none of them,
-            // and its own T7 or T8 is the one finding
-            if (e.framework() == Framework.JUPITER) {
-                for (Node c : channel.jupiterClasses.getOrDefault(jupiterClass(e.test(), classes), List.of())) {
-                    if (OUTCOME_FINDINGS.contains(String.valueOf(c.outcome)) || channel.above(c, OUTCOME_FINDINGS) != null) {
-                        return COVERED;
-                    }
+            // a class template plans its methods per invocation, and JUnit 4's runner of a class under @Ignore plans
+            // none: a skipped, aborted or failed class plans no method, and its own T7 or T8 is the one finding
+            List<Node> classNodes = e.framework() == Framework.JUPITER
+                    ? channel.jupiterClasses.getOrDefault(jupiterClass(e.test(), classes), List.of())
+                    : channel.classSources.getOrDefault(e.framework().engine + "|" + e.test().binaryName(), List.of());
+            for (Node c : classNodes) {
+                if (OUTCOME_FINDINGS.contains(String.valueOf(c.outcome)) || channel.above(c, OUTCOME_FINDINGS) != null) {
+                    return COVERED;
                 }
             }
             return "not in its test plan";
@@ -36351,7 +36352,15 @@ public class TestCensus {
             this.kind = kind;
             this.source = source;
             List<String[]> segments = segments(id);
-            this.engine = segments.isEmpty() || !segments.get(0)[0].equals("engine") ? "" : segments.get(0)[1];
+            // the innermost engine: a JUnit Platform @Suite runs vintage and TestNG under its own,
+            // [engine:junit-platform-suite]/[suite:…]/[engine:junit-vintage]/…
+            String innermost = "";
+            for (String[] segment : segments) {
+                if (segment[0].equals("engine")) {
+                    innermost = segment[1];
+                }
+            }
+            this.engine = innermost;
             this.jupiter = jupiterKey(segments);
             this.jupiterClass = jupiterClassKey(jupiterSegments(segments));
         }
@@ -36384,6 +36393,7 @@ public class TestCensus {
         final Map<String, Node> nodes = new LinkedHashMap<>();
         final Map<String, List<Node>> jupiter = new HashMap<>();
         final Map<String, List<Node>> jupiterClasses = new HashMap<>();
+        final Map<String, List<Node>> classSources = new HashMap<>();
         final Map<String, List<Node>> sources = new HashMap<>();
         final List<String> problems = new ArrayList<>();
         int files;
@@ -36496,6 +36506,9 @@ public class TestCensus {
             }
             if (node.jupiterClass != null) {
                 jupiterClasses.computeIfAbsent(node.jupiterClass, k -> new ArrayList<>()).add(node);
+            }
+            if (node.isContainer() && node.source.startsWith("C ")) {
+                classSources.computeIfAbsent(node.engine + "|" + node.source.substring(2), k -> new ArrayList<>()).add(node);
             }
             if (node.isTest() && node.source.startsWith("M ")) {
                 String method = node.source.substring(2);

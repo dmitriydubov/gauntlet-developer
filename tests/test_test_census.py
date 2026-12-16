@@ -1235,6 +1235,38 @@ class TestNgOverloads(CensusCase):
         self.assertEqual(r.code, 0, r)
 
 
+class SuitesAndRunners(CensusCase):
+    """Review of PR #40 (Codex, 4950246489 and 4950246506): a JUnit 4 or TestNG test run by a JUnit Platform @Suite is
+    [engine:junit-platform-suite]/[suite:…]/[engine:junit-vintage]/… - its engine is the innermost one; a JUnit 4
+    class under @Ignore records its runner skipped and no test, one T7 without a T6 per method."""
+
+    SUITE = "[engine:junit-platform-suite]/[suite:suites.AllTests]"
+
+    def test_a_test_a_suite_runs_is_judged_by_its_own_engine(self):
+        records = Records().everything(skip={"PublicJ4Test#works", "NgTest#works"})
+        suite = records.node(self.SUITE, records.node("[engine:junit-platform-suite]", "", "C"), "C", "C suites.AllTests")
+        vintage = records.node(f"{suite}/[engine:junit-vintage]", suite, "C")
+        runner = records.node(f"{vintage}/[runner:junit4.PublicJ4Test]", vintage, "C", "C junit4.PublicJ4Test")
+        records.finish(records.node(f"{runner}/[test:works(junit4.PublicJ4Test)]", runner, "T", "M junit4.PublicJ4Test#works()"))
+        testng = records.node(f"{suite}/[engine:testng]", suite, "C")
+        klass = records.node(f"{testng}/[class:testng.NgTest]", testng, "C", "C testng.NgTest")
+        records.finish(records.node(f"{klass}/[method:works()]", klass, "T", "M testng.NgTest#works()"))
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 0, r)
+        self.assertIn(f"test {ALL}/{ALL} in {CLASSES} classes", r.out)
+
+    def test_a_junit_4_class_under_ignore_is_one_t7(self):
+        records = Records().everything(skip={"IgnoredJ4Test#later"})
+        vintage = records.node("[engine:junit-vintage]", "", "C")
+        records.skip(records.node(f"{vintage}/[runner:junit4.IgnoredJ4Test]", vintage, "C", "C junit4.IgnoredJ4Test"),
+                     "waits for the tariff")
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(self.found(r, "T7"), {("src/test/java/junit4/IgnoredJ4Test.java", None): "test: skipped: waits for the tariff"})
+
+
 class ChannelNamed(CensusCase):
     """5.3.0, contract 7.2: T9 - a build script (the files IntegrityCheck reads) or the code of a task's source sets
     names the census channel, which only the kit's listener writes."""

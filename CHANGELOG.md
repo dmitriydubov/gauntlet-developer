@@ -90,6 +90,8 @@
   - `release` только на `compileJava` и `compileTestJava` и `test` на старом JDK через `javaLauncher`: слушатель,
     собранный под JDK сборки, на JVM теста не загружался, и `test` падал. Теперь `censusListener` компилируется как
     тестовый исходный набор: его компилятор, `options.release`, уровни source и target.
+  - Тест JUnit 4 или TestNG под `@Suite` JUnit Platform индексировался движком сьюта и получал ложную T6. Теперь
+    движок узла — самый внутренний. Класс JUnit 4 под `@Ignore` давал T7 на раннер и T6 на каждый метод. Теперь — одна T7.
 
 ### Размеры затронутых файлов бандла
 
@@ -102,7 +104,7 @@
 | `gauntlet/census/GauntletCensusListener.java` | — | 6431 |
 | `gauntlet/gradle/tests.gradle` | 18824 | 21839 |
 | `gauntlet/hooks/stop_gate.py` | 122500 | 122513 |
-| `gauntlet/tools/TestCensus.java` | 38271 | 74361 |
+| `gauntlet/tools/TestCensus.java` | 38271 | 75153 |
 
 ## Ревизия 5.2.2 — 2026-12-13
 

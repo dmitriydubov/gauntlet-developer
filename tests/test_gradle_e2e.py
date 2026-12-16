@@ -2323,6 +2323,25 @@ class Census(GradleCase):
         self.assertIn("Test census: OK - ", r.out)
         self.assertNotIn("INTEGRITY", r.out)
 
+    def test_5_3_0_no_finding_for_a_package_private_method_of_a_superclass_in_another_package(self):
+        # green on 5.2.2 too. Acceptance (medius, JUnit 6.1.2): JUnit 6 names such a method with the class declaring it,
+        # [method:com.example.service.contract.OrdersContract#parses()], JUnit 5.12 by its name alone (contract 4.2)
+        self.project(example=False)
+        self.file("src/test/java/com/example/service/contract/OrdersContract.java",
+                  "package com.example.service.contract;\n\nimport org.junit.jupiter.api.Test;\n\n"
+                  "public abstract class OrdersContract {\n    @Test\n    void parses() {\n    }\n\n"
+                  "    @Test\n    protected void guarded() {\n    }\n}\n")
+        self.file(DOMAIN_TEST + "ContractOrdersTest.java", "package com.example.service.domain;\n\n"
+                  "class ContractOrdersTest extends com.example.service.contract.OrdersContract {\n}\n")
+        for junit in (JUNIT, "6.1.3"):
+            with self.subTest(junit=junit):
+                self.file("build.gradle", BUILD.format(junit=junit, extra=""))
+                r = self.gradle("testCensus")
+                # whatever the census counts - classes on 5.2.2, methods since 5.3.0 - it names nothing
+                self.assert_build(r, True)
+                self.assertIn("Test census: OK - ", r.out)
+                self.assertNotIn("INTEGRITY", r.out)
+
     def test_a_test_class_kept_from_the_task_or_from_compilation(self):
         # review of 4.4: the census judged task.testClassesDirs, which the build controls - a narrowed one ran fewer
         # test classes and the census judged only what was left ("test 0/0"); a test source the compile task left out

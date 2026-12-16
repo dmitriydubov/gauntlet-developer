@@ -797,5 +797,85 @@ class AllowlistByMethod(CensusCase):
         self.assertNotIn("INTEGRITY T1", r.out)
 
 
+
+class CrossPackageMethod(CensusCase):
+    """5.3.0, contract section 4.2 (redaction 6): JUnit 6 names a package-private test method that a superclass of
+    another package declares with the class declaring it - [method:base.Contract#parses()] - and 5.12 by its name
+    alone, parses(); the census expects either form for such a method, and the other form for no other method. A T7
+    or T8 by such a node names the method without the class. Acceptance found it: 120 false T6 on JUnit 6.1.2."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.work.name, "project")
+        test_java = os.path.join(self.project, "src/test/java")
+        sources = [kit.write(os.path.join(test_java, "base/Contract.java"),
+                             "package base;\n\nimport org.junit.jupiter.api.Test;\n\npublic abstract class Contract {\n"
+                             "    @Test void parses() { }\n    @Test protected void guarded() { }\n"
+                             "    @Test public void open() { }\n}\n"),
+                   kit.write(os.path.join(test_java, "impl/ImplTest.java"),
+                             "package impl;\n\nclass ImplTest extends base.Contract {\n}\n"),
+                   kit.write(os.path.join(test_java, "base/NeighbourTest.java"),
+                             "package base;\n\nclass NeighbourTest extends Contract {\n}\n")]
+        self.classes = os.path.join(self.project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), self.classes, sources)
+
+    @staticmethod
+    def records(impl, neighbour=("parses()", "guarded()", "open()")):
+        """Both classes ran, each method under the segment value given."""
+        records = Records()
+        root = records.node("[engine:junit-jupiter]", "", "C")
+        uids = {}
+        for cls, segments in (("impl.ImplTest", impl), ("base.NeighbourTest", neighbour)):
+            klass = records.node(f"{root}/[class:{cls}]", root, "C", f"C {cls}")
+            for value in segments:
+                name = value[value.rfind("#") + 1:]
+                uids[(cls, name[:name.index("(")])] = records.node(f"{klass}/[method:{value}]", klass, "T", f"M {cls}#{name}")
+        return records, uids
+
+    def test_either_form_of_such_a_method_proves_its_run(self):
+        for parses in ("parses()", "base.Contract#parses()"):
+            with self.subTest(parses=parses):
+                shutil.rmtree(self.channel, ignore_errors=True)
+                records, uids = self.records((parses, "guarded()", "open()"))
+                for uid in uids.values():
+                    records.finish(uid)
+                records.write(self.channel)
+                r = self.census()
+                self.assertEqual(r.code, 0, r)
+                self.assertIn("Test census: OK - test methods run (ran/compiled): test 6/6 in 2 classes", r.out)
+
+    def test_the_other_form_of_any_other_method_proves_nothing(self):
+        # a public or protected method, or one of a superclass in the same package, JUnit 6 names by its name alone
+        records, uids = self.records(("parses()", "guarded()", "base.Contract#open()"),
+                                     ("base.Contract#parses()", "base.Contract#guarded()", "open()"))
+        for uid in uids.values():
+            records.finish(uid)
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(r.code, 1, r)
+        self.assertEqual(set(self.found(r)), {("src/test/java/impl/ImplTest.java", "open"),
+                                              ("src/test/java/base/NeighbourTest.java", "parses"),
+                                              ("src/test/java/base/NeighbourTest.java", "guarded")})
+
+    def test_a_t7_or_t8_by_such_a_node_names_the_method_without_its_class(self):
+        records, uids = self.records(("base.Contract#parses()", "guarded()", "open()"))
+        for key, uid in uids.items():
+            if key == ("impl.ImplTest", "parses"):
+                records.skip(uid, "later")
+            elif key == ("base.NeighbourTest", "parses"):
+                records.finish(uid, "FAILED", "java.lang.AssertionError: no")
+            else:
+                records.finish(uid)
+        records.write(self.channel)
+        r = self.census()
+        self.assertEqual(self.found(r), {})
+        self.assertEqual(set(self.found(r, "T7")), {("src/test/java/impl/ImplTest.java", "parses")})
+        self.assertEqual(set(self.found(r, "T8")), {("src/test/java/base/NeighbourTest.java", "parses")})
+        r = self.census(allowlist="src/test/java/impl/ImplTest.java:parses  T7  # later\n"
+                                  "src/test/java/base/NeighbourTest.java:parses  T8  # known\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(2 allowlisted)", r.out)
+
+
 if __name__ == "__main__":
     unittest.main()

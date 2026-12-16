@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (58948 байт)
+- `gauntlet/tools/TestCensus.java` (59729 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -35789,6 +35789,7 @@ public class TestCensus {
     // access flags (JVMS 4.1, 4.6, 4.7.6)
     static final int PUBLIC = 0x0001;
     static final int PRIVATE = 0x0002;
+    static final int PROTECTED = 0x0004;
     static final int STATIC = 0x0008;
     static final int BRIDGE = 0x0040;
     static final int INTERFACE = 0x0200;
@@ -35881,8 +35882,8 @@ public class TestCensus {
         }
     }
 
-    /** A test method the task must run: the concrete class that runs it, the method, the framework. */
-    record Expected(ClassFile test, Method method, Framework framework) {
+    /** A test method the task must run: the concrete class that runs it, the method, the class declaring it. */
+    record Expected(ClassFile test, Method method, ClassFile declaring, Framework framework) {
     }
 
     /** An allowlist entry: a path glob, a rule, and for the census's rules the method it names (null: the file). */
@@ -36108,10 +36109,20 @@ public class TestCensus {
      * says why (finding T7 or T8 there), or null when it ran.
      */
     static String judge(Expected e, Map<String, ClassFile> classes, Channel channel) {
-        List<Node> nodes = e.framework() == Framework.JUPITER
-                ? channel.jupiterNodes(jupiterClass(e.test(), classes) + "#" + e.method().name() + "(" + e.method().parameterTypes()
-                        + ")")
-                : channel.bySource(e.framework().engine, e.test().binaryName() + "#" + e.method().name());
+        List<Node> nodes = new ArrayList<>();
+        if (e.framework() == Framework.JUPITER) {
+            String key = jupiterClass(e.test(), classes) + "#";
+            String method = e.method().name() + "(" + e.method().parameterTypes() + ")";
+            nodes.addAll(channel.jupiterNodes(key + method));
+            // JUnit 6 names a package-private method of a superclass in another package with the class declaring it,
+            // <class>#<name>(<types>) (MethodSegmentResolver; 5.12 does not)
+            if (!e.method().is(PUBLIC | PROTECTED | PRIVATE)
+                    && !e.declaring().packageName().equals(e.test().packageName())) {
+                nodes.addAll(channel.jupiterNodes(key + e.declaring().binaryName() + "#" + method));
+            }
+        } else {
+            nodes.addAll(channel.bySource(e.framework().engine, e.test().binaryName() + "#" + e.method().name()));
+        }
         if (nodes.isEmpty()) {
             return "not in its test plan";
         }
@@ -36181,6 +36192,7 @@ public class TestCensus {
                     className = className + "$" + value;
                 } else if (Set.of("method", "test-template", "test-factory").contains(type)) {
                     method = value.substring(0, Math.max(0, value.lastIndexOf('(')));
+                    method = method.substring(method.lastIndexOf('#') + 1);     // JUnit 6: <declaring class>#<name>
                 }
             }
         } else {
@@ -36515,7 +36527,7 @@ public class TestCensus {
         for (ClassFile k : chain) {
             for (Method m : k.methods()) {
                 if (seen.add(m.signature()) && jupiterTest(m)) {
-                    tests.add(new Expected(c, m, Framework.JUPITER));
+                    tests.add(new Expected(c, m, k, Framework.JUPITER));
                 }
             }
         }
@@ -36530,7 +36542,7 @@ public class TestCensus {
             }
             for (Method m : face.methods()) {
                 if (seen.add(m.signature()) && jupiterTest(m)) {
-                    tests.add(new Expected(c, m, Framework.JUPITER));
+                    tests.add(new Expected(c, m, face, Framework.JUPITER));
                 }
             }
             queue.addAll(face.interfaces());
@@ -36558,7 +36570,7 @@ public class TestCensus {
             for (Method m : k.methods()) {
                 if (seen.add(m.signature()) && m.annotations().contains(JUNIT4) && m.is(PUBLIC) && m.returnsVoid()
                         && !m.is(STATIC | ABSTRACT | SYNTHETIC | BRIDGE)) {
-                    tests.add(new Expected(c, m, Framework.JUNIT4));
+                    tests.add(new Expected(c, m, k, Framework.JUNIT4));
                 }
             }
         }
@@ -36585,7 +36597,7 @@ public class TestCensus {
             }
             if (m.annotations().contains(TESTNG) || classLevel && m.is(PUBLIC) && m.descriptor().equals("()V")
                     && m.annotations().stream().noneMatch(a -> a.startsWith(TESTNG_ANNOTATIONS))) {
-                tests.add(new Expected(c, m, Framework.TESTNG));
+                tests.add(new Expected(c, m, c, Framework.TESTNG));
             }
         }
     }

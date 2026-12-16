@@ -2589,6 +2589,24 @@ class CensusRecords(GradleCase):
     """5.3.0, contract section 3: the kit's JUnit Platform listener records the test plan and the outcomes of test and
     archTest in their channels, an output of each task; both keep the configuration cache."""
 
+    def test_5_3_0_two_test_tasks_with_the_same_inputs_keep_their_own_records_in_the_build_cache(self):
+        # review of PR #40 (Codex, 4948717611): the task path reached the listener by an argument provider, no input,
+        # so :b:test with the inputs of :a:test came FROM-CACHE with :a:test's records and the census refused them
+        self.project(example=False)
+        cache = os.path.join(self.tmp, "build-cache")
+        self.file("settings.gradle", f"rootProject.name = 'lab'\ninclude 'a', 'b'\nbuildCache {{ local {{ directory = '{cache}' }} }}\n")
+        os.remove(os.path.join(self.lab, "build.gradle"))
+        for p in ("a", "b"):
+            self.file(f"{p}/build.gradle", BUILD.format(junit=JUNIT, extra="test { reports.html.required = false; "
+                                                                           "reports.junitXml.required = false }\n")
+                      .replace("apply from: 'gauntlet/gauntlet.gradle'", "apply from: '../gauntlet/gauntlet.gradle'"))
+            self.file(f"{p}/{DOMAIN}Orders.java", ORDERS)
+            self.file(f"{p}/{DOMAIN_TEST}OrdersTest.java", ORDERS_TEST)
+        r = self.gradle(":a:testCensus", ":b:testCensus", "--build-cache", "--continue")
+        self.assert_build(r, True)
+        self.assertNotIn("holds the records of", r.out)
+        self.assertEqual(r.out.count("Test census: OK - test methods run (ran/compiled): test 1/1 in 1 class"), 2, r.out)
+
     def test_5_3_0_each_task_records_its_run_and_keeps_the_configuration_cache(self):
         # contract 5.3.0, section 9: both lines of JUnit, 5.12.x (JUnit Platform 1.12) and 6.0-6.1
         self.project(example=False)

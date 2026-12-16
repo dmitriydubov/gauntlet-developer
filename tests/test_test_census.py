@@ -834,6 +834,44 @@ class AllowlistByMethod(CensusCase):
         self.assertEqual(r.code, 0, r)
         self.assertIn("(1 allowlisted)", r.out)
 
+    def test_a_method_name_with_a_comment_sign_or_a_colon_reads_back(self):
+        # review of PR #40 (Codex, 4948717604): a JVM method name may hold '#' (Kotlin in backticks, `regression #123`),
+        # which starts a comment of the allowlist, and ':' (a Groovy name in quotes), which ends the path; the line
+        # a finding prints encodes them and '%', and the census decodes them when it reads the line
+        project = os.path.join(self.work.name, "odd")
+        source = kit.write(os.path.join(project, "src/test/java/odd/OddTest.java"),
+                           "package odd;\n\nimport org.junit.jupiter.api.Test;\n\nclass OddTest {\n"
+                           "    @Test void nameXone() { }\n    @Test void nameXtwo() { }\n    @Test void nameXthr() { }\n}\n")
+        classes = os.path.join(project, "build/classes/java/test")
+        self.javac(os.path.join(self.tmp, "stubs"), classes, [source])
+        compiled = os.path.join(classes, "odd/OddTest.class")
+        data = open(compiled, "rb").read()
+        for java, jvm in ((b"nameXone", b"name#one"), (b"nameXtwo", b"name:two"), (b"nameXthr", b"name%thr")):
+            self.assertEqual(data.count(java), 1)
+            data = data.replace(java, jvm)
+        open(compiled, "wb").write(data)
+        Records().write(self.channel)
+
+        def census(allowlist=None):
+            args = ["--allowlist", kit.write(os.path.join(self.work.name, "odd.txt"), allowlist)] if allowlist else []
+            return kit.tool("TestCensus", "--project-dir", project, *args, "--task", "test",
+                            "--classes-file", self.lists("classes", [classes]),
+                            "--sources-file", self.lists("sources", [os.path.join(project, "src/test/java")]),
+                            "--records", self.channel, "--task-path", ":test")
+
+        r = census()
+        lines = [l[len("INTEGRITY T6 "):] for l in r.out.splitlines() if l.startswith("INTEGRITY T6 ")]
+        self.assertEqual(sorted(l.split("  ")[0] for l in lines),
+                         ["src/test/java/odd/OddTest.java:name%23one", "src/test/java/odd/OddTest.java:name%25thr",
+                          "src/test/java/odd/OddTest.java:name%3Atwo"])
+        r = census("\n".join(lines) + "\n")
+        self.assertEqual(r.code, 0, r)
+        self.assertIn("(3 allowlisted)", r.out)
+        # each line accepts its own method only
+        r = census(lines[0] + "\n")
+        self.assertEqual(r.code, 1, r)
+        self.assertIn("(1 allowlisted)", r.out)
+
     def test_an_allowlist_line_that_is_no_glob_is_refused_with_its_reason(self):
         Records().everything().write(self.channel)
         r = self.census(allowlist="src/test/java/**/PlainTest.java  T6\nsrc/test/java/{a,b  T7  # an open brace\n")

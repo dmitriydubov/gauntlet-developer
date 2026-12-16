@@ -73,7 +73,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/PROCESS.md` (21597 байт)
 - `gauntlet/README.md` (232719 байт)
 - `gauntlet/REFACTOR.md` (7489 байт)
-- `gauntlet/REFERENCE.md` (99410 байт)
+- `gauntlet/REFERENCE.md` (99570 байт)
 - `gauntlet/RULES.md` (9102 байт)
 - `gauntlet/SOURCES.md` (16980 байт)
 - `gauntlet/adapters/antigravity/README.md` (66710 байт)
@@ -117,7 +117,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/gradle/pit.gradle` (29062 байт)
 - `gauntlet/gradle/risks.gradle` (29968 байт)
 - `gauntlet/gradle/scope.gradle` (21772 байт)
-- `gauntlet/gradle/tests.gradle` (20886 байт)
+- `gauntlet/gradle/tests.gradle` (21128 байт)
 - `gauntlet/hooks/docker_pause_shim.py` (6023 байт)
 - `gauntlet/hooks/guard.py` (310200 байт)
 - `gauntlet/hooks/host_sizing.py` (48709 байт)
@@ -150,7 +150,7 @@ gauntlet/hooks/*.py gauntlet/tools/*.py gauntlet/install.sh`. Файлы `.claud
 - `gauntlet/tools/GherkinMutator.java` (18773 байт)
 - `gauntlet/tools/IntegrityCheck.java` (84958 байт)
 - `gauntlet/tools/PitSummary.java` (12720 байт)
-- `gauntlet/tools/TestCensus.java` (67101 байт)
+- `gauntlet/tools/TestCensus.java` (68212 байт)
 - `gauntlet/tools/ci_status.py` (47784 байт)
 - `gauntlet/tools/docs_registry.py` (19784 байт)
 - `gauntlet/tools/gherkin/GherkinBytecode.java` (54609 байт)
@@ -4713,7 +4713,8 @@ CI на GitHub. Оттуда — правки ревизии 3: RUN_ERROR в `mu
 - Строка allowlist для находок переписи: `<glob пути исходника>[:<метод>]  T6|T7|T8|T9  # причина`. `:<метод>` принимает
   находки метода этого файла, его перегрузок и одноимённых методов `@Nested`-классов, без него строка принимает весь
   файл; путь — исходник конкретного тестового класса, у `@Nested` — файл внешнего. `:<цифры>` у T6–T9 ничего не
-  принимает: у находки переписи нет номера строки. Строка, чей glob не разбирается, — отказ переписи с её номером.
+  принимает: у находки переписи нет номера строки. В имени метода `%`, `#` и `:` записаны как `%25`, `%23`, `%3A` (имя на
+  Kotlin или Groovy может их содержать). Строка, чей glob не разбирается, — отказ переписи с её номером.
   `integrityCheck` читает такую строку как glob, его находкам она не отвечает.
 - `gauntlet: testCensus cannot judge test: …` — записям слушателя переписи нельзя верить: их нет (слушатель выключен,
   `classpath` задачи без него), запись оборвана (JVM теста остановилась: `failFast`, `System.exit`), файл чужой задачи.
@@ -13585,6 +13586,9 @@ censusTasks.each { String name ->
         // a path, not an input: the records are an output of the task, and the directory is no part of its cache key
         task.jvmArgumentProviders.add({ ["-Dgauntlet.census.dir=${channel.absolutePath}".toString(),
                                          "-Dgauntlet.census.task=${taskPath}".toString()] } as CommandLineArgumentProvider)
+        // the task's path is an input: two Test tasks with the same inputs in one build (alike subprojects) would share
+        // a cache entry, and one would restore the other's records
+        task.inputs.property('censusTask', taskPath)
     }
 }
 tasks.register('testCensus', Exec) {
@@ -35926,7 +35930,32 @@ public class TestCensus {
      */
     record Finding(String task, String rule, String path, String method, String why) {
         String line() {
-            return glob(path) + (method == null ? "" : ":" + method) + "  " + rule + "  # " + task + ": " + why;
+            String target = glob(path) + (method == null ? "" : ":" + encoded(method));
+            return target + "  " + rule + "  # " + task + ": " + why;
+        }
+
+        /**
+         * A method name as the line carries it: a JVM name may hold '#' (Kotlin in backticks), a comment of the
+         * allowlist, and ':' (Groovy in quotes), the end of the path - both encoded, and '%' with them.
+         */
+        static String encoded(String method) {
+            return method.replace("%", "%25").replace("#", "%23").replace(":", "%3A");
+        }
+
+        /** The method name of a line: %25, %23 and %3A decoded in one pass. */
+        static String decoded(String method) {
+            StringBuilder name = new StringBuilder();
+            for (int i = 0; i < method.length(); i++) {
+                String next = method.substring(i, Math.min(i + 3, method.length()));
+                int code = List.of("%25", "%23", "%3A").indexOf(next);
+                if (code >= 0) {
+                    name.append("%#:".charAt(code));
+                    i += 2;
+                } else {
+                    name.append(method.charAt(i));
+                }
+            }
+            return name.toString();
         }
 
         /**
@@ -37058,7 +37087,7 @@ public class TestCensus {
             String method = null;
             int colon = methodColon(glob);
             if (CENSUS_RULES.contains(rule) && colon >= 0) {
-                method = glob.substring(colon + 1);
+                method = Finding.decoded(glob.substring(colon + 1));
                 glob = glob.substring(0, colon);
             }
             try {
